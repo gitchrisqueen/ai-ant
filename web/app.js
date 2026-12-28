@@ -138,7 +138,9 @@ async function boot() {
     scentMode: "both",
     tool: "inspect",
     brushValue: 24,
-    keys: { 1: 0.1, 2: 0.3, 3: 0.12, 4: 0.65, 5: 0.85, 6: 1.0, 7: 0.7, 9: 0 },
+    // The engine's own defaults (core/world.blood). Keys 5 to 7 are set on colony A only, so any
+    // other number here would start the two colonies unequal.
+    keys: { 1: 0.04, 2: 0.4, 3: 0.1, 4: 0.65, 5: 0.35, 6: 1.0, 7: 0.5, 9: 0 },
     selectedAntId: -1,
     worldTick: 0, // as last returned by the engine
     lastAntCount: 0,
