@@ -174,6 +174,7 @@ priv struct World {
     thing_x: Vec<f32>
     thing_y: Vec<f32>
     thing_size: Vec<f32>
+    thing_radius: Vec<f32>
     thing_colony: Vec<i8>
 
     // Scent field: colonies * 2 planes of fw * fh floats
@@ -194,6 +195,10 @@ priv struct World {
     sh: u32
     food_head: Vec<i16>
     food_next: Vec<i16>
+    food_min_x: Vec<f32>
+    food_max_x: Vec<f32>
+    food_min_y: Vec<f32>
+    food_max_y: Vec<f32>
     wall_cell_flag: Vec<u8>
     wall_indices: Vec<u16>
     wall_count: u32
@@ -355,13 +360,14 @@ priv fn world_new(
         thing_x: Vec.filled<f32>(MAX_THINGS, 0.0f32)
         thing_y: Vec.filled<f32>(MAX_THINGS, 0.0f32)
         thing_size: Vec.filled<f32>(MAX_THINGS, 0.0f32)
+        thing_radius: Vec.filled<f32>(MAX_THINGS, 0.0f32)
         thing_colony: Vec.filled<i8>(MAX_THINGS, -1i8)
 
         fw
         fh
         plane_len
         field: Vec.filled<f32>(planes * plane_len, 0.0f32)
-        field_tmp: Vec.filled<f32>(plane_len, 0.0f32)
+        field_tmp: Vec.filled<f32>(planes * plane_len, 0.0f32)
         wall_mask: Vec.filled<u8>(plane_len, 0u8)
 
         cw
@@ -372,6 +378,10 @@ priv fn world_new(
         sh
         food_head: Vec.filled<i16>(spatial_len, -1i16)
         food_next: Vec.filled<i16>(MAX_THINGS, -1i16)
+        food_min_x: Vec.filled<f32>(spatial_len, 0.0f32)
+        food_max_x: Vec.filled<f32>(spatial_len, 0.0f32)
+        food_min_y: Vec.filled<f32>(spatial_len, 0.0f32)
+        food_max_y: Vec.filled<f32>(spatial_len, 0.0f32)
         wall_cell_flag: Vec.filled<u8>(spatial_len, 0u8)
         wall_indices: Vec.filled<u16>(MAX_THINGS, 0u16)
         wall_count: 0u32
@@ -395,6 +405,7 @@ priv fn add_thing(mut w: World, kind: u8, x: f32, y: f32, size: f32, colony: i8)
     w.thing_x[idx] = x
     w.thing_y[idx] = y
     w.thing_size[idx] = size
+    w.thing_radius[idx] = if kind == THING_FOOD { food_radius(size) } else { size }
     w.thing_colony[idx] = colony
     w.thing_count += 1u32
     w.things_dirty = true
@@ -408,6 +419,7 @@ priv fn remove_thing_at(mut w: World, idx: u64) {
         w.thing_x[idx] = w.thing_x[last]
         w.thing_y[idx] = w.thing_y[last]
         w.thing_size[idx] = w.thing_size[last]
+        w.thing_radius[idx] = w.thing_radius[last]
         w.thing_colony[idx] = w.thing_colony[last]
     }
     w.thing_count -= 1u32
@@ -648,6 +660,10 @@ priv fn rebuild_thing_grids(mut w: World) {
     let slen = w.sw.to_u64() * w.sh.to_u64()
     for i in 0u64..slen {
         w.food_head[i] = -1i16
+        w.food_min_x[i] = 1.0e9f32
+        w.food_max_x[i] = -1.0e9f32
+        w.food_min_y[i] = 1.0e9f32
+        w.food_max_y[i] = -1.0e9f32
         w.wall_cell_flag[i] = 0u8
     }
     let had_walls = w.wall_count > 0u32
@@ -659,11 +675,21 @@ priv fn rebuild_thing_grids(mut w: World) {
         w.food_next[i] = -1i16
         let kind = w.thing_kind[i]
         if kind == THING_FOOD {
-            let gx = clamp_u32(w.thing_x[i].to_u32() >> SPATIAL_SHIFT, 0u32, w.sw - 1u32)
-            let gy = clamp_u32(w.thing_y[i].to_u32() >> SPATIAL_SHIFT, 0u32, w.sh - 1u32)
-            let cell = gy.to_u64() * w.sw.to_u64() + gx.to_u64()
-            w.food_next[i] = w.food_head[cell]
-            w.food_head[cell] = i.to_i16()
+            let r = food_radius(w.thing_size[i])
+            w.thing_radius[i] = r
+            if w.thing_size[i] >= 1.0f32 {
+                let fx = w.thing_x[i]
+                let fy = w.thing_y[i]
+                let gx = clamp_u32(fx.to_u32() >> SPATIAL_SHIFT, 0u32, w.sw - 1u32)
+                let gy = clamp_u32(fy.to_u32() >> SPATIAL_SHIFT, 0u32, w.sh - 1u32)
+                let cell = gy.to_u64() * w.sw.to_u64() + gx.to_u64()
+                w.food_next[i] = w.food_head[cell]
+                w.food_head[cell] = i.to_i16()
+                if fx - r < w.food_min_x[cell] { w.food_min_x[cell] = fx - r }
+                if fx + r > w.food_max_x[cell] { w.food_max_x[cell] = fx + r }
+                if fy - r < w.food_min_y[cell] { w.food_min_y[cell] = fy - r }
+                if fy + r > w.food_max_y[cell] { w.food_max_y[cell] = fy + r }
+            }
             w.food_count += 1u32
         } else if kind == THING_WALL {
             let wc = w.wall_count.to_u64()

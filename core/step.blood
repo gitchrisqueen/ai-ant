@@ -27,33 +27,41 @@ priv fn find_nearest_food(w: World, x: f32, y: f32, max_dist: f32) -> i32 {
     let max_gy = if gy0 + 1u32 < w.sh { gy0 + 1u32 } else { w.sh - 1u32 }
 
     let best_idx: i32 = -1i32
-    let best_d2: f32 = max_dist * max_dist
+    let best_edge: f32 = max_dist
 
     let gy = min_gy
     while gy <= max_gy {
         let row = gy.to_u64() * w.sw.to_u64()
         let gx = min_gx
         while gx <= max_gx {
-            let cur = w.food_head[row + gx.to_u64()]
-            while cur >= 0i16 {
-                let ti = cur.to_u64()
-                if w.thing_size[ti] >= 1.0f32 {
-                    let dx = w.thing_x[ti] - x
-                    let dy = w.thing_y[ti] - y
-                    let r = food_radius(w.thing_size[ti])
-                    let d2 = dx * dx + dy * dy
-                    let eff = max_dist + r
-                    if d2 <= eff * eff {
-                        let d = d2.sqrt() - r
-                        let ed = if d < 0.0f32 { 0.0f32 } else { d }
-                        let ed2 = ed * ed
-                        if ed2 < best_d2 {
-                            best_d2 = ed2
-                            best_idx = cur.to_i32()
+            let cell = row + gx.to_u64()
+            let cur = w.food_head[cell]
+            if cur >= 0i16 {
+                if x + best_edge >= w.food_min_x[cell]
+                    && x - best_edge <= w.food_max_x[cell]
+                    && y + best_edge >= w.food_min_y[cell]
+                    && y - best_edge <= w.food_max_y[cell]
+                {
+                    while cur >= 0i16 {
+                        let ti = cur.to_u64()
+                        if w.thing_size[ti] >= 1.0f32 {
+                            let r = w.thing_radius[ti]
+                            let lim = best_edge + r
+                            let dx = w.thing_x[ti] - x
+                            let dy = w.thing_y[ti] - y
+                            let d2 = dx * dx + dy * dy
+                            if d2 < lim * lim {
+                                let ed = d2.sqrt() - r
+                                if ed <= 0.0f32 {
+                                    return cur.to_i32()
+                                }
+                                best_edge = ed
+                                best_idx = cur.to_i32()
+                            }
                         }
+                        cur = w.food_next[ti]
                     }
                 }
-                cur = w.food_next[ti]
             }
             gx += 1u32
         }
@@ -318,7 +326,7 @@ priv fn step_one_tick(mut w: World) {
                 if w.thing_size[fi] >= 1.0f32 {
                     let fdx = w.thing_x[fi] - nx
                     let fdy = w.thing_y[fi] - ny
-                    let pick_r = food_radius(w.thing_size[fi]) + 4.0f32
+                    let pick_r = w.thing_radius[fi] + 4.0f32
                     if fdx * fdx + fdy * fdy <= pick_r * pick_r {
                         w.claim_ant[claim_count] = i.to_u32()
                         w.claim_food[claim_count] = fi.to_u16()
@@ -374,6 +382,7 @@ priv fn step_one_tick(mut w: World) {
         let fi = w.claim_food[c].to_u64()
         if w.thing_size[fi] >= 1.0f32 {
             w.thing_size[fi] -= 1.0f32
+            w.thing_radius[fi] = food_radius(w.thing_size[fi])
             if w.thing_size[fi] <= 0.0f32 {
                 depleted = true
             }
@@ -897,24 +906,24 @@ priv fn fade_and_spread_fields(mut w: World) {
             // Borders: fade only.
             for x in 0u64..fw {
                 let v0 = w.field[off + x] * keep
-                w.field_tmp[x] = if v0 < 1.0e-6f32 { 0.0f32 } else { v0 }
+                w.field_tmp[off + x] = if v0 < 1.0e-6f32 { 0.0f32 } else { v0 }
                 let bot = (fh - 1u64) * fw + x
                 let vb = w.field[off + bot] * keep
-                w.field_tmp[bot] = if vb < 1.0e-6f32 { 0.0f32 } else { vb }
+                w.field_tmp[off + bot] = if vb < 1.0e-6f32 { 0.0f32 } else { vb }
             }
             for y in 1u64..fh - 1u64 {
                 let row = y * fw
                 let vl = w.field[off + row] * keep
-                w.field_tmp[row] = if vl < 1.0e-6f32 { 0.0f32 } else { vl }
+                w.field_tmp[off + row] = if vl < 1.0e-6f32 { 0.0f32 } else { vl }
                 let vr = w.field[off + row + fw - 1u64] * keep
-                w.field_tmp[row + fw - 1u64] = if vr < 1.0e-6f32 { 0.0f32 } else { vr }
+                w.field_tmp[off + row + fw - 1u64] = if vr < 1.0e-6f32 { 0.0f32 } else { vr }
 
                 for x in 1u64..fw - 1u64 {
                     let c = row + x
                     let s = w.field[off + c] * center_w
                         + (w.field[off + c - 1u64] + w.field[off + c + 1u64]
                             + w.field[off + c - fw] + w.field[off + c + fw]) * neigh_w
-                    w.field_tmp[c] = if s < 1.0e-6f32 { 0.0f32 } else { s }
+                    w.field_tmp[off + c] = if s < 1.0e-6f32 { 0.0f32 } else { s }
                 }
             }
         } else {
@@ -930,18 +939,17 @@ priv fn fade_and_spread_fields(mut w: World) {
                     let s = w.field[off + c] * center_w
                         + (w.field[off + row + lx] + w.field[off + row + rx]
                             + w.field[off + up_row + x] + w.field[off + dn_row + x]) * neigh_w
-                    w.field_tmp[c] = if s < 1.0e-6f32 { 0.0f32 } else { s }
+                    w.field_tmp[off + c] = if s < 1.0e-6f32 { 0.0f32 } else { s }
                 }
             }
         }
         if has_walls {
             for i in 0u64..plen {
-                w.field[off + i] = if w.wall_mask[i] != 0u8 { 0.0f32 } else { w.field_tmp[i] }
-            }
-        } else {
-            for i in 0u64..plen {
-                w.field[off + i] = w.field_tmp[i]
+                if w.wall_mask[i] != 0u8 {
+                    w.field_tmp[off + i] = 0.0f32
+                }
             }
         }
     }
+    std.mem.swap(mut w.field, mut w.field_tmp)
 }
