@@ -14,11 +14,11 @@ function post(msg) {
   self.postMessage(msg);
 }
 
-function requestFallbackConfirmation(details) {
+function requestConfirmation(type, details) {
   return new Promise((resolve) => {
     const confirmId = nextConfirmId++;
     pendingConfirms.set(confirmId, resolve);
-    post({ type: "confirm-fallback", confirmId, details });
+    post({ type, confirmId, details });
   });
 }
 
@@ -28,7 +28,7 @@ self.onmessage = async (event) => {
   const { id, type } = msg;
 
   try {
-    if (type === "confirm-fallback-reply") {
+    if (type === "confirm-reply") {
       const resolve = pendingConfirms.get(msg.confirmId);
       if (resolve) {
         pendingConfirms.delete(msg.confirmId);
@@ -54,7 +54,9 @@ self.onmessage = async (event) => {
         const adapter = getAdapter(entry?.runtime);
         const handle = await adapter.load(entry, {
           onStatus: (status) => post({ type: "status", status }),
-          onConfirmFallbackDownload: requestFallbackConfirmation,
+          onConfirmFallbackDownload: (details) => requestConfirmation("confirm-fallback", details),
+          requireDownloadConsent: msg.requireConsent === true,
+          onConfirmDownload: (details) => requestConfirmation("confirm-download", details),
           device: msg.device || undefined,
         });
 

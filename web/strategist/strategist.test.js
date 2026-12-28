@@ -758,7 +758,7 @@ test("Finding B: recordApplied and commandsAt replay at appliedTick in original 
   strategist.dispose();
 });
 
-test("Finding B: recordings without applied commands are reported as not replayable without guessing", async () => {
+test("Finding B: recordings without applied-command data are not replayable; an empty run is", async () => {
   const recorder = createDecisionRecorder(info);
   recorder.record({
     stats: makeStats({ tick: 30 }),
@@ -775,7 +775,16 @@ test("Finding B: recordings without applied commands are reported as not replaya
   // Also test legacy shape with missing `applied` property altogether
   const legacyLog = { format: 1, model: logNoApplied.model, decisions: logNoApplied.decisions };
 
-  for (const rec of [logNoApplied, legacyLog]) {
+  const empty = checkReplayable(logNoApplied);
+  assert.deepEqual([empty.replayable, empty.status, empty.appliedCount], [true, "empty", 0]);
+  assert.deepEqual(commandsAt(logNoApplied, 30), [], "must not guess from decision.tick");
+  const emptyReplay = await createReplayStrategist(logNoApplied);
+  await emptyReplay.load();
+  assert.equal(emptyReplay.replayStatus, "empty");
+  assert.deepEqual(await emptyReplay.decide(makeStats({ tick: 30 })), []);
+
+  for (const rec of [legacyLog]) {
+    assert.equal(checkReplayable(rec).status, "no-applied-data");
     const check = checkReplayable(rec);
     assert.equal(check.replayable, false);
     assert.ok(check.reason && check.reason.length > 0);
@@ -860,7 +869,7 @@ test("the fallback question is relayed from the worker to the page and defaults 
             if (msg.type === "load") {
               loadId = msg.id;
               queueMicrotask(() => w.onmessage?.({ data: { type: "confirm-fallback", confirmId: 1, details: {} } }));
-            } else if (msg.type === "confirm-fallback-reply") {
+            } else if (msg.type === "confirm-reply") {
               reply = msg.approved;
               const data = msg.approved
                 ? { id: loadId, type: "loaded", device: "wasm" }
@@ -917,4 +926,129 @@ test("load() can be retried after the worker factory throws", async () => {
   await assert.rejects(strategist.load(), /no workers/);
   assert.equal(calls, 2);
   strategist.dispose();
+});
+
+test("a repeat load downloads an uncached model only when the callback returns true", async () => {
+  const entry = manifest.models[0];
+  const run = async ({ cached, onConfirmDownload, requireDownloadConsent = true }) => {
+    let downloads = 0;
+    const error = await transformersAdapter
+      .load(entry, {
+        requireDownloadConsent,
+        onConfirmDownload,
+        isCached: async () => (typeof cached === "function" ? cached() : cached),
+        detectDeviceFn: async () => "wasm",
+        importRuntime: async () => ({ env: {}, pipeline: async () => (downloads++, { tokenizer: {} }) }),
+      })
+      .then(() => null, (e) => e);
+    return { downloads, code: error?.code ?? null };
+  };
+  const blocked = () => {
+    throw new Error("cache blocked");
+  };
+  for (const cached of [false, blocked]) {
+    for (const cb of [undefined, () => false, () => "yes"]) {
+      assert.deepEqual(await run({ cached, onConfirmDownload: cb }), { downloads: 0, code: "DOWNLOAD_DECLINED" });
+    }
+    assert.deepEqual(await run({ cached, onConfirmDownload: async () => true }), { downloads: 1, code: null });
+  }
+  assert.deepEqual(await run({ cached: true }), { downloads: 1, code: null });
+  assert.deepEqual(await run({ cached: false, requireDownloadConsent: false }), { downloads: 1, code: null });
+});
+
+test("the reload after a timeout and a later load() both require consent; the first load does not", async () => {
+  const flags = [];
+  const answers = [];
+  const statuses = [];
+  const strategist = await createStrategist({
+    timeoutMs: 20,
+    onStatus: (s) => statuses.push(s),
+    workerFactory: () => {
+      let loadId = null;
+      const w = {
+        onmessage: null,
+        onerror: null,
+        postMessage(msg) {
+          const send = (data) => queueMicrotask(() => w.onmessage?.({ data }));
+          if (msg.type === "load") {
+            loadId = msg.id;
+            flags.push(msg.requireConsent);
+            if (msg.requireConsent) send({ type: "confirm-download", confirmId: 1, details: {} });
+            else send({ id: msg.id, type: "loaded", device: "wasm" });
+          } else if (msg.type === "confirm-reply") {
+            answers.push(msg.approved);
+            send({ id: loadId, type: "error", message: "declined", code: "DOWNLOAD_DECLINED" });
+          }
+        },
+        terminate() {},
+      };
+      return w;
+    },
+  });
+  await strategist.load();
+  await strategist.decide(makeStats({ tick: 300 }), []);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(statuses.at(-1)?.code, "DOWNLOAD_DECLINED");
+  await assert.rejects(strategist.load(), /declined/);
+  assert.deepEqual(flags, [false, true, true]);
+  assert.deepEqual(answers, [false, false]);
+  strategist.dispose();
+});
+
+test("reloads stop after three timeouts in a row, and a good answer resets the count", async () => {
+  for (const fallbackOnError of [false, true]) {
+    let hang = true;
+    let workers = 0;
+    const statuses = [];
+    const strategist = await createStrategist({
+      timeoutMs: 15,
+      fallbackOnError,
+      onStatus: (s) => statuses.push(s),
+      workerFactory: () => {
+        workers++;
+        const w = {
+          onmessage: null,
+          onerror: null,
+          postMessage(msg) {
+            const send = (data) => queueMicrotask(() => w.onmessage?.({ data }));
+            if (msg.type === "load") send({ id: msg.id, type: "loaded", device: "wasm" });
+            else if (!hang) send({ id: msg.id, type: "result", rawText: "{}", durationMs: 1 });
+          },
+          terminate() {},
+        };
+        return w;
+      },
+    });
+    const decide = async () => {
+      const out = await strategist.decide(makeStats({ tick: 300, food: 15 }), []);
+      await new Promise((r) => setTimeout(r, 5));
+      return out;
+    };
+    await strategist.load();
+    await decide();
+    await decide();
+    hang = false;
+    await decide(); // resets the count
+    hang = true;
+    await decide();
+    await decide();
+    assert.equal(statuses.at(-1).state, "ready");
+    await decide();
+    const last = statuses.at(-1);
+    assert.equal(last.state, fallbackOnError ? "fallback" : "stopped");
+    assert.equal(last.reason, "repeated-timeouts");
+    assert.equal(workers, 5, "no reload after the third timeout in a row");
+    const after = await decide();
+    assert.equal(after.length > 0, fallbackOnError);
+    assert.equal(workers, 5);
+    strategist.dispose();
+  }
+});
+
+test("the adapter imports the same transformers build that structured output imports", () => {
+  for (const entry of manifest.models.filter((m) => m.runtime === "transformers.js")) {
+    const { tfUrl } = transformersAdapter.runtimeUrls(entry);
+    assert.equal(tfUrl, `https://cdn.jsdelivr.net/npm/@huggingface/transformers@${entry.runtimeVersion}/+esm`);
+    assert.equal(describeDownload(entry.id).runtimeSources.filter((u) => u.includes("/transformers@")).length, 1);
+  }
 });
