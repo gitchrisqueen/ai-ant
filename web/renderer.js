@@ -532,6 +532,7 @@ function createWebGL2Renderer(canvas, maxAnts) {
 
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.viewport(0, 0, canvas.width, canvas.height);
 
   return {
     backend: "webgl2",
@@ -879,12 +880,49 @@ function createCanvas2DRenderer(canvas) {
   };
 }
 
-export function createRenderer(canvas, maxAnts = 5000) {
+// Returns the renderer and the canvas it draws on. That canvas can differ from the one passed in,
+// so callers attach their listeners to `renderer.canvas`.
+// onContext("lost" | "restored" | "failed") reports what happens to the WebGL context.
+export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}) {
+  let inner = null;
   try {
-    const glRenderer = createWebGL2Renderer(canvas, maxAnts);
-    if (glRenderer) return glRenderer;
+    inner = createWebGL2Renderer(canvas, maxAnts);
   } catch {
-    // Fall back to Canvas 2D
+    // The canvas now belongs to WebGL and can never give a 2D context. Use a fresh one.
+    const fresh = canvas.cloneNode(false);
+    canvas.replaceWith(fresh);
+    canvas = fresh;
   }
-  return createCanvas2DRenderer(canvas);
+  if (!inner) return { ...createCanvas2DRenderer(canvas), canvas };
+
+  const { backend, rendererInfo, isSoftware } = inner;
+  let lost = false;
+  canvas.addEventListener("webglcontextlost", (ev) => {
+    ev.preventDefault(); // without this the browser never restores the context
+    lost = true;
+    onContext("lost");
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    try {
+      // Every program, buffer and texture died with the old context.
+      inner = createWebGL2Renderer(canvas, maxAnts);
+      lost = false;
+      onContext("restored");
+    } catch {
+      onContext("failed");
+    }
+  });
+
+  return {
+    backend,
+    rendererInfo,
+    isSoftware,
+    canvas,
+    resize(cssW, cssH, dpr) {
+      inner.resize(cssW, cssH, dpr);
+    },
+    render(frame) {
+      if (!lost) inner.render(frame);
+    },
+  };
 }

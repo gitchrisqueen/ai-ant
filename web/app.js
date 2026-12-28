@@ -70,7 +70,6 @@ function clamp(v, lo, hi) {
 }
 
 async function boot() {
-  const canvas = document.getElementById("colony-canvas");
   const engineBadge = document.getElementById("engine-badge");
   const metricTime = document.getElementById("metric-time");
   const metricAnts = document.getElementById("metric-ants");
@@ -116,11 +115,19 @@ async function boot() {
   const stats1 = new Float32Array(STATS_LEN);
   const inspectorGenes = new Float32Array(GENES_LEN);
 
-  const renderer = createRenderer(canvas, maxAntsCap);
-  metricRenderer.textContent =
-    renderer.backend === "webgl2"
-      ? `WebGL2 (${renderer.isSoftware ? "software" : "GPU"})`
-      : "Canvas 2D (fallback)";
+  const renderer = createRenderer(document.getElementById("colony-canvas"), maxAntsCap, (event) => {
+    if (event === "lost") metricRenderer.textContent = "WebGL2 lost, waiting to restore";
+    else if (event === "failed") metricRenderer.textContent = "WebGL2 could not restart. Reload the page.";
+    else showRenderer();
+  });
+  const canvas = renderer.canvas;
+  function showRenderer() {
+    metricRenderer.textContent =
+      renderer.backend === "webgl2"
+        ? `WebGL2 (${renderer.isSoftware ? "software" : "GPU"})`
+        : "Canvas 2D (fallback)";
+  }
+  showRenderer();
 
   // Simulation settings
   const state = {
