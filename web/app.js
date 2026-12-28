@@ -341,6 +341,17 @@ async function boot() {
     drawGenesChart(chartGenesCanvas, state.history, colIdx, isDark);
   }
 
+  // Wide screens have room under the world, so the charts go there. Narrow screens keep them
+  // with the other instruments.
+  const chartsSection = document.getElementById("section-charts");
+  const wideScreen = window.matchMedia("(min-width: 1025px)");
+  function placeCharts() {
+    if (wideScreen.matches) document.querySelector(".stage-col").append(chartsSection);
+    else document.getElementById("section-inspector").before(chartsSection);
+    updateCharts();
+  }
+  wideScreen.addEventListener("change", placeCharts);
+
   // --- Ant Inspector ---
   const inspEmpty = document.getElementById("inspector-empty");
   const inspDetail = document.getElementById("inspector-detail");
@@ -1609,6 +1620,7 @@ async function boot() {
   applyTheme(theme);
   syncCanvasSize();
   createFreshWorld();
+  placeCharts();
   requestAnimationFrame(tickLoop);
 }
 

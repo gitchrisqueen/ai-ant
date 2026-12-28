@@ -88,7 +88,8 @@ export function drawPopulationChart(canvas, history, hasColony1, isDark) {
   const { ctx, w, h } = setupCanvas(canvas);
   ctx.clearRect(0, 0, w, h);
 
-  const pad = { left: 34, right: 8, top: 8, bottom: 16 };
+  // The top padding holds the food label, clear of a dashed line that reaches the maximum.
+  const pad = { left: 34, right: 8, top: 18, bottom: 16 };
   drawGrid(ctx, w, h, pad, isDark);
 
   let maxPop = 50;
@@ -132,7 +133,7 @@ export function drawPopulationChart(canvas, history, hasColony1, isDark) {
   ctx.fillStyle = food0Col;
   ctx.textAlign = "right";
   ctx.textBaseline = "top";
-  ctx.fillText(`${maxFood} food`, w - pad.right, pad.top - 2);
+  ctx.fillText(`${maxFood} food`, w - pad.right, 2);
   ctx.fillStyle = isDark ? "#9da297" : "#625c51";
 
   if (history.length > 0) {
