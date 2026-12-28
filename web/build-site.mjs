@@ -208,9 +208,9 @@ export function stampVersion(html, { version, commit }) {
   );
 }
 
-// Notes for developers and tests are not part of the published site.
+// Notes for developers, tests and package manifests are not part of the published site.
 function isPublished(path) {
-  return !/(\.md|\.test\.m?js)$|[\\/]test$/.test(path);
+  return !/(\.md|\.test\.m?js|(^|[\\/])package\.json)$|[\\/]test$/.test(path);
 }
 
 function copyWebToSite(webDir, siteDir) {
@@ -260,7 +260,9 @@ export async function buildSite(options = {}) {
 
   const { arenaSource, arenaEntries } = await loadValidatedArenaEntries(arenaDir);
   if (arenaSource) {
-    cpSync(arenaDir, join(siteDir, "arena"), { recursive: true, filter: isPublished });
+    // Only the module the browser imports. The rest of arena/ is command-line tooling for Node.
+    mkdirSync(join(siteDir, "arena"), { recursive: true });
+    cpSync(join(arenaDir, "index.js"), join(siteDir, "arena", "index.js"));
     if (arenaEntries.length > 0) {
       writeFileSync(join(siteDir, "arena-entries.json"), JSON.stringify(arenaEntries, null, 2), "utf8");
     }
