@@ -1,0 +1,484 @@
+namespace antcore
+
+// WebAssembly FFI exports matching docs/contract.md.
+
+@export("ant_new")
+pub fn ant_new(
+    seed: u32,
+    width: u32,
+    height: u32,
+    max_ants: u32,
+    colonies: u32,
+    brain0: u32,
+    brain1: u32,
+) -> u64 {
+    let .Some(w) = world_new(seed, width, height, max_ants, colonies, brain0, brain1) else {
+        return 0u64
+    }
+    match std.hot.try_box_new<World>(move w) {
+        .Ok(h) => h,
+        .Err(_) => 0u64,
+    }
+}
+
+@export("ant_free")
+pub fn ant_free(handle: u64) -> bool {
+    std.hot.try_box_drop<World>(handle)
+}
+
+@export("ant_step")
+pub fn ant_step(handle: u64, ticks: u32) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    for _ in 0u32..ticks {
+        step_one_tick(mut w)
+    }
+    w.tick
+}
+
+@export("ant_read_ants")
+pub fn ant_read_ants(handle: u64, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    read_ants_into(w, mut out[0u64..len])
+}
+
+@export("ant_read_things")
+pub fn ant_read_things(handle: u64, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    read_things_into(w, mut out[0u64..len])
+}
+
+@export("ant_read_field")
+pub fn ant_read_field(handle: u64, colony: u32, channel: u32, mut out: [u8]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    read_field_into(w, colony, channel, mut out[0u64..len])
+}
+
+@export("ant_read_stats")
+pub fn ant_read_stats(handle: u64, colony: u32, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    read_stats_into(w, colony, mut out[0u64..len])
+}
+
+@export("ant_read_genes")
+pub fn ant_read_genes(handle: u64, ant_id: u32, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    read_genes_into(w, ant_id, mut out[0u64..len])
+}
+
+@export("ant_input")
+pub fn ant_input(handle: u64, kind: u32, x: f32, y: f32, value: f32) -> bool {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return false }
+    defer { std.hot.box_put<World>(handle, move w) }
+    apply_input(mut w, kind, x, y, value)
+}
+
+@export("ant_set")
+pub fn ant_set(handle: u64, colony: u32, key: u32, value: f32) -> bool {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return false }
+    defer { std.hot.box_put<World>(handle, move w) }
+    apply_set(mut w, colony, key, value)
+}
+
+@export("ant_set_founder")
+pub fn ant_set_founder(handle: u64, colony: u32, genes: [f32]) -> bool {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return false }
+    defer { std.hot.box_put<World>(handle, move w) }
+    apply_set_founder(mut w, colony, genes)
+}
+
+@export("ant_hash")
+pub fn ant_hash(handle: u64) -> u64 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u64 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    compute_hash(w)
+}
+
+pub fn main() -> u8 { 0u8 }
+
+priv fn read_ants_into(w: World, mut out: [f32]) -> u32 {
+    let cap = out.len() / ANT_RECORD_FLOATS
+    let alive = w.alive.to_u64()
+    let n = if alive < cap { alive } else { cap }
+    for i in 0u64..n {
+        let base = i * ANT_RECORD_FLOATS
+        let age_frac = if w.ant_max_age[i] > 0.0f32 {
+            clamp_f32(w.ant_age[i] / w.ant_max_age[i], 0.0f32, 1.0f32)
+        } else {
+            1.0f32
+        }
+        out[base + 0u64] = w.ant_x[i]
+        out[base + 1u64] = w.ant_y[i]
+        out[base + 2u64] = w.ant_heading[i]
+        out[base + 3u64] = w.ant_state[i].to_f32()
+        out[base + 4u64] = w.ant_colony[i].to_f32()
+        out[base + 5u64] = age_frac
+        out[base + 6u64] = w.ant_energy[i]
+        out[base + 7u64] = w.ant_id[i].to_f32()
+    }
+    n.to_u32()
+}
+
+priv fn read_things_into(w: World, mut out: [f32]) -> u32 {
+    let cap = out.len() / THING_RECORD_FLOATS
+    let total = w.thing_count.to_u64()
+    let n = if total < cap { total } else { cap }
+    for i in 0u64..n {
+        let base = i * THING_RECORD_FLOATS
+        out[base + 0u64] = w.thing_kind[i].to_f32()
+        out[base + 1u64] = w.thing_x[i]
+        out[base + 2u64] = w.thing_y[i]
+        out[base + 3u64] = w.thing_size[i]
+        out[base + 4u64] = w.thing_colony[i].to_f32()
+    }
+    n.to_u32()
+}
+
+priv fn read_field_into(w: World, colony: u32, channel: u32, mut out: [u8]) -> u32 {
+    if colony >= w.colonies || channel > 1u32 { return 0u32 }
+    let plen = w.plane_len
+    if out.len() < plen { return 0u32 }
+    let off = (colony.to_u64() * 2u64 + channel.to_u64()) * plen
+    for i in 0u64..plen {
+        let v = clamp_f32(w.field[off + i], 0.0f32, 1.0f32)
+        out[i] = (v * 255.0f32 + 0.5f32).to_u8()
+    }
+    plen.to_u32()
+}
+
+priv fn read_stats_into(w: World, colony: u32, mut out: [f32]) -> u32 {
+    if colony >= w.colonies || out.len() < STATS_FLOATS { return 0u32 }
+    let cu = colony.to_u64()
+    let col_u8 = colony.to_u8()
+    let alive_c: u32 = 0u32
+    let carrying_c: u32 = 0u32
+    let gen_sum: f64 = 0.0f64
+    let gsum: [f64; 8] = [0.0f64; 8]
+
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_colony[i] == col_u8 {
+            alive_c += 1u32
+            if w.ant_state[i] == STATE_CARRY { carrying_c += 1u32 }
+            gen_sum += w.ant_gen[i].to_f64()
+            let gbase = i * GENES
+            for k in 0u64..8u64 {
+                gsum[k] += w.ant_genes[gbase + k].to_f64()
+            }
+        }
+    }
+
+    let eggs: u32 = 0u32
+    let larvae: u32 = 0u32
+    let pupae: u32 = 0u32
+    for b in 0u64..w.brood_count.to_u64() {
+        if w.brood_colony[b] == col_u8 {
+            let st = w.brood_stage[b]
+            if st == BROOD_EGG { eggs += 1u32 }
+            else if st == BROOD_LARVA { larvae += 1u32 }
+            else if st == BROOD_PUPA { pupae += 1u32 }
+        }
+    }
+
+    out[0] = w.tick.to_f32()
+    out[1] = alive_c.to_f32()
+    out[2] = eggs.to_f32()
+    out[3] = larvae.to_f32()
+    out[4] = pupae.to_f32()
+    out[5] = w.food_stored[cu]
+    out[6] = w.total_births[cu].to_f32()
+    out[7] = w.total_deaths[cu].to_f32()
+    out[8] = if alive_c > 0u32 { (gen_sum / alive_c.to_f64()).to_f32() } else { 0.0f32 }
+    out[9] = w.highest_gen[cu].to_f32()
+    out[10] = w.total_delivered[cu]
+    let inv = if alive_c > 0u32 { 1.0f64 / alive_c.to_f64() } else { 0.0f64 }
+    for k in 0u64..8u64 {
+        out[11u64 + k] = (gsum[k] * inv).to_f32()
+    }
+    out[19] = carrying_c.to_f32()
+    1u32
+}
+
+priv fn read_genes_into(w: World, ant_id: u32, mut out: [f32]) -> u32 {
+    if ant_id == 0u32 || out.len() < GENES { return 0u32 }
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_id[i] == ant_id {
+            let gbase = i * GENES
+            for k in 0u64..GENES {
+                out[k] = w.ant_genes[gbase + k]
+            }
+            return 1u32
+        }
+    }
+    0u32
+}
+
+priv fn apply_input(mut w: World, kind: u32, x: f32, y: f32, value: f32) -> bool {
+    if !x.is_finite() || !y.is_finite() || !value.is_finite() || value <= 0.0f32 {
+        return false
+    }
+    let cx = clamp_f32(x, 0.0f32, w.w_f)
+    let cy = clamp_f32(y, 0.0f32, w.h_f)
+
+    if kind == 1u32 {
+        // Refuse heap sizes that f32 cannot count down by 1 (above 2^24 = 16,777,216).
+        if value >= 1.0f32 && (value - 1.0f32) == value { return false }
+        return add_thing(mut w, THING_FOOD, cx, cy, value, -1i8)
+    }
+    if kind == 2u32 {
+        return add_thing(mut w, THING_WALL, cx, cy, clamp_f32(value, 4.0f32, 200.0f32), -1i8)
+    }
+    if kind == 3u32 {
+        // Erase walls and food within radius `value` (never erase nests).
+        let i: u64 = 0u64
+        while i < w.thing_count.to_u64() {
+            let tk = w.thing_kind[i]
+            if tk == THING_FOOD || tk == THING_WALL {
+                let dx = w.thing_x[i] - cx
+                let dy = w.thing_y[i] - cy
+                let tr = if tk == THING_FOOD { food_radius(w.thing_size[i]) } else { w.thing_size[i] }
+                let reach = value + tr
+                if dx * dx + dy * dy <= reach * reach {
+                    remove_thing_at(mut w, i)
+                    continue
+                }
+            }
+            i += 1u64
+        }
+        return true
+    }
+    if kind == 4u32 {
+        // Remove ants within radius `value` (counts as deaths).
+        let r2 = value * value
+        let i: u64 = 0u64
+        while i < w.alive.to_u64() {
+            let dx = w.ant_x[i] - cx
+            let dy = w.ant_y[i] - cy
+            if dx * dx + dy * dy <= r2 {
+                kill_ant_at(mut w, i)
+                continue
+            }
+            i += 1u64
+        }
+        return true
+    }
+    if kind == 5u32 {
+        // Wipe scent within radius `value` across all colonies & channels.
+        let r2 = value * value
+        let gx0 = if cx > value { (cx - value).to_u32() >> 2u32 } else { 0u32 }
+        let gy0 = if cy > value { (cy - value).to_u32() >> 2u32 } else { 0u32 }
+        let gx1 = clamp_u32((cx + value).to_u32() >> 2u32, 0u32, w.fw - 1u32)
+        let gy1 = clamp_u32((cy + value).to_u32() >> 2u32, 0u32, w.fh - 1u32)
+        let planes = w.colonies.to_u64() * 2u64
+        let gy = gy0
+        while gy <= gy1 {
+            let py = gy.to_f32() * 4.0f32 + 2.0f32
+            let dy = py - cy
+            let dy2 = dy * dy
+            let row = gy.to_u64() * w.fw.to_u64()
+            let gx = gx0
+            while gx <= gx1 {
+                let px = gx.to_f32() * 4.0f32 + 2.0f32
+                let dx = px - cx
+                if dx * dx + dy2 <= r2 {
+                    let cell = row + gx.to_u64()
+                    for p in 0u64..planes {
+                        w.field[p * w.plane_len + cell] = 0.0f32
+                    }
+                }
+                gx += 1u32
+            }
+            gy += 1u32
+        }
+        return true
+    }
+    false
+}
+
+priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
+    if !value.is_finite() { return false }
+    if key == 1u32 {
+        w.scent_fade = clamp_f32(value, 0.0f32, 1.0f32)
+        return true
+    }
+    if key == 2u32 {
+        w.food_rate = clamp_f32(value, 0.0f32, 1.0f32)
+        return true
+    }
+    if key == 3u32 {
+        w.mutation_rate = clamp_f32(value, 0.0f32, 1.0f32)
+        return true
+    }
+    if key == 4u32 {
+        w.temperature = clamp_f32(value, 0.0f32, 1.0f32)
+        return true
+    }
+    if key == 5u32 {
+        if colony >= w.colonies { return false }
+        w.outside_share[colony.to_u64()] = clamp_f32(value, 0.0f32, 1.0f32)
+        return true
+    }
+    if key == 6u32 {
+        if colony >= w.colonies { return false }
+        w.scent_strength[colony.to_u64()] = clamp_f32(value, 0.0f32, 2.0f32)
+        return true
+    }
+    if key == 7u32 {
+        if colony >= w.colonies { return false }
+        w.brood_feed[colony.to_u64()] = clamp_f32(value, 0.0f32, 1.0f32)
+        return true
+    }
+    if key == 8u32 {
+        if w.tick != 0u32 || colony >= w.colonies { return false }
+        if value < 1.0f32 || value > MAX_START_ADULTS.to_f32() { return false }
+        let n = value.to_u32()
+        if n < 1u32 || n > MAX_START_ADULTS || n > w.max_ants { return false }
+        return set_colony_start_adults(mut w, colony, n)
+    }
+    if key == 9u32 {
+        if value != 0.0f32 && value != 1.0f32 { return false }
+        w.parent_mode = value.to_u32()
+        return true
+    }
+    false
+}
+
+priv fn apply_set_founder(mut w: World, colony: u32, genes: [f32]) -> bool {
+    if w.tick != 0u32 || colony >= w.colonies || genes.len() != GENES {
+        return false
+    }
+    for k in 0u64..GENES {
+        if !genes[k].is_finite() { return false }
+    }
+    let cu = colony.to_u64()
+    let fbase = cu * GENES
+    for k in 0u64..8u64 {
+        w.founder_genes[fbase + k] = clamp_f32(genes[k], 0.0f32, 1.0f32)
+    }
+    for k in 8u64..67u64 {
+        w.founder_genes[fbase + k] = clamp_f32(genes[k], -4.0f32, 4.0f32)
+    }
+    for k in 67u64..72u64 {
+        w.founder_genes[fbase + k] = 0.0f32
+    }
+    w.has_founder[cu] = true
+    let col_u8 = colony.to_u8()
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_colony[i] == col_u8 {
+            let gbase = i * GENES
+            for k in 0u64..GENES {
+                w.ant_genes[gbase + k] = w.founder_genes[fbase + k]
+            }
+        }
+    }
+    for b in 0u64..w.brood_count.to_u64() {
+        if w.brood_colony[b] == col_u8 {
+            let bbase = b * GENES
+            for k in 0u64..GENES {
+                w.brood_genes[bbase + k] = w.founder_genes[fbase + k]
+            }
+        }
+    }
+    true
+}
+
+@inline @overflow(wrap)
+priv fn hash_u64(h: u64, v: u64) -> u64 {
+    (h ^ v) * 0x0000_0100_0000_01B3u64
+}
+
+@inline
+priv fn hash_f32(h: u64, v: f32) -> u64 {
+    let bits = if v == 0.0f32 { 0u32 } else { v.to_bits() }
+    hash_u64(h, bits.to_u64())
+}
+
+priv fn compute_hash(w: World) -> u64 {
+    let h: u64 = 0xCBF2_9CE4_8422_2325u64
+    h = hash_u64(h, w.width.to_u64())
+    h = hash_u64(h, w.height.to_u64())
+    h = hash_u64(h, w.max_ants.to_u64())
+    h = hash_u64(h, w.colonies.to_u64())
+    h = hash_u64(h, w.brain0.to_u64())
+    h = hash_u64(h, w.brain1.to_u64())
+    h = hash_u64(h, w.tick.to_u64())
+    h = hash_u64(h, w.rng.to_u64())
+    h = hash_u64(h, w.alive.to_u64())
+    h = hash_u64(h, w.next_ant_id.to_u64())
+    h = hash_u64(h, w.brood_count.to_u64())
+    h = hash_u64(h, w.thing_count.to_u64())
+    h = hash_f32(h, w.food_spawn_accum)
+    h = hash_f32(h, w.scent_fade)
+    h = hash_f32(h, w.food_rate)
+    h = hash_f32(h, w.mutation_rate)
+    h = hash_f32(h, w.temperature)
+    h = hash_u64(h, w.parent_mode.to_u64())
+
+    for c in 0u64..w.colonies.to_u64() {
+        h = hash_f32(h, w.outside_share[c])
+        h = hash_f32(h, w.scent_strength[c])
+        h = hash_f32(h, w.brood_feed[c])
+        h = hash_f32(h, w.food_stored[c])
+        h = hash_u64(h, w.total_births[c].to_u64())
+        h = hash_u64(h, w.total_deaths[c].to_u64())
+        h = hash_f32(h, w.total_delivered[c])
+        h = hash_u64(h, w.highest_gen[c].to_u64())
+        h = hash_f32(h, w.lay_timer[c])
+    }
+    for i in 0u64..w.alive.to_u64() {
+        h = hash_f32(h, w.ant_x[i])
+        h = hash_f32(h, w.ant_y[i])
+        h = hash_f32(h, w.ant_heading[i])
+        h = hash_u64(h, w.ant_state[i].to_u64())
+        h = hash_u64(h, w.ant_colony[i].to_u64())
+        h = hash_f32(h, w.ant_age[i])
+        h = hash_f32(h, w.ant_max_age[i])
+        h = hash_f32(h, w.ant_energy[i])
+        h = hash_f32(h, w.ant_fresh[i])
+        h = hash_u64(h, w.ant_id[i].to_u64())
+        h = hash_u64(h, w.ant_gen[i].to_u64())
+        h = hash_u64(h, w.ant_deliv_recent[i].to_u64())
+        if w.ant_deliv_recent[i] > 0u16 {
+            let cap_u = w.max_ants.to_u64()
+            for wd in 0u64..DELIV_WORDS {
+                h = hash_u64(h, w.ant_deliv_bits[wd * cap_u + i].to_u64())
+            }
+        }
+        let gbase = i * GENES
+        for k in 0u64..GENES {
+            h = hash_f32(h, w.ant_genes[gbase + k])
+        }
+    }
+    for b in 0u64..w.brood_count.to_u64() {
+        h = hash_u64(h, w.brood_colony[b].to_u64())
+        h = hash_u64(h, w.brood_stage[b].to_u64())
+        h = hash_f32(h, w.brood_timer[b])
+        h = hash_f32(h, w.brood_food[b])
+        h = hash_u64(h, w.brood_gen[b].to_u64())
+        let bbase = b * GENES
+        for k in 0u64..GENES {
+            h = hash_f32(h, w.brood_genes[bbase + k])
+        }
+    }
+    for t in 0u64..w.thing_count.to_u64() {
+        h = hash_u64(h, w.thing_kind[t].to_u64())
+        h = hash_f32(h, w.thing_x[t])
+        h = hash_f32(h, w.thing_y[t])
+        h = hash_f32(h, w.thing_size[t])
+        h = hash_u64(h, w.thing_colony[t].to_u64())
+    }
+    let total_field = w.colonies.to_u64() * 2u64 * w.plane_len
+    for idx in 0u64..total_field {
+        h = hash_f32(h, w.field[idx])
+    }
+    h
+}
