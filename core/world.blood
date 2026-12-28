@@ -28,6 +28,8 @@ priv const BROOD_PUPA: u8 = 3
 
 priv const CROWD_SHIFT: u32 = 4
 priv const SPATIAL_SHIFT: u32 = 7
+priv const DELIV_WINDOW: u32 = 1800
+priv const DELIV_WORDS: u64 = 57
 
 @overflow(wrap)
 priv fn world_rng_next(r: u32) -> u32 {
@@ -136,12 +138,16 @@ priv struct World {
     ant_id: Vec<u32>
     ant_gen: Vec<u32>
     ant_genes: Vec<f32>
-    // Rolling 60s delivery count: 4 buckets of 15s (450 ticks each)
-    ant_deliv_b0: Vec<u16>
-    ant_deliv_b1: Vec<u16>
-    ant_deliv_b2: Vec<u16>
-    ant_deliv_b3: Vec<u16>
-    deliv_bucket: u32
+    // Exact 1,800-tick rolling delivery memory: running count + 1,800-bit ring (57 u32 words per ant)
+    ant_deliv_recent: Vec<u16>
+    ant_deliv_bits: Vec<u32>
+
+    // Per-tick phase scratch buffers (zero-alloc)
+    ant_act_scent: Vec<f32>
+    ant_near_food: Vec<i16>
+    claim_ant: Vec<u32>
+    claim_food: Vec<u16>
+    hatch_idx: Vec<u32>
 
     // Pending scent deposits for current tick (zero-alloc)
     dep_cell: Vec<u32>
@@ -316,11 +322,14 @@ priv fn world_new(
         ant_id: Vec.filled<u32>(cap, 0u32)
         ant_gen: Vec.filled<u32>(cap, 0u32)
         ant_genes: Vec.filled<f32>(cap * GENES, 0.0f32)
-        ant_deliv_b0: Vec.filled<u16>(cap, 0u16)
-        ant_deliv_b1: Vec.filled<u16>(cap, 0u16)
-        ant_deliv_b2: Vec.filled<u16>(cap, 0u16)
-        ant_deliv_b3: Vec.filled<u16>(cap, 0u16)
-        deliv_bucket: 0u32
+        ant_deliv_recent: Vec.filled<u16>(cap, 0u16)
+        ant_deliv_bits: Vec.filled<u32>(DELIV_WORDS * cap, 0u32)
+
+        ant_act_scent: Vec.filled<f32>(cap, 0.0f32)
+        ant_near_food: Vec.filled<i16>(cap, -1i16)
+        claim_ant: Vec.filled<u32>(cap, 0u32)
+        claim_food: Vec.filled<u16>(cap, 0u16)
+        hatch_idx: Vec.filled<u32>(cap, 0u32)
 
         dep_cell: Vec.filled<u32>(cap, 0u32)
         dep_plane: Vec.filled<u8>(cap, 0u8)
@@ -506,10 +515,11 @@ priv fn rebuild_initial_ants(mut w: World) {
             w.ant_fresh[idx] = 1.0f32
             w.ant_id[idx] = w.next_ant_id
             w.ant_gen[idx] = 0u32
-            w.ant_deliv_b0[idx] = 0u16
-            w.ant_deliv_b1[idx] = 0u16
-            w.ant_deliv_b2[idx] = 0u16
-            w.ant_deliv_b3[idx] = 0u16
+            w.ant_deliv_recent[idx] = 0u16
+            let cap_u = w.max_ants.to_u64()
+            for wd in 0u64..DELIV_WORDS {
+                w.ant_deliv_bits[wd * cap_u + idx] = 0u32
+            }
 
             let gbase = idx * GENES
             if w.has_founder[cu] {
@@ -560,10 +570,11 @@ priv fn kill_ant_at(mut w: World, idx: u64) {
         w.ant_fresh[idx] = w.ant_fresh[last]
         w.ant_id[idx] = w.ant_id[last]
         w.ant_gen[idx] = w.ant_gen[last]
-        w.ant_deliv_b0[idx] = w.ant_deliv_b0[last]
-        w.ant_deliv_b1[idx] = w.ant_deliv_b1[last]
-        w.ant_deliv_b2[idx] = w.ant_deliv_b2[last]
-        w.ant_deliv_b3[idx] = w.ant_deliv_b3[last]
+        w.ant_deliv_recent[idx] = w.ant_deliv_recent[last]
+        let cap_u = w.max_ants.to_u64()
+        for wd in 0u64..DELIV_WORDS {
+            w.ant_deliv_bits[wd * cap_u + idx] = w.ant_deliv_bits[wd * cap_u + last]
+        }
         let dst = idx * GENES
         let src = last * GENES
         for k in 0u64..GENES {

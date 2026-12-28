@@ -307,3 +307,151 @@ test "step_one_tick performs zero heap allocations" {
     }
     assert w.tick == 10u32
 }
+
+// --- Regression tests for review items 1, 2, 3, and queen laying ---
+
+test "item 1: fed larva finishes developing at low temp and without further food" {
+    let h = ant_new(7u32, 4u32, 4u32, 2u32, 1u32, 0u32, 0u32)
+    assert h != 0u64
+    assert ant_set(h, 0u32, 2u32, 0.0f32)
+    assert ant_input(h, 3u32, 0.0f32, 0.0f32, 10000.0f32)
+    assert ant_set(h, 0u32, 8u32, 1.0f32)
+    assert ant_set(h, 0u32, 5u32, 0.0f32)
+    assert ant_set(h, 0u32, 4u32, 0.4f32)
+    let stats = Vec.filled<f32>(20u64, 0.0f32)
+    assert ant_step(h, 4000u32) == 4000u32
+    assert ant_read_stats(h, 0u32, mut stats) == 1u32
+    assert stats[6] >= 2.0f32
+    assert ant_free(h)
+
+    // Also verify a larva that is already fed keeps developing when food store is 0.
+    let .Some(w) = world_new(7u32, 4u32, 4u32, 2u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    w.food_stored[0] = 0.0f32
+    w.brood_feed[0] = 0.0f32
+    w.brood_count = 1u32
+    w.brood_colony[0] = 0u8
+    w.brood_stage[0] = BROOD_LARVA
+    w.brood_food[0] = 1.0f32
+    w.brood_timer[0] = 539.5f32
+    step_one_tick(mut w)
+    assert w.brood_stage[0] == BROOD_PUPA
+}
+
+test "item 2: contested food and last brood slot are not biased to colony 0" {
+    let col0_food: u32 = 0u32
+    let col1_food: u32 = 0u32
+    let col0_brood: u32 = 0u32
+    let col1_brood: u32 = 0u32
+
+    for s in 1u32..41u32 {
+        let h = ant_new(s, 4u32, 4u32, 3u32, 2u32, 0u32, 0u32)
+        assert h != 0u64
+        assert ant_set(h, 0u32, 2u32, 0.0f32)
+        assert ant_input(h, 3u32, 0.0f32, 0.0f32, 10000.0f32)
+        assert ant_set(h, 0u32, 8u32, 1.0f32)
+        assert ant_set(h, 1u32, 8u32, 1.0f32)
+        assert ant_input(h, 1u32, 2.0f32, 2.0f32, 1.0f32)
+        let _ = ant_step(h, 1u32)
+        let ants = Vec.filled<f32>(3u64 * 8u64, 0.0f32)
+        let n = ant_read_ants(h, mut ants)
+        assert n == 2u32
+        for i in 0u64..n.to_u64() {
+            if ants[i * 8u64 + 3u64] == 1.0f32 {
+                if ants[i * 8u64 + 4u64] == 0.0f32 { col0_food += 1u32 } else { col1_food += 1u32 }
+            }
+        }
+        let _ = ant_step(h, 35u32)
+        let s0 = Vec.filled<f32>(20u64, 0.0f32)
+        let s1 = Vec.filled<f32>(20u64, 0.0f32)
+        assert ant_read_stats(h, 0u32, mut s0) == 1u32
+        assert ant_read_stats(h, 1u32, mut s1) == 1u32
+        if s0[2] > 0.0f32 { col0_brood += 1u32 }
+        if s1[2] > 0.0f32 { col1_brood += 1u32 }
+        assert ant_free(h)
+    }
+
+    assert col0_food > 0u32 && col1_food > 0u32
+    assert col0_brood > 0u32 && col1_brood > 0u32
+}
+
+test "item 3: parent ranking uses full score, distinct parents, exact 1800-tick memory" {
+    // Full score ranking: score 100 must beat 65 and 64.
+    let .Some(w) = world_new(7u32, 4u32, 4u32, 11u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    w.ant_deliv_recent[0] = 65u16
+    w.ant_deliv_recent[1] = 64u16
+    w.ant_deliv_recent[2] = 100u16
+    lay_egg(mut w, 0u32)
+    assert w.top_idx[0] == 2u32 || w.top_idx[1] == 2u32
+    assert w.top_idx[0] != 1u32 && w.top_idx[1] != 1u32
+
+    // Distinct parents when 2 adults exist (key 9 = 1, mutation = 0):
+    // parent 0 has all 0.0 genes, parent 1 has all 1.0 genes; child must mix both.
+    let .Some(w2) = world_new(7u32, 4u32, 4u32, 2u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    w2.rng = 1u32
+    w2.parent_mode = 1u32
+    w2.mutation_rate = 0.0f32
+    for g in 0u64..GENES {
+        w2.ant_genes[g] = 0.0f32
+        w2.ant_genes[GENES + g] = if g < 67u64 { 1.0f32 } else { 0.0f32 }
+    }
+    lay_egg(mut w2, 0u32)
+    let has_zero = false
+    let has_one = false
+    for g in 0u64..67u64 {
+        if w2.brood_genes[g] == 0.0f32 { has_zero = true }
+        if w2.brood_genes[g] == 1.0f32 { has_one = true }
+    }
+    assert has_zero && has_one
+
+    // Exact 1800-tick delivery memory: a delivery at tick 449 stays alive through tick 2248 and expires at 2249.
+    let .Some(w3) = world_new(7u32, 4u32, 4u32, 1u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    w3.food_rate = 0.0f32
+    w3.thing_count = 1u32
+    w3.things_dirty = true
+    w3.ant_max_age[0] = 100_000.0f32
+    w3.tick = 449u32
+    record_delivery(mut w3, 0u64)
+    for _ in 449u32..2248u32 {
+        step_one_tick(mut w3)
+    }
+    assert w3.ant_deliv_recent[0] == 1u16
+    step_one_tick(mut w3)
+    assert w3.ant_deliv_recent[0] == 0u16
+}
+
+test "queen laying rate scales with store / 100 capped at 10 eggs/s" {
+    let .Some(w_low) = world_new(7u32, 16u32, 16u32, 200u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    let .Some(w_high) = world_new(7u32, 16u32, 16u32, 200u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    w_low.food_rate = 0.0f32
+    w_high.food_rate = 0.0f32
+    w_low.thing_count = 1u32
+    w_low.things_dirty = true
+    w_high.thing_count = 1u32
+    w_high.things_dirty = true
+    w_low.food_stored[0] = 100.0f32
+    w_high.food_stored[0] = 800.0f32
+    for _ in 0u32..60u32 {
+        step_one_tick(mut w_low)
+        step_one_tick(mut w_high)
+    }
+    // At store=100: ~1 egg/s (~2 eggs in 2s). At store=800: ~8 eggs/s (~16 eggs in 2s).
+    assert w_high.brood_count > w_low.brood_count * 4u32
+}

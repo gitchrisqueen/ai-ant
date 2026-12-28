@@ -401,7 +401,6 @@ priv fn compute_hash(w: World) -> u64 {
     h = hash_u64(h, w.next_ant_id.to_u64())
     h = hash_u64(h, w.brood_count.to_u64())
     h = hash_u64(h, w.thing_count.to_u64())
-    h = hash_u64(h, w.deliv_bucket.to_u64())
     h = hash_f32(h, w.food_spawn_accum)
     h = hash_f32(h, w.scent_fade)
     h = hash_f32(h, w.food_rate)
@@ -432,10 +431,13 @@ priv fn compute_hash(w: World) -> u64 {
         h = hash_f32(h, w.ant_fresh[i])
         h = hash_u64(h, w.ant_id[i].to_u64())
         h = hash_u64(h, w.ant_gen[i].to_u64())
-        h = hash_u64(h, w.ant_deliv_b0[i].to_u64())
-        h = hash_u64(h, w.ant_deliv_b1[i].to_u64())
-        h = hash_u64(h, w.ant_deliv_b2[i].to_u64())
-        h = hash_u64(h, w.ant_deliv_b3[i].to_u64())
+        h = hash_u64(h, w.ant_deliv_recent[i].to_u64())
+        if w.ant_deliv_recent[i] > 0u16 {
+            let cap_u = w.max_ants.to_u64()
+            for wd in 0u64..DELIV_WORDS {
+                h = hash_u64(h, w.ant_deliv_bits[wd * cap_u + i].to_u64())
+            }
+        }
         let gbase = i * GENES
         for k in 0u64..GENES {
             h = hash_f32(h, w.ant_genes[gbase + k])

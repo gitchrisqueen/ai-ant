@@ -2,10 +2,10 @@ namespace antcore
 
 // Single-tick simulation step in the exact contract order:
 // 1. Sense last tick's scent, decide, move (with wall & boundary collisions).
-// 2. Pick-up and delivery (turn around, freshness = 1, lay new scent this tick).
+// 2. Pick-up and delivery, after every ant has moved (seeded draw for contested food).
 // 3. Searching lays home scent (ch 1), carrying lays food scent (ch 0), own colony only.
 // 4. Old field fades & spreads, then new scent is added.
-// 5. Eating, ageing, death, brood feeding/development, laying, hatching, food spawning.
+// 5. Eating, ageing, death, laying, hatching, in that order.
 
 priv fn sample_scent(w: World, plane_off: u64, x: f32, y: f32) -> f32 {
     if x < 0.0f32 || y < 0.0f32 || x >= w.w_f || y >= w.h_f {
@@ -37,7 +37,7 @@ priv fn find_nearest_food(w: World, x: f32, y: f32, max_dist: f32) -> i32 {
             let cur = w.food_head[row + gx.to_u64()]
             while cur >= 0i16 {
                 let ti = cur.to_u64()
-                if w.thing_size[ti] > 0.0f32 {
+                if w.thing_size[ti] >= 1.0f32 {
                     let dx = w.thing_x[ti] - x
                     let dy = w.thing_y[ti] - y
                     let r = food_radius(w.thing_size[ti])
@@ -65,22 +65,6 @@ priv fn find_nearest_food(w: World, x: f32, y: f32, max_dist: f32) -> i32 {
 priv fn step_one_tick(mut w: World) {
     if w.things_dirty {
         rebuild_thing_grids(mut w)
-    }
-
-    // Rotate 60s rolling delivery window every 15s (450 ticks).
-    if w.tick > 0u32 && (w.tick % 450u32) == 0u32 {
-        let nb = (w.deliv_bucket + 1u32) & 3u32
-        w.deliv_bucket = nb
-        let n_alive = w.alive.to_u64()
-        if nb == 0u32 {
-            for i in 0u64..n_alive { w.ant_deliv_b0[i] = 0u16 }
-        } else if nb == 1u32 {
-            for i in 0u64..n_alive { w.ant_deliv_b1[i] = 0u16 }
-        } else if nb == 2u32 {
-            for i in 0u64..n_alive { w.ant_deliv_b2[i] = 0u16 }
-        } else {
-            for i in 0u64..n_alive { w.ant_deliv_b3[i] = 0u16 }
-        }
     }
 
     // Build crowding grid (16x16 cells) in O(N).
@@ -115,12 +99,11 @@ priv fn step_one_tick(mut w: World) {
     } else {
         1.0f32 - ((w.temperature - 0.65f32) / 0.35f32) * 0.45f32
     }
-    let dep_count: u64 = 0u64
     let obs: [f32; 10] = [0.0f32; 10]
     let act: [f32; 3] = [0.0f32; 3]
     let has_walls = w.wall_count > 0u32
 
-    // Steps 1, 2, 3: sense, decide, move, pickup/delivery, record scent deposit.
+    // Step 1: Each ant senses the scent field as the last tick left it, decides, and moves.
     for i in 0u64..alive {
         let state = w.ant_state[i]
         let col = w.ant_colony[i]
@@ -142,6 +125,8 @@ priv fn step_one_tick(mut w: World) {
                 w.ant_y[i] = clamp_f32(ty, 2.0f32, w.h_f - 2.0f32)
             }
             w.ant_fresh[i] = 1.0f32
+            w.ant_act_scent[i] = 0.0f32
+            w.ant_near_food[i] = -1i16
             continue
         }
 
@@ -157,7 +142,6 @@ priv fn step_one_tick(mut w: World) {
         let g_sense_angle = w.ant_genes[gbase + 2u64]
         let g_turn_rate = w.ant_genes[gbase + 3u64]
         let g_wander = w.ant_genes[gbase + 4u64]
-        let g_scent_laid = w.ant_genes[gbase + 5u64]
 
         let sense_dist = 8.0f32 + 22.0f32 * g_sense_dist
         let sense_ang = 0.35f32 + 0.87f32 * g_sense_angle
@@ -308,67 +292,125 @@ priv fn step_one_tick(mut w: World) {
             nhy = w.sin_lut[b_idx]
         }
 
-        // Step 2: Pick-up and delivery.
-        let cur_state = state
-        let fresh = w.ant_fresh[i] * 0.992f32
-
-        if cur_state == STATE_SEARCH && near_food >= 0i32 {
-            let fi = near_food.to_u64()
-            if w.thing_size[fi] > 0.0f32 {
-                let fdx = w.thing_x[fi] - nx
-                let fdy = w.thing_y[fi] - ny
-                let pick_r = food_radius(w.thing_size[fi]) + 4.0f32
-                if fdx * fdx + fdy * fdy <= pick_r * pick_r {
-                    let take = if w.thing_size[fi] >= 1.0f32 { 1.0f32 } else { w.thing_size[fi] }
-                    w.thing_size[fi] -= take
-                    if w.thing_size[fi] <= 0.01f32 {
-                        remove_thing_at(mut w, fi)
-                        rebuild_thing_grids(mut w)
-                    }
-                    cur_state = STATE_CARRY
-                    fresh = 1.0f32
-                    new_head = wrap_tau(new_head + std.f32.PI)
-                    let t_idx = trig_index(new_head)
-                    nhx = w.cos_lut[t_idx]
-                    nhy = w.sin_lut[t_idx]
-                }
-            }
-        } else if cur_state == STATE_CARRY {
-            let dnx = nx - nx_nest
-            let dny = ny - ny_nest
-            if dnx * dnx + dny * dny <= NEST_RADIUS * NEST_RADIUS {
-                w.food_stored[cu] += 1.0f32
-                w.total_delivered[cu] += 1.0f32
-                record_delivery(mut w, i)
-                cur_state = STATE_SEARCH
-                fresh = 1.0f32
-                new_head = wrap_tau(new_head + std.f32.PI)
-                let t_idx = trig_index(new_head)
-                nhx = w.cos_lut[t_idx]
-                nhy = w.sin_lut[t_idx]
-            }
-        } else if cur_state == STATE_SEARCH {
-            let dnx = nx - nx_nest
-            let dny = ny - ny_nest
-            if dnx * dnx + dny * dny <= NEST_RADIUS * NEST_RADIUS {
-                fresh = 1.0f32
-            }
-        }
-
         w.ant_x[i] = nx
         w.ant_y[i] = ny
         w.ant_heading[i] = new_head
         w.ant_dir_x[i] = nhx
         w.ant_dir_y[i] = nhy
-        w.ant_state[i] = cur_state
-        w.ant_fresh[i] = fresh
+        w.ant_fresh[i] = w.ant_fresh[i] * 0.992f32
+        w.ant_act_scent[i] = a_scent
+        w.ant_near_food[i] = near_food.to_i16()
+    }
 
-        // Step 3: Queue scent deposit (searching -> home ch 1, carrying -> food ch 0).
-        let amt = a_scent * g_scent_laid * w.scent_strength[cu] * fresh
-        if amt > 0.0005f32 {
-            let gx = clamp_u32(nx.to_u32() >> 2u32, 0u32, w.fw - 1u32)
-            let gy = clamp_u32(ny.to_u32() >> 2u32, 0u32, w.fh - 1u32)
-            let lay_ch: u8 = if cur_state == STATE_CARRY { 0u8 } else { 1u8 }
+    // Step 2: Pick-up and delivery, after every ant has moved.
+    // Collect pick-up claims and settle them in seeded random order so neither colony has an edge.
+    let claim_count: u64 = 0u64
+    for i in 0u64..alive {
+        let state = w.ant_state[i]
+        let cu = w.ant_colony[i].to_u64()
+        let nx = w.ant_x[i]
+        let ny = w.ant_y[i]
+
+        if state == STATE_SEARCH {
+            let nf = w.ant_near_food[i]
+            if nf >= 0i16 {
+                let fi = nf.to_u64()
+                if w.thing_size[fi] >= 1.0f32 {
+                    let fdx = w.thing_x[fi] - nx
+                    let fdy = w.thing_y[fi] - ny
+                    let pick_r = food_radius(w.thing_size[fi]) + 4.0f32
+                    if fdx * fdx + fdy * fdy <= pick_r * pick_r {
+                        w.claim_ant[claim_count] = i.to_u32()
+                        w.claim_food[claim_count] = fi.to_u16()
+                        claim_count += 1u64
+                    }
+                }
+            }
+            // Freshness resets inside the nest even when food is in sight.
+            let dnx = nx - w.nest_x[cu]
+            let dny = ny - w.nest_y[cu]
+            if dnx * dnx + dny * dny <= NEST_RADIUS * NEST_RADIUS {
+                w.ant_fresh[i] = 1.0f32
+            }
+        } else if state == STATE_CARRY {
+            let dnx = nx - w.nest_x[cu]
+            let dny = ny - w.nest_y[cu]
+            if dnx * dnx + dny * dny <= NEST_RADIUS * NEST_RADIUS {
+                w.food_stored[cu] += 1.0f32
+                w.total_delivered[cu] += 1.0f32
+                record_delivery(mut w, i)
+                w.ant_state[i] = STATE_SEARCH
+                w.ant_fresh[i] = 1.0f32
+                let nh = wrap_tau(w.ant_heading[i] + std.f32.PI)
+                let t_idx = trig_index(nh)
+                w.ant_heading[i] = nh
+                w.ant_dir_x[i] = w.cos_lut[t_idx]
+                w.ant_dir_y[i] = w.sin_lut[t_idx]
+            }
+        }
+    }
+
+    // Seeded Fisher-Yates shuffle of pick-up claims.
+    if claim_count > 1u64 {
+        let j = claim_count - 1u64
+        while j > 0u64 {
+            w.rng = world_rng_next(w.rng)
+            let k = w.rng.to_u64() % (j + 1u64)
+            if k != j {
+                let ta = w.claim_ant[j]
+                w.claim_ant[j] = w.claim_ant[k]
+                w.claim_ant[k] = ta
+                let tf = w.claim_food[j]
+                w.claim_food[j] = w.claim_food[k]
+                w.claim_food[k] = tf
+            }
+            j -= 1u64
+        }
+    }
+
+    let depleted = false
+    for c in 0u64..claim_count {
+        let ai = w.claim_ant[c].to_u64()
+        let fi = w.claim_food[c].to_u64()
+        if w.thing_size[fi] >= 1.0f32 {
+            w.thing_size[fi] -= 1.0f32
+            if w.thing_size[fi] <= 0.0f32 {
+                depleted = true
+            }
+            w.ant_state[ai] = STATE_CARRY
+            w.ant_fresh[ai] = 1.0f32
+            let nh = wrap_tau(w.ant_heading[ai] + std.f32.PI)
+            let t_idx = trig_index(nh)
+            w.ant_heading[ai] = nh
+            w.ant_dir_x[ai] = w.cos_lut[t_idx]
+            w.ant_dir_y[ai] = w.sin_lut[t_idx]
+        }
+    }
+    if depleted {
+        let t: u64 = 0u64
+        while t < w.thing_count.to_u64() {
+            if w.thing_kind[t] == THING_FOOD && w.thing_size[t] <= 0.0f32 {
+                remove_thing_at(mut w, t)
+                continue
+            }
+            t += 1u64
+        }
+        rebuild_thing_grids(mut w)
+    }
+
+    // Step 3: Queue scent deposits (searching -> home ch 1, carrying -> food ch 0).
+    let dep_count: u64 = 0u64
+    for i in 0u64..alive {
+        let st = w.ant_state[i]
+        if st == STATE_NEST { continue }
+        let col = w.ant_colony[i]
+        let cu = col.to_u64()
+        let g_scent_laid = w.ant_genes[i * GENES + 5u64]
+        let amt = w.ant_act_scent[i] * g_scent_laid * w.scent_strength[cu] * w.ant_fresh[i]
+        if amt > 0.0f32 {
+            let gx = clamp_u32(w.ant_x[i].to_u32() >> 2u32, 0u32, w.fw - 1u32)
+            let gy = clamp_u32(w.ant_y[i].to_u32() >> 2u32, 0u32, w.fh - 1u32)
+            let lay_ch: u8 = if st == STATE_CARRY { 0u8 } else { 1u8 }
             w.dep_cell[dep_count] = gy * w.fw + gx
             w.dep_plane[dep_count] = col * 2u8 + lay_ch
             w.dep_amt[dep_count] = amt
@@ -385,11 +427,12 @@ priv fn step_one_tick(mut w: World) {
         w.field[idx] = if v > 1.0f32 { 1.0f32 } else { v }
     }
 
-    // Step 5: Eating, nest transitions, ageing, death, brood, laying, hatching, new food.
+    // Step 5: Eating, ageing, death, laying, hatching, new food.
     step_lifecycle(mut w, temp_rate, brood_temp_rate, col_alive, col_outside)
     step_food_spawn(mut w)
 
     w.tick += 1u32
+    expire_delivery_slot(mut w, w.tick % DELIV_WINDOW)
 }
 
 priv fn step_lifecycle(
@@ -409,7 +452,7 @@ priv fn step_lifecycle(
     let drain_out = temp_rate * (1.0f32 / 1800.0f32)
     let drain_in = temp_rate * (1.0f32 / 7200.0f32)
 
-    // Adult eating, nest transitions, ageing, death.
+    // 5a. Adult eating, nest transitions, ageing, death.
     let i: u64 = 0u64
     while i < w.alive.to_u64() {
         let cu = w.ant_colony[i].to_u64()
@@ -472,9 +515,49 @@ priv fn step_lifecycle(
         i += 1u64
     }
 
-    // Brood development, larva feeding, and pupa hatching.
-    let b: u64 = 0u64
-    while b < w.brood_count.to_u64() {
+    // Snapshot existing brood count before laying so newly laid eggs wait until next tick to advance.
+    let existing_brood = w.brood_count.to_u64()
+
+    // 5b. Queen laying BEFORE hatching: store/100 eggs/s (max 10), fractional carryover, seeded draw.
+    for c in 0u32..w.colonies {
+        let cu = c.to_u64()
+        let lay_scale = clamp_f32(w.brood_feed[cu] * 2.0f32, 0.0f32, 1.5f32)
+        if w.food_stored[cu] >= 10.0f32
+            && col_alive[cu] > 0u32
+            && lay_scale > 0.0f32
+            && (w.alive + w.brood_count) < w.max_ants
+        {
+            let eggs_per_sec = clamp_f32(w.food_stored[cu] * 0.01f32, 0.0f32, 10.0f32)
+            w.lay_timer[cu] += (eggs_per_sec / 30.0f32) * brood_temp_rate * lay_scale
+        }
+    }
+
+    while (w.alive + w.brood_count) < w.max_ants {
+        let want0 = w.lay_timer[0] >= 1.0f32
+            && w.food_stored[0] >= 10.0f32
+            && col_alive[0] > 0u32
+            && w.brood_feed[0] > 0.0f32
+        let want1 = w.colonies == 2u32
+            && w.lay_timer[1] >= 1.0f32
+            && w.food_stored[1] >= 10.0f32
+            && col_alive[1] > 0u32
+            && w.brood_feed[1] > 0.0f32
+        if !want0 && !want1 { break }
+        let pick_c = if want0 && want1 {
+            w.rng = world_rng_next(w.rng)
+            w.rng & 1u32
+        } else if want0 {
+            0u32
+        } else {
+            1u32
+        }
+        w.lay_timer[pick_c.to_u64()] -= 1.0f32
+        lay_egg(mut w, pick_c)
+    }
+
+    // 5c. Existing brood development (egg -> larva -> pupa) and collect ready pupae.
+    let ready_count: u64 = 0u64
+    for b in 0u64..existing_brood {
         let cu = w.brood_colony[b].to_u64()
         let stage = w.brood_stage[b]
 
@@ -487,54 +570,83 @@ priv fn step_lifecycle(
             } else {
                 w.brood_timer[b] = nt
             }
-            b += 1u64
         } else if stage == BROOD_LARVA {
             let feed_scale = clamp_f32(w.brood_feed[cu] * 2.0f32, 0.0f32, 1.0f32)
-            let rem_food = 1.0f32 - w.brood_food[b]
-            if rem_food <= 0.001f32 {
+            if w.brood_food[b] >= 1.0f32 {
+                // Once fed, keep developing without needing more food.
                 w.brood_timer[b] += brood_temp_rate
             } else if feed_scale > 0.0f32 && w.food_stored[cu] > 0.0f32 {
+                let rem_food = 1.0f32 - w.brood_food[b]
                 let want = (1.0f32 / 540.0f32) * brood_temp_rate * feed_scale
-                let take = if want < rem_food { want } else { rem_food }
-                let eaten = if w.food_stored[cu] >= take { take } else { w.food_stored[cu] }
-                w.food_stored[cu] -= eaten
-                w.brood_food[b] += eaten
-                let frac = if want > 1.0e-6f32 { clamp_f32(eaten / want, 0.0f32, 1.0f32) } else { 1.0f32 }
-                w.brood_timer[b] += brood_temp_rate * frac
+                if want >= rem_food {
+                    if w.food_stored[cu] >= rem_food {
+                        w.food_stored[cu] -= rem_food
+                        w.brood_food[b] = 1.0f32
+                        w.brood_timer[b] += brood_temp_rate
+                    } else {
+                        let eaten = w.food_stored[cu]
+                        w.food_stored[cu] = 0.0f32
+                        w.brood_food[b] += eaten
+                        let frac = if want > 1.0e-6f32 { clamp_f32(eaten / want, 0.0f32, 1.0f32) } else { 1.0f32 }
+                        w.brood_timer[b] += brood_temp_rate * frac
+                    }
+                } else {
+                    let eaten = if w.food_stored[cu] >= want { want } else { w.food_stored[cu] }
+                    w.food_stored[cu] -= eaten
+                    w.brood_food[b] += eaten
+                    let frac = if want > 1.0e-6f32 { clamp_f32(eaten / want, 0.0f32, 1.0f32) } else { 1.0f32 }
+                    w.brood_timer[b] += brood_temp_rate * frac
+                }
             }
-            if w.brood_food[b] >= 0.999f32 && w.brood_timer[b] >= 540.0f32 {
+            if w.brood_food[b] >= 1.0f32 && w.brood_timer[b] >= 540.0f32 {
                 w.brood_stage[b] = BROOD_PUPA
                 w.brood_timer[b] = 0.0f32
             }
-            b += 1u64
         } else {
             // BROOD_PUPA (12 s = 360 ticks)
             let nt = w.brood_timer[b] + brood_temp_rate
             w.brood_timer[b] = nt
-            if nt >= 360.0f32 && w.alive < w.max_ants && w.next_ant_id < MAX_ANT_ID {
-                hatch_brood(mut w, b)
-                col_alive[cu] += 1u32
+            if nt >= 360.0f32 {
+                w.hatch_idx[ready_count] = b.to_u32()
+                ready_count += 1u64
+            }
+        }
+    }
+
+    // 5d. Pupa hatching AFTER laying, with seeded draw if slots are contested.
+    if ready_count > 0u64 && w.alive < w.max_ants && w.next_ant_id < MAX_ANT_ID {
+        let free_slots = (w.max_ants - w.alive).to_u64()
+        let id_slots = (MAX_ANT_ID - w.next_ant_id).to_u64()
+        let can_hatch = if free_slots < id_slots { free_slots } else { id_slots }
+        let to_hatch = if ready_count < can_hatch { ready_count } else { can_hatch }
+
+        if ready_count > can_hatch && ready_count > 1u64 {
+            let j = ready_count - 1u64
+            while j > 0u64 {
+                w.rng = world_rng_next(w.rng)
+                let k = w.rng.to_u64() % (j + 1u64)
+                if k != j {
+                    let tmp = w.hatch_idx[j]
+                    w.hatch_idx[j] = w.hatch_idx[k]
+                    w.hatch_idx[k] = tmp
+                }
+                j -= 1u64
+            }
+        }
+
+        // Mark chosen pupae for hatching (stage = 0) then compact in one reverse pass.
+        for h in 0u64..to_hatch {
+            let b = w.hatch_idx[h].to_u64()
+            hatch_brood(mut w, b)
+            w.brood_stage[b] = 0u8
+        }
+        let b: u64 = 0u64
+        while b < w.brood_count.to_u64() {
+            if w.brood_stage[b] == 0u8 {
                 remove_brood_at(mut w, b)
                 continue
             }
             b += 1u64
-        }
-    }
-
-    // Queen egg laying: 1 egg/sec at default brood_feed (0.50) while store >= 10, room, and adult alive.
-    for c in 0u32..w.colonies {
-        let cu = c.to_u64()
-        let lay_scale = clamp_f32(w.brood_feed[cu] * 2.0f32, 0.0f32, 1.5f32)
-        if w.food_stored[cu] >= 10.0f32
-            && col_alive[cu] > 0u32
-            && lay_scale > 0.0f32
-            && (w.alive + w.brood_count) < w.max_ants
-        {
-            w.lay_timer[cu] += brood_temp_rate * lay_scale
-            if w.lay_timer[cu] >= 30.0f32 {
-                w.lay_timer[cu] -= 30.0f32
-                lay_egg(mut w, c)
-            }
         }
     }
 }
@@ -572,10 +684,11 @@ priv fn hatch_brood(mut w: World, b: u64) {
     w.ant_id[idx] = w.next_ant_id
     let gen = w.brood_gen[b]
     w.ant_gen[idx] = gen
-    w.ant_deliv_b0[idx] = 0u16
-    w.ant_deliv_b1[idx] = 0u16
-    w.ant_deliv_b2[idx] = 0u16
-    w.ant_deliv_b3[idx] = 0u16
+    w.ant_deliv_recent[idx] = 0u16
+    let cap_u = w.max_ants.to_u64()
+    for wd in 0u64..DELIV_WORDS {
+        w.ant_deliv_bits[wd * cap_u + idx] = 0u32
+    }
 
     let dst = idx * GENES
     let src = b * GENES
@@ -599,54 +712,48 @@ priv fn lay_egg(mut w: World, colony: u32) {
 
     let n_all: u64 = 0u64
     let n_pos: u64 = 0u64
+    let max_score: u32 = 0u32
     for i in 0u64..alive {
         if w.ant_colony[i] == col_u8 {
-            let d = w.ant_deliv_b0[i].to_u32()
-                + w.ant_deliv_b1[i].to_u32()
-                + w.ant_deliv_b2[i].to_u32()
-                + w.ant_deliv_b3[i].to_u32()
+            let d = w.ant_deliv_recent[i].to_u32()
             w.cand_idx[n_all] = i.to_u32()
             w.cand_score[n_all] = d
             n_all += 1u64
-            if d > 0u32 { n_pos += 1u64 }
+            if d > 0u32 {
+                n_pos += 1u64
+                if d > max_score { max_score = d }
+            }
         }
     }
     if n_all == 0u64 { return }
 
     let pool_len: u64 = 0u64
     if w.parent_mode == 1u32 || n_pos == 0u64 {
-        // Random adults of this colony.
         for j in 0u64..n_all {
             w.top_idx[j] = w.cand_idx[j]
         }
         pool_len = n_all
     } else {
-        // Top tenth of adults that delivered most in the last 60s.
+        // Top tenth of adults that delivered most in the last 1,800 ticks, ranked by full count.
         let tenth = (n_all + 9u64) / 10u64
         let k = if tenth < 1u64 { 1u64 } else if tenth > n_pos { n_pos } else { tenth }
 
-        // Bucket histogram over recent delivery counts (0..62, 63 = >=63).
-        let hist: [u32; 64] = [0u32; 64]
-        for j in 0u64..n_all {
-            let sc = w.cand_score[j]
-            if sc > 0u32 {
-                let bin = if sc >= 63u32 { 63u64 } else { sc.to_u64() }
-                hist[bin] += 1u32
+        let lo: u32 = 1u32
+        let hi: u32 = max_score
+        while lo < hi {
+            let mid = lo + (hi - lo + 1u32) / 2u32
+            let cnt: u64 = 0u64
+            for j in 0u64..n_all {
+                if w.cand_score[j] >= mid { cnt += 1u64 }
+            }
+            if cnt >= k {
+                lo = mid
+            } else {
+                hi = mid - 1u32
             }
         }
-        let acc: u64 = 0u64
-        let thresh: u32 = 1u32
-        let b: u64 = 63u64
-        while b >= 1u64 {
-            acc += hist[b].to_u64()
-            if acc >= k {
-                thresh = b.to_u32()
-                break
-            }
-            b -= 1u64
-        }
+        let thresh = lo
 
-        // First take strictly above threshold, then fill up to k from equal threshold.
         for j in 0u64..n_all {
             if w.cand_score[j] > thresh && pool_len < k {
                 w.top_idx[pool_len] = w.cand_idx[j]
@@ -662,9 +769,14 @@ priv fn lay_egg(mut w: World, colony: u32) {
     }
 
     w.rng = world_rng_next(w.rng)
-    let m_pick = (w.rng.to_u64() % pool_len)
-    w.rng = world_rng_next(w.rng)
-    let f_pick = (w.rng.to_u64() % pool_len)
+    let m_pick = w.rng.to_u64() % pool_len
+    let f_pick = if pool_len > 1u64 {
+        w.rng = world_rng_next(w.rng)
+        let off = 1u64 + (w.rng.to_u64() % (pool_len - 1u64))
+        (m_pick + off) % pool_len
+    } else {
+        m_pick
+    }
     let m_idx = w.top_idx[m_pick].to_u64()
     let f_idx = w.top_idx[f_pick].to_u64()
 
@@ -707,7 +819,6 @@ priv fn step_food_spawn(mut w: World) {
     let span_x = if w.w_f > margin * 2.0f32 { w.w_f - margin * 2.0f32 } else { 0.0f32 }
     let span_y = if w.h_f > margin * 2.0f32 { w.h_f - margin * 2.0f32 } else { 0.0f32 }
 
-    // Try up to 6 candidate spots away from nests and walls.
     for _ in 0u32..6u32 {
         w.rng = world_rng_next(w.rng)
         let fx = if span_x > 0.0f32 { margin + rng_u01(w.rng) * span_x } else { w.w_f * 0.5f32 }
@@ -743,15 +854,29 @@ priv fn step_food_spawn(mut w: World) {
 }
 
 priv fn record_delivery(mut w: World, idx: u64) {
-    let b = w.deliv_bucket
-    if b == 0u32 {
-        if w.ant_deliv_b0[idx] < 65535u16 { w.ant_deliv_b0[idx] += 1u16 }
-    } else if b == 1u32 {
-        if w.ant_deliv_b1[idx] < 65535u16 { w.ant_deliv_b1[idx] += 1u16 }
-    } else if b == 2u32 {
-        if w.ant_deliv_b2[idx] < 65535u16 { w.ant_deliv_b2[idx] += 1u16 }
-    } else {
-        if w.ant_deliv_b3[idx] < 65535u16 { w.ant_deliv_b3[idx] += 1u16 }
+    let slot = w.tick % DELIV_WINDOW
+    let wd = (slot >> 5u32).to_u64()
+    let mask = 1u32 << (slot & 31u32)
+    let pos = wd * w.max_ants.to_u64() + idx
+    if (w.ant_deliv_bits[pos] & mask) == 0u32 {
+        w.ant_deliv_bits[pos] |= mask
+        w.ant_deliv_recent[idx] += 1u16
+    }
+}
+
+priv fn expire_delivery_slot(mut w: World, slot: u32) {
+    let wd = (slot >> 5u32).to_u64()
+    let mask = 1u32 << (slot & 31u32)
+    let base = wd * w.max_ants.to_u64()
+    let alive = w.alive.to_u64()
+    for i in 0u64..alive {
+        if w.ant_deliv_recent[i] > 0u16 {
+            let cur = w.ant_deliv_bits[base + i]
+            if (cur & mask) != 0u32 {
+                w.ant_deliv_bits[base + i] = cur ^ mask
+                w.ant_deliv_recent[i] -= 1u16
+            }
+        }
     }
 }
 
@@ -771,25 +896,25 @@ priv fn fade_and_spread_fields(mut w: World) {
         // Borders: fade only.
         for x in 0u64..fw {
             let v0 = w.field[off + x] * keep
-            w.field_tmp[x] = if v0 < 0.0005f32 { 0.0f32 } else { v0 }
+            w.field_tmp[x] = if v0 < 1.0e-6f32 { 0.0f32 } else { v0 }
             let bot = (fh - 1u64) * fw + x
             let vb = w.field[off + bot] * keep
-            w.field_tmp[bot] = if vb < 0.0005f32 { 0.0f32 } else { vb }
+            w.field_tmp[bot] = if vb < 1.0e-6f32 { 0.0f32 } else { vb }
         }
         if fh > 2u64 && fw > 2u64 {
             for y in 1u64..fh - 1u64 {
                 let row = y * fw
                 let vl = w.field[off + row] * keep
-                w.field_tmp[row] = if vl < 0.0005f32 { 0.0f32 } else { vl }
+                w.field_tmp[row] = if vl < 1.0e-6f32 { 0.0f32 } else { vl }
                 let vr = w.field[off + row + fw - 1u64] * keep
-                w.field_tmp[row + fw - 1u64] = if vr < 0.0005f32 { 0.0f32 } else { vr }
+                w.field_tmp[row + fw - 1u64] = if vr < 1.0e-6f32 { 0.0f32 } else { vr }
 
                 for x in 1u64..fw - 1u64 {
                     let c = row + x
                     let s = w.field[off + c] * center_w
                         + (w.field[off + c - 1u64] + w.field[off + c + 1u64]
                             + w.field[off + c - fw] + w.field[off + c + fw]) * neigh_w
-                    w.field_tmp[c] = if s < 0.0005f32 { 0.0f32 } else { s }
+                    w.field_tmp[c] = if s < 1.0e-6f32 { 0.0f32 } else { s }
                 }
             }
         }
