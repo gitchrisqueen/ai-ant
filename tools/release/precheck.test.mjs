@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { decide } from "./precheck.mjs";
 
 const releaseRules = createRequire(import.meta.url)("./rules.cjs");
@@ -82,4 +86,18 @@ test("a rebuild run is named after its tag, which is how the rollback steps find
   const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
   assert.match(read("../../.github/workflows/release.yml"), /^run-name: \$\{\{ inputs\.tag && format\('rebuild \{0\}', inputs\.tag\) \|\| 'release' \}\}$/m);
   assert.match(read("../../.claude/skills/release/SKILL.md"), /title="rebuild \$tag"/);
+});
+
+test("a run with nothing to release writes the reason to the job summary", () => {
+  // A repository with one commit and no tag, so nothing is asked of GitHub.
+  const dir = mkdtempSync(join(tmpdir(), "precheck-"));
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@invalid", ...args], { cwd: dir });
+  git("init", "-q");
+  git("commit", "-q", "--allow-empty", "-m", "fix: a");
+  const summary = join(dir, "summary.md");
+  execFileSync(process.execPath, [fileURLToPath(new URL("./precheck.mjs", import.meta.url))], {
+    cwd: dir,
+    env: { PATH: process.env.PATH, HOME: dir, GITHUB_STEP_SUMMARY: summary },
+  });
+  assert.match(readFileSync(summary, "utf8"), /^No release: there is no v\* tag yet/);
 });
