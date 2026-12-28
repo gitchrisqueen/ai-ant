@@ -85,7 +85,7 @@ jobs:
 
       - uses: ./.github/actions/toolchain
         with:
-          save: "true" # TEMPORARY: measure a warm run on this pull request
+          save: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Blood check and tests
         run: |
