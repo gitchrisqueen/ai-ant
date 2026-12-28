@@ -4,7 +4,9 @@ import { layHeaps, heapRadius, GRAIN_FLOATS, MAX_GRAINS } from "./food.js";
 
 const things = (...records) => Float32Array.from(records.flat());
 const rows = (data) =>
-  Array.from({ length: data.length / GRAIN_FLOATS }, (_, i) => Array.from(data.subarray(i * GRAIN_FLOATS, (i + 1) * GRAIN_FLOATS)));
+  Array.from({ length: data.length / GRAIN_FLOATS }, (_, i) =>
+    Array.from(data.subarray(i * GRAIN_FLOATS, (i + 1) * GRAIN_FLOATS)),
+  );
 const grains = (data) => rows(data).filter((r) => r[2] > 0);
 
 test("one grain per unit of food, inside the engine's radius, up to the cap", () => {

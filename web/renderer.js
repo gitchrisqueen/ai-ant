@@ -65,12 +65,12 @@ const PALETTES = {
 const SPRITE_COLORS = {
   light: {
     antA: hex("#7A2508"), antB: hex("#0A3A5E"), oval: hex("#CFE6F5"), ground: hex("#EFE7D8"),
-    foodFill: hex("#C9B24A"), foodEdge: hex("#6B5E12"), reticle: [0.15, 0.13, 0.11], rim: 0.75, gain: 1,
+    foodFill: hex("#C9B24A"), foodEdge: hex("#6B5E12"), reticle: [0.15, 0.13, 0.11], rim: 0.75, gain: 1, farRim: 0.4,
     fillA: hex("#E8853F"), fillB: hex("#4E9BD1"), mark: 0.45,
   },
   dark: {
     antA: hex("#FFB27A"), antB: hex("#8FD3FF"), oval: hex("#0A3A5E"), ground: hex("#151815"),
-    foodFill: hex("#D8C65A"), foodEdge: hex("#4A4210"), reticle: [0.95, 0.92, 0.84], rim: 0.7, gain: 0.84,
+    foodFill: hex("#D8C65A"), foodEdge: hex("#4A4210"), reticle: [0.95, 0.92, 0.84], rim: 0.95, gain: 0.84, farRim: 1,
     fillA: hex("#B4501A"), fillB: hex("#1F6A9E"), mark: 0.55,
   },
 };
