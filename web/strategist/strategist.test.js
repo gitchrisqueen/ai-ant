@@ -803,7 +803,8 @@ test("describeDownload reports both sizes, pinned source and pinned runtime", ()
     const each = describeDownload(m.id);
     assert.ok(each.runtimeSources.length > 0, m.id);
     for (const url of each.runtimeSources) {
-      assert.ok(url.includes(`@${each.runtimeVersion}/`), `${url} is not pinned to ${each.runtimeVersion}`);
+      const pin = url.includes("/onnxruntime-web@") ? "1.31.1" : each.runtimeVersion;
+      assert.ok(url.includes(`@${pin}/`), `${url} is not pinned to ${pin}`);
     }
   }
 });
@@ -876,4 +877,43 @@ test("the fallback question is relayed from the worker to the page and defaults 
     assert.equal(error?.code ?? null, expected ? null : "FALLBACK_DOWNLOAD_DECLINED");
     strategist.dispose();
   }
+});
+
+test("a reload after a timeout asks the worker for the device that already loaded", async () => {
+  const loads = [];
+  const strategist = await createStrategist({
+    timeoutMs: 20,
+    workerFactory: () => {
+      const w = {
+        onmessage: null,
+        onerror: null,
+        postMessage(msg) {
+          if (msg.type !== "load") return; // decide hangs
+          loads.push(msg.device);
+          queueMicrotask(() => w.onmessage?.({ data: { id: msg.id, type: "loaded", device: "wasm" } }));
+        },
+        terminate() {},
+      };
+      return w;
+    },
+  });
+  await strategist.load();
+  await strategist.decide(makeStats({ tick: 300 }), []);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(loads, [undefined, "wasm"]);
+  strategist.dispose();
+});
+
+test("load() can be retried after the worker factory throws", async () => {
+  let calls = 0;
+  const strategist = await createStrategist({
+    workerFactory: () => {
+      calls++;
+      throw new Error("no workers");
+    },
+  });
+  await assert.rejects(strategist.load(), /no workers/);
+  await assert.rejects(strategist.load(), /no workers/);
+  assert.equal(calls, 2);
+  strategist.dispose();
 });

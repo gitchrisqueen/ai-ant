@@ -110,7 +110,7 @@ function makeCancelledError(message = "Strategist load cancelled (disposed)") {
  *   - onDecision(record): optional hook receiving { stats, historyTicks, actions, valid, durationMs, model, revision, runtime }
  *   - workerFactory: optional custom Worker factory for tests
  *   - timeoutMs: optional per-decision timeout in ms (default 90000)
- *   - loadStallTimeoutMs: optional inactivity timeout during load/reload in ms (default 30000); resets on progress
+ *   - loadStallTimeoutMs: optional inactivity timeout during load/reload in ms (default 120000); resets on progress
  */
 export async function createStrategist(options = {}) {
   const {
@@ -122,7 +122,7 @@ export async function createStrategist(options = {}) {
     onDecision,
     workerFactory = defaultWorkerFactory,
     timeoutMs = 90000,
-    loadStallTimeoutMs = 30000,
+    loadStallTimeoutMs = 120000,
   } = options || {};
 
   if (mode === "scripted") {
@@ -135,6 +135,7 @@ export async function createStrategist(options = {}) {
   let state = "idle"; // idle | loading | reloading | ready | error | fallback | disposed
   let worker = null;
   let loadPromise = null;
+  let loadedDevice = null; // a reload must reuse this so it never needs different model files
   let decideInFlight = false;
   let nextReqId = 1;
   const pending = new Map();
@@ -363,7 +364,7 @@ export async function createStrategist(options = {}) {
         attachWorker(worker);
 
         const res = await sendRequest(
-          { type: "load", entry },
+          { type: "load", entry, device: isReload ? loadedDevice : undefined },
           { stallTimeout: loadStallTimeoutMs }
         );
 
@@ -371,6 +372,7 @@ export async function createStrategist(options = {}) {
           throw makeCancelledError();
         }
 
+        loadedDevice = res?.device ?? null;
         state = "ready";
         emit({
           state: "ready",
@@ -408,14 +410,16 @@ export async function createStrategist(options = {}) {
         state = "error";
         emit({ state: "error", message });
         throw err;
-      } finally {
-        if (loadPromise === p) {
-          loadPromise = null;
-        }
       }
     })();
 
     loadPromise = p;
+    // Cleared here, not in a finally inside the IIFE: that runs before `p` exists
+    // when workerFactory throws synchronously.
+    const clear = () => {
+      if (loadPromise === p) loadPromise = null;
+    };
+    p.then(clear, clear);
     return p;
   }
 

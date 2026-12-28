@@ -7,8 +7,6 @@ import { getAdapter } from "./adapters/index.js";
 let activeAdapter = null;
 let activeHandle = null;
 let busy = false;
-let activeDecideId = null;
-let cancelledDecideId = null;
 let nextConfirmId = 1;
 const pendingConfirms = new Map();
 
@@ -39,13 +37,6 @@ self.onmessage = async (event) => {
       return;
     }
 
-    if (type === "cancel") {
-      if (msg.targetId != null && msg.targetId === activeDecideId) {
-        cancelledDecideId = msg.targetId;
-      }
-      return;
-    }
-
     if (type === "load") {
       if (busy) {
         post({ id, type: "error", message: "worker busy" });
@@ -64,6 +55,7 @@ self.onmessage = async (event) => {
         const handle = await adapter.load(entry, {
           onStatus: (status) => post({ type: "status", status }),
           onConfirmFallbackDownload: requestFallbackConfirmation,
+          device: msg.device || undefined,
         });
 
         activeAdapter = adapter;
@@ -92,8 +84,6 @@ self.onmessage = async (event) => {
       }
 
       busy = true;
-      activeDecideId = id;
-      cancelledDecideId = null;
       try {
         const t0 = performance.now();
         const rawText = await activeAdapter.generate(activeHandle, {
@@ -102,16 +92,9 @@ self.onmessage = async (event) => {
           maxNewTokens: msg.maxNewTokens,
         });
         const durationMs = Math.round((performance.now() - t0) * 100) / 100;
-
-        if (cancelledDecideId === id) {
-          post({ id, type: "result", rawText: "", durationMs, error: "cancelled" });
-          return;
-        }
         post({ id, type: "result", rawText, durationMs });
       } finally {
         busy = false;
-        activeDecideId = null;
-        cancelledDecideId = null;
       }
       return;
     }
@@ -127,8 +110,6 @@ self.onmessage = async (event) => {
       activeHandle = null;
       activeAdapter = null;
       busy = false;
-      activeDecideId = null;
-      cancelledDecideId = null;
       post({ id, type: "disposed" });
     }
   } catch (err) {
