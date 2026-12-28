@@ -3,6 +3,8 @@
 
 import { requiresWebgpu, unavailableReason, notAvailableError } from "../availability.js";
 
+import { HEALTH_CASES, judgeHealth } from "../health.js";
+
 const DEFAULT_CDN = "https://cdn.jsdelivr.net/npm";
 
 export function runtimeUrls(entry) {
@@ -243,51 +245,101 @@ function letterTokenIds(tokenizer, letters) {
   });
 }
 
+/** The exact text the model receives: plain strings as they are, messages through the chat template once. */
+export function promptText(handle, input) {
+  if (typeof input === "string") return input;
+  return handle.generator.tokenizer.apply_chat_template(input, {
+    tokenize: false,
+    add_generation_prompt: true,
+    enable_thinking: Boolean(handle.entry.promptFormat?.enableThinking),
+  });
+}
+
 /**
- * Generates one token. A logits processor reads the model's scores, then removes every
- * token except the allowed letters, so nothing else can be produced.
+ * Generates one token. A logits processor reads the model's scores for the position after
+ * the prompt and, when `letterIds` is given, removes every other token.
  */
-async function scoreLetters(handle, messages, letters) {
-  const { generator, entry } = handle;
-  const ids = letterTokenIds(generator.tokenizer, letters);
-  let scores = null;
-  let top = [];
-  const restrict = (_inputIds, logits) => {
+async function nextToken(handle, input, letterIds = null) {
+  const { generator } = handle;
+  const prompt = promptText(handle, input);
+  let read = null;
+  const processor = (inputIds, logits) => {
     const data = logits.data;
-    scores = Object.fromEntries(letters.map((l, i) => [l, data[ids[i]]]));
     const best = [];
+    const nonFinite = { nan: 0, inf: 0 };
     for (let id = 0; id < data.length; id++) {
-      if (best.length < 5 || data[id] > best[4][1]) {
-        best.push([id, data[id]]);
+      const v = data[id];
+      if (!Number.isFinite(v)) {
+        if (Number.isNaN(v)) nonFinite.nan++;
+        else nonFinite.inf++;
+      }
+      if (best.length < 5 || v > best[4][1]) {
+        best.push([id, v]);
         best.sort((a, b) => b[1] - a[1]);
         best.length = Math.min(best.length, 5);
       }
     }
-    top = best.map(([id, score]) => ({ token: generator.tokenizer.decode([id]), score }));
-    data.fill(-Infinity);
-    ids.forEach((id, i) => (data[id] = scores[letters[i]]));
+    const inputTokens = inputIds?.[0]?.length ?? null;
+    read = {
+      prompt,
+      inputTokens,
+      readIndex: inputTokens === null ? null : inputTokens - 1,
+      nonFinite,
+      top: best.map(([id, score]) => ({ token: generator.tokenizer.decode([id]), score })),
+      letterScores: letterIds?.map((id) => data[id]) ?? null,
+    };
+    if (letterIds) {
+      data.fill(-Infinity);
+      letterIds.forEach((id, i) => (data[id] = read.letterScores[i]));
+    }
     return logits;
   };
-  await generator(messages, {
+  await generator(prompt, {
+    add_special_tokens: false, // the chat template has already added them
     max_new_tokens: 1,
     do_sample: false,
     repetition_penalty: 1,
-    logits_processor: [restrict],
-    tokenizer_encode_kwargs: { enable_thinking: Boolean(entry.promptFormat?.enableThinking) },
+    logits_processor: [processor],
   });
-  if (!scores || letters.some((l) => !Number.isFinite(scores[l]))) {
+  if (!read) throw new Error("The model produced no scores");
+  return read;
+}
+
+async function scoreLetters(handle, messages, letters) {
+  const read = await nextToken(handle, messages, letterTokenIds(handle.generator.tokenizer, letters));
+  const scores = Object.fromEntries(letters.map((l, i) => [l, read.letterScores[i]]));
+  if (letters.some((l) => !Number.isFinite(scores[l]))) {
     throw new Error("The model returned no usable letter scores");
   }
-  return { scores, top };
+  return { ...read, scores };
+}
+
+export async function healthCheck(handle, { onCase } = {}) {
+  const results = [];
+  for (const c of HEALTH_CASES) {
+    onCase?.(results.length + 1, HEALTH_CASES.length);
+    const { prompt, readIndex, inputTokens, nonFinite, top } = await nextToken(handle, c.messages ?? c.text);
+    results.push({ name: c.name, expect: c.expect, prompt, readIndex, inputTokens, nonFinite, top });
+  }
+  return judgeHealth(results);
 }
 
 export async function generate(handle, { messages, letters, baselineMessages }) {
   if (baselineMessages && !handle.baseline) {
     handle.baseline = (await scoreLetters(handle, baselineMessages, letters)).scores;
   }
-  const { scores, top } = await scoreLetters(handle, messages, letters);
+  const { scores, top, prompt, readIndex, inputTokens, nonFinite } = await scoreLetters(handle, messages, letters);
   // rawText is what the model would have said with no restriction: its top token.
-  return { rawText: top[0]?.token ?? "", scores, top, baseline: baselineMessages ? handle.baseline : null };
+  return {
+    rawText: top[0]?.token ?? "",
+    scores,
+    top,
+    baseline: baselineMessages ? handle.baseline : null,
+    prompt,
+    readIndex,
+    inputTokens,
+    nonFinite,
+  };
 }
 
 export async function dispose(handle) {

@@ -6,6 +6,7 @@
 
 import { requiresWebgpu, unavailableReason, notAvailableError } from "./availability.js";
 import { CHOICES, LETTERS, BASELINE_MESSAGES, buildChoiceMessages, describeColony, pickLetter, choiceFor } from "./choices.js";
+import { unhealthyError, judgeHealth, HEALTH_CASES } from "./health.js";
 import manifestData from "./models.json" with { type: "json" };
 import {
   TOOLS,
@@ -128,6 +129,8 @@ function makeCancelledError(message = "Strategist load cancelled (disposed)") {
  *       consent for one download. After a model has loaded once, any later worker start (reload after
  *       a timeout, or load() again) checks the browser cache, and if the files are not all there this
  *       must return strictly `true` before they are fetched again. Default: do not download.
+ *   - allowUnhealthy: keep a model that fails the health check after loading (bench only). By default
+ *       load() rejects with code "MODEL_UNHEALTHY". The result arrives as status.health.
  *   - modelId: optional entry id from models.json (defaults to manifest.defaultModelId)
  *   - mode: "ai" (default) | "scripted"
  *   - fallbackOnError: if true and load() fails, fall back to scripted strategist (default false)
@@ -141,6 +144,7 @@ export async function createStrategist(options = {}) {
     onStatus,
     onConfirmFallbackDownload = null,
     onConfirmDownload = null,
+    allowUnhealthy = false,
     modelId = manifest.defaultModelId,
     mode = "ai",
     fallbackOnError = false,
@@ -162,6 +166,7 @@ export async function createStrategist(options = {}) {
   let loadPromise = null;
   let loadedDevice = null; // a reload must reuse this so it never needs different model files
   let hasLoaded = false; // the consent given by the first load() is used up once a model has loaded
+  let healthPassed = false;
   let decideInFlight = false;
   let consecutiveTimeouts = 0;
   let nextReqId = 1;
@@ -395,7 +400,13 @@ export async function createStrategist(options = {}) {
         attachWorker(worker);
 
         const res = await sendRequest(
-          { type: "load", entry, device: isReload ? loadedDevice : undefined, requireConsent: hasLoaded },
+          {
+            type: "load",
+            entry,
+            device: isReload ? loadedDevice : undefined,
+            requireConsent: hasLoaded,
+            healthCheck: !healthPassed,
+          },
           { stallTimeout: loadStallTimeoutMs }
         );
 
@@ -405,6 +416,16 @@ export async function createStrategist(options = {}) {
 
         loadedDevice = res?.device ?? null;
         hasLoaded = true;
+        if (res?.health) {
+          healthPassed = res.health.healthy;
+          emit({
+            state: "loading",
+            phase: "health-result",
+            health: res.health,
+            message: `Model check: ${res.health.passes} of ${res.health.total} simple questions right`,
+          });
+          if (!res.health.healthy && !allowUnhealthy) throw unhealthyError(res.health);
+        }
         state = "ready";
         emit({
           state: "ready",
@@ -569,6 +590,10 @@ export async function createStrategist(options = {}) {
           scores: res?.scores ?? null,
           baseline: res?.baseline ?? null,
           top: res?.top ?? null,
+          prompt: res?.prompt ?? null,
+          readIndex: res?.readIndex ?? null,
+          inputTokens: res?.inputTokens ?? null,
+          nonFinite: res?.nonFinite ?? null,
           situation: describeColony(statsCopy, history),
         };
         const { letter, plainLetter } = pickLetter(res);
@@ -639,6 +664,8 @@ export {
   commandsAt,
   checkReplayable,
   CHOICES,
+  HEALTH_CASES,
+  judgeHealth,
   describeColony,
   buildChoiceMessages,
   pickLetter,
