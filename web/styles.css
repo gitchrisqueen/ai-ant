@@ -614,25 +614,73 @@ input[type="range"] {
 
 .strategist-meta {
   font-size: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.strat-card {
   background: var(--bg);
   border: 1px solid var(--border);
+  border-left-width: 3px;
   padding: 8px 10px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 7px;
 }
 
-.strategist-log {
+.strat-card.col-a {
+  border-left-color: var(--accent-a);
+}
+
+.strat-card.col-b {
+  border-left-color: var(--accent-b);
+}
+
+.strat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.strat-active {
   font-family: var(--font-mono);
   font-size: 11px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  padding: 6px 8px;
-  max-height: 120px;
-  overflow-y: auto;
+  color: var(--muted);
+}
+
+.strat-mode-group {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+}
+
+.strat-mode-group button {
+  flex: 1;
+  border-radius: 0;
+  margin-left: -1px;
+  font-size: 12px;
+  padding: 4px 6px;
+  min-height: 29px;
+}
+
+.strat-mode-group button:first-child {
+  border-radius: 3px 0 0 3px;
+  margin-left: 0;
+}
+
+.strat-mode-group button:last-child {
+  border-radius: 0 3px 3px 0;
+}
+
+.strat-answer {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+  word-break: break-word;
 }
 
 .btn-row {
