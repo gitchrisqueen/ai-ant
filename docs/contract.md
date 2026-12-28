@@ -123,7 +123,9 @@ ant_hash(handle: u64) -> u64
 
 **Stats, 20 floats:** 0 tick, 1 ants alive, 2 eggs, 3 larvae, 4 pupae, 5 food stored, 6 total births, 7 total deaths, 8 mean generation, 9 highest generation, 10 total food delivered, 11 to 18 mean of genes 0 to 7, 19 ants carrying.
 
-**Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius).
+**Extra stats:** if the slice holds 23 floats or more, three more follow: 20 deaths of old age (an ant that reaches its life span, even if it is also out of energy), 21 and 22 the sum of adults at the end of every tick so far, as `s[21] × 16,777,216 + s[22]`. A shorter slice gets the 20 floats and nothing past them.
+
+**Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). Food below 1 is refused.
 
 **Walls:** an ant's path never enters or crosses a wall, whatever order ants or walls were added in, also between two walls and at the edge of the world. A wall that would overlap a nest is refused. A new wall pushes ants under it to the nearest free place. If there is none, the wall is refused.
 
@@ -134,7 +136,7 @@ ant_hash(handle: u64) -> u64
 | 1 | Scent fading, whole world | 0 to 1 |
 | 2 | New food appearing, whole world | 0 to 1 |
 | 3 | Mutation rate, whole world | 0 to 1 |
-| 4 | Temperature, whole world: cold slows ants and brood | 0 to 1 |
+| 4 | Temperature, whole world: cold slows ants and brood, not laying | 0 to 1 |
 | 5 | Share of ants outside the nest, per colony | 0 to 1 |
 | 6 | Scent strength, per colony | 0 to 2 |
 | 7 | Share of food fed to brood, per colony | 0 to 1 |
@@ -163,8 +165,8 @@ These are prototype numbers, not biology. Research will replace them. The engine
 | Store at the start | 200 per colony |
 | One load | 1 food |
 | Adult | Full energy lasts 60 s. Refills in the nest for 0.25 food. Dies at 0 energy, or of age at 90 to 150 s |
-| Queen | Lays `store / 100` eggs per second, at most 10, while the store holds 10 or more, there is room, and an adult is alive. So a colony that brings home more food grows faster. Only the store sets this rate: keys 4 and 7 change how fast brood is fed and develops, not laying. At exactly 10 the first egg comes after 10 seconds |
-| Egg, larva, pupa | 10 s, 18 s, 12 s. A larva needs 1 food in total, and the store pays exactly that much. Once fed, it keeps developing without more food |
+| Queen | Lays `store / 100` eggs per second while the store holds 10 or more, there is room, and an adult is alive. There is no other limit, so the colony grows and shrinks with the food it brings home. Keys 4 and 7 never change laying: they change how fast brood is fed and develops. At exactly 10 the first egg comes after 10 seconds |
+| Egg, larva, pupa | 10 s, 18 s, 12 s. A larva needs 1 food in total, and the store pays exactly that much. Once fed, it keeps developing without more food. A larva that is not yet fed and gets no food for 60 s dies |
 
 **Food count:** food leaves the world only by being eaten, erased, or lost with an ant that dies or is removed while carrying, or as the last part of a heap below 1. Nothing else creates or destroys it.
 

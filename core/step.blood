@@ -608,6 +608,9 @@ priv fn step_one_tick(mut w: World) {
     // Step 5: Eating, ageing, death, laying, hatching, new food.
     step_lifecycle(mut w, temp_rate, brood_temp_rate, col_alive, col_outside)
     step_food_spawn(mut w)
+    for i in 0u64..w.alive.to_u64() {
+        w.adult_ticks[w.ant_colony[i].to_u64()] += 1u64
+    }
 
     w.tick += 1u32
     expire_delivery_slot(mut w, w.tick % DELIV_WINDOW)
@@ -660,6 +663,7 @@ priv fn step_lifecycle(
         }
 
         if e <= 0.0f32 || age >= w.ant_max_age[i] {
+            if age >= w.ant_max_age[i] { w.old_age_deaths[cu] += 1u32 }
             if st != STATE_NEST && col_outside[cu] > 0u32 {
                 col_outside[cu] -= 1u32
             }

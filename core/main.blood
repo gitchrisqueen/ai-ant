@@ -205,6 +205,12 @@ priv fn read_stats_into(w: World, colony: u32, mut out: [f32]) -> u32 {
         out[11u64 + k] = (gsum[k] * inv).to_f32()
     }
     out[19] = carrying_c.to_f32()
+    // Extra record for readers that ask: each half of adult-ticks is exact in f32.
+    if out.len() >= STATS_FLOATS_EXTRA {
+        out[20] = w.old_age_deaths[cu].to_f32()
+        out[21] = (w.adult_ticks[cu] / 16_777_216u64).to_f32()
+        out[22] = (w.adult_ticks[cu] % 16_777_216u64).to_f32()
+    }
     1u32
 }
 
@@ -437,6 +443,8 @@ priv fn compute_hash(w: World) -> u64 {
         h = hash_u64(h, w.food_stored[c].to_bits())
         h = hash_u64(h, w.total_births[c].to_u64())
         h = hash_u64(h, w.total_deaths[c].to_u64())
+        h = hash_u64(h, w.old_age_deaths[c].to_u64())
+        h = hash_u64(h, w.adult_ticks[c])
         h = hash_u64(h, w.total_delivered[c].to_bits())
         h = hash_u64(h, w.highest_gen[c].to_u64())
         h = hash_u64(h, w.lay_timer[c].to_bits())

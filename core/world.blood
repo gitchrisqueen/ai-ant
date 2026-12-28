@@ -21,6 +21,7 @@ priv const FAN_STEP: u64 = 32
 priv const ANT_RECORD_FLOATS: u64 = 8
 priv const THING_RECORD_FLOATS: u64 = 5
 priv const STATS_FLOATS: u64 = 20
+priv const STATS_FLOATS_EXTRA: u64 = 23
 
 priv const STATE_SEARCH: u8 = 0
 priv const STATE_CARRY: u8 = 1
@@ -131,6 +132,9 @@ priv struct World {
     food_stored: [f64; 2]
     total_births: [u32; 2]
     total_deaths: [u32; 2]
+    // Deaths at the end of the life span, and adults summed over every tick (Arena score).
+    old_age_deaths: [u32; 2]
+    adult_ticks: [u64; 2]
     highest_gen: [u32; 2]
     total_delivered: [f64; 2]
     // Food count: what came into the world, what was eaten, what was erased or lost.
@@ -340,6 +344,8 @@ priv fn world_new(
         food_stored: [200.0f64, 200.0f64]
         total_births: [0u32, 0u32]
         total_deaths: [0u32, 0u32]
+        old_age_deaths: [0u32, 0u32]
+        adult_ticks: [0u64, 0u64]
         highest_gen: [0u32, 0u32]
         total_delivered: [0.0f64, 0.0f64]
         food_added: colonies.to_f64() * 200.0f64
