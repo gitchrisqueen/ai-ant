@@ -148,7 +148,7 @@ async function boot() {
     version: 0, // counts copies, so the renderer uploads only new data
     lastThingCount: 0,
     history: [],
-    stratHistory: [[], []],
+    stratHistory: [], // colony A, which is all a strategist sees
     lastSampleTick: -1,
     activeMode: "living",
     brush: { visible: false, x: 0, y: 0, radius: 24 },
@@ -204,7 +204,7 @@ async function boot() {
     state.worldTick = 0;
     state.selectedAntId = -1;
     state.history = [];
-    state.stratHistory = [[], []];
+    state.stratHistory = [];
     state.lastSampleTick = -1;
     if (typeof resetStrategistRecordings === "function") resetStrategistRecordings();
     field1Food.fill(0);
@@ -262,13 +262,10 @@ async function boot() {
     });
     if (state.history.length > HISTORY_LIMIT) state.history.shift();
 
-    // Maintain per-colony strategist history (up to 12 entries of { tick, stats } copies, oldest first)
-    state.stratHistory[0].push({ tick, stats: new Float32Array(stats0) });
-    if (state.stratHistory[0].length > 12) state.stratHistory[0].shift();
-    if (state.colonies === 2) {
-      state.stratHistory[1].push({ tick, stats: new Float32Array(stats1) });
-      if (state.stratHistory[1].length > 12) state.stratHistory[1].shift();
-    }
+    // The strategist's history: up to 12 copies of { tick, stats }, oldest first
+    state.stratHistory.push({ tick, stats: new Float32Array(stats0) });
+    if (state.stratHistory.length > 12) state.stratHistory.shift();
+  }
   }
 
   // --- UI bindings ---
@@ -507,9 +504,6 @@ async function boot() {
     btnCol1.setAttribute("aria-pressed", String(n === 1));
     btnCol2.setAttribute("aria-pressed", String(n === 2));
     elC1.block.classList.toggle("hidden", n === 1);
-    const stratBlock1 = document.getElementById("strat-block-1");
-    if (stratBlock1) stratBlock1.classList.toggle("hidden", n === 1);
-    if (n === 1) stopColonyStrategist(1);
     legendPopB.classList.toggle("hidden", n === 1);
     selectGeneColony.disabled = n === 1;
     if (n === 1) selectGeneColony.value = "0";
@@ -736,7 +730,8 @@ async function boot() {
     return `${(ms / 1000).toFixed(2)} s`;
   }
 
-  const stratSlots = [0, 1].map((colIdx) => ({
+  // The contract lets a strategist steer colony 0 only.
+  const stratSlots = [0].map((colIdx) => ({
     colIdx,
     mode: "off", // "off" | "scripted" | "ai-confirm" | "ai-loading" | "ai"
     instance: null,
@@ -1050,8 +1045,8 @@ async function boot() {
 
   function maybePollStrategist(now) {
     if (state.paused || !state.world) return;
-    for (let c = 0; c < state.colonies; c++) {
-      const slot = stratSlots[c];
+    for (const slot of stratSlots) {
+      const c = slot.colIdx;
       if (!slot.instance || (slot.mode !== "scripted" && slot.mode !== "ai")) continue;
       if (slot.inFlight || now - slot.lastCallMs < STRATEGIST_INTERVAL_MS) continue;
 
@@ -1061,9 +1056,9 @@ async function boot() {
       const callEpoch = state.worldEpoch;
       slot.callEpoch = callEpoch;
       const callToken = slot.runToken;
-      const srcStats = c === 0 ? stats0 : stats1;
+      const srcStats = stats0;
       const statsCopy = new Float32Array(srcStats);
-      const historyCopy = state.stratHistory[c].map((entry) => ({
+      const historyCopy = state.stratHistory.map((entry) => ({
         tick: entry.tick,
         stats: new Float32Array(entry.stats),
       }));
@@ -1092,13 +1087,11 @@ async function boot() {
           // The full recording is kept; the panel shows only the latest answer
           for (const { label, reason, ...record } of applied) {
             slot.appliedLog.push(record);
-            if (c === 0) {
-              state.keys[record.key] = record.value;
-              const sl = document.getElementById(`slider-key-${record.key}`);
-              const out = document.getElementById(`val-key-${record.key}`);
-              if (sl) sl.value = String(record.value);
-              if (out) out.textContent = record.value.toFixed(2);
-            }
+            state.keys[record.key] = record.value;
+            const sl = document.getElementById(`slider-key-${record.key}`);
+            const out = document.getElementById(`val-key-${record.key}`);
+            if (sl) sl.value = String(record.value);
+            if (out) out.textContent = record.value.toFixed(2);
           }
           const appliedCount = applied.length;
           const parts = applied.map((a) => `${a.label} ${a.value.toFixed(2)}`);
