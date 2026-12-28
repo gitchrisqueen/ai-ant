@@ -1,0 +1,31 @@
+namespace antcore
+
+test "initial engine steps and stays in bounds" {
+    let h = ant_new(42u32, 256u32, 160u32, 200u32, 1u32, 0u32, 0u32)
+    assert h != 0u64
+    let t = ant_step(h, 60u32)
+    assert t == 60u32
+
+    let buf = Vec.filled<f32>(200u64 * 8u64, 0.0f32)
+    let n = ant_read_ants(h, mut buf)
+    assert n == 100u32
+    for i in 0u64..n.to_u64() {
+        let x = buf[i * 8u64]
+        let y = buf[i * 8u64 + 1u64]
+        assert x >= 0.0f32 && x <= 256.0f32
+        assert y >= 0.0f32 && y <= 160.0f32
+    }
+    assert ant_free(h)
+}
+
+test "same seed gives same hash" {
+    let h1 = ant_new(123u32, 256u32, 160u32, 100u32, 1u32, 0u32, 0u32)
+    let h2 = ant_new(123u32, 256u32, 160u32, 100u32, 1u32, 0u32, 0u32)
+    assert ant_step(h1, 50u32) == 50u32
+    for _ in 0u32..50u32 {
+        let _ = ant_step(h2, 1u32)
+    }
+    assert ant_hash(h1) == ant_hash(h2)
+    assert ant_free(h1)
+    assert ant_free(h2)
+}

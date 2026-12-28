@@ -1,0 +1,196 @@
+namespace antcore
+
+// Local stub matching docs/contract.md until origin/proto/brain lands.
+
+pub const GENES: u64 = 72
+pub const OBS: u64 = 10
+pub const ACT: u64 = 3
+
+@overflow(wrap)
+priv fn stub_next(r: u32) -> u32 {
+    let x = if r == 0u32 { 0x6D2B_79F5u32 } else { r }
+    let a = x ^ (x << 13u32)
+    let b = a ^ (a >> 17u32)
+    b ^ (b << 5u32)
+}
+
+priv fn stub_u01(r: u32) -> f32 {
+    (r >> 8u32).to_f32() * (1.0f32 / 16_777_216.0f32)
+}
+
+priv fn stub_clamp(x: f32, lo: f32, hi: f32) -> f32 {
+    if x < lo { lo } else if x > hi { hi } else { x }
+}
+
+priv fn stub_tanh(x: f32) -> f32 {
+    let c = stub_clamp(x, -6.0f32, 6.0f32)
+    let e2 = (2.0f32 * c).exp()
+    (e2 - 1.0f32) / (e2 + 1.0f32)
+}
+
+pub fn decide(kind: u32, genes: [f32], obs: [f32], mut act: [f32]) {
+    if genes.len() < GENES || obs.len() < OBS || act.len() < ACT {
+        return
+    }
+    if kind == 1u32 {
+        let hid: [f32; 4] = [0.0f32, 0.0f32, 0.0f32, 0.0f32]
+        for h in 0u64..4u64 {
+            let sum: f32 = genes[48u64 + h]
+            let base: u64 = 8u64 + h * 10u64
+            for i in 0u64..10u64 {
+                sum += genes[base + i] * obs[i]
+            }
+            hid[h] = stub_tanh(sum)
+        }
+        for o in 0u64..3u64 {
+            let sum: f32 = genes[64u64 + o]
+            let base: u64 = 52u64 + o * 4u64
+            for h in 0u64..4u64 {
+                sum += genes[base + h] * hid[h]
+            }
+            let t = stub_tanh(sum)
+            act[o] = if o == 0u64 { t } else { (t + 1.0f32) * 0.5f32 }
+        }
+        return
+    }
+
+    // Kind 0: rules shaped by genes 6 (pull toward scent) and 7 (trail amount).
+    let left = obs[0]
+    let ahead = obs[1]
+    let right = obs[2]
+    let nest_sin = obs[3]
+    let nest_cos = obs[4]
+    let food_sin = obs[5]
+    let food_cos = obs[6]
+    let carrying = obs[7] > 0.5f32
+    let energy = obs[8]
+    let pull = genes[6]
+    let trail = genes[7]
+
+    let turn: f32 = 0.0f32
+    let speed: f32 = 0.85f32
+
+    if carrying {
+        // Carry home: combine home scent and nest direction.
+        let scent_diff = right - left
+        let scent_turn = if ahead >= left && ahead >= right && ahead > 0.02f32 {
+            scent_diff * 0.5f32
+        } else {
+            scent_diff * 2.5f32
+        }
+        let nest_turn = if nest_cos < -0.2f32 {
+            if nest_sin >= 0.0f32 { 1.0f32 } else { -1.0f32 }
+        } else {
+            nest_sin
+        }
+        turn = nest_turn * (1.0f32 - 0.5f32 * pull) + scent_turn * pull
+        speed = 0.9f32
+    } else if energy < 0.25f32 {
+        // Low energy: head back toward nest.
+        turn = if nest_cos < -0.2f32 {
+            if nest_sin >= 0.0f32 { 1.0f32 } else { -1.0f32 }
+        } else {
+            nest_sin
+        }
+        speed = 0.9f32
+    } else if food_sin != 0.0f32 || food_cos != 0.0f32 {
+        // Visible food: steer directly toward it.
+        turn = if food_cos < -0.2f32 {
+            if food_sin >= 0.0f32 { 1.0f32 } else { -1.0f32 }
+        } else {
+            food_sin * 1.5f32
+        }
+        speed = 1.0f32
+    } else {
+        // Follow food scent if present.
+        let scent_sum = left + ahead + right
+        if scent_sum > 0.005f32 {
+            let diff = right - left
+            if ahead >= left && ahead >= right {
+                turn = diff * pull
+            } else {
+                turn = (if diff >= 0.0f32 { 1.0f32 } else { -1.0f32 }) * pull * 0.85f32
+            }
+        }
+    }
+
+    act[0] = stub_clamp(turn, -1.0f32, 1.0f32)
+    act[1] = stub_clamp(speed, 0.0f32, 1.0f32)
+    act[2] = stub_clamp(trail, 0.0f32, 1.0f32)
+}
+
+pub fn founder(kind: u32, mut genes: [f32], rand: u32) -> u32 {
+    if genes.len() < GENES { return rand }
+    let r = rand
+    let defaults: [f32; 8] = [0.55f32, 0.5f32, 0.45f32, 0.5f32, 0.35f32, 0.6f32, 0.7f32, 0.75f32]
+    for i in 0u64..8u64 {
+        r = stub_next(r)
+        let jitter = (stub_u01(r) - 0.5f32) * 0.1f32
+        genes[i] = stub_clamp(defaults[i] + jitter, 0.0f32, 1.0f32)
+    }
+    for i in 8u64..67u64 {
+        genes[i] = 0.0f32
+    }
+    if kind == 1u32 {
+        // Seed simple weights that roughly steer toward scent/food/nest and move forward.
+        // h0: food_sin + scent right - left
+        genes[8u64 + 0u64] = -1.2f32
+        genes[8u64 + 2u64] = 1.2f32
+        genes[8u64 + 5u64] = 2.0f32
+        // h1: nest_sin when carrying
+        genes[8u64 + 10u64 + 3u64] = 1.8f32
+        genes[8u64 + 10u64 + 7u64] = 0.4f32
+        // h2: carrying indicator
+        genes[8u64 + 20u64 + 7u64] = 1.5f32
+        // h3: energy / forward drive
+        genes[8u64 + 30u64 + 8u64] = 1.0f32
+        genes[48u64 + 3u64] = 0.8f32
+        // Output 0 (turn): h0 + h1
+        genes[52u64 + 0u64] = 1.4f32
+        genes[52u64 + 1u64] = 1.2f32
+        // Output 1 (speed): bias positive
+        genes[52u64 + 4u64 + 3u64] = 0.8f32
+        genes[64u64 + 1u64] = 0.6f32
+        // Output 2 (scent): bias positive
+        genes[52u64 + 8u64 + 2u64] = 0.8f32
+        genes[64u64 + 2u64] = 0.4f32
+        for i in 8u64..67u64 {
+            r = stub_next(r)
+            let n = (stub_u01(r) - 0.5f32) * 0.2f32
+            genes[i] = stub_clamp(genes[i] + n, -4.0f32, 4.0f32)
+        }
+    }
+    for i in 67u64..72u64 {
+        genes[i] = 0.0f32
+    }
+    r
+}
+
+pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: u32) -> u32 {
+    if mother.len() < GENES || father.len() < GENES || child.len() < GENES {
+        return rand
+    }
+    let r = rand
+    let mrate = stub_clamp(rate, 0.0f32, 1.0f32)
+    for i in 0u64..67u64 {
+        r = stub_next(r)
+        let base = if (r & 1u32) == 0u32 { mother[i] } else { father[i] }
+        r = stub_next(r)
+        let mut_val = if stub_u01(r) < mrate {
+            r = stub_next(r)
+            let span = if i < 8u64 { 0.16f32 } else { 0.6f32 }
+            base + (stub_u01(r) - 0.5f32) * span
+        } else {
+            base
+        }
+        child[i] = if i < 8u64 {
+            stub_clamp(mut_val, 0.0f32, 1.0f32)
+        } else {
+            stub_clamp(mut_val, -4.0f32, 4.0f32)
+        }
+    }
+    for i in 67u64..72u64 {
+        child[i] = 0.0f32
+    }
+    r
+}
