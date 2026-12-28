@@ -159,7 +159,8 @@ The optional AI strategist downloads models and runtimes only when a visitor ask
 | `@huggingface/transformers` and `@huggingface/transformers-structured-output` | Apache-2.0 |
 | `onnxruntime-web`, `@wllama/wllama` | MIT |
 
-The Blood toolchain is downloaded at build time under its own licence.
+The engine module includes parts of the Blood library, under its MIT licence: see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The Blood toolchain is downloaded at build time.
 
 ## Security
 

@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 const RULES = [
   /^\.github\//, // workflows, actions, check scripts, this list, lint settings
   /^tools\/release\//, // release config, pre-check, site checks, their lockfile
-  /^(dev|LICENSE)$/, // the build command, and the notice published with the site
+  /^(dev|LICENSE|THIRD-PARTY-NOTICES\.md)$/, // the build command, and the notices published with the site
   /(^|\/)[^/]*Dockerfile[^/]*$|(^|\/)\.dockerignore$/,
   /(^|\/)(package(-lock)?\.json|package\.blood|\.npmrc|[^/]*\.lockb?|[^/]*-lock\.(json|yaml))$/,
   /(^|\/)(build|bake)[^/]*\.(mjs|cjs|js|py|sh)$/, // web/build-site.mjs and other builders

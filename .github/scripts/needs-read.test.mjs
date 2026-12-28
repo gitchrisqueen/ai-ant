@@ -20,6 +20,7 @@ const MUST_READ = [
   "Dockerfile.bake",
   ".dockerignore",
   "LICENSE",
+  "THIRD-PARTY-NOTICES.md",
   "tools/release/package.json",
   "tools/release/package-lock.json",
   "tools/release/release.config.cjs",

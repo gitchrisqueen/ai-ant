@@ -12,12 +12,16 @@ for (const name of readdirSync(site, { recursive: true })) {
 
 const licence = readFileSync(join(root, "LICENSE"), "utf8").trim();
 copyFileSync(join(root, "LICENSE"), join(site, "LICENSE.txt"));
+// The engine module holds Blood library code, so its notice travels with every page that loads or embeds it.
+const thirdParty = readFileSync(join(root, "THIRD-PARTY-NOTICES.md"), "utf8").trim();
+copyFileSync(join(root, "THIRD-PARTY-NOTICES.md"), join(site, "THIRD-PARTY-NOTICES.txt"));
 
 const note = `<!--
 AI_ANT. ${licence}
 
-Optional AI models and runtimes are downloaded separately and keep their own licences.
+${thirdParty}
 -->`;
+if (note.indexOf("-->") !== note.length - 3) throw new Error("a notice would end the HTML comment early");
 const play = join(site, "play", "index.html");
 for (const file of [join(site, "index.html"), ...(existsSync(play) ? [play] : []), join(root, "build", "ai-ant.html")]) {
   const html = readFileSync(file, "utf8");
@@ -25,4 +29,4 @@ for (const file of [join(site, "index.html"), ...(existsSync(play) ? [play] : []
   if (!doctype.test(html)) throw new Error(`${file} does not start with a doctype`);
   writeFileSync(file, html.replace(doctype, (found) => `${found}\n${note}`));
 }
-console.log("added the licence note and removed notes from the site");
+console.log("added the licence notes and removed developer notes from the site");
