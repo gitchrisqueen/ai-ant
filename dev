@@ -8,12 +8,14 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 IMAGE="${AI_ANT_IMAGE:-ai-ant-blood:0.0.25}"
 OUT="build/ant.wasm"
 # Container limits. The CPU default never asks for more than Docker has, or docker run refuses to start.
+# The Blood release is built for x86-64 only; other machines run it by emulation.
+PLATFORM="linux/amd64"
 CPUS="${AI_ANT_CPUS:-}"
 MEMORY="${AI_ANT_MEMORY:-4g}"
 
 toolchain() {
   if [[ -z "$(docker images -q "$IMAGE")" ]]; then
-    docker build -t "$IMAGE" .
+    docker build --platform "$PLATFORM" -t "$IMAGE" .
   fi
 }
 
@@ -23,7 +25,7 @@ blood() {
     CPUS="$(docker info --format '{{.NCPU}}')"
     if (( CPUS > 3 )); then CPUS=3; fi
   fi
-  docker run --rm --cpus "$CPUS" --memory "$MEMORY" --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work/core "$IMAGE" blood "$@"
+  docker run --rm --platform "$PLATFORM" --cpus "$CPUS" --memory "$MEMORY" --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work/core "$IMAGE" blood "$@"
 }
 
 cmd_check() { blood check; }

@@ -10,6 +10,45 @@ releasable commit since the newest `v*` tag and the `ci` run for the head of `ma
 It creates a tag and a GitHub Release, then attaches `ai-ant.html` and `ai-ant.html.sha256`.
 It never pushes commits to `main`.
 
+## First launch, in order
+
+The owner does each step, and waits for it to finish before the next.
+
+1. Merge the launch pull request. Wait for the `ci` run on `main` to succeed: without it nothing deploys.
+
+   ```bash
+   gh run list --workflow ci.yml --branch main --event push --limit 1
+   ```
+
+2. Tag that commit `v0.1.0` and create its GitHub Release (see "Baseline tag" below).
+3. Make the repository public. Only the owner does this.
+4. Straight away, before anyone is told about it: turn on private vulnerability reporting (Settings, Code
+   security; `SECURITY.md` relies on it), and under Settings, Actions, General choose **Require approval for
+   all external contributors** for workflow runs.
+5. Settings, Pages, Source: **GitHub Actions**.
+6. `gh variable set PAGES_ENABLED --body true`
+7. Deploy the baseline:
+
+   ```bash
+   gh workflow run release.yml --ref main -f tag=v0.1.0
+   gh run list --workflow release.yml --event workflow_dispatch --limit 1
+   gh run watch RUN_ID --exit-status
+   ```
+
+8. Check all of it. The first command must print `success`, each `curl` `200` (allow a few minutes), and the
+   release must list `ai-ant.html` and `ai-ant.html.sha256`.
+
+   ```bash
+   gh run view RUN_ID --json jobs --jq '.jobs[] | select(.name == "pages") | .conclusion'
+   curl -s -o /dev/null -w '%{http_code}\n' https://gitchrisqueen.github.io/ai-ant/
+   curl -s -o /dev/null -w '%{http_code}\n' https://gitchrisqueen.github.io/ai-ant/play/
+   gh release view v0.1.0 --json assets --jq '.assets[].name'
+   ```
+
+9. Change the release schedule in `release.yml` to hourly, through a pull request.
+
+The play and home links in the README answer `404` until step 7 has succeeded. Share the repository after step 8.
+
 ## Versions
 
 | Commit title | While 0.x | From 1.0 |
@@ -67,7 +106,7 @@ Settings, Pages, Source to **GitHub Actions**, then adds the repository variable
 The next release deploys. To deploy an existing release now:
 
 ```bash
-gh workflow run release.yml --ref main -f tag=v0.1.1
+gh workflow run release.yml --ref main -f tag=v0.1.0
 ```
 
 **Does the plan allow it?** GitHub's documentation says Pages works from private repositories on GitHub Pro,
@@ -131,13 +170,34 @@ Keep this order: a disabled workflow cannot be run. The older tag's commit needs
    gh run cancel RUN_ID   # for each one listed
    ```
 
-## Making the repository public
+5. The repository owner resumes releases, once the fix is merged and `ci` is green on `main`:
 
-For the owner, at the moment the repository becomes public:
+   ```bash
+   gh workflow enable release.yml
+   gh workflow list                     # `release` is listed again: disabled workflows are not
+   ```
 
-- [ ] Turn on private vulnerability reporting (Settings, Code security). `SECURITY.md` relies on it.
-- [ ] Settings, Actions, General: choose **Require approval for all external contributors** for workflow runs.
-- [ ] Change the release schedule in `release.yml` to hourly, through a pull request.
+   The next run releases and deploys a `fix:` or `revert:` commit. To not wait for the schedule:
+   `gh workflow run release.yml --ref main`.
+
+## Who watches this
+
+The repository owner. A failed scheduled run is red on the Actions tab, and GitHub notifies whoever last
+changed the schedule line, or re-enabled the workflow, according to their notification settings
+([GitHub's rule](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs)).
+
+```bash
+gh run list --workflow release.yml --limit 5
+```
+
+A green `precheck` with "No release: …" in the job summary is normal. A red one means:
+
+| The error says | Read |
+|---|---|
+| Tag has no GitHub Release | "A tag without a release" |
+| `ci` has not succeeded on main, for a given tag | "Baseline tag" and "Roll back the site": the tag's commit needs a successful run |
+| The given tag is not a version tag, or a `git` command failed | Check the tag name with `git ls-remote --tags origin` |
+| Anything else, such as an API error | Run it again. If it stays, read the step's log |
 
 ## Notes
 
