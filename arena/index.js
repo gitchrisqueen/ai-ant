@@ -1391,12 +1391,37 @@ export function computeRanking(validatedEntries, matches, seeds, options = {}) {
   };
 }
 
+const SHA256_RE = /^[0-9a-f]{64}$/;
+
+export function resolveModuleSha256(module, options = {}) {
+  const raw = options.moduleSha256 ?? module?.sha256 ?? null;
+  if (typeof raw === "string") {
+    const normalized = raw.toLowerCase();
+    if (SHA256_RE.test(normalized)) return normalized;
+    throw new Error(`Invalid moduleSha256: expected 64-character hex string, got ${JSON.stringify(raw)}.`);
+  }
+  const bytes = options.moduleBytes ?? module?.bytes ?? null;
+  if (bytes instanceof Uint8Array || bytes instanceof ArrayBuffer || ArrayBuffer.isView(bytes)) {
+    const view = bytes instanceof ArrayBuffer
+      ? new Uint8Array(bytes)
+      : new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    return sha256Hex(view);
+  }
+  return null;
+}
+
 /**
  * Run a round-robin tournament: every unordered pair, every seed, both sides.
  * `module` is the engine object returned by loadEngine() from scenarios/host.mjs.
  */
 export function runTournament(module, entries, options = {}) {
   checkEngineModule(module);
+  const moduleSha256 = resolveModuleSha256(module, options);
+  if (!moduleSha256) {
+    throw new Error(
+      "Cannot build a verifiable tournament result without a module SHA-256 digest. Pass options.moduleSha256, options.moduleBytes, or attach sha256/bytes to the loaded engine module.",
+    );
+  }
   if (!Array.isArray(entries) || entries.length < 2) {
     throw new Error("runTournament requires an array of at least 2 entries.");
   }
@@ -1439,11 +1464,6 @@ export function runTournament(module, entries, options = {}) {
       ? null
       : checkInt("startingAdults", options.startingAdults, 1, 10000);
   const worldSettings = normalizeWorldSettings(options.worldSettings);
-
-  let moduleSha256 = options.moduleSha256 ?? module?.sha256 ?? null;
-  if (moduleSha256 === null && (options.moduleBytes || module?.bytes)) {
-    moduleSha256 = sha256Hex(options.moduleBytes ?? module.bytes);
-  }
 
   const matches = [];
   let totalMatchMs = 0;
@@ -1542,23 +1562,54 @@ export function runTournament(module, entries, options = {}) {
   };
 }
 
+function arraysEqual(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function numbersClose(a, b, tol = 1e-6) {
+  return typeof a === "number" && typeof b === "number" && Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= tol;
+}
+
+function pairsClose(a, b, tol = 1e-6) {
+  return Array.isArray(a) && Array.isArray(b) && a.length === 2 && b.length === 2 &&
+    numbersClose(a[0], b[0], tol) && numbersClose(a[1], b[1], tol);
+}
+
 /**
- * Verify a results object by replaying every match against `module` and checking
- * entry hashes, module SHA-256, match scores, ant_hashes, and ranking totals.
+ * Validate a results file's header, module digest, entries, seeds, required summary
+ * sections, and complete ordered-pair x seed schedule BEFORE replaying any matches.
  */
-export function verifyResults(module, results, options = {}) {
-  checkEngineModule(module);
+export function validateResultsSchedule(results, actualModuleSha) {
   const errors = [];
   if (!isPlainObject(results)) {
-    return { ok: false, errors: ["Results file must be a plain JSON object."], checkedMatches: 0 };
+    return { ok: false, errors: ["Results file must be a plain JSON object."], entryMap: null, validatedEntries: [] };
   }
   if (results.format !== RESULTS_FORMAT) {
     errors.push(`Unsupported results format: expected ${RESULTS_FORMAT}, got ${String(results.format)}.`);
   }
 
-  const actualModuleSha = options.moduleSha256 ?? module?.sha256 ??
-    (options.moduleBytes ? sha256Hex(options.moduleBytes) : null);
-  if (results.moduleSha256 && actualModuleSha && results.moduleSha256 !== actualModuleSha) {
+  // Require both recorded and loaded module SHA-256 digests and verify equality.
+  if (typeof results.moduleSha256 !== "string" || !SHA256_RE.test(results.moduleSha256)) {
+    errors.push(
+      `Results file is missing a valid 64-character hex moduleSha256 digest (got ${JSON.stringify(results.moduleSha256)}).`,
+    );
+  }
+  if (typeof actualModuleSha !== "string" || !SHA256_RE.test(actualModuleSha)) {
+    errors.push(
+      "Cannot verify results without a valid 64-character hex SHA-256 digest for the loaded engine module.",
+    );
+  }
+  if (
+    typeof results.moduleSha256 === "string" &&
+    SHA256_RE.test(results.moduleSha256) &&
+    typeof actualModuleSha === "string" &&
+    SHA256_RE.test(actualModuleSha) &&
+    results.moduleSha256 !== actualModuleSha
+  ) {
     errors.push(
       `Module SHA-256 mismatch: results recorded ${results.moduleSha256}, loaded module is ${actualModuleSha}.`,
     );
@@ -1566,21 +1617,47 @@ export function verifyResults(module, results, options = {}) {
 
   if (!Array.isArray(results.entries) || results.entries.length < 2) {
     errors.push("Results file must include at least 2 entries.");
-    return { ok: false, errors, checkedMatches: 0 };
+  }
+  if (!isPlainObject(results.entryHashes)) {
+    errors.push("Results file is missing entryHashes.");
   }
   if (!isPlainObject(results.matchSettings)) {
     errors.push("Results file is missing matchSettings.");
-    return { ok: false, errors, checkedMatches: 0 };
   }
   if (!Array.isArray(results.seeds) || results.seeds.length === 0) {
     errors.push("Results file is missing seeds.");
-    return { ok: false, errors, checkedMatches: 0 };
   }
   if (!Array.isArray(results.matches) || results.matches.length === 0) {
     errors.push("Results file has no matches.");
-    return { ok: false, errors, checkedMatches: 0 };
+  }
+  if (!Array.isArray(results.ranking) || results.ranking.length === 0) {
+    errors.push("Results file is missing required ranking.");
+  }
+  if (!Array.isArray(results.pairwise) || results.pairwise.length === 0) {
+    errors.push("Results file is missing required pairwise table.");
+  }
+  if (!isPlainObject(results.sideSummary)) {
+    errors.push("Results file is missing required sideSummary.");
   }
 
+  if (errors.length > 0) {
+    return { ok: false, errors, entryMap: null, validatedEntries: [] };
+  }
+
+  // Validate seeds (unique uint32).
+  const declaredSeeds = new Set();
+  for (let i = 0; i < results.seeds.length; i++) {
+    const sVal = results.seeds[i];
+    if (typeof sVal !== "number" || !Number.isInteger(sVal) || sVal < 0 || sVal > 0xffffffff) {
+      errors.push(`Invalid seed at seeds[${i}]: ${String(sVal)}.`);
+    } else if (declaredSeeds.has(sVal)) {
+      errors.push(`Duplicate seed ${sVal} in results.seeds.`);
+    } else {
+      declaredSeeds.add(sVal);
+    }
+  }
+
+  // Validate entries and entryHashes.
   const entryMap = new Map();
   const validatedEntries = [];
   for (let i = 0; i < results.entries.length; i++) {
@@ -1594,6 +1671,10 @@ export function verifyResults(module, results, options = {}) {
       errors.push(`Entry "${rec.name ?? i}" failed checkEntry: ${check.error}`);
       continue;
     }
+    if (entryMap.has(check.entry.name)) {
+      errors.push(`Duplicate entry name "${check.entry.name}" in results.entries.`);
+      continue;
+    }
     if (rec.name !== check.entry.name) {
       errors.push(`Entry record [${i}] name "${rec.name}" does not match entry.name "${check.entry.name}".`);
     }
@@ -1602,7 +1683,7 @@ export function verifyResults(module, results, options = {}) {
         `Entry "${check.entry.name}" hash mismatch: recorded ${rec.hash}, computed ${check.hash}.`,
       );
     }
-    if (results.entryHashes && results.entryHashes[check.entry.name] !== check.hash) {
+    if (results.entryHashes[check.entry.name] !== check.hash) {
       errors.push(
         `entryHashes["${check.entry.name}"] mismatch: recorded ${results.entryHashes[check.entry.name]}, computed ${check.hash}.`,
       );
@@ -1611,36 +1692,276 @@ export function verifyResults(module, results, options = {}) {
     validatedEntries.push(check);
   }
 
-  if (errors.length > 0 && entryMap.size < 2) {
-    return { ok: false, errors, checkedMatches: 0 };
+  for (const key of Object.keys(results.entryHashes)) {
+    if (!entryMap.has(key)) {
+      errors.push(`entryHashes contains unexpected entry "${key}" not present in results.entries.`);
+    }
   }
 
-  const expectedMatchCount =
-    ((validatedEntries.length * (validatedEntries.length - 1)) / 2) * results.seeds.length * 2;
-  if (results.matches.length !== expectedMatchCount) {
+  // Check exact schedule BEFORE replaying: every ordered pair (a != b) must appear
+  // exactly once for every declared seed, with no duplicates and no undeclared seeds.
+  const seenSchedule = new Set();
+  for (let idx = 0; idx < results.matches.length; idx++) {
+    const rec = results.matches[idx];
+    if (!isPlainObject(rec)) {
+      errors.push(`Match [${idx}] must be an object.`);
+      continue;
+    }
+    if (!entryMap.has(rec.a) || !entryMap.has(rec.b)) {
+      errors.push(`Match [${idx}]: references unknown entry "${rec.a}" or "${rec.b}".`);
+      continue;
+    }
+    if (rec.a === rec.b) {
+      errors.push(`Match [${idx}]: self-match "${rec.a}" vs "${rec.b}" is not part of a round-robin schedule.`);
+      continue;
+    }
+    if (!declaredSeeds.has(rec.seed)) {
+      errors.push(`Match [${idx}]: seed ${String(rec.seed)} is not in declared results.seeds.`);
+      continue;
+    }
+    const key = `${rec.a}\0${rec.b}\0${rec.seed}`;
+    if (seenSchedule.has(key)) {
+      errors.push(`Match [${idx}]: duplicate match for (${rec.a} vs ${rec.b}, seed ${rec.seed}).`);
+      continue;
+    }
+    seenSchedule.add(key);
+  }
+
+  const expectedMatches = validatedEntries.length * (validatedEntries.length - 1) * declaredSeeds.size;
+  if (results.matches.length !== expectedMatches) {
     errors.push(
-      `Expected ${expectedMatchCount} matches for ${validatedEntries.length} entries x ${results.seeds.length} seeds x 2 sides, got ${results.matches.length}.`,
+      `Expected ${expectedMatches} matches for ${validatedEntries.length} entries x ${declaredSeeds.size} seeds x 2 sides, got ${results.matches.length}.`,
     );
   }
 
-  const ms = results.matchSettings;
-  let checkedMatches = 0;
+  for (let i = 0; i < validatedEntries.length; i++) {
+    for (let j = 0; j < validatedEntries.length; j++) {
+      if (i === j) continue;
+      const nameA = validatedEntries[i].entry.name;
+      const nameB = validatedEntries[j].entry.name;
+      for (const seed of declaredSeeds) {
+        const key = `${nameA}\0${nameB}\0${seed}`;
+        if (!seenSchedule.has(key)) {
+          errors.push(`Schedule missing required match (${nameA} vs ${nameB}, seed ${seed}).`);
+        }
+      }
+    }
+  }
+
+  return {
+    ok: errors.length === 0,
+    errors,
+    entryMap,
+    validatedEntries,
+  };
+}
+
+/**
+ * Compare recorded matches, ranking, intervals, pairwise table, sideSummary, and food
+ * totals against the freshly replayed matches.
+ */
+export function compareReplayedResults(results, validatedEntries, replayedMatches) {
+  const errors = [];
 
   for (let idx = 0; idx < results.matches.length; idx++) {
     const rec = results.matches[idx];
-    const itemA = entryMap.get(rec.a);
-    const itemB = entryMap.get(rec.b);
-    if (!itemA || !itemB) {
-      errors.push(`Match ${idx}: references unknown entry "${rec.a}" or "${rec.b}".`);
+    const rep = replayedMatches[idx];
+    if (!rep) {
+      errors.push(`Match ${idx}: missing replayed match.`);
       continue;
     }
-    if (rec.aHash && rec.aHash !== itemA.hash) {
-      errors.push(`Match ${idx}: aHash mismatch for "${rec.a}".`);
+    if (rec.aHash !== rep.aHash) {
+      errors.push(`Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): aHash mismatch.`);
     }
-    if (rec.bHash && rec.bHash !== itemB.hash) {
-      errors.push(`Match ${idx}: bHash mismatch for "${rec.b}".`);
+    if (rec.bHash !== rep.bHash) {
+      errors.push(`Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): bHash mismatch.`);
     }
+    if (rep.ant_hash !== rec.ant_hash) {
+      errors.push(
+        `Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): ant_hash mismatch (recorded ${rec.ant_hash}, replayed ${rep.ant_hash}).`,
+      );
+    }
+    if (rep.scoreA !== rec.scoreA || rep.scoreB !== rec.scoreB) {
+      errors.push(
+        `Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): score mismatch (recorded ${rec.scoreA}-${rec.scoreB}, replayed ${rep.scoreA}-${rep.scoreB}).`,
+      );
+    }
+    if (rep.winner !== rec.winner || rep.reason !== rec.reason) {
+      errors.push(
+        `Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): winner/reason mismatch (recorded ${rec.winner}/${rec.reason}, replayed ${rep.winner}/${rep.reason}).`,
+      );
+    }
+    if (rep.aliveA !== rec.aliveA || rep.aliveB !== rec.aliveB) {
+      errors.push(
+        `Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): survival mismatch.`,
+      );
+    }
+    if (!numbersClose(rec.foodA, rep.foodA, 1e-4) || !numbersClose(rec.foodB, rep.foodB, 1e-4)) {
+      errors.push(
+        `Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): food mismatch (recorded ${rec.foodA}/${rec.foodB}, replayed ${rep.foodA}/${rep.foodB}).`,
+      );
+    }
+    if (rep.ticks !== rec.ticks) {
+      errors.push(
+        `Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): ticks mismatch (recorded ${rec.ticks}, replayed ${rep.ticks}).`,
+      );
+    }
+  }
 
+  // Recompute ranking, intervals, pairwise table, sideSummary, and food totals strictly from replayedMatches.
+  const recomputed = computeRanking(validatedEntries, replayedMatches, results.seeds, {
+    bootstrapSamples: results.uncertainty?.samples ?? DEFAULT_BOOTSTRAP_SAMPLES,
+    confidence: results.uncertainty?.confidence ?? DEFAULT_BOOTSTRAP_CONFIDENCE,
+    bootstrapSeed: results.uncertainty?.seed ?? DEFAULT_BOOTSTRAP_SEED,
+    priorDraws: results.uncertainty?.priorDraws ?? DEFAULT_BT_PRIOR_DRAWS,
+    anchorName: results.uncertainty?.anchor?.name ?? undefined,
+  });
+
+  // 1. Compare ranking rows (including Elo, intervals, plain points, survival, mean food, ties).
+  if (results.ranking.length !== recomputed.ranking.length) {
+    errors.push(
+      `Ranking length mismatch: recorded ${results.ranking.length}, recomputed ${recomputed.ranking.length}.`,
+    );
+  } else {
+    for (let i = 0; i < recomputed.ranking.length; i++) {
+      const recRow = results.ranking[i];
+      const expRow = recomputed.ranking[i];
+      if (!isPlainObject(recRow)) {
+        errors.push(`Ranking row ${i} is not an object.`);
+        continue;
+      }
+      if (
+        recRow.name !== expRow.name ||
+        recRow.author !== expRow.author ||
+        recRow.brain !== expRow.brain ||
+        recRow.hash !== expRow.hash ||
+        recRow.points !== expRow.points ||
+        recRow.games !== expRow.games ||
+        recRow.wins !== expRow.wins ||
+        recRow.draws !== expRow.draws ||
+        recRow.losses !== expRow.losses ||
+        recRow.isAnchor !== expRow.isAnchor
+      ) {
+        errors.push(
+          `Ranking row ${i} mismatch: recorded ${recRow.name} (${recRow.points}/${recRow.games}, W-D-L ${recRow.wins}-${recRow.draws}-${recRow.losses}), recomputed ${expRow.name} (${expRow.points}/${expRow.games}, W-D-L ${expRow.wins}-${expRow.draws}-${expRow.losses}).`,
+        );
+      }
+      if (
+        !numbersClose(recRow.elo, expRow.elo, 1e-4) ||
+        !numbersClose(recRow.eloSe, expRow.eloSe, 1e-4) ||
+        !pairsClose(recRow.eloCi95, expRow.eloCi95, 1e-4) ||
+        !pairsClose(recRow.pointsCi95, expRow.pointsCi95, 1e-4) ||
+        !pairsClose(recRow.rateCi95, expRow.rateCi95, 1e-4)
+      ) {
+        errors.push(
+          `Ranking row ${i} ("${expRow.name}") rating/interval mismatch: recorded Elo ${recRow.elo} CI ${JSON.stringify(recRow.eloCi95)} / pts CI ${JSON.stringify(recRow.pointsCi95)}, recomputed Elo ${expRow.elo} CI ${JSON.stringify(expRow.eloCi95)} / pts CI ${JSON.stringify(expRow.pointsCi95)}.`,
+        );
+      }
+      if (
+        !numbersClose(recRow.scoreRate, expRow.scoreRate, 1e-4) ||
+        !numbersClose(recRow.survivalRate, expRow.survivalRate, 1e-4) ||
+        !numbersClose(recRow.meanFoodDelivered, expRow.meanFoodDelivered, 1e-2)
+      ) {
+        errors.push(
+          `Ranking row ${i} ("${expRow.name}") summary stats mismatch: recorded meanFood=${recRow.meanFoodDelivered} survival=${recRow.survivalRate}, recomputed meanFood=${expRow.meanFoodDelivered} survival=${expRow.survivalRate}.`,
+        );
+      }
+      if (
+        !arraysEqual(recRow.rankRange, expRow.rankRange) ||
+        recRow.rankLabel !== expRow.rankLabel ||
+        !arraysEqual(recRow.indistinguishableFrom, expRow.indistinguishableFrom) ||
+        !arraysEqual(recRow.strictlyAheadOf, expRow.strictlyAheadOf)
+      ) {
+        errors.push(
+          `Ranking row ${i} ("${expRow.name}") rank/separability mismatch: recorded ${recRow.rankLabel}, recomputed ${expRow.rankLabel}.`,
+        );
+      }
+    }
+  }
+
+  // 2. Compare pairwise table (including Elo diff & CI).
+  if (results.pairwise.length !== recomputed.pairwise.length) {
+    errors.push(
+      `Pairwise length mismatch: recorded ${results.pairwise.length}, recomputed ${recomputed.pairwise.length}.`,
+    );
+  } else {
+    for (let i = 0; i < recomputed.pairwise.length; i++) {
+      const recPair = results.pairwise[i];
+      const expPair = recomputed.pairwise[i];
+      if (
+        !isPlainObject(recPair) ||
+        recPair.a !== expPair.a ||
+        recPair.b !== expPair.b ||
+        recPair.pointsA !== expPair.pointsA ||
+        recPair.pointsB !== expPair.pointsB ||
+        recPair.winsA !== expPair.winsA ||
+        recPair.winsB !== expPair.winsB ||
+        recPair.draws !== expPair.draws ||
+        recPair.games !== expPair.games ||
+        recPair.separable !== expPair.separable ||
+        !numbersClose(recPair.eloDiff, expPair.eloDiff, 1e-4) ||
+        !pairsClose(recPair.eloDiffCi95, expPair.eloDiffCi95, 1e-4)
+      ) {
+        errors.push(
+          `Pairwise row ${i} (${expPair.a} vs ${expPair.b}) mismatch against replayed results.`,
+        );
+      }
+    }
+  }
+
+  // 3. Compare sideSummary.
+  const recSide = results.sideSummary;
+  const expSide = recomputed.sideSummary;
+  if (
+    recSide.side0Wins !== expSide.side0Wins ||
+    recSide.side1Wins !== expSide.side1Wins ||
+    recSide.draws !== expSide.draws ||
+    recSide.matches !== expSide.matches
+  ) {
+    errors.push(
+      `sideSummary mismatch: recorded ${JSON.stringify(recSide)}, recomputed ${JSON.stringify(expSide)}.`,
+    );
+  }
+
+  return errors;
+}
+
+/**
+ * Verify a results object by validating its module digest and complete schedule,
+ * replaying every match against `module`, and recomputing and comparing all
+ * hashes, scores, food totals, rankings, intervals, pairwise stats, and sideSummary.
+ */
+export function verifyResults(module, results, options = {}) {
+  checkEngineModule(module);
+  let actualModuleSha;
+  try {
+    actualModuleSha = resolveModuleSha256(module, options);
+  } catch (err) {
+    return {
+      ok: false,
+      errors: [err instanceof Error ? err.message : String(err)],
+      checkedMatches: 0,
+      moduleSha256: null,
+    };
+  }
+
+  const pre = validateResultsSchedule(results, actualModuleSha);
+  if (!pre.ok) {
+    return {
+      ok: false,
+      errors: pre.errors,
+      checkedMatches: 0,
+      moduleSha256: actualModuleSha,
+    };
+  }
+
+  const ms = results.matchSettings;
+  const replayedMatches = [];
+
+  for (let idx = 0; idx < results.matches.length; idx++) {
+    const rec = results.matches[idx];
+    const itemA = pre.entryMap.get(rec.a);
+    const itemB = pre.entryMap.get(rec.b);
     const replay = playMatch(module, itemA.entry, itemB.entry, {
       seed: rec.seed,
       width: ms.width,
@@ -1650,64 +1971,31 @@ export function verifyResults(module, results, options = {}) {
       startingAdults: ms.startingAdults ?? null,
       worldSettings: ms.worldSettings,
     });
-    checkedMatches += 1;
-
-    if (replay.ant_hash !== rec.ant_hash) {
-      errors.push(
-        `Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): ant_hash mismatch (recorded ${rec.ant_hash}, replayed ${replay.ant_hash}).`,
-      );
-    }
-    if (replay.a.score !== rec.scoreA || replay.b.score !== rec.scoreB) {
-      errors.push(
-        `Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): score mismatch (recorded ${rec.scoreA}-${rec.scoreB}, replayed ${replay.a.score}-${replay.b.score}).`,
-      );
-    }
-    if (replay.winner !== rec.winner) {
-      errors.push(
-        `Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): winner mismatch (recorded ${rec.winner}, replayed ${replay.winner}).`,
-      );
-    }
-    if (replay.a.alive !== rec.aliveA || replay.b.alive !== rec.aliveB) {
-      errors.push(
-        `Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): survival mismatch.`,
-      );
-    }
-  }
-
-  if (Array.isArray(results.ranking) && errors.length === 0) {
-    const recomputed = computeRanking(validatedEntries, results.matches, results.seeds, {
-      bootstrapSamples: results.uncertainty?.samples ?? DEFAULT_BOOTSTRAP_SAMPLES,
-      confidence: results.uncertainty?.confidence ?? DEFAULT_BOOTSTRAP_CONFIDENCE,
-      bootstrapSeed: results.uncertainty?.seed ?? DEFAULT_BOOTSTRAP_SEED,
-      priorDraws: results.uncertainty?.priorDraws ?? DEFAULT_BT_PRIOR_DRAWS,
-      anchorName: results.uncertainty?.anchor?.name ?? undefined,
+    replayedMatches.push({
+      index: idx,
+      seed: rec.seed,
+      a: itemA.entry.name,
+      b: itemB.entry.name,
+      aHash: itemA.hash,
+      bHash: itemB.hash,
+      scoreA: replay.a.score,
+      scoreB: replay.b.score,
+      winner: replay.winner,
+      reason: replay.reason,
+      aliveA: replay.a.alive,
+      aliveB: replay.b.alive,
+      foodA: replay.a.foodDelivered,
+      foodB: replay.b.foodDelivered,
+      ticks: replay.ticks,
+      ant_hash: replay.ant_hash,
     });
-    if (results.ranking.length !== recomputed.ranking.length) {
-      errors.push(
-        `Ranking length mismatch: recorded ${results.ranking.length}, recomputed ${recomputed.ranking.length}.`,
-      );
-    } else {
-      for (let i = 0; i < recomputed.ranking.length; i++) {
-        const recRow = results.ranking[i];
-        const expRow = recomputed.ranking[i];
-        if (
-          recRow.name !== expRow.name ||
-          recRow.points !== expRow.points ||
-          recRow.games !== expRow.games ||
-          (recRow.elo !== undefined && Math.abs(recRow.elo - expRow.elo) > 0.2)
-        ) {
-          errors.push(
-            `Ranking row ${i} mismatch: recorded ${recRow.name} (Elo ${recRow.elo}, ${recRow.points}/${recRow.games}), recomputed ${expRow.name} (Elo ${expRow.elo}, ${expRow.points}/${expRow.games}).`,
-          );
-        }
-      }
-    }
   }
 
+  const errors = compareReplayedResults(results, pre.validatedEntries, replayedMatches);
   return {
     ok: errors.length === 0,
     errors,
-    checkedMatches,
+    checkedMatches: replayedMatches.length,
     moduleSha256: actualModuleSha,
   };
 }

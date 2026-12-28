@@ -390,7 +390,100 @@ test("fitBradleyTerry handles unbeaten entries finitely and recovers expected El
   assert.ok(Number.isFinite(sweep.elo[0]) && sweep.elo[0] > 1500 && sweep.elo[0] < 2000);
 });
 
-// ---------- 6. CLI check, run, and tamper-detection in verify ----------
+// ---------- 6. Strict verifyResults tamper detection & CLI ----------
+
+test("runTournament requires a module digest and verifyResults catches every tamper vector", async () => {
+  const engine = await loadFakeEngine();
+  const a = checkEntry(readFileSync(join(ENTRIES_DIR, "default-rules.json"), "utf8")).entry;
+  const b = checkEntry(readFileSync(join(ENTRIES_DIR, "trail-harvesters.json"), "utf8")).entry;
+
+  // Refuses to produce a verifiable result when digest cannot be determined.
+  const noDigestEngine = { create: engine.create };
+  assert.throws(
+    () => runTournament(noDigestEngine, [a, b], { seeds: [11, 22], ticks: 300 }),
+    /module SHA-256 digest/i,
+  );
+
+  // Accepts moduleBytes and computes moduleSha256 automatically.
+  const bytes = new Uint8Array([1, 2, 3, 4]);
+  const resWithBytes = runTournament(noDigestEngine, [a, b], {
+    seeds: [11, 22],
+    ticks: 300,
+    moduleBytes: bytes,
+  });
+  assert.equal(resWithBytes.moduleSha256, sha256Hex(bytes));
+
+  // Baseline valid results object.
+  const valid = runTournament(engine, [a, b], { seeds: [11, 22, 33], ticks: 300 });
+  const okReport = verifyResults(engine, valid);
+  assert.equal(okReport.ok, true, okReport.errors.join("; "));
+  assert.equal(okReport.checkedMatches, 6);
+
+  // 1. Duplicated match replacing its side swap -> refused BEFORE replaying.
+  const dupSwap = structuredClone(valid);
+  dupSwap.matches[1] = structuredClone(dupSwap.matches[0]);
+  const dupReport = verifyResults(engine, dupSwap);
+  assert.equal(dupReport.ok, false);
+  assert.equal(dupReport.checkedMatches, 0, "schedule error must fail before replaying");
+  assert.match(dupReport.errors.join(" "), /duplicate match/i);
+  assert.match(dupReport.errors.join(" "), /missing required match/i);
+
+  // 2. Undeclared seed in matches -> refused BEFORE replaying.
+  const badSeed = structuredClone(valid);
+  badSeed.matches[0].seed = 9999;
+  const badSeedReport = verifyResults(engine, badSeed);
+  assert.equal(badSeedReport.ok, false);
+  assert.equal(badSeedReport.checkedMatches, 0);
+  assert.match(badSeedReport.errors.join(" "), /not in declared/i);
+
+  // 3. Missing ranking -> refused.
+  const noRank = structuredClone(valid);
+  delete noRank.ranking;
+  const noRankReport = verifyResults(engine, noRank);
+  assert.equal(noRankReport.ok, false);
+  assert.match(noRankReport.errors.join(" "), /missing required ranking/i);
+
+  // 4. Missing moduleSha256 digest -> refused.
+  const noDigest = structuredClone(valid);
+  noDigest.moduleSha256 = null;
+  const noDigestReport = verifyResults(engine, noDigest);
+  assert.equal(noDigestReport.ok, false);
+  assert.match(noDigestReport.errors.join(" "), /missing a valid 64-character hex moduleSha256/i);
+
+  // 5. Edited confidence interval in ranking & pairwise -> refused.
+  const editedRankingCi = structuredClone(valid);
+  const nonAnchor = editedRankingCi.ranking.find((r) => !r.isAnchor);
+  nonAnchor.eloCi95 = [0, 9999];
+  const editedCiReport = verifyResults(engine, editedRankingCi);
+  assert.equal(editedCiReport.ok, false);
+  assert.match(editedCiReport.errors.join(" "), /rating\/interval mismatch/i);
+
+  const editedPairCi = structuredClone(valid);
+  editedPairCi.pairwise[0].eloDiffCi95 = [-1, 1];
+  const editedPairReport = verifyResults(engine, editedPairCi);
+  assert.equal(editedPairReport.ok, false);
+  assert.match(editedPairReport.errors.join(" "), /Pairwise row 0 .*mismatch/i);
+
+  // 6. Edited food total (per-match and summary) -> refused.
+  const editedMatchFood = structuredClone(valid);
+  editedMatchFood.matches[0].foodA += 50;
+  const editedMatchFoodReport = verifyResults(engine, editedMatchFood);
+  assert.equal(editedMatchFoodReport.ok, false);
+  assert.match(editedMatchFoodReport.errors.join(" "), /food mismatch/i);
+
+  const editedMeanFood = structuredClone(valid);
+  editedMeanFood.ranking[0].meanFoodDelivered += 10;
+  const editedMeanFoodReport = verifyResults(engine, editedMeanFood);
+  assert.equal(editedMeanFoodReport.ok, false);
+  assert.match(editedMeanFoodReport.errors.join(" "), /summary stats mismatch/i);
+
+  // 7. Edited sideSummary -> refused.
+  const editedSide = structuredClone(valid);
+  editedSide.sideSummary.side0Wins += 1;
+  const editedSideReport = verifyResults(engine, editedSide);
+  assert.equal(editedSideReport.ok, false);
+  assert.match(editedSideReport.errors.join(" "), /sideSummary mismatch/i);
+});
 
 test("CLI check, run, and verify work end-to-end and changed results fail verify", async () => {
   const tmp = mkdtempSync(join(tmpdir(), "ai-ant-arena-test-"));
