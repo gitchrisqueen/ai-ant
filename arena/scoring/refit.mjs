@@ -69,8 +69,8 @@ if (!isMainThread) {
   const engine = await loadEngine(workerData.bytes);
   parentPort.on("message", (j) => {
     const setups = j.setups.map((n) => workerData.setups[n]);
-    const o = play(engine, setups, j.world, j.seed, { ticks: j.ticks, series: j.series, cap: j.cap });
-    parentPort.postMessage({ key: j.key, setups: j.setups, world: j.world, seed: j.seed, ...o });
+    const t0 = performance.now(), o = play(engine, setups, j.world, j.seed, { ticks: j.ticks, series: j.series });
+    parentPort.postMessage({ key: j.key, setups: j.setups, world: j.world, seed: j.seed, ms: performance.now() - t0, ...o });
   });
 } else {
   await main();
@@ -134,7 +134,35 @@ async function main() {
   const of = groupBy(rows, (r) => r.name), total = Object.fromEntries(names.map((n) => [n, mean(of[n].map((r) => r.score))]));
   const field = names.filter((n) => !/^(decides|fixed):/.test(n)), T = field.map((n) => total[n]), R = ranks(T);
 
-  // 3. Checks.
+  // 3. Circles: do setups beat each other in a ring when they share a map? For information; duels never change a rank.
+  // The top setups by score meet in pairs, on both sides, with the old rule: alive beats dead, then more food wins.
+  const best = field.toSorted((a, b) => total[b] - total[a]).slice(0, opt.quick ? 3 : 8), duels = [], points = {};
+  for (let s = 0; s < (opt.quick ? 1 : 3); s++) for (const a of best) for (const b of best) if (a !== b) {
+    duels.push({ key: `duel${ticks}|${a}|${b}|${s}`, setups: [a, b], world: "calm", seed: 8000 + s, ticks });
+  }
+  for (const { setups: [a, b], res: [x, y] } of await run(duels)) {
+    const alive = (g) => (g.ants + g.brood > 0 ? 1 : 0), d = alive(x) - alive(y) || x.food - y.food;
+    points[`${a}|${b}`] = (points[`${a}|${b}`] ?? 0) + Math.sign(d); points[`${b}|${a}`] = (points[`${b}|${a}`] ?? 0) - Math.sign(d);
+  }
+  const beats = (a, b) => points[`${a}|${b}`] > 0, circles = []; let decided = 0, agree = 0;
+  best.forEach((a, i) => best.forEach((b, j) => {
+    if (i < j && points[`${a}|${b}`] !== 0) { decided++; if (beats(a, b)) agree++; }
+    best.forEach((c, k) => { if (i < j && i < k && j !== k && beats(a, b) && beats(b, c) && beats(c, a)) circles.push([a, b, c]); });
+  }));
+
+  // 4. Would changing setup per kind of world pay? Choose on the other seeds, score on the seed left out.
+  const at = Object.fromEntries(rows.map((r) => [`${r.name}|${r.world}|${r.s}`, r.score]));
+  const top = (f) => field.reduce((a, b) => (f(b) > f(a) ? b : a)), single = [], switching = [];
+  for (let s = 0; s < seeds; s++) {
+    const others = [...Array(seeds).keys()].filter((o) => o !== s), seen = (n, w) => mean(others.map((o) => at[`${n}|${w}|${o}`]));
+    const one = top((n) => mean(worlds.map((w) => seen(n, w))));
+    single.push(mean(worlds.map((w) => at[`${one}|${w}|${s}`])));
+    switching.push(mean(worlds.map((w) => at[`${top((n) => seen(n, w))}|${w}|${s}`])));
+  }
+  const timed = jobs.map((j) => stored.get(j.key)).filter((d) => d.ms > 0);
+  const seconds = (n) => { const t = timed.filter((d) => d.setups.length === n).map((d) => d.ms / 1000); return t.length ? median(t).toFixed(1) : "?"; };
+
+  // 5. Checks.
   const goal = (k) => field.map((n) => mean(of[n].map((r) => r.goals[k])));
   const half = (odd) => field.map((n) => mean(of[n].filter((r) => r.s % 2 === odd).map((r) => r.score)));
   let moved = 0;
@@ -183,7 +211,13 @@ async function main() {
     `# Refit for engine ${sha.slice(0, 12)}`, "", `${rows.length} trials, ${worlds.length} worlds x ${seeds} seeds, ${ticks} ticks.`,
     `The default colony reaches 90% of its largest size at minute ${(grown / 1800).toFixed(1)}.`, "", "## Checks", "",
     ...checks.map(([t, ok]) => `- ${ok ? "PASS" : "FAIL"}: ${t}`), "", "## Deciding examples against the same setup without rules", "",
-    "| Example | With rules | Fixed | Difference, 95% range |", "|---|---|---|---|", ...decides, "", "## Rank correlation of goals", "",
+    "| Example | With rules | Fixed | Difference, 95% range |", "|---|---|---|---|", ...decides, "",
+    "## Circles", "", `${best.length} best setups, ${duels.length} duels: ${circles.length} circles of three.`,
+    ...circles.map((c) => `- ${c.join(" beats ")} beats ${c[0]}`),
+    `The higher score also won the duel in ${agree} of ${decided} decided pairs.`, "", "## Value of switching", "",
+    `One fixed setup everywhere: ${mean(single).toFixed(0)}. Best fixed setup for each kind of world: ${mean(switching).toFixed(0)}.`,
+    `That is ${(100 * (mean(switching) / mean(single) - 1)).toFixed(1)}%. Decisions matter when it is 5% or more.`, "", "## Time", "",
+    `Median time per trial on this computer: ${seconds(1)} s alone, ${seconds(2)} s with a rival.`, "", "## Rank correlation of goals", "",
     `| | ${keys.join(" | ")} |`, `|---|${keys.map(() => "---|").join("")}`,
     ...keys.map((a) => `| ${a} | ${keys.map((b) => rankCorrelation(goal(a), goal(b)).toFixed(2)).join(" | ")} |`), "",
     "## Scores", "", `Median 95% half-width of a difference: ${median(widths).toFixed(0)} points.`, "",

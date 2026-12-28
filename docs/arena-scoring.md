@@ -1,6 +1,6 @@
 # Arena scoring, and entries that decide
 
-Status: proposal, 2026-12-28. **The formula and its shape are ready to agree. Its constants are not.** Numbers come from engine 9169076 (module `94efe2e88cc9`) and are **partial**: 990 of 1,320 planned trials, 3 of 4 seeds. The engine is about to change, so one command fits the constants again (section 8).
+Status: proposal, 2026-12-28. **The formula and its shape are ready to agree. Its constants are not.** Numbers come from engine 9169076 (module `94efe2e88cc9`) and are **partial**: 990 of 1,320 planned trials, 3 of 4 seeds. The engine is about to change, so one command fits the constants again (section 8). Smaller partial runs are marked where they appear.
 
 ## 1. Decisions
 
@@ -46,7 +46,7 @@ total              = the average over all 70 worlds
 
 A circle is when A beats B, B beats C and C beats A. **This score can't produce one**, because each entry gets one number from the same worlds, and numbers have an order. A rating of wins can't promise that: Elo, for example, ["bakes-in the assumption that relative skill is transitive"](https://arxiv.org/html/1806.02643v2), which means without circles.
 
-*Being measured; the result goes here.*
+**Partial check on the old engine:** 7 strong setups met in 84 shared-map duels under today's rule (alive, then food). There were no circles among 35 groups of three. But the duel order differed from the score order: in 4 of 17 decided pairs, the lower score won. So the two contests do measure different things.
 
 What a rank means: "best at running a colony in this season's worlds". It does not mean "beats every other entry". A **duel** page can still let two entries share a map, with no effect on rank.
 
@@ -69,15 +69,15 @@ What a rank means: "best at running a colony in this season's worlds". It does n
 | (d) Match count | **70 worlds**, played in 10 batches of 7, one of each kind per batch. An uneven batch would make early stopping unfair |
 | Scale for the early-stop test | Use the difference from number 10 in the same world, cut to ±600 (4% of differences among my best 15 are larger). The final total uses the full values |
 
-**Why 5 minutes.** You reported a peak near minute 5. My default colony reached about 90% of full size between minutes 4 and 6. A shorter match rewards growth only. A longer one measures a colony at rest.
+**Why 5 minutes.** You reported a peak near minute 5. My default colony reached about 90% of full size between minutes 4 and 6. A shorter match is easy to cheat: in 2-minute trials, hoarding food scored 723, against 307 in 4-minute ones. A longer one measures a colony at rest.
 
 **Why 70.** Between two of my best 15 setups, the 95% range of the difference is ±32 points with 18 worlds. That projects to ±16 with 70 (calculated, not yet run).
 
-*Being measured; the result goes here.*
+**Cost.** About 4 processor minutes per entry for all 70 worlds. That is an **estimate** from single runs here (2.4 s alone, about 8 s with a rival). The league design assumed 2.9. The refit prints the real time per trial.
 
 ## 5. Entry format 2: setups that decide
 
-A format 2 entry holds body values, starting values, and two short lists of if-then rules, one read by the nest and one by each ant. The first true rule from the top wins for each output, and a rule can stay on for some seconds or leave a memory that later rules can read.
+A format 2 entry holds body values, starting values, and two short lists of if-then rules, one read by the nest and one by each ant. The first true rule from the top wins for each output, and a rule can stay on for some seconds or leave a memory that later decisions can read. This is `trail-breakers`, shortened:
 
 ```json
 {
@@ -157,7 +157,15 @@ So there are really **two** separate things here: output (food and size together
 
 **Do decisions pay?** Not yet, and the worlds are the reason. For each kind of world I picked the best fixed setup on two seeds and scored it on the third. Changing setup per world gave **1,551** points. One fixed setup for all gave **1,554**. So today even a perfect switch between these 55 setups gains nothing: `fast-scouts` is best or nearly best everywhere.
 
-*Being measured; the result goes here.*
+**The example rules do not help yet either.** Each example played against the same setup with its nest rules removed, on the old engine, in 5-minute trials. The run was stopped part way.
+
+| Example | Change from its rules, 95% range | Pairs played, of 18 |
+|---|---|---|
+| `lean-keepers` | -1.6% ± 1.6% | 14 |
+| `trail-breakers` | -1.1% ± 1.5% | 14 |
+| `alarm-shelter` | 0.1% ± 0.4% | 13; the alarm changed nothing in 11 |
+
+I wrote these rules by hand and did not tune them.
 
 I did not run a long search for the best fixed setup against the best deciding one. It was stopped with the other runs, and it only makes sense on the new engine.
 
@@ -193,7 +201,7 @@ The contract says a heap below 1 food disappears. The engine removes it only at 
 | Engine as it is, seeds 1 and 2 | Minutes 5.4 and 5.2 | Dead at minutes 12.3 and 11.9 |
 | Crumbs removed, nothing else changed | Never | Alive, steady near 1,180 ants |
 
-This may explain colonies that die out around minute 12 to 16. All my trials remove crumbs, as the contract asks.
+The fault is confirmed and being fixed. All my scoring trials remove crumbs, as the contract asks.
 
 ## 8. Refit with one command
 
@@ -203,7 +211,9 @@ node arena/scoring/refit.mjs --module build/ant.wasm --jobs 2 --out build/refit
 
 It measures the match length, plays every setup in all 7 kinds of world, and writes `season.json` with the constants and `report.md` with the checks. It stops a season from starting (exit code 1) if "do nothing" scores above 0, hoarders score over half the default, seeds disagree on the order, a 20% weight change moves a top-ten place by more than 2, fewer than 80% of pairs are clearly apart, the default colony dies within twice the match length, or crumbs appear. `--quick` only tests the script. More in [`arena/scoring/README.md`](../arena/scoring/README.md).
 
-*Being measured; the result goes here.*
+One run also answers what is still open: circles among the 8 best setups, each example against its twin without rules, the value of switching setup per kind of world, and the time per trial. A full run is 4,441 trials, about 4 processor hours (**estimate**), so use more `--jobs` on a free machine.
+
+**Tested so far:** `--quick`, from start to end, on the old engine. It failed that engine for two correct reasons: food crumbs, and hoarders scoring too well in 2-minute matches. **Not measured yet:** every constant for a season. The refit on the fixed engine will fill them in.
 
 ## 9. Contract changes to make
 
@@ -228,7 +238,7 @@ It measures the match length, plays every setup in all 7 kinds of world, and wri
 | 6 | Ant rules in the engine | 5,000 ants under 4 ms on a laptop; no rules gives the same hash as today |
 | 7 | Search: best fixed against best deciding setup | Same number of trials for both, scored on new seeds. Publish the result either way |
 
-**Only the owner can decide:** the weights (0.4, 0.4, 0.2), above all how much lives should count; and whether the rank should mean "runs a colony best" or "beats the others". This document assumes the first.
+**Only the owner can decide:** the weights (0.4, 0.4, 0.2), above all how much lives should count; and whether the rank should mean "runs a colony best" or "beats the others". Both questions have been put to the owner. Until there is an answer, this document keeps its recommendation: these weights, and the first meaning.
 
 ## 11. Other sources
 

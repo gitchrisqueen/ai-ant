@@ -18,10 +18,14 @@ export const DECIDE_TICKS = 150; // nest rules are read every 5 simulated second
 
 const inRange = (v, hi) => typeof v === "number" && v >= 0 && v <= hi;
 const has = (o, k) => Object.hasOwn(o, k);
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
 function checkRules(list, { where, max, senses, outputs, moves }, fail) {
   if (!Array.isArray(list) || list.length > max) { fail(`${where}: needs a list of at most ${max} rules`); return []; }
-  const memories = new Set(list.flatMap((r) => Object.keys(r?.remember ?? {})));
+  if (!list.every((r) => isObject(r) && isObject(r.do) && isObject(r.remember ?? {}))) {
+    fail(`${where}: every rule needs "if" and "do"`); return [];
+  }
+  const memories = new Set(list.flatMap((r) => Object.keys(r.remember ?? {})));
   if (memories.size > LIMITS.memories) fail(`${where}: at most ${LIMITS.memories} memories`);
   return list.map((rule, i) => {
     const at = `${where}[${i}]`;
@@ -36,7 +40,7 @@ function checkRules(list, { where, max, senses, outputs, moves }, fail) {
       if (!senses.includes(m[1]) && !memories.has(m[1])) fail(`${at}: unknown sense in condition ${c}`);
       return [m[1], m[2], Number(m[3])];
     });
-    const act = rule.do ?? {};
+    const act = rule.do;
     if (Object.keys(act).length === 0) fail(`${at}: does nothing`);
     for (const k of Object.keys(act)) {
       const ok = k === "move" && moves ? MOVES.includes(act[k]) : has(outputs, k) && inRange(act[k], outputs[k]);
@@ -55,7 +59,8 @@ export function readEntry(text) {
   const errors = [], fail = (m) => errors.push(m);
   if (Buffer.byteLength(text) > LIMITS.bytes) return { ok: false, errors: ["file is over 16 KiB"] };
   let e; try { e = JSON.parse(text); } catch { return { ok: false, errors: ["not JSON"] }; }
-  if (e === null || typeof e !== "object" || Array.isArray(e)) return { ok: false, errors: ["not a JSON object"] };
+  if (!isObject(e)) return { ok: false, errors: ["not a JSON object"] };
+  if (!isObject(e.body ?? {}) || !isObject(e.start ?? {})) return { ok: false, errors: ["body and start are objects"] };
   if (e.format !== 2) fail("format must be 2");
   if (Object.keys(e).some((k) => !TOP.includes(k))) fail("unknown field");
   for (const k of Object.keys(e.body ?? {})) if (!BODY.includes(k) || !inRange(e.body[k], 1)) fail("bad body value");
@@ -80,7 +85,7 @@ export function readEntry(text) {
  * Rules read memory as the last decision left it, so their order never changes what they sense.
  */
 export function nestRules({ nest, start }) {
-  const step = DECIDE_TICKS / 30, memory = {}, held = nest.map(() => 0);
+  const step = DECIDE_TICKS / 30, memory = Object.create(null), held = nest.map(() => 0);
   let delivered = 0, fast = null, slow = null, ants = 0, births = 0;
   return function decide(st) {
     const alive = st[1], income = alive > 0 ? (st[10] - delivered) / alive * (60 / step) : 0;
