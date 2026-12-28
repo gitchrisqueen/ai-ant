@@ -1309,7 +1309,13 @@ async function boot() {
           arenaProgress.textContent = `Ticks must be an integer between ${ARENA_MIN_TICKS} and ${ARENA_MAX_TICKS}.`;
           return;
         }
-        const seed = Number(document.getElementById("arena-seed").value) >>> 0 || 1155;
+        // Refused, not wrapped: the match must be scored on the seed the visitor sees.
+        const seed = Number(document.getElementById("arena-seed").value);
+        if (!Number.isInteger(seed) || seed < 1 || seed > 4294967295) {
+          arenaProgress.textContent = "Seed must be a whole number from 1 to 4294967295.";
+          arenaOutput.classList.add("hidden");
+          return;
+        }
         const ticks = rawTicks;
 
         let cancelled = false;
