@@ -2,7 +2,7 @@
 
 An ant colony simulator in Blood and WebAssembly, for watching colonies live, breed and compete in a web page.
 
-**Status (2026-12-28): prototype.** It runs, 1 of its 7 behaviour tests fails, and colonies die out in long runs.
+**Status (2026-12-28): prototype.** It runs. The last full behaviour run, 6 of 7 passing, was on an older engine (`52630b4`).
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-light.png">
@@ -54,7 +54,7 @@ node scenarios/run.mjs --no-bench         # behaviour tests, 10 seeds (minutes)
 node .github/scripts/run-tests.mjs         # JavaScript tests, after ./dev wasm
 ```
 
-Behaviour tests (pass rules version 5, 10 seeds, engine commit `52630b4`): **6 of 7 pass.**
+Behaviour tests (pass rules version 5, 10 seeds) on the older engine at commit `52630b4`: **6 of 7 pass.**
 The pass rules are in [scenarios/scenarios.mjs](scenarios/scenarios.mjs).
 
 | Test | What it asks | Result |
@@ -67,17 +67,19 @@ The pass rules are in [scenarios/scenarios.mjs](scenarios/scenarios.mjs).
 | shock | Does a colony recover after losing ants? | pass |
 | inherit | Do genes shift when the best carriers breed? | **fail** (shift 0.016, needs 0.05) |
 
-Two known problems:
+Since that run the engine has changed, including the survival fix, merged in `38495aa`.
+The full run on the merged engine is still to come.
 
-- With default settings, colonies die out by about 16 simulated minutes. Eaten food heaps leave crumbs that are never removed, so new food stops appearing ([issue 16](https://github.com/gitchrisqueen/ai-ant/issues/16)). A fix is being built.
-- Evolution is therefore not shown yet.
+At `52630b4`, colonies with default settings died out by about 16 simulated minutes, because eaten food
+heaps left crumbs that stopped new food ([issue 16](https://github.com/gitchrisqueen/ai-ant/issues/16)).
 
 CI runs the build, the unit tests and the determinism test. It reports a quick run of the other behaviour tests and does not enforce them.
 
 ## Limits
 
 - It is a prototype. Blood is a pre-alpha language, pinned to v0.0.25.
-- Colonies die out in long runs with default settings, and inherit fails. Do not claim that they evolve.
+- Long-run survival and the behaviour tests are not yet confirmed on the merged engine.
+- Inherit failed on the last full run. Do not claim that colonies evolve.
 - The parents of each egg are picked from the workers that carried the most food. That is a shortcut, not how ant colonies breed.
 - Some modes in the page are listed as coming next.
 - The optional AI strategist works when the page is served, as `./play` does, not when `ai-ant.html` is opened from disk. Its AI model needs WebGPU.

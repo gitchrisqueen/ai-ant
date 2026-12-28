@@ -8,4 +8,6 @@ This is a prototype. Only the latest release and the `main` branch get fixes.
 What matters most here:
 
 - An Arena entry or a results file is data from someone else. It must never run as code or be inserted as HTML.
-- The page makes no network requests except a model download that the visitor asks for.
+- The page fetches its own files. The optional AI model downloads a model and its runtime from outside,
+  and only after the visitor agrees.
+- CI cancels a pull request run when a newer one replaces it. Each commit on `main` gets its own run.
