@@ -2,7 +2,7 @@
 // Builds build/bench.html: one self-contained file that times the drawing code in web/ against the
 // frozen copy in bench/renderer-before.js. Open it from disk.
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
@@ -17,6 +17,10 @@ const MODULES = [
   ["./engine.js", "web/engine.js", ["WORLD_W", "WORLD_H", "FIELD_W", "FIELD_H", "ANT_STRIDE", "THING_STRIDE"]],
   ["./camera.js", "web/camera.js", ["createCamera"]],
   ["./before.js", "bench/renderer-before.js", ["createRenderer"]],
+  ["./sheets.js", "web/sheets.js", ["SHEETS"]],
+  ["./gl.js", "web/gl.js", ["createProgram", "uniforms"]],
+  ["./motion.js", "web/motion.js", ["createMotion", "antLength", "PACKED", "STRIDE_SHARE", "MAX_PHASE_STEP"]],
+  ["./ants.js", "web/ants.js", ["createAntPass"]],
   ["./renderer.js", "web/renderer.js", ["createRenderer"]],
   ["./bench.js", "bench/bench.js", []],
 ];
@@ -30,7 +34,7 @@ try {
 
 let bundle = `(() => {\n  const __mods = Object.create(null);\n  globalThis.__BENCH_COMMIT__ = ${JSON.stringify(commit)};\n`;
 for (const [id, file, names] of MODULES) {
-  if (existsSync(resolve(ROOT, file))) bundle += wrapModule(id, read(file), names);
+  bundle += wrapModule(id, read(file), names);
 }
 bundle += "})();\n";
 const safe = sanitizeScriptForHtml(bundle);

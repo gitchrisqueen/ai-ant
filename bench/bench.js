@@ -140,6 +140,7 @@ function drawMany(subject, frame, pair, times) {
   const start = performance.now();
   for (let i = 0; i < times; i++) {
     frame.version++;
+    frame.tick = frame.version;
     frame.ants = pair[frame.version & 1];
     frame.timeSec += 1 / 60;
     subject.renderer.render(frame);
@@ -223,7 +224,7 @@ async function run(quick) {
             version: 0, theme, scentMode: "both",
             field0Food: fields[0], field0Home: fields[1], field1Food: fields[2], field1Home: fields[3],
             hasColony1: true, things, thingCount, ants: pair[0], antCount: count,
-            selectedAnt: null, brush: null, view: camera.view, reducedMotion: false, timeSec: 0, blend: 0.5,
+            selectedAnt: null, brush: null, view: camera.view, reducedMotion: false, timeSec: 0, blend: 0.5, epoch: 0,
           };
           const costs = [[], []];
           for (const s of subjects) drawMany(s, frame, pair, 4); // warm up
