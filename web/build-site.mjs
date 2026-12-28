@@ -299,6 +299,11 @@ export async function buildSite(options = {}) {
       exports: ["createRenderer"],
     },
     {
+      id: "./strategist-apply.js",
+      src: readFileSync(join(webDir, "strategist-apply.js"), "utf8"),
+      exports: ["applyActions", "STRATEGIST_TOOLS"],
+    },
+    {
       id: "./charts.js",
       src: readFileSync(join(webDir, "charts.js"), "utf8"),
       exports: ["GENE_LABELS", "drawPopulationChart", "drawGenesChart", "getGeneColor"],

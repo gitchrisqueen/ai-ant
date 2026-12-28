@@ -13,6 +13,7 @@ import {
   GENES_LEN,
   MAX_THINGS,
 } from "./engine.js";
+import { applyActions } from "./strategist-apply.js";
 import { createRenderer } from "./renderer.js";
 import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
 
@@ -27,12 +28,6 @@ const TOOL_TO_KIND = {
   erase: 3,
   "remove-ants": 4,
   "wipe-scent": 5,
-};
-
-const STRATEGIST_TOOLS = {
-  set_foragers: { key: 5, min: 0, max: 1, label: "foragers" },
-  set_scent: { key: 6, min: 0, max: 2, label: "scent" },
-  set_brood_feed: { key: 7, min: 0, max: 1, label: "brood feed" },
 };
 
 const COMING_MODES = {
@@ -145,6 +140,7 @@ async function boot() {
     brushValue: 24,
     keys: { 1: 0.1, 2: 0.3, 3: 0.12, 4: 0.65, 5: 0.85, 6: 1.0, 7: 0.7, 9: 0 },
     selectedAntId: -1,
+    worldTick: 0, // as last returned by the engine
     lastAntCount: 0,
     stale: true, // the world changed since it was last copied out
     version: 0, // counts copies, so the renderer uploads only new data
@@ -203,6 +199,7 @@ async function boot() {
     }
     applyWorldSettings(w);
     state.world = w;
+    state.worldTick = 0;
     state.selectedAntId = -1;
     state.history = [];
     state.stratHistory = [[], []];
@@ -679,33 +676,20 @@ async function boot() {
     return stratModPromise;
   }
 
-  // describeDownload() is the strategist's own statement of what will be fetched. An older
-  // strategist module does not have it, so the same facts are then read from its manifest.
+  // describeDownload() is the strategist's own statement of what will be fetched.
   function getDownloadFacts(mod) {
-    const facts =
-      typeof mod.describeDownload === "function"
-        ? mod.describeDownload()
-        : mod.manifest?.models?.find((m) => m.id === mod.manifest.defaultModelId) || mod.info || {};
-    const toMb = (b) => (Number(b) > 0 ? `${(Number(b) / 1e6).toFixed(1)} MB` : "unknown size");
-    let runtimeSources = Array.isArray(facts.runtimeSources) ? facts.runtimeSources : [];
-    if (runtimeSources.length === 0) {
-      const cdn = "https://cdn.jsdelivr.net/npm/@huggingface";
-      const ver = facts.runtimeVersion || "unknown";
-      runtimeSources = [
-        `${cdn}/transformers@${ver}`,
-        `${cdn}/transformers-structured-output@${facts.structuredOutputVersion || ver}`,
-      ];
-    }
+    const facts = mod.describeDownload();
+    const toMb = (b) => `${(Number(b) / 1e6).toFixed(1)} MB`;
     return {
-      name: facts.name || facts.model || "Browser AI",
-      version: facts.version || "",
-      source: `huggingface.co/${facts.source || "unknown"}`,
-      revision: facts.revision || "unknown",
-      license: facts.license || "unknown",
-      gpuMb: toMb(facts.downloadBytes),
-      cpuMb: toMb(facts.downloadBytesCpu || facts.downloadBytes),
-      runtime: `${facts.runtime || "transformers.js"} ${facts.runtimeVersion || ""}`.trim(),
-      runtimeSources: runtimeSources.join(" and "),
+      name: facts.name,
+      version: facts.version,
+      source: `huggingface.co/${facts.source}`,
+      revision: facts.revision,
+      license: facts.license,
+      gpuMb: toMb(facts.downloadBytesWebgpu),
+      cpuMb: toMb(facts.downloadBytesCpu),
+      runtime: `${facts.runtime} ${facts.runtimeVersion}`,
+      runtimeSources: facts.runtimeSources,
     };
   }
 
@@ -714,7 +698,18 @@ async function boot() {
       const div = document.createElement("div");
       const strong = document.createElement("strong");
       strong.textContent = `${k}: `;
-      div.append(strong, document.createTextNode(String(v)));
+      if (Array.isArray(v)) {
+        const list = document.createElement("ul");
+        list.className = "source-list";
+        for (const item of v) {
+          const li = document.createElement("li");
+          li.textContent = item;
+          list.appendChild(li);
+        }
+        div.append(strong, list);
+      } else {
+        div.append(strong, document.createTextNode(String(v)));
+      }
       el.appendChild(div);
     }
   }
@@ -874,13 +869,14 @@ async function boot() {
         ["Download size", `${facts.gpuMb} default (graphics card), ${facts.cpuMb} processor fallback`],
         ["Weights from", facts.source],
         ["Pinned revision", facts.revision],
-        ["Runtime script", `${facts.runtime}, from ${facts.runtimeSources}`],
+        ["Runtime", facts.runtime],
+        ["Runtime files", facts.runtimeSources],
         ["Licence", facts.license],
       ]);
       addChoice(
         slot.confirmEl,
         "Download & start AI",
-        () => startAiDownload(colIdx, mod, false),
+        () => startAiDownload(colIdx, mod),
         () => stopColonyStrategist(colIdx),
       );
       slot.answerEl.textContent = "No model downloaded yet. Confirm above to start the download.";
@@ -901,13 +897,14 @@ async function boot() {
       ["Graphics card start failed", reason || "no reason given"],
       ["Second download", `${facts.cpuMb} for the processor`],
       ["Weights from", `${facts.source} at ${facts.revision}`],
-      ["Runtime script", `${facts.runtime}, from ${facts.runtimeSources}`],
+      ["Runtime", facts.runtime],
+      ["Runtime files", facts.runtimeSources],
     ]);
     addChoice(slot.confirmEl, `Download ${facts.cpuMb}`, onYes, onNo);
     slot.answerEl.textContent = "Paused before a second download.";
   }
 
-  async function startAiDownload(colIdx, mod, allowCpuFallback = false) {
+  async function startAiDownload(colIdx, mod) {
     const slot = stratSlots[colIdx];
     const token = ++slot.runToken;
     slot.mode = "ai-loading";
@@ -919,10 +916,6 @@ async function boot() {
     slot.answerEl.textContent = "Starting model worker & download…";
 
     let inst = null;
-    let interceptedFallback = false;
-    // A strategist with describeDownload() asks before the second download. An older one only
-    // reports that it is starting, so the page stops it there and asks before a retry.
-    const asksFirst = typeof mod.describeDownload === "function";
     try {
       slot.recorder = typeof mod.createDecisionRecorder === "function" ? mod.createDecisionRecorder(mod.info) : null;
       slot.appliedLog = [];
@@ -940,7 +933,7 @@ async function boot() {
               resolve(yes);
             };
             slot.answerFallback = answer;
-            askFallback(colIdx, mod, details?.reason, () => answer(true), () => stopColonyStrategist(colIdx));
+            askFallback(colIdx, mod, details?.reason, () => answer(true), () => answer(false));
           });
         },
         onDecision(rec) {
@@ -950,27 +943,6 @@ async function boot() {
         },
         onStatus(st) {
           if (token !== slot.runToken) return;
-          if (!asksFirst && st?.phase === "fallback" && !allowCpuFallback) {
-            interceptedFallback = true;
-            if (inst && typeof inst.dispose === "function") {
-              try {
-                inst.dispose();
-              } catch {
-                // Ignore dispose errors
-              }
-            }
-            stopColonyStrategist(colIdx, true);
-            slot.mode = "ai-confirm";
-            setStratButtons(slot, "ai");
-            askFallback(
-              colIdx,
-              mod,
-              st?.message,
-              () => startAiDownload(colIdx, mod, true),
-              () => stopColonyStrategist(colIdx),
-            );
-            return;
-          }
           const pct = typeof st?.progress === "number" ? ` (${Math.round(st.progress)}%)` : "";
           const msg = st?.message || st?.status || st?.state || "Working…";
           slot.answerEl.textContent = `${msg}${pct}`;
@@ -983,7 +955,7 @@ async function boot() {
       // Save handle immediately so clicking Stop during loading disposes the worker
       slot.instance = inst;
       await inst.load();
-      if (interceptedFallback || token !== slot.runToken) {
+      if (token !== slot.runToken) {
         inst.dispose?.();
         return;
       }
@@ -993,8 +965,14 @@ async function boot() {
       slot.activeEl.textContent = `AI (${mod.info.model})`;
       slot.answerEl.textContent = "Model ready. Waiting for next 5 s decision…";
     } catch (err) {
-      if (interceptedFallback || token !== slot.runToken) return;
+      if (token !== slot.runToken) return;
       stopColonyStrategist(colIdx, true);
+      if (err?.code === "FALLBACK_DOWNLOAD_DECLINED") {
+        // The visitor's choice, not a failure
+        slot.answerEl.textContent =
+          "Off. You chose not to download the processor version. The colony carries on.";
+        return;
+      }
       slot.activeEl.textContent = "Off (load failed)";
       slot.answerEl.textContent = `AI model failed to load: ${err?.message || "unknown error"}. Colony continues normally.`;
     }
@@ -1062,45 +1040,29 @@ async function boot() {
             slot.answerEl.textContent = `tick ${Math.round(srcStats[0])} · no changes (${formatDuration(elapsedMs)})`;
             return;
           }
-          const appliedTick = Math.round(srcStats[0]);
-          const decisionIdx = slot.lastDecisionIndex >= 0 ? slot.lastDecisionIndex : slot.decisionCount++;
-          const parts = [];
-          let firstReason = "";
-          let appliedCount = 0;
-          for (const item of actions) {
-            if (appliedCount >= 3) break;
-            if (!item || typeof item !== "object") continue;
-            const spec = STRATEGIST_TOOLS[item.tool];
-            if (!spec) continue;
-            const val = Number(item.value);
-            if (!Number.isFinite(val) || val < spec.min || val > spec.max) continue;
-            const ok = state.world.set(c, spec.key, val);
-            if (!ok) continue;
-            const appliedRecord = {
-              decisionIndex: decisionIdx,
-              colony: c,
-              key: spec.key,
-              value: val,
-              appliedTick,
-            };
-            // Keep full recording separate from the single-line UI readout
-            slot.appliedLog.push(appliedRecord);
-            if (slot.recorder && typeof slot.recorder.recordApplied === "function") {
-              slot.recorder.recordApplied(appliedRecord);
-            }
+          const appliedTick = state.worldTick;
+          const applied = applyActions({
+            world: state.world,
+            colony: c,
+            actions,
+            tick: appliedTick,
+            decisionIndex: slot.lastDecisionIndex >= 0 ? slot.lastDecisionIndex : slot.decisionCount++,
+            recorder: slot.recorder,
+          });
+          // The full recording is kept; the panel shows only the latest answer
+          for (const { label, reason, ...record } of applied) {
+            slot.appliedLog.push(record);
             if (c === 0) {
-              state.keys[spec.key] = val;
-              const sl = document.getElementById(`slider-key-${spec.key}`);
-              const out = document.getElementById(`val-key-${spec.key}`);
-              if (sl) sl.value = String(val);
-              if (out) out.textContent = val.toFixed(2);
-            }
-            appliedCount++;
-            parts.push(`${spec.label} ${val.toFixed(2)}`);
-            if (!firstReason && typeof item.reason === "string" && item.reason.trim()) {
-              firstReason = item.reason.trim();
+              state.keys[record.key] = record.value;
+              const sl = document.getElementById(`slider-key-${record.key}`);
+              const out = document.getElementById(`val-key-${record.key}`);
+              if (sl) sl.value = String(record.value);
+              if (out) out.textContent = record.value.toFixed(2);
             }
           }
+          const appliedCount = applied.length;
+          const parts = applied.map((a) => `${a.label} ${a.value.toFixed(2)}`);
+          const firstReason = applied.find((a) => a.reason)?.reason || "";
           if (appliedCount > 0) {
             const reasonSuffix = firstReason ? ` — ${firstReason}` : "";
             slot.answerEl.textContent = `tick ${appliedTick} (${formatDuration(elapsedMs)}, ${slot.appliedLog.length} recorded): ${parts.join(", ")}${reasonSuffix}`;
@@ -1480,7 +1442,7 @@ async function boot() {
         const stepChunk = state.speed >= 16 ? 4 : 1;
         while (ticksDone < ticksBudget) {
           const runN = Math.min(stepChunk, ticksBudget - ticksDone);
-          state.world.step(runN);
+          state.worldTick = Number(state.world.step(runN));
           state.stale = true;
           ticksDone += runN;
           if (performance.now() - simStart >= MAX_FRAME_SIM_MS) {
