@@ -5,7 +5,8 @@ Contributions are under the [MIT licence](LICENSE). Please follow the [code of c
 
 ## Build
 
-You need Bash, Docker and Node.js 22.
+You need Bash, Docker and Node.js 22. `./dev` runs the toolchain as `linux/amd64`, so an Apple Silicon Mac
+emulates it, more slowly. Nobody has tested this on a Mac.
 
 ```bash
 ./dev all              # check, test, build the engine, smoke test, build the page

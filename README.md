@@ -50,7 +50,7 @@ The engine and the ant brains are written in [Blood](https://github.com/anomalyc
 
 Checked on 2026-12-28, with the engine source at commit `d549823`:
 
-- The engine compiles to one WebAssembly module of 152,496 bytes (52,793 with `gzip -9`).
+- The engine compiles to one WebAssembly module of 152,496 bytes.
 - The module has no imports. The loader refuses one that does.
 - `./dev test` runs 59 Blood tests, and all pass.
 - The first Blood code here is dated 2026-12-28 (commit `422aab4`).
@@ -77,6 +77,7 @@ pub fn decide(kind: u32, genes: [f32], obs: [f32], mut act: [f32]) {
 ## Quick start
 
 You need Bash, Docker and Node.js 22. The pinned Blood toolchain is a Linux x86-64 build that runs inside Docker.
+Docker on an Apple Silicon Mac has to run it by emulation, which is slower. Nobody has tested this on a Mac.
 
 ```bash
 ./dev all   # check, test, build the WebAssembly module, smoke test, build the page
@@ -144,8 +145,8 @@ CI runs the build, the unit tests and the determinism test. It reports a quick r
 - A failing behaviour test marks something not shown yet. The [results](#tests-and-checks) say which.
 - The parents of each egg are picked from the workers that carried the most food. That is a shortcut, not how ant colonies breed.
 - Some modes in the page are listed as coming next.
-- The AI model for the strategist is switched off in the published page. A local build can try it with
-  `AI_ANT_AI_MODELS=1 ./dev site` and `./play`. It needs WebGPU.
+- The AI model for the strategist is off everywhere unless you build with `AI_ANT_AI_MODELS=1`, as in
+  `AI_ANT_AI_MODELS=1 ./play --rebuild`. It needs WebGPU.
 - The 2009 Java original this grew from is coming in a later change.
 
 ## Decisions and trade-offs
