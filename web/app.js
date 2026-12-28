@@ -652,17 +652,57 @@ async function boot() {
     return stratModPromise;
   }
 
-  function formatDownloadRange(mod) {
-    const info = mod.info;
-    const defModel = mod.manifest?.models?.find((m) => m.id === mod.manifest.defaultModelId) || info;
-    const gpuBytes = Number(defModel?.downloadBytes || info?.downloadBytes || 0);
-    const cpuBytes = Number(defModel?.downloadBytesCpu || 0);
-    const toDecimalMb = (b) => `${Math.round(b / 1e6)} MB`;
-    if (gpuBytes > 0 && cpuBytes > gpuBytes) {
-      return `${toDecimalMb(gpuBytes)} to ${toDecimalMb(cpuBytes)} (WebGPU ${toDecimalMb(gpuBytes)} / CPU ${toDecimalMb(cpuBytes)})`;
+  // describeDownload() is the strategist's own statement of what will be fetched. An older
+  // strategist module does not have it, so the same facts are then read from its manifest.
+  function getDownloadFacts(mod) {
+    const facts =
+      typeof mod.describeDownload === "function"
+        ? mod.describeDownload()
+        : mod.manifest?.models?.find((m) => m.id === mod.manifest.defaultModelId) || mod.info || {};
+    const toMb = (b) => (Number(b) > 0 ? `${(Number(b) / 1e6).toFixed(1)} MB` : "unknown size");
+    let runtimeSources = Array.isArray(facts.runtimeSources) ? facts.runtimeSources : [];
+    if (runtimeSources.length === 0) {
+      const cdn = "https://cdn.jsdelivr.net/npm/@huggingface";
+      const ver = facts.runtimeVersion || "unknown";
+      runtimeSources = [
+        `${cdn}/transformers@${ver}`,
+        `${cdn}/transformers-structured-output@${facts.structuredOutputVersion || ver}`,
+      ];
     }
-    if (gpuBytes > 0) return toDecimalMb(gpuBytes);
-    return "365 to 412 MB";
+    return {
+      name: facts.name || facts.model || "Browser AI",
+      version: facts.version || "",
+      source: `huggingface.co/${facts.source || "unknown"}`,
+      revision: facts.revision || "unknown",
+      license: facts.license || "unknown",
+      gpuMb: toMb(facts.downloadBytes),
+      cpuMb: toMb(facts.downloadBytesCpu || facts.downloadBytes),
+      runtime: `${facts.runtime || "transformers.js"} ${facts.runtimeVersion || ""}`.trim(),
+      runtimeSources: runtimeSources.join(" and "),
+    };
+  }
+
+  function fillFacts(el, rows) {
+    for (const [k, v] of rows) {
+      const div = document.createElement("div");
+      const strong = document.createElement("strong");
+      strong.textContent = `${k}: `;
+      div.append(strong, document.createTextNode(String(v)));
+      el.appendChild(div);
+    }
+  }
+
+  function addChoice(el, yesLabel, onYes, onNo) {
+    const row = document.createElement("div");
+    row.className = "btn-row";
+    for (const [label, handler] of [[yesLabel, onYes], ["Cancel", onNo]]) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = label;
+      btn.addEventListener("click", handler);
+      row.appendChild(btn);
+    }
+    el.appendChild(row);
   }
 
   function formatDuration(ms) {
@@ -684,9 +724,13 @@ async function boot() {
     lastCallMs: 0,
     runToken: 0,
     activeEl: document.getElementById(`strat-active-${colIdx}`),
+    stopRowEl: document.getElementById(`strat-stop-row-${colIdx}`),
+    stopBtnEl: document.getElementById(`btn-strat-stop-${colIdx}`),
     confirmEl: document.getElementById(`strat-confirm-${colIdx}`),
     answerEl: document.getElementById(`strat-answer-${colIdx}`),
     buttons: Array.from(document.querySelectorAll(`[data-strat-col="${colIdx}"]`)),
+    answerFallback: null, // resolves the pending "may I download again?" question
+    callEpoch: 0,
   }));
 
   function resetStrategistRecordings() {
@@ -725,6 +769,9 @@ async function boot() {
     slot.lastDecisionIndex = -1;
     slot.confirmEl.classList.add("hidden");
     slot.confirmEl.innerHTML = "";
+    slot.stopRowEl.classList.add("hidden");
+    slot.answerFallback?.(false);
+    slot.answerFallback = null;
     slot.activeEl.textContent = "Off";
     setStratButtons(slot, "off");
     if (!keepAnswer) {
@@ -754,7 +801,7 @@ async function boot() {
       const inst = await mod.createStrategist({
         mode: "scripted",
         onDecision(rec) {
-          if (token !== slot.runToken) return;
+          if (token !== slot.runToken || slot.callEpoch !== state.worldEpoch) return;
           const recorded = slot.recorder ? slot.recorder.record(rec) : null;
           slot.lastDecisionIndex = recorded && typeof recorded.index === "number" ? recorded.index : slot.decisionCount++;
         },
@@ -770,6 +817,8 @@ async function boot() {
       }
       slot.instance = inst;
       slot.lastCallMs = 0;
+      slot.stopRowEl.classList.remove("hidden");
+      slot.stopBtnEl.textContent = "Stop";
       slot.activeEl.textContent = "Scripted (local)";
       slot.answerEl.textContent = "Waiting for next 5 s decision…";
     } catch (err) {
@@ -791,38 +840,23 @@ async function boot() {
     try {
       const mod = await loadStrategistModule();
       if (token !== slot.runToken) return;
-      const info = mod.info;
-      const sizeText = formatDownloadRange(mod);
-
+      const facts = getDownloadFacts(mod);
       slot.confirmEl.innerHTML = "";
-      const rows = [
-        ["Model", `${info.name || info.model || "Browser AI"} (${info.version || ""})`.trim()],
-        ["Download size", sizeText],
-        ["Licence", info.license || "Apache-2.0"],
-        ["Runtime", info.runtime || "transformers.js"],
-      ];
-      for (const [k, v] of rows) {
-        const div = document.createElement("div");
-        const strong = document.createElement("strong");
-        strong.textContent = `${k}: `;
-        div.append(strong, document.createTextNode(String(v)));
-        slot.confirmEl.appendChild(div);
-      }
-
-      const btnRow = document.createElement("div");
-      btnRow.className = "btn-row";
-      const btnConfirm = document.createElement("button");
-      btnConfirm.type = "button";
-      btnConfirm.textContent = "Download & start AI";
-      const btnCancel = document.createElement("button");
-      btnCancel.type = "button";
-      btnCancel.textContent = "Cancel";
-      btnRow.append(btnConfirm, btnCancel);
-      slot.confirmEl.appendChild(btnRow);
-      slot.answerEl.textContent = "No model downloaded yet. Confirm above to start download.";
-
-      btnCancel.addEventListener("click", () => stopColonyStrategist(colIdx));
-      btnConfirm.addEventListener("click", () => startAiDownload(colIdx, mod));
+      fillFacts(slot.confirmEl, [
+        ["Model", `${facts.name}${facts.version ? ` (${facts.version})` : ""}`],
+        ["Download size", `${facts.gpuMb} default (graphics card), ${facts.cpuMb} processor fallback`],
+        ["Weights from", facts.source],
+        ["Pinned revision", facts.revision],
+        ["Runtime script", `${facts.runtime}, from ${facts.runtimeSources}`],
+        ["Licence", facts.license],
+      ]);
+      addChoice(
+        slot.confirmEl,
+        "Download & start AI",
+        () => startAiDownload(colIdx, mod, false),
+        () => stopColonyStrategist(colIdx),
+      );
+      slot.answerEl.textContent = "No model downloaded yet. Confirm above to start the download.";
     } catch (err) {
       if (token !== slot.runToken) return;
       stopColonyStrategist(colIdx, true);
@@ -830,49 +864,109 @@ async function boot() {
     }
   }
 
-  async function startAiDownload(colIdx, mod) {
+  function askFallback(colIdx, mod, reason, onYes, onNo) {
+    const slot = stratSlots[colIdx];
+    const facts = getDownloadFacts(mod);
+    slot.activeEl.textContent = "AI · confirm second download";
+    slot.confirmEl.classList.remove("hidden");
+    slot.confirmEl.innerHTML = "";
+    fillFacts(slot.confirmEl, [
+      ["Graphics card start failed", reason || "no reason given"],
+      ["Second download", `${facts.cpuMb} for the processor`],
+      ["Weights from", `${facts.source} at ${facts.revision}`],
+      ["Runtime script", `${facts.runtime}, from ${facts.runtimeSources}`],
+    ]);
+    addChoice(slot.confirmEl, `Download ${facts.cpuMb}`, onYes, onNo);
+    slot.answerEl.textContent = "Paused before a second download.";
+  }
+
+  async function startAiDownload(colIdx, mod, allowCpuFallback = false) {
     const slot = stratSlots[colIdx];
     const token = ++slot.runToken;
     slot.mode = "ai-loading";
     slot.confirmEl.classList.add("hidden");
     slot.confirmEl.innerHTML = "";
+    slot.stopRowEl.classList.remove("hidden");
+    slot.stopBtnEl.textContent = "Stop loading";
     slot.activeEl.textContent = `AI (${mod.info.model}) · loading…`;
     slot.answerEl.textContent = "Starting model worker & download…";
 
+    let inst = null;
+    let interceptedFallback = false;
+    // A strategist with describeDownload() asks before the second download. An older one only
+    // reports that it is starting, so the page stops it there and asks before a retry.
+    const asksFirst = typeof mod.describeDownload === "function";
     try {
       slot.recorder = typeof mod.createDecisionRecorder === "function" ? mod.createDecisionRecorder(mod.info) : null;
       slot.appliedLog = [];
       slot.decisionCount = 0;
       slot.lastDecisionIndex = -1;
-      const inst = await mod.createStrategist({
+      inst = await mod.createStrategist({
         mode: "ai",
+        onConfirmFallbackDownload(details) {
+          if (token !== slot.runToken) return false;
+          return new Promise((resolve) => {
+            const answer = (yes) => {
+              slot.answerFallback = null;
+              slot.confirmEl.classList.add("hidden");
+              slot.confirmEl.innerHTML = "";
+              resolve(yes);
+            };
+            slot.answerFallback = answer;
+            askFallback(colIdx, mod, details?.reason, () => answer(true), () => stopColonyStrategist(colIdx));
+          });
+        },
         onDecision(rec) {
-          if (token !== slot.runToken) return;
+          if (token !== slot.runToken || slot.callEpoch !== state.worldEpoch) return;
           const recorded = slot.recorder ? slot.recorder.record(rec) : null;
           slot.lastDecisionIndex = recorded && typeof recorded.index === "number" ? recorded.index : slot.decisionCount++;
         },
         onStatus(st) {
           if (token !== slot.runToken) return;
+          if (!asksFirst && st?.phase === "fallback" && !allowCpuFallback) {
+            interceptedFallback = true;
+            if (inst && typeof inst.dispose === "function") {
+              try {
+                inst.dispose();
+              } catch {
+                // Ignore dispose errors
+              }
+            }
+            stopColonyStrategist(colIdx, true);
+            slot.mode = "ai-confirm";
+            setStratButtons(slot, "ai");
+            askFallback(
+              colIdx,
+              mod,
+              st?.message,
+              () => startAiDownload(colIdx, mod, true),
+              () => stopColonyStrategist(colIdx),
+            );
+            return;
+          }
           const pct = typeof st?.progress === "number" ? ` (${Math.round(st.progress)}%)` : "";
           const msg = st?.message || st?.status || st?.state || "Working…";
           slot.answerEl.textContent = `${msg}${pct}`;
           if (st?.state === "ready") {
             slot.activeEl.textContent = `AI (${mod.info.model})`;
+            slot.stopBtnEl.textContent = "Stop";
           }
         },
       });
+      // Save handle immediately so clicking Stop during loading disposes the worker
+      slot.instance = inst;
       await inst.load();
-      if (token !== slot.runToken) {
+      if (interceptedFallback || token !== slot.runToken) {
         inst.dispose?.();
         return;
       }
-      slot.instance = inst;
       slot.mode = "ai";
       slot.lastCallMs = 0;
+      slot.stopBtnEl.textContent = "Stop";
       slot.activeEl.textContent = `AI (${mod.info.model})`;
       slot.answerEl.textContent = "Model ready. Waiting for next 5 s decision…";
     } catch (err) {
-      if (token !== slot.runToken) return;
+      if (interceptedFallback || token !== slot.runToken) return;
       stopColonyStrategist(colIdx, true);
       slot.activeEl.textContent = "Off (load failed)";
       slot.answerEl.textContent = `AI model failed to load: ${err?.message || "unknown error"}. Colony continues normally.`;
@@ -882,7 +976,7 @@ async function boot() {
   // Wire strategist buttons; on file:// mark AI (and Scripted dynamic import) unavailable with plain reason
   if (isFileProtocol) {
     stratEnvNote.textContent =
-      "Opened from file:// — AI model (365 to 412 MB) and dynamic strategist modules are unavailable because browsers block module workers and dynamic imports from disk. Run ./play to serve over http://127.0.0.1.";
+      "Opened from file:// — AI model (364.6 MB, or 412.5 MB for the processor fallback) and dynamic strategist modules are unavailable because browsers block module workers and dynamic imports from disk. Run ./play to serve over http://127.0.0.1.";
     for (const slot of stratSlots) {
       for (const btn of slot.buttons) {
         if (btn.dataset.stratMode === "ai") {
@@ -897,6 +991,7 @@ async function boot() {
     }
   } else {
     for (const slot of stratSlots) {
+      slot.stopBtnEl.addEventListener("click", () => stopColonyStrategist(slot.colIdx));
       for (const btn of slot.buttons) {
         btn.addEventListener("click", () => {
           const target = btn.dataset.stratMode;
@@ -919,6 +1014,7 @@ async function boot() {
       slot.inFlight = true;
 
       const callEpoch = state.worldEpoch;
+      slot.callEpoch = callEpoch;
       const callToken = slot.runToken;
       const srcStats = c === 0 ? stats0 : stats1;
       const statsCopy = new Float32Array(srcStats);
@@ -1003,7 +1099,7 @@ async function boot() {
   const comingDesc = document.getElementById("coming-desc");
 
   let arenaModule = null;
-  let arenaChecked = false;
+  let arenaLoadPromise = null;
 
   const FALLBACK_ARENA_ENTRIES = [
     {
@@ -1022,38 +1118,43 @@ async function boot() {
     },
   ];
 
-  async function tryLoadArenaModule() {
-    if (arenaChecked) return arenaModule;
-    arenaChecked = true;
-    if (
-      typeof globalThis !== "undefined" &&
-      globalThis.__AI_ANT_ARENA_MODULE__ &&
-      typeof globalThis.__AI_ANT_ARENA_MODULE__.checkEntry === "function" &&
-      typeof globalThis.__AI_ANT_ARENA_MODULE__.playMatch === "function"
-    ) {
-      arenaModule = globalThis.__AI_ANT_ARENA_MODULE__;
-      const arenaBtn = document.querySelector('[data-mode="arena"]');
-      if (arenaBtn) arenaBtn.classList.remove("is-coming");
-      return arenaModule;
-    }
-    if (location.protocol === "file:") {
-      return null;
-    }
-    const candidates = ["./arena/index.js", "../arena/index.js"];
-    for (const url of candidates) {
-      try {
-        const mod = await import(url);
-        if (mod && typeof mod.checkEntry === "function" && typeof mod.playMatch === "function") {
-          arenaModule = mod;
-          const arenaBtn = document.querySelector('[data-mode="arena"]');
-          if (arenaBtn) arenaBtn.classList.remove("is-coming");
-          return mod;
-        }
-      } catch {
-        // Missing in this checkout/build
+  function tryLoadArenaModule() {
+    if (arenaModule) return Promise.resolve(arenaModule);
+    if (arenaLoadPromise) return arenaLoadPromise;
+
+    arenaLoadPromise = (async () => {
+      if (
+        typeof globalThis !== "undefined" &&
+        globalThis.__AI_ANT_ARENA_MODULE__ &&
+        typeof globalThis.__AI_ANT_ARENA_MODULE__.checkEntry === "function" &&
+        typeof globalThis.__AI_ANT_ARENA_MODULE__.playMatch === "function"
+      ) {
+        arenaModule = globalThis.__AI_ANT_ARENA_MODULE__;
+        const arenaBtn = document.querySelector('[data-mode="arena"]');
+        if (arenaBtn) arenaBtn.classList.remove("is-coming");
+        return arenaModule;
       }
-    }
-    return null;
+      if (location.protocol === "file:") {
+        return null;
+      }
+      const candidates = ["./arena/index.js", "../arena/index.js"];
+      for (const url of candidates) {
+        try {
+          const mod = await import(url);
+          if (mod && typeof mod.checkEntry === "function" && typeof mod.playMatch === "function") {
+            arenaModule = mod;
+            const arenaBtn = document.querySelector('[data-mode="arena"]');
+            if (arenaBtn) arenaBtn.classList.remove("is-coming");
+            return mod;
+          }
+        } catch {
+          // Missing in this checkout/build
+        }
+      }
+      return null;
+    })();
+
+    return arenaLoadPromise;
   }
 
   async function loadArenaPresets(mod) {
@@ -1275,8 +1376,7 @@ async function boot() {
   document.getElementById("btn-back-living-coming").addEventListener("click", () => switchMode("living"));
   document.getElementById("btn-back-living-arena").addEventListener("click", () => switchMode("living"));
 
-  // Quietly probe if arena/index.js is bundled or available on HTTP
-  tryLoadArenaModule();
+  // Do NOT probe Arena on page load — only load lazily when the visitor opens Arena.
 
   // --- Keyboard Shortcuts ---
   window.addEventListener("keydown", (ev) => {
