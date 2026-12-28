@@ -98,9 +98,7 @@ self.onmessage = async (event) => {
       try {
         const t0 = performance.now();
         const output = await activeAdapter.generate(activeHandle, {
-          messages: msg.messages,
-          letters: msg.letters,
-          baselineMessages: msg.baselineMessages,
+          jobs: msg.jobs,
         });
         const durationMs = Math.round((performance.now() - t0) * 100) / 100;
         post({ id, type: "result", ...output, durationMs });

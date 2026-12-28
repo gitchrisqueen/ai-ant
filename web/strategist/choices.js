@@ -44,8 +44,8 @@ export function describeColony(stats, history = []) {
       : s.carryingRatio > 0.18
         ? "Many ants are bringing food home."
         : "Some ants are bringing food home.";
-  const young =
-    s.brood === 0 ? "There are no young." : s.brood > s.ants * 0.3 ? "There are many young to feed." : "There are a few young.";
+  const someYoung = s.brood > s.ants * 0.3 ? "There are many young to feed." : "There are a few young.";
+  const young = s.brood === 0 ? "There are no young." : someYoung;
   const size = s.ants < 20 ? "The colony is very small." : null;
   return [food, change, carriers, young, size].filter(Boolean).join(" ");
 }
@@ -95,6 +95,7 @@ export function pickLetter({ scores, baseline, rawText } = {}) {
 export function choiceFor(letter) {
   const choice = CHOICES.find((c) => c.letter === letter);
   if (!choice) return null;
-  const checked = validateActions([{ tool: choice.tool, value: choice.value, reason: `${choice.letter}: ${choice.text}` }]);
+  const { tool, value, letter: chosen, text } = choice;
+  const checked = validateActions([{ tool, value, reason: `${chosen}: ${text}` }]);
   return checked.ok ? { choice, actions: checked.actions } : null;
 }

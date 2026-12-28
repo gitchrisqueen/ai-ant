@@ -3,7 +3,7 @@
 
 import { requiresWebgpu, unavailableReason, notAvailableError } from "../availability.js";
 
-import { HEALTH_CASES, judgeHealth } from "../health.js";
+import { HEALTH_CASES, DECISION_CASES, judgeHealth } from "../health.js";
 
 const DEFAULT_CDN = "https://cdn.jsdelivr.net/npm";
 
@@ -316,30 +316,32 @@ async function scoreLetters(handle, messages, letters) {
 
 export async function healthCheck(handle, { onCase } = {}) {
   const results = [];
-  for (const c of HEALTH_CASES) {
-    onCase?.(results.length + 1, HEALTH_CASES.length);
+  const all = [...HEALTH_CASES, ...DECISION_CASES];
+  for (const c of all) {
+    onCase?.(results.length + 1, all.length);
     const { prompt, readIndex, inputTokens, nonFinite, top } = await nextToken(handle, c.messages ?? c.text);
-    results.push({ name: c.name, expect: c.expect, prompt, readIndex, inputTokens, nonFinite, top });
+    const { name, expect, allowed } = c;
+    results.push({ name, expect, allowed, prompt, readIndex, inputTokens, nonFinite, top });
   }
   return judgeHealth(results);
 }
 
-export async function generate(handle, { messages, letters, baselineMessages }) {
-  if (baselineMessages && !handle.baseline) {
-    handle.baseline = (await scoreLetters(handle, baselineMessages, letters)).scores;
+/** Scores each job's allowed tokens. A job marked `once` is asked once per loaded model. */
+export async function generate(handle, { jobs }) {
+  handle.cache ??= new Map();
+  const results = [];
+  for (const { messages, letters, once } of jobs) {
+    const key = once ? JSON.stringify([messages, letters]) : null;
+    let result = key ? handle.cache.get(key) : undefined;
+    if (!result) {
+      const { scores, top, prompt, readIndex, inputTokens, nonFinite } = await scoreLetters(handle, messages, letters);
+      // rawText is what the model would have said with no restriction: its top token.
+      result = { rawText: top[0]?.token ?? "", scores, top, prompt, readIndex, inputTokens, nonFinite };
+      if (key) handle.cache.set(key, result);
+    }
+    results.push(result);
   }
-  const { scores, top, prompt, readIndex, inputTokens, nonFinite } = await scoreLetters(handle, messages, letters);
-  // rawText is what the model would have said with no restriction: its top token.
-  return {
-    rawText: top[0]?.token ?? "",
-    scores,
-    top,
-    baseline: baselineMessages ? handle.baseline : null,
-    prompt,
-    readIndex,
-    inputTokens,
-    nonFinite,
-  };
+  return { results };
 }
 
 export async function dispose(handle) {

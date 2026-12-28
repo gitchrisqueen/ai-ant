@@ -19,6 +19,7 @@
       "license": "Apache-2.0",
       "licenseUrl": "https://huggingface.co/Qwen/Qwen3-0.6B/blob/main/LICENSE",
       "downloadBytes": 364630301,
+      "alternate": { "dtype": "q4", "downloadBytes": 412494159 },
       "needs": {
         "webgpu": "required",
         "webgpuFeatures": ["shader-f16"],
@@ -33,7 +34,7 @@
         "chatTemplate": "qwen3",
         "enableThinking": false,
         "outputMode": "single_letter",
-        "calibrate": true,
+        "method": "six-letters-baseline",
         "maxNewTokens": 1,
         "dtypeWebgpu": "q4f16"
       }
@@ -68,7 +69,7 @@
         "chatTemplate": "chatml",
         "enableThinking": false,
         "outputMode": "single_letter",
-        "calibrate": true,
+        "method": "six-letters-baseline",
         "maxNewTokens": 1
       }
     },
@@ -102,7 +103,7 @@
         "chatTemplate": "chatml",
         "enableThinking": false,
         "outputMode": "single_letter",
-        "calibrate": true,
+        "method": "six-letters-baseline",
         "maxNewTokens": 1,
         "dtypeWebgpu": "q4f16",
         "dtypeCpu": "q4"
