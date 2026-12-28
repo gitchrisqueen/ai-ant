@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { runBench } from "./bench.mjs";
 import { loadEngine } from "./host.mjs";
-import { ALL_SCENARIOS, FULL_SEEDS, QUICK_SEEDS } from "./scenarios.mjs";
+import { ALL_SCENARIOS, FULL_SEEDS, QUICK_SEEDS, RULES_VERSION } from "./scenarios.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -59,7 +59,7 @@ async function main() {
   }
 
   console.log(
-    `AI_ANT scenarios (${quick ? "quick" : "full"}, ${seeds.length} seeds: ${seeds.join(",")})`,
+    `AI_ANT scenarios (rules v${RULES_VERSION}, ${quick ? "quick" : "full"}, ${seeds.length} seeds: ${seeds.join(",")})`,
   );
 
   const results = [];
@@ -98,6 +98,7 @@ async function main() {
     scenariosOutPath,
     JSON.stringify(
       {
+        rulesVersion: RULES_VERSION,
         timestamp: new Date().toISOString(),
         quick,
         seeds,
@@ -123,7 +124,7 @@ async function main() {
 
   const totalS = (performance.now() - tStart) / 1000;
   console.log(
-    `\nSummary: ${selected.length - failures}/${selected.length} scenarios passed in ${totalS.toFixed(2)}s`,
+    `\nSummary (rules v${RULES_VERSION}): ${selected.length - failures}/${selected.length} scenarios passed in ${totalS.toFixed(2)}s`,
   );
 
   if (failures > 0) {
