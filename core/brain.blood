@@ -1,0 +1,321 @@
+namespace antcore
+
+/// Total number of genes per ant.
+pub const GENES: u64 = 72
+/// Number of observation inputs passed to `decide`.
+pub const OBS: u64 = 10
+/// Number of action outputs written by `decide`.
+pub const ACT: u64 = 3
+
+priv const TRAIT_COUNT: u64 = 8
+priv const WEIGHT_START: u64 = 8
+priv const WEIGHT_COUNT: u64 = 59
+priv const WEIGHT_END: u64 = 67
+
+priv const DEFAULT_SCENT_PULL: f32 = 0.70
+priv const DEFAULT_TRAIL: f32 = 0.75
+
+/// Founder trait centers for genes 0..7:
+/// 0 speed, 1 sensing distance, 2 sensing angle, 3 turn rate,
+/// 4 wander, 5 scent laid, 6 pull toward scent, 7 trail amount.
+priv const FOUNDER_TRAITS: [f32; 8] = [
+    0.60, 0.55, 0.50, 0.55, 0.25, 0.65, 0.70, 0.75,
+]
+
+/// Small founder variation half-widths for genes 0..7.
+priv const FOUNDER_TRAIT_SPAN: [f32; 8] = [
+    0.08, 0.08, 0.08, 0.08, 0.06, 0.08, 0.08, 0.08,
+]
+
+/// Small founder variation half-width for network weights (genes 8..66).
+priv const FOUNDER_WEIGHT_SPAN: f32 = 0.05
+
+/// Fitted 10 -> 4 -> 3 tanh network weights (genes 8..66) that copy kind 0 rules
+/// at the default founder traits (scent pull 0.70, trail 0.75).
+/// Generated deterministically by `scenarios/fit/fit_founder.py`.
+/// Layout: W1 (4 x 10 = 40), b1 (4), W2 (3 x 4 = 12), b2 (3).
+priv const FOUNDER_WEIGHTS: [f32; 59] = [
+    // hidden 0 weights (genes 8..17)
+    -0.4437, -0.0586, 0.3520, -0.0003, -0.0072, 1.7167, 1.7738, 4.0000, -0.0353, -0.0903,
+    // hidden 1 weights (genes 18..27)
+    -0.3520, 0.0586, 0.4438, -0.0003, 0.0072, 1.7167, -1.7739, -4.0000, 0.0353, 0.0903,
+    // hidden 2 weights (genes 28..37)
+    -0.7574, 0.0446, 0.6963, 0.4214, 0.0868, -0.0164, 0.0062, -2.6207, -0.0014, -0.0604,
+    // hidden 3 weights (genes 38..47)
+    -0.6961, -0.0446, 0.7572, 0.4213, -0.0868, -0.0164, -0.0062, 2.6178, 0.0014, 0.0358,
+    // hidden biases (genes 48..51)
+    0.6329, -0.6328, 3.4173, -3.4147,
+    // output 0 weights (genes 52..55)
+    3.4722, 3.4721, 1.8574, 1.8585,
+    // output 1 weights (genes 56..59)
+    0.1625, -0.1625, 0.3095, -0.3097,
+    // output 2 weights (genes 60..63)
+    0.0404, -0.0404, -1.0118, 1.0124,
+    // output biases (genes 64..66)
+    0.0010, -0.2892, 1.6645,
+]
+
+/// Clamps `x` to `[lo, hi]`, replacing NaN with `fallback` so NaN cannot spread.
+@inline
+priv fn clamp_or(x: f32, lo: f32, hi: f32, fallback: f32) -> f32 {
+    if x.is_nan() {
+        fallback
+    } else if x < lo {
+        lo
+    } else if x > hi {
+        hi
+    } else {
+        x
+    }
+}
+
+/// Cheap bounded tanh approximation: Padé [7/6] rational clamped at +/-4.97.
+/// Pure `+ - * /` (no exp, no trig, no allocation), strictly in `[-1, 1]`,
+/// maps NaN to `0.0` and +/-Inf to +/-1.0.
+/// Measured max absolute error against exact `tanh` over all reals: 9.64e-5
+/// (0.00009641 at |x| ~= 4.97).
+@inline
+priv fn fast_tanh(x: f32) -> f32 {
+    if x.is_nan() { return 0.0 }
+    if x >= 4.97 { return 1.0 }
+    if x <= -4.97 { return -1.0 }
+    let x2: f32 = x * x
+    let num: f32 = x * (135135.0 + x2 * (17325.0 + x2 * (378.0 + x2)))
+    let den: f32 = 135135.0 + x2 * (62370.0 + x2 * (3150.0 + 28.0 * x2))
+    let y: f32 = num / den
+    if y > 1.0 { 1.0 } else if y < -1.0 { -1.0 } else { y }
+}
+
+/// Weyl-sequence + Murmur3 fmix32 generator: full 2^32 period with no zero trap.
+@inline
+@overflow(wrap)
+priv fn rng_next(mut state: u32) -> u32 {
+    state = state + 0x9e37_79b9u32
+    let z: u32 = state
+    let z1: u32 = (z ^ (z >> 16)) * 0x85eb_ca6bu32
+    let z2: u32 = (z1 ^ (z1 >> 13)) * 0xc2b2_ae35u32
+    z2 ^ (z2 >> 16)
+}
+
+/// Symmetric triangular variate in `[-1.0, 1.0]` with mean 0 from one `u32` draw.
+@inline
+priv fn rng_tri(mut state: u32) -> f32 {
+    let w: u32 = rng_next(mut state)
+    let a: f32 = (w & 0xffffu32).to_f32()
+    let b: f32 = (w >> 16).to_f32()
+    (a - b) * (1.0 / 65535.0)
+}
+
+/// Kind 0 hand-written rules.
+///
+/// Unused genes in `decide`:
+/// - Genes 0..5 (speed, sensing distance, sensing angle, turn rate, wander, scent strength)
+///   are applied by the engine, not by `decide`, so no gene is applied twice.
+/// - Genes 8..66 (network weights and biases) are used only by kind 1.
+/// - Genes 67..71 are unused (always 0).
+/// Kind 0 uses only gene 6 (pull toward scent) and gene 7 (trail amount in output 2).
+@inline
+priv fn decide_rules(genes: [f32], obs: [f32], mut act: [f32]) {
+    let s_left: f32 = clamp_or(obs[0], 0.0, 1.0, 0.0)
+    let s_right: f32 = clamp_or(obs[2], 0.0, 1.0, 0.0)
+    let nest_sin: f32 = clamp_or(obs[3], -1.0, 1.0, 0.0)
+    let nest_cos: f32 = clamp_or(obs[4], -1.0, 1.0, 0.0)
+    let food_sin: f32 = clamp_or(obs[5], -1.0, 1.0, 0.0)
+    let food_cos: f32 = clamp_or(obs[6], -1.0, 1.0, 0.0)
+    let carrying: f32 = clamp_or(obs[7], 0.0, 1.0, 0.0)
+    let crowding: f32 = clamp_or(obs[9], 0.0, 1.0, 0.0)
+
+    let scent_pull: f32 = clamp_or(genes[6], 0.0, 1.0, DEFAULT_SCENT_PULL)
+    let trail: f32 = clamp_or(genes[7], 0.0, 1.0, DEFAULT_TRAIL)
+
+    // Positive turn steers right (increasing heading toward +y).
+    let scent_turn: f32 = clamp_or(2.5 * scent_pull * (s_right - s_left), -1.0, 1.0, 0.0)
+
+    let turn: f32 = if carrying >= 0.5 {
+        let nest_turn: f32 = clamp_or((1.6 - 0.8 * nest_cos) * nest_sin, -1.0, 1.0, 0.0)
+        clamp_or(0.65 * nest_turn + 0.85 * scent_turn, -1.0, 1.0, 0.0)
+    } else if food_sin.abs() + food_cos.abs() > 0.01 {
+        clamp_or((1.8 - 0.9 * food_cos) * food_sin, -1.0, 1.0, 0.0)
+    } else {
+        scent_turn
+    }
+
+    let speed: f32 = clamp_or(0.92 - 0.22 * turn.abs() - 0.20 * crowding, 0.25, 1.0, 0.7)
+    let scent: f32 = clamp_or(trail * (0.45 + 0.55 * carrying), 0.0, 1.0, 0.0)
+
+    act[0] = turn
+    act[1] = speed
+    act[2] = scent
+}
+
+/// Evaluates one hidden neuron `h` (0..3) over sanitized inputs `x0..x9`.
+@inline
+priv fn hidden_unit(
+    genes: [f32],
+    h: u64,
+    x0: f32,
+    x1: f32,
+    x2: f32,
+    x3: f32,
+    x4: f32,
+    x5: f32,
+    x6: f32,
+    x7: f32,
+    x8: f32,
+    x9: f32,
+) -> f32 {
+    let base: u64 = WEIGHT_START + h * OBS
+    let sum: f32 = clamp_or(genes[48u64 + h], -4.0, 4.0, 0.0)
+        + clamp_or(genes[base + 0u64], -4.0, 4.0, 0.0) * x0
+        + clamp_or(genes[base + 1u64], -4.0, 4.0, 0.0) * x1
+        + clamp_or(genes[base + 2u64], -4.0, 4.0, 0.0) * x2
+        + clamp_or(genes[base + 3u64], -4.0, 4.0, 0.0) * x3
+        + clamp_or(genes[base + 4u64], -4.0, 4.0, 0.0) * x4
+        + clamp_or(genes[base + 5u64], -4.0, 4.0, 0.0) * x5
+        + clamp_or(genes[base + 6u64], -4.0, 4.0, 0.0) * x6
+        + clamp_or(genes[base + 7u64], -4.0, 4.0, 0.0) * x7
+        + clamp_or(genes[base + 8u64], -4.0, 4.0, 0.0) * x8
+        + clamp_or(genes[base + 9u64], -4.0, 4.0, 0.0) * x9
+    fast_tanh(sum)
+}
+
+/// Evaluates one output neuron `o` (0..2) over hidden activations `h0..h3`.
+@inline
+priv fn output_unit(genes: [f32], o: u64, h0: f32, h1: f32, h2: f32, h3: f32) -> f32 {
+    let base: u64 = 52u64 + o * 4u64
+    let sum: f32 = clamp_or(genes[64u64 + o], -4.0, 4.0, 0.0)
+        + clamp_or(genes[base + 0u64], -4.0, 4.0, 0.0) * h0
+        + clamp_or(genes[base + 1u64], -4.0, 4.0, 0.0) * h1
+        + clamp_or(genes[base + 2u64], -4.0, 4.0, 0.0) * h2
+        + clamp_or(genes[base + 3u64], -4.0, 4.0, 0.0) * h3
+    fast_tanh(sum)
+}
+
+/// Kind 1 neural network: 10 inputs -> 4 hidden (tanh) -> 3 outputs (tanh).
+/// Output 0 is tanh in `[-1, 1]`; outputs 1 and 2 are `(tanh + 1) / 2` in `[0, 1]`.
+/// Uses only genes 8..66; genes 0..7 and 67..71 are not read here.
+@inline
+priv fn decide_net(genes: [f32], obs: [f32], mut act: [f32]) {
+    let x0: f32 = clamp_or(obs[0], 0.0, 1.0, 0.0)
+    let x1: f32 = clamp_or(obs[1], 0.0, 1.0, 0.0)
+    let x2: f32 = clamp_or(obs[2], 0.0, 1.0, 0.0)
+    let x3: f32 = clamp_or(obs[3], -1.0, 1.0, 0.0)
+    let x4: f32 = clamp_or(obs[4], -1.0, 1.0, 0.0)
+    let x5: f32 = clamp_or(obs[5], -1.0, 1.0, 0.0)
+    let x6: f32 = clamp_or(obs[6], -1.0, 1.0, 0.0)
+    let x7: f32 = clamp_or(obs[7], 0.0, 1.0, 0.0)
+    let x8: f32 = clamp_or(obs[8], 0.0, 1.0, 0.0)
+    let x9: f32 = clamp_or(obs[9], 0.0, 1.0, 0.0)
+
+    let h0: f32 = hidden_unit(genes, 0u64, x0, x1, x2, x3, x4, x5, x6, x7, x8, x9)
+    let h1: f32 = hidden_unit(genes, 1u64, x0, x1, x2, x3, x4, x5, x6, x7, x8, x9)
+    let h2: f32 = hidden_unit(genes, 2u64, x0, x1, x2, x3, x4, x5, x6, x7, x8, x9)
+    let h3: f32 = hidden_unit(genes, 3u64, x0, x1, x2, x3, x4, x5, x6, x7, x8, x9)
+
+    let o0: f32 = output_unit(genes, 0u64, h0, h1, h2, h3)
+    let o1: f32 = output_unit(genes, 1u64, h0, h1, h2, h3)
+    let o2: f32 = output_unit(genes, 2u64, h0, h1, h2, h3)
+
+    act[0] = clamp_or(o0, -1.0, 1.0, 0.0)
+    act[1] = clamp_or((o1 + 1.0) * 0.5, 0.0, 1.0, 0.5)
+    act[2] = clamp_or((o2 + 1.0) * 0.5, 0.0, 1.0, 0.0)
+}
+
+/// Computes one ant's actions (`act[0]` turn in `[-1, 1]`, `act[1]` speed in `[0, 1]`,
+/// `act[2]` scent laid in `[0, 1]`) for brain `kind` (0 = rules, 1 = network).
+///
+/// Genes not used by `decide`:
+/// - 0..5 are applied by the engine (top speed, sensing distance, sensing angle,
+///   turn rate, wander, scent strength).
+/// - 67..71 are unused.
+/// - Kind 0 reads only genes 6 and 7; kind 1 reads only genes 8..66.
+pub fn decide(kind: u32, genes: [f32], obs: [f32], mut act: [f32]) {
+    if act.len() < ACT { return }
+    if genes.len() < GENES || obs.len() < OBS {
+        act[0] = 0.0
+        act[1] = 0.0
+        act[2] = 0.0
+        return
+    }
+    if kind == 1u32 {
+        decide_net(genes, obs, mut act)
+    } else {
+        decide_rules(genes, obs, mut act)
+    }
+}
+
+/// Initializes a founding ant's 72 genes for `kind` (0 = rules, 1 = network),
+/// returning the updated random state.
+pub fn founder(kind: u32, mut genes: [f32], rand: u32) -> u32 {
+    if genes.len() < GENES { return rand }
+    let rng: u32 = rand
+
+    for i in 0u64..TRAIT_COUNT {
+        let jitter: f32 = FOUNDER_TRAIT_SPAN[i] * rng_tri(mut rng)
+        genes[i] = clamp_or(FOUNDER_TRAITS[i] + jitter, 0.0, 1.0, FOUNDER_TRAITS[i])
+    }
+
+    if kind == 1u32 {
+        for i in 0u64..WEIGHT_COUNT {
+            let jitter: f32 = FOUNDER_WEIGHT_SPAN * rng_tri(mut rng)
+            genes[WEIGHT_START + i] = clamp_or(
+                FOUNDER_WEIGHTS[i] + jitter,
+                -4.0,
+                4.0,
+                FOUNDER_WEIGHTS[i],
+            )
+        }
+    } else {
+        for i in WEIGHT_START..WEIGHT_END {
+            genes[i] = 0.0
+        }
+    }
+
+    for i in WEIGHT_END..GENES {
+        genes[i] = 0.0
+    }
+
+    rng
+}
+
+/// Creates a child genome by per-gene crossover between `mother` and `father`,
+/// followed by mutation scaled by `rate` and clamped to each gene's valid range.
+/// When `rate <= 0` (or NaN), no mutation is added so valid parent values pass through verbatim.
+/// Returns the updated random state.
+pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: u32) -> u32 {
+    if mother.len() < GENES || father.len() < GENES || child.len() < GENES {
+        return rand
+    }
+    let r: f32 = clamp_or(rate, 0.0, 1.0, 0.0)
+    let rng: u32 = rand
+
+    for i in 0u64..TRAIT_COUNT {
+        let pick: u32 = rng_next(mut rng)
+        let raw: f32 = if (pick & 1u32) == 0u32 { mother[i] } else { father[i] }
+        let base: f32 = clamp_or(raw, 0.0, 1.0, FOUNDER_TRAITS[i])
+        if r == 0.0 {
+            child[i] = base
+        } else {
+            let delta: f32 = r * 0.25 * rng_tri(mut rng)
+            child[i] = clamp_or(base + delta, 0.0, 1.0, base)
+        }
+    }
+
+    for i in WEIGHT_START..WEIGHT_END {
+        let pick: u32 = rng_next(mut rng)
+        let raw: f32 = if (pick & 1u32) == 0u32 { mother[i] } else { father[i] }
+        let base: f32 = clamp_or(raw, -4.0, 4.0, 0.0)
+        if r == 0.0 {
+            child[i] = base
+        } else {
+            let delta: f32 = r * 1.0 * rng_tri(mut rng)
+            child[i] = clamp_or(base + delta, -4.0, 4.0, base)
+        }
+    }
+
+    for i in WEIGHT_END..GENES {
+        child[i] = 0.0
+    }
+
+    rng
+}
