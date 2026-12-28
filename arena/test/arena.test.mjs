@@ -472,33 +472,55 @@ test("runTournament requires a module digest and verifyResults catches every tam
   nonAnchor.eloCi = [0, 9999];
   const editedCiReport = verifyResults(engine, editedRankingCi);
   assert.equal(editedCiReport.ok, false);
-  assert.match(editedCiReport.errors.join(" "), /rating\/interval mismatch/i);
+  assert.match(editedCiReport.errors.join(" "), /ranking\[\d\]\.eloCi\[0\] mismatch/);
 
   const editedPairCi = structuredClone(valid);
   editedPairCi.pairwise[0].eloDiffCi = [-1, 1];
   const editedPairReport = verifyResults(engine, editedPairCi);
   assert.equal(editedPairReport.ok, false);
-  assert.match(editedPairReport.errors.join(" "), /Pairwise row 0 .*mismatch/i);
+  assert.match(editedPairReport.errors.join(" "), /pairwise\[0\]\.eloDiffCi\[0\] mismatch/);
 
   // 6. Edited food total (per-match and summary) -> refused.
   const editedMatchFood = structuredClone(valid);
   editedMatchFood.matches[0].foodA += 50;
   const editedMatchFoodReport = verifyResults(engine, editedMatchFood);
   assert.equal(editedMatchFoodReport.ok, false);
-  assert.match(editedMatchFoodReport.errors.join(" "), /food mismatch/i);
+  assert.match(editedMatchFoodReport.errors.join(" "), /matches\[0\]\.foodA mismatch/);
 
   const editedMeanFood = structuredClone(valid);
   editedMeanFood.ranking[0].meanFoodDelivered += 10;
   const editedMeanFoodReport = verifyResults(engine, editedMeanFood);
   assert.equal(editedMeanFoodReport.ok, false);
-  assert.match(editedMeanFoodReport.errors.join(" "), /summary stats mismatch/i);
+  assert.match(editedMeanFoodReport.errors.join(" "), /ranking\[0\]\.meanFoodDelivered mismatch/);
 
   // 7. Edited sideSummary -> refused.
   const editedSide = structuredClone(valid);
   editedSide.sideSummary.side0Wins += 1;
   const editedSideReport = verifyResults(engine, editedSide);
   assert.equal(editedSideReport.ok, false);
-  assert.match(editedSideReport.errors.join(" "), /sideSummary mismatch/i);
+  assert.match(editedSideReport.errors.join(" "), /sideSummary\.side0Wins mismatch/);
+
+  // 8. Every other recorded summary field is checked too.
+  for (const [edit, pattern] of [
+    [(r) => (r.uncertainty.jointClaim = true), /uncertainty\.jointClaim mismatch/],
+    [(r) => delete r.uncertainty, /missing required uncertainty/],
+    [(r) => (r.uncertainty.samples = 1), /Cannot recompute the summary/],
+    [(r) => (r.entries[0].author = "someone-else"), /author .* does not match/],
+    [(r) => (r.ranking[0].extraClaim = "best"), /ranking\[0\]\.extraClaim mismatch/],
+    [(r) => (r.moduleSha256 = "0".repeat(64)), /Module SHA-256 mismatch/],
+  ]) {
+    const edited = structuredClone(valid);
+    edit(edited);
+    const report = verifyResults(engine, edited);
+    assert.equal(report.ok, false);
+    assert.match(report.errors.join(" "), pattern);
+  }
+
+  // A caller cannot label a result with a digest the loaded module contradicts.
+  assert.throws(
+    () => runTournament(engine, [a, b], { seeds: [11], ticks: 60, moduleSha256: "0".repeat(64) }),
+    /Conflicting SHA-256/,
+  );
 });
 
 test("CLI check, run, and verify work end-to-end and changed results fail verify", async () => {
@@ -545,7 +567,7 @@ test("CLI check, run, and verify work end-to-end and changed results fail verify
     writeFileSync(tamperedHashPath, JSON.stringify(tamperedHash));
     assert.throws(
       () => execFileSync(process.execPath, [CLI_PATH, "verify", tamperedHashPath, "--fake"], { stdio: "pipe" }),
-      (err) => err.status === 1 && /ant_hash mismatch/i.test(String(err.stderr)),
+      (err) => err.status === 1 && /matches\[0\]\.ant_hash mismatch/.test(String(err.stderr)),
     );
 
     // 6. Tampering with score fails verify
@@ -556,7 +578,7 @@ test("CLI check, run, and verify work end-to-end and changed results fail verify
     writeFileSync(tamperedScorePath, JSON.stringify(tamperedScore));
     assert.throws(
       () => execFileSync(process.execPath, [CLI_PATH, "verify", tamperedScorePath, "--fake"], { stdio: "pipe" }),
-      (err) => err.status === 1 && /score mismatch/i.test(String(err.stderr)),
+      (err) => err.status === 1 && /matches\[0\]\.scoreA mismatch/.test(String(err.stderr)),
     );
 
     // 7. Tampering with ranking fails verify
@@ -566,7 +588,7 @@ test("CLI check, run, and verify work end-to-end and changed results fail verify
     writeFileSync(tamperedRankPath, JSON.stringify(tamperedRank));
     assert.throws(
       () => execFileSync(process.execPath, [CLI_PATH, "verify", tamperedRankPath, "--fake"], { stdio: "pipe" }),
-      (err) => err.status === 1 && /Ranking row 0 mismatch/i.test(String(err.stderr)),
+      (err) => err.status === 1 && /ranking\[0\]\.points mismatch/.test(String(err.stderr)),
     );
 
     // 8. Tampering with entry hash fails verify

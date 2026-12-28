@@ -326,6 +326,7 @@ async function cmdRun(opts, files) {
         modulePath: opts.module ? resolve(opts.module) : undefined,
         hostPath: opts.host ? resolve(opts.host) : undefined,
         useFake: Boolean(opts.fake),
+        sha256: loaded.sha256,
       },
       jobsCount,
     );
@@ -446,6 +447,7 @@ async function cmdVerify(opts, files) {
           modulePath: opts.module ? resolve(opts.module) : undefined,
           hostPath: opts.host ? resolve(opts.host) : undefined,
           useFake: Boolean(opts.fake),
+          sha256: loaded.sha256,
         },
         jobsCount,
       );

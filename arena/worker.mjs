@@ -6,6 +6,9 @@ import { playMatch } from "./index.js";
 const { modulePath, hostPath, useFake, jobs } = workerData;
 
 const loaded = await loadArenaEngine({ modulePath, hostPath, useFake });
+if (loaded.sha256 !== workerData.sha256) {
+  throw new Error("Engine module changed on disk while the run was in progress.");
+}
 const results = [];
 
 for (const job of jobs) {

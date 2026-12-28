@@ -1398,20 +1398,26 @@ export function computeRanking(validatedEntries, matches, seeds, options = {}) {
 const SHA256_RE = /^[0-9a-f]{64}$/;
 
 export function resolveModuleSha256(module, options = {}) {
-  const raw = options.moduleSha256 ?? module?.sha256 ?? null;
-  if (typeof raw === "string") {
-    const normalized = raw.toLowerCase();
-    if (SHA256_RE.test(normalized)) return normalized;
-    throw new Error(`Invalid moduleSha256: expected 64-character hex string, got ${JSON.stringify(raw)}.`);
+  const found = [];
+  for (const raw of [module?.sha256, options.moduleSha256]) {
+    if (raw === undefined || raw === null) continue;
+    const normalized = typeof raw === "string" ? raw.toLowerCase() : "";
+    if (!SHA256_RE.test(normalized)) {
+      throw new Error(`Invalid moduleSha256: expected 64-character hex string, got ${JSON.stringify(raw)}.`);
+    }
+    found.push(normalized);
   }
-  const bytes = options.moduleBytes ?? module?.bytes ?? null;
-  if (bytes instanceof Uint8Array || bytes instanceof ArrayBuffer || ArrayBuffer.isView(bytes)) {
-    const view = bytes instanceof ArrayBuffer
-      ? new Uint8Array(bytes)
-      : new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    return sha256Hex(view);
+  for (const bytes of [module?.bytes, options.moduleBytes]) {
+    if (bytes instanceof ArrayBuffer) {
+      found.push(sha256Hex(new Uint8Array(bytes)));
+    } else if (ArrayBuffer.isView(bytes)) {
+      found.push(sha256Hex(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)));
+    }
   }
-  return null;
+  if (found.some((digest) => digest !== found[0])) {
+    throw new Error("Conflicting SHA-256 digests for the engine module.");
+  }
+  return found[0] ?? null;
 }
 
 /**
@@ -1566,21 +1572,21 @@ export function runTournament(module, entries, options = {}) {
   };
 }
 
-function arraysEqual(a, b) {
-  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    if (a[i] !== b[i]) return false;
+// List every difference between a recorded value and its recomputed one. Every
+// field must be present on both sides; numbers may differ by floating-point noise.
+function diffValues(recorded, expected, path, errors) {
+  if (typeof expected === "number") {
+    if (typeof recorded === "number" && Math.abs(recorded - expected) <= 1e-4) return;
+  } else if (expected === null || typeof expected !== "object") {
+    if (recorded === expected) return;
+  } else if (Array.isArray(expected) ? Array.isArray(recorded) : isPlainObject(recorded)) {
+    for (const key of new Set([...Object.keys(expected), ...Object.keys(recorded)])) {
+      const at = Array.isArray(expected) ? `${path}[${key}]` : `${path}.${key}`;
+      diffValues(recorded[key], expected[key], at, errors);
+    }
+    return;
   }
-  return true;
-}
-
-function numbersClose(a, b, tol = 1e-6) {
-  return typeof a === "number" && typeof b === "number" && Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= tol;
-}
-
-function pairsClose(a, b, tol = 1e-6) {
-  return Array.isArray(a) && Array.isArray(b) && a.length === 2 && b.length === 2 &&
-    numbersClose(a[0], b[0], tol) && numbersClose(a[1], b[1], tol);
+  errors.push(`${path} mismatch: recorded ${JSON.stringify(recorded)}, recomputed ${JSON.stringify(expected)}.`);
 }
 
 /**
@@ -1643,6 +1649,9 @@ export function validateResultsSchedule(results, actualModuleSha) {
   if (!isPlainObject(results.sideSummary)) {
     errors.push("Results file is missing required sideSummary.");
   }
+  if (!isPlainObject(results.uncertainty)) {
+    errors.push("Results file is missing required uncertainty.");
+  }
 
   if (errors.length > 0) {
     return { ok: false, errors, entryMap: null, validatedEntries: [] };
@@ -1681,6 +1690,9 @@ export function validateResultsSchedule(results, actualModuleSha) {
     }
     if (rec.name !== check.entry.name) {
       errors.push(`Entry record [${i}] name "${rec.name}" does not match entry.name "${check.entry.name}".`);
+    }
+    if (rec.author !== check.entry.author) {
+      errors.push(`Entry record [${i}] author "${rec.author}" does not match entry.author "${check.entry.author}".`);
     }
     if (rec.hash !== check.hash) {
       errors.push(
@@ -1761,172 +1773,33 @@ export function validateResultsSchedule(results, actualModuleSha) {
 }
 
 /**
- * Compare recorded matches, ranking, intervals, pairwise table, sideSummary, and food
- * totals against the freshly replayed matches.
+ * Compare the recorded matches and every summary section (ranking with its intervals
+ * and food means, pairwise table, sideSummary, uncertainty) against values rebuilt
+ * from the replayed matches only.
  */
 export function compareReplayedResults(results, validatedEntries, replayedMatches) {
   const errors = [];
 
-  for (let idx = 0; idx < results.matches.length; idx++) {
-    const rec = results.matches[idx];
-    const rep = replayedMatches[idx];
-    if (!rep) {
-      errors.push(`Match ${idx}: missing replayed match.`);
-      continue;
-    }
-    if (rec.aHash !== rep.aHash) {
-      errors.push(`Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): aHash mismatch.`);
-    }
-    if (rec.bHash !== rep.bHash) {
-      errors.push(`Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): bHash mismatch.`);
-    }
-    if (rep.ant_hash !== rec.ant_hash) {
-      errors.push(
-        `Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): ant_hash mismatch (recorded ${rec.ant_hash}, replayed ${rep.ant_hash}).`,
-      );
-    }
-    if (rep.scoreA !== rec.scoreA || rep.scoreB !== rec.scoreB) {
-      errors.push(
-        `Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): score mismatch (recorded ${rec.scoreA}-${rec.scoreB}, replayed ${rep.scoreA}-${rep.scoreB}).`,
-      );
-    }
-    if (rep.winner !== rec.winner || rep.reason !== rec.reason) {
-      errors.push(
-        `Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): winner/reason mismatch (recorded ${rec.winner}/${rec.reason}, replayed ${rep.winner}/${rep.reason}).`,
-      );
-    }
-    if (rep.aliveA !== rec.aliveA || rep.aliveB !== rec.aliveB) {
-      errors.push(
-        `Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): survival mismatch.`,
-      );
-    }
-    if (!numbersClose(rec.foodA, rep.foodA, 1e-4) || !numbersClose(rec.foodB, rep.foodB, 1e-4)) {
-      errors.push(
-        `Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): food mismatch (recorded ${rec.foodA}/${rec.foodB}, replayed ${rep.foodA}/${rep.foodB}).`,
-      );
-    }
-    if (rep.ticks !== rec.ticks) {
-      errors.push(
-        `Match ${idx} (${rec.a} vs ${rec.b}, seed ${rec.seed}): ticks mismatch (recorded ${rec.ticks}, replayed ${rep.ticks}).`,
-      );
-    }
-  }
-
-  // Recompute ranking, intervals, pairwise table, sideSummary, and food totals strictly from replayedMatches.
-  const recomputed = computeRanking(validatedEntries, replayedMatches, results.seeds, {
-    bootstrapSamples: results.uncertainty?.samples ?? DEFAULT_BOOTSTRAP_SAMPLES,
-    confidence: results.uncertainty?.confidence ?? DEFAULT_BOOTSTRAP_CONFIDENCE,
-    bootstrapSeed: results.uncertainty?.seed ?? DEFAULT_BOOTSTRAP_SEED,
-    priorDraws: results.uncertainty?.priorDraws ?? DEFAULT_BT_PRIOR_DRAWS,
-    anchorName: results.uncertainty?.anchor?.name ?? undefined,
+  results.matches.forEach((rec, idx) => {
+    diffValues(rec, replayedMatches[idx], `matches[${idx}]`, errors);
   });
 
-  // 1. Compare ranking rows (including Elo, intervals, plain points, survival, mean food, ties).
-  if (results.ranking.length !== recomputed.ranking.length) {
-    errors.push(
-      `Ranking length mismatch: recorded ${results.ranking.length}, recomputed ${recomputed.ranking.length}.`,
-    );
-  } else {
-    for (let i = 0; i < recomputed.ranking.length; i++) {
-      const recRow = results.ranking[i];
-      const expRow = recomputed.ranking[i];
-      if (!isPlainObject(recRow)) {
-        errors.push(`Ranking row ${i} is not an object.`);
-        continue;
-      }
-      if (
-        recRow.name !== expRow.name ||
-        recRow.author !== expRow.author ||
-        recRow.brain !== expRow.brain ||
-        recRow.hash !== expRow.hash ||
-        recRow.points !== expRow.points ||
-        recRow.games !== expRow.games ||
-        recRow.wins !== expRow.wins ||
-        recRow.draws !== expRow.draws ||
-        recRow.losses !== expRow.losses ||
-        recRow.isAnchor !== expRow.isAnchor
-      ) {
-        errors.push(
-          `Ranking row ${i} mismatch: recorded ${recRow.name} (${recRow.points}/${recRow.games}, W-D-L ${recRow.wins}-${recRow.draws}-${recRow.losses}), recomputed ${expRow.name} (${expRow.points}/${expRow.games}, W-D-L ${expRow.wins}-${expRow.draws}-${expRow.losses}).`,
-        );
-      }
-      if (
-        !numbersClose(recRow.elo, expRow.elo, 1e-4) ||
-        !numbersClose(recRow.eloSe, expRow.eloSe, 1e-4) ||
-        !numbersClose(recRow.confidence, expRow.confidence, 1e-6) ||
-        !pairsClose(recRow.eloCi, expRow.eloCi, 1e-4) ||
-        !pairsClose(recRow.pointsCi, expRow.pointsCi, 1e-4) ||
-        !pairsClose(recRow.rateCi, expRow.rateCi, 1e-4)
-      ) {
-        errors.push(
-          `Ranking row ${i} ("${expRow.name}") rating/interval mismatch: recorded Elo ${recRow.elo} CI ${JSON.stringify(recRow.eloCi)} (conf ${recRow.confidence}) / pts CI ${JSON.stringify(recRow.pointsCi)}, recomputed Elo ${expRow.elo} CI ${JSON.stringify(expRow.eloCi)} (conf ${expRow.confidence}) / pts CI ${JSON.stringify(expRow.pointsCi)}.`,
-        );
-      }
-      if (
-        !numbersClose(recRow.scoreRate, expRow.scoreRate, 1e-4) ||
-        !numbersClose(recRow.survivalRate, expRow.survivalRate, 1e-4) ||
-        !numbersClose(recRow.meanFoodDelivered, expRow.meanFoodDelivered, 1e-2)
-      ) {
-        errors.push(
-          `Ranking row ${i} ("${expRow.name}") summary stats mismatch: recorded meanFood=${recRow.meanFoodDelivered} survival=${recRow.survivalRate}, recomputed meanFood=${expRow.meanFoodDelivered} survival=${expRow.survivalRate}.`,
-        );
-      }
-      if (
-        !arraysEqual(recRow.rankRange, expRow.rankRange) ||
-        recRow.rankLabel !== expRow.rankLabel ||
-        !arraysEqual(recRow.indistinguishableFrom, expRow.indistinguishableFrom) ||
-        !arraysEqual(recRow.strictlyAheadOf, expRow.strictlyAheadOf)
-      ) {
-        errors.push(
-          `Ranking row ${i} ("${expRow.name}") rank/separability mismatch: recorded ${recRow.rankLabel}, recomputed ${expRow.rankLabel}.`,
-        );
-      }
-    }
+  // Rebuild the summary strictly from replayedMatches, never from the recorded rows.
+  let recomputed;
+  try {
+    recomputed = computeRanking(validatedEntries, replayedMatches, results.seeds, {
+      bootstrapSamples: results.uncertainty?.samples,
+      confidence: results.uncertainty?.confidence,
+      bootstrapSeed: results.uncertainty?.seed,
+      priorDraws: results.uncertainty?.priorDraws,
+      anchorName: results.uncertainty?.anchor?.name ?? undefined,
+    });
+  } catch (err) {
+    errors.push(`Cannot recompute the summary: ${err instanceof Error ? err.message : String(err)}`);
+    return errors;
   }
-
-  // 2. Compare pairwise table (including Elo diff & CI).
-  if (results.pairwise.length !== recomputed.pairwise.length) {
-    errors.push(
-      `Pairwise length mismatch: recorded ${results.pairwise.length}, recomputed ${recomputed.pairwise.length}.`,
-    );
-  } else {
-    for (let i = 0; i < recomputed.pairwise.length; i++) {
-      const recPair = results.pairwise[i];
-      const expPair = recomputed.pairwise[i];
-      if (
-        !isPlainObject(recPair) ||
-        recPair.a !== expPair.a ||
-        recPair.b !== expPair.b ||
-        recPair.pointsA !== expPair.pointsA ||
-        recPair.pointsB !== expPair.pointsB ||
-        recPair.winsA !== expPair.winsA ||
-        recPair.winsB !== expPair.winsB ||
-        recPair.draws !== expPair.draws ||
-        recPair.games !== expPair.games ||
-        recPair.separable !== expPair.separable ||
-        !numbersClose(recPair.eloDiff, expPair.eloDiff, 1e-4) ||
-        !numbersClose(recPair.confidence, expPair.confidence, 1e-6) ||
-        !pairsClose(recPair.eloDiffCi, expPair.eloDiffCi, 1e-4)
-      ) {
-        errors.push(
-          `Pairwise row ${i} (${expPair.a} vs ${expPair.b}) mismatch against replayed results.`,
-        );
-      }
-    }
-  }
-
-  // 3. Compare sideSummary.
-  const recSide = results.sideSummary;
-  const expSide = recomputed.sideSummary;
-  if (
-    recSide.side0Wins !== expSide.side0Wins ||
-    recSide.side1Wins !== expSide.side1Wins ||
-    recSide.draws !== expSide.draws ||
-    recSide.matches !== expSide.matches
-  ) {
-    errors.push(
-      `sideSummary mismatch: recorded ${JSON.stringify(recSide)}, recomputed ${JSON.stringify(expSide)}.`,
-    );
+  for (const section of ["ranking", "pairwise", "sideSummary", "uncertainty"]) {
+    diffValues(results[section], recomputed[section], section, errors);
   }
 
   return errors;
