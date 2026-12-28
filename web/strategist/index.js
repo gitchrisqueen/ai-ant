@@ -6,7 +6,7 @@
 
 import { requiresWebgpu, unavailableReason, notAvailableError } from "./availability.js";
 import { CHOICES, LETTERS, BASELINE_MESSAGES, buildChoiceMessages, describeColony, pickLetter, choiceFor } from "./choices.js";
-import { unhealthyError, judgeHealth, HEALTH_CASES } from "./health.js";
+import { unhealthyError, judgeHealth, HEALTH_CASES, DECISION_CASES } from "./health.js";
 import manifestData from "./models.json" with { type: "json" };
 import {
   TOOLS,
@@ -665,6 +665,7 @@ export {
   checkReplayable,
   CHOICES,
   HEALTH_CASES,
+  DECISION_CASES,
   judgeHealth,
   describeColony,
   buildChoiceMessages,

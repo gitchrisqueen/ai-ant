@@ -120,9 +120,9 @@ go.addEventListener("click", async () => {
 
     const tokens = (top) => (top ?? []).map((t) => `${JSON.stringify(t.token)} ${Number(t.score).toFixed(2)}`).join(", ") || "-";
     const where = (r) => `scores read at token index ${r.readIndex} (the last of ${r.inputTokens})`;
-    print(`\nHealth check: ${health ? `${health.healthy ? "PASS" : "FAIL"}, ${health.passes} of ${health.total} answers in the top 5, ${health.nonFinite} non-finite scores` : "did not run"}`);
+    print(`\nHealth check: ${health ? `${health.healthy ? "PASS" : "FAIL"}, ${health.passes} of ${health.total} short answers in the top 5, ${health.decisionPasses} of ${health.decisionTotal} decision prompts answered with a letter, ${health.nonFinite} non-finite scores` : "did not run"}`);
     for (const c of health?.cases ?? []) {
-      print(`\n  ${c.name}: expected "${c.expect}": ${c.first ? "first" : c.inTop ? "in top 5, not first" : "MISSING"}`);
+      print(`\n  ${c.name}: expected ${c.allowed ? "an offered letter first" : `"${c.expect}" in top 5`}: ${c.first ? "first" : c.inTop ? "in top 5, not first" : "MISSING"}`);
       print(`  prompt: ${JSON.stringify(c.prompt)}`);
       print(`  ${where(c)}; NaN ${c.nonFinite.nan}, infinite ${c.nonFinite.inf}`);
       print(`  top 5: ${tokens(c.top)}`);

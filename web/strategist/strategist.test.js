@@ -13,6 +13,7 @@ import {
   pickLetter,
   choiceFor,
   HEALTH_CASES,
+  DECISION_CASES,
   judgeHealth,
   createScriptedStrategist,
   decideScripted,
@@ -1258,14 +1259,21 @@ test("the adapter removes every token except the allowed letters", async () => {
 });
 
 const healthResults = (topFor, nonFinite = { nan: 0, inf: 0 }) =>
-  HEALTH_CASES.map((c) => ({ name: c.name, expect: c.expect, top: topFor(c).map((token) => ({ token, score: 1 })), nonFinite }));
+  [...HEALTH_CASES, ...DECISION_CASES].map((c) => ({
+    name: c.name,
+    expect: c.expect,
+    allowed: c.allowed,
+    top: topFor(c).map((token) => ({ token, score: 1 })),
+    nonFinite,
+  }));
+const rightToken = (c) => (c.allowed ? "B" : ` ${c.expect[0].toUpperCase()}${c.expect.slice(1)}`);
 
 test("the health check passes right answers and fails noise or non-finite numbers", () => {
-  const good = judgeHealth(healthResults((c) => [` ${c.expect[0].toUpperCase()}${c.expect.slice(1)}`, "x"]));
+  const good = judgeHealth(healthResults((c) => [rightToken(c), "x"]));
   assert.deepEqual([good.healthy, good.passes], [true, 6]);
   assert.equal(judgeHealth(healthResults(() => [" migrationBuilder", ".Getenv", "gunta"])).healthy, false);
-  assert.equal(judgeHealth(healthResults((c) => [c.expect], { nan: 1, inf: 0 })).healthy, false);
-  assert.equal(judgeHealth(healthResults((c) => [c.expect], { nan: 0, inf: 3 })).healthy, false);
+  assert.equal(judgeHealth(healthResults((c) => [rightToken(c)], { nan: 1, inf: 0 })).healthy, false);
+  assert.equal(judgeHealth(healthResults((c) => [rightToken(c)], { nan: 0, inf: 3 })).healthy, false);
   assert.equal(judgeHealth([]).healthy, false);
 });
 
@@ -1284,7 +1292,7 @@ test("the adapter health check asks plain and templated prompts and counts bad n
   const health = await transformersAdapter.healthCheck(handle);
   assert.equal(prompts[0], "The capital of France is");
   assert.ok(prompts[1].startsWith("<user>What is the capital of France?"));
-  assert.deepEqual([health.healthy, health.nonFinite], [false, 12]);
+  assert.deepEqual([health.healthy, health.nonFinite], [false, 16]);
 });
 
 test("load() refuses a model that fails the health check and can fall back to Scripted", async () => {
@@ -1315,4 +1323,19 @@ test("load() refuses a model that fails the health check and can fall back to Sc
   const bench = await createStrategist({ workerFactory: factory([]), allowUnhealthy: true });
   await bench.load();
   bench.dispose();
+});
+
+test("the health check fails the recorded q4f16 output and passes the recorded q4 output", () => {
+  // Recorded on an AMD gcn-4 card. q4f16 passed the short questions (5 of 6) yet put noise
+  // first on decision prompts. q4 passed 5 of 6 and put "B" first on every decision.
+  const run = (decisionTop) =>
+    judgeHealth(
+      healthResults((c) => (c.allowed ? decisionTop : c.name === "rhyme, chat" ? ["x"] : [rightToken(c)]))
+    );
+  for (const noise of [" migrationBuilder", "icker"]) {
+    const q4f16 = run([noise]);
+    assert.deepEqual([q4f16.passes, q4f16.decisionPasses, q4f16.healthy], [5, 0, false]);
+  }
+  const q4 = run(["B", "F", "E", "A", "D"]);
+  assert.deepEqual([q4.passes, q4.decisionPasses, q4.healthy], [5, 2, true]);
 });

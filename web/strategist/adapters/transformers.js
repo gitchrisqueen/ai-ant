@@ -3,7 +3,7 @@
 
 import { requiresWebgpu, unavailableReason, notAvailableError } from "../availability.js";
 
-import { HEALTH_CASES, judgeHealth } from "../health.js";
+import { HEALTH_CASES, DECISION_CASES, judgeHealth } from "../health.js";
 
 const DEFAULT_CDN = "https://cdn.jsdelivr.net/npm";
 
@@ -316,10 +316,12 @@ async function scoreLetters(handle, messages, letters) {
 
 export async function healthCheck(handle, { onCase } = {}) {
   const results = [];
-  for (const c of HEALTH_CASES) {
-    onCase?.(results.length + 1, HEALTH_CASES.length);
+  const all = [...HEALTH_CASES, ...DECISION_CASES];
+  for (const c of all) {
+    onCase?.(results.length + 1, all.length);
     const { prompt, readIndex, inputTokens, nonFinite, top } = await nextToken(handle, c.messages ?? c.text);
-    results.push({ name: c.name, expect: c.expect, prompt, readIndex, inputTokens, nonFinite, top });
+    const { name, expect, allowed } = c;
+    results.push({ name, expect, allowed, prompt, readIndex, inputTokens, nonFinite, top });
   }
   return judgeHealth(results);
 }
