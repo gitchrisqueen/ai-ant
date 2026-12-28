@@ -46,6 +46,16 @@ The next release deploys. To deploy an existing release now:
 gh workflow run release.yml --ref main -f tag=v0.1.1
 ```
 
+**Does the plan allow it?** GitHub's documentation says Pages works from private repositories on GitHub Pro,
+Team and Enterprise, and only from public ones on the Free plan
+([plan note](https://github.com/github/docs/blob/main/data/reusables/gated-features/pages.md)).
+This repository has an active branch ruleset while private, which also needs a paid plan
+([ruleset note](https://github.com/github/docs/blob/main/data/reusables/gated-features/repo-rules.md)),
+so Pages should be available. That is an inference: the plan itself was not read, on 2026-12-28.
+Publishing a Pages site privately needs Enterprise Cloud
+([visibility](https://github.com/github/docs/blob/main/content/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site.md)),
+so expect this site to be public.
+
 ## Undo
 
 - **Roll back the site:** run the command above with the older tag. A later release deploys over it, so

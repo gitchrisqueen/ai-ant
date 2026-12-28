@@ -69,7 +69,7 @@ The pass rules are in [scenarios/scenarios.mjs](scenarios/scenarios.mjs).
 
 Two known problems:
 
-- With default settings, colonies die out by about 16 simulated minutes. A single colony with seed 101 was gone by minute 13.
+- With default settings, colonies die out by about 16 simulated minutes. Eaten food heaps leave crumbs that are never removed, so new food stops appearing ([issue 16](https://github.com/gitchrisqueen/ai-ant/issues/16)). A fix is being built.
 - Evolution is therefore not shown yet.
 
 CI runs the build, the unit tests and the determinism test. It reports a quick run of the other behaviour tests and does not enforce them.
@@ -80,7 +80,7 @@ CI runs the build, the unit tests and the determinism test. It reports a quick r
 - Colonies die out in long runs with default settings, and inherit fails. Do not claim that they evolve.
 - The parents of each egg are picked from the workers that carried the most food. That is a shortcut, not how ant colonies breed.
 - Some modes in the page are listed as coming next.
-- The optional AI strategist works when the page is served, as `./play` does, not when `ai-ant.html` is opened from disk.
+- The optional AI strategist works when the page is served, as `./play` does, not when `ai-ant.html` is opened from disk. Its AI model needs WebGPU.
 - The 2009 Java original this grew from is coming in a later change.
 
 ## Decisions and trade-offs
