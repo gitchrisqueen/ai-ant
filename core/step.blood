@@ -90,6 +90,48 @@ priv fn point_hits_wall(w: World, px: f32, py: f32, pad: f32) -> i32 {
     -1i32
 }
 
+priv fn wall_cell_at(w: World, x: f32, y: f32) -> bool {
+    let sx = clamp_u32(clamp_f32(x, 0.0f32, w.w_f - 1.0f32).to_u32() >> SPATIAL_SHIFT, 0u32, w.sw - 1u32)
+    let sy = clamp_u32(clamp_f32(y, 0.0f32, w.h_f - 1.0f32).to_u32() >> SPATIAL_SHIFT, 0u32, w.sh - 1u32)
+    w.wall_cell_flag[sy.to_u64() * w.sw.to_u64() + sx.to_u64()] != 0u8
+}
+
+// True if the straight path a-b comes within WALL_SKIN of any wall.
+priv fn path_blocked(w: World, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
+    let dx = bx - ax
+    let dy = by - ay
+    let len2 = dx * dx + dy * dy
+    let inv = if len2 > 0.0f32 { 1.0f32 / len2 } else { 0.0f32 }
+    for wi in 0u64..w.wall_count.to_u64() {
+        let ti = w.wall_indices[wi].to_u64()
+        let rr = w.thing_size[ti] + WALL_SKIN
+        let ex = w.thing_x[ti] - ax
+        let ey = w.thing_y[ti] - ay
+        let t = clamp_f32((ex * dx + ey * dy) * inv, 0.0f32, 1.0f32)
+        let px = t * dx - ex
+        let py = t * dy - ey
+        if px * px + py * py < rr * rr { return true }
+    }
+    false
+}
+
+// True if b is inside the gliding margin of a wall and deeper in it than a was. A glide may
+// only hold or widen its distance there, or two walls can pass an ant back and forth forever.
+priv fn path_squeezes(w: World, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
+    for wi in 0u64..w.wall_count.to_u64() {
+        let ti = w.wall_indices[wi].to_u64()
+        let pad = w.thing_size[ti] + WALL_PAD - WALL_SKIN
+        let ex = bx - w.thing_x[ti]
+        let ey = by - w.thing_y[ti]
+        let end2 = ex * ex + ey * ey
+        if end2 >= pad * pad { continue }
+        let sx = ax - w.thing_x[ti]
+        let sy = ay - w.thing_y[ti]
+        if end2 < sx * sx + sy * sy - WALL_SKIN * pad { return true }
+    }
+    false
+}
+
 priv fn step_one_tick(mut w: World) {
     if w.things_dirty {
         rebuild_thing_grids(mut w)
@@ -298,15 +340,15 @@ priv fn step_one_tick(mut w: World) {
         let bhy = nhy
 
         // Wall collision via spatial cell flag: glide along tangent instead of bouncing backwards.
-        if has_walls {
-            let sx = clamp_u32(clamp_f32(nx, 0.0f32, w.w_f - 1.0f32).to_u32() >> SPATIAL_SHIFT, 0u32, w.sw - 1u32)
-            let sy = clamp_u32(clamp_f32(ny, 0.0f32, w.h_f - 1.0f32).to_u32() >> SPATIAL_SHIFT, 0u32, w.sh - 1u32)
-            if w.wall_cell_flag[sy.to_u64() * w.sw.to_u64() + sx.to_u64()] != 0u8 {
+        // A step is shorter than the flag margin, so both ends unflagged means no wall is near.
+        let near_wall = has_walls && (wall_cell_at(w, x, y) || wall_cell_at(w, nx, ny))
+        if near_wall {
+            if wall_cell_at(w, nx, ny) {
                 for wi in 0u64..w.wall_count.to_u64() {
                     let ti = w.wall_indices[wi].to_u64()
                     let wx = w.thing_x[ti]
                     let wy = w.thing_y[ti]
-                    let wr = w.thing_size[ti] + 1.5f32
+                    let wr = w.thing_size[ti] + WALL_PAD
                     let dx = nx - wx
                     let dy = ny - wy
                     let d2 = dx * dx + dy * dy
@@ -373,6 +415,63 @@ priv fn step_one_tick(mut w: World) {
         }
         if edge_hit && w.ant_wall_timer[i] > 0u8 {
             w.ant_wall_side[i] = -w.ant_wall_side[i]
+        }
+
+        // The whole path must stay out of every wall. If the glide does not, turn away from
+        // the wall side until a clear path is found (two walls, or a wall and the world edge).
+        // A glide that goes nowhere, or deeper between two walls, is a corner too.
+        if near_wall && (path_blocked(w, x, y, nx, ny)
+            || path_squeezes(w, x, y, nx, ny)
+            || (nx - x) * (nx - x) + (ny - y) * (ny - y) < 0.0625f32 * step_d * step_d)
+        {
+            let side = w.ant_wall_side[i]
+            if side == 0i8 {
+                w.rng = world_rng_next(w.rng)
+                side = if (w.rng & 1u32) == 0u32 { 1i8 } else { -1i8 }
+            }
+            w.ant_wall_side[i] = side
+            w.ant_wall_timer[i] = 40u8
+
+            // Sweep from where the ant meant to go: the first free heading follows the wall.
+            let base = nh_idx
+            let turn: u64 = if side > 0i8 { TRIG_SIZE - FAN_STEP } else { FAN_STEP }
+            nx = x
+            ny = y
+            // Nowhere to go: stay and face back.
+            let found = (base + TRIG_SIZE / 2u64) & TRIG_MASK
+            let reach = step_d
+            let strict = true
+            let moved = false
+            // Full, short and tiny steps that do not squeeze; then any path that stays outside.
+            for pass in 0u32..5u32 {
+                if pass == 2u32 {
+                    reach = step_d
+                    strict = false
+                }
+                let a = base
+                for _ in 0u64..TRIG_SIZE / FAN_STEP {
+                    let cx = clamp_f32(x + w.cos_lut[a] * reach, 2.0f32, w.w_f - 2.0f32)
+                    let cy = clamp_f32(y + w.sin_lut[a] * reach, 2.0f32, w.h_f - 2.0f32)
+                    let mx = cx - x
+                    let my = cy - y
+                    if mx * mx + my * my > 0.0625f32 * reach * reach
+                        && !path_blocked(w, x, y, cx, cy)
+                        && !(strict && path_squeezes(w, x, y, cx, cy))
+                    {
+                        nx = cx
+                        ny = cy
+                        found = a
+                        moved = true
+                        break
+                    }
+                    a = (a + turn) & TRIG_MASK
+                }
+                if moved { break }
+                reach = reach * 0.2f32
+            }
+            bhx = w.cos_lut[found]
+            bhy = w.sin_lut[found]
+            bounced = true
         }
 
         if bounced {

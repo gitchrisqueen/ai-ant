@@ -54,7 +54,7 @@ test "ants stay inside the world with walls" {
     let h = ant_new(42u32, 256u32, 160u32, 150u32, 1u32, 0u32, 0u32)
     assert h != 0u64
     assert ant_set(h, 0u32, 8u32, 80.0f32)
-    assert ant_input(h, 2u32, 128.0f32, 40.0f32, 20.0f32)
+    assert ant_input(h, 2u32, 128.0f32, 30.0f32, 20.0f32)
     assert ant_input(h, 2u32, 20.0f32, 20.0f32, 18.0f32)
     assert ant_step(h, 180u32) == 180u32
 
@@ -732,4 +732,278 @@ test "wall-following routes carrying ants around a barrier with unbiased left/ri
         else if wt.ant_wall_side[0] < 0i8 { neg_side += 1u32 }
     }
     assert pos_side > 0u32 && neg_side > 0u32
+}
+
+// --- Walls: a path never enters or crosses a wall ---
+
+// True if the straight path a-b comes closer to (cx, cy) than r (f64, independent of the engine).
+priv fn test_path_hits(ax: f32, ay: f32, bx: f32, by: f32, cx: f32, cy: f32, r: f32) -> bool {
+    let dx = bx.to_f64() - ax.to_f64()
+    let dy = by.to_f64() - ay.to_f64()
+    let ex = cx.to_f64() - ax.to_f64()
+    let ey = cy.to_f64() - ay.to_f64()
+    let len2 = dx * dx + dy * dy
+    let t = if len2 > 0.0f64 { (ex * dx + ey * dy) / len2 } else { 0.0f64 }
+    let tc = if t < 0.0f64 { 0.0f64 } else if t > 1.0f64 { 1.0f64 } else { t }
+    let px = tc * dx - ex
+    let py = tc * dy - ey
+    let rr = r.to_f64()
+    px * px + py * py < rr * rr
+}
+
+priv fn test_assert_path_clear(w: World, i: u64, ax: f32, ay: f32) {
+    let bx = w.ant_x[i]
+    let by = w.ant_y[i]
+    assert bx >= 0.0f32 && bx <= w.w_f && by >= 0.0f32 && by <= w.h_f
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] == THING_WALL {
+            assert !test_path_hits(ax, ay, bx, by, w.thing_x[t], w.thing_y[t], w.thing_size[t])
+        }
+    }
+}
+
+priv fn test_pose(mut w: World, i: u64, x: f32, y: f32, heading: f32) {
+    let hi = trig_index(wrap_tau(heading))
+    w.ant_x[i] = x
+    w.ant_y[i] = y
+    w.ant_heading[i] = wrap_tau(heading)
+    w.ant_dir_x[i] = w.cos_lut[hi]
+    w.ant_dir_y[i] = w.sin_lut[hi]
+    w.ant_state[i] = STATE_SEARCH
+    w.ant_genes[i * GENES + 4u64] = 0.0f32
+}
+
+// One ant, no food, stepping `ticks` ticks. Asserts every step's path is clear and
+// returns the furthest distance from the start.
+priv fn test_walk(mut w: World, ticks: u32) -> f32 {
+    let x0 = w.ant_x[0]
+    let y0 = w.ant_y[0]
+    let far: f32 = 0.0f32
+    for _ in 0u32..ticks {
+        let ax = w.ant_x[0]
+        let ay = w.ant_y[0]
+        w.ant_energy[0] = 1.0f32
+        w.ant_age[0] = 0.0f32
+        step_one_tick(mut w)
+        test_assert_path_clear(w, 0u64, ax, ay)
+        let dx = w.ant_x[0] - x0
+        let dy = w.ant_y[0] - y0
+        let d = (dx * dx + dy * dy).sqrt()
+        if d > far { far = d }
+    }
+    far
+}
+
+// Empties a fresh one-colony world of food; its single ant goes foraging.
+priv fn test_wall_setup(mut w: World) {
+    w.food_rate = 0.0f32
+    w.thing_count = 1u32
+    w.things_dirty = true
+    w.outside_share[0] = 1.0f32
+}
+
+test "walls: shallow corners are neither entered nor crossed, in either wall order" {
+    // [ax, ay, ar, bx, by, br, ant x, ant y, heading]
+    let cases: [f32; 18] = [
+        32.0, 32.0, 7.0, 64.0, 25.0, 27.0, 36.56, 25.91, 7.06,
+        32.0, 32.0, 5.0, 55.368, 48.087, 22.0, 36.849, 33.664, 2.2003,
+    ]
+    let seeds: [u32; 2] = [1585u32, 154556u32]
+    for c in 0u64..2u64 {
+        for order in 0u32..2u32 {
+            let .Some(w) = world_new(7u32, 64u32, 64u32, 1u32, 1u32, 0u32, 0u32) else {
+                assert false
+                return
+            }
+            test_wall_setup(mut w)
+            let a = c * 9u64 + (if order == 0u32 { 0u64 } else { 3u64 })
+            let b = c * 9u64 + (if order == 0u32 { 3u64 } else { 0u64 })
+            let _ = add_thing(mut w, THING_WALL, cases[a], cases[a + 1u64], cases[a + 2u64], -1i8)
+            let _ = add_thing(mut w, THING_WALL, cases[b], cases[b + 1u64], cases[b + 2u64], -1i8)
+            test_pose(mut w, 0u64, cases[c * 9u64 + 6u64], cases[c * 9u64 + 7u64], cases[c * 9u64 + 8u64])
+            w.rng = seeds[c]
+            let _ = test_walk(mut w, 180u32)
+        }
+    }
+}
+
+// How far from (x, y) a point can get without entering a wall, by flood fill on a half-unit
+// grid. A small answer means the walls and the edge seal the ant in a pocket.
+priv fn test_room(w: World, x: f32, y: f32) -> f32 {
+    let side: u64 = 41
+    let seen = Vec.filled<u8>(side * side, 0u8)
+    let todo = Vec.filled<u32>(side * side, 0u32)
+    let head: u64 = 0u64
+    let tail: u64 = 1u64
+    todo[0] = (20u64 * side + 20u64).to_u32()
+    seen[20u64 * side + 20u64] = 1u8
+    let far: f32 = 0.0f32
+    while head < tail {
+        let c = todo[head].to_u64()
+        head += 1u64
+        let gx = c % side
+        let gy = c / side
+        let px = x + (gx.to_f32() - 20.0f32) * 0.5f32
+        let py = y + (gy.to_f32() - 20.0f32) * 0.5f32
+        let d = ((px - x) * (px - x) + (py - y) * (py - y)).sqrt()
+        if d > far { far = d }
+        let next: [u64; 4] = [
+            if gx > 0u64 { c - 1u64 } else { c },
+            if gx + 1u64 < side { c + 1u64 } else { c },
+            if gy > 0u64 { c - side } else { c },
+            if gy + 1u64 < side { c + side } else { c },
+        ]
+        for n in next {
+            if seen[n] != 0u8 { continue }
+            let qx = x + ((n % side).to_f32() - 20.0f32) * 0.5f32
+            let qy = y + ((n / side).to_f32() - 20.0f32) * 0.5f32
+            if qx < 2.0f32 || qx > w.w_f - 2.0f32 || qy < 2.0f32 || qy > w.h_f - 2.0f32 { continue }
+            if path_blocked(w, px, py, qx, qy) { continue }
+            seen[n] = 1u8
+            todo[tail] = n.to_u32()
+            tail += 1u64
+        }
+    }
+    far
+}
+
+test "walls: ants between two walls and at the edge never pass through and seldom stay put" {
+    // Random pairs of walls, many hugging the world edge; the ant starts just off a wall.
+    let rng: u32 = 12345u32
+    let done: u32 = 0u32
+    // Known limit: a gap under 3 units between a wall and the edge can hold an ant in a
+    // corner. Walls are never crossed there; only a few cases in a thousand stay put.
+    let held: u32 = 0u32
+    while done < 300u32 {
+        let v: [f32; 8] = [0.0f32; 8]
+        for k in 0u64..8u64 {
+            rng = world_rng_next(rng)
+            v[k] = rng_u01(rng)
+        }
+        let ar = 4.0f32 + v[2] * 24.0f32
+        let br = 4.0f32 + v[5] * 24.0f32
+        let ax = v[0] * 96.0f32
+        let ay = v[1] * 80.0f32
+        // The second wall almost touches, or overlaps, the first: corners and narrow gaps.
+        let ang = v[3] * std.f32.TAU
+        let gap = v[4] * 8.0f32 - 4.0f32
+        let bx = clamp_f32(ax + ang.cos() * (ar + br + gap), 0.0f32, 96.0f32)
+        let by = clamp_f32(ay + ang.sin() * (ar + br + gap), 0.0f32, 80.0f32)
+        let pa = v[6] * std.f32.TAU
+        let x = ax + pa.cos() * (ar + 0.05f32 + v[7] * 2.0f32)
+        let y = ay + pa.sin() * (ar + 0.05f32 + v[7] * 2.0f32)
+        if x < 2.0f32 || x > 94.0f32 || y < 2.0f32 || y > 78.0f32 { continue }
+        let bdx = x - bx
+        let bdy = y - by
+        if bdx * bdx + bdy * bdy < (br + 0.05f32) * (br + 0.05f32) { continue }
+
+        let .Some(w) = world_new(done + 1u32, 96u32, 80u32, 1u32, 1u32, 0u32, 0u32) else {
+            assert false
+            return
+        }
+        test_wall_setup(mut w)
+        let _ = add_thing(mut w, THING_WALL, ax, ay, ar, -1i8)
+        let _ = add_thing(mut w, THING_WALL, bx, by, br, -1i8)
+        test_pose(mut w, 0u64, x, y, v[6] * 17.0f32)
+        rebuild_thing_grids(mut w)
+        if test_room(w, x, y) < 8.0f32 { continue }
+        let far = test_walk(mut w, 240u32)
+        if far <= 4.0f32 { held += 1u32 }
+        done += 1u32
+    }
+    assert held <= 1u32
+}
+
+test "walls: a wall that would overlap a nest is refused" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 20u32, 2u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    let before = compute_hash(w)
+    let things = w.thing_count
+    // Nests are at (64, 80) and (192, 80), radius 24.
+    assert !apply_input(mut w, 2u32, 64.0f32, 80.0f32, 10.0f32)
+    assert !apply_input(mut w, 2u32, 97.0f32, 80.0f32, 10.0f32)
+    assert !apply_input(mut w, 2u32, 192.0f32, 47.0f32, 10.0f32)
+    assert w.thing_count == things
+    assert compute_hash(w) == before
+    assert apply_input(mut w, 2u32, 128.0f32, 30.0f32, 10.0f32)
+}
+
+test "walls: a new wall pushes ants under it to the nearest free place" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    test_wall_setup(mut w)
+    test_pose(mut w, 0u64, 45.0f32, 40.0f32, 0.0f32)
+    assert apply_input(mut w, 2u32, 40.0f32, 40.0f32, 20.0f32)
+    let dx = w.ant_x[0] - 60.0f32
+    let dy = w.ant_y[0] - 40.0f32
+    assert dx * dx + dy * dy < 0.01f32
+    test_assert_path_clear(w, 0u64, w.ant_x[0], w.ant_y[0])
+
+    // Two walls at the left edge, added in either order: free, never inside, still walking.
+    for order in 0u32..2u32 {
+        let .Some(w2) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+            assert false
+            return
+        }
+        test_wall_setup(mut w2)
+        test_pose(mut w2, 0u64, 3.789f32, 53.6704f32, 3.89338f32)
+        if order == 0u32 {
+            assert apply_input(mut w2, 2u32, 20.537f32, 32.0f32, 25.0f32)
+            assert apply_input(mut w2, 2u32, 0.0f32, 60.187f32, 18.0f32)
+        } else {
+            assert apply_input(mut w2, 2u32, 0.0f32, 60.187f32, 18.0f32)
+            assert apply_input(mut w2, 2u32, 20.537f32, 32.0f32, 25.0f32)
+        }
+        test_assert_path_clear(w2, 0u64, w2.ant_x[0], w2.ant_y[0])
+        let far = test_walk(mut w2, 180u32)
+        assert far > 4.0f32
+    }
+}
+
+test "walls: a wall is refused when an ant under it has no free place" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    test_wall_setup(mut w)
+    // Two walls seal the top left corner with the ant inside.
+    assert apply_input(mut w, 2u32, 40.0f32, 0.0f32, 30.0f32)
+    assert apply_input(mut w, 2u32, 0.0f32, 40.0f32, 30.0f32)
+    test_pose(mut w, 0u64, 4.0f32, 4.0f32, 0.0f32)
+    let before = compute_hash(w)
+    assert !apply_input(mut w, 2u32, 0.0f32, 0.0f32, 20.0f32)
+    assert compute_hash(w) == before
+    assert w.ant_x[0] == 4.0f32 && w.ant_y[0] == 4.0f32
+}
+
+test "walls: the order walls were added in does not change any path" {
+    let .Some(a) = world_new(9u32, 256u32, 160u32, 100u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    let .Some(b) = world_new(9u32, 256u32, 160u32, 100u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    a.food_rate = 0.0f32
+    b.food_rate = 0.0f32
+    // A sealed ring of 14 overlapping walls round the nest at (128, 80): a crevice every 26 degrees.
+    for k in 0u32..14u32 {
+        let fwd = k.to_f32() * std.f32.TAU / 14.0f32
+        let back = (13u32 - k).to_f32() * std.f32.TAU / 14.0f32
+        assert apply_input(mut a, 2u32, 128.0f32 + fwd.cos() * 48.0f32, 80.0f32 + fwd.sin() * 48.0f32, 12.0f32)
+        assert apply_input(mut b, 2u32, 128.0f32 + back.cos() * 48.0f32, 80.0f32 + back.sin() * 48.0f32, 12.0f32)
+    }
+    for _ in 0u32..600u32 {
+        step_one_tick(mut a)
+        step_one_tick(mut b)
+    }
+    assert a.alive == b.alive
+    for i in 0u64..a.alive.to_u64() {
+        assert a.ant_x[i] == b.ant_x[i] && a.ant_y[i] == b.ant_y[i]
+    }
 }

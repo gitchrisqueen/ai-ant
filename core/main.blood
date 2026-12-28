@@ -235,7 +235,7 @@ priv fn apply_input(mut w: World, kind: u32, x: f32, y: f32, value: f32) -> bool
         return add_thing(mut w, THING_FOOD, cx, cy, value, -1i8)
     }
     if kind == 2u32 {
-        return add_thing(mut w, THING_WALL, cx, cy, clamp_f32(value, 4.0f32, 200.0f32), -1i8)
+        return add_wall(mut w, cx, cy, clamp_f32(value, 4.0f32, 200.0f32))
     }
     if kind == 3u32 {
         // Erase walls and food within radius `value` (never erase nests).

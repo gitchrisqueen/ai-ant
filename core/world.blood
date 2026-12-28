@@ -10,6 +10,12 @@ priv const MAX_ANT_ID: u32 = 16_777_216
 priv const TRIG_SIZE: u64 = 1024
 priv const TRIG_MASK: u64 = 1023
 priv const NEST_RADIUS: f32 = 24.0
+// A gliding ant is held this far outside a wall.
+priv const WALL_PAD: f32 = 1.5
+// Ants stay at least this far outside every wall.
+priv const WALL_SKIN: f32 = 0.05
+// Headings tried around a blocked ant, as a step through the trig table (32 in a full turn).
+priv const FAN_STEP: u64 = 32
 priv const ANT_RECORD_FLOATS: u64 = 8
 priv const THING_RECORD_FLOATS: u64 = 5
 priv const STATS_FLOATS: u64 = 20
@@ -667,6 +673,14 @@ priv fn remove_brood_at(mut w: World, idx: u64) {
     w.brood_count -= 1u32
 }
 
+priv fn wall_before(w: World, a: u16, b: u16) -> bool {
+    let i = a.to_u64()
+    let j = b.to_u64()
+    if w.thing_x[i] != w.thing_x[j] { return w.thing_x[i] < w.thing_x[j] }
+    if w.thing_y[i] != w.thing_y[j] { return w.thing_y[i] < w.thing_y[j] }
+    w.thing_size[i] < w.thing_size[j]
+}
+
 priv fn rebuild_thing_grids(mut w: World) {
     let slen = w.sw.to_u64() * w.sh.to_u64()
     for i in 0u64..slen {
@@ -725,6 +739,19 @@ priv fn rebuild_thing_grids(mut w: World) {
                 sy += 1u32
             }
         }
+    }
+
+    // Sort walls by place and size, so collision never depends on the order they were added.
+    let k: u64 = 1u64
+    while k < w.wall_count.to_u64() {
+        let j = k
+        while j > 0u64 && wall_before(w, w.wall_indices[j], w.wall_indices[j - 1u64]) {
+            let tmp = w.wall_indices[j]
+            w.wall_indices[j] = w.wall_indices[j - 1u64]
+            w.wall_indices[j - 1u64] = tmp
+            j -= 1u64
+        }
+        k += 1u64
     }
 
     // Update 4x4 scent wall mask only if walls exist or were just removed.
