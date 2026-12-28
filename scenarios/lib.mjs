@@ -64,21 +64,17 @@ export function readAllThings(world) {
 }
 
 /**
- * Finds the nest for a given colony, falling back to world center if absent.
+ * Finds the nest for a given colony and fails if the world has none.
  */
 export function findNest(world, colony = 0) {
   const things = readAllThings(world);
   const nest = things.find(
     (t) => t.kind === THING_KIND.NEST && Math.round(t.colony) === colony,
   );
-  if (nest) return nest;
-  return {
-    kind: THING_KIND.NEST,
-    x: world.width / 2,
-    y: world.height / 2,
-    size: 20,
-    colony,
-  };
+  if (!nest) {
+    throw new Error(`Setup failed: no nest for colony ${colony} in readThings`);
+  }
+  return nest;
 }
 
 /**
@@ -227,6 +223,35 @@ export function assertScentFieldZero(world, colony = 0) {
         );
       }
     }
+  }
+}
+
+/**
+ * Verifies that SCENT_STRENGTH > 0 left some scent in the colony's fields.
+ */
+export function assertScentFieldPresent(world, colony = 0) {
+  const buf = new Uint8Array(fieldSize(world.width, world.height).cells);
+  for (const ch of [FIELD_CHANNEL.FOOD, FIELD_CHANNEL.HOME]) {
+    const n = world.readField(colony, ch, buf);
+    if (n !== buf.length) {
+      throw new Error(
+        `Intervention failed: readField(colony=${colony}, ch=${ch}) returned ${n}, expected ${buf.length}`,
+      );
+    }
+    if (buf.some((v) => v !== 0)) return;
+  }
+  throw new Error("Intervention failed: scent is on but both scent fields are empty");
+}
+
+/**
+ * Verifies that FOOD_SPAWN = 0 held: no more heaps than the scenario placed.
+ */
+export function assertNoSpawnedFood(world, placed, label = "FOOD_SPAWN=0") {
+  const heaps = readAllThings(world).filter((t) => t.kind === THING_KIND.FOOD).length;
+  if (heaps > placed) {
+    throw new Error(
+      `Intervention failed: ${label} did not take effect (${heaps} food heaps, placed ${placed})`,
+    );
   }
 }
 

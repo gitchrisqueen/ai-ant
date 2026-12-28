@@ -17,6 +17,8 @@ import {
   assertAddWalls,
   assertEraseAllFood,
   assertEraseFoodAt,
+  assertNoSpawnedFood,
+  assertScentFieldPresent,
   assertScentFieldZero,
   assertSet,
   findNest,
@@ -34,7 +36,7 @@ import {
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 4;
+export const RULES_VERSION = 5;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
@@ -224,7 +226,10 @@ export const trailScenario = {
 
         if (scentStrength === 0) {
           assertScentFieldZero(w, 0);
+        } else {
+          assertScentFieldPresent(w, 0);
         }
+        assertNoSpawnedFood(w, 1, "trail FOOD_SPAWN=0");
 
         readStatsOrThrow(w, 0, statsBuf);
         const delivered = statsBuf[STAT.TOTAL_FOOD_DELIVERED];
@@ -433,6 +438,7 @@ export const rerouteScenario = {
         const dEnd = getDelivered(w, 0, statsBuf);
         postRate = ((dEnd - dRecStart) / recoverWindowTicks) * winTicks; // normalized per 30s
         wallIntrusion = sampledOutside > 0 ? insideWall / sampledOutside : 0;
+        assertNoSpawnedFood(w, 1, "reroute FOOD_SPAWN=0");
       } finally {
         w.free();
       }
@@ -459,6 +465,7 @@ export const rerouteScenario = {
         ctrl.step(recoverWindowTicks);
         const cEnd = getDelivered(ctrl, 0, statsBuf);
         ctrlPostRate = ((cEnd - cRecStart) / recoverWindowTicks) * winTicks;
+        assertNoSpawnedFood(ctrl, 1, "reroute control FOOD_SPAWN=0");
       } finally {
         ctrl.free();
       }
@@ -621,6 +628,8 @@ export const switchScenario = {
           w.step(sampleEvery);
         }
         if (scentStrength === 0) assertScentFieldZero(w, 0);
+        else assertScentFieldPresent(w, 0);
+        assertNoSpawnedFood(w, 1, "switch FOOD_SPAWN=0");
         const shareA2 = out2 > 0 ? hitA2 / out2 : 0;
         const shareB2 = out2 > 0 ? hitB2 / out2 : 0;
         const delivAfter = getDelivered(w, 0, statsBuf) - delivAtSwitch;
@@ -776,6 +785,7 @@ export const growthScenario = {
         assertEraseAllFood(starved, "growth starved clear all food");
         starvedStart = getAlive(starved, 0, statsBuf);
         starved.step(ticks);
+        assertNoSpawnedFood(starved, 0, "growth starved FOOD_SPAWN=0");
         readStatsOrThrow(starved, 0, statsBuf);
         starvedEnd = statsBuf[STAT.ANTS_ALIVE];
         starvedStore = statsBuf[STAT.FOOD_STORED];
@@ -907,17 +917,23 @@ function removeHalfAnts(world, antsBuf, statsBuf, nest) {
       `Intervention failed: REMOVE_ANTS did not reduce population (pre=${popPre}, after=${popAfter})`,
     );
   }
+  const removedFrac = (popPre - popAfter) / popPre;
+  if (removedFrac < 0.35 || removedFrac > 0.75) {
+    throw new Error(
+      `Intervention failed: REMOVE_ANTS removed ${fmt(removedFrac * 100, 1)}% (pre=${popPre}, after=${popAfter}), need 35% to 75%`,
+    );
+  }
   return {
     popPre,
     popAfter,
-    removedFrac: (popPre - popAfter) / popPre,
+    removedFrac,
   };
 }
 
 export const shockScenario = {
   name: "shock",
   passRule:
-    "median removedFrac in [0.35, 0.75]; median popEnd/popPre >= 0.85; net regrowth (popEnd > popAfter) in >= 80% seeds; 0 extinctions",
+    "removedFrac in [0.35, 0.75] in every seed; median popEnd/popPre >= 0.85; net regrowth (popEnd > popAfter) in >= 80% seeds; 0 extinctions",
   run(engine, { seeds = FULL_SEEDS, quick = false } = {}) {
     const { width, height, foodDist, margin } = worldDims(quick);
     const preTicks = quick ? 1800 : 3600;
@@ -1048,6 +1064,11 @@ export const inheritScenario = {
     for (const seed of seeds) {
       const sel = runArm(seed, 0);
       const ctrl = runArm(seed, 1);
+      if (sel.gEnd.every((v, i) => v === ctrl.gEnd[i])) {
+        throw new Error(
+          `Intervention failed: seed ${seed} RANDOM_PARENTS=1 left the mean genes identical to RANDOM_PARENTS=0`,
+        );
+      }
       perSeed.push({
         seed,
         sel,
