@@ -451,7 +451,9 @@ async function cmdVerify(opts, files) {
         },
         jobsCount,
       );
-      const errors = compareReplayedResults(results, pre.validatedEntries, replayed);
+      // Worker timing is not part of a match record.
+      const records = replayed.map(({ durationMs: _d, ...rest }) => rest);
+      const errors = compareReplayedResults(results, pre.validatedEntries, records);
       report = { ok: errors.length === 0, errors, checkedMatches: replayed.length };
     }
   }

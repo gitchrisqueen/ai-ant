@@ -627,6 +627,14 @@ test("CLI check, run, and verify work end-to-end and changed results fail verify
     );
     assert.match(verifyOk, /VERIFIED/);
 
+    // The parallel verify path passes on the same file.
+    const parallelOk = execFileSync(
+      process.execPath,
+      [CLI_PATH, "verify", resultsPath, "--fake", "--jobs", "2"],
+      { encoding: "utf8" },
+    );
+    assert.match(parallelOk, /VERIFIED/);
+
     // 5. Tampering with ant_hash fails verify
     const original = JSON.parse(readFileSync(resultsPath, "utf8"));
     const tamperedHash = structuredClone(original);
