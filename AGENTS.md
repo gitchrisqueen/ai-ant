@@ -1,0 +1,83 @@
+# AGENTS.md
+
+AI_ANT is an ant colony simulator: an engine in Blood (pre-alpha, pinned to v0.0.25) compiled to
+WebAssembly, a plain JavaScript page, an Arena where setups compete, and behaviour tests. Prototype.
+
+## Folders and dependencies
+
+| Folder | What it is | Used by |
+|---|---|---|
+| `core/` | Engine and brains (Blood) | the built module: `web/`, `arena/`, `scenarios/` |
+| `scenarios/` | Behaviour tests, benchmark, `host.mjs` loader | `web/`, `arena/`, CI |
+| `web/` | Page and site build | releases, GitHub Pages |
+| `web/strategist/` | Optional AI model for one colony | `web/` |
+| `arena/` | Entries, matches, ratings | `web/` |
+| `smoke/` | Placeholder package that proves the toolchain | `./dev smoke` |
+| `docs/` | `contract.md` (specification), `research/` (sources) | everyone |
+| `tools/release/` | Release tooling and site checks | `.github/workflows/release.yml` |
+| `.github/` | CI, releases, Dependabot | GitHub |
+
+## Commands
+
+Run from the repository root. Needs Bash, Docker and Node 22. Times are from one Linux x86-64
+machine with the toolchain image already built. The first run also builds the image (about a minute).
+
+| Command | What it does | Time |
+|---|---|---|
+| `./dev check` | Blood check of `core/` | 2 s |
+| `./dev test` | Blood unit tests | 2 s |
+| `./dev wasm` | `build/ant.wasm` from `core/` | 25 s |
+| `./dev smoke` | Toolchain smoke test on the placeholder package, not on `core/` | 17 s |
+| `./dev site` | Module plus `build/site/` and `build/ai-ant.html` | 18 s |
+| `./dev all` | All of the above | about 1 min |
+| `./play` | Open `build/ai-ant.html` | |
+| `node --test "arena/**/*.test.mjs" "web/**/*.test.js" "web/**/*.test.mjs" "tools/**/*.test.mjs"` | JavaScript tests | a few s |
+| `node scenarios/run.mjs --quick --no-bench` | Smoke run of behaviour tests | 20 s |
+| `node scenarios/run.mjs --no-bench` | Behaviour tests, 10 seeds | 5 min |
+| `node .github/scripts/check-docs.mjs` | Relative links, and `CLAUDE.md` beside each `AGENTS.md` | 1 s |
+| `npm ci --ignore-scripts --prefix tools/release && bash tools/release/dry-run.sh` | Which version a fix, feature or breaking change gets | under 1 min |
+
+## Rules
+
+- `docs/contract.md` is the specification. Change it first, then the code.
+- A result is fully decided by the seed and inputs. Draw every random number from the world's seed.
+- Never loosen a pass rule to make a test pass. A failing test is a result to report.
+- No invented numbers. A number in text has a source in the repo or a commit.
+- No personal data, secrets or private paths.
+- Commit and pull request titles use the conventional form (`feat:`, `fix:`, `docs:` …). They set the version.
+- One builder per folder at a time. Outside your folder, ask for the change.
+
+## The `main` branch
+
+- Changes arrive only through a pull request. No force-push and no deletion.
+- The check named `blood` must pass. Keep that job id and name in `ci.yml`.
+- Review threads must be resolved before merge.
+- Squash merge and keep the pull request title as the commit title: CI checks it.
+- Releases create tags and GitHub Releases. They never push to `main`.
+
+## Before you say it is done
+
+1. Run `./dev all` and the JavaScript tests.
+2. If the engine changed, run all behaviour tests (10 seeds) and report pass and fail with the commit.
+3. If the page changed, open it and look.
+4. Run `node .github/scripts/check-docs.mjs`.
+5. Say what you ran, what failed and what you did not check.
+
+## Skills
+
+Read the file when its job comes up, whether or not your tool loads skills.
+
+- `.claude/skills/blood-lang/SKILL.md`: writing and testing Blood
+- `.claude/skills/behaviour-tests/SKILL.md`: running and reading the behaviour tests
+- `.claude/skills/arena-setup/SKILL.md`: making and tuning an Arena setup
+- `.claude/skills/release/SKILL.md`: versions, releases, Pages, undo
+
+## Known traps
+
+- `./dev` builds the toolchain image only when the tag is missing. After a `Dockerfile` change,
+  set `AI_ANT_IMAGE` to a new tag or remove the old image.
+- `scenarios/` and `arena/` use whatever is in `build/ant.wasm`. Rebuild after engine changes.
+- `./dev smoke` passing says nothing about `core/`.
+- The strategist does not load from `file://`. Serve `build/site/` over HTTP to try it.
+- Graft, a code index tool, is optional and local. Version 0.29.0 found no definitions in `.blood`
+  files, so it helps only with the JavaScript. Its `graft/` output is ignored by git.
