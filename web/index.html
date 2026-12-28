@@ -36,8 +36,9 @@
         <button type="button" id="btn-restart" title="Restart with current seed (R)">Restart</button>
         <label class="seed-control">
           <span>Seed</span>
-          <input type="number" id="input-seed" value="1155" min="1" max="4294967295" step="1">
+          <input type="number" id="input-seed" value="1155" min="1" max="4294967295" step="1" aria-describedby="seed-error">
         </label>
+        <span id="seed-error" class="seed-error" role="alert"></span>
         <button type="button" id="btn-random-seed" title="Pick a random seed and restart">New seed</button>
         <button type="button" id="btn-theme" aria-label="Switch color theme" title="Switch light or dark theme">Dark</button>
       </div>
@@ -275,6 +276,8 @@
           <div class="btn-row">
             <button type="button" id="btn-save-run">Save recording</button>
             <button type="button" id="btn-replay-run">Replay</button>
+            <button type="button" id="btn-load-run">Load recording</button>
+            <input type="file" id="input-load-run" class="hidden" accept=".json,application/json">
           </div>
           <p class="status-line" id="run-status" role="status"></p>
         </div>
@@ -285,7 +288,7 @@
         <summary>Note on Inheritance</summary>
         <div class="inst-body">
           <p class="note-box">
-            <strong>Prototype shortcut:</strong> In this prototype, each egg’s parents are picked from the ants that brought home the most food recently. Real worker ants rarely breed; real colonies evolve through new queens and males, which comes after this prototype. Ants inherit genes, not memories. Switch <em>Parent selection</em> above to <strong>Random adults</strong> as a control before claiming anything evolved.
+            <strong>Prototype shortcut:</strong> In this prototype, each egg’s parents are picked from the ants that brought home the most food recently. Real worker ants rarely breed; real colonies evolve through new queens and males, which comes after this prototype. Ants inherit genes, not memories. Nothing here shows evolution yet: the engine’s test for inherited change still fails. Switch <em>Parent selection</em> to <strong>Random adults</strong> to compare against a control.
           </p>
         </div>
       </details>

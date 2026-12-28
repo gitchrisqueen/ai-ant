@@ -42,7 +42,7 @@ export const DEFAULT_MATCH_OPTIONS = Object.freeze({
   seed: 1,
   width: 1024,
   height: 640,
-  maxAnts: 1000,
+  maxAnts: 5000,
   ticks: 5400, // 180 simulated seconds (1 average adult lifespan, ~3 generations)
   startingAdults: null,
   worldSettings: Object.freeze({}),
@@ -670,6 +670,15 @@ function nowMs() {
   return Date.now();
 }
 
+// Every colony needs a place for at least one ant.
+function checkMaxAnts(value) {
+  const maxAnts = checkInt("maxAnts", value ?? DEFAULT_MATCH_OPTIONS.maxAnts, 1, MAX_ANTS_LIMIT);
+  if (maxAnts < 2) {
+    throw new Error(`The ant limit (maxAnts ${maxAnts}) is below the number of colonies in a match (2).`);
+  }
+  return maxAnts;
+}
+
 /**
  * Create a steppable two-colony match between entry `a` (colony 0) and entry `b` (colony 1).
  * `module` is the engine object returned by loadEngine() from scenarios/host.mjs.
@@ -690,7 +699,7 @@ export function createMatch(module, a, b, options = {}) {
   const seed = checkInt("seed", options.seed ?? DEFAULT_MATCH_OPTIONS.seed, 0, 0xffffffff);
   const width = checkDimension("width", options.width ?? DEFAULT_MATCH_OPTIONS.width);
   const height = checkDimension("height", options.height ?? DEFAULT_MATCH_OPTIONS.height);
-  const maxAnts = checkInt("maxAnts", options.maxAnts ?? DEFAULT_MATCH_OPTIONS.maxAnts, 1, MAX_ANTS_LIMIT);
+  const maxAnts = checkMaxAnts(options.maxAnts);
   const ticksTotal = checkInt("ticks", options.ticks ?? DEFAULT_MATCH_OPTIONS.ticks, 1, 10000000);
   const startingAdults =
     options.startingAdults === undefined || options.startingAdults === null
@@ -1471,7 +1480,7 @@ export function runTournament(module, entries, options = {}) {
 
   const width = checkDimension("width", options.width ?? DEFAULT_MATCH_OPTIONS.width);
   const height = checkDimension("height", options.height ?? DEFAULT_MATCH_OPTIONS.height);
-  const maxAnts = checkInt("maxAnts", options.maxAnts ?? DEFAULT_MATCH_OPTIONS.maxAnts, 1, MAX_ANTS_LIMIT);
+  const maxAnts = checkMaxAnts(options.maxAnts);
   const ticks = checkInt("ticks", options.ticks ?? DEFAULT_MATCH_OPTIONS.ticks, 1, 10000000);
   const startingAdults =
     options.startingAdults === undefined || options.startingAdults === null

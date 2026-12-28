@@ -6,6 +6,8 @@ export const ANT_STRIDE = 8;
 export const THING_STRIDE = 5;
 export const MAX_THINGS = 256;
 export const STATS_LEN = 20;
+// docs/contract.md, "Extra stats": 20 floats, or 23 when there is room.
+const STATS_LEN_EXTRA = 23;
 export const FIELD_CELL = 4;
 export const DEFAULT_WIDTH = 1024;
 export const DEFAULT_HEIGHT = 640;
@@ -350,7 +352,11 @@ export async function loadEngine(bytes) {
         const count =
           e.ant_read_stats(handle, colony >>> 0, ptr, f32.length) >>> 0;
         if (count > 0) {
-          const floats = Math.min(STATS_LEN, f32.length);
+          // The engine writes the three extra stats only if all of them fit.
+          const floats =
+            f32.length >= STATS_LEN_EXTRA
+              ? STATS_LEN_EXTRA
+              : Math.min(STATS_LEN, f32.length);
           f32.set(new Float32Array(e.memory.buffer, ptr, floats));
         }
         return count;

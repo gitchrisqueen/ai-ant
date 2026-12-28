@@ -32,7 +32,7 @@ Fixing crumbs exposes two more faults:
 
 **Real ants:** starving colonies gradually eat their brood ([Paul 2016](https://doi.org/10.1038/srep36166), citing Wilson; [Lőrincz 2025](https://doi.org/10.1002/ece3.72253)). Ours lose that food. In fire ants, laying reportedly follows the number of larvae (Tschinkel 1988, unverified); laying by store is a simpler stand-in.
 
-**Rejected as unneeded:** a separate reserve, laying per worker, a queen who restarts alone.
+**Rejected as unneeded:** a separate reserve, laying per worker, a queen restarting alone.
 
 ### Text for `docs/contract.md`
 

@@ -12,6 +12,8 @@ import {
   buildChoiceMessages,
   pickLetter,
   choiceFor,
+  HEALTH_CASES,
+  judgeHealth,
   createScriptedStrategist,
   decideScripted,
   scriptedInfo,
@@ -1226,21 +1228,91 @@ test("the recording keeps the letter, the choice, the command and the raw output
 
 test("the adapter removes every token except the allowed letters", async () => {
   const vocab = ["The", "A", "B", "C", "{", "D"];
+  let templated = 0;
   const seen = [];
   const handle = {
     entry: manifest.models[0],
     generator: Object.assign(
-      async (messages, options) => {
+      async (prompt, options) => {
+        assert.equal(prompt, "<templated 1>");
+        assert.equal(options.add_special_tokens, false);
         assert.equal(options.max_new_tokens, 1);
         const logits = { data: Float32Array.from([9, 1, 4, 2, 8, 0]) };
-        options.logits_processor[0]([], logits);
+        options.logits_processor[0]([[1n, 2n, 3n]], logits);
         seen.push(Array.from(logits.data));
       },
-      { tokenizer: { encode: (t) => [vocab.indexOf(t)], decode: ([id]) => vocab[id] } }
+      {
+        tokenizer: {
+          encode: (t) => [vocab.indexOf(t)],
+          decode: ([id]) => vocab[id],
+          apply_chat_template: () => `<templated ${++templated}>`,
+        },
+      }
     ),
   };
   const out = await transformersAdapter.generate(handle, { messages: [], letters: ["A", "B", "C", "D"] });
   assert.deepEqual(seen[0], [-Infinity, 1, 4, 2, -Infinity, 0]);
   assert.equal(out.rawText, "The");
   assert.deepEqual(out.scores, { A: 1, B: 4, C: 2, D: 0 });
+  assert.deepEqual([out.prompt, out.inputTokens, out.readIndex], ["<templated 1>", 3, 2]);
+});
+
+const healthResults = (topFor, nonFinite = { nan: 0, inf: 0 }) =>
+  HEALTH_CASES.map((c) => ({ name: c.name, expect: c.expect, top: topFor(c).map((token) => ({ token, score: 1 })), nonFinite }));
+
+test("the health check passes right answers and fails noise or non-finite numbers", () => {
+  const good = judgeHealth(healthResults((c) => [` ${c.expect[0].toUpperCase()}${c.expect.slice(1)}`, "x"]));
+  assert.deepEqual([good.healthy, good.passes], [true, 6]);
+  assert.equal(judgeHealth(healthResults(() => [" migrationBuilder", ".Getenv", "gunta"])).healthy, false);
+  assert.equal(judgeHealth(healthResults((c) => [c.expect], { nan: 1, inf: 0 })).healthy, false);
+  assert.equal(judgeHealth(healthResults((c) => [c.expect], { nan: 0, inf: 3 })).healthy, false);
+  assert.equal(judgeHealth([]).healthy, false);
+});
+
+test("the adapter health check asks plain and templated prompts and counts bad numbers", async () => {
+  const prompts = [];
+  const handle = {
+    entry: manifest.models[0],
+    generator: Object.assign(
+      async (prompt, options) => {
+        prompts.push(prompt);
+        options.logits_processor[0]([[1n]], { data: Float32Array.from([1, NaN, Infinity]) });
+      },
+      { tokenizer: { decode: () => "noise", apply_chat_template: ([m]) => `<user>${m.content}` } }
+    ),
+  };
+  const health = await transformersAdapter.healthCheck(handle);
+  assert.equal(prompts[0], "The capital of France is");
+  assert.ok(prompts[1].startsWith("<user>What is the capital of France?"));
+  assert.deepEqual([health.healthy, health.nonFinite], [false, 12]);
+});
+
+test("load() refuses a model that fails the health check and can fall back to Scripted", async () => {
+  const unhealthy = judgeHealth(healthResults(() => ["noise"]));
+  const factory = (loads) => () => {
+    const w = {
+      onmessage: null,
+      onerror: null,
+      postMessage(msg) {
+        if (msg.type !== "load") return;
+        loads.push(msg.healthCheck);
+        queueMicrotask(() => w.onmessage?.({ data: { id: msg.id, type: "loaded", device: "webgpu", health: unhealthy } }));
+      },
+      terminate() {},
+    };
+    return w;
+  };
+  const strategist = await createStrategist({ workerFactory: factory([]) });
+  await assert.rejects(strategist.load(), (e) => e.code === "MODEL_UNHEALTHY" && /Scripted/.test(e.message));
+  assert.deepEqual(await strategist.decide(makeStats(), []), []);
+  strategist.dispose();
+
+  const fallback = await createStrategist({ workerFactory: factory([]), fallbackOnError: true });
+  await fallback.load();
+  assert.ok((await fallback.decide(makeStats({ food: 8 }), [])).length > 0);
+  fallback.dispose();
+
+  const bench = await createStrategist({ workerFactory: factory([]), allowUnhealthy: true });
+  await bench.load();
+  bench.dispose();
 });

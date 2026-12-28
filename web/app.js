@@ -15,7 +15,8 @@ import {
 } from "./engine.js";
 import { applyActions } from "./strategist-apply.js";
 import { createCamera, MAX_ZOOM } from "./camera.js";
-import { createRunLog, createReplay, runCommand } from "./runlog.js";
+import { createRunLog, createReplay } from "./runlog.js";
+import { buildWorld, createCheck, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
 
@@ -87,7 +88,10 @@ async function boot() {
   }
 
   // State
-  let maxAntsCap = 5000;
+  // The engine's own limit, so that food sets the size of a colony and this never does.
+  const maxAntsCap = 20000;
+  // Room for both colonies of an Arena match, so that the limit does not decide it (docs/survival.md).
+  const ARENA_MAX_ANTS = 5000;
   const loaded = await initEngine();
   const engine = loaded.engine;
 
@@ -169,16 +173,8 @@ async function boot() {
     fps: 0,
   };
 
-  function applyWorldSettings(world) {
-    world.set(0, 1, state.keys[1]);
-    world.set(0, 2, state.keys[2]);
-    world.set(0, 3, state.keys[3]);
-    world.set(0, 4, state.keys[4]);
-    world.set(0, 5, state.keys[5]);
-    world.set(0, 6, state.keys[6]);
-    world.set(0, 7, state.keys[7]);
-    world.set(0, 9, state.keys[9]);
-  }
+  const worldSize = () => ({ width: WORLD_W, height: WORLD_H, maxAnts: maxAntsCap });
+  let loadToken = 0; // a restart or another file abandons a recording still being checked
 
   function createFreshWorld(customStartAdults) {
     if (state.world) {
@@ -186,34 +182,22 @@ async function boot() {
       state.world = null;
     }
     state.worldEpoch++;
-    const w = engine.create({
+    loadToken++;
+    const start = {
       seed: state.seed >>> 0,
-      width: WORLD_W,
-      height: WORLD_H,
-      maxAnts: maxAntsCap,
       colonies: state.colonies,
       brain0: state.brain0,
       brain1: state.brain1,
-    });
+      adults: customStartAdults ?? state.startAdults,
+      keys: { ...state.keys },
+    };
+    const w = buildWorld(engine, start, worldSize());
     if (!w) {
       throw new Error("Engine failed to create world.");
     }
-    const adults = customStartAdults ?? state.startAdults;
     state.replay = null;
-    state.run = createRunLog({
-      seed: state.seed >>> 0,
-      colonies: state.colonies,
-      brain0: state.brain0,
-      brain1: state.brain1,
-      adults,
-      keys: { ...state.keys },
-    });
+    state.run = createRunLog(start);
     state.run.strategists = [];
-    if (adults !== 100) {
-      w.set(0, 8, adults);
-      if (state.colonies === 2) w.set(1, 8, adults);
-    }
-    applyWorldSettings(w);
     state.world = w;
     state.worldTick = 0;
     state.selectedAntId = -1;
@@ -488,24 +472,35 @@ async function boot() {
     b.addEventListener("click", () => setSpeed(Number(b.dataset.speed)));
   }
 
+  const seedError = document.getElementById("seed-error");
+
+  // The field always shows the seed that is running: a bad one is refused and put back.
+  function takeSeed() {
+    const seed = parseSeed(inputSeed.value);
+    if (seed !== null) state.seed = seed;
+    else seedError.textContent = `${SEED_MESSAGE} Still on seed ${state.seed}.`;
+    inputSeed.value = String(state.seed);
+    return seed !== null;
+  }
+
+  // The message stays until the field is edited again
+  inputSeed.addEventListener("input", () => {
+    seedError.textContent = "";
+  });
+
   document.getElementById("btn-restart").addEventListener("click", () => {
-    const parsed = Number(inputSeed.value);
-    if (Number.isFinite(parsed) && parsed >= 1) state.seed = parsed >>> 0;
-    createFreshWorld();
+    if (takeSeed()) createFreshWorld();
   });
 
   document.getElementById("btn-random-seed").addEventListener("click", () => {
     state.seed = ((Math.random() * 900000) | 0) + 1000;
     inputSeed.value = String(state.seed);
+    seedError.textContent = "";
     createFreshWorld();
   });
 
   inputSeed.addEventListener("change", () => {
-    const parsed = Number(inputSeed.value);
-    if (Number.isFinite(parsed) && parsed >= 1) {
-      state.seed = parsed >>> 0;
-      createFreshWorld();
-    }
+    if (takeSeed()) createFreshWorld();
   });
 
   btnTheme.addEventListener("click", () => applyTheme(theme === "dark" ? "light" : "dark"));
@@ -513,7 +508,7 @@ async function boot() {
     prefersDark.addEventListener("change", (e) => applyTheme(e.matches ? "dark" : "light"));
   }
 
-  function setColonyCount(n) {
+  function showColonyCount(n) {
     state.colonies = n;
     btnCol1.setAttribute("aria-pressed", String(n === 1));
     btnCol2.setAttribute("aria-pressed", String(n === 2));
@@ -521,6 +516,10 @@ async function boot() {
     legendPopB.classList.toggle("hidden", n === 1);
     selectGeneColony.disabled = n === 1;
     if (n === 1) selectGeneColony.value = "0";
+  }
+
+  function setColonyCount(n) {
+    showColonyCount(n);
     createFreshWorld();
   }
 
@@ -678,7 +677,7 @@ async function boot() {
     if (!kind) return;
     // For food, value is amount; for others, value is radius
     const val = kind === 1 ? state.brushValue * 4 : state.brushValue;
-    command({ type: "input", kind, x: wx, y: wy, value: val });
+    return command({ type: "input", kind, x: wx, y: wy, value: val });
   }
 
   // One gesture at a time: "paint" uses the tool, "tap" waits to see whether a touch is a tap,
@@ -828,9 +827,11 @@ async function boot() {
       fieldStatus.textContent = "Move tool: drag the field, or move the cursor to the edge.";
       return;
     }
-    applyCanvasTool(cursor.x, cursor.y);
+    const accepted = applyCanvasTool(cursor.x, cursor.y);
     const where = `at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}`;
-    if (state.tool !== "inspect") fieldStatus.textContent = `${TOOL_DONE[state.tool]} ${where}.`;
+    if (accepted === false && state.tool === "wall") fieldStatus.textContent = `No wall ${where}: it was refused. A wall cannot cover a nest.`;
+    else if (accepted === false && state.tool === "food") fieldStatus.textContent = `No food added ${where}: it was refused.`;
+    else if (state.tool !== "inspect") fieldStatus.textContent = `${TOOL_DONE[state.tool]} ${where}.`;
     else if (state.selectedAntId > 0) fieldStatus.textContent = `Ant ${state.selectedAntId} selected. Its details are in the Ant Inspector.`;
     else fieldStatus.textContent = `No ant ${where}.`;
   }
@@ -951,16 +952,78 @@ async function boot() {
     runStatus.textContent = `Saved ${saved.commands.length} commands up to tick ${saved.endTick}.`;
   });
 
-  document.getElementById("btn-replay-run").addEventListener("click", () => {
-    const saved = state.replay ? state.replay.saved : snapshotRun();
+  // Show a recording's start settings in the controls
+  function showStart(start) {
+    state.seed = start.seed;
+    inputSeed.value = String(start.seed);
+    seedError.textContent = "";
+    showColonyCount(start.colonies);
+    state.brain0 = start.brain0;
+    state.brain1 = start.brain1;
+    selectBrain0.value = String(start.brain0);
+    selectBrain1.value = String(start.brain1);
+    for (const [key, value] of Object.entries(start.keys)) showKey(Number(key), value);
+  }
+
+  function startReplay(saved) {
     for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
-    for (const [key, value] of Object.entries(saved.start.keys)) showKey(Number(key), value);
+    showStart(saved.start);
     createFreshWorld(saved.start.adults);
     state.run.strategists = saved.strategists;
     state.replay = Object.assign(createReplay(saved.commands, saved.endTick), { hash: saved.hash, saved });
     runStatus.textContent = `Replaying ${saved.commands.length} commands up to tick ${saved.endTick}.`;
     setPaused(false);
     advanceReplay();
+  }
+
+  document.getElementById("btn-replay-run").addEventListener("click", () => {
+    startReplay(state.replay ? state.replay.saved : snapshotRun());
+  });
+
+  // A file is checked in a world of its own first. Only one that ends on its hash replaces the run.
+  async function loadRecording(file) {
+    const token = ++loadToken;
+    if (file.size > MAX_FILE_BYTES) {
+      runStatus.textContent = "This recording cannot be loaded: the file is larger than 8 MB. Nothing was changed.";
+      return;
+    }
+    const read = readRecording(await file.text(), worldSize());
+    if (token !== loadToken) return;
+    if (read.error) {
+      runStatus.textContent = read.error;
+      return;
+    }
+    const check = createCheck(engine, read.saved, worldSize());
+    let result = { done: false, tick: 0 };
+    while (!result.done) {
+      const began = performance.now();
+      do result = check.step(4);
+      while (!result.done && performance.now() - began < 12);
+      if (result.done) break;
+      runStatus.textContent = `Checking the recording: tick ${result.tick} of ${read.saved.endTick}.`;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (token !== loadToken) {
+        check.cancel();
+        return;
+      }
+    }
+    if (!result.ok) {
+      runStatus.textContent =
+        "This recording cannot be loaded: replaying it does not end on its saved hash. It was altered, or made by another version. Nothing was changed.";
+      return;
+    }
+    startReplay(read.saved);
+  }
+
+  const inputRun = document.getElementById("input-load-run");
+  document.getElementById("btn-load-run").addEventListener("click", () => inputRun.click());
+  inputRun.addEventListener("change", () => {
+    const file = inputRun.files[0];
+    inputRun.value = ""; // so that the same file can be picked again
+    if (!file) return;
+    loadRecording(file).catch((err) => {
+      runStatus.textContent = `This recording cannot be loaded: ${err.message}. Nothing was changed.`;
+    });
   });
 
   // --- Environment & Colony A sliders (keys 1-7 + key 9) ---
@@ -1660,9 +1723,9 @@ async function boot() {
           return;
         }
         // Refused, not wrapped: the match must be scored on the seed the visitor sees.
-        const seed = Number(document.getElementById("arena-seed").value);
-        if (!Number.isInteger(seed) || seed < 1 || seed > 4294967295) {
-          arenaProgress.textContent = "Seed must be a whole number from 1 to 4294967295.";
+        const seed = parseSeed(document.getElementById("arena-seed").value);
+        if (seed === null) {
+          arenaProgress.textContent = SEED_MESSAGE;
           arenaOutput.classList.add("hidden");
           return;
         }
@@ -1692,7 +1755,7 @@ async function boot() {
           // Show "Running" before the world is built
           await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
           if (typeof mod.createMatch === "function" && !cancelled) {
-            matchHandle = mod.createMatch(engine, entryA, entryB, { seed, ticks });
+            matchHandle = mod.createMatch(engine, entryA, entryB, { seed, ticks, maxAnts: ARENA_MAX_ANTS });
             await nextTurn(); // building the world and running it are separate turns
             while (!cancelled) {
               const start = performance.now();
@@ -1721,7 +1784,7 @@ async function boot() {
               arenaOutput.textContent = "Match cancelled by user.";
               return;
             }
-            result = await mod.playMatch(engine, entryA, entryB, { seed, ticks });
+            result = await mod.playMatch(engine, entryA, entryB, { seed, ticks, maxAnts: ARENA_MAX_ANTS });
             arenaProgress.textContent = `${ticks} / ${ticks} ticks (100%)`;
           }
 
