@@ -1315,7 +1315,7 @@ export function computeRanking(validatedEntries, matches, seeds, options = {}) {
 
     const bestRank = 1 + strictlyBetterCount;
     const worstRank = n - strictlyWorseCount;
-    const rankLabel = bestRank === worstRank ? `${bestRank}` : `${bestRank}-${worstRank} (tied)`;
+    const rankLabel = bestRank === worstRank ? `${bestRank}` : `${bestRank}-${worstRank} (not separated)`;
     const games = Math.max(1, st.games);
 
     return {
@@ -1326,8 +1326,9 @@ export function computeRanking(validatedEntries, matches, seeds, options = {}) {
       brain: st.brain,
       hash: st.hash,
       elo: roundNum(fullBt.elo[idx], 1),
-      eloCi95: unc.eloCi,
+      eloCi: unc.eloCi,
       eloSe: unc.eloSe,
+      confidence,
       isAnchor: idx === anchor.index,
       points: roundNum(st.points, 2),
       games: st.games,
@@ -1335,8 +1336,8 @@ export function computeRanking(validatedEntries, matches, seeds, options = {}) {
       draws: st.draws,
       losses: st.losses,
       scoreRate: roundNum(st.points / games, 4),
-      pointsCi95: unc.pointsCi,
-      rateCi95: unc.rateCi,
+      pointsCi: unc.pointsCi,
+      rateCi: unc.rateCi,
       survivalRate: roundNum(st.survived / games, 4),
       meanFoodDelivered: roundNum(st.totalFoodDelivered / games, 2),
       indistinguishableFrom,
@@ -1357,7 +1358,8 @@ export function computeRanking(validatedEntries, matches, seeds, options = {}) {
       draws: rec.draws,
       games: rec.games,
       eloDiff: d.eloDiff,
-      eloDiffCi95: d.eloDiffCi,
+      eloDiffCi: d.eloDiffCi,
+      confidence,
       separable: d.separable,
     });
   }
@@ -1382,11 +1384,13 @@ export function computeRanking(validatedEntries, matches, seeds, options = {}) {
       bootstrapMethod: "paired_seed_cluster_bootstrap",
       samples: bootstrapSamples,
       confidence,
+      intervalScope: "pairwise_marginal",
+      jointClaim: false,
       seed: bootstrapSeed,
       seedCount: s,
       note: s < 10
-        ? "Few seeds: use 10 paired seeds for quick checks and 25 paired seeds for reported rankings."
-        : "Bradley-Terry MLE on the Elo scale with whole-seed cluster bootstrap; entries whose paired 95% Elo-difference CI includes 0 are marked tied.",
+        ? "Few seeds: use 10 paired seeds for quick checks and 25 paired seeds for reported rankings. Pairwise intervals and rank ranges are marginal per-pair intervals (not simultaneous joint intervals across all pairs); inconclusive pairs are marked not separated."
+        : "Bradley-Terry MLE on the Elo scale with whole-seed cluster bootstrap. Pairwise intervals and rank ranges are marginal per-pair intervals at the stated confidence level (not a simultaneous joint claim across all pairs); inconclusive pairs are marked not separated.",
     },
   };
 }
@@ -1849,12 +1853,13 @@ export function compareReplayedResults(results, validatedEntries, replayedMatche
       if (
         !numbersClose(recRow.elo, expRow.elo, 1e-4) ||
         !numbersClose(recRow.eloSe, expRow.eloSe, 1e-4) ||
-        !pairsClose(recRow.eloCi95, expRow.eloCi95, 1e-4) ||
-        !pairsClose(recRow.pointsCi95, expRow.pointsCi95, 1e-4) ||
-        !pairsClose(recRow.rateCi95, expRow.rateCi95, 1e-4)
+        !numbersClose(recRow.confidence, expRow.confidence, 1e-6) ||
+        !pairsClose(recRow.eloCi, expRow.eloCi, 1e-4) ||
+        !pairsClose(recRow.pointsCi, expRow.pointsCi, 1e-4) ||
+        !pairsClose(recRow.rateCi, expRow.rateCi, 1e-4)
       ) {
         errors.push(
-          `Ranking row ${i} ("${expRow.name}") rating/interval mismatch: recorded Elo ${recRow.elo} CI ${JSON.stringify(recRow.eloCi95)} / pts CI ${JSON.stringify(recRow.pointsCi95)}, recomputed Elo ${expRow.elo} CI ${JSON.stringify(expRow.eloCi95)} / pts CI ${JSON.stringify(expRow.pointsCi95)}.`,
+          `Ranking row ${i} ("${expRow.name}") rating/interval mismatch: recorded Elo ${recRow.elo} CI ${JSON.stringify(recRow.eloCi)} (conf ${recRow.confidence}) / pts CI ${JSON.stringify(recRow.pointsCi)}, recomputed Elo ${expRow.elo} CI ${JSON.stringify(expRow.eloCi)} (conf ${expRow.confidence}) / pts CI ${JSON.stringify(expRow.pointsCi)}.`,
         );
       }
       if (
@@ -1900,7 +1905,8 @@ export function compareReplayedResults(results, validatedEntries, replayedMatche
         recPair.games !== expPair.games ||
         recPair.separable !== expPair.separable ||
         !numbersClose(recPair.eloDiff, expPair.eloDiff, 1e-4) ||
-        !pairsClose(recPair.eloDiffCi95, expPair.eloDiffCi95, 1e-4)
+        !numbersClose(recPair.confidence, expPair.confidence, 1e-6) ||
+        !pairsClose(recPair.eloDiffCi, expPair.eloDiffCi, 1e-4)
       ) {
         errors.push(
           `Pairwise row ${i} (${expPair.a} vs ${expPair.b}) mismatch against replayed results.`,

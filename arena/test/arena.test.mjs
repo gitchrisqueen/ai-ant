@@ -304,7 +304,7 @@ test("playMatch always calls world.free() even if step throws", async () => {
 
 // ---------- 5. Mirror fairness & uncertainty ----------
 
-test("an entry against itself comes out even and identical entries are reported as tied", async () => {
+test("an entry against itself comes out even and identical entries are reported as not separated", async () => {
   const engine = await loadFakeEngine();
   const cloneA = baseEntry({ name: "mirror-a" });
   const cloneB = baseEntry({ name: "mirror-b" });
@@ -316,9 +316,25 @@ test("an entry against itself comes out even and identical entries are reported 
   // With sides swapped on every seed, identical entries must tie exactly!
   assert.equal(results.ranking[0].points, results.ranking[1].points);
   assert.equal(results.ranking[0].scoreRate, 0.5);
-  assert.match(results.ranking[0].rankLabel, /tied/);
+  assert.match(results.ranking[0].rankLabel, /not separated/);
+  assert.equal(results.ranking[0].confidence, 0.95);
+  assert.equal(results.uncertainty.jointClaim, false);
   assert.ok(results.ranking[0].indistinguishableFrom.includes(results.ranking[1].name));
   assert.equal(results.pairwise[0].separable, false);
+  assert.equal(results.pairwise[0].confidence, 0.95);
+
+  // Custom confidence level is stored alongside eloCi/pointsCi/rateCi/eloDiffCi.
+  const results80 = runTournament(engine, [cloneA, cloneB], {
+    seeds,
+    ticks: 600,
+    confidence: 0.8,
+  });
+  assert.equal(results80.ranking[0].confidence, 0.8);
+  assert.equal(results80.pairwise[0].confidence, 0.8);
+  assert.ok(Array.isArray(results80.ranking[0].eloCi));
+  assert.ok(Array.isArray(results80.ranking[0].pointsCi));
+  assert.ok(Array.isArray(results80.ranking[0].rateCi));
+  assert.ok(Array.isArray(results80.pairwise[0].eloDiffCi));
 
   // Also check single-side mirror balance across 20 seeds (no systematic side bias).
   let side0Wins = 0;
@@ -453,13 +469,13 @@ test("runTournament requires a module digest and verifyResults catches every tam
   // 5. Edited confidence interval in ranking & pairwise -> refused.
   const editedRankingCi = structuredClone(valid);
   const nonAnchor = editedRankingCi.ranking.find((r) => !r.isAnchor);
-  nonAnchor.eloCi95 = [0, 9999];
+  nonAnchor.eloCi = [0, 9999];
   const editedCiReport = verifyResults(engine, editedRankingCi);
   assert.equal(editedCiReport.ok, false);
   assert.match(editedCiReport.errors.join(" "), /rating\/interval mismatch/i);
 
   const editedPairCi = structuredClone(valid);
-  editedPairCi.pairwise[0].eloDiffCi95 = [-1, 1];
+  editedPairCi.pairwise[0].eloDiffCi = [-1, 1];
   const editedPairReport = verifyResults(engine, editedPairCi);
   assert.equal(editedPairReport.ok, false);
   assert.match(editedPairReport.errors.join(" "), /Pairwise row 0 .*mismatch/i);
@@ -590,4 +606,6 @@ test("tuneEntry rejects overlapping train/test seeds and evaluates on held-out t
   assert.deepEqual(report.testSeeds, [101, 202, 303, 404]);
   assert.equal(report.testResult.tuned.games, 8);
   assert.equal(report.testResult.baseline.games, 8);
+  assert.equal(report.testResult.confidence, 0.95);
+  assert.equal(report.testResult.rateDeltaCi.length, 2);
 });

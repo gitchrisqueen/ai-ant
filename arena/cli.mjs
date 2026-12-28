@@ -138,16 +138,17 @@ function printTournamentSummary(results, engineMeta) {
   );
   console.log("");
 
+  const confPct = Math.round((results.uncertainty?.confidence ?? 0.95) * 100);
   const headers = [
     "Rank",
     "Entry",
     "Brain",
-    "Elo (95% CI)",
+    `Elo (${confPct}% CI)`,
     "Points",
     "W-D-L",
     "Alive%",
     "MeanFood",
-    "Cannot tell apart from",
+    "Not separated from",
   ];
   const rows = results.ranking.map((r) => [
     r.rankLabel,
@@ -155,7 +156,7 @@ function printTournamentSummary(results, engineMeta) {
     r.brain === 0 ? "rules" : "net",
     r.isAnchor
       ? `${r.elo.toFixed(0)} (anchor)`
-      : `${r.elo.toFixed(0)} [${r.eloCi95[0].toFixed(0)}, ${r.eloCi95[1].toFixed(0)}]`,
+      : `${r.elo.toFixed(0)} [${r.eloCi[0].toFixed(0)}, ${r.eloCi[1].toFixed(0)}]`,
     `${r.points.toFixed(1)}/${r.games}`,
     `${r.wins}-${r.draws}-${r.losses}`,
     `${(r.survivalRate * 100).toFixed(0)}%`,

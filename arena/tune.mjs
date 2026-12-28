@@ -211,7 +211,8 @@ function pairedBootstrapDiffCi(seedPtsA, seedPtsB, gamesPerSeed, rngSeed = 9991,
   const lo = diffs[Math.floor(0.025 * (samples - 1))];
   const hi = diffs[Math.floor(0.975 * (samples - 1))];
   return {
-    rateDiffCi95: [round4(lo), round4(hi)],
+    rateDiffCi: [round4(lo), round4(hi)],
+    confidence: 0.95,
     improvedSignificantly: s >= 2 && lo > 0,
   };
 }
@@ -327,7 +328,8 @@ export function tuneEntry(module, options = {}) {
         meanFoodDelivered: round4(tunedTest.meanFoodDelivered),
       },
       rateDelta: round4(tunedTest.scoreRate - baselineTest.scoreRate),
-      rateDeltaCi95: diffBoot.rateDiffCi95,
+      rateDeltaCi: diffBoot.rateDiffCi,
+      confidence: diffBoot.confidence,
       statisticallyImprovedOnTest: diffBoot.improvedSignificantly,
     },
     // Diagnostic only — never reported as the result.
@@ -411,7 +413,7 @@ async function main() {
       `  Tuned entry:    ${tr.tuned.points}/${tr.tuned.games} pts (${(tr.tuned.scoreRate * 100).toFixed(1)}%), alive ${(tr.tuned.survivalRate * 100).toFixed(0)}%, mean food ${tr.tuned.meanFoodDelivered.toFixed(1)}`,
     );
     console.log(
-      `  Test change:    ${tr.rateDelta >= 0 ? "+" : ""}${(tr.rateDelta * 100).toFixed(1)} pp, 95% CI [${(tr.rateDeltaCi95[0] * 100).toFixed(1)}, ${(tr.rateDeltaCi95[1] * 100).toFixed(1)}] pp (${tr.statisticallyImprovedOnTest ? "statistically improved on test seeds" : "cannot separate from start on test seeds"})`,
+      `  Test change:    ${tr.rateDelta >= 0 ? "+" : ""}${(tr.rateDelta * 100).toFixed(1)} pp, ${(tr.confidence * 100).toFixed(0)}% CI [${(tr.rateDeltaCi[0] * 100).toFixed(1)}, ${(tr.rateDeltaCi[1] * 100).toFixed(1)}] pp (${tr.statisticallyImprovedOnTest ? "statistically improved on test seeds" : "not separated from start on test seeds"})`,
     );
     console.log(
       `  (Overfitting check only — do NOT report train score as result: train-minus-test gap = ${(report.trainDiagnostic.overfitGap * 100).toFixed(1)} pp)`,
