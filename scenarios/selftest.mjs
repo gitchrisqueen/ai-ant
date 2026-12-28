@@ -25,6 +25,7 @@ const CASES = [
   // (0.008 against 0.004), so only the 0.05 shift rejects "no selection".
   ["noSelection", "inherit-selection", ["shift"]],
   ["noBroodAfterRemoval", "shock", ["newBrood", "catchesUp"]],
+  ["fullNest", "shock", ["controlUncapped"]],
   ["wildMutation", "inherit-genes", ["mutationBounded"]],
   ["stuckMutation", "inherit-genes", ["fromParents"]],
   ["alwaysRandomParents", "inherit-selection", /left the mean genes identical/],

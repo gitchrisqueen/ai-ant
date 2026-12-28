@@ -41,7 +41,7 @@ import {
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 6;
+export const RULES_VERSION = 7;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
@@ -940,12 +940,14 @@ function removeHalfAnts(world, antsBuf, statsBuf, nest) {
 export const shockScenario = scenario({
   name: "shock",
   passRule:
-    "removedFrac in [0.35, 0.75] in every seed; median popEnd/popPre >= 0.85; net regrowth in >= 80% seeds; 0 extinctions; against a paired run without removal (below the ant limit): shocked <= 65% of control right after in >= 80% seeds, ends >= 75% of control (median) and closes the gap by >= 0.1 in >= 80% seeds; births from brood laid after the shock (births since shock minus brood present at shock) >= half the ants removed in >= 80% seeds",
+    "removedFrac in [0.35, 0.75] in every seed; median popEnd/popPre >= 0.85; net regrowth in >= 80% seeds; 0 extinctions; against a paired run without removal (ant limit 20000; neither run's ants plus brood ever reaches 98% of it): shocked <= 65% of control right after in >= 80% seeds, ends >= 75% of control (median) and closes the gap by >= 0.1 in >= 80% seeds; births from brood laid after the shock (births since shock minus brood present at shock) >= half the ants removed in >= 80% seeds",
   runSeed(engine, seed, quick) {
     const { width, height, foodDist, margin } = worldDims(quick);
     const preTicks = quick ? 1800 : 3600;
     const recoverTicks = quick ? 3600 : 5400;
-    const maxAnts = 2000;
+    // The engine's largest. Laying has no other cap, and the unshocked colony
+    // reaches about 11,000 ants plus brood by the end.
+    const maxAnts = 20000;
     const antsBuf = new Float32Array(maxAnts * ANT_STRIDE);
     const statsBuf = new Float32Array(STATS_LEN);
 
@@ -966,6 +968,16 @@ export const shockScenario = scenario({
       }
     };
     const stats = (w) => Array.from(readStatsOrThrow(w, 0, statsBuf));
+    /** Steps the recovery and returns the most ants plus brood seen in it. */
+    const recover = (w) => {
+      let peak = 0;
+      for (let t = 0; t <= recoverTicks; t += 30) {
+        if (t > 0) w.step(30);
+        const x = stats(w);
+        peak = Math.max(peak, x[STAT.ANTS_ALIVE] + x[STAT.EGGS] + x[STAT.LARVAE] + x[STAT.PUPAE]);
+      }
+      return peak;
+    };
 
     const { w, nest } = setup();
     let run;
@@ -973,7 +985,7 @@ export const shockScenario = scenario({
       const t0 = stats(w)[STAT.TICK];
       const shock = removeHalfAnts(w, antsBuf, statsBuf, nest);
       const after = stats(w);
-      w.step(recoverTicks);
+      const peak = recover(w);
       const end = stats(w);
       const brood = after[STAT.EGGS] + after[STAT.LARVAE] + after[STAT.PUPAE];
       run = {
@@ -981,6 +993,7 @@ export const shockScenario = scenario({
         removalTicks: after[STAT.TICK] - t0,
         popEnd: end[STAT.ANTS_ALIVE],
         broodAtShock: brood,
+        peak,
         // Lower bound: at most all brood present at the shock hatched later.
         newLaidBirths: end[STAT.TOTAL_BIRTHS] - after[STAT.TOTAL_BIRTHS] - brood,
       };
@@ -996,14 +1009,15 @@ export const shockScenario = scenario({
       }
       ctrl.step(run.removalTicks);
       const ctrlAtShock = getAlive(ctrl, 0, statsBuf);
-      ctrl.step(recoverTicks);
+      const ctrlPeak = recover(ctrl);
       const ctrlEnd = getAlive(ctrl, 0, statsBuf);
       return {
         seed,
         ...run,
         ctrlAtShock,
         ctrlEnd,
-        capped: ctrlEnd >= maxAnts - (stats(ctrl)[STAT.EGGS] + stats(ctrl)[STAT.LARVAE] + stats(ctrl)[STAT.PUPAE]),
+        ctrlPeak,
+        capped: Math.max(run.peak, ctrlPeak) >= 0.98 * maxAnts,
         ratioShock: run.popAfter / ctrlAtShock,
         ratioEnd: ctrlEnd > 0 ? run.popEnd / ctrlEnd : 0,
       };
@@ -1026,7 +1040,7 @@ export const shockScenario = scenario({
       },
       summary:
         `pre ${fmt(med("popPre"), 0)} -> shock ${fmt(med("popAfter"), 0)} -> end ${fmt(med("popEnd"), 0)} vs no-shock ${fmt(med("ctrlEnd"), 0)} ` +
-        `(${fmt(med("ratioShock") * 100, 0)}% -> ${fmt(med("ratioEnd") * 100, 0)}% of control), births from later brood >= ${fmt(med("newLaidBirths"), 0)}`,
+        `(${fmt(med("ratioShock") * 100, 0)}% -> ${fmt(med("ratioEnd") * 100, 0)}% of control), births from later brood >= ${fmt(med("newLaidBirths"), 0)}, peak ants+brood ${fmt(Math.max(...perSeed.map((r) => Math.max(r.peak, r.ctrlPeak))), 0)}`,
       metrics: { medRec: rec, medRatioEnd: med("ratioEnd"), medNewLaid: med("newLaidBirths") },
     };
   },
