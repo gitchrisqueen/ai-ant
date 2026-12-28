@@ -2,6 +2,8 @@
 
 *Researched on 2026-12-28 against live npm, GitHub, and Hugging Face metadata.*
 
+> **Correction, 2026-12-28:** the default model does **not** run in a browser without WebGPU, so the CPU fallback described below is turned off. The CPU figures in this file come from Node.js (`onnxruntime-node`), not from a browser. See [Default model: CPU failure and replacement check](#default-model-cpu-failure-and-replacement-check).
+
 ## Problem & Constraints
 
 The AI Strategist steers one ant colony (colony 0) in the visitor's browser by choosing up to three tool settings every 5 seconds or more:
@@ -74,7 +76,7 @@ Because a single language-model call takes hundreds of milliseconds on WebGPU an
 Why this combination wins for AI_ANT today:
 
 1. **Constrained output with exact per-tool bounds:** `@huggingface/transformers-structured-output@4.4.0` enforces a JSON Schema 2020-12 object directly on token logits (with zero extra runtime dependencies), locking output to the three tool keys, exact numeric ranges (`0..1`, `0..2`, `0..1`), bounded `reason` strings, and `additionalProperties: false`, while `enable_thinking: false` skips slow `<think>` blocks.
-2. **Works with or without WebGPU:** Uses `device: "webgpu"` (`dtype: "q4f16"`, 364.6 MB) when available and automatically falls back to `device: "wasm"` (`dtype: "q4"`, 412.5 MB) on CPU-only browsers, unlike WebLLM which fails completely without WebGPU.
+2. **Works with or without WebGPU (wrong for the browser, see the correction above):** Uses `device: "webgpu"` (`dtype: "q4f16"`, 364.6 MB) when available and automatically falls back to `device: "wasm"` (`dtype: "q4"`, 412.5 MB) on CPU-only browsers, unlike WebLLM which fails completely without WebGPU.
 3. **No COOP/COEP hard wall & identical Node/browser codepath:** Runs in a standard module Web Worker on static hosts (and single-file exports with a Blob-worker fallback), and runs the exact same library, tokenizer, prompt, and `StructuredOutputProcessor` in Node.js for reproducible CPU testing.
 4. **Clean open license and small footprint:** `Qwen/Qwen3-0.6B` and both Transformers.js packages are `Apache-2.0`; `onnxruntime-web` is `MIT`; total model download is ~365–413 MB.
 
@@ -129,3 +131,56 @@ Measured on this host (8-vCPU x86_64 Linux, Node.js `v22.23.4`, CPU only via `on
   - On CPU without WebGPU, each decision takes tens of seconds — suitable only for slow colony-level steering (never per-ant control), and the page must remain non-blocking while waiting.
   - With greedy decoding (`do_sample: false`) and thinking disabled, `Qwen3-0.6B` produced 100% schema-valid actions but repeatedly chose conservative midpoint values (`set_foragers=0.5`, `set_scent=2`, `set_brood_feed=0.5`) across varied states. We make **no claim** that this model plays better than the scripted strategist; measuring actual colony performance requires recording decisions and running Arena matches.
 
+## Default model: CPU failure and replacement check
+
+*2026-12-28. Published files only. The replacement's weights were not downloaded and it has not been run.*
+
+### What failed
+
+In headless Chrome 156, `Qwen3-0.6B-ONNX-OPT` `q4` could not create a session on `device: "wasm"` with `onnxruntime-web@1.31.1`: `Could not find an implementation for GatherBlockQuantized(1) node with name '/model/embed_tokens/Gather_Quant'`. The default entry is therefore WebGPU-only, and needs `shader-f16` for `q4f16`.
+
+### Size per precision (bytes, graph plus external weights)
+
+| Precision | Qwen3-0.6B-ONNX-OPT `4799e655` | Qwen3.5-0.8B-ONNX-OPT `9a4c21d8`, text only | of which embeddings | of which decoder | Vision encoder (not needed for text) |
+|---|---|---|---|---|---|
+| `q4f16` | 355,513,265 | 583,481,873 | 147,006,504 | 436,475,369 | 62,132,862 |
+| `q4` | 403,377,123 | 647,131,078 | 162,898,777 | 484,232,301 | 68,452,286 |
+| `q8f16` | 662,817,772 | not published | | | |
+| `quantized` | 710,686,403 | 1,165,944,144 | 294,011,759 | 871,932,385 | 122,994,542 |
+| `fp16` | 1,202,838,228 | 2,014,047,250 | 508,559,997 | 1,505,487,253 | 204,985,940 |
+| `fp32` | 2,405,422,743 | 4,027,159,638 | 1,017,119,155 | 3,010,040,483 | 402,531,268 |
+
+Tokenizer and settings files come on top: about 9.1 MB for Qwen3 and 19.2 MB for Qwen3.5. At `q4f16` the replacement is about 603 MB in total against 365 MB now.
+
+### Operators, from the `.onnx` graph files (which hold no weights)
+
+| Custom (`com.microsoft`) operator | Qwen3 | Qwen3.5 | WebGPU kernel in 1.31.1 | CPU kernel in 1.31.1 source |
+|---|---|---|---|---|
+| `GatherBlockQuantized` | `q4`, `q4f16` | embeddings `q4`, `q4f16`, `quantized` (not `fp16`) | yes | yes, **but missing from the browser build** |
+| `MatMulNBits` | `q4`, `q4f16` | decoder `q4`, `q4f16`, `quantized` | yes | yes |
+| `GroupQueryAttention` | yes | yes | yes | yes |
+| `SkipSimplifiedLayerNormalization` | yes | yes | yes | yes |
+| `RotaryEmbedding` | no | yes | yes | yes |
+| `LinearAttention` | no | yes | yes | yes |
+| `CausalConvWithState` | no | yes | yes | yes |
+
+- **With WebGPU:** every custom operator of both models has a kernel. Some standard ONNX operators have no entry in the WebGPU provider file; ONNX Runtime can place those on the CPU. Only Qwen3 `q4` has actually loaded and generated (on software WebGPU).
+- **Without WebGPU:** a kernel in the source does not prove it is in the browser build, as `GatherBlockQuantized` shows. Expect the replacement's `q4`, `q4f16` and `quantized` embeddings to fail the same way. `fp16` embeddings with a `q4` decoder (992,792,298 bytes) avoid that operator, but the other custom operators are untested there.
+- **Loading:** the pinned `transformers.js@4.4.0` maps `qwen3_5` to `Qwen3_5ForCausalLM`, so the `text-generation` pipeline should load it without the vision encoder. Not run. The model card's own example uses `Qwen3_5ForConditionalGeneration` with images.
+
+Sources: [WebGPU provider](https://github.com/microsoft/onnxruntime/blob/v1.31.1/onnxruntime/core/providers/webgpu/webgpu_execution_provider.cc), [WebGPU custom kernels](https://github.com/microsoft/onnxruntime/blob/v1.31.1/onnxruntime/contrib_ops/webgpu/webgpu_contrib_kernels.cc), [CPU custom kernels](https://github.com/microsoft/onnxruntime/blob/v1.31.1/onnxruntime/contrib_ops/cpu/cpu_contrib_kernels.cc), [current model files](https://huggingface.co/onnx-community/Qwen3-0.6B-ONNX-OPT/tree/4799e655597b49210adb5c1ebe5b9d3bd04005a0), [replacement files](https://huggingface.co/onnx-community/Qwen3.5-0.8B-ONNX-OPT/tree/9a4c21d8f724176b0a7edaaed36303044451886e).
+
+### Licence
+
+| Repository | Licence in the model card | `LICENSE` file |
+|---|---|---|
+| `onnx-community/Qwen3-0.6B-ONNX-OPT` | **none** (only `base_model: Qwen/Qwen3-0.6B`) | none |
+| `Qwen/Qwen3-0.6B` (base) | `apache-2.0` | Apache License 2.0, `Copyright 2024 Alibaba Cloud` |
+| `onnx-community/Qwen3.5-0.8B-ONNX-OPT` | `apache-2.0`, linking the base `LICENSE` | none |
+| `Qwen/Qwen3.5-0.8B` (base) | `apache-2.0` | Apache License 2.0, `Copyright 2026 Alibaba Cloud` |
+
+The two base `LICENSE` files differ only in the copyright year. The replacement states its licence; the current ONNX repository does not. The replacement's model card also says: "In light of its parameter scale, the intended use cases are prototyping, task-specific fine-tuning, and other research or development purposes."
+
+### Not decided
+
+The default is unchanged. Before switching, run `web/strategist/bench.html?model=qwen3.5-candidate` on a computer with a real GPU and compare load time, time per decision and valid answers.

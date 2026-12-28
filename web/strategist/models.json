@@ -21,10 +21,11 @@
       "license": "Apache-2.0",
       "licenseUrl": "https://huggingface.co/Qwen/Qwen3-0.6B/blob/main/LICENSE",
       "downloadBytes": 364630301,
-      "downloadBytesCpu": 412494159,
       "needs": {
-        "webgpu": "optional",
-        "wasm": true,
+        "webgpu": "required",
+        "webgpuFeatures": ["shader-f16"],
+        "wasm": false,
+        "reason": "The processor (CPU) version of this model does not run in the browser.",
         "worker": true,
         "coopCoepForThreads": false,
         "minRamMb": 1024
@@ -35,8 +36,7 @@
         "enableThinking": false,
         "outputMode": "json_schema_tool_map",
         "maxNewTokens": 128,
-        "dtypeWebgpu": "q4f16",
-        "dtypeCpu": "q4"
+        "dtypeWebgpu": "q4f16"
       }
     },
     {
