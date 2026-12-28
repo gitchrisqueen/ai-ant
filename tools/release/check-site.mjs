@@ -3,7 +3,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from "node
 import { basename, dirname, extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const ALLOWED = new Set([".html", ".js", ".mjs", ".css", ".json", ".wasm", ".txt", ".png", ".jpg", ".svg", ".ico", ".webp"]);
+const ALLOWED = new Set([".html", ".js", ".mjs", ".css", ".json", ".wasm", ".txt", ".png", ".jpg", ".svg", ".ico", ".webp", ".mp4", ".webm"]);
 // Command-line and test tooling that a browser never loads.
 const NODE_ONLY = /(^|\/)(arena\/(cli|tune|loader|worker)\.mjs|package(-lock)?\.json)$/;
 const HOME_PATH = /\/home\/[\w.-]+\/|\/Users\/[\w.-]+\/|[A-Za-z]:\\{1,2}Users\\/;
@@ -19,18 +19,27 @@ export function problems(path) {
   const text = readFileSync(path, "latin1");
   if (/[#@] sourceMappingURL=/.test(text)) found.push(`${path}: points to a source map`);
   if (HOME_PATH.test(text)) found.push(`${path}: contains a home path`);
+  if (/\bAI_MODELS\s*=\s*true\b/.test(text)) found.push(`${path}: the AI models are switched on`);
   return found;
 }
 
 const read = (file) => readFileSync(file, "utf8").replace(/<!--[\s\S]*?-->/g, "");
-const references = (html) => [...html.matchAll(/\s(?:src|href)\s*=\s*["']([^"']*)["']/gi)].map((match) => match[1]);
+const references = (html) => [
+  ...[...html.matchAll(/\s(?:src|href|poster)\s*=\s*["']([^"']*)["']/gi)].map((match) => match[1]),
+  // srcset lists several files, each followed by a width or a density.
+  ...[...html.matchAll(/\ssrcset\s*=\s*"([^"]*)"/gi)].flatMap((match) => match[1].split(",").map((part) => part.trim().split(/\s+/)[0])),
+];
 const isLocal = (ref) => ref !== "" && !/^([a-z][a-z0-9+.-]*:|#|\/\/)/i.test(ref);
 
+/** A repository with a home page builds it at `/` and the simulation at `/play/`. */
+const hasHomeSource = (site) => existsSync(join(site, "..", "..", "web", "home"));
+
 /**
- * Checks the pages of a site. Either one page at `/`, or a home page at `/` with the simulation at `/play/`.
+ * Checks the pages of a site: a home page at `/` with the simulation at `/play/`.
+ * A tree from before the home page has one page at `/`, and is checked as that.
  */
 export function layoutProblems(site) {
-  const split = existsSync(join(site, "play"));
+  const split = existsSync(join(site, "play")) || hasHomeSource(site);
   const found = [];
   for (const page of split ? ["index.html", "play/index.html"] : ["index.html"]) {
     const file = join(site, page);
@@ -53,6 +62,13 @@ export function layoutProblems(site) {
     // The home page stays light: the engine loads only under /play/.
     if (split && page === "index.html" && [file, ...loaded].some((f) => /\.wasm\b/.test(read(f)))) {
       found.push(`${file}: the home page refers to a .wasm file`);
+    }
+  }
+  // The published page offers no model download.
+  if (split) {
+    const flags = join(site, "play", "flags.js");
+    if (!existsSync(flags) || readFileSync(flags, "utf8").trim() !== "export const AI_MODELS = false;") {
+      found.push(`${flags}: must say AI_MODELS = false and nothing else`);
     }
   }
   return found;

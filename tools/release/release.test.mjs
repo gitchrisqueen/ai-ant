@@ -56,7 +56,8 @@ test("site layout: one page, or a home page without the engine and the simulatio
   };
   const home = '<a href="play/">Play</a> <a href="https://example.com/">elsewhere</a> <!-- ant.wasm -->';
   const play = '<script src="app.js"></script>';
-  const good = { "index.html": home, "play/index.html": play, "play/app.js": 'fetch("ant.wasm")' };
+  const flags = "export const AI_MODELS = false;\n";
+  const good = { "index.html": home, "play/index.html": play, "play/app.js": 'fetch("ant.wasm")', "play/flags.js": flags };
   assert.deepEqual(layoutProblems(site(good)), []);
 
   const cases = [
@@ -66,6 +67,10 @@ test("site layout: one page, or a home page without the engine and the simulatio
     [{ ...good, "index.html": '<script src="home.js"></script>', "home.js": 'fetch("play/ant.wasm")' }, /home page refers to a \.wasm/],
     [{ ...good, "play/index.html": '<script src="gone.js"></script>' }, /gone\.js is not in the site/],
     [{ ...good, "index.html": '<a href="/play/">Play</a>' }, /server root/],
+    [{ ...good, "index.html": '<img srcset="a.webp 1x, gone.webp 2x" src="a.webp">', "a.webp": "" }, /gone\.webp is not in the site/],
+    [{ ...good, "play/flags.js": "export const AI_MODELS = true;\n" }, /AI_MODELS = false/],
+    [{ ...good, "play/flags.js": "// AI_MODELS = false\nexport const AI_MODELS = 1;\n" }, /AI_MODELS = false/],
+    [{ "index.html": home, "play/index.html": play, "play/app.js": "" }, /AI_MODELS = false/],
   ];
   for (const [files, expected] of cases) assert.match(layoutProblems(site(files)).join("\n"), expected);
 });
@@ -86,4 +91,24 @@ test("every published page carries our licence and Blood's notice", () => {
     }
   }
   assert.ok(readFileSync(join(root, "build/site/THIRD-PARTY-NOTICES.txt"), "utf8").includes("Anomaly"));
+});
+
+test("a repository with a home page must build both pages, one without may build one", () => {
+  const root = mkdtempSync(join(tmpdir(), "tree-"));
+  const site = join(root, "build", "site");
+  mkdirSync(site, { recursive: true });
+  writeFileSync(join(site, "index.html"), "<p>x</p>");
+  assert.deepEqual(layoutProblems(site), []);
+  mkdirSync(join(root, "web", "home"), { recursive: true });
+  assert.match(layoutProblems(site).join("\n"), /play\/index\.html: page is missing/);
+});
+
+test("video is allowed, and a page with the AI models switched on is refused", () => {
+  const root = mkdtempSync(join(tmpdir(), "media-"));
+  writeFileSync(join(root, "a.mp4"), "x");
+  writeFileSync(join(root, "a.webm"), "x");
+  writeFileSync(join(root, "a.jpg"), "x");
+  assert.deepEqual(problems(root), []);
+  writeFileSync(join(root, "ai-ant.html"), "<script>const AI_MODELS = true;</script>");
+  assert.equal(problems(root).length, 1);
 });
