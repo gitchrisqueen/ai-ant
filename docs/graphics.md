@@ -190,10 +190,13 @@ Changes from the plan above:
 - **Resting ants** fade in from 3× to 4×, not 2.5× to 4×, until step 4 draws the roof.
 - **Home marks** stop halving at 4×. At 8× they made a dense screen tone. Dots are small and faint at 1×. Crosses are 16 units apart, not 12, keep one size and darken with strength, because at 1× they looked like dots.
 - **Predators** are baked (`assets/predators.webp`) but not carried by the page until step 6.
+- **Cells for later steps** (dead, grappling, queen, egg, larva, pupa, crumb, burst) are left empty. Raise `BUILT_STEP` in `assets/bake.mjs` to bake them.
 - **Legs** have three parts with round joints (close sheet). The field sheet keeps two thick parts.
 - `?draw=webgl` in the address uses WebGL2 even where there is no GPU.
 
 Food grains (the food part of step 3) and the A and B nest labels are built too.
+
+`node bench/capture.mjs` takes the launch pictures. It needs Node 22 and Google Chrome, and refuses to run without a graphics card.
 
 Not built yet: walls, nest roof and cutaway, queen, brood, deaths, the level switching, the new Canvas 2D drawing and everything in step 6.
 
