@@ -38,6 +38,8 @@ priv const CROWD_SHIFT: u32 = 4
 priv const SPATIAL_SHIFT: u32 = 7
 // One egg in lay_timer units: a store of 100 for 30 ticks.
 priv const LAY_COST: f64 = 3000.0
+// Ticks without food after which an unfed larva dies (60 s).
+priv const HUNGER_LIMIT: u16 = 1800
 priv const DELIV_WINDOW: u32 = 1800
 priv const DELIV_WORDS: u64 = 57
 
@@ -178,6 +180,7 @@ priv struct World {
     brood_stage: Vec<u8>
     brood_timer: Vec<f32>
     brood_food: Vec<f32>
+    brood_hunger: Vec<u16>
     brood_gen: Vec<u32>
     brood_genes: Vec<f32>
 
@@ -367,6 +370,7 @@ priv fn world_new(
         brood_stage: Vec.filled<u8>(cap, 0u8)
         brood_timer: Vec.filled<f32>(cap, 0.0f32)
         brood_food: Vec.filled<f32>(cap, 0.0f32)
+        brood_hunger: Vec.filled<u16>(cap, 0u16)
         brood_gen: Vec.filled<u32>(cap, 0u32)
         brood_genes: Vec.filled<f32>(cap * GENES, 0.0f32)
 
@@ -667,6 +671,7 @@ priv fn remove_brood_at(mut w: World, idx: u64) {
         w.brood_stage[idx] = w.brood_stage[last]
         w.brood_timer[idx] = w.brood_timer[last]
         w.brood_food[idx] = w.brood_food[last]
+        w.brood_hunger[idx] = w.brood_hunger[last]
         w.brood_gen[idx] = w.brood_gen[last]
         let dst = idx * GENES
         let src = last * GENES

@@ -1109,3 +1109,81 @@ test "laying: no upper limit, and the first egg at a store of 10 comes on tick 3
     assert test_eggs(10.0f32, 0.65f32, 0.5f32, 300u32) == 1u32
     assert test_eggs(9.99f32, 0.65f32, 0.5f32, 600u32) == 0u32
 }
+
+// --- Hungry larvae ---
+
+// A colony with no adults and one unfed larva, stepped `ticks` ticks.
+priv fn test_larva(key7: f32, store: f32, ticks: u32) -> u32 {
+    let .Some(w) = world_new(7u32, 64u32, 64u32, 2u32, 1u32, 0u32, 0u32) else {
+        return 9999u32
+    }
+    w.food_rate = 0.0f32
+    kill_ant_at(mut w, 0u64)
+    kill_ant_at(mut w, 0u64)
+    w.brood_feed[0] = key7
+    set_store(mut w, store)
+    w.brood_count = 1u32
+    w.brood_stage[0] = BROOD_LARVA
+    for _ in 0u32..ticks {
+        step_one_tick(mut w)
+    }
+    w.brood_count
+}
+
+test "hunger: a larva that gets no food for 60 seconds dies" {
+    // Key 7 at 0, or an empty store.
+    assert test_larva(0.0f32, 200.0f32, 1799u32) == 1u32
+    assert test_larva(0.0f32, 200.0f32, 1800u32) == 0u32
+    assert test_larva(0.5f32, 0.0f32, 1799u32) == 1u32
+    assert test_larva(0.5f32, 0.0f32, 1800u32) == 0u32
+    // A fed larva carries on.
+    assert test_larva(0.5f32, 200.0f32, 800u32) == 1u32
+}
+
+test "hunger: any food starts the 60 seconds again, and the hash covers the count" {
+    let .Some(w) = world_new(7u32, 64u32, 64u32, 2u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    w.food_rate = 0.0f32
+    kill_ant_at(mut w, 0u64)
+    kill_ant_at(mut w, 0u64)
+    w.brood_count = 1u32
+    w.brood_stage[0] = BROOD_LARVA
+    w.brood_feed[0] = 0.0f32
+    for _ in 0u32..1700u32 { step_one_tick(mut w) }
+    assert w.brood_hunger[0] == 1700u16
+    let before = compute_hash(w)
+    w.brood_hunger[0] = 3u16
+    assert compute_hash(w) != before
+    w.brood_hunger[0] = 1700u16
+    w.brood_feed[0] = 0.5f32
+    step_one_tick(mut w)
+    assert w.brood_hunger[0] == 0u16
+    w.brood_feed[0] = 0.0f32
+    for _ in 0u32..1799u32 { step_one_tick(mut w) }
+    assert w.brood_count == 1u32
+    step_one_tick(mut w)
+    assert w.brood_count == 0u32
+}
+
+test "hunger: a starved larva is removed without disturbing the brood that moves into its place" {
+    let .Some(w) = world_new(7u32, 64u32, 64u32, 4u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    w.food_rate = 0.0f32
+    w.brood_feed[0] = 0.0f32
+    w.brood_count = 2u32
+    w.brood_stage[0] = BROOD_LARVA
+    w.brood_hunger[0] = 1799u16
+    w.brood_stage[1] = BROOD_LARVA
+    w.brood_hunger[1] = 7u16
+    w.brood_gen[1] = 5u32
+    w.lay_timer[0] = 0.0f64
+    set_store(mut w, 5.0f32)
+    step_one_tick(mut w)
+    assert w.brood_count == 1u32
+    assert w.brood_gen[0] == 5u32
+    assert w.brood_hunger[0] == 8u16
+}

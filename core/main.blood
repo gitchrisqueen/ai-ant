@@ -466,6 +466,7 @@ priv fn compute_hash(w: World) -> u64 {
         h = hash_u64(h, w.brood_stage[b].to_u64())
         h = hash_f32(h, w.brood_timer[b])
         h = hash_f32(h, w.brood_food[b])
+        h = hash_u64(h, w.brood_hunger[b].to_u64())
         h = hash_u64(h, w.brood_gen[b].to_u64())
         let bbase = b * GENES
         for k in 0u64..GENES {
