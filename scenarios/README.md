@@ -8,6 +8,7 @@ The behaviour tests, the speed benchmark, and the one WebAssembly loader.
 | `scenarios.mjs` | The behaviour tests and their pass rules |
 | `lib.mjs` | Shared measurements and world setup |
 | `run.mjs` | Runs the tests and the benchmark |
+| `launch-results-v8.json` | The full run behind the root README's table: rules version 8, 10 seeds |
 | `bench.mjs` | Tick time at several colony sizes |
 | `fit/fit_founder.py` | Recreates the starting network weights in `core/brain.blood` |
 

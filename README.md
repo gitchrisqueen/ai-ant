@@ -48,11 +48,11 @@ The engine and the ant brains are written in [Blood](https://github.com/anomalyc
 
 > Blood is early pre-alpha. Its authors say it will change a lot, with no backward compatibility before 1.0.
 
-Checked on 2026-12-28, at commit `f2ea91d`:
+Checked on 2026-12-28, with the engine source at commit `d549823`:
 
-- The engine compiles to one WebAssembly module of 147,575 bytes (50,791 with `gzip -9`).
+- The engine compiles to one WebAssembly module of 152,496 bytes (52,793 with `gzip -9`).
 - The module has no imports. The loader refuses one that does.
-- `./dev test` runs 54 Blood tests.
+- `./dev test` runs 59 Blood tests, and all pass.
 - The first Blood code here is dated 2026-12-28 (commit `422aab4`).
 
 One ant's decision, from [core/brain.blood](core/brain.blood). The fence says Rust only for the colours.
@@ -115,10 +115,10 @@ node .github/scripts/run-tests.mjs         # JavaScript tests, after ./dev wasm
 
 <!-- behaviour-results: everything that changes with a new run is between these two lines -->
 
-Behaviour tests, full run of 2026-12-28: pass rules version 6, 10 seeds, engine module with SHA-256
-starting `ef7d27fd`. **6 of 9 pass.** The pass rules are in [scenarios/scenarios.mjs](scenarios/scenarios.mjs).
-
-The rules have since moved to version 8, and no full run under them is recorded here yet.
+Behaviour tests, full run of 2026-12-28: **8 of 9 pass**
+([results file](scenarios/launch-results-v8.json), [pass rules](scenarios/scenarios.mjs)).
+Pass rules version 8, seeds 101 to 110, engine source `d549823e76b57e0f396f5c5f1b81dee36511b045`,
+module SHA-256 `88d71fdae3970b39fa191b5b6aceaa4562b8bdd68986eefee7bff5258abfe78e`.
 
 | Test | What it asks | Result |
 |---|---|---|
@@ -126,13 +126,12 @@ The rules have since moved to version 8, and no full run under them is recorded 
 | trail | Do ants gather on the scented path to food? | pass |
 | reroute | Do they find a way round a new wall? | pass |
 | switch | Do they move to a new food source? | pass |
-| growth | Does a fed colony grow and a starved one shrink? | **fail** |
-| shock | Does a colony recover after losing ants? | **fail** |
+| growth | Does a fed colony grow and a starved one shrink? | pass |
+| shock | Does a colony recover after losing ants? | pass |
 | inherit-genes | Do children get their parents' genes, changed only by mutation? | pass |
-| inherit-selection | Do genes shift when the best carriers breed? | **fail** |
+| inherit-selection | Do genes shift when the best carriers breed? | **fail** (shift 0.019 with selection, 0.003 without) |
 | survive | Does a colony live for 30 minutes, and die without food? | pass |
 
-Growth and shock failed, so do not claim that colonies grow and recover as the rules ask.
 Inherit-selection failed, so do not claim that colonies evolve.
 
 <!-- /behaviour-results -->
