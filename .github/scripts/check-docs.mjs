@@ -7,8 +7,8 @@ const files = execFileSync("git", ["ls-files", "-z", "*.md"], { encoding: "utf8"
 const problems = [];
 
 for (const file of files) {
-  // Links inside code are examples, not links.
-  const text = readFileSync(file, "utf8").replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
+  // Links inside code are examples, and links inside comments are not shown.
+  const text = readFileSync(file, "utf8").replace(/<!--[\s\S]*?-->/g, "").replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
   const targets = [...text.matchAll(/\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)|\b(?:src|srcset|href)="([^"]+)"/g)];
   for (const match of targets) {
     const target = match[1] ?? match[2];

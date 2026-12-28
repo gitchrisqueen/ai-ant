@@ -1,20 +1,77 @@
 # AI_ANT
 
-An ant colony simulator in Blood and WebAssembly, for watching colonies live, breed and compete in a web page.
-
-**Status (2026-12-28): prototype.** It runs. 6 of its 9 behaviour tests pass: growth, shock and inherit-selection fail.
+Watch ant colonies find food, lay scent trails and compete, in a simulation you can poke at in a web page.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-light.png">
   <img src="docs/images/colony-dark.png" alt="Two ant colonies in the browser page. Ants follow glowing scent trails between their nests and patches of food, beside controls for brains, world tools and environment settings.">
 </picture>
 
-The screenshot is a headless browser capture of an earlier prototype build (`529f875`).
+<!-- Close-up slot. Add docs/images/colony-close.png, then uncomment the line below.
+<img src="docs/images/colony-close.png" alt="Ants close up, on a scent trail.">
+-->
 
-## Why
+**[Play it in your browser](https://gitchrisqueen.github.io/ai-ant/play/)** ·
+**[Home page](https://gitchrisqueen.github.io/ai-ant/)** ·
+[![ci](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml)
+
+**Status (2026-12-28): prototype.** It runs. 6 of its 9 behaviour tests pass: growth, shock and inherit-selection fail.
 
 A colony finds short paths, shares work and adapts to change, although no ant has a plan.
 This project is a place to watch that happen, to disturb it, and to compare colony setups with tests that can be run again.
+
+## Where to start
+
+| You are | Start here |
+|---|---|
+| Just curious | [Play it](https://gitchrisqueen.github.io/ai-ant/play/) |
+| A student or teacher | [What the behaviour tests show](#tests-and-checks) and the [notes on real ants](docs/research/ants.md) |
+| An ant or simulation researcher | [The specification](docs/contract.md), the [limits](#limits) and [how to repeat a result](CONTRIBUTING.md#report-a-result) |
+| An AI developer | The [brain interface](docs/contract.md#brain-blood) and the [Arena](arena/README.md) |
+| A Blood developer | [The engine](core/README.md) and [how we build](AGENTS.md) |
+| A contributor | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| An AI agent | [AGENTS.md](AGENTS.md) |
+
+## What you can do
+
+- Watch one or two colonies forage, each with hand-written rules or a small neural network.
+- Add food and walls, erase them, remove ants, wipe scent and change the environment.
+- Click an ant to see its genes, and follow population and genes over time.
+- Match two colony setups in the Arena and see which brings home more.
+- Let a scripted or AI strategist steer a colony, save the recording and replay it.
+
+## Built with Blood
+
+The engine and the ant brains are written in [Blood](https://github.com/anomalyco/blood)
+([blood-lang.org](https://blood-lang.org)), pinned here to v0.0.25.
+
+> Blood is early pre-alpha. Its authors say it will change a lot, with no backward compatibility before 1.0.
+
+Checked on 2026-12-28, at commit `f2ea91d`:
+
+- The engine compiles to one WebAssembly module of 147,575 bytes (50,791 with `gzip -9`).
+- The module has no imports. The loader refuses one that does.
+- `./dev test` runs 54 Blood tests.
+- The first Blood code here is dated 2026-12-28 (commit `422aab4`).
+
+One ant's decision, from [core/brain.blood](core/brain.blood). The fence says Rust only for the colours.
+
+```rust
+pub fn decide(kind: u32, genes: [f32], obs: [f32], mut act: [f32]) {
+    if act.len() < ACT { return }
+    if genes.len() < GENES || obs.len() < OBS {
+        act[0] = 0.0
+        act[1] = 0.0
+        act[2] = 0.0
+        return
+    }
+    if kind == 1u32 {
+        decide_net(genes, obs, mut act)
+    } else {
+        decide_rules(genes, obs, mut act)
+    }
+}
+```
 
 ## Quick start
 
