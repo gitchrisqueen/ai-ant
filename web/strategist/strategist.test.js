@@ -1,0 +1,470 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  info,
+  manifest,
+  createStrategist,
+  createScriptedStrategist,
+  decideScripted,
+  scriptedInfo,
+  validateActions,
+  parseModelOutput,
+  validateManifest,
+  buildPromptMessages,
+  parseStats,
+  createDecisionRecorder,
+  createReplayStrategist,
+  TOOLS,
+  CONSTRAINED_JSON_SCHEMA,
+} from "./index.js";
+import { getAdapter, listRuntimes } from "./adapters/index.js";
+
+function makeStats(overrides = {}) {
+  const s = new Float32Array(20);
+  s[0] = overrides.tick ?? 300;
+  s[1] = overrides.ants ?? 100;
+  s[2] = overrides.eggs ?? 10;
+  s[3] = overrides.larvae ?? 15;
+  s[4] = overrides.pupae ?? 8;
+  s[5] = overrides.food ?? 120;
+  s[6] = overrides.births ?? 30;
+  s[7] = overrides.deaths ?? 20;
+  s[8] = overrides.meanGen ?? 1.4;
+  s[9] = overrides.maxGen ?? 3;
+  s[10] = overrides.delivered ?? 85;
+  // Mean genes 0..7
+  for (let i = 0; i < 8; i++) s[11 + i] = 0.5;
+  if (overrides.genes) {
+    for (let i = 0; i < 8; i++) {
+      if (overrides.genes[i] !== undefined) s[11 + i] = overrides.genes[i];
+    }
+  }
+  s[19] = overrides.carrying ?? 12;
+  return s;
+}
+
+function makeHistory(points) {
+  return points.map((p) => ({
+    tick: p.tick,
+    stats: makeStats(p),
+  }));
+}
+
+function createMockWorker({ onDecide, failLoad = false, delayMs = 0 } = {}) {
+  let terminated = false;
+  const sent = [];
+  const worker = {
+    sent,
+    get terminated() {
+      return terminated;
+    },
+    onmessage: null,
+    onerror: null,
+    postMessage(msg) {
+      sent.push(msg);
+      const reply = (payload) => {
+        if (terminated) return;
+        if (typeof worker.onmessage === "function") {
+          worker.onmessage({ data: payload });
+        }
+      };
+      const schedule = (fn) => (delayMs > 0 ? setTimeout(fn, delayMs) : queueMicrotask(fn));
+
+      if (msg.type === "load") {
+        schedule(() => {
+          if (failLoad) {
+            reply({ id: msg.id, type: "error", message: "simulated load failure" });
+          } else {
+            reply({ type: "status", status: { state: "loading", progress: 100 } });
+            reply({ id: msg.id, type: "loaded", device: "wasm", dtype: "q4" });
+          }
+        });
+      } else if (msg.type === "decide") {
+        schedule(() => {
+          const out = onDecide ? onDecide(msg) : '{"set_foragers":{"value":0.7,"reason":"steady foraging"}}';
+          if (out && typeof out === "object" && out.error) {
+            reply({ id: msg.id, type: "error", message: out.error });
+          } else {
+            reply({ id: msg.id, type: "result", rawText: out, durationMs: 12.5 });
+          }
+        });
+      }
+    },
+    terminate() {
+      terminated = true;
+    },
+  };
+  return worker;
+}
+
+test("contract info export has required fields and pinned revision", () => {
+  const required = ["name", "model", "version", "license", "source", "downloadBytes", "runtime", "revision"];
+  for (const key of required) {
+    assert.ok(Object.hasOwn(info, key), `info missing ${key}`);
+  }
+  assert.match(info.revision, /^[0-9a-f]{40}$/i);
+  assert.equal(typeof info.downloadBytes, "number");
+  assert.ok(info.downloadBytes > 0 && info.downloadBytes < 2_000_000_000);
+  assert.equal(info.license, "Apache-2.0");
+});
+
+test("models.json manifest validates cleanly and every entry has an adapter", () => {
+  const res = validateManifest(manifest);
+  assert.equal(res.ok, true, `manifest errors: ${res.errors.join("; ")}`);
+  assert.ok(manifest.models.length >= 2);
+  for (const m of manifest.models) {
+    const adapter = getAdapter(m.runtime);
+    assert.equal(typeof adapter.load, "function");
+    assert.equal(typeof adapter.generate, "function");
+    assert.equal(typeof adapter.dispose, "function");
+  }
+  assert.ok(listRuntimes().includes("transformers.js"));
+  assert.ok(listRuntimes().includes("wllama"));
+});
+
+test("checker accepts valid actions and boundary values", () => {
+  const ok1 = validateActions([
+    { tool: "set_foragers", value: 0, reason: "stay inside" },
+    { tool: "set_scent", value: 2, reason: "max trail" },
+    { tool: "set_brood_feed", value: 1, reason: "feed all brood" },
+  ]);
+  assert.equal(ok1.ok, true);
+  assert.equal(ok1.actions.length, 3);
+
+  const okEmpty = validateActions([]);
+  assert.equal(okEmpty.ok, true);
+  assert.deepEqual(okEmpty.actions, []);
+
+  const parsedMap = parseModelOutput(
+    JSON.stringify({
+      set_brood_feed: { value: 0.4, reason: "moderate brood" },
+      set_foragers: { value: 0.85, reason: "low food" },
+    })
+  );
+  assert.equal(parsedMap.ok, true);
+  assert.deepEqual(parsedMap.actions, [
+    { tool: "set_foragers", value: 0.85, reason: "low food" },
+    { tool: "set_brood_feed", value: 0.4, reason: "moderate brood" },
+  ]);
+
+  const parsedEmptyObj = parseModelOutput("{}");
+  assert.equal(parsedEmptyObj.ok, true);
+  assert.deepEqual(parsedEmptyObj.actions, []);
+
+  const parsedWrapper = parseModelOutput(
+    JSON.stringify({
+      actions: [{ tool: "set_scent", value: 1.25, reason: "good trail" }],
+    })
+  );
+  assert.equal(parsedWrapper.ok, true);
+  assert.equal(parsedWrapper.actions.length, 1);
+});
+
+test("checker rejects bad tools, duplicate tools, and more than 3 actions", () => {
+  const badToolNames = [
+    "set_temperature",
+    "add_food",
+    "set_key_5",
+    "",
+    "__proto__",
+    "constructor",
+    "toString",
+    123,
+    null,
+  ];
+  for (const tool of badToolNames) {
+    const r = validateActions([{ tool, value: 0.5, reason: "test" }]);
+    assert.equal(r.ok, false, `should reject tool ${String(tool)}`);
+    assert.deepEqual(r.actions, []);
+  }
+
+  const dup = validateActions([
+    { tool: "set_foragers", value: 0.5, reason: "first" },
+    { tool: "set_foragers", value: 0.8, reason: "second" },
+  ]);
+  assert.equal(dup.ok, false);
+
+  const tooMany = validateActions([
+    { tool: "set_foragers", value: 0.5, reason: "a" },
+    { tool: "set_scent", value: 1.0, reason: "b" },
+    { tool: "set_brood_feed", value: 0.5, reason: "c" },
+    { tool: "set_foragers", value: 0.6, reason: "d" },
+  ]);
+  assert.equal(tooMany.ok, false);
+
+  const badTopKey = parseModelOutput('{"set_temperature":{"value":0.5,"reason":"warm"}}');
+  assert.equal(badTopKey.ok, false);
+});
+
+test("checker rejects bad numbers (out of range, NaN, Infinity, non-numbers)", () => {
+  const cases = [
+    { tool: "set_foragers", value: -0.01 },
+    { tool: "set_foragers", value: 1.01 },
+    { tool: "set_scent", value: -0.1 },
+    { tool: "set_scent", value: 2.001 },
+    { tool: "set_brood_feed", value: -1 },
+    { tool: "set_brood_feed", value: 1.5 },
+    { tool: "set_foragers", value: Number.NaN },
+    { tool: "set_foragers", value: Number.POSITIVE_INFINITY },
+    { tool: "set_foragers", value: Number.NEGATIVE_INFINITY },
+    { tool: "set_foragers", value: "0.5" },
+    { tool: "set_scent", value: true },
+    { tool: "set_brood_feed", value: null },
+    { tool: "set_brood_feed", value: undefined },
+    { tool: "set_foragers", value: {} },
+  ];
+  for (const c of cases) {
+    const r = validateActions([{ tool: c.tool, value: c.value, reason: "test" }]);
+    assert.equal(r.ok, false, `should reject ${c.tool}=${String(c.value)}`);
+    assert.deepEqual(r.actions, []);
+  }
+
+  assert.equal(parseModelOutput('{"set_foragers":{"value":1.2,"reason":"too high"}}').ok, false);
+  assert.equal(parseModelOutput('{"set_scent":{"value":-0.5,"reason":"negative"}}').ok, false);
+  assert.equal(parseModelOutput('{"set_brood_feed":{"value":"0.5","reason":"string num"}}').ok, false);
+});
+
+test("checker rejects extra fields at every nesting level and malformed untrusted text", () => {
+  const extraInAction = validateActions([
+    { tool: "set_foragers", value: 0.5, reason: "ok", extra: 1 },
+  ]);
+  assert.equal(extraInAction.ok, false);
+
+  const extraInMapEntry = parseModelOutput(
+    '{"set_foragers":{"value":0.5,"reason":"ok","colony":0}}'
+  );
+  assert.equal(extraInMapEntry.ok, false);
+
+  const extraInTopMap = parseModelOutput(
+    '{"set_foragers":{"value":0.5,"reason":"ok"},"notes":"hi"}'
+  );
+  assert.equal(extraInTopMap.ok, false);
+
+  const extraInWrapper = parseModelOutput(
+    '{"actions":[{"tool":"set_foragers","value":0.5,"reason":"ok"}],"meta":1}'
+  );
+  assert.equal(extraInWrapper.ok, false);
+
+  const missingReason = validateActions([{ tool: "set_foragers", value: 0.5 }]);
+  assert.equal(missingReason.ok, false);
+
+  const emptyReason = validateActions([{ tool: "set_foragers", value: 0.5, reason: "   " }]);
+  assert.equal(emptyReason.ok, false);
+
+  const controlReason = validateActions([{ tool: "set_foragers", value: 0.5, reason: "bad\nline" }]);
+  assert.equal(controlReason.ok, false);
+
+  const malformed = [
+    "",
+    "   ",
+    "not json",
+    '```json\n{"set_foragers":{"value":0.5,"reason":"ok"}}\n```',
+    '{"set_foragers":{"value":0.5,"reason":"ok"}} trailing text',
+    "42",
+    '"hello"',
+    "null",
+    null,
+    undefined,
+    123,
+    "x".repeat(5000),
+  ];
+  for (const raw of malformed) {
+    const r = parseModelOutput(raw);
+    assert.equal(r.ok, false);
+    assert.deepEqual(r.actions, []);
+  }
+});
+
+test("scripted strategist gives valid actions across diverse sample colony stats", async () => {
+  const statuses = [];
+  const strategist = await createScriptedStrategist({ onStatus: (s) => statuses.push(s) });
+  await strategist.load();
+  assert.equal(statuses.at(-1)?.state, "ready");
+  assert.equal(scriptedInfo.downloadBytes, 0);
+
+  const scenarios = [
+    {
+      name: "starving colony",
+      stats: makeStats({ tick: 600, ants: 80, food: 10, carrying: 2, larvae: 20 }),
+      history: makeHistory([
+        { tick: 300, ants: 95, food: 45, delivered: 20, carrying: 3 },
+        { tick: 450, ants: 88, food: 25, delivered: 22, carrying: 2 },
+      ]),
+      check: (actions) => {
+        const byTool = Object.fromEntries(actions.map((a) => [a.tool, a.value]));
+        assert.ok(byTool.set_foragers >= 0.8, "should boost foragers when starving");
+        assert.ok(byTool.set_brood_feed <= 0.25, "should cut brood feed when starving");
+      },
+    },
+    {
+      name: "booming surplus colony",
+      stats: makeStats({ tick: 1800, ants: 140, food: 260, carrying: 32, larvae: 35, delivered: 420 }),
+      history: makeHistory([
+        { tick: 1500, ants: 120, food: 200, delivered: 350, carrying: 25 },
+        { tick: 1650, ants: 130, food: 230, delivered: 385, carrying: 28 },
+      ]),
+      check: (actions) => {
+        const byTool = Object.fromEntries(actions.map((a) => [a.tool, a.value]));
+        assert.ok(byTool.set_brood_feed >= 0.8, "should feed brood well during surplus");
+        assert.ok(byTool.set_scent >= 1.3, "should reinforce strong food trails");
+      },
+    },
+    {
+      name: "small struggling colony",
+      stats: makeStats({ tick: 900, ants: 12, food: 50, carrying: 1, eggs: 2, larvae: 2, pupae: 1 }),
+      history: [],
+    },
+    {
+      name: "no carriers exploring",
+      stats: makeStats({ tick: 450, ants: 90, food: 90, carrying: 0, delivered: 0 }),
+      history: makeHistory([{ tick: 300, ants: 92, food: 100, carrying: 0, delivered: 0 }]),
+    },
+    {
+      name: "healthy balanced start",
+      stats: makeStats({ tick: 150, ants: 100, food: 200, carrying: 10, delivered: 15 }),
+      history: [],
+    },
+  ];
+
+  for (const sc of scenarios) {
+    const actions = await strategist.decide(sc.stats, sc.history);
+    const checked = validateActions(actions);
+    assert.equal(checked.ok, true, `${sc.name}: ${checked.error}`);
+    assert.ok(actions.length >= 1 && actions.length <= 3, `${sc.name}: expected 1..3 actions`);
+    if (sc.check) sc.check(actions);
+
+    // Deterministic check
+    const again = decideScripted(sc.stats, sc.history);
+    assert.deepEqual(again, actions);
+  }
+
+  // Dead colony returns []
+  const dead = await strategist.decide(makeStats({ ants: 0, eggs: 0, larvae: 0, pupae: 0, food: 0 }), []);
+  assert.deepEqual(dead, []);
+
+  strategist.dispose();
+  assert.deepEqual(await strategist.decide(makeStats(), []), []);
+});
+
+test("AI strategist loads worker lazily only on load(), returns [] before load, and rejects bad worker output", async () => {
+  let workerSpawns = 0;
+  let nextRaw = '{"set_foragers":{"value":0.75,"reason":"food dropping"},"set_scent":{"value":1.4,"reason":"active trail"}}';
+  let activeWorker = null;
+  const statuses = [];
+  const recorder = createDecisionRecorder(info);
+
+  const strategist = await createStrategist({
+    onStatus: (s) => statuses.push(s),
+    onDecision: (d) => recorder.record(d),
+    workerFactory: () => {
+      workerSpawns++;
+      activeWorker = createMockWorker({ onDecide: () => nextRaw });
+      return activeWorker;
+    },
+  });
+
+  // Before load(): zero workers spawned, decide() returns []
+  assert.equal(workerSpawns, 0);
+  assert.deepEqual(await strategist.decide(makeStats(), []), []);
+  assert.equal(workerSpawns, 0);
+
+  // Now call load()
+  await strategist.load();
+  assert.equal(workerSpawns, 1);
+  assert.equal(activeWorker.sent[0].type, "load");
+  assert.equal(activeWorker.sent[0].entry.revision, info.revision);
+  assert.equal(statuses.at(-1)?.state, "ready");
+
+  // Valid model output -> validated actions
+  const s1 = makeStats({ tick: 600, food: 60 });
+  const h1 = makeHistory([{ tick: 450, food: 90 }]);
+  const actions1 = await strategist.decide(s1, h1);
+  assert.deepEqual(actions1, [
+    { tool: "set_foragers", value: 0.75, reason: "food dropping" },
+    { tool: "set_scent", value: 1.4, reason: "active trail" },
+  ]);
+
+  // Untrusted bad model outputs -> [] without crashing
+  for (const bad of [
+    '{"set_foragers":{"value":99,"reason":"invalid range"}}',
+    '{"hack_tool":{"value":0.5,"reason":"unknown"}}',
+    '{"set_foragers":{"value":0.5,"reason":"ok","extra":1}}',
+    "not json at all",
+    { error: "OOM inside worker" },
+  ]) {
+    nextRaw = bad;
+    const out = await strategist.decide(makeStats({ tick: 750 }), h1);
+    assert.deepEqual(out, []);
+  }
+
+  // Verify decision recorder captured all decisions with model & revision
+  const log = recorder.exportLog();
+  assert.equal(log.format, 1);
+  assert.equal(log.model.revision, info.revision);
+  assert.equal(log.decisions.length, 6);
+  assert.equal(log.decisions[0].valid, true);
+  assert.equal(log.decisions[1].valid, false);
+
+  // Replay strategist reproduces the valid recorded decision deterministically
+  const replay = await createReplayStrategist(log);
+  await replay.load();
+  assert.deepEqual(await replay.decide(s1), actions1);
+  assert.deepEqual(await replay.decide(makeStats({ tick: 9999 })), []);
+  replay.dispose();
+
+  // Dispose terminates worker and returns [] afterwards
+  strategist.dispose();
+  assert.equal(activeWorker.terminated, true);
+  assert.deepEqual(await strategist.decide(makeStats({ tick: 900 }), []), []);
+});
+
+test("overlapping decide() calls do not pile up and fallbackOnError activates scripted fallback", async () => {
+  const strategist = await createStrategist({
+    workerFactory: () => createMockWorker({ delayMs: 30 }),
+  });
+  await strategist.load();
+
+  const p1 = strategist.decide(makeStats({ tick: 300 }), []);
+  const p2 = strategist.decide(makeStats({ tick: 330 }), []);
+  assert.deepEqual(await p2, [], "overlapping call should resolve immediately to []");
+  const r1 = await p1;
+  assert.equal(r1.length, 1);
+  strategist.dispose();
+
+  const fbStatuses = [];
+  const fb = await createStrategist({
+    fallbackOnError: true,
+    onStatus: (s) => fbStatuses.push(s),
+    workerFactory: () => createMockWorker({ failLoad: true }),
+  });
+  await fb.load();
+  assert.equal(fbStatuses.at(-1)?.state, "fallback");
+  const fbActions = await fb.decide(makeStats({ tick: 300, food: 15 }), []);
+  assert.equal(validateActions(fbActions).ok, true);
+  assert.ok(fbActions.length >= 1);
+  fb.dispose();
+});
+
+test("prompt builder handles Float32Array stats, 12-entry history, and malformed input safely", () => {
+  const history = [];
+  for (let i = 0; i < 15; i++) {
+    history.push({ tick: i * 150, stats: makeStats({ tick: i * 150, food: 200 - i * 5, delivered: i * 10 }) });
+  }
+  const current = makeStats({ tick: 2250, food: 110, delivered: 160 });
+  const msgs = buildPromptMessages(current, history, { lastApplied: { set_foragers: 0.7 } });
+  assert.equal(msgs.length, 2);
+  assert.equal(msgs[0].role, "system");
+  assert.equal(msgs[1].role, "user");
+  assert.ok(msgs[1].content.includes("t=2250"));
+  assert.ok(msgs[1].content.includes("Last set: set_foragers=0.7"));
+  // Keep prompt compact for small local models
+  assert.ok(msgs[0].content.length + msgs[1].content.length < 1400);
+
+  // Malformed stats never throw
+  const safe = parseStats(null);
+  assert.equal(safe.tick, 0);
+  assert.equal(safe.ants, 0);
+  assert.equal(Object.keys(TOOLS).length, 3);
+  assert.equal(CONSTRAINED_JSON_SCHEMA.additionalProperties, false);
+});
