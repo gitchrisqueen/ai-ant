@@ -10,10 +10,9 @@
       "runtime": "transformers.js",
       "runtimeVersion": "4.4.0",
       "structuredOutputVersion": "4.4.0",
-      "runtimeSource": "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.min.js",
+      "runtimeSource": "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/+esm",
       "runtimeExtraSources": [
         "https://cdn.jsdelivr.net/npm/@huggingface/transformers-structured-output@4.4.0/+esm",
-        "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/+esm",
         "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/"
       ],
       "source": "onnx-community/Qwen3-0.6B-ONNX-OPT",
@@ -81,10 +80,9 @@
       "runtime": "transformers.js",
       "runtimeVersion": "4.4.0",
       "structuredOutputVersion": "4.4.0",
-      "runtimeSource": "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.min.js",
+      "runtimeSource": "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/+esm",
       "runtimeExtraSources": [
         "https://cdn.jsdelivr.net/npm/@huggingface/transformers-structured-output@4.4.0/+esm",
-        "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/+esm",
         "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/"
       ],
       "source": "HuggingFaceTB/SmolLM2-360M-Instruct",

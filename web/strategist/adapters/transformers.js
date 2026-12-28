@@ -3,11 +3,13 @@
 
 const DEFAULT_CDN = "https://cdn.jsdelivr.net/npm";
 
-function runtimeUrls(entry) {
+// The structured-output package imports transformers' +esm build, so the adapter must
+// import that same URL or the browser loads the library twice.
+export function runtimeUrls(entry) {
   const ver = entry.runtimeVersion;
   const soVer = entry.structuredOutputVersion || ver;
   const tfUrl =
-    entry.runtimeSource || `${DEFAULT_CDN}/@huggingface/transformers@${ver}/dist/transformers.min.js`;
+    entry.runtimeSource || `${DEFAULT_CDN}/@huggingface/transformers@${ver}/+esm`;
   const soUrl =
     (Array.isArray(entry.runtimeExtraSources) && entry.runtimeExtraSources[0]) ||
     `${DEFAULT_CDN}/@huggingface/transformers-structured-output@${soVer}/+esm`;

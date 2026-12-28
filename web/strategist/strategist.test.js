@@ -1035,3 +1035,11 @@ test("reloads stop after three timeouts in a row, and a good answer resets the c
     strategist.dispose();
   }
 });
+
+test("the adapter imports the same transformers build that structured output imports", () => {
+  for (const entry of manifest.models.filter((m) => m.runtime === "transformers.js")) {
+    const { tfUrl } = transformersAdapter.runtimeUrls(entry);
+    assert.equal(tfUrl, `https://cdn.jsdelivr.net/npm/@huggingface/transformers@${entry.runtimeVersion}/+esm`);
+    assert.equal(describeDownload(entry.id).runtimeSources.filter((u) => u.includes("/transformers@")).length, 1);
+  }
+});
