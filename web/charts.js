@@ -120,7 +120,7 @@ export function drawPopulationChart(canvas, history, hasColony1, isDark) {
     drawLine(ctx, history, (s) => s.pop1, maxPop, w, h, pad, col1, false);
   }
 
-  // Axis labels
+  // Axis labels (left = ants, top-right = stored food scale)
   ctx.fillStyle = isDark ? "#9da297" : "#625c51";
   ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.textAlign = "right";
@@ -128,6 +128,12 @@ export function drawPopulationChart(canvas, history, hasColony1, isDark) {
   ctx.fillText(String(maxPop), pad.left - 4, pad.top - 2);
   ctx.textBaseline = "bottom";
   ctx.fillText("0", pad.left - 4, h - pad.bottom + 2);
+
+  ctx.fillStyle = food0Col;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "top";
+  ctx.fillText(`${maxFood} food`, w - pad.right, pad.top - 2);
+  ctx.fillStyle = isDark ? "#9da297" : "#625c51";
 
   if (history.length > 0) {
     const firstSec = Math.round(history[0].tick / 30);
