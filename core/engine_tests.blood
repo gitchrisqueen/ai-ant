@@ -1204,6 +1204,9 @@ priv fn test_swap_ants(mut w: World) {
     let age = w.ant_max_age[0]
     w.ant_max_age[0] = w.ant_max_age[1]
     w.ant_max_age[1] = age
+    let id = w.ant_id[0]
+    w.ant_id[0] = w.ant_id[1]
+    w.ant_id[1] = id
 }
 
 // Two ants of two colonies on a heap with one load. Returns the colony that got it.
@@ -1497,3 +1500,30 @@ test "walls: only walls joined to the new one are searched for a free place" {
     let c = find_cluster(w, p)
     assert c.count == 2u64
 }
+
+// Two ants of one colony alike in life span and place, on a heap with one load. Returns the
+// id of the one that got it.
+priv fn test_twins(seed: u32, swapped: bool) -> u32 {
+    let .Some(w) = world_new(seed, 4u32, 4u32, 2u32, 1u32, 0u32, 0u32) else {
+        return 0u32
+    }
+    test_wall_setup(mut w)
+    w.thing_count = 0u32
+    w.ant_max_age[1] = w.ant_max_age[0]
+    if swapped { test_swap_ants(mut w) }
+    let _ = apply_input(mut w, 1u32, 2.0f32, 2.0f32, 1.0f32)
+    step_one_tick(mut w)
+    for i in 0u64..2u64 {
+        if w.ant_state[i] == STATE_CARRY { return w.ant_id[i] }
+    }
+    0u32
+}
+
+test "order: two ants alike in colony, life span and place: the same one wins in either order" {
+    for seed in 1u32..41u32 {
+        let a = test_twins(seed, false)
+        assert a != 0u32
+        assert test_twins(seed, true) == a
+    }
+}
+
