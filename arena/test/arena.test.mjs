@@ -14,6 +14,7 @@ import {
   REPORT_TOURNAMENT_SEEDS,
   checkEntry,
   createMatch,
+  DEFAULT_MATCH_OPTIONS,
   playMatch,
   runTournament,
   verifyResults,
@@ -772,4 +773,13 @@ test("tuneEntry rejects overlapping train/test seeds and evaluates on held-out t
   );
   assert.equal(report.testResult.confidence, 0.95);
   assert.equal(report.testResult.rateDeltaCi.length, 2);
+});
+
+test("an ant limit below the number of colonies is refused, and the default is 5000", async () => {
+  assert.equal(DEFAULT_MATCH_OPTIONS.maxAnts, 5000);
+  const module = await loadFakeEngine();
+  const entry = { format: 1, name: "a", author: "t", brain: 0 };
+  assert.throws(() => createMatch(module, entry, entry, { maxAnts: 1, ticks: 10 }), /below the number of colonies in a match \(2\)/);
+  assert.throws(() => runTournament(module, [entry, { ...entry, name: "b" }], { maxAnts: 1 }), /below the number of colonies/);
+  assert.doesNotThrow(() => createMatch(module, entry, entry, { maxAnts: 2, ticks: 10 }).cancel());
 });

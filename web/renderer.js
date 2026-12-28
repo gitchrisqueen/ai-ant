@@ -1,7 +1,10 @@
 // WebGL2 instanced renderer with automatic Canvas 2D fallback.
-// Zero external assets: procedural scent textures, SDF terrain/food/nests, and instanced ant geometry.
+// Zero external assets: sprite ants (ants.js), ground and scent (ground.js), shapes for food, walls and nests.
 
 import { WORLD_W, WORLD_H, FIELD_W, FIELD_H, ANT_STRIDE, THING_STRIDE } from "./engine.js";
+import { createProgram } from "./gl.js";
+import { createAntPass } from "./ants.js";
+import { createGroundPass } from "./ground.js";
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -55,136 +58,38 @@ const PALETTES = {
   },
 };
 
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+
+// Colours from docs/graphics.md for the sprite ants and the scent. `rim` is the ground-coloured edge
+// around an ant, `mark` how solid the home marks are at the whole field.
+const SPRITE_COLORS = {
+  light: {
+    antA: hex("#7A2508"), antB: hex("#0A3A5E"), oval: hex("#CFE6F5"), ground: hex("#EFE7D8"),
+    foodFill: hex("#C9B24A"), foodEdge: hex("#6B5E12"), reticle: [0.15, 0.13, 0.11], rim: 0.75, gain: 1,
+    fillA: hex("#E8853F"), fillB: hex("#4E9BD1"), mark: 0.45,
+  },
+  dark: {
+    antA: hex("#FFB27A"), antB: hex("#8FD3FF"), oval: hex("#0A3A5E"), ground: hex("#151815"),
+    foodFill: hex("#D8C65A"), foodEdge: hex("#4A4210"), reticle: [0.95, 0.92, 0.84], rim: 0.7, gain: 0.84,
+    fillA: hex("#B4501A"), fillB: hex("#1F6A9E"), mark: 0.55,
+  },
+};
+
+const SOFTWARE = /swiftshader|llvmpipe|software|mesa offscreen|basic render/i;
+
+// True where a real GPU would draw. Asked on a spare canvas, so the page's canvas stays free for 2D.
+function hasGpu() {
+  const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+  if (!gl) return false;
+  const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+  const name = gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || "";
+  gl.getExtension("WEBGL_lose_context")?.loseContext();
+  return !SOFTWARE.test(name);
+}
+
 function rgbCss(c, a = 1) {
   return `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`;
 }
-
-// Build a crisp directional ant silhouette in local world units (+x = forward heading).
-// Compact 13-triangle mesh keeps 5,000+ instanced ants fast even on software WebGL2.
-// Vertex layout: [x, y, partId] where partId: 0=gaster, 1=thorax/head/antennae, 2=carried morsel.
-function buildAntGeometry() {
-  const verts = [];
-  const pushTri = (ax, ay, bx, by, cx, cy, part) => {
-    verts.push(ax, ay, part, bx, by, part, cx, cy, part);
-  };
-  const pushQuad = (x0, y0, x1, y1, halfW, part) => {
-    const dx = x1 - x0;
-    const dy = y1 - y0;
-    const len = Math.hypot(dx, dy) || 1;
-    const nx = (-dy / len) * halfW;
-    const ny = (dx / len) * halfW;
-    pushTri(x0 + nx, y0 + ny, x0 - nx, y0 - ny, x1 + nx, y1 + ny, part);
-    pushTri(x0 - nx, y0 - ny, x1 - nx, y1 - ny, x1 + nx, y1 + ny, part);
-  };
-
-  // Gaster (abdomen) at back (-x): sleek hexagonal oval (4 tris)
-  pushTri(-4.2, 0, -2.9, -1.25, -1.6, -1.2, 0);
-  pushTri(-4.2, 0, -1.6, -1.2, -0.7, 0, 0);
-  pushTri(-4.2, 0, -0.7, 0, -1.6, 1.2, 0);
-  pushTri(-4.2, 0, -1.6, 1.2, -2.9, 1.25, 0);
-
-  // Thorax in middle (2 tris)
-  pushTri(-0.9, 0, 0.0, -0.82, 0.95, 0, 1);
-  pushTri(-0.9, 0, 0.95, 0, 0.0, 0.82, 1);
-
-  // Head at front (+x) (3 tris)
-  pushTri(0.8, 0, 1.7, -0.95, 2.65, 0, 1);
-  pushTri(0.8, 0, 2.65, 0, 1.7, 0.95, 1);
-  // Forward antennae pair (2 slim triangles pointing along +x so heading is unmistakable)
-  pushTri(2.15, -0.28, 3.75, -1.35, 2.55, -0.58, 1);
-  pushTri(2.15, 0.28, 2.55, 0.58, 3.75, 1.35, 1);
-
-  // Carried food morsel held ahead of mandibles (2 tris, visible only when state === 1)
-  pushQuad(2.65, 0, 4.75, 0, 1.05, 2);
-
-  return new Float32Array(verts);
-}
-
-function compileShader(gl, type, src) {
-  const sh = gl.createShader(type);
-  gl.shaderSource(sh, src);
-  gl.compileShader(sh);
-  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-    const log = gl.getShaderInfoLog(sh);
-    gl.deleteShader(sh);
-    throw new Error(`Shader compile failed: ${log}`);
-  }
-  return sh;
-}
-
-function createProgram(gl, vsSrc, fsSrc) {
-  const vs = compileShader(gl, gl.VERTEX_SHADER, vsSrc);
-  const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSrc);
-  const prog = gl.createProgram();
-  gl.attachShader(prog, vs);
-  gl.attachShader(prog, fs);
-  gl.linkProgram(prog);
-  gl.deleteShader(vs);
-  gl.deleteShader(fs);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    const log = gl.getProgramInfoLog(prog);
-    gl.deleteProgram(prog);
-    throw new Error(`Program link failed: ${log}`);
-  }
-  return prog;
-}
-
-const SCENT_VS = `#version 300 es
-precision highp float;
-const vec2 POS[6] = vec2[6](
-  vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 1.0),
-  vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(1.0, 1.0)
-);
-out vec2 v_uv;
-void main() {
-  vec2 p = POS[gl_VertexID];
-  v_uv = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
-  gl_Position = vec4(p, 0.0, 1.0);
-}`;
-
-const SCENT_FS = `#version 300 es
-precision highp float;
-in vec2 v_uv;
-uniform sampler2D u_scent;
-uniform vec3 u_bg;
-uniform vec3 u_grid;
-uniform vec3 u_food0;
-uniform vec3 u_home0;
-uniform vec3 u_food1;
-uniform vec3 u_home1;
-uniform float u_showFood;
-uniform float u_showHome;
-uniform float u_isDark;
-uniform vec2 u_worldSize;
-uniform vec4 u_view; // x, y, width, height in world units
-out vec4 outColor;
-
-void main() {
-  vec3 col = u_bg;
-
-  // Subtle field survey grid (every 64 world units) for nature-documentary instrument feel
-  vec2 wp = u_view.xy + v_uv * u_view.zw;
-  vec2 g = abs(fract(wp / 64.0 - 0.5) - 0.5) / fwidth(wp / 64.0);
-  float line = 1.0 - min(min(g.x, g.y), 1.0);
-  col = mix(col, u_grid, line * 0.28);
-
-  // Soft scent texture (R=c0 food, G=c0 home, B=c1 food, A=c1 home)
-  vec4 s = texture(u_scent, wp / u_worldSize);
-  float f0 = pow(s.r, 0.78) * u_showFood;
-  float h0 = pow(s.g, 0.88) * u_showHome;
-  float f1 = pow(s.b, 0.78) * u_showFood;
-  float h1 = pow(s.a, 0.88) * u_showHome;
-
-  float homeBoost = mix(0.24, 0.30, u_isDark);
-  float foodBoost = mix(0.58, 0.68, u_isDark);
-
-  col = mix(col, u_home0, clamp(h0 * homeBoost, 0.0, 0.45));
-  col = mix(col, u_home1, clamp(h1 * homeBoost, 0.0, 0.45));
-  col = mix(col, u_food0, clamp(f0 * foodBoost, 0.0, 0.72));
-  col = mix(col, u_food1, clamp(f1 * foodBoost, 0.0, 0.72));
-
-  outColor = vec4(col, 1.0);
-}`;
 
 const THING_VS = `#version 300 es
 precision highp float;
@@ -276,86 +181,6 @@ void main() {
   }
 }`;
 
-const ANT_VS = `#version 300 es
-precision highp float;
-layout(location = 0) in vec3 a_mesh;          // localX, localY, partId (0,1,2)
-layout(location = 1) in vec4 a_posHeadState;  // x, y, heading, state
-layout(location = 2) in vec4 a_colAgeEngId;   // colony, age, energy, id
-
-uniform vec4 u_view;
-uniform float u_scale;
-uniform float u_selectedId;
-
-out float v_part;
-out float v_colony;
-out float v_state;
-out float v_energy;
-out float v_selected;
-
-void main() {
-  float state = a_posHeadState.w;
-  float part = a_mesh.z;
-  bool isCarrying = state > 0.5 && state < 1.5;
-  bool isInside = state > 1.5;
-
-  // Hide food morsel if not carrying
-  float partScale = (part > 1.5 && !isCarrying) ? 0.0 : 1.0;
-  float sizeScale = u_scale * (isInside ? 0.72 : 1.0) * partScale;
-
-  float h = a_posHeadState.z;
-  float c = cos(h);
-  float s = sin(h);
-  vec2 local = a_mesh.xy * sizeScale;
-  vec2 rot = vec2(local.x * c - local.y * s, local.x * s + local.y * c);
-  vec2 wp = a_posHeadState.xy + rot;
-
-  vec2 clip = vec2(
-    (wp.x - u_view.x) / u_view.z * 2.0 - 1.0,
-    1.0 - (wp.y - u_view.y) / u_view.w * 2.0
-  );
-
-  v_part = part;
-  v_colony = a_colAgeEngId.x;
-  v_state = state;
-  v_energy = a_colAgeEngId.z;
-  v_selected = abs(a_colAgeEngId.w - u_selectedId) < 0.5 ? 1.0 : 0.0;
-  gl_Position = vec4(clip, 0.0, 1.0);
-}`;
-
-const ANT_FS = `#version 300 es
-precision highp float;
-in float v_part;
-in float v_colony;
-in float v_state;
-in float v_energy;
-in float v_selected;
-
-uniform vec3 u_col0;
-uniform vec3 u_col0Accent;
-uniform vec3 u_col1;
-uniform vec3 u_col1Accent;
-uniform vec3 u_morsel;
-uniform vec3 u_reticle;
-out vec4 outColor;
-
-void main() {
-  if (v_part > 1.5) {
-    outColor = vec4(u_morsel, 1.0);
-    return;
-  }
-  vec3 base = v_colony < 0.5 ? u_col0 : u_col1;
-  vec3 accent = v_colony < 0.5 ? u_col0Accent : u_col1Accent;
-  // Slightly lighter thorax/head for clear directional polarity; subtle tint when carrying
-  float carryBoost = (v_state > 0.5 && v_state < 1.5) ? 0.32 : 0.0;
-  vec3 col = mix(base, accent, (v_part > 0.5 ? 0.36 : 0.0) + carryBoost);
-  col *= 0.82 + 0.18 * clamp(v_energy, 0.0, 1.0);
-  if (v_selected > 0.5) {
-    col = mix(col, u_reticle, 0.45);
-  }
-  float alpha = v_state > 1.5 ? 0.42 : 0.96;
-  outColor = vec4(col, alpha);
-}`;
-
 const OVERLAY_VS = `#version 300 es
 precision highp float;
 layout(location = 0) in vec2 a_corner;
@@ -397,7 +222,7 @@ void main() {
 function createWebGL2Renderer(canvas, maxAnts) {
   const gl = canvas.getContext("webgl2", {
     alpha: false,
-    antialias: true,
+    antialias: false, // shapes smooth their own edges
     powerPreference: "high-performance",
     preserveDrawingBuffer: false,
   });
@@ -409,25 +234,11 @@ function createWebGL2Renderer(canvas, maxAnts) {
   if (dbg) {
     rendererInfo = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || rendererInfo;
   }
-  const isSoftware = /swiftshader|llvmpipe|software|mesa offscreen|basic render/i.test(rendererInfo);
+  const isSoftware = SOFTWARE.test(rendererInfo);
 
   // Programs
-  const scentProg = createProgram(gl, SCENT_VS, SCENT_FS);
   const thingProg = createProgram(gl, THING_VS, THING_FS);
-  const antProg = createProgram(gl, ANT_VS, ANT_FS);
   const overlayProg = createProgram(gl, OVERLAY_VS, OVERLAY_FS);
-
-  // Scent RGBA8 texture (256 x 160)
-  const scentRGBA = new Uint8Array(FIELD_W * FIELD_H * 4);
-  const scentTex = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, scentTex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, FIELD_W, FIELD_H, 0, gl.RGBA, gl.UNSIGNED_BYTE, scentRGBA);
-
-  const scentVao = gl.createVertexArray();
 
   // Shared unit quad corners
   const quadCorners = new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]);
@@ -452,28 +263,6 @@ function createWebGL2Renderer(canvas, maxAnts) {
   gl.vertexAttribPointer(2, 1, gl.FLOAT, false, THING_STRIDE * 4, 16);
   gl.vertexAttribDivisor(2, 1);
 
-  // Ants VAO (instanced procedural ant geometry + direct Float32Array ant records)
-  const antMesh = buildAntGeometry();
-  const antMeshVerts = antMesh.length / 3;
-  const antVao = gl.createVertexArray();
-  gl.bindVertexArray(antVao);
-
-  const antMeshBuf = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, antMeshBuf);
-  gl.bufferData(gl.ARRAY_BUFFER, antMesh, gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-
-  const antInstBuf = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, antInstBuf);
-  gl.bufferData(gl.ARRAY_BUFFER, maxAnts * ANT_STRIDE * 4, gl.DYNAMIC_DRAW);
-  gl.enableVertexAttribArray(1);
-  gl.vertexAttribPointer(1, 4, gl.FLOAT, false, ANT_STRIDE * 4, 0);
-  gl.vertexAttribDivisor(1, 1);
-  gl.enableVertexAttribArray(2);
-  gl.vertexAttribPointer(2, 4, gl.FLOAT, false, ANT_STRIDE * 4, 16);
-  gl.vertexAttribDivisor(2, 1);
-
   // Overlay ring VAO
   const overlayVao = gl.createVertexArray();
   gl.bindVertexArray(overlayVao);
@@ -483,22 +272,11 @@ function createWebGL2Renderer(canvas, maxAnts) {
 
   gl.bindVertexArray(null);
 
-  // Cache uniform locations
-  const uScent = {
-    scent: gl.getUniformLocation(scentProg, "u_scent"),
-    bg: gl.getUniformLocation(scentProg, "u_bg"),
-    grid: gl.getUniformLocation(scentProg, "u_grid"),
-    food0: gl.getUniformLocation(scentProg, "u_food0"),
-    home0: gl.getUniformLocation(scentProg, "u_home0"),
-    food1: gl.getUniformLocation(scentProg, "u_food1"),
-    home1: gl.getUniformLocation(scentProg, "u_home1"),
-    showFood: gl.getUniformLocation(scentProg, "u_showFood"),
-    showHome: gl.getUniformLocation(scentProg, "u_showHome"),
-    isDark: gl.getUniformLocation(scentProg, "u_isDark"),
-    worldSize: gl.getUniformLocation(scentProg, "u_worldSize"),
-    view: gl.getUniformLocation(scentProg, "u_view"),
-  };
+  const antPass = createAntPass(gl, maxAnts);
+  const ground = createGroundPass(gl);
+  let dpr = 1;
 
+  // Cache uniform locations
   const uThing = {
     view: gl.getUniformLocation(thingProg, "u_view"),
     px: gl.getUniformLocation(thingProg, "u_px"),
@@ -513,18 +291,6 @@ function createWebGL2Renderer(canvas, maxAnts) {
     pulse: gl.getUniformLocation(thingProg, "u_pulse"),
   };
 
-  const uAnt = {
-    view: gl.getUniformLocation(antProg, "u_view"),
-    scale: gl.getUniformLocation(antProg, "u_scale"),
-    selectedId: gl.getUniformLocation(antProg, "u_selectedId"),
-    col0: gl.getUniformLocation(antProg, "u_col0"),
-    col0Accent: gl.getUniformLocation(antProg, "u_col0Accent"),
-    col1: gl.getUniformLocation(antProg, "u_col1"),
-    col1Accent: gl.getUniformLocation(antProg, "u_col1Accent"),
-    morsel: gl.getUniformLocation(antProg, "u_morsel"),
-    reticle: gl.getUniformLocation(antProg, "u_reticle"),
-  };
-
   const uOverlay = {
     view: gl.getUniformLocation(overlayProg, "u_view"),
     px: gl.getUniformLocation(overlayProg, "u_px"),
@@ -534,7 +300,6 @@ function createWebGL2Renderer(canvas, maxAnts) {
     dashed: gl.getUniformLocation(overlayProg, "u_dashed"),
   };
 
-  let curCapacity = maxAnts;
   let uploadedVersion = -1;
 
   gl.enable(gl.BLEND);
@@ -545,8 +310,10 @@ function createWebGL2Renderer(canvas, maxAnts) {
     backend: "webgl2",
     rendererInfo,
     isSoftware,
+    ready: antPass.ready,
 
-    resize(cssW, cssH, dpr) {
+    resize(cssW, cssH, density) {
+      dpr = density;
       const pw = Math.max(1, Math.round(cssW * dpr));
       const ph = Math.max(1, Math.round(cssH * dpr));
       if (canvas.width !== pw || canvas.height !== ph) {
@@ -559,12 +326,6 @@ function createWebGL2Renderer(canvas, maxAnts) {
     render(frame) {
       const {
         theme,
-        scentMode,
-        field0Food,
-        field0Home,
-        field1Food,
-        field1Home,
-        hasColony1,
         things,
         thingCount,
         ants,
@@ -576,52 +337,18 @@ function createWebGL2Renderer(canvas, maxAnts) {
       } = frame;
 
       const pal = theme === "dark" ? PALETTES.dark : PALETTES.light;
-      const showFood = scentMode === "both" || scentMode === "food" ? 1 : 0;
-      const showHome = scentMode === "both" || scentMode === "home" ? 1 : 0;
-
       // Upload only what changed since the last draw. A new context starts with nothing uploaded.
       const changed = frame.version !== uploadedVersion;
       uploadedVersion = frame.version;
 
-      if (changed && (showFood || showHome)) {
-        // Pack the visible scent channels into the RGBA8 texture
-        const nCells = FIELD_W * FIELD_H;
-        for (let i = 0; i < nCells; i++) {
-          const o = i << 2;
-          if (showFood) {
-            scentRGBA[o] = field0Food[i];
-            scentRGBA[o + 2] = hasColony1 ? field1Food[i] : 0;
-          }
-          if (showHome) {
-            scentRGBA[o + 1] = field0Home[i];
-            scentRGBA[o + 3] = hasColony1 ? field1Home[i] : 0;
-          }
-        }
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, scentTex);
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FIELD_W, FIELD_H, gl.RGBA, gl.UNSIGNED_BYTE, scentRGBA);
-      }
-
       const view = frame.view; // from camera.js
       const px = view.w / WORLD_W;
 
-      // 1. Background + Scent pass
+      // 1. Ground and scent, over the whole field
+      const colors = SPRITE_COLORS[theme === "dark" ? "dark" : "light"];
+      const zoom = WORLD_W / view.w;
       gl.disable(gl.BLEND);
-      gl.useProgram(scentProg);
-      gl.bindVertexArray(scentVao);
-      gl.uniform1i(uScent.scent, 0);
-      gl.uniform3fv(uScent.bg, pal.bg);
-      gl.uniform3fv(uScent.grid, pal.grid);
-      gl.uniform3fv(uScent.food0, pal.foodScent0);
-      gl.uniform3fv(uScent.home0, pal.homeScent0);
-      gl.uniform3fv(uScent.food1, pal.foodScent1);
-      gl.uniform3fv(uScent.home1, pal.homeScent1);
-      gl.uniform1f(uScent.showFood, showFood);
-      gl.uniform1f(uScent.showHome, showHome);
-      gl.uniform1f(uScent.isDark, theme === "dark" ? 1 : 0);
-      gl.uniform2f(uScent.worldSize, WORLD_W, WORLD_H);
-      gl.uniform4f(uScent.view, view.x, view.y, view.w, view.h);
-      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      ground.draw(frame, colors, canvas.width / view.w, zoom, dpr);
 
       gl.enable(gl.BLEND);
 
@@ -647,31 +374,8 @@ function createWebGL2Renderer(canvas, maxAnts) {
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, thingCount);
       }
 
-      // 3. Ants instanced pass
-      if (antCount > 0) {
-        gl.useProgram(antProg);
-        gl.bindVertexArray(antVao);
-        if (changed) {
-          gl.bindBuffer(gl.ARRAY_BUFFER, antInstBuf);
-          if (antCount > curCapacity) {
-            curCapacity = antCount;
-            gl.bufferData(gl.ARRAY_BUFFER, curCapacity * ANT_STRIDE * 4, gl.DYNAMIC_DRAW);
-          }
-          gl.bufferSubData(gl.ARRAY_BUFFER, 0, ants, 0, antCount * ANT_STRIDE);
-        }
-        gl.uniform4f(uAnt.view, view.x, view.y, view.w, view.h);
-        // Scale ants subtly smaller when very dense (>2000) so individual headings remain legible
-        const antScale = antCount > 2500 ? 0.85 : 1.15;
-        gl.uniform1f(uAnt.scale, antScale);
-        gl.uniform1f(uAnt.selectedId, selectedAnt ? selectedAnt.id : -1);
-        gl.uniform3fv(uAnt.col0, pal.col0);
-        gl.uniform3fv(uAnt.col0Accent, pal.col0Accent);
-        gl.uniform3fv(uAnt.col1, pal.col1);
-        gl.uniform3fv(uAnt.col1Accent, pal.col1Accent);
-        gl.uniform3fv(uAnt.morsel, pal.morsel);
-        gl.uniform3fv(uAnt.reticle, pal.reticle);
-        gl.drawArraysInstanced(gl.TRIANGLES, 0, antMeshVerts, antCount);
-      }
+      // 3. Ants
+      antPass.draw(frame, colors, canvas.width / view.w, zoom);
 
       // 4. Overlay rings (selected ant reticle & interactive tool brush cursor)
       if (selectedAnt || brush) {
@@ -908,11 +612,14 @@ const RESTORE_WAIT_MS = 3000;
 // Returns the renderer and the canvas it draws on. That canvas can differ from the one passed in,
 // so callers attach their listeners to `renderer.canvas`.
 // onContext("lost" | "restored" | "fallback") reports what happens to the WebGL context.
-export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}) {
+// Without a GPU it draws with Canvas 2D. `backend: "webgl"`, or ?draw=webgl in the address, overrides.
+export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}, options = {}) {
+  const forced = options.backend === "webgl" || globalThis.location?.search.includes("draw=webgl");
   let inner = null;
   try {
-    inner = createWebGL2Renderer(canvas, maxAnts);
-  } catch {
+    if (forced || hasGpu()) inner = createWebGL2Renderer(canvas, maxAnts);
+  } catch (err) {
+    console.error("WebGL2 drawing failed, using Canvas 2D:", err);
     // The canvas now belongs to WebGL and can never give a 2D context. Use a fresh one.
     const fresh = canvas.cloneNode(false);
     canvas.replaceWith(fresh);
@@ -963,6 +670,9 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}) {
     rendererInfo,
     isSoftware,
     canvas,
+    get ready() {
+      return inner.ready;
+    },
     resize(cssW, cssH, dpr) {
       size = [cssW, cssH, dpr];
       inner.resize(cssW, cssH, dpr);

@@ -311,6 +311,15 @@ export async function buildSite(options = {}) {
         "MAX_THINGS",
       ],
     },
+    { id: "./sheets.js", src: readFileSync(join(webDir, "sheets.js"), "utf8"), exports: ["SHEETS"] },
+    { id: "./gl.js", src: readFileSync(join(webDir, "gl.js"), "utf8"), exports: ["createProgram", "uniforms"] },
+    {
+      id: "./motion.js",
+      src: readFileSync(join(webDir, "motion.js"), "utf8"),
+      exports: ["createMotion", "antLength", "PACKED", "STRIDE_SHARE", "MAX_PHASE_STEP"],
+    },
+    { id: "./ground.js", src: readFileSync(join(webDir, "ground.js"), "utf8"), exports: ["createGroundPass"] },
+    { id: "./ants.js", src: readFileSync(join(webDir, "ants.js"), "utf8"), exports: ["createAntPass"] },
     {
       id: "./renderer.js",
       src: readFileSync(join(webDir, "renderer.js"), "utf8"),
@@ -330,6 +339,11 @@ export async function buildSite(options = {}) {
       id: "./runlog.js",
       src: readFileSync(join(webDir, "runlog.js"), "utf8"),
       exports: ["createRunLog", "createReplay", "runCommand"],
+    },
+    {
+      id: "./recording.js",
+      src: readFileSync(join(webDir, "recording.js"), "utf8"),
+      exports: ["buildWorld", "createCheck", "parseSeed", "readRecording", "MAX_FILE_BYTES", "SEED_MESSAGE"],
     },
     {
       id: "./charts.js",

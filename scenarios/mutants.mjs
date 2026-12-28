@@ -160,6 +160,15 @@ export const MUTANTS = {
     },
   })),
 
+  // The nest reads as full to the ant limit, as when a colony has hit it.
+  fullNest: mutant((w) => ({
+    readStats: (c, out) => {
+      const ok = w.readStats(c, out);
+      if (out[STAT.TICK] > 0) out[STAT.EGGS] += 20000;
+      return ok;
+    },
+  })),
+
   // Mutation is three times stronger than the setting says.
   wildMutation: mutant((w) => ({
     set: (c, key, v) => w.set(c, key, key === SETTING.MUTATION_RATE ? Math.min(1, v * 3) : v),
