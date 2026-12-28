@@ -156,19 +156,20 @@ uniform float u_showFood;
 uniform float u_showHome;
 uniform float u_isDark;
 uniform vec2 u_worldSize;
+uniform vec4 u_view; // x, y, width, height in world units
 out vec4 outColor;
 
 void main() {
   vec3 col = u_bg;
 
   // Subtle field survey grid (every 64 world units) for nature-documentary instrument feel
-  vec2 wp = v_uv * u_worldSize;
+  vec2 wp = u_view.xy + v_uv * u_view.zw;
   vec2 g = abs(fract(wp / 64.0 - 0.5) - 0.5) / fwidth(wp / 64.0);
   float line = 1.0 - min(min(g.x, g.y), 1.0);
   col = mix(col, u_grid, line * 0.28);
 
   // Soft scent texture (R=c0 food, G=c0 home, B=c1 food, A=c1 home)
-  vec4 s = texture(u_scent, v_uv);
+  vec4 s = texture(u_scent, wp / u_worldSize);
   float f0 = pow(s.r, 0.78) * u_showFood;
   float h0 = pow(s.g, 0.88) * u_showHome;
   float f1 = pow(s.b, 0.78) * u_showFood;
@@ -191,7 +192,7 @@ layout(location = 0) in vec2 a_corner;
 layout(location = 1) in vec4 a_thing0; // kind, x, y, size
 layout(location = 2) in float a_colony;
 
-uniform vec2 u_worldSize;
+uniform vec4 u_view;
 out vec2 v_local;
 out float v_kind;
 out float v_radius;
@@ -208,8 +209,8 @@ void main() {
   float pad = radius + 2.0;
   vec2 worldPos = a_thing0.yz + a_corner * pad;
   vec2 clip = vec2(
-    (worldPos.x / u_worldSize.x) * 2.0 - 1.0,
-    1.0 - (worldPos.y / u_worldSize.y) * 2.0
+    (worldPos.x - u_view.x) / u_view.z * 2.0 - 1.0,
+    1.0 - (worldPos.y - u_view.y) / u_view.w * 2.0
   );
   v_local = a_corner * pad;
   v_kind = kind;
@@ -234,11 +235,12 @@ uniform vec3 u_nestCore;
 uniform vec3 u_col0;
 uniform vec3 u_col1;
 uniform float u_pulse;
+uniform float u_px; // world units per unit of the unzoomed view
 out vec4 outColor;
 
 void main() {
   float d = length(v_local);
-  float aa = 1.2;
+  float aa = 1.2 * u_px;
 
   if (v_kind < 1.5) {
     // Food: organic lobed botanical heap
@@ -280,7 +282,7 @@ layout(location = 0) in vec3 a_mesh;          // localX, localY, partId (0,1,2)
 layout(location = 1) in vec4 a_posHeadState;  // x, y, heading, state
 layout(location = 2) in vec4 a_colAgeEngId;   // colony, age, energy, id
 
-uniform vec2 u_worldSize;
+uniform vec4 u_view;
 uniform float u_scale;
 uniform float u_selectedId;
 
@@ -308,8 +310,8 @@ void main() {
   vec2 wp = a_posHeadState.xy + rot;
 
   vec2 clip = vec2(
-    (wp.x / u_worldSize.x) * 2.0 - 1.0,
-    1.0 - (wp.y / u_worldSize.y) * 2.0
+    (wp.x - u_view.x) / u_view.z * 2.0 - 1.0,
+    1.0 - (wp.y - u_view.y) / u_view.w * 2.0
   );
 
   v_part = part;
@@ -357,7 +359,7 @@ void main() {
 const OVERLAY_VS = `#version 300 es
 precision highp float;
 layout(location = 0) in vec2 a_corner;
-uniform vec2 u_worldSize;
+uniform vec4 u_view;
 uniform vec2 u_center;
 uniform float u_radius;
 out vec2 v_local;
@@ -365,8 +367,8 @@ void main() {
   float pad = u_radius + 3.0;
   vec2 wp = u_center + a_corner * pad;
   vec2 clip = vec2(
-    (wp.x / u_worldSize.x) * 2.0 - 1.0,
-    1.0 - (wp.y / u_worldSize.y) * 2.0
+    (wp.x - u_view.x) / u_view.z * 2.0 - 1.0,
+    1.0 - (wp.y - u_view.y) / u_view.w * 2.0
   );
   v_local = a_corner * pad;
   gl_Position = vec4(clip, 0.0, 1.0);
@@ -378,10 +380,11 @@ in vec2 v_local;
 uniform float u_radius;
 uniform vec3 u_color;
 uniform float u_dashed;
+uniform float u_px;
 out vec4 outColor;
 void main() {
   float d = length(v_local);
-  float ring = 1.0 - smoothstep(0.8, 2.0, abs(d - u_radius));
+  float ring = 1.0 - smoothstep(0.8 * u_px, 2.0 * u_px, abs(d - u_radius));
   if (ring < 0.02) discard;
   if (u_dashed > 0.5) {
     float ang = atan(v_local.y, v_local.x);
@@ -493,10 +496,12 @@ function createWebGL2Renderer(canvas, maxAnts) {
     showHome: gl.getUniformLocation(scentProg, "u_showHome"),
     isDark: gl.getUniformLocation(scentProg, "u_isDark"),
     worldSize: gl.getUniformLocation(scentProg, "u_worldSize"),
+    view: gl.getUniformLocation(scentProg, "u_view"),
   };
 
   const uThing = {
-    worldSize: gl.getUniformLocation(thingProg, "u_worldSize"),
+    view: gl.getUniformLocation(thingProg, "u_view"),
+    px: gl.getUniformLocation(thingProg, "u_px"),
     food: gl.getUniformLocation(thingProg, "u_food"),
     foodHi: gl.getUniformLocation(thingProg, "u_foodHi"),
     wall: gl.getUniformLocation(thingProg, "u_wall"),
@@ -509,7 +514,7 @@ function createWebGL2Renderer(canvas, maxAnts) {
   };
 
   const uAnt = {
-    worldSize: gl.getUniformLocation(antProg, "u_worldSize"),
+    view: gl.getUniformLocation(antProg, "u_view"),
     scale: gl.getUniformLocation(antProg, "u_scale"),
     selectedId: gl.getUniformLocation(antProg, "u_selectedId"),
     col0: gl.getUniformLocation(antProg, "u_col0"),
@@ -521,7 +526,8 @@ function createWebGL2Renderer(canvas, maxAnts) {
   };
 
   const uOverlay = {
-    worldSize: gl.getUniformLocation(overlayProg, "u_worldSize"),
+    view: gl.getUniformLocation(overlayProg, "u_view"),
+    px: gl.getUniformLocation(overlayProg, "u_px"),
     center: gl.getUniformLocation(overlayProg, "u_center"),
     radius: gl.getUniformLocation(overlayProg, "u_radius"),
     color: gl.getUniformLocation(overlayProg, "u_color"),
@@ -596,6 +602,9 @@ function createWebGL2Renderer(canvas, maxAnts) {
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FIELD_W, FIELD_H, gl.RGBA, gl.UNSIGNED_BYTE, scentRGBA);
       }
 
+      const view = frame.view; // from camera.js
+      const px = view.w / WORLD_W;
+
       // 1. Background + Scent pass
       gl.disable(gl.BLEND);
       gl.useProgram(scentProg);
@@ -611,6 +620,7 @@ function createWebGL2Renderer(canvas, maxAnts) {
       gl.uniform1f(uScent.showHome, showHome);
       gl.uniform1f(uScent.isDark, theme === "dark" ? 1 : 0);
       gl.uniform2f(uScent.worldSize, WORLD_W, WORLD_H);
+      gl.uniform4f(uScent.view, view.x, view.y, view.w, view.h);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
 
       gl.enable(gl.BLEND);
@@ -623,7 +633,8 @@ function createWebGL2Renderer(canvas, maxAnts) {
           gl.bindBuffer(gl.ARRAY_BUFFER, thingInstBuf);
           gl.bufferSubData(gl.ARRAY_BUFFER, 0, things, 0, thingCount * THING_STRIDE);
         }
-        gl.uniform2f(uThing.worldSize, WORLD_W, WORLD_H);
+        gl.uniform4f(uThing.view, view.x, view.y, view.w, view.h);
+        gl.uniform1f(uThing.px, px);
         gl.uniform3fv(uThing.food, pal.food);
         gl.uniform3fv(uThing.foodHi, pal.foodHi);
         gl.uniform3fv(uThing.wall, pal.wall);
@@ -648,7 +659,7 @@ function createWebGL2Renderer(canvas, maxAnts) {
           }
           gl.bufferSubData(gl.ARRAY_BUFFER, 0, ants, 0, antCount * ANT_STRIDE);
         }
-        gl.uniform2f(uAnt.worldSize, WORLD_W, WORLD_H);
+        gl.uniform4f(uAnt.view, view.x, view.y, view.w, view.h);
         // Scale ants subtly smaller when very dense (>2000) so individual headings remain legible
         const antScale = antCount > 2500 ? 0.85 : 1.15;
         gl.uniform1f(uAnt.scale, antScale);
@@ -666,7 +677,8 @@ function createWebGL2Renderer(canvas, maxAnts) {
       if (selectedAnt || brush) {
         gl.useProgram(overlayProg);
         gl.bindVertexArray(overlayVao);
-        gl.uniform2f(uOverlay.worldSize, WORLD_W, WORLD_H);
+        gl.uniform4f(uOverlay.view, view.x, view.y, view.w, view.h);
+        gl.uniform1f(uOverlay.px, px);
 
         if (selectedAnt) {
           gl.uniform2f(uOverlay.center, selectedAnt.x, selectedAnt.y);
@@ -731,8 +743,9 @@ function createCanvas2DRenderer(canvas) {
       const pal = theme === "dark" ? PALETTES.dark : PALETTES.light;
       const w = canvas.width;
       const h = canvas.height;
-      const sx = w / WORLD_W;
-      const sy = h / WORLD_H;
+      const view = frame.view; // from camera.js
+      const sx = w / view.w;
+      const sy = h / view.h;
 
       // 1. Scent + background via offscreen 256x160 image
       const showFood = scentMode === "both" || scentMode === "food";
@@ -789,10 +802,12 @@ function createCanvas2DRenderer(canvas) {
       if (nCells > 0) offCtx.putImageData(imgData, 0, 0);
       composed = key;
       ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(off, 0, 0, w, h);
+      const cell = WORLD_W / FIELD_W;
+      ctx.drawImage(off, view.x / cell, view.y / cell, view.w / cell, view.h / cell, 0, 0, w, h);
 
       ctx.save();
       ctx.scale(sx, sy);
+      ctx.translate(-view.x, -view.y);
 
       // 2. Things
       for (let i = 0; i < thingCount; i++) {
@@ -888,9 +903,11 @@ function createCanvas2DRenderer(canvas) {
   };
 }
 
+const RESTORE_WAIT_MS = 3000;
+
 // Returns the renderer and the canvas it draws on. That canvas can differ from the one passed in,
 // so callers attach their listeners to `renderer.canvas`.
-// onContext("lost" | "restored" | "failed") reports what happens to the WebGL context.
+// onContext("lost" | "restored" | "fallback") reports what happens to the WebGL context.
 export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}) {
   let inner = null;
   try {
@@ -905,19 +922,39 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}) {
 
   const { backend, rendererInfo, isSoftware } = inner;
   let lost = false;
+  let size = null;
+  let timer = 0;
+  let sheet = null; // a 2D canvas laid over the dead one, which keeps the pointer and key listeners
+  let flat = null;
+
+  function useFlat() {
+    if (sheet) return;
+    sheet = document.createElement("canvas");
+    sheet.className = "fallback-sheet";
+    sheet.setAttribute("aria-hidden", "true");
+    canvas.after(sheet);
+    flat = createCanvas2DRenderer(sheet);
+    if (size) flat.resize(...size);
+    onContext("fallback");
+  }
+
   canvas.addEventListener("webglcontextlost", (ev) => {
     ev.preventDefault(); // without this the browser never restores the context
     lost = true;
     onContext("lost");
+    timer = setTimeout(useFlat, RESTORE_WAIT_MS);
   });
   canvas.addEventListener("webglcontextrestored", () => {
+    clearTimeout(timer);
     try {
       // Every program, buffer and texture died with the old context.
       inner = createWebGL2Renderer(canvas, maxAnts);
       lost = false;
+      sheet?.remove();
+      sheet = flat = null;
       onContext("restored");
     } catch {
-      onContext("failed");
+      useFlat();
     }
   });
 
@@ -927,10 +964,13 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}) {
     isSoftware,
     canvas,
     resize(cssW, cssH, dpr) {
+      size = [cssW, cssH, dpr];
       inner.resize(cssW, cssH, dpr);
+      flat?.resize(cssW, cssH, dpr);
     },
     render(frame) {
-      if (!lost) inner.render(frame);
+      if (flat) flat.render(frame);
+      else if (!lost) inner.render(frame);
     },
   };
 }

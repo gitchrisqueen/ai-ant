@@ -3,7 +3,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, cpSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, cpSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -144,4 +144,36 @@ test("version comes from the environment, else dev, and is escaped into the head
     commit: "",
   });
   assert.equal(html, '<span id="app-version" class="engine-badge">&#60;b&#62;$&#38;</span>');
+});
+
+test("the published site holds no Node-only Arena files or package manifests", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), "ai-ant-site-"));
+  try {
+    const siteDir = join(tmp, "site");
+    await buildSite({ buildDir: tmp, siteDir, singleHtmlPath: join(tmp, "ai-ant.html") });
+    assert.deepEqual(readdirSync(join(siteDir, "arena")), ["index.js"]);
+    assert.equal(existsSync(join(siteDir, "strategist", "package.json")), false);
+    assert.equal(existsSync(join(siteDir, "strategist", "models.json")), true);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("the licence is linked in the site, carried in the single file, and never a dead link", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), "ai-ant-licence-"));
+  try {
+    const siteDir = join(tmp, "site");
+    const singleHtmlPath = join(tmp, "ai-ant.html");
+    const licencePath = join(tmp, "LICENSE");
+    writeFileSync(licencePath, "MIT License <test>\n", "utf8");
+    await buildSite({ buildDir: tmp, siteDir, singleHtmlPath, licencePath });
+    assert.match(readFileSync(join(siteDir, "index.html"), "utf8"), /href="\.\/LICENSE\.txt">MIT licence</);
+    assert.equal(readFileSync(join(siteDir, "LICENSE.txt"), "utf8"), "MIT License <test>\n");
+    assert.match(readFileSync(singleHtmlPath, "utf8"), /<summary>MIT licence<\/summary><pre>MIT License &#60;test&#62;/);
+
+    await buildSite({ buildDir: tmp, siteDir, singleHtmlPath, licencePath: join(tmp, "none") });
+    assert.doesNotMatch(readFileSync(join(siteDir, "index.html"), "utf8"), /licence-link/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });

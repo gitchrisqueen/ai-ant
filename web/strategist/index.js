@@ -4,6 +4,9 @@
 //   // returns { load(), decide(stats, history), dispose() }
 //   // decide resolves to [{ tool, value, reason }], with at most 3 entries
 
+import { requiresWebgpu, unavailableReason, notAvailableError } from "./availability.js";
+import { CHOICES, LETTERS, BASELINE_MESSAGES, buildChoiceMessages, describeColony, pickLetter, choiceFor } from "./choices.js";
+import { unhealthyError, judgeHealth, HEALTH_CASES } from "./health.js";
 import manifestData from "./models.json" with { type: "json" };
 import {
   TOOLS,
@@ -47,12 +50,26 @@ const defaultEntry = getModelEntry(manifest.defaultModelId);
 export const info = toContractInfo(defaultEntry);
 
 /**
+ * Ask this before offering a download. Resolves { available, reason, code }.
+ */
+export async function checkAvailability(modelId = manifest.defaultModelId) {
+  const reason = await unavailableReason(getModelEntry(modelId));
+  return Object.freeze({ available: reason === null, reason, code: reason === null ? null : "NOT_AVAILABLE" });
+}
+
+/**
  * Expose all download facts the page needs before asking the visitor to download:
  * both WebGPU and CPU/WASM model sizes, model source & pinned revision, license,
  * and pinned runtime source & version.
  */
 export function describeDownload(modelId = manifest.defaultModelId) {
   const entry = getModelEntry(modelId);
+  // A browser page with no WebGPU at all gets no offer. A missing adapter or feature
+  // can only be found asynchronously: see checkAvailability().
+  if (requiresWebgpu(entry) && typeof window !== "undefined" && !globalThis.navigator?.gpu) {
+    throw notAvailableError(`Not available: this browser has no WebGPU. ${entry.needs.reason ?? ""}`.trim());
+  }
+  const cpu = !requiresWebgpu(entry);
   const runtimeSources = [
     ...(entry.runtimeSource ? [entry.runtimeSource] : []),
     ...(Array.isArray(entry.runtimeExtraSources) ? entry.runtimeExtraSources : []),
@@ -69,7 +86,8 @@ export function describeDownload(modelId = manifest.defaultModelId) {
     licenseUrl: entry.licenseUrl,
     downloadBytes: entry.downloadBytes,
     downloadBytesWebgpu: entry.downloadBytes,
-    downloadBytesCpu: entry.downloadBytesCpu ?? entry.downloadBytes,
+    downloadBytesCpu: cpu ? (entry.downloadBytesCpu ?? entry.downloadBytes) : null,
+    requiresWebgpu: !cpu,
     dtypeWebgpu: entry.promptFormat?.dtypeWebgpu ?? null,
     dtypeCpu: entry.promptFormat?.dtypeCpu ?? null,
     runtime: entry.runtime,
@@ -111,6 +129,8 @@ function makeCancelledError(message = "Strategist load cancelled (disposed)") {
  *       consent for one download. After a model has loaded once, any later worker start (reload after
  *       a timeout, or load() again) checks the browser cache, and if the files are not all there this
  *       must return strictly `true` before they are fetched again. Default: do not download.
+ *   - allowUnhealthy: keep a model that fails the health check after loading (bench only). By default
+ *       load() rejects with code "MODEL_UNHEALTHY". The result arrives as status.health.
  *   - modelId: optional entry id from models.json (defaults to manifest.defaultModelId)
  *   - mode: "ai" (default) | "scripted"
  *   - fallbackOnError: if true and load() fails, fall back to scripted strategist (default false)
@@ -124,6 +144,7 @@ export async function createStrategist(options = {}) {
     onStatus,
     onConfirmFallbackDownload = null,
     onConfirmDownload = null,
+    allowUnhealthy = false,
     modelId = manifest.defaultModelId,
     mode = "ai",
     fallbackOnError = false,
@@ -145,12 +166,11 @@ export async function createStrategist(options = {}) {
   let loadPromise = null;
   let loadedDevice = null; // a reload must reuse this so it never needs different model files
   let hasLoaded = false; // the consent given by the first load() is used up once a model has loaded
+  let healthPassed = false;
   let decideInFlight = false;
   let consecutiveTimeouts = 0;
   let nextReqId = 1;
   const pending = new Map();
-  let lastTick = -1;
-  let lastApplied = {};
   let fallbackStrategist = null;
 
   const emit = (status) => {
@@ -362,6 +382,11 @@ export async function createStrategist(options = {}) {
         if (state === "disposed") {
           throw makeCancelledError();
         }
+        if (!isReload && requiresWebgpu(entry)) {
+          const reason = await unavailableReason(entry);
+          if (state === "disposed") throw makeCancelledError();
+          if (reason) throw notAvailableError(reason);
+        }
         const nextWorker = workerFactory();
         if (state === "disposed") {
           try {
@@ -375,7 +400,13 @@ export async function createStrategist(options = {}) {
         attachWorker(worker);
 
         const res = await sendRequest(
-          { type: "load", entry, device: isReload ? loadedDevice : undefined, requireConsent: hasLoaded },
+          {
+            type: "load",
+            entry,
+            device: isReload ? loadedDevice : undefined,
+            requireConsent: hasLoaded,
+            healthCheck: !healthPassed,
+          },
           { stallTimeout: loadStallTimeoutMs }
         );
 
@@ -385,6 +416,16 @@ export async function createStrategist(options = {}) {
 
         loadedDevice = res?.device ?? null;
         hasLoaded = true;
+        if (res?.health) {
+          healthPassed = res.health.healthy;
+          emit({
+            state: "loading",
+            phase: "health-result",
+            health: res.health,
+            message: `Model check: ${res.health.passes} of ${res.health.total} simple questions right`,
+          });
+          if (!res.health.healthy && !allowUnhealthy) throw unhealthyError(res.health);
+        }
         state = "ready";
         emit({
           state: "ready",
@@ -465,15 +506,8 @@ export async function createStrategist(options = {}) {
       }
 
       const statsCopy = stats && typeof stats.length === "number" ? Array.from(stats) : [];
-      const currentTick = statsCopy.length > 0 && Number.isFinite(statsCopy[0]) ? Math.round(statsCopy[0]) : 0;
-      if (lastTick >= 0 && currentTick < lastTick) {
-        // World restarted; clear remembered last-applied settings.
-        lastApplied = {};
-      }
-      lastTick = currentTick;
-
       const historyTicks = Array.isArray(history) ? history.map((h) => h?.tick ?? null) : [];
-      const messages = buildPromptMessages(statsCopy, history, { lastApplied });
+      const messages = buildChoiceMessages(statsCopy, history);
 
       decideInFlight = true;
       const t0 = performance.now();
@@ -482,8 +516,8 @@ export async function createStrategist(options = {}) {
           {
             type: "decide",
             messages,
-            jsonSchema: CONSTRAINED_JSON_SCHEMA,
-            maxNewTokens: entry.promptFormat?.maxNewTokens || 128,
+            letters: LETTERS,
+            baselineMessages: entry.promptFormat?.calibrate ? BASELINE_MESSAGES : null,
           },
           {
             timeout: timeoutMs,
@@ -550,34 +584,36 @@ export async function createStrategist(options = {}) {
           return [];
         }
 
-        // Model output is untrusted: ALWAYS validate in code.
-        const checked = parseModelOutput(res?.rawText);
-        if (!checked.ok) {
-          recordDecision({
-            stats: statsCopy,
-            historyTicks,
-            actions: [],
-            valid: false,
-            error: checked.error,
-            durationMs,
-          });
-          return [];
-        }
-
-        for (const a of checked.actions) {
-          lastApplied[a.tool] = a.value;
-        }
-
+        // Model output is untrusted: only an offered letter can become a command.
+        const raw = {
+          text: res?.rawText ?? "",
+          scores: res?.scores ?? null,
+          baseline: res?.baseline ?? null,
+          top: res?.top ?? null,
+          prompt: res?.prompt ?? null,
+          readIndex: res?.readIndex ?? null,
+          inputTokens: res?.inputTokens ?? null,
+          nonFinite: res?.nonFinite ?? null,
+          situation: describeColony(statsCopy, history),
+        };
+        const { letter, plainLetter } = pickLetter(res);
+        const picked = choiceFor(letter);
+        const actions = picked?.actions ?? [];
         recordDecision({
           stats: statsCopy,
           historyTicks,
-          actions: checked.actions,
-          valid: true,
-          error: null,
+          actions,
+          valid: picked !== null,
+          error: picked ? null : "model did not answer with an offered letter",
           durationMs,
+          letter: picked ? letter : null,
+          plainLetter,
+          choice: picked?.choice.text ?? null,
+          command: picked ? { tool: picked.choice.tool, value: picked.choice.value } : null,
+          raw,
         });
 
-        return checked.actions;
+        return actions;
       } catch (err) {
         recordDecision({
           stats: statsCopy,
@@ -627,4 +663,11 @@ export {
   createReplayStrategist,
   commandsAt,
   checkReplayable,
+  CHOICES,
+  HEALTH_CASES,
+  judgeHealth,
+  describeColony,
+  buildChoiceMessages,
+  pickLetter,
+  choiceFor,
 };

@@ -9,6 +9,7 @@
   --muted: #5d574c;
   --border: #cfc8b8;
   --border-strong: #b4ab98;
+  --border-input: #7d7564; /* at least 3:1 on every surface behind a field */
   --accent-a: #9c4a1a;
   --accent-b: #1c5d6b;
   --accent-food: #3b7a38;
@@ -32,6 +33,7 @@
   --muted: #9da297;
   --border: #2c332c;
   --border-strong: #404a40;
+  --border-input: #6f7a6f;
   --accent-a: #e39347;
   --accent-b: #53b6c7;
   --accent-food: #6ec469;
@@ -60,7 +62,7 @@ body {
   font-size: 14px;
   line-height: 1.45;
   min-height: 100%;
-  overflow-x: clip; /* "hidden" would stop the instrument column from sticking */
+  overflow-x: clip;
 }
 
 :focus-visible {
@@ -107,7 +109,7 @@ input[type="number"],
 input[type="text"],
 textarea {
   background: var(--bg);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-input);
   border-radius: 3px;
   padding: 4px 8px;
   min-height: 32px;
@@ -301,8 +303,6 @@ input[type="range"] {
 .instruments {
   background: var(--panel);
   border-left: 1px solid var(--border);
-  overflow-y: auto;
-  max-height: calc(100vh - 50px);
   display: flex;
   flex-direction: column;
 }
@@ -804,17 +804,6 @@ input[type="range"] {
   }
 }
 
-/* The page is taller than the screen once the charts sit under the world, so the instruments
-   stay in view while it scrolls. */
-@media (min-width: 1025px) {
-  .instruments {
-    position: sticky;
-    top: 0;
-    align-self: start;
-    max-height: 100vh;
-  }
-}
-
 /* Charts under the world (app.js moves them there on wide screens) */
 .stage-col .inst-section {
   border: 1px solid var(--border);
@@ -836,6 +825,100 @@ input[type="range"] {
   margin: 2px 0 0;
   padding-left: 16px;
   overflow-wrap: anywhere;
+}
+
+/* The 2D drawing over a WebGL canvas that did not come back */
+.fallback-sheet {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Keyboard cursor on the field: a ring with a dot, above the drawing */
+.overview.hidden {
+  display: none;
+}
+
+.field-cursor {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border: 2px solid var(--focus);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--bg);
+  background: radial-gradient(circle, var(--focus) 0 2px, transparent 3px);
+  pointer-events: none;
+}
+
+.licence-link {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+details.licence-link summary {
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+details.licence-link pre {
+  position: absolute;
+  z-index: 10;
+  left: 10px;
+  right: 10px;
+  max-width: 640px;
+  max-height: 60vh;
+  overflow: auto;
+  margin: 6px 0 0;
+  padding: 12px;
+  white-space: pre-wrap;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--border-input);
+}
+
+.zoom-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.zoom-group button {
+  min-width: 32px;
+}
+
+#zoom-level {
+  min-width: 3ch;
+  text-align: center;
+  font-family: var(--font-mono);
+}
+
+.overview {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: min(160px, 30%);
+  border: 1px solid var(--border-input);
+  pointer-events: none;
+}
+
+#colony-canvas.tool-pan {
+  cursor: grab;
+}
+
+#colony-canvas.is-panning {
+  cursor: grabbing;
 }
 
 /* Reduced motion */

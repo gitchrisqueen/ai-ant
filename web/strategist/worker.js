@@ -63,9 +63,18 @@ self.onmessage = async (event) => {
         activeAdapter = adapter;
         activeHandle = handle;
 
+        let health = null;
+        if (msg.healthCheck && adapter.healthCheck) {
+          health = await adapter.healthCheck(handle, {
+            onCase: (n, total) =>
+              post({ type: "status", status: { state: "loading", phase: "health", message: `Checking the model (${n} of ${total})` } }),
+          });
+        }
+
         post({
           id,
           type: "loaded",
+          health,
           device: handle.device || "unknown",
           dtype: handle.dtype || null,
         });
@@ -88,13 +97,13 @@ self.onmessage = async (event) => {
       busy = true;
       try {
         const t0 = performance.now();
-        const rawText = await activeAdapter.generate(activeHandle, {
+        const output = await activeAdapter.generate(activeHandle, {
           messages: msg.messages,
-          jsonSchema: msg.jsonSchema,
-          maxNewTokens: msg.maxNewTokens,
+          letters: msg.letters,
+          baselineMessages: msg.baselineMessages,
         });
         const durationMs = Math.round((performance.now() - t0) * 100) / 100;
-        post({ id, type: "result", rawText, durationMs });
+        post({ id, type: "result", ...output, durationMs });
       } finally {
         busy = false;
       }

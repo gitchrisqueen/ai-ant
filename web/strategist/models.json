@@ -9,10 +9,8 @@
       "version": "q4f16-opt",
       "runtime": "transformers.js",
       "runtimeVersion": "4.4.0",
-      "structuredOutputVersion": "4.4.0",
       "runtimeSource": "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/+esm",
       "runtimeExtraSources": [
-        "https://cdn.jsdelivr.net/npm/@huggingface/transformers-structured-output@4.4.0/+esm",
         "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/"
       ],
       "source": "onnx-community/Qwen3-0.6B-ONNX-OPT",
@@ -21,10 +19,11 @@
       "license": "Apache-2.0",
       "licenseUrl": "https://huggingface.co/Qwen/Qwen3-0.6B/blob/main/LICENSE",
       "downloadBytes": 364630301,
-      "downloadBytesCpu": 412494159,
       "needs": {
-        "webgpu": "optional",
-        "wasm": true,
+        "webgpu": "required",
+        "webgpuFeatures": ["shader-f16"],
+        "wasm": false,
+        "reason": "The processor (CPU) version of this model does not run in the browser.",
         "worker": true,
         "coopCoepForThreads": false,
         "minRamMb": 1024
@@ -33,10 +32,10 @@
         "style": "chat",
         "chatTemplate": "qwen3",
         "enableThinking": false,
-        "outputMode": "json_schema_tool_map",
-        "maxNewTokens": 128,
-        "dtypeWebgpu": "q4f16",
-        "dtypeCpu": "q4"
+        "outputMode": "single_letter",
+        "calibrate": true,
+        "maxNewTokens": 1,
+        "dtypeWebgpu": "q4f16"
       }
     },
     {
@@ -68,8 +67,9 @@
         "style": "chat",
         "chatTemplate": "chatml",
         "enableThinking": false,
-        "outputMode": "json_schema_tool_map",
-        "maxNewTokens": 128
+        "outputMode": "single_letter",
+        "calibrate": true,
+        "maxNewTokens": 1
       }
     },
     {
@@ -79,10 +79,8 @@
       "version": "q4f16",
       "runtime": "transformers.js",
       "runtimeVersion": "4.4.0",
-      "structuredOutputVersion": "4.4.0",
       "runtimeSource": "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/+esm",
       "runtimeExtraSources": [
-        "https://cdn.jsdelivr.net/npm/@huggingface/transformers-structured-output@4.4.0/+esm",
         "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/"
       ],
       "source": "HuggingFaceTB/SmolLM2-360M-Instruct",
@@ -103,8 +101,9 @@
         "style": "chat",
         "chatTemplate": "chatml",
         "enableThinking": false,
-        "outputMode": "json_schema_tool_map",
-        "maxNewTokens": 128,
+        "outputMode": "single_letter",
+        "calibrate": true,
+        "maxNewTokens": 1,
         "dtypeWebgpu": "q4f16",
         "dtypeCpu": "q4"
       }

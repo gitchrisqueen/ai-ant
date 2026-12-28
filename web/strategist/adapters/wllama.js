@@ -74,28 +74,18 @@ export async function load(entry, options = {}) {
   };
 }
 
-export async function generate(handle, { messages, jsonSchema, maxNewTokens }) {
-  const { wllama, entry } = handle;
-  const limit = maxNewTokens || entry.promptFormat?.maxNewTokens || 128;
-
-  const response = await wllama.createChatCompletion({
+export async function generate(handle, { messages, letters }) {
+  const response = await handle.wllama.createChatCompletion({
     messages,
     temperature: 0,
-    max_tokens: limit,
-    response_format: jsonSchema
-      ? {
-          type: "json_schema",
-          json_schema: {
-            name: "colony_actions",
-            strict: true,
-            schema: jsonSchema,
-          },
-        }
-      : { type: "json_object" },
+    max_tokens: 4,
+    response_format: {
+      type: "json_schema",
+      json_schema: { name: "choice", strict: true, schema: { type: "string", enum: letters } },
+    },
   });
-
   const content = response?.choices?.[0]?.message?.content;
-  return typeof content === "string" ? content : "";
+  return { rawText: typeof content === "string" ? content : "" };
 }
 
 export async function dispose(handle) {

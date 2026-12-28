@@ -6,6 +6,14 @@ import {
   manifest,
   createStrategist,
   describeDownload,
+  checkAvailability,
+  CHOICES,
+  describeColony,
+  buildChoiceMessages,
+  pickLetter,
+  choiceFor,
+  HEALTH_CASES,
+  judgeHealth,
   createScriptedStrategist,
   decideScripted,
   scriptedInfo,
@@ -23,6 +31,19 @@ import {
 } from "./index.js";
 import { getAdapter, listRuntimes } from "./adapters/index.js";
 import * as transformersAdapter from "./adapters/transformers.js";
+
+// Node has no WebGPU. Most tests need a browser that does.
+const goodGpu = { requestAdapter: async () => ({ features: new Set(["shader-f16"]) }) };
+const setGpu = (gpu) => Object.defineProperty(globalThis.navigator, "gpu", { value: gpu, configurable: true });
+setGpu(goodGpu);
+
+// A model that may still run on the processor, for the consent tests.
+const cpuCapable = () => ({
+  ...manifest.models[0],
+  needs: { wasm: true },
+  downloadBytesCpu: 412494159,
+  promptFormat: { ...manifest.models[0].promptFormat, dtypeCpu: "q4" },
+});
 
 function makeStats(overrides = {}) {
   const s = new Float32Array(20);
@@ -86,7 +107,7 @@ function createMockWorker({ onDecide, failLoad = false, delayMs = 0 } = {}) {
         });
       } else if (msg.type === "decide") {
         schedule(() => {
-          const out = onDecide ? onDecide(msg) : '{"set_foragers":{"value":0.7,"reason":"steady foraging"}}';
+          const out = onDecide ? onDecide(msg) : "A";
           if (out && typeof out === "object" && out.error) {
             reply({ id: msg.id, type: "error", message: out.error });
           } else {
@@ -353,7 +374,7 @@ test("scripted strategist gives valid actions across diverse sample colony stats
 
 test("AI strategist loads worker lazily only on load(), returns [] before load, and rejects bad worker output", async () => {
   let workerSpawns = 0;
-  let nextRaw = '{"set_foragers":{"value":0.75,"reason":"food dropping"},"set_scent":{"value":1.4,"reason":"active trail"}}';
+  let nextRaw = "E";
   let activeWorker = null;
   const statuses = [];
   const recorder = createDecisionRecorder(info);
@@ -384,17 +405,14 @@ test("AI strategist loads worker lazily only on load(), returns [] before load, 
   const s1 = makeStats({ tick: 600, food: 60 });
   const h1 = makeHistory([{ tick: 450, food: 90 }]);
   const actions1 = await strategist.decide(s1, h1);
-  assert.deepEqual(actions1, [
-    { tool: "set_foragers", value: 0.75, reason: "food dropping" },
-    { tool: "set_scent", value: 1.4, reason: "active trail" },
-  ]);
+  assert.deepEqual(actions1, [{ tool: "set_scent", value: 1.6, reason: "E: lay stronger trails to the food" }]);
 
   // Untrusted bad model outputs -> [] without crashing
   for (const bad of [
+    "Z",
+    "AB",
     '{"set_foragers":{"value":99,"reason":"invalid range"}}',
-    '{"hack_tool":{"value":0.5,"reason":"unknown"}}',
-    '{"set_foragers":{"value":0.5,"reason":"ok","extra":1}}',
-    "not json at all",
+    "",
     { error: "OOM inside worker" },
   ]) {
     nextRaw = bad;
@@ -530,7 +548,7 @@ test("Finding A: decision timeout terminates wedged worker, prevents pile-up, an
                 reply({
                   id: msg.id,
                   type: "result",
-                  rawText: '{"set_foragers":{"value":0.6,"reason":"fresh worker"}}',
+                  rawText: "B",
                   durationMs: 4,
                 })
               );
@@ -581,7 +599,7 @@ test("Finding A: decision timeout terminates wedged worker, prevents pile-up, an
   assert.equal(statuses.at(-1)?.reloaded, true);
 
   const nextRes = await strategist.decide(makeStats({ tick: 750 }), []);
-  assert.deepEqual(nextRes, [{ tool: "set_foragers", value: 0.6, reason: "fresh worker" }]);
+  assert.deepEqual(nextRes, [{ tool: "set_foragers", value: 0.45, reason: "B: keep more ants inside the nest" }]);
   strategist.dispose();
 });
 
@@ -699,15 +717,14 @@ test("Finding B: recordApplied and commandsAt replay at appliedTick in original 
     onDecision: (d) => recorder.record(d),
     workerFactory: () =>
       createMockWorker({
-        onDecide: () =>
-          '{"set_foragers":{"value":0.8,"reason":"low food"},"set_scent":{"value":1.5,"reason":"strong trail"}}',
+        onDecide: () => "A",
       }),
   });
   await strategist.load();
 
   // Decided at tick 30
   const actions = await strategist.decide(makeStats({ tick: 30, food: 20 }), []);
-  assert.equal(actions.length, 2);
+  assert.equal(actions.length, 1);
 
   // Applied at tick 60, with multiple commands on the exact same appliedTick (including same key order)
   recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 5, value: 0.8, appliedTick: 60 });
@@ -806,7 +823,8 @@ test("Finding B: recordings without applied-command data are not replayable; an 
 test("describeDownload reports both sizes, pinned source and pinned runtime", () => {
   const d = describeDownload();
   assert.equal(d.downloadBytesWebgpu, 364630301);
-  assert.equal(d.downloadBytesCpu, 412494159);
+  assert.equal(d.downloadBytesCpu, null);
+  assert.equal(d.requiresWebgpu, true);
   assert.equal(d.revision, info.revision);
   assert.equal(d.source, info.source);
   for (const m of manifest.models) {
@@ -820,7 +838,7 @@ test("describeDownload reports both sizes, pinned source and pinned runtime", ()
 });
 
 test("a failed WebGPU start never downloads the CPU model unless the callback returns true", async () => {
-  const entry = manifest.models[0];
+  const entry = cpuCapable();
   const run = async (onConfirmFallbackDownload) => {
     const devices = [];
     const promise = transformersAdapter.load(entry, {
@@ -929,7 +947,7 @@ test("load() can be retried after the worker factory throws", async () => {
 });
 
 test("a repeat load downloads an uncached model only when the callback returns true", async () => {
-  const entry = manifest.models[0];
+  const entry = cpuCapable();
   const run = async ({ cached, onConfirmDownload, requireDownloadConsent = true }) => {
     let downloads = 0;
     const error = await transformersAdapter
@@ -1051,4 +1069,250 @@ test("the adapter imports the same transformers build that structured output imp
     assert.equal(tfUrl, `https://cdn.jsdelivr.net/npm/@huggingface/transformers@${entry.runtimeVersion}/+esm`);
     assert.equal(describeDownload(entry.id).runtimeSources.filter((u) => u.includes("/transformers@")).length, 1);
   }
+});
+
+test("without usable WebGPU the default model is not available and nothing is fetched", async () => {
+  const cases = [
+    [undefined, /no WebGPU/],
+    [{ requestAdapter: async () => null }, /no usable graphics adapter/],
+    [{ requestAdapter: async () => Promise.reject(new Error("x")) }, /no usable graphics adapter/],
+    [{ requestAdapter: async () => ({ features: new Set() }) }, /shader-f16/],
+  ];
+  for (const [gpu, reason] of cases) {
+    setGpu(gpu);
+    const availability = await checkAvailability();
+    assert.equal(availability.available, false);
+    assert.match(availability.reason, reason);
+
+    let workers = 0;
+    const strategist = await createStrategist({ workerFactory: () => (workers++, createMockWorker()) });
+    await assert.rejects(strategist.load(), (e) => e.code === "NOT_AVAILABLE" && reason.test(e.message));
+    assert.equal(workers, 0, "no worker, so no download");
+    strategist.dispose();
+
+    let imports = 0;
+    await assert.rejects(
+      transformersAdapter.load(manifest.models[0], { importRuntime: async () => (imports++, {}) }),
+      (e) => e.code === "NOT_AVAILABLE"
+    );
+    assert.equal(imports, 0);
+  }
+  setGpu(goodGpu);
+  assert.equal((await checkAvailability()).available, true);
+});
+
+test("the default model never falls back to the processor", async () => {
+  const entry = manifest.models[0];
+  assert.equal(entry.needs.wasm, false);
+  assert.equal(entry.downloadBytesCpu, undefined);
+  assert.equal(entry.promptFormat.dtypeCpu, undefined);
+  const devices = [];
+  let asked = 0;
+  const error = await transformersAdapter
+    .load(entry, {
+      onConfirmFallbackDownload: () => (asked++, true),
+      importRuntime: async () => ({
+        env: {},
+        pipeline: async (_t, _s, opts) => {
+          devices.push(opts.device);
+          throw new Error("gpu start failed");
+        },
+      }),
+    })
+    .then(() => null, (e) => e);
+  assert.match(error.message, /gpu start failed/);
+  assert.deepEqual(devices, ["webgpu"]);
+  assert.equal(asked, 0);
+  await assert.rejects(transformersAdapter.load(entry, { device: "wasm" }), (e) => e.code === "NOT_AVAILABLE");
+});
+
+test("restart limit: three timeouts mean three workers created and three stopped", async () => {
+  let created = 0;
+  let stopped = 0;
+  const strategist = await createStrategist({
+    timeoutMs: 15,
+    workerFactory: () => {
+      created++;
+      let terminated = false;
+      const w = {
+        onmessage: null,
+        onerror: null,
+        postMessage(msg) {
+          if (msg.type === "load") {
+            queueMicrotask(() => w.onmessage?.({ data: { id: msg.id, type: "loaded", device: "webgpu" } }));
+          } // decide never answers
+        },
+        terminate() {
+          if (!terminated) stopped++;
+          terminated = true;
+        },
+      };
+      return w;
+    },
+  });
+  await strategist.load();
+  const seen = [];
+  for (let i = 0; i < 6; i++) {
+    await strategist.decide(makeStats({ tick: 300 + i }), []);
+    await new Promise((r) => setTimeout(r, 5));
+    seen.push([created, stopped]);
+  }
+  // Timeouts 1 and 2 replace the worker; timeout 3 stops it and starts none.
+  assert.deepEqual(seen, [[2, 1], [3, 2], [3, 3], [3, 3], [3, 3], [3, 3]]);
+  strategist.dispose();
+  assert.deepEqual([created, stopped], [3, 3]);
+});
+
+test("there are 4 to 8 lettered choices and each maps to a checked command", () => {
+  assert.ok(CHOICES.length >= 4 && CHOICES.length <= 8);
+  for (const c of CHOICES) {
+    const picked = choiceFor(c.letter);
+    assert.equal(validateActions(picked.actions).ok, true);
+    assert.deepEqual([picked.actions[0].tool, picked.actions[0].value], [c.tool, c.value]);
+  }
+  assert.equal(choiceFor("Z"), null);
+});
+
+test("a starving colony and a rich colony are described differently, in words", () => {
+  const starving = makeStats({ food: 8, carrying: 1, larvae: 40 });
+  const rich = makeStats({ food: 260, carrying: 32, larvae: 2, eggs: 1, pupae: 1 });
+  assert.match(describeColony(starving), /starving/);
+  assert.match(describeColony(rich), /rich/);
+  const user = buildChoiceMessages(starving)[1].content;
+  for (const c of CHOICES) assert.ok(user.includes(`${c.letter}: ${c.text}`));
+});
+
+test("the letter comes from the scores, with the model's standing preference removed", () => {
+  const baseline = { A: 9, B: 1, C: 1, D: 1, E: 1, F: 1 };
+  const scores = { A: 10, B: 2, C: 5, D: 2, E: 2, F: 2 };
+  assert.deepEqual(pickLetter({ scores, baseline }), { letter: "C", plainLetter: "A" });
+  assert.deepEqual(pickLetter({ scores }), { letter: "A", plainLetter: "A" });
+  assert.equal(pickLetter({ rawText: '"D"' }).letter, "D");
+  assert.equal(pickLetter({ rawText: "the answer is D" }).letter, null);
+});
+
+test("the recording keeps the letter, the choice, the command and the raw output", async () => {
+  const recorder = createDecisionRecorder(info);
+  const strategist = await createStrategist({
+    onDecision: (d) => recorder.record(d),
+    workerFactory: () => {
+      const w = {
+        onmessage: null,
+        onerror: null,
+        postMessage(msg) {
+          const send = (data) => queueMicrotask(() => w.onmessage?.({ data }));
+          if (msg.type === "load") send({ id: msg.id, type: "loaded", device: "webgpu" });
+          else {
+            assert.equal(msg.letters.join(""), "ABCDEF");
+            assert.ok(msg.baselineMessages);
+            const scores = { A: 3, B: 0, C: 0, D: 0, E: 0, F: 0 };
+            const flat = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0 };
+            send({ id: msg.id, type: "result", rawText: "The", scores, baseline: flat, top: [{ token: "The", score: 9 }], durationMs: 1 });
+          }
+        },
+        terminate() {},
+      };
+      return w;
+    },
+  });
+  await strategist.load();
+  await strategist.decide(makeStats({ tick: 300, food: 8 }), []);
+  const [d] = recorder.exportLog().decisions;
+  assert.equal(d.letter, "A");
+  assert.equal(d.choice, "send more ants out to find food");
+  assert.deepEqual(d.command, { tool: "set_foragers", value: 0.9 });
+  assert.equal(d.raw.text, "The");
+  assert.equal(d.raw.scores.A, 3);
+  strategist.dispose();
+});
+
+test("the adapter removes every token except the allowed letters", async () => {
+  const vocab = ["The", "A", "B", "C", "{", "D"];
+  let templated = 0;
+  const seen = [];
+  const handle = {
+    entry: manifest.models[0],
+    generator: Object.assign(
+      async (prompt, options) => {
+        assert.equal(prompt, "<templated 1>");
+        assert.equal(options.add_special_tokens, false);
+        assert.equal(options.max_new_tokens, 1);
+        const logits = { data: Float32Array.from([9, 1, 4, 2, 8, 0]) };
+        options.logits_processor[0]([[1n, 2n, 3n]], logits);
+        seen.push(Array.from(logits.data));
+      },
+      {
+        tokenizer: {
+          encode: (t) => [vocab.indexOf(t)],
+          decode: ([id]) => vocab[id],
+          apply_chat_template: () => `<templated ${++templated}>`,
+        },
+      }
+    ),
+  };
+  const out = await transformersAdapter.generate(handle, { messages: [], letters: ["A", "B", "C", "D"] });
+  assert.deepEqual(seen[0], [-Infinity, 1, 4, 2, -Infinity, 0]);
+  assert.equal(out.rawText, "The");
+  assert.deepEqual(out.scores, { A: 1, B: 4, C: 2, D: 0 });
+  assert.deepEqual([out.prompt, out.inputTokens, out.readIndex], ["<templated 1>", 3, 2]);
+});
+
+const healthResults = (topFor, nonFinite = { nan: 0, inf: 0 }) =>
+  HEALTH_CASES.map((c) => ({ name: c.name, expect: c.expect, top: topFor(c).map((token) => ({ token, score: 1 })), nonFinite }));
+
+test("the health check passes right answers and fails noise or non-finite numbers", () => {
+  const good = judgeHealth(healthResults((c) => [` ${c.expect[0].toUpperCase()}${c.expect.slice(1)}`, "x"]));
+  assert.deepEqual([good.healthy, good.passes], [true, 6]);
+  assert.equal(judgeHealth(healthResults(() => [" migrationBuilder", ".Getenv", "gunta"])).healthy, false);
+  assert.equal(judgeHealth(healthResults((c) => [c.expect], { nan: 1, inf: 0 })).healthy, false);
+  assert.equal(judgeHealth(healthResults((c) => [c.expect], { nan: 0, inf: 3 })).healthy, false);
+  assert.equal(judgeHealth([]).healthy, false);
+});
+
+test("the adapter health check asks plain and templated prompts and counts bad numbers", async () => {
+  const prompts = [];
+  const handle = {
+    entry: manifest.models[0],
+    generator: Object.assign(
+      async (prompt, options) => {
+        prompts.push(prompt);
+        options.logits_processor[0]([[1n]], { data: Float32Array.from([1, NaN, Infinity]) });
+      },
+      { tokenizer: { decode: () => "noise", apply_chat_template: ([m]) => `<user>${m.content}` } }
+    ),
+  };
+  const health = await transformersAdapter.healthCheck(handle);
+  assert.equal(prompts[0], "The capital of France is");
+  assert.ok(prompts[1].startsWith("<user>What is the capital of France?"));
+  assert.deepEqual([health.healthy, health.nonFinite], [false, 12]);
+});
+
+test("load() refuses a model that fails the health check and can fall back to Scripted", async () => {
+  const unhealthy = judgeHealth(healthResults(() => ["noise"]));
+  const factory = (loads) => () => {
+    const w = {
+      onmessage: null,
+      onerror: null,
+      postMessage(msg) {
+        if (msg.type !== "load") return;
+        loads.push(msg.healthCheck);
+        queueMicrotask(() => w.onmessage?.({ data: { id: msg.id, type: "loaded", device: "webgpu", health: unhealthy } }));
+      },
+      terminate() {},
+    };
+    return w;
+  };
+  const strategist = await createStrategist({ workerFactory: factory([]) });
+  await assert.rejects(strategist.load(), (e) => e.code === "MODEL_UNHEALTHY" && /Scripted/.test(e.message));
+  assert.deepEqual(await strategist.decide(makeStats(), []), []);
+  strategist.dispose();
+
+  const fallback = await createStrategist({ workerFactory: factory([]), fallbackOnError: true });
+  await fallback.load();
+  assert.ok((await fallback.decide(makeStats({ food: 8 }), [])).length > 0);
+  fallback.dispose();
+
+  const bench = await createStrategist({ workerFactory: factory([]), allowUnhealthy: true });
+  await bench.load();
+  bench.dispose();
 });

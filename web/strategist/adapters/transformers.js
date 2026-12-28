@@ -1,30 +1,20 @@
 // Adapter for @huggingface/transformers + @huggingface/transformers-structured-output.
 // Pins both package versions and the Hugging Face model revision SHA from models.json.
 
+import { requiresWebgpu, unavailableReason, notAvailableError } from "../availability.js";
+
+import { HEALTH_CASES, judgeHealth } from "../health.js";
+
 const DEFAULT_CDN = "https://cdn.jsdelivr.net/npm";
 
-// The structured-output package imports transformers' +esm build, so the adapter must
-// import that same URL or the browser loads the library twice.
 export function runtimeUrls(entry) {
-  const ver = entry.runtimeVersion;
-  const soVer = entry.structuredOutputVersion || ver;
-  const tfUrl =
-    entry.runtimeSource || `${DEFAULT_CDN}/@huggingface/transformers@${ver}/+esm`;
-  const soUrl =
-    (Array.isArray(entry.runtimeExtraSources) && entry.runtimeExtraSources[0]) ||
-    `${DEFAULT_CDN}/@huggingface/transformers-structured-output@${soVer}/+esm`;
-  return { tfUrl, soUrl };
+  const tfUrl = entry.runtimeSource || `${DEFAULT_CDN}/@huggingface/transformers@${entry.runtimeVersion}/+esm`;
+  return { tfUrl };
 }
 
 async function defaultImportRuntime(entry) {
-  const { tfUrl, soUrl } = runtimeUrls(entry);
-  const [tf, so] = await Promise.all([import(tfUrl), import(soUrl)]);
-  return {
-    pipeline: tf.pipeline,
-    env: tf.env,
-    ModelRegistry: tf.ModelRegistry,
-    StructuredOutputProcessor: so.StructuredOutputProcessor,
-  };
+  const tf = await import(runtimeUrls(entry).tfUrl);
+  return { pipeline: tf.pipeline, env: tf.env, ModelRegistry: tf.ModelRegistry };
 }
 
 async function defaultIsCached(runtime, entry, { device, dtype }) {
@@ -68,11 +58,22 @@ export async function load(entry, options = {}) {
     importRuntime = defaultImportRuntime,
     device: preferredDevice,
     detectDeviceFn = detectDevice,
+    checkGpu = unavailableReason,
     cacheDir,
   } = options;
   const emit = (s) => {
     if (typeof onStatus === "function") onStatus(s);
   };
+
+  // Refuse before the runtime or any model file is requested.
+  const webgpuOnly = requiresWebgpu(entry);
+  if (webgpuOnly) {
+    const reason =
+      preferredDevice && preferredDevice !== "webgpu"
+        ? `Not available: ${entry.name} only runs with WebGPU.`
+        : await checkGpu(entry);
+    if (reason) throw notAvailableError(reason);
+  }
 
   emit({
     state: "loading",
@@ -85,12 +86,12 @@ export async function load(entry, options = {}) {
   });
 
   const runtime = await importRuntime(entry);
-  const { pipeline, env, StructuredOutputProcessor } = runtime;
+  const { pipeline, env } = runtime;
   if (cacheDir && env) {
     env.cacheDir = cacheDir;
   }
 
-  let device = await detectDeviceFn(entry, preferredDevice);
+  let device = webgpuOnly ? "webgpu" : await detectDeviceFn(entry, preferredDevice);
   let dtype = dtypeForDevice(entry, device);
 
   const progressCallback = (info) => {
@@ -150,7 +151,7 @@ export async function load(entry, options = {}) {
       progress_callback: progressCallback,
     });
   } catch (err) {
-    if (device === "webgpu" && !preferredDevice) {
+    if (device === "webgpu" && !preferredDevice && !webgpuOnly) {
       const fallbackDevice = "wasm";
       const fallbackDtype = dtypeForDevice(entry, fallbackDevice);
       const fallbackBytes = entry.downloadBytesCpu ?? entry.downloadBytes;
@@ -224,19 +225,6 @@ export async function load(entry, options = {}) {
     }
   }
 
-  if (StructuredOutputProcessor && typeof StructuredOutputProcessor.warmup === "function") {
-    emit({
-      state: "loading",
-      phase: "warmup",
-      runtime: entry.runtime,
-      model: entry.model,
-      revision: entry.revision,
-      device,
-      message: "Preparing constrained output grammar",
-    });
-    StructuredOutputProcessor.warmup(generator.tokenizer);
-  }
-
   return {
     runtime: entry.runtime,
     runtimeVersion: entry.runtimeVersion,
@@ -246,40 +234,112 @@ export async function load(entry, options = {}) {
     dtype,
     entry,
     generator,
-    StructuredOutputProcessor,
   };
 }
 
-export async function generate(handle, { messages, jsonSchema, maxNewTokens }) {
-  const { generator, StructuredOutputProcessor, entry } = handle;
-  const enableThinking = Boolean(entry.promptFormat?.enableThinking);
-  const limit = maxNewTokens || entry.promptFormat?.maxNewTokens || 128;
+function letterTokenIds(tokenizer, letters) {
+  return letters.map((letter) => {
+    const ids = tokenizer.encode(letter, { add_special_tokens: false });
+    if (ids.length !== 1) throw new Error(`Choice letter ${letter} is not a single token`);
+    return Number(ids[0]);
+  });
+}
 
-  const generateOptions = {
-    max_new_tokens: limit,
-    do_sample: false,
-    tokenizer_encode_kwargs: { enable_thinking: enableThinking },
+/** The exact text the model receives: plain strings as they are, messages through the chat template once. */
+export function promptText(handle, input) {
+  if (typeof input === "string") return input;
+  return handle.generator.tokenizer.apply_chat_template(input, {
+    tokenize: false,
+    add_generation_prompt: true,
+    enable_thinking: Boolean(handle.entry.promptFormat?.enableThinking),
+  });
+}
+
+/**
+ * Generates one token. A logits processor reads the model's scores for the position after
+ * the prompt and, when `letterIds` is given, removes every other token.
+ */
+async function nextToken(handle, input, letterIds = null) {
+  const { generator } = handle;
+  const prompt = promptText(handle, input);
+  let read = null;
+  const processor = (inputIds, logits) => {
+    const data = logits.data;
+    const best = [];
+    const nonFinite = { nan: 0, inf: 0 };
+    for (let id = 0; id < data.length; id++) {
+      const v = data[id];
+      if (!Number.isFinite(v)) {
+        if (Number.isNaN(v)) nonFinite.nan++;
+        else nonFinite.inf++;
+      }
+      if (best.length < 5 || v > best[4][1]) {
+        best.push([id, v]);
+        best.sort((a, b) => b[1] - a[1]);
+        best.length = Math.min(best.length, 5);
+      }
+    }
+    const inputTokens = inputIds?.[0]?.length ?? null;
+    read = {
+      prompt,
+      inputTokens,
+      readIndex: inputTokens === null ? null : inputTokens - 1,
+      nonFinite,
+      top: best.map(([id, score]) => ({ token: generator.tokenizer.decode([id]), score })),
+      letterScores: letterIds?.map((id) => data[id]) ?? null,
+    };
+    if (letterIds) {
+      data.fill(-Infinity);
+      letterIds.forEach((id, i) => (data[id] = read.letterScores[i]));
+    }
+    return logits;
   };
+  await generator(prompt, {
+    add_special_tokens: false, // the chat template has already added them
+    max_new_tokens: 1,
+    do_sample: false,
+    repetition_penalty: 1,
+    logits_processor: [processor],
+  });
+  if (!read) throw new Error("The model produced no scores");
+  return read;
+}
 
-  if (StructuredOutputProcessor && jsonSchema) {
-    generateOptions.logits_processor = new StructuredOutputProcessor(
-      generator.tokenizer,
-      { type: "json_schema", json_schema: jsonSchema },
-      { enable_thinking: enableThinking }
-    );
+async function scoreLetters(handle, messages, letters) {
+  const read = await nextToken(handle, messages, letterTokenIds(handle.generator.tokenizer, letters));
+  const scores = Object.fromEntries(letters.map((l, i) => [l, read.letterScores[i]]));
+  if (letters.some((l) => !Number.isFinite(scores[l]))) {
+    throw new Error("The model returned no usable letter scores");
   }
+  return { ...read, scores };
+}
 
-  const output = await generator(messages, generateOptions);
-  const first = Array.isArray(output) ? output[0] : output;
-  const generated = first?.generated_text;
-
-  if (Array.isArray(generated)) {
-    const last = generated[generated.length - 1];
-    if (typeof last === "string") return last;
-    if (last && typeof last.content === "string") return last.content;
-    return "";
+export async function healthCheck(handle, { onCase } = {}) {
+  const results = [];
+  for (const c of HEALTH_CASES) {
+    onCase?.(results.length + 1, HEALTH_CASES.length);
+    const { prompt, readIndex, inputTokens, nonFinite, top } = await nextToken(handle, c.messages ?? c.text);
+    results.push({ name: c.name, expect: c.expect, prompt, readIndex, inputTokens, nonFinite, top });
   }
-  return typeof generated === "string" ? generated : "";
+  return judgeHealth(results);
+}
+
+export async function generate(handle, { messages, letters, baselineMessages }) {
+  if (baselineMessages && !handle.baseline) {
+    handle.baseline = (await scoreLetters(handle, baselineMessages, letters)).scores;
+  }
+  const { scores, top, prompt, readIndex, inputTokens, nonFinite } = await scoreLetters(handle, messages, letters);
+  // rawText is what the model would have said with no restriction: its top token.
+  return {
+    rawText: top[0]?.token ?? "",
+    scores,
+    top,
+    baseline: baselineMessages ? handle.baseline : null,
+    prompt,
+    readIndex,
+    inputTokens,
+    nonFinite,
+  };
 }
 
 export async function dispose(handle) {

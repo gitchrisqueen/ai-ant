@@ -14,6 +14,8 @@ import {
   MAX_THINGS,
 } from "./engine.js";
 import { applyActions } from "./strategist-apply.js";
+import { createCamera, MAX_ZOOM } from "./camera.js";
+import { createRunLog, createReplay, runCommand } from "./runlog.js";
 import { createRenderer } from "./renderer.js";
 import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
 
@@ -85,7 +87,10 @@ async function boot() {
   }
 
   // State
-  let maxAntsCap = 5000;
+  // The engine's own limit, so that food sets the size of a colony and this never does.
+  const maxAntsCap = 20000;
+  // Room for both colonies of an Arena match, so that the limit does not decide it (docs/survival.md).
+  const ARENA_MAX_ANTS = 5000;
   const loaded = await initEngine();
   const engine = loaded.engine;
 
@@ -112,7 +117,7 @@ async function boot() {
 
   const renderer = createRenderer(document.getElementById("colony-canvas"), maxAntsCap, (event) => {
     if (event === "lost") metricRenderer.textContent = "WebGL2 lost, waiting to restore";
-    else if (event === "failed") metricRenderer.textContent = "WebGL2 could not restart. Reload the page.";
+    else if (event === "fallback") metricRenderer.textContent = "Canvas 2D (WebGL2 did not come back)";
     else showRenderer();
   });
   const canvas = renderer.canvas;
@@ -143,12 +148,14 @@ async function boot() {
     keys: { 1: 0.04, 2: 0.4, 3: 0.1, 4: 0.65, 5: 0.35, 6: 1.0, 7: 0.5, 9: 0 },
     selectedAntId: -1,
     worldTick: 0, // as last returned by the engine
+    run: null, // start settings, accepted commands and strategist logs since the last restart
+    replay: null, // set while a recording plays back
     lastAntCount: 0,
     stale: true, // the world changed since it was last copied out
     version: 0, // counts copies, so the renderer uploads only new data
     lastThingCount: 0,
     history: [],
-    stratHistory: [[], []],
+    stratHistory: [], // colony A, which is all a strategist sees
     lastSampleTick: -1,
     activeMode: "living",
     brush: { visible: false, x: 0, y: 0, radius: 24 },
@@ -195,6 +202,16 @@ async function boot() {
       throw new Error("Engine failed to create world.");
     }
     const adults = customStartAdults ?? state.startAdults;
+    state.replay = null;
+    state.run = createRunLog({
+      seed: state.seed >>> 0,
+      colonies: state.colonies,
+      brain0: state.brain0,
+      brain1: state.brain1,
+      adults,
+      keys: { ...state.keys },
+    });
+    state.run.strategists = [];
     if (adults !== 100) {
       w.set(0, 8, adults);
       if (state.colonies === 2) w.set(1, 8, adults);
@@ -204,7 +221,7 @@ async function boot() {
     state.worldTick = 0;
     state.selectedAntId = -1;
     state.history = [];
-    state.stratHistory = [[], []];
+    state.stratHistory = [];
     state.lastSampleTick = -1;
     if (typeof resetStrategistRecordings === "function") resetStrategistRecordings();
     field1Food.fill(0);
@@ -262,13 +279,9 @@ async function boot() {
     });
     if (state.history.length > HISTORY_LIMIT) state.history.shift();
 
-    // Maintain per-colony strategist history (up to 12 entries of { tick, stats } copies, oldest first)
-    state.stratHistory[0].push({ tick, stats: new Float32Array(stats0) });
-    if (state.stratHistory[0].length > 12) state.stratHistory[0].shift();
-    if (state.colonies === 2) {
-      state.stratHistory[1].push({ tick, stats: new Float32Array(stats1) });
-      if (state.stratHistory[1].length > 12) state.stratHistory[1].shift();
-    }
+    // The strategist's history: up to 12 copies of { tick, stats }, oldest first
+    state.stratHistory.push({ tick, stats: new Float32Array(stats0) });
+    if (state.stratHistory.length > 12) state.stratHistory.shift();
   }
 
   // --- UI bindings ---
@@ -347,6 +360,7 @@ async function boot() {
   function placeCharts() {
     if (wideScreen.matches) document.querySelector(".stage-col").append(chartsSection);
     else document.getElementById("section-inspector").before(chartsSection);
+    chartsSection.open = wideScreen.matches;
     updateCharts();
   }
   wideScreen.addEventListener("change", placeCharts);
@@ -507,9 +521,6 @@ async function boot() {
     btnCol1.setAttribute("aria-pressed", String(n === 1));
     btnCol2.setAttribute("aria-pressed", String(n === 2));
     elC1.block.classList.toggle("hidden", n === 1);
-    const stratBlock1 = document.getElementById("strat-block-1");
-    if (stratBlock1) stratBlock1.classList.toggle("hidden", n === 1);
-    if (n === 1) stopColonyStrategist(1);
     legendPopB.classList.toggle("hidden", n === 1);
     selectGeneColony.disabled = n === 1;
     if (n === 1) selectGeneColony.value = "0";
@@ -546,6 +557,9 @@ async function boot() {
       b.setAttribute("aria-pressed", String(b.dataset.tool === t));
     }
     canvas.classList.toggle("tool-inspect", t === "inspect");
+    canvas.classList.toggle("tool-pan", t === "pan");
+    if (t === "pan") state.brush.visible = false;
+    setTouchAction();
   }
   for (const b of toolBtns) {
     b.addEventListener("click", () => setTool(b.dataset.tool));
@@ -556,16 +570,86 @@ async function boot() {
     valBrush.textContent = String(state.brushValue);
   });
 
-  function canvasToWorld(ev) {
+  // --- The camera: camera.js alone holds which part of the world is on screen ---
+  const camera = createCamera(WORLD_W, WORLD_H);
+  const zoomLabel = document.getElementById("zoom-level");
+  const btnZoomIn = document.getElementById("btn-zoom-in");
+  const btnZoomOut = document.getElementById("btn-zoom-out");
+  const btnZoomReset = document.getElementById("btn-zoom-reset");
+  const overview = document.getElementById("overview");
+
+  // A client position as fractions of the field
+  function fieldFraction(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    const x = ((ev.clientX - rect.left) / rect.width) * WORLD_W;
-    const y = ((ev.clientY - rect.top) / rect.height) * WORLD_H;
-    return { x: clamp(x, 0, WORLD_W), y: clamp(y, 0, WORLD_H) };
+    return { fx: clamp((clientX - rect.left) / rect.width, 0, 1), fy: clamp((clientY - rect.top) / rect.height, 0, 1) };
   }
+
+  function canvasToWorld(ev) {
+    const { fx, fy } = fieldFraction(ev.clientX, ev.clientY);
+    return camera.screenToWorld(fx, fy);
+  }
+
+  // At the whole field, one finger may still scroll the page with the inspect tool.
+  function setTouchAction() {
+    canvas.style.touchAction = state.tool === "inspect" && camera.zoom === 1 ? "pan-y" : "none";
+  }
+
+  function drawOverview() {
+    if (camera.zoom === 1) return;
+    const ctx = overview.getContext("2d");
+    const k = overview.width / WORLD_W;
+    const css = getComputedStyle(document.documentElement);
+    const colour = (name) => css.getPropertyValue(name).trim();
+    ctx.fillStyle = colour("--panel");
+    ctx.fillRect(0, 0, overview.width, overview.height);
+    for (let i = 0; i < state.lastThingCount; i++) {
+      const o = i * THING_STRIDE;
+      const kind = thingsBuf[o];
+      const radius = kind === 1 ? clamp(2 * Math.sqrt(thingsBuf[o + 3]), 4, 40) : thingsBuf[o + 3];
+      ctx.fillStyle = kind === 1 ? colour("--accent-food") : kind === 2 ? colour("--muted") : colour(thingsBuf[o + 4] < 0.5 ? "--accent-a" : "--accent-b");
+      ctx.beginPath();
+      ctx.arc(thingsBuf[o + 1] * k, thingsBuf[o + 2] * k, Math.max(1.5, radius * k), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const colonies = [colour("--accent-a"), colour("--accent-b")];
+    for (let i = 0; i < state.lastAntCount; i++) {
+      const o = i * ANT_STRIDE;
+      ctx.fillStyle = colonies[antsBuf[o + 4] < 0.5 ? 0 : 1];
+      ctx.fillRect(antsBuf[o] * k, antsBuf[o + 1] * k, 1, 1);
+    }
+    const { x, y, w, h } = camera.view;
+    ctx.strokeStyle = colour("--ink");
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x * k, y * k, w * k, h * k);
+  }
+
+  function viewChanged() {
+    zoomLabel.textContent = `${camera.zoom.toFixed(camera.zoom < 10 && camera.zoom % 1 ? 1 : 0)}×`;
+    btnZoomIn.disabled = camera.zoom >= MAX_ZOOM;
+    btnZoomOut.disabled = btnZoomReset.disabled = camera.zoom === 1;
+    overview.classList.toggle("hidden", camera.zoom === 1);
+    setTouchAction();
+    drawOverview();
+    if (!fieldCursor.classList.contains("hidden")) showCursor();
+  }
+
+  // Buttons and keys zoom about the keyboard cursor when it shows, else about the middle.
+  function zoomBy(factor) {
+    const at = fieldCursor.classList.contains("hidden") ? { x: 0.5, y: 0.5 } : camera.worldToScreen(cursor.x, cursor.y);
+    camera.zoomAt(clamp(at.x, 0, 1), clamp(at.y, 0, 1), factor);
+    viewChanged();
+  }
+  btnZoomIn.addEventListener("click", () => zoomBy(1.5));
+  btnZoomOut.addEventListener("click", () => zoomBy(1 / 1.5));
+  btnZoomReset.addEventListener("click", () => {
+    camera.reset();
+    viewChanged();
+  });
 
   function pickAntAt(wx, wy) {
     let bestId = -1;
-    let bestD2 = 18 * 18;
+    const reach = Math.max(4, 18 / camera.zoom); // the same distance on screen, more or less
+    let bestD2 = reach * reach;
     for (let i = 0; i < state.lastAntCount; i++) {
       const o = i * ANT_STRIDE;
       const dx = antsBuf[o] - wx;
@@ -597,44 +681,289 @@ async function boot() {
     if (!kind) return;
     // For food, value is amount; for others, value is radius
     const val = kind === 1 ? state.brushValue * 4 : state.brushValue;
-    state.world.input(kind, wx, wy, val);
-    state.stale = true;
+    command({ type: "input", kind, x: wx, y: wy, value: val });
   }
 
-  let pointerDown = false;
+  // One gesture at a time: "paint" uses the tool, "tap" waits to see whether a touch is a tap,
+  // "pan" moves the view, "pinch" zooms with two fingers.
+  const pointers = new Map();
+  let gesture = null;
+  let tapStart = null;
   let lastPaintTime = 0;
+  let spaceHeld = false;
+  let spaceUsed = false;
+
+  function paintAt(point) {
+    applyCanvasTool(point.x, point.y);
+    lastPaintTime = performance.now();
+  }
 
   canvas.addEventListener("pointerdown", (ev) => {
-    if (ev.button !== 0 && ev.pointerType === "mouse") return;
-    pointerDown = true;
+    const middle = ev.pointerType === "mouse" && ev.button === 1;
+    if (ev.pointerType === "mouse" && ev.button !== 0 && !middle) return;
     canvas.setPointerCapture(ev.pointerId);
-    const { x, y } = canvasToWorld(ev);
-    applyCanvasTool(x, y);
-    lastPaintTime = performance.now();
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (pointers.size > 1) {
+      gesture = "pinch";
+    } else if (middle || spaceHeld || state.tool === "pan") {
+      gesture = "pan";
+      spaceUsed = true;
+      canvas.classList.add("is-panning");
+    } else if (ev.pointerType === "touch") {
+      gesture = "tap"; // a second finger may follow, so nothing is placed yet
+      tapStart = { x: ev.clientX, y: ev.clientY, world: canvasToWorld(ev) };
+    } else {
+      gesture = "paint";
+      paintAt(canvasToWorld(ev));
+    }
+  });
+  // Stops the browser's own middle-button scrolling over the field
+  canvas.addEventListener("mousedown", (ev) => {
+    if (ev.button === 1) ev.preventDefault();
   });
 
-  canvas.addEventListener("pointermove", (ev) => {
-    const { x, y } = canvasToWorld(ev);
+  const spread = () => {
+    const [a, b] = [...pointers.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.hypot(a.x - b.x, a.y - b.y) };
+  };
+
+  function dragPointer(ev) {
+    const last = pointers.get(ev.pointerId);
+    if (!last) return;
+    const rect = canvas.getBoundingClientRect();
+    if (gesture === "pinch" && pointers.size === 2) {
+      const before = spread();
+      pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      const after = spread();
+      camera.pan((after.x - before.x) / rect.width, (after.y - before.y) / rect.height);
+      const at = fieldFraction(after.x, after.y);
+      if (before.gap > 0) camera.zoomAt(at.fx, at.fy, after.gap / before.gap);
+      viewChanged();
+      return;
+    }
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (gesture === "pan") {
+      camera.pan((ev.clientX - last.x) / rect.width, (ev.clientY - last.y) / rect.height);
+      viewChanged();
+    } else if (gesture === "tap" && state.tool !== "inspect" && Math.hypot(ev.clientX - tapStart.x, ev.clientY - tapStart.y) > 8) {
+      gesture = "paint";
+      paintAt(tapStart.world);
+    } else if (gesture === "paint" && state.tool !== "inspect" && performance.now() - lastPaintTime >= 45) {
+      paintAt(canvasToWorld(ev));
+    }
+  }
+
+  function endPointer(ev, cancelled) {
+    if (!pointers.delete(ev.pointerId)) return;
+    if (gesture === "tap" && !cancelled) paintAt(tapStart.world);
+    canvas.classList.remove("is-panning");
+    gesture = pointers.size ? "done" : null; // after a pinch, the other finger does nothing
+  }
+
+  // The wheel. Ctrl or ⌘ with the wheel, which is also what a trackpad pinch sends, always zooms.
+  // A plain wheel zooms only when that cannot trap anyone: the page is at its top, no page scroll
+  // is under way, and there is zoom left in that direction. Otherwise it scrolls the page.
+  let pageScrollAt = -1000;
+  window.addEventListener("wheel", (ev) => {
+    // Wheeling up at the very top scrolls nothing, so it does not count as a page scroll.
+    const scrolls = ev.deltaY > 0 || window.scrollY > 0;
+    if (!ev.defaultPrevented && scrolls) pageScrollAt = performance.now();
+  }, { passive: true });
+  canvas.addEventListener("wheel", (ev) => {
+    if (!ev.deltaY) return;
+    const modified = ev.ctrlKey || ev.metaKey;
+    if (!modified) {
+      const spent = ev.deltaY > 0 ? camera.zoom === 1 : camera.zoom >= MAX_ZOOM;
+      if (window.scrollY > 0 || spent || performance.now() - pageScrollAt < 400) return;
+    }
+    ev.preventDefault();
+    const pixels = ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 400 : 1);
+    const { fx, fy } = fieldFraction(ev.clientX, ev.clientY);
+    camera.zoomAt(fx, fy, Math.exp(-clamp(pixels, -120, 120) * (modified ? 0.01 : 0.002)));
+    viewChanged();
+  }, { passive: false });
+
+  // Safari reports a trackpad pinch as gesture events. A touch screen also sends pointers, above.
+  let gestureScale = 1;
+  canvas.addEventListener("gesturestart", (ev) => {
+    ev.preventDefault();
+    gestureScale = 1;
+  });
+  canvas.addEventListener("gesturechange", (ev) => {
+    ev.preventDefault();
+    if (pointers.size) return;
+    const { fx, fy } = fieldFraction(ev.clientX, ev.clientY);
+    camera.zoomAt(fx, fy, ev.scale / gestureScale);
+    gestureScale = ev.scale;
+    viewChanged();
+  });
+
+  function placeBrush(x, y) {
     state.brush.x = x;
     state.brush.y = y;
     state.brush.radius = state.tool === "food" ? clamp(2 * Math.sqrt(state.brushValue * 4), 6, 40) : state.brushValue;
-    state.brush.visible = state.tool !== "inspect";
+    state.brush.visible = state.tool !== "inspect" && state.tool !== "pan";
+  }
 
-    if (pointerDown && state.tool !== "inspect") {
-      const now = performance.now();
-      if (now - lastPaintTime >= 45) {
-        applyCanvasTool(x, y);
-        lastPaintTime = now;
-      }
+  // --- The field by keyboard ---
+  const fieldCursor = document.getElementById("field-cursor");
+  const fieldStatus = document.getElementById("field-status");
+  const cursor = { x: WORLD_W / 2, y: WORLD_H / 2 };
+  const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const TOOL_DONE = { food: "Food added", wall: "Wall added", erase: "Erased", "remove-ants": "Ants removed", "wipe-scent": "Scent wiped" };
+  let enterHeld = false;
+
+  function showCursor() {
+    const at = camera.worldToScreen(cursor.x, cursor.y);
+    fieldCursor.style.left = `${at.x * 100}%`;
+    fieldCursor.style.top = `${at.y * 100}%`;
+    fieldCursor.classList.remove("hidden");
+    placeBrush(cursor.x, cursor.y);
+  }
+
+  function hideCursor() {
+    enterHeld = false;
+    fieldCursor.classList.add("hidden");
+  }
+
+  function useToolAtCursor() {
+    if (state.tool === "pan") {
+      fieldStatus.textContent = "Move tool: drag the field, or move the cursor to the edge.";
+      return;
+    }
+    applyCanvasTool(cursor.x, cursor.y);
+    const where = `at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}`;
+    if (state.tool !== "inspect") fieldStatus.textContent = `${TOOL_DONE[state.tool]} ${where}.`;
+    else if (state.selectedAntId > 0) fieldStatus.textContent = `Ant ${state.selectedAntId} selected. Its details are in the Ant Inspector.`;
+    else fieldStatus.textContent = `No ant ${where}.`;
+  }
+
+  canvas.addEventListener("keydown", (ev) => {
+    if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    const arrow = ARROWS[ev.key];
+    if (arrow) {
+      ev.preventDefault();
+      const step = (ev.shiftKey ? 64 : 16) / camera.zoom; // the same distance on screen
+      const from = { ...cursor };
+      cursor.x = clamp(cursor.x + arrow[0] * step, 0, WORLD_W);
+      cursor.y = clamp(cursor.y + arrow[1] * step, 0, WORLD_H);
+      camera.reveal(cursor.x, cursor.y);
+      showCursor();
+      viewChanged();
+      if (enterHeld && state.tool !== "inspect") {
+        // A long step would leave gaps in a wall, so fill the way there. Food is placed once.
+        const parts = state.tool === "food" ? 1 : Math.ceil(step / state.brushValue);
+        for (let i = 1; i < parts; i++) {
+          applyCanvasTool(from.x + ((cursor.x - from.x) * i) / parts, from.y + ((cursor.y - from.y) * i) / parts);
+        }
+        useToolAtCursor();
+      } else fieldStatus.textContent = `Cursor at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}.`;
+    } else if (ev.key === "Enter") {
+      ev.preventDefault();
+      camera.reveal(cursor.x, cursor.y);
+      showCursor();
+      viewChanged();
+      if (!ev.repeat) useToolAtCursor();
+      enterHeld = true;
     }
   });
-
-  canvas.addEventListener("pointerup", () => {
-    pointerDown = false;
+  canvas.addEventListener("keyup", (ev) => {
+    if (ev.key === "Enter") enterHeld = false;
   });
+  canvas.addEventListener("focus", () => {
+    if (canvas.matches(":focus-visible")) showCursor();
+  });
+  canvas.addEventListener("blur", hideCursor);
+  canvas.addEventListener("pointerdown", hideCursor);
+
+  canvas.addEventListener("pointermove", (ev) => {
+    const { x, y } = canvasToWorld(ev);
+    placeBrush(x, y);
+    dragPointer(ev);
+  });
+  canvas.addEventListener("pointerup", (ev) => endPointer(ev, false));
+  canvas.addEventListener("pointercancel", (ev) => endPointer(ev, true));
   canvas.addEventListener("pointerleave", () => {
-    pointerDown = false;
     state.brush.visible = false;
+  });
+
+  // --- Commands, recording and replay ---
+  const runStatus = document.getElementById("run-status");
+
+  // Every change the visitor or a strategist makes to the world goes through here.
+  function command(entry) {
+    if (state.replay) {
+      state.replay = null;
+      runStatus.textContent = "Replay stopped because the world was changed.";
+    }
+    const ok = state.run.apply(state.world, state.worldTick, entry);
+    state.stale = true;
+    return ok;
+  }
+
+  function showKey(key, value) {
+    state.keys[key] = value;
+    const slider = document.getElementById(`slider-key-${key}`);
+    const out = document.getElementById(`val-key-${key}`);
+    if (slider) slider.value = String(value);
+    if (out) out.textContent = value.toFixed(2);
+    if (key === 9) {
+      document.getElementById("select-key-9").value = String(value);
+      document.getElementById("val-key-9").textContent = value === 1 ? "Random control" : "Best carriers";
+    }
+  }
+
+  // Sets the commands a replay owes at this tick, and ends it with a hash check.
+  function advanceReplay() {
+    const replay = state.replay;
+    if (!replay) return;
+    for (const entry of replay.due(state.worldTick)) {
+      state.run.apply(state.world, entry.tick, entry);
+      if (entry.type === "set" && entry.colony === 0) showKey(entry.key, entry.value);
+      state.stale = true;
+    }
+    if (state.worldTick >= replay.endTick) {
+      const same = String(state.world.hash()) === replay.hash;
+      runStatus.textContent = same
+        ? `Replay finished at tick ${state.worldTick}: the world matches the recording.`
+        : `Replay finished at tick ${state.worldTick}: the world does NOT match the recording.`;
+      state.replay = null;
+      setPaused(true);
+    }
+  }
+
+  function snapshotRun() {
+    const current = stratSlots.map((slot) => slot.recorder?.exportLog()).filter(Boolean);
+    return {
+      format: 1,
+      start: state.run.start,
+      commands: state.run.commands.slice(),
+      endTick: state.worldTick,
+      hash: String(state.world.hash()),
+      strategists: [...state.run.strategists, ...current],
+    };
+  }
+
+  document.getElementById("btn-save-run").addEventListener("click", () => {
+    const saved = snapshotRun();
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(saved)], { type: "application/json" }));
+    link.download = `ai-ant-seed-${saved.start.seed}-tick-${saved.endTick}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    runStatus.textContent = `Saved ${saved.commands.length} commands up to tick ${saved.endTick}.`;
+  });
+
+  document.getElementById("btn-replay-run").addEventListener("click", () => {
+    const saved = state.replay ? state.replay.saved : snapshotRun();
+    for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
+    for (const [key, value] of Object.entries(saved.start.keys)) showKey(Number(key), value);
+    createFreshWorld(saved.start.adults);
+    state.run.strategists = saved.strategists;
+    state.replay = Object.assign(createReplay(saved.commands, saved.endTick), { hash: saved.hash, saved });
+    runStatus.textContent = `Replaying ${saved.commands.length} commands up to tick ${saved.endTick}.`;
+    setPaused(false);
+    advanceReplay();
   });
 
   // --- Environment & Colony A sliders (keys 1-7 + key 9) ---
@@ -646,7 +975,7 @@ async function boot() {
       const v = Number(sl.value);
       state.keys[keyNum] = v;
       out.textContent = v.toFixed(2);
-      if (state.world) state.world.set(0, keyNum, v);
+      if (state.world) command({ type: "set", colony: 0, key: keyNum, value: v });
     });
   }
 
@@ -656,7 +985,7 @@ async function boot() {
     const v = Number(selectKey9.value);
     state.keys[9] = v;
     valKey9.textContent = v === 1 ? "Random control" : "Best carriers";
-    if (state.world) state.world.set(0, 9, v);
+    if (state.world) command({ type: "set", colony: 0, key: 9, value: v });
   });
 
   // --- Per-colony Strategists (Off / Scripted / AI model) ---
@@ -688,8 +1017,7 @@ async function boot() {
       source: `huggingface.co/${facts.source}`,
       revision: facts.revision,
       license: facts.license,
-      gpuMb: toMb(facts.downloadBytesWebgpu),
-      cpuMb: toMb(facts.downloadBytesCpu),
+      size: toMb(facts.downloadBytesWebgpu),
       runtime: `${facts.runtime} ${facts.runtimeVersion}`,
       runtimeSources: facts.runtimeSources,
     };
@@ -736,7 +1064,8 @@ async function boot() {
     return `${(ms / 1000).toFixed(2)} s`;
   }
 
-  const stratSlots = [0, 1].map((colIdx) => ({
+  // The contract lets a strategist steer colony 0 only.
+  const stratSlots = [0].map((colIdx) => ({
     colIdx,
     mode: "off", // "off" | "scripted" | "ai-confirm" | "ai-loading" | "ai"
     instance: null,
@@ -787,6 +1116,7 @@ async function boot() {
       }
     }
     slot.instance = null;
+    if (slot.recorder) state.run?.strategists.push(slot.recorder.exportLog());
     slot.recorder = null;
     slot.appliedLog = [];
     slot.decisionCount = 0;
@@ -852,6 +1182,25 @@ async function boot() {
     }
   }
 
+  // The model needs WebGPU. Asked once; it starts no download.
+  const webGpu = Promise.resolve()
+    .then(() => navigator.gpu?.requestAdapter())
+    .then(Boolean, () => false);
+  const NO_WEBGPU =
+    "The AI model is not offered because this browser has no WebGPU graphics support; Scripted works here.";
+
+  // This browser cannot run the model: say why, and leave Scripted as the choice.
+  function refuseAi(slot, reason) {
+    stopColonyStrategist(slot.colIdx, true);
+    for (const btn of slot.buttons) {
+      if (btn.dataset.stratMode !== "ai") continue;
+      btn.disabled = true;
+      btn.title = reason;
+    }
+    stratEnvNote.textContent = `The AI model is not offered here. ${reason} Scripted works.`;
+    slot.answerEl.textContent = "No strategist active.";
+  }
+
   async function promptAiStrategist(colIdx) {
     const slot = stratSlots[colIdx];
     stopColonyStrategist(colIdx, true);
@@ -864,11 +1213,18 @@ async function boot() {
     try {
       const mod = await loadStrategistModule();
       if (token !== slot.runToken) return;
+      // Asks the graphics card what it can do. It downloads nothing.
+      const availability = await mod.checkAvailability();
+      if (token !== slot.runToken) return;
+      if (!availability.available) {
+        refuseAi(slot, availability.reason);
+        return;
+      }
       const facts = getDownloadFacts(mod);
       slot.confirmEl.innerHTML = "";
       fillFacts(slot.confirmEl, [
         ["Model", `${facts.name}${facts.version ? ` (${facts.version})` : ""}`],
-        ["Download size", `${facts.gpuMb} default (graphics card), ${facts.cpuMb} processor fallback`],
+        ["Download size", facts.size],
         ["Weights from", facts.source],
         ["Pinned revision", facts.revision],
         ["Runtime", facts.runtime],
@@ -911,7 +1267,6 @@ async function boot() {
 
   // Why a strategist is off when the visitor turned a download down. Not an error.
   const DECLINED = {
-    FALLBACK_DOWNLOAD_DECLINED: "Off. You chose not to download the processor version. The colony carries on.",
     DOWNLOAD_DECLINED: "Off. You chose not to download the model again. The colony carries on.",
   };
 
@@ -934,27 +1289,11 @@ async function boot() {
       slot.lastDecisionIndex = -1;
       inst = await mod.createStrategist({
         mode: "ai",
-        onConfirmFallbackDownload(details) {
-          if (token !== slot.runToken) return false;
-          const facts = getDownloadFacts(mod);
-          return askDownload(
-            slot,
-            "AI · confirm second download",
-            [
-              ["Graphics card start failed", details?.reason || "no reason given"],
-              ["Second download", `${facts.cpuMb} for the processor`],
-              ["Weights from", `${facts.source} at ${facts.revision}`],
-              ["Runtime", facts.runtime],
-              ["Runtime files", facts.runtimeSources],
-            ],
-            `Download ${facts.cpuMb}`,
-          );
-        },
         // The browser no longer has the files, for example after its cache was cleared
         onConfirmDownload(details) {
           if (token !== slot.runToken) return false;
           const facts = getDownloadFacts(mod);
-          const size = details?.downloadBytes ? `${(details.downloadBytes / 1e6).toFixed(1)} MB` : facts.cpuMb;
+          const size = details?.downloadBytes ? `${(details.downloadBytes / 1e6).toFixed(1)} MB` : facts.size;
           return askDownload(
             slot,
             "AI · confirm download",
@@ -980,9 +1319,10 @@ async function boot() {
             return;
           }
           if (st?.state === "stopped") {
-            stopColonyStrategist(colIdx, true);
-            slot.activeEl.textContent = "Off (too slow)";
-            slot.answerEl.textContent = `${st.message || "The AI strategist stopped after repeated timeouts."} The colony carries on.`;
+            const why = st.message?.split(";")[0] || "The AI model timed out repeatedly";
+            // The note above the buttons stays; the answer line is overwritten by the next decision
+            stratEnvNote.textContent = `${why}, so the page switched to Scripted. The colony carries on.`;
+            startScripted(colIdx);
             return;
           }
           const pct = typeof st?.progress === "number" ? ` (${Math.round(st.progress)}%)` : "";
@@ -1013,6 +1353,10 @@ async function boot() {
         slot.answerEl.textContent = DECLINED[err.code];
         return;
       }
+      if (err?.code === "NOT_AVAILABLE") {
+        refuseAi(slot, err.message);
+        return;
+      }
       slot.activeEl.textContent = "Off (load failed)";
       slot.answerEl.textContent = `AI model failed to load: ${err?.message || "unknown error"}. Colony continues normally.`;
     }
@@ -1021,7 +1365,7 @@ async function boot() {
   // Wire strategist buttons; on file:// mark AI (and Scripted dynamic import) unavailable with plain reason
   if (isFileProtocol) {
     stratEnvNote.textContent =
-      "Opened from file:// — AI model (364.6 MB, or 412.5 MB for the processor fallback) and dynamic strategist modules are unavailable because browsers block module workers and dynamic imports from disk. Run ./play to serve over http://127.0.0.1.";
+      "Opened from file:// — AI model (364.6 MB) and dynamic strategist modules are unavailable because browsers block module workers and dynamic imports from disk. Run ./play to serve over http://127.0.0.1.";
     for (const slot of stratSlots) {
       for (const btn of slot.buttons) {
         if (btn.dataset.stratMode === "ai") {
@@ -1044,14 +1388,23 @@ async function boot() {
           else if (target === "scripted") startScripted(slot.colIdx);
           else if (target === "ai") promptAiStrategist(slot.colIdx);
         });
+        if (btn.dataset.stratMode !== "ai") continue;
+        btn.disabled = true; // until the browser says it has WebGPU
+        webGpu.then((available) => {
+          btn.disabled = !available;
+          if (!available) {
+            btn.title = NO_WEBGPU;
+            stratEnvNote.textContent = NO_WEBGPU;
+          }
+        });
       }
     }
   }
 
   function maybePollStrategist(now) {
     if (state.paused || !state.world) return;
-    for (let c = 0; c < state.colonies; c++) {
-      const slot = stratSlots[c];
+    for (const slot of stratSlots) {
+      const c = slot.colIdx;
       if (!slot.instance || (slot.mode !== "scripted" && slot.mode !== "ai")) continue;
       if (slot.inFlight || now - slot.lastCallMs < STRATEGIST_INTERVAL_MS) continue;
 
@@ -1061,9 +1414,9 @@ async function boot() {
       const callEpoch = state.worldEpoch;
       slot.callEpoch = callEpoch;
       const callToken = slot.runToken;
-      const srcStats = c === 0 ? stats0 : stats1;
+      const srcStats = stats0;
       const statsCopy = new Float32Array(srcStats);
-      const historyCopy = state.stratHistory[c].map((entry) => ({
+      const historyCopy = state.stratHistory.map((entry) => ({
         tick: entry.tick,
         stats: new Float32Array(entry.stats),
       }));
@@ -1082,7 +1435,7 @@ async function boot() {
           }
           const appliedTick = state.worldTick;
           const applied = applyActions({
-            world: state.world,
+            world: { set: (colony, key, value) => command({ type: "set", colony, key, value }) },
             colony: c,
             actions,
             tick: appliedTick,
@@ -1092,13 +1445,11 @@ async function boot() {
           // The full recording is kept; the panel shows only the latest answer
           for (const { label, reason, ...record } of applied) {
             slot.appliedLog.push(record);
-            if (c === 0) {
-              state.keys[record.key] = record.value;
-              const sl = document.getElementById(`slider-key-${record.key}`);
-              const out = document.getElementById(`val-key-${record.key}`);
-              if (sl) sl.value = String(record.value);
-              if (out) out.textContent = record.value.toFixed(2);
-            }
+            state.keys[record.key] = record.value;
+            const sl = document.getElementById(`slider-key-${record.key}`);
+            const out = document.getElementById(`val-key-${record.key}`);
+            if (sl) sl.value = String(record.value);
+            if (out) out.textContent = record.value.toFixed(2);
           }
           const appliedCount = applied.length;
           const parts = applied.map((a) => `${a.label} ${a.value.toFixed(2)}`);
@@ -1217,7 +1568,9 @@ async function boot() {
   const arenaValidB = document.getElementById("arena-valid-b");
   const ARENA_MIN_TICKS = 300;
   const ARENA_MAX_TICKS = 36000;
-  const ARENA_CHUNK_TICKS = 60;
+  const ARENA_CHUNK_TICKS = 4; // small enough that one call never fills a frame
+  const ARENA_BUDGET_MS = 8; // then give the browser its turn
+  const nextTurn = () => new Promise((resolve) => setTimeout(resolve, 0));
   const arenaOutput = document.getElementById("arena-output");
   const btnArenaRun = document.getElementById("btn-arena-run");
   const btnArenaCancel = document.getElementById("btn-arena-cancel");
@@ -1309,7 +1662,13 @@ async function boot() {
           arenaProgress.textContent = `Ticks must be an integer between ${ARENA_MIN_TICKS} and ${ARENA_MAX_TICKS}.`;
           return;
         }
-        const seed = Number(document.getElementById("arena-seed").value) >>> 0 || 1155;
+        // Refused, not wrapped: the match must be scored on the seed the visitor sees.
+        const seed = Number(document.getElementById("arena-seed").value);
+        if (!Number.isInteger(seed) || seed < 1 || seed > 4294967295) {
+          arenaProgress.textContent = "Seed must be a whole number from 1 to 4294967295.";
+          arenaOutput.classList.add("hidden");
+          return;
+        }
         const ticks = rawTicks;
 
         let cancelled = false;
@@ -1333,16 +1692,23 @@ async function boot() {
 
         try {
           let result;
-          if (typeof mod.createMatch === "function") {
-            matchHandle = mod.createMatch(engine, entryA, entryB, { seed, ticks });
+          // Show "Running" before the world is built
+          await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+          if (typeof mod.createMatch === "function" && !cancelled) {
+            matchHandle = mod.createMatch(engine, entryA, entryB, { seed, ticks, maxAnts: ARENA_MAX_ANTS });
+            await nextTurn(); // building the world and running it are separate turns
             while (!cancelled) {
-              const prog = matchHandle.step(ARENA_CHUNK_TICKS);
+              const start = performance.now();
+              let prog;
+              do {
+                prog = matchHandle.step(ARENA_CHUNK_TICKS);
+              } while (!prog.done && performance.now() - start < ARENA_BUDGET_MS);
               const doneTicks = prog?.ticksDone ?? 0;
               const totalTicks = prog?.ticksTotal ?? ticks;
               const pct = totalTicks > 0 ? Math.min(100, Math.round((doneTicks / totalTicks) * 100)) : 0;
               arenaProgress.textContent = `${doneTicks} / ${totalTicks} ticks (${pct}%)`;
               if (prog?.done) break;
-              await new Promise((r) => setTimeout(r, 0));
+              await nextTurn();
             }
             if (cancelled) {
               arenaProgress.textContent = "Match cancelled.";
@@ -1358,7 +1724,7 @@ async function boot() {
               arenaOutput.textContent = "Match cancelled by user.";
               return;
             }
-            result = await mod.playMatch(engine, entryA, entryB, { seed, ticks });
+            result = await mod.playMatch(engine, entryA, entryB, { seed, ticks, maxAnts: ARENA_MAX_ANTS });
             arenaProgress.textContent = `${ticks} / ${ticks} ticks (100%)`;
           }
 
@@ -1416,17 +1782,28 @@ async function boot() {
   window.addEventListener("keydown", (ev) => {
     const tag = ev.target && ev.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    // Space and Enter belong to the focused control, so that they press it
+    if ((ev.code === "Space" || ev.key === "Enter") && (tag === "BUTTON" || tag === "SUMMARY" || tag === "A")) return;
     if (state.activeMode !== "living") return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return; // the browser's own shortcuts
 
     if (ev.code === "Space") {
+      // Held, it moves the view; tapped, it pauses. So the pause happens on release.
       ev.preventDefault();
-      setPaused(!state.paused);
+      if (!ev.repeat) {
+        spaceHeld = true;
+        spaceUsed = false;
+      }
     } else if (ev.key === "1") setTool("inspect");
     else if (ev.key === "2") setTool("food");
     else if (ev.key === "3") setTool("wall");
     else if (ev.key === "4") setTool("erase");
     else if (ev.key === "5") setTool("remove-ants");
     else if (ev.key === "6") setTool("wipe-scent");
+    else if (ev.key === "7") setTool("pan");
+    else if (ev.key === "+" || ev.key === "=") zoomBy(1.5);
+    else if (ev.key === "-" || ev.key === "_") zoomBy(1 / 1.5);
+    else if (ev.key === "0") btnZoomReset.click();
     else if (ev.key === "r" || ev.key === "R") createFreshWorld();
     else if (ev.key === "Escape") {
       state.selectedAntId = -1;
@@ -1436,6 +1813,15 @@ async function boot() {
     } else if (ev.key === "]") {
       setSpeed(state.speed === 1 ? 4 : 16);
     }
+  });
+
+  window.addEventListener("keyup", (ev) => {
+    if (ev.code !== "Space" || !spaceHeld) return;
+    spaceHeld = false;
+    if (!spaceUsed) setPaused(!state.paused);
+  });
+  window.addEventListener("blur", () => {
+    spaceHeld = false;
   });
 
   // --- Responsive Canvas Sizing ---
@@ -1481,10 +1867,14 @@ async function boot() {
         let ticksDone = 0;
         const stepChunk = state.speed >= 16 ? 4 : 1;
         while (ticksDone < ticksBudget) {
-          const runN = Math.min(stepChunk, ticksBudget - ticksDone);
+          const room = state.replay ? state.replay.room(state.worldTick) : Infinity;
+          const runN = Math.min(stepChunk, ticksBudget - ticksDone, room);
+          if (runN <= 0) break;
           state.worldTick = Number(state.world.step(runN));
           state.stale = true;
           ticksDone += runN;
+          advanceReplay();
+          if (state.paused) break;
           if (performance.now() - simStart >= MAX_FRAME_SIM_MS) {
             // Machine is behind: drop remaining accumulated ticks rather than freezing
             accumulatorMs = 0;
@@ -1518,6 +1908,7 @@ async function boot() {
       antCount: state.lastAntCount,
       selectedAnt: selectedRec,
       brush: state.brush,
+      view: camera.view,
       reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
       timeSec: now * 0.001,
     });
@@ -1549,6 +1940,7 @@ async function boot() {
       sampleHistoryIfNeeded(false);
       updateStatsUI();
       updateCharts();
+      drawOverview();
       if (selectedRec || state.selectedAntId > 0) {
         updateInspectorUI(selectedRec);
       }
@@ -1559,6 +1951,9 @@ async function boot() {
 
   // Expose lightweight diagnostic hook for headless browser verification & benchmarking
   window.__AI_ANT__ = {
+    getView() {
+      return { zoom: camera.zoom, ...camera.view };
+    },
     getInfo() {
       const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
       const p95 = (arr) => {
@@ -1620,6 +2015,7 @@ async function boot() {
 
   // Start immediately — no start screen!
   applyTheme(theme);
+  viewChanged();
   syncCanvasSize();
   createFreshWorld();
   placeCharts();

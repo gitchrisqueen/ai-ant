@@ -54,7 +54,7 @@ test "ants stay inside the world with walls" {
     let h = ant_new(42u32, 256u32, 160u32, 150u32, 1u32, 0u32, 0u32)
     assert h != 0u64
     assert ant_set(h, 0u32, 8u32, 80.0f32)
-    assert ant_input(h, 2u32, 128.0f32, 40.0f32, 20.0f32)
+    assert ant_input(h, 2u32, 128.0f32, 30.0f32, 20.0f32)
     assert ant_input(h, 2u32, 20.0f32, 20.0f32, 18.0f32)
     assert ant_step(h, 180u32) == 180u32
 
@@ -329,12 +329,12 @@ test "item 1: fed larva finishes developing at low temp and without further food
         assert false
         return
     }
-    w.food_stored[0] = 0.0f32
+    w.food_stored[0] = 0.0f64
     w.brood_feed[0] = 0.0f32
     w.brood_count = 1u32
     w.brood_colony[0] = 0u8
     w.brood_stage[0] = BROOD_LARVA
-    w.brood_food[0] = 1.0f32
+    w.brood_food[0] = 1.0f64
     w.brood_timer[0] = 539.5f32
     step_one_tick(mut w)
     assert w.brood_stage[0] == BROOD_PUPA
@@ -431,7 +431,7 @@ test "item 3: parent ranking uses full score, distinct parents, exact 1800-tick 
     assert w3.ant_deliv_recent[0] == 0u16
 }
 
-test "queen laying rate scales with store / 100 capped at 10 eggs/s" {
+test "queen laying rate scales with store / 100" {
     let .Some(w_low) = world_new(7u32, 16u32, 16u32, 200u32, 1u32, 0u32, 0u32) else {
         assert false
         return
@@ -446,8 +446,8 @@ test "queen laying rate scales with store / 100 capped at 10 eggs/s" {
     w_low.things_dirty = true
     w_high.thing_count = 1u32
     w_high.things_dirty = true
-    w_low.food_stored[0] = 100.0f32
-    w_high.food_stored[0] = 800.0f32
+    w_low.food_stored[0] = 100.0f64
+    w_high.food_stored[0] = 800.0f64
     for _ in 0u32..60u32 {
         step_one_tick(mut w_low)
         step_one_tick(mut w_high)
@@ -458,21 +458,17 @@ test "queen laying rate scales with store / 100 capped at 10 eggs/s" {
 
 // --- Regression tests for review items 4-10 and ant_new brain validation ---
 
-test "item 4: heaps under 1 give nothing and f32-uncountable food sizes are refused" {
+test "item 4: heaps under 1 give nothing" {
     let h = ant_new(7u32, 4u32, 4u32, 1u32, 1u32, 0u32, 0u32)
     assert h != 0u64
     assert ant_set(h, 0u32, 2u32, 0.0f32)
     assert ant_input(h, 3u32, 0.0f32, 0.0f32, 10000.0f32)
-    assert ant_input(h, 1u32, 2.0f32, 2.0f32, 0.125f32)
+    assert !ant_input(h, 1u32, 2.0f32, 2.0f32, 0.125f32)
     let _ = ant_step(h, 4u32)
     let s = Vec.filled<f32>(20u64, 0.0f32)
     assert ant_read_stats(h, 0u32, mut s) == 1u32
     assert s[10] == 0.0f32
 
-    // Refuse food amount that f32 cannot count down by 1 (16777216 + 4 = 16777220).
-    assert !ant_input(h, 1u32, 2.0f32, 2.0f32, 16_777_220.0f32)
-    // 16777216.0 CAN be counted down by 1 in f32 (16777216.0 - 1.0 == 16777215.0).
-    assert ant_input(h, 1u32, 2.0f32, 2.0f32, 16_777_216.0f32)
     assert ant_free(h)
 }
 
@@ -488,7 +484,7 @@ test "item 5: pupa that hatches cannot become a parent on the same tick" {
     w.brood_colony[0] = 0u8
     w.brood_timer[0] = 359.9f32
     w.brood_gen[0] = 3u32
-    w.lay_timer[0] = 0.99f32
+    w.lay_timer[0] = 2970.0f64
     step_one_tick(mut w)
     assert w.alive == 1u32
     // No egg laid on the same tick the sole pupa hatched!
@@ -702,9 +698,9 @@ test "wall-following routes carrying ants around a barrier with unbiased left/ri
 
     for _ in 0u32..240u32 {
         step_one_tick(mut w)
-        if w.total_delivered[0] >= 1.0f32 { break }
+        if w.total_delivered[0] >= 1.0f64 { break }
     }
-    assert w.total_delivered[0] >= 1.0f32
+    assert w.total_delivered[0] >= 1.0f64
 
     // Verify head-on contact picks both +1 and -1 sides across seeds (unbiased).
     let pos_side: u32 = 0u32
@@ -732,4 +728,743 @@ test "wall-following routes carrying ants around a barrier with unbiased left/ri
         else if wt.ant_wall_side[0] < 0i8 { neg_side += 1u32 }
     }
     assert pos_side > 0u32 && neg_side > 0u32
+}
+
+// --- Walls: a path never enters or crosses a wall ---
+
+// True if the straight path a-b comes closer to (cx, cy) than r (f64, independent of the engine).
+priv fn test_path_hits(ax: f32, ay: f32, bx: f32, by: f32, cx: f32, cy: f32, r: f32) -> bool {
+    let dx = bx.to_f64() - ax.to_f64()
+    let dy = by.to_f64() - ay.to_f64()
+    let ex = cx.to_f64() - ax.to_f64()
+    let ey = cy.to_f64() - ay.to_f64()
+    let len2 = dx * dx + dy * dy
+    let t = if len2 > 0.0f64 { (ex * dx + ey * dy) / len2 } else { 0.0f64 }
+    let tc = if t < 0.0f64 { 0.0f64 } else if t > 1.0f64 { 1.0f64 } else { t }
+    let px = tc * dx - ex
+    let py = tc * dy - ey
+    let rr = r.to_f64()
+    px * px + py * py < rr * rr
+}
+
+priv fn test_assert_path_clear(w: World, i: u64, ax: f32, ay: f32) {
+    let bx = w.ant_x[i]
+    let by = w.ant_y[i]
+    assert bx >= 0.0f32 && bx <= w.w_f && by >= 0.0f32 && by <= w.h_f
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] == THING_WALL {
+            assert !test_path_hits(ax, ay, bx, by, w.thing_x[t], w.thing_y[t], w.thing_size[t])
+        }
+    }
+}
+
+priv fn test_pose(mut w: World, i: u64, x: f32, y: f32, heading: f32) {
+    let hi = trig_index(wrap_tau(heading))
+    w.ant_x[i] = x
+    w.ant_y[i] = y
+    w.ant_heading[i] = wrap_tau(heading)
+    w.ant_dir_x[i] = w.cos_lut[hi]
+    w.ant_dir_y[i] = w.sin_lut[hi]
+    w.ant_state[i] = STATE_SEARCH
+    w.ant_genes[i * GENES + 4u64] = 0.0f32
+}
+
+// One ant, no food, stepping `ticks` ticks. Asserts every step's path is clear and
+// returns the furthest distance from the start.
+priv fn test_walk(mut w: World, ticks: u32) -> f32 {
+    let x0 = w.ant_x[0]
+    let y0 = w.ant_y[0]
+    let far: f32 = 0.0f32
+    for _ in 0u32..ticks {
+        let ax = w.ant_x[0]
+        let ay = w.ant_y[0]
+        w.ant_energy[0] = 1.0f32
+        w.ant_age[0] = 0.0f32
+        step_one_tick(mut w)
+        test_assert_path_clear(w, 0u64, ax, ay)
+        let dx = w.ant_x[0] - x0
+        let dy = w.ant_y[0] - y0
+        let d = (dx * dx + dy * dy).sqrt()
+        if d > far { far = d }
+    }
+    far
+}
+
+// Empties a fresh one-colony world of food; its single ant goes foraging.
+priv fn test_wall_setup(mut w: World) {
+    w.food_rate = 0.0f32
+    w.thing_count = 1u32
+    w.things_dirty = true
+    w.outside_share[0] = 1.0f32
+}
+
+test "walls: shallow corners are neither entered nor crossed, in either wall order" {
+    // [ax, ay, ar, bx, by, br, ant x, ant y, heading]
+    let cases: [f32; 18] = [
+        32.0, 32.0, 7.0, 64.0, 25.0, 27.0, 36.56, 25.91, 7.06,
+        32.0, 32.0, 5.0, 55.368, 48.087, 22.0, 36.849, 33.664, 2.2003,
+    ]
+    let seeds: [u32; 2] = [1585u32, 154556u32]
+    for c in 0u64..2u64 {
+        for order in 0u32..2u32 {
+            let .Some(w) = world_new(7u32, 64u32, 64u32, 1u32, 1u32, 0u32, 0u32) else {
+                assert false
+                return
+            }
+            test_wall_setup(mut w)
+            let a = c * 9u64 + (if order == 0u32 { 0u64 } else { 3u64 })
+            let b = c * 9u64 + (if order == 0u32 { 3u64 } else { 0u64 })
+            let _ = add_thing(mut w, THING_WALL, cases[a], cases[a + 1u64], cases[a + 2u64], -1i8)
+            let _ = add_thing(mut w, THING_WALL, cases[b], cases[b + 1u64], cases[b + 2u64], -1i8)
+            test_pose(mut w, 0u64, cases[c * 9u64 + 6u64], cases[c * 9u64 + 7u64], cases[c * 9u64 + 8u64])
+            w.rng = seeds[c]
+            let _ = test_walk(mut w, 180u32)
+        }
+    }
+}
+
+// How far from (x, y) a point can get without entering a wall, by flood fill on a half-unit
+// grid. A small answer means the walls and the edge seal the ant in a pocket.
+priv fn test_room(w: World, x: f32, y: f32) -> f32 {
+    let side: u64 = 41
+    let seen = Vec.filled<u8>(side * side, 0u8)
+    let todo = Vec.filled<u32>(side * side, 0u32)
+    let head: u64 = 0u64
+    let tail: u64 = 1u64
+    todo[0] = (20u64 * side + 20u64).to_u32()
+    seen[20u64 * side + 20u64] = 1u8
+    let far: f32 = 0.0f32
+    while head < tail {
+        let c = todo[head].to_u64()
+        head += 1u64
+        let gx = c % side
+        let gy = c / side
+        let px = x + (gx.to_f32() - 20.0f32) * 0.5f32
+        let py = y + (gy.to_f32() - 20.0f32) * 0.5f32
+        let d = ((px - x) * (px - x) + (py - y) * (py - y)).sqrt()
+        if d > far { far = d }
+        let next: [u64; 4] = [
+            if gx > 0u64 { c - 1u64 } else { c },
+            if gx + 1u64 < side { c + 1u64 } else { c },
+            if gy > 0u64 { c - side } else { c },
+            if gy + 1u64 < side { c + side } else { c },
+        ]
+        for n in next {
+            if seen[n] != 0u8 { continue }
+            let qx = x + ((n % side).to_f32() - 20.0f32) * 0.5f32
+            let qy = y + ((n / side).to_f32() - 20.0f32) * 0.5f32
+            if qx < 2.0f32 || qx > w.w_f - 2.0f32 || qy < 2.0f32 || qy > w.h_f - 2.0f32 { continue }
+            if path_blocked(w, px, py, qx, qy) { continue }
+            seen[n] = 1u8
+            todo[tail] = n.to_u32()
+            tail += 1u64
+        }
+    }
+    far
+}
+
+test "walls: ants between two walls and at the edge never pass through and seldom stay put" {
+    // Random pairs of walls, many hugging the world edge; the ant starts just off a wall.
+    let rng: u32 = 12345u32
+    let done: u32 = 0u32
+    // Known limit: a gap under 3 units between a wall and the edge can hold an ant in a
+    // corner. Walls are never crossed there; only a few cases in a thousand stay put.
+    let held: u32 = 0u32
+    while done < 300u32 {
+        let v: [f32; 8] = [0.0f32; 8]
+        for k in 0u64..8u64 {
+            rng = world_rng_next(rng)
+            v[k] = rng_u01(rng)
+        }
+        let ar = 4.0f32 + v[2] * 24.0f32
+        let br = 4.0f32 + v[5] * 24.0f32
+        let ax = v[0] * 96.0f32
+        let ay = v[1] * 80.0f32
+        // The second wall almost touches, or overlaps, the first: corners and narrow gaps.
+        let ang = v[3] * std.f32.TAU
+        let gap = v[4] * 8.0f32 - 4.0f32
+        let bx = clamp_f32(ax + ang.cos() * (ar + br + gap), 0.0f32, 96.0f32)
+        let by = clamp_f32(ay + ang.sin() * (ar + br + gap), 0.0f32, 80.0f32)
+        let pa = v[6] * std.f32.TAU
+        let x = ax + pa.cos() * (ar + 0.05f32 + v[7] * 2.0f32)
+        let y = ay + pa.sin() * (ar + 0.05f32 + v[7] * 2.0f32)
+        if x < 2.0f32 || x > 94.0f32 || y < 2.0f32 || y > 78.0f32 { continue }
+        let bdx = x - bx
+        let bdy = y - by
+        if bdx * bdx + bdy * bdy < (br + 0.05f32) * (br + 0.05f32) { continue }
+
+        let .Some(w) = world_new(done + 1u32, 96u32, 80u32, 1u32, 1u32, 0u32, 0u32) else {
+            assert false
+            return
+        }
+        test_wall_setup(mut w)
+        let _ = add_thing(mut w, THING_WALL, ax, ay, ar, -1i8)
+        let _ = add_thing(mut w, THING_WALL, bx, by, br, -1i8)
+        test_pose(mut w, 0u64, x, y, v[6] * 17.0f32)
+        rebuild_thing_grids(mut w)
+        if test_room(w, x, y) < 8.0f32 { continue }
+        let far = test_walk(mut w, 240u32)
+        if far <= 4.0f32 { held += 1u32 }
+        done += 1u32
+    }
+    assert held <= 1u32
+}
+
+test "walls: a wall that would overlap a nest is refused" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 20u32, 2u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    let before = compute_hash(w)
+    let things = w.thing_count
+    // Nests are at (64, 80) and (192, 80), radius 24.
+    assert !apply_input(mut w, 2u32, 64.0f32, 80.0f32, 10.0f32)
+    assert !apply_input(mut w, 2u32, 97.0f32, 80.0f32, 10.0f32)
+    assert !apply_input(mut w, 2u32, 192.0f32, 47.0f32, 10.0f32)
+    assert w.thing_count == things
+    assert compute_hash(w) == before
+    assert apply_input(mut w, 2u32, 128.0f32, 30.0f32, 10.0f32)
+}
+
+test "walls: a new wall pushes ants under it to the nearest free place" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    test_wall_setup(mut w)
+    test_pose(mut w, 0u64, 45.0f32, 40.0f32, 0.0f32)
+    assert apply_input(mut w, 2u32, 40.0f32, 40.0f32, 20.0f32)
+    let dx = w.ant_x[0] - 60.0f32
+    let dy = w.ant_y[0] - 40.0f32
+    assert dx * dx + dy * dy < 0.01f32
+    test_assert_path_clear(w, 0u64, w.ant_x[0], w.ant_y[0])
+
+    // Two walls at the left edge, added in either order: free, never inside, still walking.
+    for order in 0u32..2u32 {
+        let .Some(w2) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+            assert false
+            return
+        }
+        test_wall_setup(mut w2)
+        test_pose(mut w2, 0u64, 3.789f32, 53.6704f32, 3.89338f32)
+        if order == 0u32 {
+            assert apply_input(mut w2, 2u32, 20.537f32, 32.0f32, 25.0f32)
+            assert apply_input(mut w2, 2u32, 0.0f32, 60.187f32, 18.0f32)
+        } else {
+            assert apply_input(mut w2, 2u32, 0.0f32, 60.187f32, 18.0f32)
+            assert apply_input(mut w2, 2u32, 20.537f32, 32.0f32, 25.0f32)
+        }
+        test_assert_path_clear(w2, 0u64, w2.ant_x[0], w2.ant_y[0])
+        let far = test_walk(mut w2, 180u32)
+        assert far > 4.0f32
+    }
+}
+
+test "walls: a wall is refused when an ant under it has no free place" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    test_wall_setup(mut w)
+    // Two walls seal the top left corner with the ant inside.
+    assert apply_input(mut w, 2u32, 40.0f32, 0.0f32, 30.0f32)
+    assert apply_input(mut w, 2u32, 0.0f32, 40.0f32, 30.0f32)
+    test_pose(mut w, 0u64, 4.0f32, 4.0f32, 0.0f32)
+    let before = compute_hash(w)
+    assert !apply_input(mut w, 2u32, 0.0f32, 0.0f32, 20.0f32)
+    assert compute_hash(w) == before
+    assert w.ant_x[0] == 4.0f32 && w.ant_y[0] == 4.0f32
+}
+
+test "walls: the order walls were added in does not change any path" {
+    let .Some(a) = world_new(9u32, 256u32, 160u32, 100u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    let .Some(b) = world_new(9u32, 256u32, 160u32, 100u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    a.food_rate = 0.0f32
+    b.food_rate = 0.0f32
+    // A sealed ring of 14 overlapping walls round the nest at (128, 80): a crevice every 26 degrees.
+    for k in 0u32..14u32 {
+        let fwd = k.to_f32() * std.f32.TAU / 14.0f32
+        let back = (13u32 - k).to_f32() * std.f32.TAU / 14.0f32
+        assert apply_input(mut a, 2u32, 128.0f32 + fwd.cos() * 48.0f32, 80.0f32 + fwd.sin() * 48.0f32, 12.0f32)
+        assert apply_input(mut b, 2u32, 128.0f32 + back.cos() * 48.0f32, 80.0f32 + back.sin() * 48.0f32, 12.0f32)
+    }
+    for _ in 0u32..600u32 {
+        step_one_tick(mut a)
+        step_one_tick(mut b)
+    }
+    assert a.alive == b.alive
+    for i in 0u64..a.alive.to_u64() {
+        assert a.ant_x[i] == b.ant_x[i] && a.ant_y[i] == b.ant_y[i]
+    }
+}
+
+// --- Food: heap cap, crumbs ---
+
+priv fn test_heap_sizes(w: World) -> (u32, f32) {
+    let n: u32 = 0u32
+    let total: f32 = 0.0f32
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] == THING_FOOD {
+            n += 1u32
+            total += w.thing_size[t]
+        }
+    }
+    (n, total)
+}
+
+test "food: a heap holds at most 65536 and one load takes exactly one unit" {
+    let amounts: [f32; 3] = [65537.0, 16_777_218.0, 3.0e9]
+    for amount in amounts {
+        let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+            assert false
+            return
+        }
+        test_wall_setup(mut w)
+        test_pose(mut w, 0u64, 200.0f32, 80.0f32, 0.0f32)
+        assert apply_input(mut w, 1u32, 205.0f32, 80.0f32, amount)
+        let (_, before) = test_heap_sizes(w)
+        assert before == 65536.0f32
+        step_one_tick(mut w)
+        assert w.ant_state[0] == STATE_CARRY
+        let (_, after) = test_heap_sizes(w)
+        assert after == 65535.0f32
+    }
+}
+
+test "food: a heap that falls below 1 disappears and new food keeps appearing" {
+    let .Some(w) = world_new(7u32, 512u32, 320u32, 16u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    test_wall_setup(mut w)
+    // Food below 1 is refused.
+    assert !apply_input(mut w, 1u32, 50.0f32, 50.0f32, 0.5f32)
+    assert !apply_input(mut w, 1u32, 50.0f32, 50.0f32, 0.999f32)
+    assert w.thing_count == 1u32
+    // Sixteen heaps of 1.5: one load each leaves sixteen crumbs.
+    assert ant_count_setup(mut w, 16u32)
+    for i in 0u32..16u32 {
+        let x = 20.0f32 + i.to_f32() * 30.0f32
+        test_pose(mut w, i.to_u64(), x, 40.0f32, 0.0f32)
+        assert apply_input(mut w, 1u32, x + 4.0f32, 40.0f32, 1.5f32)
+    }
+    step_one_tick(mut w)
+    let (heaps, _) = test_heap_sizes(w)
+    assert heaps == 0u32
+    w.food_rate = 1.0f32
+    for _ in 0u32..300u32 {
+        step_one_tick(mut w)
+    }
+    let (spawned, total) = test_heap_sizes(w)
+    assert spawned > 0u32
+    assert total >= 80.0f32
+}
+
+priv fn ant_count_setup(mut w: World, n: u32) -> bool {
+    set_colony_start_adults(mut w, 0u32, n)
+}
+
+// --- Laying: only the store sets the rate ---
+
+// Eggs one colony lays in `ticks` ticks from a fresh world with this store.
+priv fn test_eggs(store: f32, key4: f32, key7: f32, ticks: u32) -> u32 {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 400u32, 1u32, 0u32, 0u32) else {
+        return 9999u32
+    }
+    // No food in the world, so nothing but laying touches the store before larvae do.
+    w.food_rate = 0.0f32
+    w.thing_count = 1u32
+    w.things_dirty = true
+    w.temperature = key4
+    w.brood_feed[0] = key7
+    set_store(mut w, store)
+    for _ in 0u32..ticks {
+        step_one_tick(mut w)
+    }
+    w.brood_count
+}
+
+priv fn set_store(mut w: World, store: f32) {
+    w.food_stored[0] = store.to_f64()
+}
+
+test "laying: store / 100 eggs a second, whatever keys 4 and 7 say" {
+    assert test_eggs(200.0f32, 0.65f32, 0.5f32, 150u32) == 10u32
+    assert test_eggs(200.0f32, 0.4f32, 0.5f32, 150u32) == 10u32
+    assert test_eggs(200.0f32, 1.0f32, 0.5f32, 150u32) == 10u32
+    assert test_eggs(200.0f32, 0.65f32, 1.0f32, 150u32) == 10u32
+    assert test_eggs(200.0f32, 0.65f32, 0.0f32, 150u32) == 10u32
+}
+
+test "laying: no upper limit, and the first egg at a store of 10 comes on tick 300" {
+    assert test_eggs(1200.0f32, 0.65f32, 0.5f32, 150u32) == 60u32
+    assert test_eggs(6000.0f32, 0.65f32, 0.5f32, 150u32) == 300u32
+    assert test_eggs(10.0f32, 0.65f32, 0.5f32, 299u32) == 0u32
+    assert test_eggs(10.0f32, 0.65f32, 0.5f32, 300u32) == 1u32
+    assert test_eggs(9.99f32, 0.65f32, 0.5f32, 600u32) == 0u32
+}
+
+// --- Hungry larvae ---
+
+// A colony with no adults and one unfed larva, stepped `ticks` ticks.
+priv fn test_larva(key7: f32, store: f32, ticks: u32) -> u32 {
+    let .Some(w) = world_new(7u32, 64u32, 64u32, 2u32, 1u32, 0u32, 0u32) else {
+        return 9999u32
+    }
+    w.food_rate = 0.0f32
+    kill_ant_at(mut w, 0u64)
+    kill_ant_at(mut w, 0u64)
+    w.brood_feed[0] = key7
+    set_store(mut w, store)
+    w.brood_count = 1u32
+    w.brood_stage[0] = BROOD_LARVA
+    for _ in 0u32..ticks {
+        step_one_tick(mut w)
+    }
+    w.brood_count
+}
+
+test "hunger: a larva that gets no food for 60 seconds dies" {
+    // Key 7 at 0, or an empty store.
+    assert test_larva(0.0f32, 200.0f32, 1799u32) == 1u32
+    assert test_larva(0.0f32, 200.0f32, 1800u32) == 0u32
+    assert test_larva(0.5f32, 0.0f32, 1799u32) == 1u32
+    assert test_larva(0.5f32, 0.0f32, 1800u32) == 0u32
+    // A fed larva carries on.
+    assert test_larva(0.5f32, 200.0f32, 800u32) == 1u32
+}
+
+test "hunger: any food starts the 60 seconds again, and the hash covers the count" {
+    let .Some(w) = world_new(7u32, 64u32, 64u32, 2u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    w.food_rate = 0.0f32
+    kill_ant_at(mut w, 0u64)
+    kill_ant_at(mut w, 0u64)
+    w.brood_count = 1u32
+    w.brood_stage[0] = BROOD_LARVA
+    w.brood_feed[0] = 0.0f32
+    for _ in 0u32..1700u32 { step_one_tick(mut w) }
+    assert w.brood_hunger[0] == 1700u16
+    let before = compute_hash(w)
+    w.brood_hunger[0] = 3u16
+    assert compute_hash(w) != before
+    w.brood_hunger[0] = 1700u16
+    w.brood_feed[0] = 0.5f32
+    step_one_tick(mut w)
+    assert w.brood_hunger[0] == 0u16
+    w.brood_feed[0] = 0.0f32
+    for _ in 0u32..1799u32 { step_one_tick(mut w) }
+    assert w.brood_count == 1u32
+    step_one_tick(mut w)
+    assert w.brood_count == 0u32
+}
+
+test "hunger: a starved larva is removed without disturbing the brood that moves into its place" {
+    let .Some(w) = world_new(7u32, 64u32, 64u32, 4u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    w.food_rate = 0.0f32
+    w.brood_feed[0] = 0.0f32
+    w.brood_count = 2u32
+    w.brood_stage[0] = BROOD_LARVA
+    w.brood_hunger[0] = 1799u16
+    w.brood_stage[1] = BROOD_LARVA
+    w.brood_hunger[1] = 7u16
+    w.brood_gen[1] = 5u32
+    w.lay_timer[0] = 0.0f64
+    set_store(mut w, 5.0f32)
+    step_one_tick(mut w)
+    assert w.brood_count == 1u32
+    assert w.brood_gen[0] == 5u32
+    assert w.brood_hunger[0] == 8u16
+}
+
+// --- Order: contested loads and parent ties ---
+
+// Exchanges the two ants' slots, as if they had been added the other way round.
+priv fn test_swap_ants(mut w: World) {
+    let x = w.ant_x[0]
+    w.ant_x[0] = w.ant_x[1]
+    w.ant_x[1] = x
+    let y = w.ant_y[0]
+    w.ant_y[0] = w.ant_y[1]
+    w.ant_y[1] = y
+    let col = w.ant_colony[0]
+    w.ant_colony[0] = w.ant_colony[1]
+    w.ant_colony[1] = col
+    let age = w.ant_max_age[0]
+    w.ant_max_age[0] = w.ant_max_age[1]
+    w.ant_max_age[1] = age
+}
+
+// Two ants of two colonies on a heap with one load. Returns the colony that got it.
+priv fn test_contest(seed: u32, swapped: bool) -> u32 {
+    let .Some(w) = world_new(seed, 4u32, 4u32, 2u32, 2u32, 0u32, 0u32) else {
+        return 9u32
+    }
+    test_wall_setup(mut w)
+    w.thing_count = 0u32
+    w.outside_share[1] = 1.0f32
+    if swapped { test_swap_ants(mut w) }
+    let _ = apply_input(mut w, 1u32, 2.0f32, 2.0f32, 1.0f32)
+    step_one_tick(mut w)
+    for i in 0u64..2u64 {
+        if w.ant_state[i] == STATE_CARRY { return w.ant_colony[i].to_u32() }
+    }
+    9u32
+}
+
+test "order: who gets a contested load does not depend on the order ants were added" {
+    let wins: [u32; 2] = [0u32, 0u32]
+    for seed in 1u32..41u32 {
+        let a = test_contest(seed, false)
+        assert a < 2u32
+        assert test_contest(seed, true) == a
+        wins[a.to_u64()] += 1u32
+    }
+    assert wins[0] >= 8u32 && wins[1] >= 8u32
+}
+
+// Eleven adults (so the parent group has two places) with these delivery counts.
+// Lays `eggs` eggs and counts how often each slot's generation came through.
+priv fn test_parents(scores: [u16; 11], eggs: u32, mut seen: [u32; 11]) -> u32 {
+    let .Some(w) = world_new(7u32, 4u32, 4u32, 2048u32, 1u32, 0u32, 0u32) else {
+        return 9999u32
+    }
+    if !set_colony_start_adults(mut w, 0u32, 11u32) { return 9999u32 }
+    w.mutation_rate = 0.0f32
+    for i in 0u64..11u64 {
+        w.ant_deliv_recent[i] = scores[i]
+        // Powers of two: the child's generation names the higher parent.
+        w.ant_gen[i] = 1u32 << i.to_u32()
+    }
+    for e in 0u32..eggs {
+        lay_egg(mut w, 0u32)
+        let top = w.brood_gen[e.to_u64()] - 1u32
+        for i in 0u64..11u64 {
+            if top == (1u32 << i.to_u32()) { seen[i] += 1u32 }
+        }
+    }
+    eggs
+}
+
+test "order: a seeded draw breaks ties for the last parent places" {
+    // Slot 1 is ahead; slots 3, 5 and 9 tie for the second place.
+    let scores: [u16; 11] = [0, 8, 0, 2, 0, 2, 0, 0, 0, 2, 0]
+    let seen: [u32; 11] = [0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32]
+    assert test_parents(scores, 600u32, mut seen) == 600u32
+    // Slot 1 is a parent every time, so it is the higher parent when the other is slot 0.
+    assert seen[1] == 0u32
+    assert seen[3] > 120u32 && seen[5] > 120u32 && seen[9] > 120u32
+    assert seen[3] + seen[5] + seen[9] == 600u32
+}
+
+test "order: with one adult that delivered, the other parent is another adult" {
+    let scores: [u16; 11] = [0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0]
+    let seen: [u32; 11] = [0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32]
+    assert test_parents(scores, 400u32, mut seen) == 400u32
+    // Slot 4 as both parents would give generation 17 every time.
+    for i in 0u64..4u64 { assert seen[i] == 0u32 }
+    assert seen[4] > 80u32 && seen[4] < 240u32
+    for i in 5u64..11u64 { assert seen[i] > 0u32 }
+}
+
+// --- Hash: founder genes ---
+
+test "hash: covers the founder genes" {
+    // Founder genes of 0.25, 0.25 again, 0.5, 0.0, and none at all.
+    let values: [f32; 5] = [0.25, 0.25, 0.5, 0.0, -1.0]
+    let hashes: [u64; 5] = [0u64, 0u64, 0u64, 0u64, 0u64]
+    for k in 0u64..5u64 {
+        let h = ant_new(7u32, 64u32, 64u32, 10u32, 1u32, 0u32, 0u32)
+        let genes = Vec.filled<f32>(72u64, values[k])
+        if values[k] >= 0.0f32 {
+            assert ant_set_founder(h, 0u32, genes)
+        }
+        // With every ant gone, only the founder setting itself can tell the worlds apart.
+        assert ant_input(h, 4u32, 32.0f32, 32.0f32, 100.0f32)
+        hashes[k] = ant_hash(h)
+        assert ant_free(h)
+    }
+    assert hashes[0] == hashes[1]
+    assert hashes[0] != hashes[2]
+    assert hashes[3] != hashes[4]
+}
+
+// --- Food count: nothing is created or destroyed ---
+
+test "count: feeding one larva takes exactly 1 from the store" {
+    let .Some(w) = world_new(7u32, 64u32, 64u32, 2u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    w.food_rate = 0.0f32
+    kill_ant_at(mut w, 0u64)
+    kill_ant_at(mut w, 0u64)
+    w.brood_count = 1u32
+    w.brood_stage[0] = BROOD_LARVA
+    for _ in 0u32..540u32 { step_one_tick(mut w) }
+    assert w.brood_stage[0] == BROOD_PUPA
+    let paid = 200.0f64 - w.food_stored[0]
+    assert paid > 0.999999f64 && paid < 1.000001f64
+}
+
+test "count: a delivery to a very large store is not lost" {
+    let .Some(w) = world_new(7u32, 64u32, 64u32, 2u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    test_wall_setup(mut w)
+    w.food_stored[0] = 16_777_216.0f64
+    w.ant_state[0] = STATE_CARRY
+    step_one_tick(mut w)
+    assert w.food_stored[0] == 16_777_217.0f64
+}
+
+// Heaps + loads being carried + stores, against what came in less what was eaten or lost.
+priv fn test_assert_food_balances(w: World) {
+    let held: f64 = 0.0f64
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] == THING_FOOD { held += w.thing_size[t].to_f64() }
+    }
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_state[i] == STATE_CARRY { held += 1.0f64 }
+    }
+    for c in 0u64..w.colonies.to_u64() {
+        held += w.food_stored[c]
+    }
+    let gap = held - (w.food_added - w.food_eaten - w.food_lost)
+    assert gap > -0.000001f64 && gap < 0.000001f64
+}
+
+test "count: every unit is accounted for through births, deaths, erasing and removal" {
+    let .Some(w) = world_new(11u32, 512u32, 320u32, 400u32, 2u32, 0u32, 1u32) else {
+        assert false
+        return
+    }
+    test_assert_food_balances(w)
+    for t in 0u32..12_000u32 {
+        step_one_tick(mut w)
+        if t % 50u32 == 0u32 { test_assert_food_balances(w) }
+        if t % 900u32 == 450u32 {
+            assert apply_input(mut w, 1u32, 128.0f32, 100.0f32, 90.5f32)
+        }
+        // Remove ants on the way to that food, some of them carrying.
+        if t % 700u32 == 699u32 {
+            assert apply_input(mut w, 4u32, 128.0f32, 130.0f32, 30.0f32)
+            test_assert_food_balances(w)
+        }
+        if t % 2500u32 == 2499u32 {
+            assert apply_input(mut w, 3u32, 128.0f32, 100.0f32, 60.0f32)
+            test_assert_food_balances(w)
+        }
+        // Starve the second colony's brood for a while.
+        if t == 3000u32 { assert apply_set(mut w, 1u32, 7u32, 0.0f32) }
+        if t == 6000u32 { assert apply_set(mut w, 1u32, 7u32, 0.5f32) }
+    }
+    assert w.total_births[0] > 100u32 && w.total_deaths[0] > 100u32
+    assert w.food_eaten > 100.0f64 && w.food_lost > 10.0f64
+}
+
+// --- Ant ids run out ---
+
+test "ids: when ant ids run out queens stop laying and ready brood dies" {
+    let .Some(w) = world_new(7u32, 64u32, 64u32, 8u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    w.food_rate = 0.0f32
+    assert set_colony_start_adults(mut w, 0u32, 2u32)
+    // One id left, two pupae about to hatch.
+    w.next_ant_id = MAX_ANT_ID - 1u32
+    w.brood_count = 3u32
+    for b in 0u64..2u64 {
+        w.brood_stage[b] = BROOD_PUPA
+        w.brood_timer[b] = 359.5f32
+    }
+    w.brood_stage[2] = BROOD_EGG
+    step_one_tick(mut w)
+    assert w.alive == 3u32
+    assert w.next_ant_id == MAX_ANT_ID
+    // The other pupa is gone, not waiting for ever; the egg stays until it is ready.
+    assert w.brood_count == 1u32
+    assert w.brood_stage[0] == BROOD_EGG
+    w.brood_stage[0] = BROOD_PUPA
+    w.brood_timer[0] = 359.5f32
+    step_one_tick(mut w)
+    assert w.alive == 3u32 && w.brood_count == 0u32
+    // And no more eggs.
+    for _ in 0u32..300u32 { step_one_tick(mut w) }
+    assert w.brood_count == 0u32
+}
+
+// --- Extra statistics for the Arena score ---
+
+test "stats: old-age deaths and adult-ticks follow the 20 floats, only if the slice holds them" {
+    let h = ant_new(5u32, 256u32, 160u32, 300u32, 2u32, 0u32, 0u32)
+    assert h != 0u64
+    let s = Vec.filled<f32>(23u64, -1.0f32)
+    let sums: [f64; 2] = [0.0f64, 0.0f64]
+    for _ in 0u32..5000u32 {
+        let _ = ant_step(h, 1u32)
+        for c in 0u32..2u32 {
+            assert ant_read_stats(h, c, mut s) == 1u32
+            sums[c.to_u64()] += s[1].to_f64()
+        }
+    }
+    for c in 0u32..2u32 {
+        assert ant_read_stats(h, c, mut s) == 1u32
+        // Every founder (at most 150 s old) is dead of age by now, unless it starved first.
+        assert s[20] > 0.0f32 && s[20] <= s[7]
+        assert s[21].to_f64() * 16_777_216.0f64 + s[22].to_f64() == sums[c.to_u64()]
+    }
+    // Readers with 20 or 22 floats get the old record and nothing past it.
+    let short = Vec.filled<f32>(22u64, -7.0f32)
+    assert ant_read_stats(h, 0u32, mut short) == 1u32
+    assert short[20] == -7.0f32 && short[21] == -7.0f32
+    assert ant_free(h)
+
+    // Past 2^24 the two halves still give the exact count.
+    let .Some(w) = world_new(5u32, 64u32, 64u32, 4u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    w.adult_ticks[0] = 1_080_000_001u64
+    let out = Vec.filled<f32>(23u64, 0.0f32)
+    assert read_stats_into(w, 0u32, mut out[0u64..23u64]) == 1u32
+    assert out[21].to_f64() * 16_777_216.0f64 + out[22].to_f64() == 1_080_000_001.0f64
+}
+
+test "stats: an ant that reaches its life span counts as old age, a removed one does not" {
+    let .Some(w) = world_new(5u32, 64u32, 64u32, 4u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    // No food: a delivery would refill the ant that should starve.
+    test_wall_setup(mut w)
+    assert set_colony_start_adults(mut w, 0u32, 3u32)
+    w.ant_max_age[0] = 1.0f32
+    w.ant_age[0] = 0.0f32
+    let before = compute_hash(w)
+    w.old_age_deaths[0] = 1u32
+    assert compute_hash(w) != before
+    w.old_age_deaths[0] = 0u32
+    step_one_tick(mut w)
+    assert w.old_age_deaths[0] == 1u32
+    assert w.adult_ticks[0] == 2u64
+    w.ant_energy[0] = 0.0f32
+    w.food_stored[0] = 0.0f64
+    step_one_tick(mut w)
+    assert w.old_age_deaths[0] == 1u32 && w.total_deaths[0] == 2u32
+    assert apply_input(mut w, 4u32, 32.0f32, 32.0f32, 100.0f32)
+    assert w.old_age_deaths[0] == 1u32 && w.total_deaths[0] == 3u32
 }
