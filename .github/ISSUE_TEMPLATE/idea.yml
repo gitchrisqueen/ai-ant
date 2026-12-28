@@ -1,0 +1,15 @@
+name: Idea
+description: Something the simulation, the page or the Arena could do
+title: "idea: "
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like, and who is it for?
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Sources
+      description: For behaviour of real ants, link the study if you have one.
