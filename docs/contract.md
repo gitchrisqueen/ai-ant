@@ -17,6 +17,7 @@ It has to run fast, and it has to be good enough to react to. It doesn't have to
 | Page | `web/` except `web/strategist/`, plus `dev` and `play` | Drawing, controls, charts, build |
 | Strategist | `web/strategist/` | Optional AI model that steers one colony |
 | Scenarios | `scenarios/` | Emergence tests and speed measurements |
+| Arena | `arena/` | Entries, matches, scores and the results file |
 | Research | `docs/research/` | Sourced notes that set the numbers |
 
 ## Rules for everyone
@@ -90,11 +91,13 @@ ant_read_stats(handle: u64, colony: u32, mut out: [f32]) -> u32
 ant_read_genes(handle: u64, ant_id: u32, mut out: [f32]) -> u32
 ant_input(handle: u64, kind: u32, x: f32, y: f32, value: f32) -> bool
 ant_set(handle: u64, colony: u32, key: u32, value: f32) -> bool
+ant_set_founder(handle: u64, colony: u32, genes: [f32]) -> bool
 ant_hash(handle: u64) -> u64
 ```
 
 - `ant_new`: 0 means it failed. Default world is 1024 × 640 with 1 or 2 colonies.
 - `ant_step`: returns the total tick count. 30 ticks are one simulated second.
+- `ant_set_founder`: gives every ant and brood of one colony these 72 genes. It works only before the first step. It returns false and changes nothing if the count is not 72 or a value is not finite. Values are clamped to each gene's range.
 - Each `read` returns how many records it wrote, or 0 for a bad handle. It never writes past the slice.
 
 **Ant record, 8 floats:** x, y, heading in radians, state, colony, age 0 to 1, energy 0 to 1, id. States: 0 searching, 1 carrying, 2 inside the nest.
@@ -145,9 +148,25 @@ Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). Th
 - Opens straight into a running colony. No start screen.
 - Controls: pause, speed (1, 4, 16), restart, seed, brain for each colony, tools to add food, wall, erase, remove ants, wipe scent, and sliders for keys 1 to 4.
 - Shows population, food, generation, and mean genes over time. Click an ant to see its genes.
-- Mode menu: **Living Colony** opens by default. One Brain, Build a Brain and Break the Colony are listed as coming next.
+- Mode menu: **Living Colony** opens by default. One Brain, Build a Brain, Break the Colony and Arena are listed as coming next. If `arena/index.js` is present, Arena opens a simple page: pick two entries or paste one, run the match, see the score.
 - `./dev site` builds `build/site/` and one self-contained file, `build/ai-ant.html`, with the module inside it. `./play` opens it.
 - Until the engine lands, build against a JavaScript stand-in with these same exports.
+
+## Arena (JavaScript)
+
+People enter a colony, and colonies play each other. The same code runs in Node and in the page.
+
+**Entry**, one JSON file: `{ "format": 1, "name", "author", "brain": 0 or 1, "genes": [72 numbers], "settings": { "5", "6", "7" }, "notes" }`. `genes` and `settings` are optional; without them the engine's defaults apply. An entry is data only. No entry runs code in this version.
+
+**Match:** two colonies in one world, sharing the food, for a fixed number of ticks. Each pair plays every seed twice, with sides swapped. World settings and mutation rate are the same for both.
+
+**Score:** a colony that is alive beats one that has died out. If both live, more total food delivered (stats 10) wins. A win is 1 point, a draw is half.
+
+**Results file:** format version, module SHA-256, match settings, seeds, entry hashes, the score and `ant_hash` of every match, and a ranking with its uncertainty. Anyone can run it again and get the same hashes.
+
+- Baselines ship with it: default rules, default network, and at least two more with a clear idea behind each.
+- AI strategists are not ranked yet. Their answers differ between runs, so their actions must be recorded first.
+- `arena/index.js` exports `checkEntry(json)`, `playMatch(module, a, b, options)` and `runTournament(module, entries, options)`.
 
 ## Speed targets
 
