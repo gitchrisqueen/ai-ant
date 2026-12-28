@@ -7,7 +7,7 @@
   pre { white-space: pre-wrap; background: #8881; padding: 1rem; }
 </style>
 <h1>Strategist bench</h1>
-<p>Loads one model with WebGPU, makes 5 decisions and prints the times. Nothing is downloaded until you press the button.</p>
+<p>Loads one model with WebGPU, makes 5 one-letter decisions and prints the choices, raw output and times. Nothing is downloaded until you press the button.</p>
 <p id="what">Checking…</p>
 <button id="go" type="button" disabled>Download and run</button>
 <pre id="out"></pre>
@@ -39,20 +39,29 @@ const print = (line) => {
 };
 const seconds = (ms) => `${(ms / 1000).toFixed(2)} s`;
 
-// Five different colony states, in the engine's 20-value order.
-const STATES = [
-  [300, 100, 10, 15, 8, 200, 30, 20, 1.4, 3, 15],
-  [450, 88, 8, 20, 6, 25, 34, 36, 1.6, 3, 22],
-  [600, 80, 4, 20, 5, 8, 35, 45, 1.7, 3, 24],
-  [1800, 140, 25, 35, 18, 260, 120, 60, 2.8, 5, 420],
-  [2100, 12, 2, 2, 1, 50, 130, 190, 3.1, 6, 450],
-].map((head) => {
+// Five colony states in the engine's 20-value order, each with one earlier point for its trend.
+const vector = (head, carrying) => {
   const s = new Float32Array(20);
   s.set(head);
   s.fill(0.5, 11, 19);
-  s[19] = 10;
+  s[19] = carrying;
   return s;
-});
+};
+const state = (name, now, carrying, earlierFood) => {
+  const stats = vector(now, carrying);
+  const before = vector(now, carrying);
+  before[0] = now[0] - 150;
+  before[5] = earlierFood;
+  return { name, stats, history: [{ tick: before[0], stats: before }] };
+};
+// tick, ants, eggs, larvae, pupae, food, births, deaths, mean gen, max gen, delivered
+const STATES = [
+  state("starving", [600, 80, 4, 20, 5, 8, 35, 45, 1.7, 3, 24], 2, 40),
+  state("rich", [1800, 140, 25, 35, 18, 260, 120, 60, 2.8, 5, 420], 32, 200),
+  state("young colony", [300, 100, 10, 15, 8, 120, 30, 20, 1.4, 3, 60], 12, 118),
+  state("shrinking food", [900, 90, 8, 20, 6, 55, 60, 55, 2, 4, 150], 10, 110),
+  state("very small", [2100, 12, 0, 0, 0, 100, 130, 190, 3.1, 6, 450], 0, 100),
+];
 
 let entry;
 try {
@@ -89,20 +98,35 @@ go.addEventListener("click", async () => {
     await strategist.load();
     print(`Load time (includes any download): ${seconds(performance.now() - start)}`);
 
-    const history = [];
     let valid = 0;
-    for (const [i, stats] of STATES.entries()) {
+    const results = [];
+    const list = (scores) => S.CHOICES.map((c) => `${c.letter}=${scores?.[c.letter]?.toFixed(2) ?? "-"}`).join(" ");
+    for (const [i, { name, stats, history }] of STATES.entries()) {
       record = null;
       start = performance.now();
       const actions = await strategist.decide(stats, history);
       const took = performance.now() - start;
-      history.push({ tick: stats[0], stats });
       // After a timeout the worker reloads; wait for it so the next decision is real.
       if (record?.error === "decision timed out") await strategist.load();
       if (record?.valid) valid++;
-      print(`Decision ${i + 1}: ${seconds(took)}, ${record?.valid ? "valid" : `INVALID (${record?.error ?? "no answer"})`}, ${actions.map((a) => `${a.tool}=${a.value}`).join(" ") || "no actions"}`);
+      results.push({ name, letter: record?.letter ?? null, plain: record?.plainLetter ?? null });
+      print(`\nDecision ${i + 1}, ${name}: ${seconds(took)}, ${record?.valid ? "valid" : `INVALID (${record?.error ?? "no answer"})`}`);
+      print(`  situation: ${S.describeColony(stats, history)}`);
+      print(`  chosen:    ${record?.letter ?? "none"}: ${record?.choice ?? "-"}  ->  ${actions.map((a) => `${a.tool}=${a.value}`).join(" ") || "no command"}`);
+      print(`  letter before removing the model's preference: ${record?.plainLetter ?? "none"}`);
+      print(`  raw output (top token, unrestricted): ${JSON.stringify(record?.raw?.text ?? "")}`);
+      print(`  top tokens: ${(record?.raw?.top ?? []).map((t) => `${JSON.stringify(t.token)} ${t.score.toFixed(2)}`).join(", ") || "-"}`);
+      print(`  letter scores:   ${list(record?.raw?.scores)}`);
+      print(`  neutral baseline: ${list(record?.raw?.baseline)}`);
     }
-    print(`Valid answers: ${valid} of ${STATES.length}`);
+    print(`\nValid answers: ${valid} of ${STATES.length}`);
+    for (const [label, key] of [["chosen", "letter"], ["before removing preference", "plain"]]) {
+      const [starving, rich] = results;
+      const differ = starving[key] !== null && rich[key] !== null && starving[key] !== rich[key];
+      const distinct = new Set(results.map((r) => r[key])).size;
+      print(`${label}: ${results.map((r) => r[key] ?? "-").join(" ")}`);
+      print(`  starving vs rich differ: ${differ ? "PASS" : "FAIL"} (${starving[key] ?? "-"} vs ${rich[key] ?? "-"}); not one answer for all states: ${distinct > 1 ? "PASS" : "FAIL"}`);
+    }
     print("Done. Reload the page and run again for the load time from the browser cache.");
   } catch (err) {
     print(`FAILED: ${err.message}`);

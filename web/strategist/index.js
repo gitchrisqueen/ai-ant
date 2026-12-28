@@ -5,6 +5,7 @@
 //   // decide resolves to [{ tool, value, reason }], with at most 3 entries
 
 import { requiresWebgpu, unavailableReason, notAvailableError } from "./availability.js";
+import { CHOICES, LETTERS, BASELINE_MESSAGES, buildChoiceMessages, describeColony, pickLetter, choiceFor } from "./choices.js";
 import manifestData from "./models.json" with { type: "json" };
 import {
   TOOLS,
@@ -165,8 +166,6 @@ export async function createStrategist(options = {}) {
   let consecutiveTimeouts = 0;
   let nextReqId = 1;
   const pending = new Map();
-  let lastTick = -1;
-  let lastApplied = {};
   let fallbackStrategist = null;
 
   const emit = (status) => {
@@ -486,15 +485,8 @@ export async function createStrategist(options = {}) {
       }
 
       const statsCopy = stats && typeof stats.length === "number" ? Array.from(stats) : [];
-      const currentTick = statsCopy.length > 0 && Number.isFinite(statsCopy[0]) ? Math.round(statsCopy[0]) : 0;
-      if (lastTick >= 0 && currentTick < lastTick) {
-        // World restarted; clear remembered last-applied settings.
-        lastApplied = {};
-      }
-      lastTick = currentTick;
-
       const historyTicks = Array.isArray(history) ? history.map((h) => h?.tick ?? null) : [];
-      const messages = buildPromptMessages(statsCopy, history, { lastApplied });
+      const messages = buildChoiceMessages(statsCopy, history);
 
       decideInFlight = true;
       const t0 = performance.now();
@@ -503,8 +495,8 @@ export async function createStrategist(options = {}) {
           {
             type: "decide",
             messages,
-            jsonSchema: CONSTRAINED_JSON_SCHEMA,
-            maxNewTokens: entry.promptFormat?.maxNewTokens || 128,
+            letters: LETTERS,
+            baselineMessages: entry.promptFormat?.calibrate ? BASELINE_MESSAGES : null,
           },
           {
             timeout: timeoutMs,
@@ -571,34 +563,32 @@ export async function createStrategist(options = {}) {
           return [];
         }
 
-        // Model output is untrusted: ALWAYS validate in code.
-        const checked = parseModelOutput(res?.rawText);
-        if (!checked.ok) {
-          recordDecision({
-            stats: statsCopy,
-            historyTicks,
-            actions: [],
-            valid: false,
-            error: checked.error,
-            durationMs,
-          });
-          return [];
-        }
-
-        for (const a of checked.actions) {
-          lastApplied[a.tool] = a.value;
-        }
-
+        // Model output is untrusted: only an offered letter can become a command.
+        const raw = {
+          text: res?.rawText ?? "",
+          scores: res?.scores ?? null,
+          baseline: res?.baseline ?? null,
+          top: res?.top ?? null,
+          situation: describeColony(statsCopy, history),
+        };
+        const { letter, plainLetter } = pickLetter(res);
+        const picked = choiceFor(letter);
+        const actions = picked?.actions ?? [];
         recordDecision({
           stats: statsCopy,
           historyTicks,
-          actions: checked.actions,
-          valid: true,
-          error: null,
+          actions,
+          valid: picked !== null,
+          error: picked ? null : "model did not answer with an offered letter",
           durationMs,
+          letter: picked ? letter : null,
+          plainLetter,
+          choice: picked?.choice.text ?? null,
+          command: picked ? { tool: picked.choice.tool, value: picked.choice.value } : null,
+          raw,
         });
 
-        return checked.actions;
+        return actions;
       } catch (err) {
         recordDecision({
           stats: statsCopy,
@@ -648,4 +638,9 @@ export {
   createReplayStrategist,
   commandsAt,
   checkReplayable,
+  CHOICES,
+  describeColony,
+  buildChoiceMessages,
+  pickLetter,
+  choiceFor,
 };

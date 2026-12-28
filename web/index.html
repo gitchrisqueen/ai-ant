@@ -14,6 +14,7 @@
         <h1 class="brand-title">AI_ANT</h1>
         <span id="engine-badge" class="engine-badge is-standin" role="status" aria-live="polite">Loading engine…</span>
         <span id="app-version" class="engine-badge">dev</span>
+        <a id="licence-link" class="licence-link" href="./LICENSE.txt">MIT licence</a>
       </div>
       <nav class="mode-nav" aria-label="Prototype modes">
         <button type="button" class="mode-btn is-active" data-mode="living" aria-pressed="true">Living Colony</button>
@@ -48,8 +49,9 @@
       <div class="stage-frame">
         <canvas id="colony-canvas" width="1024" height="640" tabindex="0" role="application" aria-label="Colony field" aria-describedby="field-help"></canvas>
         <div id="field-cursor" class="field-cursor hidden" aria-hidden="true"></div>
+        <canvas id="overview" class="overview hidden" width="160" height="100" aria-hidden="true"></canvas>
       </div>
-      <p id="field-help" class="status-line">The field shows both nests, their ants, food, walls and scent trails. Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 6 choose the tool.</p>
+      <p id="field-help" class="status-line">The field shows both nests, their ants, food, walls and scent trails. Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 7 choose the tool. Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool.</p>
       <p id="field-status" class="visually-hidden" role="status"></p>
       <div class="stage-strip">
         <div class="stage-metrics">
@@ -57,6 +59,12 @@
           <span id="metric-ants">0 ants</span>
           <span id="metric-renderer">Renderer: …</span>
           <span id="metric-fps">0 fps</span>
+        </div>
+        <div class="zoom-group" role="group" aria-label="Zoom the field">
+          <button type="button" id="btn-zoom-out" aria-label="Zoom out">−</button>
+          <span id="zoom-level">1×</span>
+          <button type="button" id="btn-zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" id="btn-zoom-reset">Whole field</button>
         </div>
         <label class="scent-toggle">
           <span>Scent trails</span>
@@ -71,6 +79,26 @@
     </section>
 
     <aside class="instruments" aria-label="Colony controls and instruments">
+      <!-- World tools -->
+      <details class="inst-section" open>
+        <summary>World Tools</summary>
+        <div class="inst-body">
+          <div class="tool-grid" role="group" aria-label="Canvas interaction tools">
+            <button type="button" class="tool-btn" data-tool="inspect" aria-pressed="true"><span>Inspect ant</span><kbd>1</kbd></button>
+            <button type="button" class="tool-btn" data-tool="food" aria-pressed="false"><span>Add food</span><kbd>2</kbd></button>
+            <button type="button" class="tool-btn" data-tool="wall" aria-pressed="false"><span>Add wall</span><kbd>3</kbd></button>
+            <button type="button" class="tool-btn" data-tool="erase" aria-pressed="false"><span>Erase</span><kbd>4</kbd></button>
+            <button type="button" class="tool-btn" data-tool="remove-ants" aria-pressed="false"><span>Remove ants</span><kbd>5</kbd></button>
+            <button type="button" class="tool-btn" data-tool="wipe-scent" aria-pressed="false"><span>Wipe scent</span><kbd>6</kbd></button>
+            <button type="button" class="tool-btn" data-tool="pan" aria-pressed="false"><span>Move view</span><kbd>7</kbd></button>
+          </div>
+          <label class="slider-row">
+            <span class="slider-head"><span>Brush size / food amount</span><span class="slider-val" id="val-brush">24</span></span>
+            <input type="range" id="slider-brush" min="8" max="80" step="2" value="24">
+          </label>
+        </div>
+      </details>
+
       <!-- Colonies & Brains -->
       <details class="inst-section" open>
         <summary>Colonies &amp; Brains</summary>
@@ -119,27 +147,8 @@
         </div>
       </details>
 
-      <!-- World tools -->
-      <details class="inst-section" open>
-        <summary>World Tools</summary>
-        <div class="inst-body">
-          <div class="tool-grid" role="group" aria-label="Canvas interaction tools">
-            <button type="button" class="tool-btn" data-tool="inspect" aria-pressed="true"><span>Inspect ant</span><kbd>1</kbd></button>
-            <button type="button" class="tool-btn" data-tool="food" aria-pressed="false"><span>Add food</span><kbd>2</kbd></button>
-            <button type="button" class="tool-btn" data-tool="wall" aria-pressed="false"><span>Add wall</span><kbd>3</kbd></button>
-            <button type="button" class="tool-btn" data-tool="erase" aria-pressed="false"><span>Erase</span><kbd>4</kbd></button>
-            <button type="button" class="tool-btn" data-tool="remove-ants" aria-pressed="false"><span>Remove ants</span><kbd>5</kbd></button>
-            <button type="button" class="tool-btn" data-tool="wipe-scent" aria-pressed="false"><span>Wipe scent</span><kbd>6</kbd></button>
-          </div>
-          <label class="slider-row">
-            <span class="slider-head"><span>Brush size / food amount</span><span class="slider-val" id="val-brush">24</span></span>
-            <input type="range" id="slider-brush" min="8" max="80" step="2" value="24">
-          </label>
-        </div>
-      </details>
-
       <!-- Environment sliders (keys 1-4 + key 9 control) -->
-      <details class="inst-section" open>
+      <details class="inst-section">
         <summary>Environment</summary>
         <div class="inst-body">
           <label class="slider-row">
@@ -186,7 +195,7 @@
       </details>
 
       <!-- Charts -->
-      <details class="inst-section" id="section-charts" open>
+      <details class="inst-section" id="section-charts">
         <summary>Population &amp; Genes Over Time</summary>
         <div class="inst-body chart-body">
           <div class="chart-wrap">
@@ -216,7 +225,7 @@
       </details>
 
       <!-- Ant Inspector -->
-      <details class="inst-section" id="section-inspector" open>
+      <details class="inst-section" id="section-inspector">
         <summary>Ant Inspector</summary>
         <div class="inst-body">
           <p id="inspector-empty" class="inspector-empty">Click any ant on the field to inspect its state and inherited genes.</p>
@@ -235,7 +244,7 @@
       </details>
 
       <!-- Optional Strategists (per colony: Off / Scripted / AI model) -->
-      <details class="inst-section" id="section-strategist" open>
+      <details class="inst-section" id="section-strategist">
         <summary>Strategist (Colony A)</summary>
         <div class="inst-body">
           <p class="status-line" id="strat-env-note">Off by default. It steers colony A only. Scripted runs locally; AI model needs WebGPU and downloads 364.6 MB only after you confirm.</p>
@@ -259,7 +268,7 @@
         </div>
       </details>
 
-      <details class="inst-section" open>
+      <details class="inst-section">
         <summary>Recording</summary>
         <div class="inst-body">
           <p class="status-line">Keeps what you and the strategist changed since the last restart.</p>
@@ -272,7 +281,7 @@
       </details>
 
       <!-- Honest Note on Inheritance -->
-      <details class="inst-section" open>
+      <details class="inst-section">
         <summary>Note on Inheritance</summary>
         <div class="inst-body">
           <p class="note-box">

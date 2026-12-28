@@ -1,0 +1,198 @@
+namespace antcore
+
+// Placing a wall: refused over a nest; ants under it are pushed to the nearest free place
+// they can reach in a straight line without passing through an older wall.
+
+priv const PUSH_GAP: f32 = 0.075
+
+priv struct Push {
+    // The ant's place before the push.
+    ax: f32
+    ay: f32
+    // The new wall.
+    nx: f32
+    ny: f32
+    nr: f32
+    // Best place found so far.
+    found: bool
+    best: f32
+    x: f32
+    y: f32
+}
+
+// Offer (x, y) as a place for the ant. Ties go to the smaller x, then y, so the order of
+// walls never matters.
+priv fn try_place(w: World, mut p: Push, x: f32, y: f32) {
+    if !(x >= 2.0f32 && x <= w.w_f - 2.0f32 && y >= 2.0f32 && y <= w.h_f - 2.0f32) { return }
+    let dx = x - p.ax
+    let dy = y - p.ay
+    let d = dx * dx + dy * dy
+    if p.found {
+        if d > p.best { return }
+        if d == p.best && (x > p.x || (x == p.x && y >= p.y)) { return }
+    }
+    let ndx = x - p.nx
+    let ndy = y - p.ny
+    let nr = p.nr + WALL_SKIN
+    if ndx * ndx + ndy * ndy < nr * nr { return }
+    // w.wall_count still holds only the older walls here.
+    if path_blocked(w, p.ax, p.ay, x, y) { return }
+    p.found = true
+    p.best = d
+    p.x = x
+    p.y = y
+}
+
+// Older walls come first; index wall_count is the new wall.
+priv fn push_circle(w: World, p: Push, k: u64) -> (f32, f32, f32) {
+    if k < w.wall_count.to_u64() {
+        let ti = w.wall_indices[k].to_u64()
+        (w.thing_x[ti], w.thing_y[ti], w.thing_size[ti] + PUSH_GAP)
+    } else {
+        (p.nx, p.ny, p.nr + PUSH_GAP)
+    }
+}
+
+// Every point that can be the nearest free one lies on a circle (straight out from its
+// centre), where two circles or a circle and the edge cross, in a corner, or on the edge of
+// the shadow an older wall casts.
+priv fn find_free_place(w: World, mut p: Push) {
+    let lo: f32 = 2.0f32
+    let hx = w.w_f - 2.0f32
+    let hy = w.h_f - 2.0f32
+    try_place(w, mut p, lo, lo)
+    try_place(w, mut p, lo, hy)
+    try_place(w, mut p, hx, lo)
+    try_place(w, mut p, hx, hy)
+
+    let count = w.wall_count.to_u64() + 1u64
+    for i in 0u64..count {
+        let (cx, cy, r) = push_circle(w, p, i)
+
+        // Straight out from the centre (any direction if the ant sits on it).
+        let ex = p.ax - cx
+        let ey = p.ay - cy
+        let e = (ex * ex + ey * ey).sqrt()
+        if e > 1.0e-4f32 {
+            try_place(w, mut p, cx + ex / e * r, cy + ey / e * r)
+        } else {
+            try_place(w, mut p, cx + r, cy)
+            try_place(w, mut p, cx - r, cy)
+            try_place(w, mut p, cx, cy + r)
+            try_place(w, mut p, cx, cy - r)
+        }
+        // The nearest edge of the world, for an ant beside it.
+        try_place(w, mut p, lo, p.ay)
+        try_place(w, mut p, hx, p.ay)
+        try_place(w, mut p, p.ax, lo)
+        try_place(w, mut p, p.ax, hy)
+
+        // Where this circle meets the edges.
+        for edge in [lo, hx] {
+            let dx = edge - cx
+            let h2 = r * r - dx * dx
+            if h2 >= 0.0f32 {
+                let h = h2.sqrt()
+                try_place(w, mut p, edge, cy - h)
+                try_place(w, mut p, edge, cy + h)
+            }
+        }
+        for edge in [lo, hy] {
+            let dy = edge - cy
+            let h2 = r * r - dy * dy
+            if h2 >= 0.0f32 {
+                let h = h2.sqrt()
+                try_place(w, mut p, cx - h, edge)
+                try_place(w, mut p, cx + h, edge)
+            }
+        }
+
+        // Where this circle meets the other circles.
+        for j in i + 1u64..count {
+            let (ox, oy, or) = push_circle(w, p, j)
+            let dx = ox - cx
+            let dy = oy - cy
+            let d2 = dx * dx + dy * dy
+            if d2 <= 1.0e-6f32 || d2 > (r + or) * (r + or) || d2 < (r - or) * (r - or) { continue }
+            let d = d2.sqrt()
+            let along = (r * r - or * or + d2) / (2.0f32 * d)
+            let h2 = r * r - along * along
+            let h = if h2 > 0.0f32 { h2.sqrt() } else { 0.0f32 }
+            let ux = dx / d
+            let uy = dy / d
+            try_place(w, mut p, cx + ux * along - uy * h, cy + uy * along + ux * h)
+            try_place(w, mut p, cx + ux * along + uy * h, cy + uy * along - ux * h)
+        }
+
+        // Past the side of an older wall, onto the new one.
+        if i + 1u64 < count && e > r {
+            let ti = w.wall_indices[i].to_u64()
+            let s = (w.thing_size[ti] + 2.0f32 * WALL_SKIN) / e
+            let c = (1.0f32 - s * s).sqrt()
+            let ux = -ex / e
+            let uy = -ey / e
+            for side in [s, -s] {
+                let vx = ux * c - uy * side
+                let vy = uy * c + ux * side
+                // Where the ray from the ant leaves the new wall.
+                let fx = p.ax - p.nx
+                let fy = p.ay - p.ny
+                let b = fx * vx + fy * vy
+                let nr = p.nr + PUSH_GAP
+                let disc = b * b - (fx * fx + fy * fy - nr * nr)
+                if disc >= 0.0f32 {
+                    let t = disc.sqrt() - b
+                    if t > 0.0f32 {
+                        try_place(w, mut p, p.ax + vx * t, p.ay + vy * t)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Adds a wall, or returns false and changes nothing.
+priv fn add_wall(mut w: World, x: f32, y: f32, r: f32) -> bool {
+    if w.thing_count.to_u64() >= MAX_THINGS { return false }
+    for c in 0u64..w.colonies.to_u64() {
+        let dx = x - w.nest_x[c]
+        let dy = y - w.nest_y[c]
+        let gap = r + NEST_RADIUS
+        if dx * dx + dy * dy < gap * gap { return false }
+    }
+    if w.things_dirty {
+        rebuild_thing_grids(mut w)
+    }
+
+    // Find every place first (kept in per-tick scratch), so a refusal moves nobody.
+    let alive = w.alive.to_u64()
+    let under = r + WALL_SKIN
+    for i in 0u64..alive {
+        let dx = w.ant_x[i] - x
+        let dy = w.ant_y[i] - y
+        w.ant_act_scent[i] = w.ant_x[i]
+        w.dep_amt[i] = w.ant_y[i]
+        if dx * dx + dy * dy < under * under {
+            let p = Push {
+                ax: w.ant_x[i]
+                ay: w.ant_y[i]
+                nx: x
+                ny: y
+                nr: r
+                found: false
+                best: 0.0f32
+                x: 0.0f32
+                y: 0.0f32
+            }
+            find_free_place(w, mut p)
+            if !p.found { return false }
+            w.ant_act_scent[i] = p.x
+            w.dep_amt[i] = p.y
+        }
+    }
+    for i in 0u64..alive {
+        w.ant_x[i] = w.ant_act_scent[i]
+        w.ant_y[i] = w.dep_amt[i]
+    }
+    add_thing(mut w, THING_WALL, x, y, r, -1i8)
+}

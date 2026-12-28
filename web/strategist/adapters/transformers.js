@@ -5,28 +5,14 @@ import { requiresWebgpu, unavailableReason, notAvailableError } from "../availab
 
 const DEFAULT_CDN = "https://cdn.jsdelivr.net/npm";
 
-// The structured-output package imports transformers' +esm build, so the adapter must
-// import that same URL or the browser loads the library twice.
 export function runtimeUrls(entry) {
-  const ver = entry.runtimeVersion;
-  const soVer = entry.structuredOutputVersion || ver;
-  const tfUrl =
-    entry.runtimeSource || `${DEFAULT_CDN}/@huggingface/transformers@${ver}/+esm`;
-  const soUrl =
-    (Array.isArray(entry.runtimeExtraSources) && entry.runtimeExtraSources[0]) ||
-    `${DEFAULT_CDN}/@huggingface/transformers-structured-output@${soVer}/+esm`;
-  return { tfUrl, soUrl };
+  const tfUrl = entry.runtimeSource || `${DEFAULT_CDN}/@huggingface/transformers@${entry.runtimeVersion}/+esm`;
+  return { tfUrl };
 }
 
 async function defaultImportRuntime(entry) {
-  const { tfUrl, soUrl } = runtimeUrls(entry);
-  const [tf, so] = await Promise.all([import(tfUrl), import(soUrl)]);
-  return {
-    pipeline: tf.pipeline,
-    env: tf.env,
-    ModelRegistry: tf.ModelRegistry,
-    StructuredOutputProcessor: so.StructuredOutputProcessor,
-  };
+  const tf = await import(runtimeUrls(entry).tfUrl);
+  return { pipeline: tf.pipeline, env: tf.env, ModelRegistry: tf.ModelRegistry };
 }
 
 async function defaultIsCached(runtime, entry, { device, dtype }) {
@@ -98,7 +84,7 @@ export async function load(entry, options = {}) {
   });
 
   const runtime = await importRuntime(entry);
-  const { pipeline, env, StructuredOutputProcessor } = runtime;
+  const { pipeline, env } = runtime;
   if (cacheDir && env) {
     env.cacheDir = cacheDir;
   }
@@ -237,19 +223,6 @@ export async function load(entry, options = {}) {
     }
   }
 
-  if (StructuredOutputProcessor && typeof StructuredOutputProcessor.warmup === "function") {
-    emit({
-      state: "loading",
-      phase: "warmup",
-      runtime: entry.runtime,
-      model: entry.model,
-      revision: entry.revision,
-      device,
-      message: "Preparing constrained output grammar",
-    });
-    StructuredOutputProcessor.warmup(generator.tokenizer);
-  }
-
   return {
     runtime: entry.runtime,
     runtimeVersion: entry.runtimeVersion,
@@ -259,40 +232,62 @@ export async function load(entry, options = {}) {
     dtype,
     entry,
     generator,
-    StructuredOutputProcessor,
   };
 }
 
-export async function generate(handle, { messages, jsonSchema, maxNewTokens }) {
-  const { generator, StructuredOutputProcessor, entry } = handle;
-  const enableThinking = Boolean(entry.promptFormat?.enableThinking);
-  const limit = maxNewTokens || entry.promptFormat?.maxNewTokens || 128;
+function letterTokenIds(tokenizer, letters) {
+  return letters.map((letter) => {
+    const ids = tokenizer.encode(letter, { add_special_tokens: false });
+    if (ids.length !== 1) throw new Error(`Choice letter ${letter} is not a single token`);
+    return Number(ids[0]);
+  });
+}
 
-  const generateOptions = {
-    max_new_tokens: limit,
-    do_sample: false,
-    tokenizer_encode_kwargs: { enable_thinking: enableThinking },
+/**
+ * Generates one token. A logits processor reads the model's scores, then removes every
+ * token except the allowed letters, so nothing else can be produced.
+ */
+async function scoreLetters(handle, messages, letters) {
+  const { generator, entry } = handle;
+  const ids = letterTokenIds(generator.tokenizer, letters);
+  let scores = null;
+  let top = [];
+  const restrict = (_inputIds, logits) => {
+    const data = logits.data;
+    scores = Object.fromEntries(letters.map((l, i) => [l, data[ids[i]]]));
+    const best = [];
+    for (let id = 0; id < data.length; id++) {
+      if (best.length < 5 || data[id] > best[4][1]) {
+        best.push([id, data[id]]);
+        best.sort((a, b) => b[1] - a[1]);
+        best.length = Math.min(best.length, 5);
+      }
+    }
+    top = best.map(([id, score]) => ({ token: generator.tokenizer.decode([id]), score }));
+    data.fill(-Infinity);
+    ids.forEach((id, i) => (data[id] = scores[letters[i]]));
+    return logits;
   };
-
-  if (StructuredOutputProcessor && jsonSchema) {
-    generateOptions.logits_processor = new StructuredOutputProcessor(
-      generator.tokenizer,
-      { type: "json_schema", json_schema: jsonSchema },
-      { enable_thinking: enableThinking }
-    );
+  await generator(messages, {
+    max_new_tokens: 1,
+    do_sample: false,
+    repetition_penalty: 1,
+    logits_processor: [restrict],
+    tokenizer_encode_kwargs: { enable_thinking: Boolean(entry.promptFormat?.enableThinking) },
+  });
+  if (!scores || letters.some((l) => !Number.isFinite(scores[l]))) {
+    throw new Error("The model returned no usable letter scores");
   }
+  return { scores, top };
+}
 
-  const output = await generator(messages, generateOptions);
-  const first = Array.isArray(output) ? output[0] : output;
-  const generated = first?.generated_text;
-
-  if (Array.isArray(generated)) {
-    const last = generated[generated.length - 1];
-    if (typeof last === "string") return last;
-    if (last && typeof last.content === "string") return last.content;
-    return "";
+export async function generate(handle, { messages, letters, baselineMessages }) {
+  if (baselineMessages && !handle.baseline) {
+    handle.baseline = (await scoreLetters(handle, baselineMessages, letters)).scores;
   }
-  return typeof generated === "string" ? generated : "";
+  const { scores, top } = await scoreLetters(handle, messages, letters);
+  // rawText is what the model would have said with no restriction: its top token.
+  return { rawText: top[0]?.token ?? "", scores, top, baseline: baselineMessages ? handle.baseline : null };
 }
 
 export async function dispose(handle) {

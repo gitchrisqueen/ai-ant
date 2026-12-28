@@ -184,3 +184,8 @@ The two base `LICENSE` files differ only in the copyright year. The replacement 
 ### Not decided
 
 The default is unchanged. Before switching, run `web/strategist/bench.html?model=qwen3.5-candidate` on a computer with a real GPU and compare load time, time per decision and valid answers.
+
+## Decisions are one letter, not JSON
+
+*2026-12-28.* On a real graphics card (reported by the reviewer: AMD `gcn-4`, Chrome 159) the JSON prompt gave 1 valid answer in 5. The strategist now describes the colony in words, offers six lettered choices and takes one token. Every token except the offered letters is removed, and the letter scores for a neutral prompt are subtracted to offset the model's favourite letter. The structured-output package described above is no longer loaded. Whether the choices are sensible is not yet measured: run `web/strategist/bench.html`.
+

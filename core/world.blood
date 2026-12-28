@@ -10,9 +10,18 @@ priv const MAX_ANT_ID: u32 = 16_777_216
 priv const TRIG_SIZE: u64 = 1024
 priv const TRIG_MASK: u64 = 1023
 priv const NEST_RADIUS: f32 = 24.0
+// Largest food heap: taking one load from it is always exact in f32.
+priv const MAX_HEAP: f32 = 65_536.0
+// A gliding ant is held this far outside a wall.
+priv const WALL_PAD: f32 = 1.5
+// Ants stay at least this far outside every wall.
+priv const WALL_SKIN: f32 = 0.05
+// Headings tried around a blocked ant, as a step through the trig table (32 in a full turn).
+priv const FAN_STEP: u64 = 32
 priv const ANT_RECORD_FLOATS: u64 = 8
 priv const THING_RECORD_FLOATS: u64 = 5
 priv const STATS_FLOATS: u64 = 20
+priv const STATS_FLOATS_EXTRA: u64 = 23
 
 priv const STATE_SEARCH: u8 = 0
 priv const STATE_CARRY: u8 = 1
@@ -28,6 +37,10 @@ priv const BROOD_PUPA: u8 = 3
 
 priv const CROWD_SHIFT: u32 = 4
 priv const SPATIAL_SHIFT: u32 = 7
+// One egg in lay_timer units: a store of 100 for 30 ticks.
+priv const LAY_COST: f64 = 3000.0
+// Ticks without food after which an unfed larva dies (60 s).
+priv const HUNGER_LIMIT: u16 = 1800
 priv const DELIV_WINDOW: u32 = 1800
 priv const DELIV_WORDS: u64 = 57
 
@@ -116,12 +129,20 @@ priv struct World {
 
     nest_x: [f32; 2]
     nest_y: [f32; 2]
-    food_stored: [f32; 2]
+    food_stored: [f64; 2]
     total_births: [u32; 2]
     total_deaths: [u32; 2]
+    // Deaths at the end of the life span, and adults summed over every tick (Arena score).
+    old_age_deaths: [u32; 2]
+    adult_ticks: [u64; 2]
     highest_gen: [u32; 2]
-    total_delivered: [f32; 2]
-    lay_timer: [f32; 2]
+    total_delivered: [f64; 2]
+    // Food count: what came into the world, what was eaten, what was erased or lost.
+    // heaps + carried loads + stores == added - eaten - lost.
+    food_added: f64
+    food_eaten: f64
+    food_lost: f64
+    lay_timer: [f64; 2]
 
     // Ant SoA arrays (length = max_ants, active indices 0..alive)
     ant_x: Vec<f32>
@@ -150,6 +171,8 @@ priv struct World {
     ant_near_food: Vec<i16>
     claim_ant: Vec<u32>
     claim_food: Vec<u16>
+    claim_key: Vec<u32>
+    heap_claims: Vec<u32>
     hatch_idx: Vec<u32>
 
     // Pending scent deposits for current tick (zero-alloc)
@@ -160,14 +183,20 @@ priv struct World {
     // Parent selection scratch buffers (zero-alloc)
     cand_idx: Vec<u32>
     cand_score: Vec<u32>
+    // Parent group per colony, in top_idx from colony * max_ants: `above` sure members,
+    // then `ties` who draw for the remaining `take` places.
     top_idx: Vec<u32>
+    pool_above: [u32; 2]
+    pool_ties: [u32; 2]
+    pool_take: [u32; 2]
 
     // Brood SoA (fixed capacity = max_ants)
     brood_count: u32
     brood_colony: Vec<u8>
     brood_stage: Vec<u8>
     brood_timer: Vec<f32>
-    brood_food: Vec<f32>
+    brood_food: Vec<f64>
+    brood_hunger: Vec<u16>
     brood_gen: Vec<u32>
     brood_genes: Vec<f32>
 
@@ -312,12 +341,17 @@ priv fn world_new(
 
         nest_x: [nx0, nx1]
         nest_y: [ny0, ny1]
-        food_stored: [200.0f32, 200.0f32]
+        food_stored: [200.0f64, 200.0f64]
         total_births: [0u32, 0u32]
         total_deaths: [0u32, 0u32]
+        old_age_deaths: [0u32, 0u32]
+        adult_ticks: [0u64, 0u64]
         highest_gen: [0u32, 0u32]
-        total_delivered: [0.0f32, 0.0f32]
-        lay_timer: [0.0f32, 0.0f32]
+        total_delivered: [0.0f64, 0.0f64]
+        food_added: colonies.to_f64() * 200.0f64
+        food_eaten: 0.0f64
+        food_lost: 0.0f64
+        lay_timer: [0.0f64, 0.0f64]
 
         ant_x: Vec.filled<f32>(cap, 0.0f32)
         ant_y: Vec.filled<f32>(cap, 0.0f32)
@@ -342,6 +376,8 @@ priv fn world_new(
         ant_near_food: Vec.filled<i16>(cap, -1i16)
         claim_ant: Vec.filled<u32>(cap, 0u32)
         claim_food: Vec.filled<u16>(cap, 0u16)
+        claim_key: Vec.filled<u32>(cap, 0u32)
+        heap_claims: Vec.filled<u32>(MAX_THINGS, 0u32)
         hatch_idx: Vec.filled<u32>(cap, 0u32)
 
         dep_cell: Vec.filled<u32>(cap, 0u32)
@@ -350,13 +386,17 @@ priv fn world_new(
 
         cand_idx: Vec.filled<u32>(cap, 0u32)
         cand_score: Vec.filled<u32>(cap, 0u32)
-        top_idx: Vec.filled<u32>(cap, 0u32)
+        top_idx: Vec.filled<u32>(2u64 * cap, 0u32)
+        pool_above: [0u32, 0u32]
+        pool_ties: [0u32, 0u32]
+        pool_take: [0u32, 0u32]
 
         brood_count: 0u32
         brood_colony: Vec.filled<u8>(cap, 0u8)
         brood_stage: Vec.filled<u8>(cap, 0u8)
         brood_timer: Vec.filled<f32>(cap, 0.0f32)
-        brood_food: Vec.filled<f32>(cap, 0.0f32)
+        brood_food: Vec.filled<f64>(cap, 0.0f64)
+        brood_hunger: Vec.filled<u16>(cap, 0u16)
         brood_gen: Vec.filled<u32>(cap, 0u32)
         brood_genes: Vec.filled<f32>(cap * GENES, 0.0f32)
 
@@ -414,10 +454,13 @@ priv fn add_thing(mut w: World, kind: u8, x: f32, y: f32, size: f32, colony: i8)
     w.thing_colony[idx] = colony
     w.thing_count += 1u32
     w.things_dirty = true
+    if kind == THING_FOOD { w.food_added += size.to_f64() }
     true
 }
 
 priv fn remove_thing_at(mut w: World, idx: u64) {
+    // A crumb or an erased heap leaves the world.
+    if w.thing_kind[idx] == THING_FOOD { w.food_lost += w.thing_size[idx].to_f64() }
     let last = w.thing_count.to_u64() - 1u64
     if idx != last {
         w.thing_kind[idx] = w.thing_kind[last]
@@ -619,6 +662,7 @@ priv fn set_colony_start_adults(mut w: World, colony: u32, n: u32) -> bool {
 priv fn kill_ant_at(mut w: World, idx: u64) {
     let cu = w.ant_colony[idx].to_u64()
     w.total_deaths[cu] += 1u32
+    if w.ant_state[idx] == STATE_CARRY { w.food_lost += 1.0f64 }
     let last = w.alive.to_u64() - 1u64
     if idx != last {
         w.ant_x[idx] = w.ant_x[last]
@@ -657,6 +701,7 @@ priv fn remove_brood_at(mut w: World, idx: u64) {
         w.brood_stage[idx] = w.brood_stage[last]
         w.brood_timer[idx] = w.brood_timer[last]
         w.brood_food[idx] = w.brood_food[last]
+        w.brood_hunger[idx] = w.brood_hunger[last]
         w.brood_gen[idx] = w.brood_gen[last]
         let dst = idx * GENES
         let src = last * GENES
@@ -665,6 +710,14 @@ priv fn remove_brood_at(mut w: World, idx: u64) {
         }
     }
     w.brood_count -= 1u32
+}
+
+priv fn wall_before(w: World, a: u16, b: u16) -> bool {
+    let i = a.to_u64()
+    let j = b.to_u64()
+    if w.thing_x[i] != w.thing_x[j] { return w.thing_x[i] < w.thing_x[j] }
+    if w.thing_y[i] != w.thing_y[j] { return w.thing_y[i] < w.thing_y[j] }
+    w.thing_size[i] < w.thing_size[j]
 }
 
 priv fn rebuild_thing_grids(mut w: World) {
@@ -725,6 +778,19 @@ priv fn rebuild_thing_grids(mut w: World) {
                 sy += 1u32
             }
         }
+    }
+
+    // Sort walls by place and size, so collision never depends on the order they were added.
+    let k: u64 = 1u64
+    while k < w.wall_count.to_u64() {
+        let j = k
+        while j > 0u64 && wall_before(w, w.wall_indices[j], w.wall_indices[j - 1u64]) {
+            let tmp = w.wall_indices[j]
+            w.wall_indices[j] = w.wall_indices[j - 1u64]
+            w.wall_indices[j - 1u64] = tmp
+            j -= 1u64
+        }
+        k += 1u64
     }
 
     // Update 4x4 scent wall mask only if walls exist or were just removed.
