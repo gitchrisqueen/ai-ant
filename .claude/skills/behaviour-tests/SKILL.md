@@ -23,8 +23,8 @@ Names: `determinism`, `trail`, `reroute`, `switch`, `growth`, `shock`, `inherit`
 ## Rules
 
 - `--quick` is a smoke test, not a verdict. It uses 3 seeds and a smaller world, and it can disagree
-  with the full run in both directions (at `9de0fba`: `trail` and `growth` fail quick and pass full,
-  `reroute` passes quick and fails full).
+  with the full run in both directions.
+- A full run takes minutes of CPU. On a shared machine, check the load before you start one.
 - Report results with the engine commit (`git log -1 --format=%h -- core`) and the seed count.
 - Never loosen a pass rule or change seeds to make a test pass.
 - A change in `determinism` is a bug: look for unseeded randomness or state missing from `ant_hash`.

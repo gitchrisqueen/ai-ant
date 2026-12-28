@@ -2,7 +2,7 @@
 
 An ant colony simulator in Blood and WebAssembly, for watching colonies live, breed and compete in a web page.
 
-**Status (2026-12-28): prototype.** It runs, and 2 of its 7 behaviour tests fail.
+**Status (2026-12-28): prototype.** It runs, 1 of its 7 behaviour tests fails, and colonies die out in long runs.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-light.png">
@@ -44,33 +44,40 @@ flowchart LR
 - The page draws the colony and lets you add food and walls, remove ants and change the environment.
 - The [Arena](arena/README.md) plays two setups against each other over many seeds and writes a results file that anyone can replay.
 - The [contract](docs/contract.md) is the specification for all the parts, and [the research notes](docs/research/ants.md) set the numbers.
+- What comes next is designed in [docs/design.md](docs/design.md) and [docs/arena-league.md](docs/arena-league.md). None of that is built yet.
 
 ## Tests and checks
 
 ```bash
 ./dev test                                # Blood unit tests
 node scenarios/run.mjs --no-bench         # behaviour tests, 10 seeds (minutes)
-node --test "arena/**/*.test.mjs" "web/**/*.test.js"
+node .github/scripts/run-tests.mjs         # JavaScript tests, after ./dev wasm
 ```
 
-Behaviour tests at engine commit `9de0fba`, 10 seeds. The pass rules are in [scenarios/scenarios.mjs](scenarios/scenarios.mjs).
+Behaviour tests (pass rules version 5, 10 seeds, engine commit `52630b4`): **6 of 7 pass.**
+The pass rules are in [scenarios/scenarios.mjs](scenarios/scenarios.mjs).
 
 | Test | What it asks | Result |
 |---|---|---|
 | determinism | Same seed, same world | pass |
 | trail | Do ants gather on the scented path to food? | pass |
-| reroute | Do they find a way round a new wall? | **fail** |
+| reroute | Do they find a way round a new wall? | pass |
 | switch | Do they move to a new food source? | pass |
 | growth | Does a fed colony grow and a starved one shrink? | pass |
 | shock | Does a colony recover after losing ants? | pass |
-| inherit | Do genes shift when the best carriers breed? | **fail** |
+| inherit | Do genes shift when the best carriers breed? | **fail** (shift 0.016, needs 0.05) |
+
+Two known problems:
+
+- With default settings, colonies die out by about 16 simulated minutes. A single colony with seed 101 was gone by minute 13.
+- Evolution is therefore not shown yet.
 
 CI runs the build, the unit tests and the determinism test. It reports a quick run of the other behaviour tests and does not enforce them.
 
 ## Limits
 
 - It is a prototype. Blood is a pre-alpha language, pinned to v0.0.25.
-- Reroute and inherit fail, so make no claim that colonies route round walls or evolve.
+- Colonies die out in long runs with default settings, and inherit fails. Do not claim that they evolve.
 - The parents of each egg are picked from the workers that carried the most food. That is a shortcut, not how ant colonies breed.
 - Some modes in the page are listed as coming next.
 - The optional AI strategist works when the page is served, as `./play` does, not when `ai-ant.html` is opened from disk.
