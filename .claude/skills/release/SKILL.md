@@ -127,6 +127,14 @@ Keep this order: a disabled workflow cannot be run. The older tag's commit needs
    gh run cancel RUN_ID   # for each one listed
    ```
 
+## Making the repository public
+
+For the owner, at the moment the repository becomes public:
+
+- [ ] Turn on private vulnerability reporting (Settings, Code security). `SECURITY.md` relies on it.
+- [ ] Settings, Actions, General: choose **Require approval for all external contributors** for workflow runs.
+- [ ] Change the release schedule in `release.yml` to hourly, through a pull request.
+
 ## Notes
 
 - The schedule is daily while the repository is private, to save Actions minutes. Make it hourly when public.

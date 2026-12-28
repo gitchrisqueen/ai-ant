@@ -61,6 +61,8 @@ machine with the toolchain image already built. The first run also builds the im
 - `blood` runs the workflow and tests of the pull request itself. A change to what checks, builds or
   publishes (the list is `.github/scripts/needs-read.mjs`) needs a human read before merging, however
   green it is. CI names such files in the job summary, but the same change could remove that notice.
+- A pull request from a fork is never merged on green CI alone, because the fork can change the checks
+  themselves. A person or a reviewing agent first reads the diff of the workflows, scripts, `dev` and `Dockerfile`.
 
 ## Before you say it is done
 
