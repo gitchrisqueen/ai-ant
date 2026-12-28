@@ -13,7 +13,6 @@ Seed 101, default settings, per 40 seconds:
 | 280 s | 706 | 756 | 320 | 295 | 295 | 362 | 186 | 0 |
 | 360 s | 805 | 480 | **9** | 205 | 205 | 165 | 220 | 54 |
 | 400 s | 727 | 269 | 9 | 148 | 148 | **3** | 235 | 48 |
-| 480 s | 331 | 75 | 9 | 43 | 43 | 0 | 148 | 112 |
 | 600 s | 58 | 9 | 9 | 5 | 5 | 0 | 31 | 18 |
 
 Deliveries stop with 480 food still stored. Then the store and laying shrink, and most ants die of age unreplaced. None starved inside the nest.
@@ -31,9 +30,9 @@ Fixing crumbs exposes two more faults:
 
 **Why it works:** the store is the reserve. A new ant costs about 1.25 food, so the store settles near 80 seconds of income, and laying follows it up and down.
 
-**Real ants:** starving colonies gradually eat their brood ([Paul 2016](https://doi.org/10.1038/srep36166), citing Wilson; [Lőrincz 2025](https://doi.org/10.1002/ece3.72253)). Ours lose that food instead of recycling it. In fire ants, laying reportedly follows the number of larvae (Tschinkel 1988, unverified); laying by store is a simpler stand-in.
+**Real ants:** starving colonies gradually eat their brood ([Paul 2016](https://doi.org/10.1038/srep36166), citing Wilson; [Lőrincz 2025](https://doi.org/10.1002/ece3.72253)). Ours lose that food. In fire ants, laying reportedly follows the number of larvae (Tschinkel 1988, unverified); laying by store is a simpler stand-in.
 
-**Rejected as unneeded:** a separate reserve, laying per worker, a queen who restarts alone. Real queens do have a top laying rate, but ours must sit well above what food allows.
+**Rejected as unneeded:** a separate reserve, laying per worker, a queen who restarts alone.
 
 ### Text for `docs/contract.md`
 
@@ -58,7 +57,7 @@ I set the last check's limits after seeing seed 101 only. Food sets the size: ab
 
 ## 4. The seven scenarios
 
-No verdict changes. determinism, trail, switch and reroute still pass, almost unmoved.
+No verdict changes. The other four still pass.
 
 | | Before | After |
 |---|---|---|
