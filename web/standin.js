@@ -196,6 +196,8 @@ function createWorldInstance(opts) {
   if (width < 16 || height < 16 || (width & 3) !== 0 || (height & 3) !== 0) return null;
   if (maxAnts < 1 || maxAnts > 20000) return null;
   if (coloniesCount !== 1 && coloniesCount !== 2) return null;
+  // Same rule as the engine: only kinds 0 and 1 exist.
+  if (brain0 < 0 || brain0 > 1 || brain1 < 0 || brain1 > 1) return null;
 
   const fieldW = width >> 2;
   const fieldH = height >> 2;
@@ -367,7 +369,9 @@ function createWorldInstance(opts) {
     // Reset RNG to deterministic post-food state so key 8 and setFounder give the same world in either order!
     world.rng = world.postSetupRng;
 
-    const perColCap = Math.floor(world.maxAnts / world.colonies.length);
+    // Key 8 never lets the colonies pass max_ants. Only the default 100 can, in a tiny world.
+    const wanted = world.colonies.reduce((sum, col) => sum + col.startAdults, 0);
+    const perColCap = wanted > world.maxAnts ? Math.floor(world.maxAnts / world.colonies.length) : world.maxAnts;
     for (let c = 0; c < world.colonies.length; c++) {
       const col = world.colonies[c];
       const count = Math.min(col.startAdults, perColCap);
@@ -1124,7 +1128,14 @@ function createWorldInstance(opts) {
           if (world.initialized || world.tick > 0) return false;
           const col = world.colonies[colony | 0];
           if (!col) return false;
-          col.startAdults = clamp(Math.round(value), 1, 10000);
+          const n = Math.floor(value);
+          if (value < 1 || value > 10000 || n > world.maxAnts) return false;
+          let otherAlive = 0;
+          for (let i = 0; i < world.maxAnts; i++) {
+            if (world.antAlive[i] && world.antColony[i] !== (colony | 0)) otherAlive++;
+          }
+          if (n + otherAlive > world.maxAnts) return false;
+          col.startAdults = n;
           populateInitialAdults();
           return true;
         }

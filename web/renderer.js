@@ -529,9 +529,11 @@ function createWebGL2Renderer(canvas, maxAnts) {
   };
 
   let curCapacity = maxAnts;
+  let uploadedVersion = -1;
 
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.viewport(0, 0, canvas.width, canvas.height);
 
   return {
     backend: "webgl2",
@@ -571,29 +573,28 @@ function createWebGL2Renderer(canvas, maxAnts) {
       const showFood = scentMode === "both" || scentMode === "food" ? 1 : 0;
       const showHome = scentMode === "both" || scentMode === "home" ? 1 : 0;
 
-      // Pack scent channels into RGBA8 texture
-      const nCells = FIELD_W * FIELD_H;
-      if (hasColony1) {
-        for (let i = 0; i < nCells; i++) {
-          const o = i << 2;
-          scentRGBA[o] = field0Food[i];
-          scentRGBA[o + 1] = field0Home[i];
-          scentRGBA[o + 2] = field1Food[i];
-          scentRGBA[o + 3] = field1Home[i];
-        }
-      } else {
-        for (let i = 0; i < nCells; i++) {
-          const o = i << 2;
-          scentRGBA[o] = field0Food[i];
-          scentRGBA[o + 1] = field0Home[i];
-          scentRGBA[o + 2] = 0;
-          scentRGBA[o + 3] = 0;
-        }
-      }
+      // Upload only what changed since the last draw. A new context starts with nothing uploaded.
+      const changed = frame.version !== uploadedVersion;
+      uploadedVersion = frame.version;
 
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, scentTex);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FIELD_W, FIELD_H, gl.RGBA, gl.UNSIGNED_BYTE, scentRGBA);
+      if (changed && (showFood || showHome)) {
+        // Pack the visible scent channels into the RGBA8 texture
+        const nCells = FIELD_W * FIELD_H;
+        for (let i = 0; i < nCells; i++) {
+          const o = i << 2;
+          if (showFood) {
+            scentRGBA[o] = field0Food[i];
+            scentRGBA[o + 2] = hasColony1 ? field1Food[i] : 0;
+          }
+          if (showHome) {
+            scentRGBA[o + 1] = field0Home[i];
+            scentRGBA[o + 3] = hasColony1 ? field1Home[i] : 0;
+          }
+        }
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, scentTex);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FIELD_W, FIELD_H, gl.RGBA, gl.UNSIGNED_BYTE, scentRGBA);
+      }
 
       // 1. Background + Scent pass
       gl.disable(gl.BLEND);
@@ -618,8 +619,10 @@ function createWebGL2Renderer(canvas, maxAnts) {
       if (thingCount > 0) {
         gl.useProgram(thingProg);
         gl.bindVertexArray(thingVao);
-        gl.bindBuffer(gl.ARRAY_BUFFER, thingInstBuf);
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, things.subarray(0, thingCount * THING_STRIDE));
+        if (changed) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, thingInstBuf);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, things, 0, thingCount * THING_STRIDE);
+        }
         gl.uniform2f(uThing.worldSize, WORLD_W, WORLD_H);
         gl.uniform3fv(uThing.food, pal.food);
         gl.uniform3fv(uThing.foodHi, pal.foodHi);
@@ -637,12 +640,14 @@ function createWebGL2Renderer(canvas, maxAnts) {
       if (antCount > 0) {
         gl.useProgram(antProg);
         gl.bindVertexArray(antVao);
-        gl.bindBuffer(gl.ARRAY_BUFFER, antInstBuf);
-        if (antCount > curCapacity) {
-          curCapacity = antCount;
-          gl.bufferData(gl.ARRAY_BUFFER, curCapacity * ANT_STRIDE * 4, gl.DYNAMIC_DRAW);
+        if (changed) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, antInstBuf);
+          if (antCount > curCapacity) {
+            curCapacity = antCount;
+            gl.bufferData(gl.ARRAY_BUFFER, curCapacity * ANT_STRIDE * 4, gl.DYNAMIC_DRAW);
+          }
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, ants, 0, antCount * ANT_STRIDE);
         }
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, ants.subarray(0, antCount * ANT_STRIDE));
         gl.uniform2f(uAnt.worldSize, WORLD_W, WORLD_H);
         // Scale ants subtly smaller when very dense (>2000) so individual headings remain legible
         const antScale = antCount > 2500 ? 0.85 : 1.15;
@@ -690,6 +695,7 @@ function createCanvas2DRenderer(canvas) {
   const offCtx = off.getContext("2d");
   const imgData = offCtx.createImageData(FIELD_W, FIELD_H);
   const px = imgData.data;
+  let composed = ""; // what the offscreen image currently shows
 
   return {
     backend: "canvas2d",
@@ -734,7 +740,9 @@ function createCanvas2DRenderer(canvas) {
       const bgR = pal.bg[0] * 255;
       const bgG = pal.bg[1] * 255;
       const bgB = pal.bg[2] * 255;
-      const nCells = FIELD_W * FIELD_H;
+      const key = `${frame.version} ${theme} ${scentMode}`;
+      // Recompose the scent image only when it would look different
+      const nCells = key === composed ? 0 : FIELD_W * FIELD_H;
 
       for (let i = 0; i < nCells; i++) {
         let r = bgR;
@@ -778,7 +786,8 @@ function createCanvas2DRenderer(canvas) {
         px[o + 2] = b;
         px[o + 3] = 255;
       }
-      offCtx.putImageData(imgData, 0, 0);
+      if (nCells > 0) offCtx.putImageData(imgData, 0, 0);
+      composed = key;
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(off, 0, 0, w, h);
 
@@ -879,12 +888,49 @@ function createCanvas2DRenderer(canvas) {
   };
 }
 
-export function createRenderer(canvas, maxAnts = 5000) {
+// Returns the renderer and the canvas it draws on. That canvas can differ from the one passed in,
+// so callers attach their listeners to `renderer.canvas`.
+// onContext("lost" | "restored" | "failed") reports what happens to the WebGL context.
+export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}) {
+  let inner = null;
   try {
-    const glRenderer = createWebGL2Renderer(canvas, maxAnts);
-    if (glRenderer) return glRenderer;
+    inner = createWebGL2Renderer(canvas, maxAnts);
   } catch {
-    // Fall back to Canvas 2D
+    // The canvas now belongs to WebGL and can never give a 2D context. Use a fresh one.
+    const fresh = canvas.cloneNode(false);
+    canvas.replaceWith(fresh);
+    canvas = fresh;
   }
-  return createCanvas2DRenderer(canvas);
+  if (!inner) return { ...createCanvas2DRenderer(canvas), canvas };
+
+  const { backend, rendererInfo, isSoftware } = inner;
+  let lost = false;
+  canvas.addEventListener("webglcontextlost", (ev) => {
+    ev.preventDefault(); // without this the browser never restores the context
+    lost = true;
+    onContext("lost");
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    try {
+      // Every program, buffer and texture died with the old context.
+      inner = createWebGL2Renderer(canvas, maxAnts);
+      lost = false;
+      onContext("restored");
+    } catch {
+      onContext("failed");
+    }
+  });
+
+  return {
+    backend,
+    rendererInfo,
+    isSoftware,
+    canvas,
+    resize(cssW, cssH, dpr) {
+      inner.resize(cssW, cssH, dpr);
+    },
+    render(frame) {
+      if (!lost) inner.render(frame);
+    },
+  };
 }
