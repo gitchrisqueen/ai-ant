@@ -22,7 +22,7 @@ You need Bash, Docker and Node.js 22. The pinned Blood toolchain is a Linux x86-
 
 ```bash
 ./dev all   # check, test, build the WebAssembly module, smoke test, build the page
-./play      # open build/ai-ant.html in your browser
+./play      # serve build/site/ on 127.0.0.1 and open it; Ctrl+C stops
 ```
 
 `./dev all` ends by writing `build/site/` and the single file `build/ai-ant.html`, which opens from disk.
@@ -73,7 +73,7 @@ CI runs the build, the unit tests and the determinism test. It reports a quick r
 - Reroute and inherit fail, so make no claim that colonies route round walls or evolve.
 - The parents of each egg are picked from the workers that carried the most food. That is a shortcut, not how ant colonies breed.
 - Some modes in the page are listed as coming next.
-- The optional AI strategist needs the page served over HTTP from `build/site/`, not opened from disk.
+- The optional AI strategist works when the page is served, as `./play` does, not when `ai-ant.html` is opened from disk.
 - The 2009 Java original this grew from is coming in a later change.
 
 ## Decisions and trade-offs

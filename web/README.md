@@ -10,6 +10,7 @@ The page, in plain JavaScript with no framework.
 | `charts.js` | Population, food and gene charts |
 | `engine.js` | Loads the engine, or the stand-in when there is no module |
 | `standin.js` | JavaScript stand-in with the same exports. It does not reproduce the engine's hashes |
+| `strategist-apply.js` | Applies a strategist's answer and records the commands that took effect |
 | `build-site.mjs` | Writes `build/site/` and `build/ai-ant.html` |
 | `strategist/` | Optional AI model that steers one colony |
 
@@ -17,7 +18,7 @@ From the repository root:
 
 ```bash
 ./dev site                                                # build
-./play                                                    # open build/ai-ant.html
+./play                                                    # serve build/site/ and open it
 node --test "web/**/*.test.js" "web/**/*.test.mjs"        # tests
 ```
 
