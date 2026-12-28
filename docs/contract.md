@@ -105,6 +105,7 @@ ant_hash(handle: u64) -> u64
 - `ant_new`: 0 means it failed. Default world is 1024 × 640 with 1 or 2 colonies.
 - `ant_step`: returns the total tick count. 30 ticks are one simulated second.
 - `ant_set_founder`: gives every ant and brood of one colony these 72 genes. It works only before the first step. It returns false and changes nothing if the count is not 72 or a value is not finite. Values are clamped to each gene's range.
+- Unknown brain kinds make `ant_new` return 0. The first ants are generation 0. `ant_set` with key 8 returns false if both colonies together would pass `max_ants`.
 - Width and height must divide by 4, and `max_ants` is 1 to 20,000. Otherwise `ant_new` returns 0.
 - `ant_read_ants` and `ant_read_things` return how many whole records they wrote, and stop when the slice is full. A world holds at most 256 things.
 - `ant_read_stats` and `ant_read_genes` return 1 for a full record, else 0. `ant_read_field` returns the number of cells, or 0 if the slice is too short.
@@ -148,7 +149,7 @@ Key 8 and `ant_set_founder` give the same world in either order, and each change
 4. The old field fades and spreads. Then this tick's scent is added, so new scent is never faded in the tick it is laid.
 5. Eating, ageing, death, laying, hatching, in that order. An ant that hatches can't be a parent until the next tick. If both queens want the last free place, a seeded draw decides.
 
-Fading keeps `1 - 0.02 × key 1` of the scent each tick. The default for key 1 is 0.1.
+Fading keeps `1 - 0.02 × key 1` of the scent each tick. The default for key 1 is 0.04, a half-life of about 29 s.
 
 ## Starting world and life cycle
 
@@ -159,9 +160,9 @@ These are prototype numbers, not biology. Research will replace them. The engine
 | Food at the start | Two heaps of 200, 150 to 250 units from each nest, no wall between |
 | Store at the start | 200 per colony |
 | One load | 1 food |
-| Adult | Full energy lasts 60 s. Refills in the nest for 0.25 food. Dies at 0 energy, or at about 180 s, varied by 20% |
-| Queen | 1 egg per second while the store holds 10 or more, there is room, and an adult is alive |
-| Egg, larva, pupa | 10 s, 15 s, 10 s. A larva needs 1 food in total. Once fed, it keeps developing without more food |
+| Adult | Full energy lasts 60 s. Refills in the nest for 0.25 food. Dies at 0 energy, or of age at 90 to 150 s |
+| Queen | Lays `store / 100` eggs per second, at most 10, while the store holds 10 or more, there is room, and an adult is alive. So a colony that brings home more food grows faster |
+| Egg, larva, pupa | 10 s, 18 s, 12 s. A larva needs 1 food in total. Once fed, it keeps developing without more food |
 
 **Parents:** two adults of the same colony, picked from the tenth that delivered most in the last 60 s. If nobody delivered, any adults at random. The two are different ants whenever two can be picked. If only one can be picked, it is both parents. The child's genes and generation (highest parent + 1) are made when the egg is laid and stored with it, so a dead parent changes nothing. A colony has died out when it has no adults and no brood.
 
