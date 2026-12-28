@@ -58,7 +58,7 @@ async function loadWasmViaHost(wasmPath, repoRoot, customHostPath) {
   }
   const engine = await host.loadEngine(bytes);
   return {
-    module: engine,
+    module: Object.assign({}, engine, { sha256 }),
     sha256,
     source: wasmPath,
     kind: "wasm",
@@ -80,7 +80,7 @@ async function loadJsEngine(jsPath, kind) {
     throw new Error(`JS module ${jsPath} must export loadEngine() returning { create }.`);
   }
   return {
-    module: engine,
+    module: Object.assign({}, engine, { sha256 }),
     sha256,
     source: jsPath,
     kind,

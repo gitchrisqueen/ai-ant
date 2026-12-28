@@ -1,34 +1,217 @@
 #!/usr/bin/env bash
-# Opens build/ai-ant.html in the default browser on macOS and Linux.
-# Builds the self-contained page first if needed (or when --rebuild is passed).
+# Serves build/site/ on 127.0.0.1 (random free port) and opens the browser on macOS and Linux.
+# Ctrl+C stops the server. Falls back to build/ai-ant.html if unbuilt and Docker is unavailable.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
-TARGET="build/ai-ant.html"
+SITE_DIR="build/site"
+SINGLE_HTML="build/ai-ant.html"
 
-if [[ "${1:-}" == "--rebuild" || ! -f "$TARGET" ]]; then
+open_target() {
+  local target="$1"
+  case "$(uname -s)" in
+    Darwin)
+      open "$target"
+      ;;
+    Linux)
+      if command -v xdg-open >/dev/null 2>&1; then
+        xdg-open "$target" >/dev/null 2>&1 &
+      elif command -v gio >/dev/null 2>&1; then
+        gio open "$target" >/dev/null 2>&1 &
+      elif [[ -n "${BROWSER:-}" ]]; then
+        "$BROWSER" "$target" >/dev/null 2>&1 &
+      else
+        echo "Open in your browser: $target"
+      fi
+      ;;
+    *)
+      echo "Open in your browser: $target"
+      ;;
+  esac
+}
+
+docker_available() {
+  command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1
+}
+
+need_build=0
+if [[ "${1:-}" == "--rebuild" || ! -f "$SITE_DIR/index.html" ]]; then
+  need_build=1
+fi
+
+if [[ "$need_build" -eq 1 ]]; then
+  if [[ -f "core/package.blood" ]] && ! docker_available; then
+    if [[ -f "$SITE_DIR/index.html" ]]; then
+      echo "Docker is not available, so this serves the site that is already built."
+      need_build=0
+    fi
+  fi
+fi
+
+if [[ "$need_build" -eq 1 ]]; then
+  if [[ -f "core/package.blood" ]] && ! docker_available; then
+    echo "The site is not built yet and Docker is not available to compile core/."
+    if [[ -f "$SINGLE_HTML" ]]; then
+      open_target "$PWD/$SINGLE_HTML"
+      exit 0
+    elif [[ -f "ai-ant.html" ]]; then
+      open_target "$PWD/ai-ant.html"
+      exit 0
+    fi
+    exit 1
+  fi
   ./dev site
 fi
 
-ABS_TARGET="$PWD/$TARGET"
-URL="file://$ABS_TARGET"
+if [[ ! -d "$SITE_DIR" || ! -f "$SITE_DIR/index.html" ]]; then
+  echo "The site is not built yet and build/site/ is missing."
+  if [[ -f "$SINGLE_HTML" ]]; then
+    open_target "$PWD/$SINGLE_HTML"
+    exit 0
+  fi
+  exit 1
+fi
 
-case "$(uname -s)" in
-  Darwin)
-    open "$ABS_TARGET"
-    ;;
-  Linux)
-    if command -v xdg-open >/dev/null 2>&1; then
-      xdg-open "$ABS_TARGET" >/dev/null 2>&1 &
-    elif command -v gio >/dev/null 2>&1; then
-      gio open "$ABS_TARGET" >/dev/null 2>&1 &
-    elif [[ -n "${BROWSER:-}" ]]; then
-      "$BROWSER" "$URL" >/dev/null 2>&1 &
-    else
-      echo "Open in your browser: $URL"
-    fi
-    ;;
-  *)
-    echo "Open in your browser: $URL"
-    ;;
-esac
+# Prefer Node (already used by ./dev) or fall back to Python 3 stdlib — zero installs.
+if command -v node >/dev/null 2>&1; then
+  exec node -e '
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
+
+const root = path.resolve(process.argv[1]);
+const noOpen = process.env.AI_ANT_NO_OPEN === "1";
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".wasm": "application/wasm",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".txt": "text/plain; charset=utf-8",
+};
+
+const server = http.createServer((req, res) => {
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    res.writeHead(405, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Method Not Allowed");
+    return;
+  }
+  let pathname;
+  try {
+    pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
+  } catch {
+    res.writeHead(400);
+    res.end("Bad Request");
+    return;
+  }
+  if (pathname.includes("\0")) {
+    res.writeHead(400);
+    res.end("Bad Request");
+    return;
+  }
+  if (pathname === "/") pathname = "/index.html";
+  const resolved = path.resolve(root, "." + pathname);
+  if (resolved !== root && !resolved.startsWith(root + path.sep)) {
+    res.writeHead(403);
+    res.end("Forbidden");
+    return;
+  }
+  fs.stat(resolved, (err, st) => {
+    if (err || !st.isFile()) {
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Not Found");
+      return;
+    }
+    const ext = path.extname(resolved).toLowerCase();
+    res.writeHead(200, {
+      "Content-Type": MIME[ext] || "application/octet-stream",
+      "Cache-Control": "no-store",
+    });
+    if (req.method === "HEAD") {
+      res.end();
+      return;
+    }
+    fs.createReadStream(resolved).pipe(res);
+  });
+});
+
+function openUrl(url) {
+  if (noOpen) return;
+  const opener = process.platform === "darwin" ? "open" : process.env.BROWSER || "xdg-open";
+  const child = spawn(opener, [url], { stdio: "ignore", detached: true });
+  // A machine with no opener still serves; the visitor opens the printed address.
+  child.on("error", () => console.log(`Open ${url} in your browser.`));
+  child.unref();
+}
+
+server.listen(0, "127.0.0.1", () => {
+  const { port } = server.address();
+  const url = `http://127.0.0.1:${port}/`;
+  console.log(`Serving ${root} at ${url} (Ctrl+C to stop)`);
+  openUrl(url);
+});
+
+const stop = () => {
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 1500).unref();
+};
+process.on("SIGINT", stop);
+process.on("SIGTERM", stop);
+' "$SITE_DIR"
+elif command -v python3 >/dev/null 2>&1; then
+  exec python3 -c '
+import functools, http.server, os, platform, signal, subprocess, sys
+
+root = os.path.abspath(sys.argv[1])
+no_open = os.environ.get("AI_ANT_NO_OPEN") == "1"
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        ".js": "text/javascript; charset=utf-8",
+        ".mjs": "text/javascript; charset=utf-8",
+        ".wasm": "application/wasm",
+        ".json": "application/json; charset=utf-8",
+    }
+    def log_message(self, format, *args):
+        pass
+    def send_head(self):
+        if "%00" in self.path:
+            self.send_error(400)
+            return None
+        return super().send_head()
+
+handler = functools.partial(Handler, directory=root)
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+port = server.server_address[1]
+url = f"http://127.0.0.1:{port}/"
+print(f"Serving {root} at {url} (Ctrl+C to stop)", flush=True)
+
+if not no_open:
+    opener = "open" if platform.system() == "Darwin" else os.environ.get("BROWSER") or "xdg-open"
+    try:
+        subprocess.Popen([opener, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        print(f"Open {url} in your browser.", flush=True)
+
+def handle_sig(_signum, _frame):
+    sys.exit(0)
+
+signal.signal(signal.SIGINT, handle_sig)
+signal.signal(signal.SIGTERM, handle_sig)
+try:
+    server.serve_forever()
+except (KeyboardInterrupt, SystemExit):
+    server.server_close()
+' "$SITE_DIR"
+else
+  echo "Neither Node nor Python 3 is installed to serve build/site/; opening build/ai-ant.html instead."
+  if [[ -f "$SINGLE_HTML" ]]; then
+    open_target "$PWD/$SINGLE_HTML"
+  fi
+fi

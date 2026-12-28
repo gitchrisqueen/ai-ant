@@ -3,16 +3,24 @@
 
 import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import { resolve, join } from "node:path";
+import { Worker } from "node:worker_threads";
 import {
   MAX_ENTRY_BYTES,
+  RESULTS_FORMAT,
   DEFAULT_MATCH_OPTIONS,
   QUICK_TOURNAMENT_SEEDS,
   REPORT_TOURNAMENT_SEEDS,
   DEFAULT_BOOTSTRAP_SAMPLES,
+  DEFAULT_BOOTSTRAP_CONFIDENCE,
+  DEFAULT_BOOTSTRAP_SEED,
+  DEFAULT_BT_PRIOR_DRAWS,
   checkEntry,
   playMatch,
   runTournament,
+  computeRanking,
   verifyResults,
+  validateResultsSchedule,
+  compareReplayedResults,
 } from "./index.js";
 import { loadArenaEngine } from "./loader.mjs";
 
@@ -36,6 +44,7 @@ Options for run / verify / fairness:
   --starting-adults <n>    Starting adults per colony (key 8, 1..10000)
   --world <k=v,...>        World settings for keys 1,2,3,4,9 (e.g. 1=0.1,2=0.5,3=0.1)
   --bootstrap <n>          Bootstrap resample count (default: ${DEFAULT_BOOTSTRAP_SAMPLES})
+  --jobs <n>               Parallel worker threads for run/verify (default: 1)
   --json                   Output raw JSON instead of a table (run / fairness)
 `;
 
@@ -129,16 +138,17 @@ function printTournamentSummary(results, engineMeta) {
   );
   console.log("");
 
+  const confPct = Math.round((results.uncertainty?.confidence ?? 0.95) * 100);
   const headers = [
     "Rank",
     "Entry",
     "Brain",
-    "Elo (95% CI)",
+    `Elo (${confPct}% CI)`,
     "Points",
     "W-D-L",
     "Alive%",
     "MeanFood",
-    "Cannot tell apart from",
+    "Not separated from",
   ];
   const rows = results.ranking.map((r) => [
     r.rankLabel,
@@ -146,7 +156,7 @@ function printTournamentSummary(results, engineMeta) {
     r.brain === 0 ? "rules" : "net",
     r.isAnchor
       ? `${r.elo.toFixed(0)} (anchor)`
-      : `${r.elo.toFixed(0)} [${r.eloCi95[0].toFixed(0)}, ${r.eloCi95[1].toFixed(0)}]`,
+      : `${r.elo.toFixed(0)} [${r.eloCi[0].toFixed(0)}, ${r.eloCi[1].toFixed(0)}]`,
     `${r.points.toFixed(1)}/${r.games}`,
     `${r.wins}-${r.draws}-${r.losses}`,
     `${(r.survivalRate * 100).toFixed(0)}%`,
@@ -198,6 +208,28 @@ async function cmdCheck(files) {
   if (!allOk) process.exitCode = 1;
 }
 
+async function runJobsInParallel(jobs, workerOpts, numJobs) {
+  const workersCount = Math.min(Math.max(1, numJobs), jobs.length);
+  const buckets = Array.from({ length: workersCount }, () => []);
+  jobs.forEach((job, i) => buckets[i % workersCount].push(job));
+  const workerUrl = new URL("./worker.mjs", import.meta.url);
+  const parts = await Promise.all(
+    buckets.map((bucket) =>
+      new Promise((res, rej) => {
+        const w = new Worker(workerUrl, {
+          workerData: { ...workerOpts, jobs: bucket },
+        });
+        w.on("message", res);
+        w.on("error", rej);
+        w.on("exit", (code) => {
+          if (code !== 0) rej(new Error(`Arena worker exited with code ${code}`));
+        });
+      }),
+    ),
+  );
+  return parts.flat().sort((a, b) => a.index - b.index);
+}
+
 async function cmdRun(opts, files) {
   const entryFiles = files.length > 0
     ? files
@@ -210,14 +242,20 @@ async function cmdRun(opts, files) {
     throw new Error("Need at least 2 entry files to run a tournament.");
   }
 
-  const entries = [];
+  const validated = [];
+  const seenNames = new Set();
   for (const file of entryFiles) {
     const res = readEntryFileSafe(file);
     if (!res.ok) {
       throw new Error(`Invalid entry ${file}: ${res.error}`);
     }
-    entries.push(res.entry);
+    if (seenNames.has(res.entry.name)) {
+      throw new Error(`Duplicate entry name "${res.entry.name}".`);
+    }
+    seenNames.add(res.entry.name);
+    validated.push(res);
   }
+  const entries = validated.map((v) => v.entry);
 
   const loaded = await loadArenaEngine({
     modulePath: opts.module,
@@ -231,6 +269,11 @@ async function cmdRun(opts, files) {
       ? REPORT_TOURNAMENT_SEEDS
       : QUICK_TOURNAMENT_SEEDS;
 
+  const jobsCount = opts.jobs ? Number(opts.jobs) : 1;
+  if (!Number.isInteger(jobsCount) || jobsCount < 1) {
+    throw new Error(`Invalid --jobs value "${opts.jobs}": must be a positive integer.`);
+  }
+
   const tournamentOptions = {
     moduleSha256: loaded.sha256,
     seeds,
@@ -243,7 +286,94 @@ async function cmdRun(opts, files) {
     bootstrapSamples: opts.bootstrap ? Number(opts.bootstrap) : DEFAULT_BOOTSTRAP_SAMPLES,
   };
 
-  const results = runTournament(loaded.module, entries, tournamentOptions);
+  let results;
+  if (jobsCount === 1) {
+    results = runTournament(loaded.module, entries, tournamentOptions);
+  } else {
+    const jobs = [];
+    let idx = 0;
+    for (let i = 0; i < validated.length; i++) {
+      for (let j = i + 1; j < validated.length; j++) {
+        for (const seed of seeds) {
+          for (const [sideA, sideB] of [
+            [validated[i], validated[j]],
+            [validated[j], validated[i]],
+          ]) {
+            jobs.push({
+              index: idx++,
+              entryA: sideA.entry,
+              entryB: sideB.entry,
+              hashA: sideA.hash,
+              hashB: sideB.hash,
+              matchOptions: {
+                seed,
+                width: tournamentOptions.width,
+                height: tournamentOptions.height,
+                maxAnts: tournamentOptions.maxAnts,
+                ticks: tournamentOptions.ticks,
+                startingAdults: tournamentOptions.startingAdults,
+                worldSettings: tournamentOptions.worldSettings,
+              },
+            });
+          }
+        }
+      }
+    }
+    const wallStart = performance.now();
+    const rawMatches = await runJobsInParallel(
+      jobs,
+      {
+        modulePath: opts.module ? resolve(opts.module) : undefined,
+        hostPath: opts.host ? resolve(opts.host) : undefined,
+        useFake: Boolean(opts.fake),
+        sha256: loaded.sha256,
+      },
+      jobsCount,
+    );
+    const totalCpuMs = rawMatches.reduce((acc, m) => acc + m.durationMs, 0);
+    const wallMs = performance.now() - wallStart;
+    const matches = rawMatches.map(({ durationMs: _d, ...rest }) => rest);
+    const summary = computeRanking(validated, matches, seeds, {
+      bootstrapSamples: tournamentOptions.bootstrapSamples,
+    });
+    const entryHashes = {};
+    for (const item of validated) entryHashes[item.entry.name] = item.hash;
+    const matchSettings = {
+      width: tournamentOptions.width,
+      height: tournamentOptions.height,
+      maxAnts: tournamentOptions.maxAnts,
+      ticks: tournamentOptions.ticks,
+      worldSettings: tournamentOptions.worldSettings,
+    };
+    if (tournamentOptions.startingAdults !== null) {
+      matchSettings.startingAdults = tournamentOptions.startingAdults;
+    }
+    results = {
+      format: RESULTS_FORMAT,
+      moduleSha256: loaded.sha256,
+      matchSettings,
+      seeds,
+      entries: validated.map((item) => ({
+        name: item.entry.name,
+        author: item.entry.author,
+        hash: item.hash,
+        entry: item.entry,
+      })),
+      entryHashes,
+      matches,
+      ranking: summary.ranking,
+      pairwise: summary.pairwise,
+      sideSummary: summary.sideSummary,
+      uncertainty: summary.uncertainty,
+      timing: {
+        totalMs: Math.round(totalCpuMs * 100) / 100,
+        wallMs: Math.round(wallMs * 100) / 100,
+        meanMatchMs: Math.round((totalCpuMs / Math.max(1, matches.length)) * 1000) / 1000,
+        matches: matches.length,
+        jobs: jobsCount,
+      },
+    };
+  }
 
   if (opts.out) {
     writeFileSync(resolve(opts.out), JSON.stringify(results, null, 2) + "\n", "utf8");
@@ -275,9 +405,58 @@ async function cmdVerify(opts, files) {
     useFake: Boolean(opts.fake),
   });
 
-  const report = verifyResults(loaded.module, results, {
-    moduleSha256: loaded.sha256,
-  });
+  const jobsCount = opts.jobs ? Number(opts.jobs) : 1;
+  if (!Number.isInteger(jobsCount) || jobsCount < 1) {
+    throw new Error(`Invalid --jobs value "${opts.jobs}": must be a positive integer.`);
+  }
+
+  let report;
+  if (jobsCount === 1 || !Array.isArray(results?.matches) || results.matches.length < 2) {
+    report = verifyResults(loaded.module, results, {
+      moduleSha256: loaded.sha256,
+    });
+  } else {
+    const pre = validateResultsSchedule(results, loaded.sha256);
+    if (!pre.ok) {
+      report = { ok: false, errors: pre.errors, checkedMatches: 0 };
+    } else {
+      const ms = results.matchSettings;
+      const jobs = results.matches.map((rec, idx) => {
+        const itemA = pre.entryMap.get(rec.a);
+        const itemB = pre.entryMap.get(rec.b);
+        return {
+          index: idx,
+          entryA: itemA.entry,
+          entryB: itemB.entry,
+          hashA: itemA.hash,
+          hashB: itemB.hash,
+          matchOptions: {
+            seed: rec.seed,
+            width: ms.width,
+            height: ms.height,
+            maxAnts: ms.maxAnts,
+            ticks: ms.ticks,
+            startingAdults: ms.startingAdults ?? null,
+            worldSettings: ms.worldSettings,
+          },
+        };
+      });
+      const replayed = await runJobsInParallel(
+        jobs,
+        {
+          modulePath: opts.module ? resolve(opts.module) : undefined,
+          hostPath: opts.host ? resolve(opts.host) : undefined,
+          useFake: Boolean(opts.fake),
+          sha256: loaded.sha256,
+        },
+        jobsCount,
+      );
+      // Worker timing is not part of a match record.
+      const records = replayed.map(({ durationMs: _d, ...rest }) => rest);
+      const errors = compareReplayedResults(results, pre.validatedEntries, records);
+      report = { ok: errors.length === 0, errors, checkedMatches: replayed.length };
+    }
+  }
 
   if (report.ok) {
     console.log(
@@ -325,7 +504,8 @@ async function cmdFairness(opts) {
     name: "no-brood-forager",
     author: "fairness",
     brain: 0,
-    settings: { 5: 1, 6: 1, 7: 0 },
+    // Key 7 only, so the arm differs from default-rules in brood feeding and nothing else.
+    settings: { 7: 0 },
   };
 
   // 1. Mirror matches: default-rules vs itself on every seed.

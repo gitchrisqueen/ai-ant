@@ -6,6 +6,8 @@
 //          readStats(colony, f32), readGenes(id, f32), input(kind, x, y, value),
 //          set(colony, key, value), setFounder(colony, f32), hash(), free()
 
+import { sha256Hex } from "../index.js";
+
 const GENE_COUNT = 72;
 const STATS_COUNT = 20;
 const TICKS_PER_SEC = 30;
@@ -132,8 +134,10 @@ function fnvMixFloat(hash, num) {
 
 export async function loadEngine(_bytes, fakeOptions = {}) {
   const sideBias = Number(fakeOptions.sideBias ?? 0);
+  const sha256 = sha256Hex(`ai-ant-fake-engine:v1:sideBias=${sideBias}`);
 
   return {
+    sha256,
     create(opts = {}) {
       const {
         seed = 1,

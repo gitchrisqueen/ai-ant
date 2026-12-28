@@ -70,6 +70,26 @@ priv fn find_nearest_food(w: World, x: f32, y: f32, max_dist: f32) -> i32 {
     best_idx
 }
 
+priv fn point_hits_wall(w: World, px: f32, py: f32, pad: f32) -> i32 {
+    if w.wall_count == 0u32 { return -1i32 }
+    if px < 0.0f32 || py < 0.0f32 || px >= w.w_f || py >= w.h_f { return -1i32 }
+    let sx = clamp_u32(px.to_u32() >> SPATIAL_SHIFT, 0u32, w.sw - 1u32)
+    let sy = clamp_u32(py.to_u32() >> SPATIAL_SHIFT, 0u32, w.sh - 1u32)
+    if w.wall_cell_flag[sy.to_u64() * w.sw.to_u64() + sx.to_u64()] == 0u8 {
+        return -1i32
+    }
+    for wi in 0u64..w.wall_count.to_u64() {
+        let ti = w.wall_indices[wi].to_u64()
+        let wr = w.thing_size[ti] + pad
+        let dx = px - w.thing_x[ti]
+        let dy = py - w.thing_y[ti]
+        if dx * dx + dy * dy < wr * wr {
+            return ti.to_i32()
+        }
+    }
+    -1i32
+}
+
 priv fn step_one_tick(mut w: World) {
     if w.things_dirty {
         rebuild_thing_grids(mut w)
@@ -225,9 +245,46 @@ priv fn step_one_tick(mut w: World) {
         let a_speed = if act[1].is_finite() { clamp_f32(act[1], 0.0f32, 1.0f32) } else { 0.5f32 }
         let a_scent = if act[2].is_finite() { clamp_f32(act[2], 0.0f32, 1.0f32) } else { 0.0f32 }
 
+        // Wall-following steering override while hugging a wall edge.
+        let wall_hugging = false
+        let w_timer = w.ant_wall_timer[i]
+        if has_walls && w_timer > 0u8 {
+            let side = w.ant_wall_side[i]
+            let side_f = side.to_f32()
+            let wall_ahead = point_hits_wall(w, x + hx * 10.0f32, y + hy * 10.0f32, 3.0f32)
+            let wdx = if side > 0i8 { -hy } else { hy }
+            let wdy = if side > 0i8 { hx } else { -hx }
+            let wall_beside = point_hits_wall(w, x + wdx * 10.0f32, y + wdy * 10.0f32, 3.5f32)
+            let wall_diag = point_hits_wall(w, x + (hx + wdx) * 8.0f32, y + (hy + wdy) * 8.0f32, 3.5f32)
+
+            if wall_ahead >= 0i32 {
+                // Wall directly ahead: steer cleanly away along chosen tangent side.
+                a_turn = -side_f
+                w.ant_wall_timer[i] = 35u8
+                wall_hugging = true
+            } else if wall_beside >= 0i32 || wall_diag >= 0i32 {
+                // Wall is beside us: do not let nest/scent pull turn us back into the wall.
+                if a_turn * side_f > 0.0f32 {
+                    a_turn = 0.0f32
+                }
+                w.ant_wall_timer[i] = if w_timer < 25u8 { 25u8 } else { w_timer - 1u8 }
+                wall_hugging = true
+            } else {
+                // Cleared the edge of the wall: count down timer and allow full brain steering.
+                w.ant_wall_timer[i] = w_timer - 1u8
+                if w.ant_wall_timer[i] == 0u8 {
+                    w.ant_wall_side[i] = 0i8
+                }
+            }
+        } else if w_timer > 0u8 {
+            w.ant_wall_timer[i] = 0u8
+            w.ant_wall_side[i] = 0i8
+        }
+
         // Apply turn (gene 3) and wander (gene 4).
         w.rng = world_rng_next(w.rng)
-        let wander = (rng_u01(w.rng) - 0.5f32) * 2.0f32 * (0.04f32 + 0.20f32 * g_wander)
+        let wander_scale = if wall_hugging { 0.25f32 } else { 1.0f32 }
+        let wander = (rng_u01(w.rng) - 0.5f32) * 2.0f32 * (0.04f32 + 0.20f32 * g_wander) * wander_scale
         let new_head = wrap_tau(head + a_turn * max_turn + wander)
         let nh_idx = trig_index(new_head)
         let nhx = w.cos_lut[nh_idx]
@@ -240,7 +297,7 @@ priv fn step_one_tick(mut w: World) {
         let bhx = nhx
         let bhy = nhy
 
-        // Wall collision via spatial cell flag.
+        // Wall collision via spatial cell flag: glide along tangent instead of bouncing backwards.
         if has_walls {
             let sx = clamp_u32(clamp_f32(nx, 0.0f32, w.w_f - 1.0f32).to_u32() >> SPATIAL_SHIFT, 0u32, w.sw - 1u32)
             let sy = clamp_u32(clamp_f32(ny, 0.0f32, w.h_f - 1.0f32).to_u32() >> SPATIAL_SHIFT, 0u32, w.sh - 1u32)
@@ -262,35 +319,60 @@ priv fn step_one_tick(mut w: World) {
                         }
                         nx = wx + unx * wr
                         ny = wy + uny * wr
-                        let dot = bhx * unx + bhy * uny
-                        if dot < 0.0f32 {
-                            bhx -= 2.0f32 * dot * unx
-                            bhy -= 2.0f32 * dot * uny
+
+                        // Pick or keep a tangent wall-following side (+1 or -1), unbiased by seeded draw on head-on contact.
+                        let side = if w.ant_wall_timer[i] > 0u8 && w.ant_wall_side[i] != 0i8 {
+                            w.ant_wall_side[i]
+                        } else {
+                            let t_dot = bhx * (-uny) + bhy * unx
+                            if t_dot > 0.25f32 {
+                                1i8
+                            } else if t_dot < -0.25f32 {
+                                -1i8
+                            } else {
+                                w.rng = world_rng_next(w.rng)
+                                if (w.rng & 1u32) == 0u32 { 1i8 } else { -1i8 }
+                            }
                         }
+                        w.ant_wall_side[i] = side
+                        w.ant_wall_timer[i] = 40u8
+
+                        let tx = if side > 0i8 { -uny } else { uny }
+                        let ty = if side > 0i8 { unx } else { -unx }
+                        bhx = tx + 0.12f32 * unx
+                        bhy = ty + 0.12f32 * uny
                         bounced = true
                     }
                 }
             }
         }
 
-        // World boundary bounce.
+        // World boundary bounce (flip wall-follow side if pinned against edge).
+        let edge_hit = false
         if nx < 2.0f32 {
             nx = 2.0f32
             bhx = bhx.abs()
             bounced = true
+            edge_hit = true
         } else if nx > w.w_f - 2.0f32 {
             nx = w.w_f - 2.0f32
             bhx = -bhx.abs()
             bounced = true
+            edge_hit = true
         }
         if ny < 2.0f32 {
             ny = 2.0f32
             bhy = bhy.abs()
             bounced = true
+            edge_hit = true
         } else if ny > w.h_f - 2.0f32 {
             ny = w.h_f - 2.0f32
             bhy = -bhy.abs()
             bounced = true
+            edge_hit = true
+        }
+        if edge_hit && w.ant_wall_timer[i] > 0u8 {
+            w.ant_wall_side[i] = -w.ant_wall_side[i]
         }
 
         if bounced {
@@ -349,6 +431,8 @@ priv fn step_one_tick(mut w: World) {
                 record_delivery(mut w, i)
                 w.ant_state[i] = STATE_SEARCH
                 w.ant_fresh[i] = 1.0f32
+                w.ant_wall_timer[i] = 0u8
+                w.ant_wall_side[i] = 0i8
                 let nh = wrap_tau(w.ant_heading[i] + std.f32.PI)
                 let t_idx = trig_index(nh)
                 w.ant_heading[i] = nh
@@ -388,6 +472,8 @@ priv fn step_one_tick(mut w: World) {
             }
             w.ant_state[ai] = STATE_CARRY
             w.ant_fresh[ai] = 1.0f32
+            w.ant_wall_timer[ai] = 0u8
+            w.ant_wall_side[ai] = 0i8
             let nh = wrap_tau(w.ant_heading[ai] + std.f32.PI)
             let t_idx = trig_index(nh)
             w.ant_heading[ai] = nh
@@ -694,6 +780,8 @@ priv fn hatch_brood(mut w: World, b: u64) {
     let gen = w.brood_gen[b]
     w.ant_gen[idx] = gen
     w.ant_deliv_recent[idx] = 0u16
+    w.ant_wall_side[idx] = 0i8
+    w.ant_wall_timer[idx] = 0u8
     let cap_u = w.max_ants.to_u64()
     for wd in 0u64..DELIV_WORDS {
         w.ant_deliv_bits[wd * cap_u + idx] = 0u32
