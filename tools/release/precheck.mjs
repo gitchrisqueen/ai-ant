@@ -68,6 +68,10 @@ function main() {
     api: (path, jq) => run("gh", ["api", path, "--jq", jq]),
   });
   console.log(result.message);
+  // A run that releases nothing is green, so say why where the owner will see it.
+  if (process.env.GITHUB_STEP_SUMMARY && result.message.startsWith("No release:")) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${result.message}\n`);
+  }
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `should_release=${result.release}\nsha=${result.sha}\ntag=${result.tag}\n`);
   }
