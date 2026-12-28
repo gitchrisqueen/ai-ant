@@ -1304,7 +1304,9 @@ async function boot() {
   const arenaValidB = document.getElementById("arena-valid-b");
   const ARENA_MIN_TICKS = 300;
   const ARENA_MAX_TICKS = 36000;
-  const ARENA_CHUNK_TICKS = 60;
+  const ARENA_CHUNK_TICKS = 4; // small enough that one call never fills a frame
+  const ARENA_BUDGET_MS = 8; // then give the browser its turn
+  const nextTurn = () => new Promise((resolve) => setTimeout(resolve, 0));
   const arenaOutput = document.getElementById("arena-output");
   const btnArenaRun = document.getElementById("btn-arena-run");
   const btnArenaCancel = document.getElementById("btn-arena-cancel");
@@ -1426,16 +1428,23 @@ async function boot() {
 
         try {
           let result;
-          if (typeof mod.createMatch === "function") {
+          // Show "Running" before the world is built
+          await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+          if (typeof mod.createMatch === "function" && !cancelled) {
             matchHandle = mod.createMatch(engine, entryA, entryB, { seed, ticks });
+            await nextTurn(); // building the world and running it are separate turns
             while (!cancelled) {
-              const prog = matchHandle.step(ARENA_CHUNK_TICKS);
+              const start = performance.now();
+              let prog;
+              do {
+                prog = matchHandle.step(ARENA_CHUNK_TICKS);
+              } while (!prog.done && performance.now() - start < ARENA_BUDGET_MS);
               const doneTicks = prog?.ticksDone ?? 0;
               const totalTicks = prog?.ticksTotal ?? ticks;
               const pct = totalTicks > 0 ? Math.min(100, Math.round((doneTicks / totalTicks) * 100)) : 0;
               arenaProgress.textContent = `${doneTicks} / ${totalTicks} ticks (${pct}%)`;
               if (prog?.done) break;
-              await new Promise((r) => setTimeout(r, 0));
+              await nextTurn();
             }
             if (cancelled) {
               arenaProgress.textContent = "Match cancelled.";
