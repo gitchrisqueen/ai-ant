@@ -56,6 +56,9 @@ machine with the toolchain image already built. The first run also builds the im
 - Review threads must be resolved before merge.
 - Squash merge and keep the pull request title as the commit title: CI checks it.
 - Releases create tags and GitHub Releases. They never push to `main`.
+- `blood` runs the workflow and tests of the pull request itself. A change to `.github/`, `dev`,
+  `Dockerfile`, `tools/release/`, `smoke/`, a test or the scenario runner needs a human read before
+  merging, however green it is. CI lists such files in the job summary, but the same change could remove that notice.
 
 ## Before you say it is done
 
