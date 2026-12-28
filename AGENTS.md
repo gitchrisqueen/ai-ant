@@ -13,6 +13,8 @@ WebAssembly, a plain JavaScript page, an Arena where setups compete, and behavio
 | `web/strategist/` | Optional AI model for one colony | `web/` |
 | `arena/` | Entries, matches, ratings | `web/` |
 | `smoke/` | Smoke test of the built engine | `./dev smoke` |
+| `assets/` | Sprite sheets and the script that draws them | `web/` |
+| `bench/` | Frame-time benchmark of the drawing code (`./dev bench`) | developers |
 | `docs/` | `contract.md` (specification), `research/` (sources) | everyone |
 | `tools/release/` | Release tooling and site checks | `.github/workflows/release.yml` |
 | `.github/` | CI, releases, Dependabot | GitHub |

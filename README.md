@@ -15,7 +15,7 @@ Watch ant colonies find food, lay scent trails and compete, in a simulation you 
 **[Home page](https://gitchrisqueen.github.io/ai-ant/)** ·
 [![ci](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml)
 
-**Status (2026-12-28): prototype.** It runs. 6 of its 9 behaviour tests pass: growth, shock and inherit-selection fail.
+**Status (2026-12-28): prototype.** It runs. In the last full behaviour run recorded here (rules version 6), 6 of 9 tests passed: growth, shock and inherit-selection failed.
 
 A colony finds short paths, shares work and adapts to change, although no ant has a plan.
 This project is a place to watch that happen, to disturb it, and to compare colony setups with tests that can be run again.
@@ -113,6 +113,8 @@ node .github/scripts/run-tests.mjs         # JavaScript tests, after ./dev wasm
 
 Behaviour tests, full run of 2026-12-28: pass rules version 6, 10 seeds, engine module with SHA-256
 starting `ef7d27fd`. **6 of 9 pass.** The pass rules are in [scenarios/scenarios.mjs](scenarios/scenarios.mjs).
+
+The rules have since moved to version 8, and no full run under them is recorded here yet.
 
 | Test | What it asks | Result |
 |---|---|---|
