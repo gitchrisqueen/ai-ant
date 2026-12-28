@@ -10,6 +10,8 @@ priv const MAX_ANT_ID: u32 = 16_777_216
 priv const TRIG_SIZE: u64 = 1024
 priv const TRIG_MASK: u64 = 1023
 priv const NEST_RADIUS: f32 = 24.0
+// Ticks a full tank of energy lasts inside the nest (120 s). Outside it lasts 1,800 (60 s).
+priv const NEST_ENERGY_TICKS: f32 = 3600.0
 // Largest food heap: taking one load from it is always exact in f32.
 priv const MAX_HEAP: f32 = 65_536.0
 // A gliding ant is held this far outside a wall.
@@ -261,6 +263,10 @@ priv fn world_new(
         return .None
     }
     if colonies != 1u32 && colonies != 2u32 {
+        return .None
+    }
+    // Every colony needs room for an ant, or one side would start already beaten.
+    if max_ants < colonies {
         return .None
     }
     if brain0 > 1u32 || brain1 > 1u32 {
@@ -616,7 +622,8 @@ priv fn set_colony_start_adults(mut w: World, colony: u32, n: u32) -> bool {
         if w.ant_colony[i] != col_u8 { other_alive += 1u32 }
     }
     if n + other_alive > w.max_ants { return false }
-    if w.next_ant_id + n >= MAX_ANT_ID { return false }
+    // Ids next_ant_id .. next_ant_id + n - 1 must all stay below MAX_ANT_ID.
+    if w.next_ant_id + n > MAX_ANT_ID { return false }
 
     // Compact away only this colony's ants, keeping the other colony's order/ids/counts untouched.
     let dst_i: u64 = 0u64
