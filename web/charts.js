@@ -9,7 +9,7 @@ export const GENE_LABELS = [
   "Wander",
   "Scent laid",
   "Pull toward scent",
-  "Leave trail",
+  "Trail amount",
 ];
 
 const GENE_COLORS_LIGHT = [

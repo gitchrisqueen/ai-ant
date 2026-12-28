@@ -136,7 +136,7 @@ async function boot() {
     scentMode: "both",
     tool: "inspect",
     brushValue: 24,
-    keys: { 1: 0.1, 2: 0.3, 3: 0.12, 4: 0.65, 9: 0 },
+    keys: { 1: 0.1, 2: 0.3, 3: 0.12, 4: 0.65, 5: 0.85, 6: 1.0, 7: 0.7, 9: 0 },
     selectedAntId: -1,
     lastAntCount: 0,
     lastThingCount: 0,
@@ -150,6 +150,7 @@ async function boot() {
   // Frame-time instrumentation
   const perf = {
     frameTimes: [],
+    rafDeltas: [],
     simTimes: [],
     renderTimes: [],
     lastFpsUpdate: performance.now(),
@@ -162,6 +163,9 @@ async function boot() {
     world.set(0, 2, state.keys[2]);
     world.set(0, 3, state.keys[3]);
     world.set(0, 4, state.keys[4]);
+    world.set(0, 5, state.keys[5]);
+    world.set(0, 6, state.keys[6]);
+    world.set(0, 7, state.keys[7]);
     world.set(0, 9, state.keys[9]);
   }
 
@@ -602,10 +606,11 @@ async function boot() {
     state.brush.visible = false;
   });
 
-  // --- Environment sliders (keys 1-4 + key 9) ---
-  for (const keyNum of [1, 2, 3, 4]) {
+  // --- Environment & Colony A sliders (keys 1-7 + key 9) ---
+  for (const keyNum of [1, 2, 3, 4, 5, 6, 7]) {
     const sl = document.getElementById(`slider-key-${keyNum}`);
     const out = document.getElementById(`val-key-${keyNum}`);
+    if (!sl || !out) continue;
     sl.addEventListener("input", () => {
       const v = Number(sl.value);
       state.keys[keyNum] = v;
@@ -648,6 +653,12 @@ async function boot() {
 
   btnStratCheck.addEventListener("click", async () => {
     btnStratCheck.disabled = true;
+    if (location.protocol === "file:") {
+      stratStatus.textContent =
+        "AI Strategist is loaded on demand via dynamic import and requires serving build/site/ over HTTP (browsers block dynamic module imports from file://). The colony runs normally without it.";
+      btnStratCheck.disabled = false;
+      return;
+    }
     stratStatus.textContent = "Checking for web/strategist/index.js…";
     try {
       const mod = await import("./strategist/index.js");
@@ -754,6 +765,11 @@ async function boot() {
           if (!Number.isFinite(val) || val < spec.min || val > spec.max) continue;
           // Apply to colony 0 only
           state.world.set(0, spec.key, val);
+          state.keys[spec.key] = val;
+          const sl = document.getElementById(`slider-key-${spec.key}`);
+          const out = document.getElementById(`val-key-${spec.key}`);
+          if (sl) sl.value = String(val);
+          if (out) out.textContent = val.toFixed(2);
           appliedCount++;
           const reason = typeof item.reason === "string" && item.reason.trim() ? ` — ${item.reason.trim()}` : "";
           appendStratLog(`[tick ${appliedTick}] ${spec.label} = ${val.toFixed(2)}${reason}`);
@@ -795,6 +811,20 @@ async function boot() {
   async function tryLoadArenaModule() {
     if (arenaChecked) return arenaModule;
     arenaChecked = true;
+    if (
+      typeof globalThis !== "undefined" &&
+      globalThis.__AI_ANT_ARENA_MODULE__ &&
+      typeof globalThis.__AI_ANT_ARENA_MODULE__.checkEntry === "function" &&
+      typeof globalThis.__AI_ANT_ARENA_MODULE__.playMatch === "function"
+    ) {
+      arenaModule = globalThis.__AI_ANT_ARENA_MODULE__;
+      const arenaBtn = document.querySelector('[data-mode="arena"]');
+      if (arenaBtn) arenaBtn.classList.remove("is-coming");
+      return arenaModule;
+    }
+    if (location.protocol === "file:") {
+      return null;
+    }
     const candidates = ["./arena/index.js", "../arena/index.js"];
     for (const url of candidates) {
       try {
@@ -810,6 +840,27 @@ async function boot() {
       }
     }
     return null;
+  }
+
+  async function loadArenaPresets(mod) {
+    if (Array.isArray(globalThis.__AI_ANT_ARENA_ENTRIES__) && globalThis.__AI_ANT_ARENA_ENTRIES__.length > 0) {
+      return globalThis.__AI_ANT_ARENA_ENTRIES__;
+    }
+    if (Array.isArray(mod.baselines) && mod.baselines.length > 0) {
+      return mod.baselines;
+    }
+    if (location.protocol === "http:" || location.protocol === "https:") {
+      try {
+        const resp = await fetch("./arena-entries.json");
+        if (resp.ok) {
+          const list = await resp.json();
+          if (Array.isArray(list) && list.length > 0) return list;
+        }
+      } catch {
+        // Fall through to defaults
+      }
+    }
+    return FALLBACK_ARENA_ENTRIES;
   }
 
   const arenaStatus = document.getElementById("arena-status");
@@ -856,7 +907,7 @@ async function boot() {
 
     if (!arenaSetupDone) {
       arenaSetupDone = true;
-      const presets = Array.isArray(mod.baselines) && mod.baselines.length > 0 ? mod.baselines : FALLBACK_ARENA_ENTRIES;
+      const presets = await loadArenaPresets(mod);
       for (const [sel, ta, defIdx] of [
         [arenaSelA, arenaJsonA, 0],
         [arenaSelB, arenaJsonB, Math.min(1, presets.length - 1)],
@@ -933,10 +984,8 @@ async function boot() {
   document.getElementById("btn-back-living-coming").addEventListener("click", () => switchMode("living"));
   document.getElementById("btn-back-living-arena").addEventListener("click", () => switchMode("living"));
 
-  // Quietly probe if arena/index.js exists so the menu button loses dashed styling when available
-  if (location.protocol === "http:" || location.protocol === "https:") {
-    tryLoadArenaModule();
-  }
+  // Quietly probe if arena/index.js is bundled or available on HTTP
+  tryLoadArenaModule();
 
   // --- Keyboard Shortcuts ---
   window.addEventListener("keydown", (ev) => {
@@ -991,8 +1040,9 @@ async function boot() {
     }
 
     const frameStart = performance.now();
+    const rawDeltaMs = Math.max(0, now - lastFrameMs);
     // Clamp dt so background tabs don't cause giant simulation spikes
-    const dtMs = Math.min(Math.max(0, now - lastFrameMs), 150);
+    const dtMs = Math.min(rawDeltaMs, 150);
     lastFrameMs = now;
 
     // Fixed 30 ticks/s simulation; drop excess ticks if machine falls behind rather than freezing
@@ -1048,6 +1098,7 @@ async function boot() {
     const totalElapsed = performance.now() - frameStart;
 
     perf.frameTimes.push(totalElapsed);
+    if (rawDeltaMs > 0 && rawDeltaMs < 2000) perf.rafDeltas.push(rawDeltaMs);
     perf.simTimes.push(simElapsed);
     perf.renderTimes.push(renderElapsed);
     if (perf.frameTimes.length > 180) {
@@ -1055,6 +1106,7 @@ async function boot() {
       perf.simTimes.shift();
       perf.renderTimes.shift();
     }
+    if (perf.rafDeltas.length > 180) perf.rafDeltas.shift();
 
     perf.framesSinceUpdate++;
     if (now - perf.lastFpsUpdate >= 500) {
@@ -1100,6 +1152,8 @@ async function boot() {
         fps: perf.fps,
         avgFrameMs: Number(avg(perf.frameTimes).toFixed(2)),
         p95FrameMs: Number(p95(perf.frameTimes).toFixed(2)),
+        avgRafDeltaMs: Number(avg(perf.rafDeltas).toFixed(2)),
+        p95RafDeltaMs: Number(p95(perf.rafDeltas).toFixed(2)),
         avgSimMs: Number(avg(perf.simTimes).toFixed(2)),
         avgRenderMs: Number(avg(perf.renderTimes).toFixed(2)),
         samples: perf.frameTimes.length,
@@ -1110,6 +1164,7 @@ async function boot() {
       state.startAdults = perColony;
       createFreshWorld(perColony);
       perf.frameTimes.length = 0;
+      perf.rafDeltas.length = 0;
       perf.simTimes.length = 0;
       perf.renderTimes.length = 0;
     },

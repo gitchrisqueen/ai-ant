@@ -340,6 +340,18 @@ input[type="range"] {
   content: "−";
 }
 
+.sub-details {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.sub-details > summary {
+  font-size: 11px;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-weight: 500;
+}
+
 .inst-body {
   margin-top: 10px;
   display: flex;
@@ -717,7 +729,14 @@ input[type="range"] {
 /* Phone breakpoint (<= 640px) */
 @media (max-width: 640px) {
   .topbar {
-    padding: 8px 10px;
+    padding: 6px 10px;
+    gap: 6px 8px;
+  }
+
+  .mode-btn {
+    padding: 3px 7px;
+    font-size: 12px;
+    min-height: 28px;
   }
 
   .stage-col {

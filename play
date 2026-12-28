@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Opens build/ai-ant.html in the default browser on macOS and Linux.
+# Builds the self-contained page first if needed (or when --rebuild is passed).
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+TARGET="build/ai-ant.html"
+
+if [[ "${1:-}" == "--rebuild" || ! -f "$TARGET" ]]; then
+  ./dev site
+fi
+
+ABS_TARGET="$PWD/$TARGET"
+URL="file://$ABS_TARGET"
+
+case "$(uname -s)" in
+  Darwin)
+    open "$ABS_TARGET"
+    ;;
+  Linux)
+    if command -v xdg-open >/dev/null 2>&1; then
+      xdg-open "$ABS_TARGET" >/dev/null 2>&1 &
+    elif command -v gio >/dev/null 2>&1; then
+      gio open "$ABS_TARGET" >/dev/null 2>&1 &
+    elif [[ -n "${BROWSER:-}" ]]; then
+      "$BROWSER" "$URL" >/dev/null 2>&1 &
+    else
+      echo "Open in your browser: $URL"
+    fi
+    ;;
+  *)
+    echo "Open in your browser: $URL"
+    ;;
+esac
