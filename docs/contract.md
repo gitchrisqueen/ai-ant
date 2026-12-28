@@ -58,7 +58,7 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 | 4 | Wander |
 | 5 | Scent laid |
 | 6 | Pull toward scent |
-| 7 | Chance to leave a trail |
+| 7 | How much trail to leave |
 | 8 to 66 | Network weights and biases, from -4 to 4: 40 + 4, then 12 + 3 |
 | 67 to 71 | Unused, 0 |
 
@@ -77,7 +77,7 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 
 **Angles:** heading 0 points along +x and grows toward +y, which is down the screen. A positive turn, and a positive sine in inputs 3 and 5, means to the ant's right.
 
-**Who applies which gene:** the engine applies 0 (top speed), 1 and 2 (sensing), 3 (largest turn per tick), 4 (wander) and 5 (scent strength). `decide` applies 6 and 7. The rules put gene 7 into output 2 as an amount. Nobody rolls dice for it. No gene is applied twice.
+**Who applies which gene:** the engine applies 0 (top speed), 1 and 2 (sensing), 3 (largest turn per tick), 4 (wander) and 5 (scent strength). For kind 0, `decide` applies 6 and 7. Kind 1 uses genes 8 to 66 instead and ignores 6 and 7. The rules put gene 7 into output 2 as an amount. Nobody rolls dice for it. No gene is applied twice.
 
 **Outputs (`act`):** 0 is turn from -1 to 1, 1 is speed from 0 to 1, 2 is scent laid from 0 to 1.
 
@@ -138,15 +138,15 @@ ant_hash(handle: u64) -> u64
 | 8 | Adults at the start, per colony, default 100. Only before the first step | 1 to 10,000 |
 | 9 | How parents are picked, whole world: 0 best carriers, 1 at random. Default 0 | 0 or 1 |
 
-Keys 8 and `ant_set_founder` give the same world in either order. Key 9 set to 1 is the control for any claim about evolution.
+Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies and brain kinds. Key 9 set to 1 is the control for any claim about evolution.
 
 ## One tick, in this order
 
 1. Each ant senses the scent field as the last tick left it, then decides and moves.
-2. Pick-up and delivery. The ant turns around, its scent freshness goes back to 1, and it lays its new scent in this same tick.
+2. Pick-up and delivery, after every ant has moved. If more ants reach a heap than it has loads, a seeded draw decides who gets one, so neither colony has an edge. A load is a whole unit: a heap with less than 1 gives nothing. The ant turns around, its scent freshness goes back to 1, and it lays its new scent in this same tick.
 3. Searching ants lay **home scent**. Carrying ants lay **food scent**. Each goes only into its own colony's field. The amount is output 2 × gene 5 × key 6 × freshness. Freshness is 1 at the nest or food and fades as the ant walks away, so scent is strongest near its source.
 4. The old field fades and spreads. Then this tick's scent is added, so new scent is never faded in the tick it is laid.
-5. Eating, ageing, death, laying, hatching.
+5. Eating, ageing, death, laying, hatching, in that order. An ant that hatches can't be a parent until the next tick. If both queens want the last free place, a seeded draw decides.
 
 Fading keeps `1 - 0.02 × key 1` of the scent each tick. The default for key 1 is 0.1.
 
@@ -161,9 +161,9 @@ These are prototype numbers, not biology. Research will replace them. The engine
 | One load | 1 food |
 | Adult | Full energy lasts 60 s. Refills in the nest for 0.25 food. Dies at 0 energy, or at about 180 s, varied by 20% |
 | Queen | 1 egg per second while the store holds 10 or more, there is room, and an adult is alive |
-| Egg, larva, pupa | 10 s, 15 s, 10 s. A larva needs 1 food in total |
+| Egg, larva, pupa | 10 s, 15 s, 10 s. A larva needs 1 food in total. Once fed, it keeps developing without more food |
 
-**Parents:** two adults of the same colony, picked from the tenth that delivered most in the last 60 s. If nobody delivered, any adults at random. If only one can be picked, it is both parents. The child's genes and generation (highest parent + 1) are made when the egg is laid and stored with it, so a dead parent changes nothing. A colony has died out when it has no adults and no brood.
+**Parents:** two adults of the same colony, picked from the tenth that delivered most in the last 60 s. If nobody delivered, any adults at random. The two are different ants whenever two can be picked. If only one can be picked, it is both parents. The child's genes and generation (highest parent + 1) are made when the egg is laid and stored with it, so a dead parent changes nothing. A colony has died out when it has no adults and no brood.
 
 ## Life cycle in the prototype
 
