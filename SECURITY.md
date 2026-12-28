@@ -1,0 +1,11 @@
+# Security
+
+Report a problem privately with **Report a vulnerability** on this repository's Security tab.
+If that button is not there, open an issue that only asks for a private contact, and put no details in it.
+
+This is a prototype. Only the latest release and the `main` branch get fixes.
+
+What matters most here:
+
+- An Arena entry or a results file is data from someone else. It must never run as code or be inserted as HTML.
+- The page makes no network requests except a model download that the visitor asks for.
