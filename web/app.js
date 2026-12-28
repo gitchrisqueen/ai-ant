@@ -160,6 +160,7 @@ async function boot() {
     lastSampleTick: -1,
     activeMode: "living",
     brush: { visible: false, x: 0, y: 0, radius: 24 },
+    frozen: false, // set by bench/capture.mjs, which needs the world to hold still
   };
 
   // Frame-time instrumentation
@@ -1918,7 +1919,7 @@ async function boot() {
 
     // Fixed 30 ticks/s simulation; drop excess ticks if machine falls behind rather than freezing
     const simStart = performance.now();
-    if (!state.paused) {
+    if (!state.paused && !state.frozen) {
       const maxAccum = TICK_MS * state.speed * 2;
       accumulatorMs = Math.min(accumulatorMs + dtMs * state.speed, maxAccum);
 
@@ -1972,9 +1973,9 @@ async function boot() {
       tick: state.worldTick,
       epoch: state.worldEpoch,
       // At 1x the drawing runs one tick behind and glides between the last two
-      blend: state.speed === 1 && !state.paused ? accumulatorMs / TICK_MS : 1,
+      blend: state.speed === 1 && !state.paused && !state.frozen ? accumulatorMs / TICK_MS : 1,
       reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
-      timeSec: now * 0.001,
+      timeSec: state.frozen ? state.worldTick / 30 : now * 0.001,
     });
     const renderElapsed = performance.now() - renderStart;
     const totalElapsed = performance.now() - frameStart;
@@ -2017,6 +2018,38 @@ async function boot() {
   window.__AI_ANT__ = {
     getView() {
       return { zoom: camera.zoom, ...camera.view };
+    },
+    // For bench/capture.mjs: stop the clock, then run a fresh world with this seed to this tick
+    freezeAt(seed, ticks) {
+      state.frozen = true;
+      state.seed = seed >>> 0;
+      document.getElementById("input-seed").value = String(state.seed);
+      createFreshWorld();
+      while (state.worldTick < ticks) {
+        state.worldTick = Number(state.world.step(Math.min(30, ticks - state.worldTick)));
+        readAllBuffers();
+        sampleHistoryIfNeeded(false);
+      }
+      updateStatsUI();
+      updateCharts();
+      return state.worldTick;
+    },
+    snapshot() {
+      return {
+        ants: Array.from(antsBuf.subarray(0, state.lastAntCount * ANT_STRIDE)),
+        things: Array.from(thingsBuf.subarray(0, state.lastThingCount * THING_STRIDE)),
+      };
+    },
+    // Centre the view on a point of the world, as far as the edges allow
+    look(x, y, zoom) {
+      camera.reset();
+      camera.zoomAt(0.5, 0.5, zoom);
+      const { view } = camera;
+      camera.pan((view.x + view.w / 2 - x) / view.w, (view.y + view.h / 2 - y) / view.h);
+      viewChanged();
+    },
+    ready() {
+      return Promise.resolve(renderer.ready);
     },
     getInfo() {
       const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);

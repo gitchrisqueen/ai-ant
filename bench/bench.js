@@ -119,7 +119,7 @@ function makeSubject(name, create, stage, maxAnts) {
   canvas.width = CSS_W;
   canvas.height = CSS_H;
   stage.append(canvas);
-  const renderer = create(canvas, maxAnts, () => {}, { backend: "webgl" });
+  const renderer = create(canvas, maxAnts, () => {}, { backend: "webgl", labels: false });
   const drawn = renderer.canvas || canvas;
   const gl = renderer.backend === "webgl2" ? drawn.getContext("webgl2") : null;
   const flat = gl ? null : drawn.getContext("2d");

@@ -13,8 +13,8 @@ export const GENE_LABELS = [
 ];
 
 const GENE_COLORS_LIGHT = [
-  "#9c4a1a",
-  "#1c5d6b",
+  "#7a2508",
+  "#0a3a5e",
   "#3b7a38",
   "#7a5a1e",
   "#6e4369",
@@ -24,8 +24,8 @@ const GENE_COLORS_LIGHT = [
 ];
 
 const GENE_COLORS_DARK = [
-  "#e39347",
-  "#53b6c7",
+  "#ffb27a",
+  "#8fd3ff",
   "#73cc6e",
   "#d9b25f",
   "#c48ebf",
@@ -104,10 +104,11 @@ export function drawPopulationChart(canvas, history, hasColony1, isDark) {
   maxPop = Math.ceil(maxPop / 50) * 50;
   maxFood = Math.ceil(maxFood / 50) * 50;
 
-  const col0 = isDark ? "#e39347" : "#9c4a1a";
-  const col1 = isDark ? "#53b6c7" : "#1c5d6b";
-  const food0Col = isDark ? "rgba(115,204,110,0.85)" : "rgba(59,122,56,0.85)";
-  const food1Col = isDark ? "rgba(130,210,195,0.75)" : "rgba(38,118,108,0.75)";
+  const col0 = isDark ? "#ffb27a" : "#7a2508";
+  const col1 = isDark ? "#8fd3ff" : "#0a3a5e";
+  // Food is gold, as on the field: darker for colony A, lighter for B
+  const food0Col = isDark ? "#d8c65a" : "#6b5e12";
+  const food1Col = isDark ? "#9f9242" : "#a8901c";
 
   // Food stored (dashed)
   drawLine(ctx, history, (s) => s.food0, maxFood, w, h, pad, food0Col, true);

@@ -1,6 +1,7 @@
 // The ground and the two scents, in one pass over the whole field.
 //   Food scent: a soft fill with contour lines. Solid lines for colony A, dashed for B.
-//   Home scent: marks that grow with strength. Dots for colony A, crosses for B.
+//   Home scent: marks. Small close dots for colony A, which grow with strength; large sparse
+//   crosses for colony B, which darken with strength, so they never shrink into dots.
 // Shape tells colonies and scents apart, so it still reads without colour.
 
 import { WORLD_W, WORLD_H, FIELD_W, FIELD_H } from "./engine.js";
@@ -147,20 +148,22 @@ void main() {
     vec2 centre = markCentre(pitchA, vec2(0.0));
     float h = homeAt(centre, vec2(1.0, 0.0));
     if (h > 0.04) {
-      float r = pitchA * 0.2 * sqrt(h);
+      float r = pitchA * 0.17 * sqrt(h);
       float dot_ = clamp((r - length(v_world - centre)) * u_px + 0.5, 0.0, 1.0);
       col = mix(col, u_fillA, dot_ * u_markAlpha * (1.0 - 0.7 * smoothstep(0.1, 0.5, food.x)));
     }
-    float pitchB = u_pitch * 1.5;
+    // Crosses: twice as far apart as the dots, and several times their width
+    float pitchB = u_pitch * 2.0;
     centre = markCentre(pitchB, vec2(pitchB * 0.25, pitchB * 0.3));
     h = homeAt(centre, vec2(0.0, 1.0));
     if (h > 0.04) {
-      float arm = pitchB * 0.27 * sqrt(h);
-      float thick = max(0.6 * u_dpr / u_px, pitchB * 0.035);
+      float arm = pitchB * 0.29;
+      float thick = max(0.7 * u_dpr / u_px, pitchB * 0.03);
       vec2 d = abs(v_world - centre);
       float cross_ = min(max(d.x - arm, d.y - thick), max(d.y - arm, d.x - thick));
-      float a = clamp(0.5 - cross_ * u_px, 0.0, 1.0);
-      col = mix(col, u_fillB, a * u_markAlpha * (1.0 - 0.7 * smoothstep(0.1, 0.5, food.y)));
+      float a = clamp(0.5 - cross_ * u_px, 0.0, 1.0) * smoothstep(0.04, 0.35, h);
+      vec3 ink = mix(u_fillB, u_lineB, 0.5);
+      col = mix(col, ink, a * u_markAlpha * (1.0 - 0.7 * smoothstep(0.1, 0.5, food.y)));
     }
   }
 

@@ -5,72 +5,72 @@ import { WORLD_W, WORLD_H, FIELD_W, FIELD_H, ANT_STRIDE, THING_STRIDE } from "./
 import { createProgram } from "./gl.js";
 import { createAntPass } from "./ants.js";
 import { createGroundPass } from "./ground.js";
+import { createFoodPass, heapRadius, MAX_GRAINS } from "./food.js";
+import { createLabels } from "./labels.js";
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
-function foodRadius(amount) {
-  return clamp(2 * Math.sqrt(Math.max(0, amount)), 4, 40);
-}
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
 // Theme palettes (calm nature documentary: warm mineral paper in light, deep forest loam in dark)
 const PALETTES = {
   light: {
     bg: [0.953, 0.937, 0.902], // #f3efe6
     grid: [0.89, 0.865, 0.815],
-    foodScent0: [0.23, 0.56, 0.29],
-    homeScent0: [0.68, 0.45, 0.24],
-    foodScent1: [0.14, 0.52, 0.48],
-    homeScent1: [0.24, 0.45, 0.56],
-    col0: [0.58, 0.27, 0.09], // warm chestnut/ochre
-    col0Accent: [0.82, 0.44, 0.16],
-    col1: [0.11, 0.36, 0.43], // deep botanical teal
-    col1Accent: [0.18, 0.53, 0.61],
-    food: [0.24, 0.54, 0.24],
-    foodHi: [0.46, 0.72, 0.34],
+    foodScent0: hex("#E8853F"),
+    homeScent0: hex("#E8853F"),
+    foodScent1: hex("#4E9BD1"),
+    homeScent1: hex("#4E9BD1"),
+    col0: hex("#7A2508"),
+    col0Accent: hex("#B8501F"),
+    col1: hex("#0A3A5E"),
+    col1Accent: hex("#1F6A9E"),
+    food: hex("#C9B24A"),
+    foodEdge: hex("#6B5E12"),
+    foodHi: hex("#E0CB6A"),
     wall: [0.39, 0.37, 0.34],
     wallHi: [0.52, 0.49, 0.45],
     nestFill: [0.86, 0.82, 0.74],
     nestCore: [0.32, 0.26, 0.21],
-    morsel: [0.27, 0.66, 0.25],
+    morsel: hex("#C9B24A"),
     reticle: [0.15, 0.13, 0.11],
   },
   dark: {
     bg: [0.086, 0.098, 0.086], // #161916
     grid: [0.135, 0.15, 0.135],
-    foodScent0: [0.34, 0.80, 0.42],
-    homeScent0: [0.84, 0.56, 0.28],
-    foodScent1: [0.24, 0.76, 0.72],
-    homeScent1: [0.32, 0.62, 0.78],
-    col0: [0.91, 0.58, 0.27], // warm amber
-    col0Accent: [0.98, 0.73, 0.44],
-    col1: [0.33, 0.75, 0.84], // sea-glass cyan
-    col1Accent: [0.56, 0.87, 0.93],
-    food: [0.34, 0.73, 0.33],
-    foodHi: [0.60, 0.89, 0.47],
+    foodScent0: hex("#B4501A"),
+    homeScent0: hex("#B4501A"),
+    foodScent1: hex("#1F6A9E"),
+    homeScent1: hex("#1F6A9E"),
+    col0: hex("#FFB27A"),
+    col0Accent: hex("#FFD0AE"),
+    col1: hex("#8FD3FF"),
+    col1Accent: hex("#C2E7FF"),
+    food: hex("#D8C65A"),
+    foodEdge: hex("#4A4210"),
+    foodHi: hex("#EBDD86"),
     wall: [0.28, 0.29, 0.27],
     wallHi: [0.39, 0.40, 0.37],
     nestFill: [0.17, 0.18, 0.16],
     nestCore: [0.06, 0.07, 0.06],
-    morsel: [0.58, 0.94, 0.42],
+    morsel: hex("#D8C65A"),
     reticle: [0.95, 0.92, 0.84],
   },
 };
-
-const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
 // Colours from docs/graphics.md for the sprite ants and the scent. `rim` is the ground-coloured edge
 // around an ant, `mark` how solid the home marks are at the whole field.
 const SPRITE_COLORS = {
   light: {
     antA: hex("#7A2508"), antB: hex("#0A3A5E"), oval: hex("#CFE6F5"), ground: hex("#EFE7D8"),
-    foodFill: hex("#C9B24A"), foodEdge: hex("#6B5E12"), reticle: [0.15, 0.13, 0.11], rim: 0.75, gain: 1,
+    foodFill: hex("#C9B24A"), foodEdge: hex("#6B5E12"), reticle: [0.15, 0.13, 0.11], rim: 0.75, gain: 1, farRim: 0.4,
     fillA: hex("#E8853F"), fillB: hex("#4E9BD1"), mark: 0.45,
   },
   dark: {
     antA: hex("#FFB27A"), antB: hex("#8FD3FF"), oval: hex("#0A3A5E"), ground: hex("#151815"),
-    foodFill: hex("#D8C65A"), foodEdge: hex("#4A4210"), reticle: [0.95, 0.92, 0.84], rim: 0.7, gain: 0.84,
+    foodFill: hex("#D8C65A"), foodEdge: hex("#4A4210"), reticle: [0.95, 0.92, 0.84], rim: 0.95, gain: 0.84, farRim: 1,
     fillA: hex("#B4501A"), fillB: hex("#1F6A9E"), mark: 0.55,
   },
 };
@@ -107,10 +107,6 @@ void main() {
   float kind = a_thing0.x;
   float size = a_thing0.w;
   float radius = size;
-  if (kind < 1.5) {
-    // Food: radius = clamp(2 * sqrt(amount), 4, 40)
-    radius = clamp(2.0 * sqrt(max(0.0, size)), 4.0, 40.0);
-  }
   float pad = radius + 2.0;
   vec2 worldPos = a_thing0.yz + a_corner * pad;
   vec2 clip = vec2(
@@ -121,7 +117,8 @@ void main() {
   v_kind = kind;
   v_radius = radius;
   v_colony = a_colony;
-  gl_Position = vec4(clip, 0.0, 1.0);
+  // Food is drawn as grains, in food.js
+  gl_Position = kind < 1.5 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(clip, 0.0, 1.0);
 }`;
 
 const THING_FS = `#version 300 es
@@ -131,8 +128,6 @@ in float v_kind;
 in float v_radius;
 in float v_colony;
 
-uniform vec3 u_food;
-uniform vec3 u_foodHi;
 uniform vec3 u_wall;
 uniform vec3 u_wallHi;
 uniform vec3 u_nestFill;
@@ -147,18 +142,7 @@ void main() {
   float d = length(v_local);
   float aa = 1.2 * u_px;
 
-  if (v_kind < 1.5) {
-    // Food: organic lobed botanical heap
-    float ang = atan(v_local.y, v_local.x);
-    float lobe = 1.0 + 0.08 * sin(ang * 5.0 + v_radius) + 0.05 * cos(ang * 3.0);
-    float r = v_radius * lobe;
-    float alpha = 1.0 - smoothstep(r - aa, r + aa, d);
-    if (alpha < 0.01) discard;
-    float inner = 1.0 - smoothstep(0.0, r * 0.85, d);
-    float grain = 0.5 + 0.5 * sin(v_local.x * 1.4) * cos(v_local.y * 1.4);
-    vec3 col = mix(u_food, u_foodHi, inner * 0.55 + grain * 0.16);
-    outColor = vec4(col, alpha * 0.94);
-  } else if (v_kind < 2.5) {
+  if (v_kind < 2.5) {
     // Wall: natural mineral stone
     float alpha = 1.0 - smoothstep(v_radius - aa, v_radius + aa, d);
     if (alpha < 0.01) discard;
@@ -173,6 +157,8 @@ void main() {
     vec3 col = u_nestFill;
     // Rim ring
     float ring = smoothstep(v_radius * 0.68, v_radius * 0.80, d) * (1.0 - smoothstep(v_radius * 0.90, v_radius, d));
+    // Colony B's ring is broken, so the nests differ without colour
+    if (v_colony > 0.5) ring *= step(fract(atan(v_local.y, v_local.x) * 8.0 / 6.2831853), 0.68);
     col = mix(col, rimCol, ring * (0.72 + 0.12 * u_pulse));
     // Inner dark chamber entrance
     float core = 1.0 - smoothstep(v_radius * 0.24, v_radius * 0.42, d);
@@ -274,14 +260,13 @@ function createWebGL2Renderer(canvas, maxAnts) {
 
   const antPass = createAntPass(gl, maxAnts);
   const ground = createGroundPass(gl);
+  const food = createFoodPass(gl, antPass.seedSheet);
   let dpr = 1;
 
   // Cache uniform locations
   const uThing = {
     view: gl.getUniformLocation(thingProg, "u_view"),
     px: gl.getUniformLocation(thingProg, "u_px"),
-    food: gl.getUniformLocation(thingProg, "u_food"),
-    foodHi: gl.getUniformLocation(thingProg, "u_foodHi"),
     wall: gl.getUniformLocation(thingProg, "u_wall"),
     wallHi: gl.getUniformLocation(thingProg, "u_wallHi"),
     nestFill: gl.getUniformLocation(thingProg, "u_nestFill"),
@@ -362,8 +347,6 @@ function createWebGL2Renderer(canvas, maxAnts) {
         }
         gl.uniform4f(uThing.view, view.x, view.y, view.w, view.h);
         gl.uniform1f(uThing.px, px);
-        gl.uniform3fv(uThing.food, pal.food);
-        gl.uniform3fv(uThing.foodHi, pal.foodHi);
         gl.uniform3fv(uThing.wall, pal.wall);
         gl.uniform3fv(uThing.wallHi, pal.wallHi);
         gl.uniform3fv(uThing.nestFill, pal.nestFill);
@@ -373,6 +356,8 @@ function createWebGL2Renderer(canvas, maxAnts) {
         gl.uniform1f(uThing.pulse, reducedMotion ? 0 : Math.sin(timeSec * 2.2) * 0.5 + 0.5);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, thingCount);
       }
+
+      food.draw(frame, colors, canvas.width / view.w);
 
       // 3. Ants
       antPass.draw(frame, colors, canvas.width / view.w, zoom);
@@ -412,6 +397,31 @@ function createCanvas2DRenderer(canvas) {
   const imgData = offCtx.createImageData(FIELD_W, FIELD_H);
   const px = imgData.data;
   let composed = ""; // what the offscreen image currently shows
+  const heaps = new Map();
+
+  function heapSprite(grains, scale, theme, pal) {
+    const key = `${grains} ${scale.toFixed(2)} ${theme}`;
+    let sprite = heaps.get(key);
+    if (sprite) return sprite;
+    if (heaps.size > 64) heaps.clear();
+    const half = heapRadius(grains) + 3;
+    sprite = document.createElement("canvas");
+    sprite.width = sprite.height = Math.max(1, Math.round(half * 2 * scale));
+    const g = sprite.getContext("2d");
+    g.scale(sprite.width / (half * 2), sprite.width / (half * 2));
+    g.fillStyle = rgbCss(pal.food);
+    g.strokeStyle = rgbCss(pal.foodEdge);
+    g.lineWidth = 0.6;
+    for (let i = grains - 1; i >= 0; i--) {
+      const r = 2 * Math.sqrt(i + 0.5);
+      g.beginPath();
+      g.ellipse(half + r * Math.cos(i * 2.39996), half + r * Math.sin(i * 2.39996), 2.2, 1.5, i, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    }
+    heaps.set(key, sprite);
+    return sprite;
+  }
 
   return {
     backend: "canvas2d",
@@ -522,11 +532,9 @@ function createCanvas2DRenderer(canvas) {
         const size = things[o + 3];
         const colony = things[o + 4];
         if (kind === 1) {
-          const r = foodRadius(size);
-          ctx.fillStyle = rgbCss(pal.food, 0.92);
-          ctx.beginPath();
-          ctx.arc(x, y, r, 0, Math.PI * 2);
-          ctx.fill();
+          const heap = heapSprite(Math.min(MAX_GRAINS, Math.floor(size)), sx, theme, pal);
+          const half = heapRadius(size) + 3;
+          ctx.drawImage(heap, x - half, y - half, half * 2, half * 2);
         } else if (kind === 2) {
           ctx.fillStyle = rgbCss(pal.wall, 1);
           ctx.beginPath();
@@ -539,7 +547,9 @@ function createCanvas2DRenderer(canvas) {
           ctx.fill();
           ctx.strokeStyle = rgbCss(colony < 0.5 ? pal.col0 : pal.col1, 0.85);
           ctx.lineWidth = 3;
+          ctx.setLineDash(colony < 0.5 ? [] : [(size * Math.PI) / 6, (size * Math.PI) / 12]);
           ctx.stroke();
+          ctx.setLineDash([]);
           ctx.fillStyle = rgbCss(pal.nestCore, 0.85);
           ctx.beginPath();
           ctx.arc(x, y, size * 0.34, 0, Math.PI * 2);
@@ -625,7 +635,19 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}, opt
     canvas.replaceWith(fresh);
     canvas = fresh;
   }
-  if (!inner) return { ...createCanvas2DRenderer(canvas), canvas };
+  const names = Object.values(SPRITE_COLORS).map((c) => [rgbCss(c.antA), rgbCss(c.antB), rgbCss(c.ground, 0.9)]);
+  const labels = options.labels === false ? null : createLabels(canvas, { light: names[0], dark: names[1] });
+  if (!inner) {
+    const plain = createCanvas2DRenderer(canvas);
+    return {
+      ...plain,
+      canvas,
+      render(frame) {
+        plain.render(frame);
+        labels?.update(frame);
+      },
+    };
+  }
 
   const { backend, rendererInfo, isSoftware } = inner;
   let lost = false;
@@ -681,6 +703,7 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}, opt
     render(frame) {
       if (flat) flat.render(frame);
       else if (!lost) inner.render(frame);
+      labels?.update(frame);
     },
   };
 }
