@@ -860,7 +860,7 @@ test("the fallback question is relayed from the worker to the page and defaults 
             if (msg.type === "load") {
               loadId = msg.id;
               queueMicrotask(() => w.onmessage?.({ data: { type: "confirm-fallback", confirmId: 1, details: {} } }));
-            } else if (msg.type === "confirm-fallback-reply") {
+            } else if (msg.type === "confirm-reply") {
               reply = msg.approved;
               const data = msg.approved
                 ? { id: loadId, type: "loaded", device: "wasm" }
@@ -916,5 +916,72 @@ test("load() can be retried after the worker factory throws", async () => {
   await assert.rejects(strategist.load(), /no workers/);
   await assert.rejects(strategist.load(), /no workers/);
   assert.equal(calls, 2);
+  strategist.dispose();
+});
+
+test("a repeat load downloads an uncached model only when the callback returns true", async () => {
+  const entry = manifest.models[0];
+  const run = async ({ cached, onConfirmDownload, requireDownloadConsent = true }) => {
+    let downloads = 0;
+    const error = await transformersAdapter
+      .load(entry, {
+        requireDownloadConsent,
+        onConfirmDownload,
+        isCached: async () => (typeof cached === "function" ? cached() : cached),
+        detectDeviceFn: async () => "wasm",
+        importRuntime: async () => ({ env: {}, pipeline: async () => (downloads++, { tokenizer: {} }) }),
+      })
+      .then(() => null, (e) => e);
+    return { downloads, code: error?.code ?? null };
+  };
+  const blocked = () => {
+    throw new Error("cache blocked");
+  };
+  for (const cached of [false, blocked]) {
+    for (const cb of [undefined, () => false, () => "yes"]) {
+      assert.deepEqual(await run({ cached, onConfirmDownload: cb }), { downloads: 0, code: "DOWNLOAD_DECLINED" });
+    }
+    assert.deepEqual(await run({ cached, onConfirmDownload: async () => true }), { downloads: 1, code: null });
+  }
+  assert.deepEqual(await run({ cached: true }), { downloads: 1, code: null });
+  assert.deepEqual(await run({ cached: false, requireDownloadConsent: false }), { downloads: 1, code: null });
+});
+
+test("the reload after a timeout and a later load() both require consent; the first load does not", async () => {
+  const flags = [];
+  const answers = [];
+  const statuses = [];
+  const strategist = await createStrategist({
+    timeoutMs: 20,
+    onStatus: (s) => statuses.push(s),
+    workerFactory: () => {
+      let loadId = null;
+      const w = {
+        onmessage: null,
+        onerror: null,
+        postMessage(msg) {
+          const send = (data) => queueMicrotask(() => w.onmessage?.({ data }));
+          if (msg.type === "load") {
+            loadId = msg.id;
+            flags.push(msg.requireConsent);
+            if (msg.requireConsent) send({ type: "confirm-download", confirmId: 1, details: {} });
+            else send({ id: msg.id, type: "loaded", device: "wasm" });
+          } else if (msg.type === "confirm-reply") {
+            answers.push(msg.approved);
+            send({ id: loadId, type: "error", message: "declined", code: "DOWNLOAD_DECLINED" });
+          }
+        },
+        terminate() {},
+      };
+      return w;
+    },
+  });
+  await strategist.load();
+  await strategist.decide(makeStats({ tick: 300 }), []);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(statuses.at(-1)?.code, "DOWNLOAD_DECLINED");
+  await assert.rejects(strategist.load(), /declined/);
+  assert.deepEqual(flags, [false, true, true]);
+  assert.deepEqual(answers, [false, false]);
   strategist.dispose();
 });

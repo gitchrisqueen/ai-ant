@@ -104,6 +104,10 @@ function makeCancelledError(message = "Strategist load cancelled (disposed)") {
  *   - onConfirmFallbackDownload(details): optional async/sync callback invoked if WebGPU init fails
  *       and a second (CPU/WASM) download would start. Must return strictly `true` to allow the
  *       second download; defaults to NOT downloading (`false`).
+ *   - onConfirmDownload(details): optional async/sync callback. The first load() is the visitor's
+ *       consent for one download. After a model has loaded once, any later worker start (reload after
+ *       a timeout, or load() again) checks the browser cache, and if the files are not all there this
+ *       must return strictly `true` before they are fetched again. Default: do not download.
  *   - modelId: optional entry id from models.json (defaults to manifest.defaultModelId)
  *   - mode: "ai" (default) | "scripted"
  *   - fallbackOnError: if true and load() fails, fall back to scripted strategist (default false)
@@ -116,6 +120,7 @@ export async function createStrategist(options = {}) {
   const {
     onStatus,
     onConfirmFallbackDownload = null,
+    onConfirmDownload = null,
     modelId = manifest.defaultModelId,
     mode = "ai",
     fallbackOnError = false,
@@ -136,6 +141,7 @@ export async function createStrategist(options = {}) {
   let worker = null;
   let loadPromise = null;
   let loadedDevice = null; // a reload must reuse this so it never needs different model files
+  let hasLoaded = false; // the consent given by the first load() is used up once a model has loaded
   let decideInFlight = false;
   let nextReqId = 1;
   const pending = new Map();
@@ -248,22 +254,23 @@ export async function createStrategist(options = {}) {
         return;
       }
 
-      if (msg.type === "confirm-fallback") {
+      if (msg.type === "confirm-fallback" || msg.type === "confirm-download") {
+        const ask = msg.type === "confirm-fallback" ? onConfirmFallbackDownload : onConfirmDownload;
         const confirmId = msg.confirmId;
         const details = msg.details || {};
         // Pause stall timers while waiting for visitor consent; default is NOT downloading (false).
         pauseLoadStallTimers();
         Promise.resolve()
           .then(() => {
-            if (typeof onConfirmFallbackDownload !== "function") return false;
-            return onConfirmFallbackDownload(details);
+            if (typeof ask !== "function") return false;
+            return ask(details);
           })
           .then((answer) => answer === true)
           .catch(() => false)
           .then((approved) => {
             if (w !== worker || state === "disposed") return;
             resetLoadStallTimers();
-            w.postMessage({ type: "confirm-fallback-reply", confirmId, approved });
+            w.postMessage({ type: "confirm-reply", confirmId, approved });
           });
         return;
       }
@@ -364,7 +371,7 @@ export async function createStrategist(options = {}) {
         attachWorker(worker);
 
         const res = await sendRequest(
-          { type: "load", entry, device: isReload ? loadedDevice : undefined },
+          { type: "load", entry, device: isReload ? loadedDevice : undefined, requireConsent: hasLoaded },
           { stallTimeout: loadStallTimeoutMs }
         );
 
@@ -373,6 +380,7 @@ export async function createStrategist(options = {}) {
         }
 
         loadedDevice = res?.device ?? null;
+        hasLoaded = true;
         state = "ready";
         emit({
           state: "ready",
@@ -408,7 +416,7 @@ export async function createStrategist(options = {}) {
         }
 
         state = "error";
-        emit({ state: "error", message });
+        emit({ state: "error", message, ...(err?.code ? { code: err.code } : {}) });
         throw err;
       }
     })();

@@ -16,7 +16,7 @@ async function defaultImportWllama(entry) {
 }
 
 export async function load(entry, options = {}) {
-  const { onStatus, importRuntime = defaultImportWllama } = options;
+  const { onStatus, importRuntime = defaultImportWllama, requireDownloadConsent, onConfirmDownload } = options;
   const emit = (s) => {
     if (typeof onStatus === "function") onStatus(s);
   };
@@ -34,6 +34,13 @@ export async function load(entry, options = {}) {
     revision: entry.revision,
     message: `Loading @wllama/wllama@${entry.runtimeVersion}`,
   });
+
+  // This adapter has no cache check, so any repeat load has to be approved.
+  if (requireDownloadConsent && (await onConfirmDownload?.({ downloadBytes: entry.downloadBytes })) !== true) {
+    const err = new Error("Downloading the model again was not approved");
+    err.code = "DOWNLOAD_DECLINED";
+    throw err;
+  }
 
   const { Wllama, wasmPaths } = await importRuntime(entry);
   const wllama = new Wllama(wasmPaths);
