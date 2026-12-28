@@ -921,6 +921,17 @@ details.licence-link pre {
   cursor: grabbing;
 }
 
+.seed-error {
+  order: 1; /* after the buttons, so that they stay on their row */
+  flex-basis: 100%;
+  color: var(--warn-ink);
+  font-size: 12px;
+}
+
+.seed-error:empty {
+  display: none;
+}
+
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   *,
