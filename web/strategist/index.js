@@ -4,6 +4,7 @@
 //   // returns { load(), decide(stats, history), dispose() }
 //   // decide resolves to [{ tool, value, reason }], with at most 3 entries
 
+import { requiresWebgpu, unavailableReason, notAvailableError } from "./availability.js";
 import manifestData from "./models.json" with { type: "json" };
 import {
   TOOLS,
@@ -47,12 +48,26 @@ const defaultEntry = getModelEntry(manifest.defaultModelId);
 export const info = toContractInfo(defaultEntry);
 
 /**
+ * Ask this before offering a download. Resolves { available, reason, code }.
+ */
+export async function checkAvailability(modelId = manifest.defaultModelId) {
+  const reason = await unavailableReason(getModelEntry(modelId));
+  return Object.freeze({ available: reason === null, reason, code: reason === null ? null : "NOT_AVAILABLE" });
+}
+
+/**
  * Expose all download facts the page needs before asking the visitor to download:
  * both WebGPU and CPU/WASM model sizes, model source & pinned revision, license,
  * and pinned runtime source & version.
  */
 export function describeDownload(modelId = manifest.defaultModelId) {
   const entry = getModelEntry(modelId);
+  // A browser page with no WebGPU at all gets no offer. A missing adapter or feature
+  // can only be found asynchronously: see checkAvailability().
+  if (requiresWebgpu(entry) && typeof window !== "undefined" && !globalThis.navigator?.gpu) {
+    throw notAvailableError(`Not available: this browser has no WebGPU. ${entry.needs.reason ?? ""}`.trim());
+  }
+  const cpu = !requiresWebgpu(entry);
   const runtimeSources = [
     ...(entry.runtimeSource ? [entry.runtimeSource] : []),
     ...(Array.isArray(entry.runtimeExtraSources) ? entry.runtimeExtraSources : []),
@@ -69,7 +84,8 @@ export function describeDownload(modelId = manifest.defaultModelId) {
     licenseUrl: entry.licenseUrl,
     downloadBytes: entry.downloadBytes,
     downloadBytesWebgpu: entry.downloadBytes,
-    downloadBytesCpu: entry.downloadBytesCpu ?? entry.downloadBytes,
+    downloadBytesCpu: cpu ? (entry.downloadBytesCpu ?? entry.downloadBytes) : null,
+    requiresWebgpu: !cpu,
     dtypeWebgpu: entry.promptFormat?.dtypeWebgpu ?? null,
     dtypeCpu: entry.promptFormat?.dtypeCpu ?? null,
     runtime: entry.runtime,
@@ -361,6 +377,11 @@ export async function createStrategist(options = {}) {
         terminateWorker();
         if (state === "disposed") {
           throw makeCancelledError();
+        }
+        if (!isReload && requiresWebgpu(entry)) {
+          const reason = await unavailableReason(entry);
+          if (state === "disposed") throw makeCancelledError();
+          if (reason) throw notAvailableError(reason);
         }
         const nextWorker = workerFactory();
         if (state === "disposed") {

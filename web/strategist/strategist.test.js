@@ -6,6 +6,7 @@ import {
   manifest,
   createStrategist,
   describeDownload,
+  checkAvailability,
   createScriptedStrategist,
   decideScripted,
   scriptedInfo,
@@ -23,6 +24,19 @@ import {
 } from "./index.js";
 import { getAdapter, listRuntimes } from "./adapters/index.js";
 import * as transformersAdapter from "./adapters/transformers.js";
+
+// Node has no WebGPU. Most tests need a browser that does.
+const goodGpu = { requestAdapter: async () => ({ features: new Set(["shader-f16"]) }) };
+const setGpu = (gpu) => Object.defineProperty(globalThis.navigator, "gpu", { value: gpu, configurable: true });
+setGpu(goodGpu);
+
+// A model that may still run on the processor, for the consent tests.
+const cpuCapable = () => ({
+  ...manifest.models[0],
+  needs: { wasm: true },
+  downloadBytesCpu: 412494159,
+  promptFormat: { ...manifest.models[0].promptFormat, dtypeCpu: "q4" },
+});
 
 function makeStats(overrides = {}) {
   const s = new Float32Array(20);
@@ -806,7 +820,8 @@ test("Finding B: recordings without applied-command data are not replayable; an 
 test("describeDownload reports both sizes, pinned source and pinned runtime", () => {
   const d = describeDownload();
   assert.equal(d.downloadBytesWebgpu, 364630301);
-  assert.equal(d.downloadBytesCpu, 412494159);
+  assert.equal(d.downloadBytesCpu, null);
+  assert.equal(d.requiresWebgpu, true);
   assert.equal(d.revision, info.revision);
   assert.equal(d.source, info.source);
   for (const m of manifest.models) {
@@ -820,7 +835,7 @@ test("describeDownload reports both sizes, pinned source and pinned runtime", ()
 });
 
 test("a failed WebGPU start never downloads the CPU model unless the callback returns true", async () => {
-  const entry = manifest.models[0];
+  const entry = cpuCapable();
   const run = async (onConfirmFallbackDownload) => {
     const devices = [];
     const promise = transformersAdapter.load(entry, {
@@ -929,7 +944,7 @@ test("load() can be retried after the worker factory throws", async () => {
 });
 
 test("a repeat load downloads an uncached model only when the callback returns true", async () => {
-  const entry = manifest.models[0];
+  const entry = cpuCapable();
   const run = async ({ cached, onConfirmDownload, requireDownloadConsent = true }) => {
     let downloads = 0;
     const error = await transformersAdapter
@@ -1051,4 +1066,59 @@ test("the adapter imports the same transformers build that structured output imp
     assert.equal(tfUrl, `https://cdn.jsdelivr.net/npm/@huggingface/transformers@${entry.runtimeVersion}/+esm`);
     assert.equal(describeDownload(entry.id).runtimeSources.filter((u) => u.includes("/transformers@")).length, 1);
   }
+});
+
+test("without usable WebGPU the default model is not available and nothing is fetched", async () => {
+  const cases = [
+    [undefined, /no WebGPU/],
+    [{ requestAdapter: async () => null }, /no usable graphics adapter/],
+    [{ requestAdapter: async () => Promise.reject(new Error("x")) }, /no usable graphics adapter/],
+    [{ requestAdapter: async () => ({ features: new Set() }) }, /shader-f16/],
+  ];
+  for (const [gpu, reason] of cases) {
+    setGpu(gpu);
+    const availability = await checkAvailability();
+    assert.equal(availability.available, false);
+    assert.match(availability.reason, reason);
+
+    let workers = 0;
+    const strategist = await createStrategist({ workerFactory: () => (workers++, createMockWorker()) });
+    await assert.rejects(strategist.load(), (e) => e.code === "NOT_AVAILABLE" && reason.test(e.message));
+    assert.equal(workers, 0, "no worker, so no download");
+    strategist.dispose();
+
+    let imports = 0;
+    await assert.rejects(
+      transformersAdapter.load(manifest.models[0], { importRuntime: async () => (imports++, {}) }),
+      (e) => e.code === "NOT_AVAILABLE"
+    );
+    assert.equal(imports, 0);
+  }
+  setGpu(goodGpu);
+  assert.equal((await checkAvailability()).available, true);
+});
+
+test("the default model never falls back to the processor", async () => {
+  const entry = manifest.models[0];
+  assert.equal(entry.needs.wasm, false);
+  assert.equal(entry.downloadBytesCpu, undefined);
+  assert.equal(entry.promptFormat.dtypeCpu, undefined);
+  const devices = [];
+  let asked = 0;
+  const error = await transformersAdapter
+    .load(entry, {
+      onConfirmFallbackDownload: () => (asked++, true),
+      importRuntime: async () => ({
+        env: {},
+        pipeline: async (_t, _s, opts) => {
+          devices.push(opts.device);
+          throw new Error("gpu start failed");
+        },
+      }),
+    })
+    .then(() => null, (e) => e);
+  assert.match(error.message, /gpu start failed/);
+  assert.deepEqual(devices, ["webgpu"]);
+  assert.equal(asked, 0);
+  await assert.rejects(transformersAdapter.load(entry, { device: "wasm" }), (e) => e.code === "NOT_AVAILABLE");
 });
