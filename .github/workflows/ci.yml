@@ -92,10 +92,7 @@ jobs:
           ./dev check
           ./dev test
 
-      - name: WebAssembly build
-        run: ./dev wasm
-
-      - name: Toolchain smoke test
+      - name: WebAssembly build and engine smoke test
         run: ./dev smoke
 
       - name: Site build

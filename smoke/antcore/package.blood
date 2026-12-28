@@ -1,6 +1,0 @@
-Package {
-    name: "antcore"
-    entry: "antcore.main"
-    caps: []
-    ffi: Ffi { symbols: ["ant_*"] }
-}

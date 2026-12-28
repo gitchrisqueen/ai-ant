@@ -12,7 +12,7 @@ WebAssembly, a plain JavaScript page, an Arena where setups compete, and behavio
 | `web/` | Page and site build | releases, GitHub Pages |
 | `web/strategist/` | Optional AI model for one colony | `web/` |
 | `arena/` | Entries, matches, ratings | `web/` |
-| `smoke/` | Placeholder package that proves the toolchain | `./dev smoke` |
+| `smoke/` | Smoke test of the built engine | `./dev smoke` |
 | `docs/` | `contract.md` (specification), `research/` (sources) | everyone |
 | `tools/release/` | Release tooling and site checks | `.github/workflows/release.yml` |
 | `.github/` | CI, releases, Dependabot | GitHub |
@@ -27,7 +27,7 @@ machine with the toolchain image already built. The first run also builds the im
 | `./dev check` | Blood check of `core/` | 2 s |
 | `./dev test` | Blood unit tests | 2 s |
 | `./dev wasm` | `build/ant.wasm` from `core/` | 25 s |
-| `./dev smoke` | Toolchain smoke test on the placeholder package, not on `core/` | 17 s |
+| `./dev smoke` | Module from `core/`, then a short two-colony run of it | 30 s |
 | `./dev site` | Module plus `build/site/` and `build/ai-ant.html` | 18 s |
 | `./dev all` | All of the above | about 1 min |
 | `./play` | Serve `build/site/` on 127.0.0.1 and open it (`--rebuild` builds first) | |
@@ -79,7 +79,6 @@ Read the file when its job comes up, whether or not your tool loads skills.
 - `./dev` builds the toolchain image only when the tag is missing. After a `Dockerfile` change,
   set `AI_ANT_IMAGE` to a new tag or remove the old image.
 - `scenarios/` and `arena/` use whatever is in `build/ant.wasm`. Rebuild after engine changes.
-- `./dev smoke` passing says nothing about `core/`.
 - The strategist does not load from `file://`. Use `./play`, which serves the page.
 - `./play` does not rebuild a site that already exists. Use `./play --rebuild` after a change.
 - Graft, a code index tool, is optional and local. Version 0.29.0 found no definitions in `.blood`
