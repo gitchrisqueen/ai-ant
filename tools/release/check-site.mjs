@@ -4,6 +4,8 @@ import { basename, extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const ALLOWED = new Set([".html", ".js", ".mjs", ".css", ".json", ".wasm", ".txt", ".png", ".jpg", ".svg", ".ico", ".webp"]);
+// Command-line and test tooling that a browser never loads.
+const NODE_ONLY = /(^|\/)(arena\/(cli|tune|loader|worker)\.mjs|package(-lock)?\.json)$/;
 const HOME_PATH = /\/home\/[\w.-]+\/|\/Users\/[\w.-]+\/|[A-Za-z]:\\{1,2}Users\\/;
 
 export function problems(path) {
@@ -12,6 +14,7 @@ export function problems(path) {
   if (basename(path).startsWith(".")) return [`${path}: hidden file`];
   if (stat.isDirectory()) return readdirSync(path).flatMap((name) => problems(join(path, name)));
   const found = [];
+  if (NODE_ONLY.test(path)) found.push(`${path}: Node-only file in a public build`);
   if (!ALLOWED.has(extname(path).toLowerCase())) found.push(`${path}: file type is not on the allow-list`);
   const text = readFileSync(path, "latin1");
   if (/[#@] sourceMappingURL=/.test(text)) found.push(`${path}: points to a source map`);

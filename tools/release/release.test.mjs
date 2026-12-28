@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -31,6 +31,13 @@ test("site check accepts plain files and refuses the rest", () => {
     const bad = dir();
     writeFileSync(join(bad, name), text);
     assert.equal(problems(bad).length > 0, true, name);
+  }
+
+  for (const name of ["arena/cli.mjs", "arena/tune.mjs", "arena/loader.mjs", "arena/worker.mjs", "arena/package.json"]) {
+    const bad = dir();
+    mkdirSync(join(bad, "arena"));
+    writeFileSync(join(bad, name), "{}");
+    assert.equal(problems(bad).length, 1, name);
   }
 
   const linked = dir();
