@@ -230,9 +230,8 @@ priv fn apply_input(mut w: World, kind: u32, x: f32, y: f32, value: f32) -> bool
     let cy = clamp_f32(y, 0.0f32, w.h_f)
 
     if kind == 1u32 {
-        // Refuse heap sizes that f32 cannot count down by 1 (above 2^24 = 16,777,216).
-        if value >= 1.0f32 && (value - 1.0f32) == value { return false }
-        return add_thing(mut w, THING_FOOD, cx, cy, value, -1i8)
+        let amount = if value > MAX_HEAP { MAX_HEAP } else { value }
+        return add_thing(mut w, THING_FOOD, cx, cy, amount, -1i8)
     }
     if kind == 2u32 {
         return add_wall(mut w, cx, cy, clamp_f32(value, 4.0f32, 200.0f32))
