@@ -46,6 +46,40 @@ const defaultEntry = getModelEntry(manifest.defaultModelId);
 // Contract export: metadata for the default browser AI strategist.
 export const info = toContractInfo(defaultEntry);
 
+/**
+ * Expose all download facts the page needs before asking the visitor to download:
+ * both WebGPU and CPU/WASM model sizes, model source & pinned revision, license,
+ * and pinned runtime source & version.
+ */
+export function describeDownload(modelId = manifest.defaultModelId) {
+  const entry = getModelEntry(modelId);
+  const runtimeSources = [
+    ...(entry.runtimeSource ? [entry.runtimeSource] : []),
+    ...(Array.isArray(entry.runtimeExtraSources) ? entry.runtimeExtraSources : []),
+  ];
+  return Object.freeze({
+    modelId: entry.id,
+    name: entry.name,
+    model: entry.model,
+    version: entry.version,
+    source: entry.source,
+    sourceUrl: `https://huggingface.co/${entry.source}/tree/${entry.revision}`,
+    revision: entry.revision,
+    license: entry.license,
+    licenseUrl: entry.licenseUrl,
+    downloadBytes: entry.downloadBytes,
+    downloadBytesWebgpu: entry.downloadBytes,
+    downloadBytesCpu: entry.downloadBytesCpu ?? entry.downloadBytes,
+    dtypeWebgpu: entry.promptFormat?.dtypeWebgpu ?? null,
+    dtypeCpu: entry.promptFormat?.dtypeCpu ?? null,
+    runtime: entry.runtime,
+    runtimeVersion: entry.runtimeVersion,
+    runtimeSource: entry.runtimeSource ?? runtimeSources[0] ?? null,
+    runtimeSources: Object.freeze(runtimeSources),
+    needs: Object.freeze({ ...entry.needs }),
+  });
+}
+
 function defaultWorkerFactory() {
   if (typeof Worker !== "function") {
     throw new Error("Web Workers are not available in this environment");
@@ -67,6 +101,9 @@ function makeCancelledError(message = "Strategist load cancelled (disposed)") {
  *
  * Options:
  *   - onStatus(status): optional status/progress callback
+ *   - onConfirmFallbackDownload(details): optional async/sync callback invoked if WebGPU init fails
+ *       and a second (CPU/WASM) download would start. Must return strictly `true` to allow the
+ *       second download; defaults to NOT downloading (`false`).
  *   - modelId: optional entry id from models.json (defaults to manifest.defaultModelId)
  *   - mode: "ai" (default) | "scripted"
  *   - fallbackOnError: if true and load() fails, fall back to scripted strategist (default false)
@@ -78,6 +115,7 @@ function makeCancelledError(message = "Strategist load cancelled (disposed)") {
 export async function createStrategist(options = {}) {
   const {
     onStatus,
+    onConfirmFallbackDownload = null,
     modelId = manifest.defaultModelId,
     mode = "ai",
     fallbackOnError = false,
@@ -153,6 +191,14 @@ export async function createStrategist(options = {}) {
     }, p.stallTimeout);
   }
 
+  function pauseLoadStallTimers() {
+    for (const p of pending.values()) {
+      if (p.stallTimeout > 0) {
+        clearPendingTimer(p);
+      }
+    }
+  }
+
   function resetLoadStallTimers() {
     for (const [id, p] of pending) {
       if (p.stallTimeout > 0) {
@@ -201,6 +247,26 @@ export async function createStrategist(options = {}) {
         return;
       }
 
+      if (msg.type === "confirm-fallback") {
+        const confirmId = msg.confirmId;
+        const details = msg.details || {};
+        // Pause stall timers while waiting for visitor consent; default is NOT downloading (false).
+        pauseLoadStallTimers();
+        Promise.resolve()
+          .then(() => {
+            if (typeof onConfirmFallbackDownload !== "function") return false;
+            return onConfirmFallbackDownload(details);
+          })
+          .then((answer) => answer === true)
+          .catch(() => false)
+          .then((approved) => {
+            if (w !== worker || state === "disposed") return;
+            resetLoadStallTimers();
+            w.postMessage({ type: "confirm-fallback-reply", confirmId, approved });
+          });
+        return;
+      }
+
       const p = pending.get(msg.id);
       if (!p) return;
       pending.delete(msg.id);
@@ -210,7 +276,9 @@ export async function createStrategist(options = {}) {
         if (p.resolveOnCancel) {
           p.resolve({ rawText: "", durationMs: 0, error: msg.message || "worker error" });
         } else {
-          p.reject(new Error(msg.message || "worker error"));
+          const err = new Error(msg.message || "worker error");
+          if (msg.code) err.code = msg.code;
+          p.reject(err);
         }
         return;
       }

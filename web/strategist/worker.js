@@ -9,9 +9,19 @@ let activeHandle = null;
 let busy = false;
 let activeDecideId = null;
 let cancelledDecideId = null;
+let nextConfirmId = 1;
+const pendingConfirms = new Map();
 
 function post(msg) {
   self.postMessage(msg);
+}
+
+function requestFallbackConfirmation(details) {
+  return new Promise((resolve) => {
+    const confirmId = nextConfirmId++;
+    pendingConfirms.set(confirmId, resolve);
+    post({ type: "confirm-fallback", confirmId, details });
+  });
 }
 
 self.onmessage = async (event) => {
@@ -20,6 +30,15 @@ self.onmessage = async (event) => {
   const { id, type } = msg;
 
   try {
+    if (type === "confirm-fallback-reply") {
+      const resolve = pendingConfirms.get(msg.confirmId);
+      if (resolve) {
+        pendingConfirms.delete(msg.confirmId);
+        resolve(msg.approved === true);
+      }
+      return;
+    }
+
     if (type === "cancel") {
       if (msg.targetId != null && msg.targetId === activeDecideId) {
         cancelledDecideId = msg.targetId;
@@ -44,6 +63,7 @@ self.onmessage = async (event) => {
         const adapter = getAdapter(entry?.runtime);
         const handle = await adapter.load(entry, {
           onStatus: (status) => post({ type: "status", status }),
+          onConfirmFallbackDownload: requestFallbackConfirmation,
         });
 
         activeAdapter = adapter;
@@ -97,6 +117,10 @@ self.onmessage = async (event) => {
     }
 
     if (type === "dispose") {
+      for (const [, resolve] of pendingConfirms) {
+        resolve(false);
+      }
+      pendingConfirms.clear();
       if (activeHandle && activeAdapter) {
         await activeAdapter.dispose(activeHandle).catch(() => {});
       }
@@ -112,6 +136,7 @@ self.onmessage = async (event) => {
       id,
       type: "error",
       message: err instanceof Error ? err.message : String(err),
+      code: typeof err?.code === "string" ? err.code : undefined,
     });
   }
 };

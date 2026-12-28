@@ -5,6 +5,7 @@ import {
   info,
   manifest,
   createStrategist,
+  describeDownload,
   createScriptedStrategist,
   decideScripted,
   scriptedInfo,
@@ -21,6 +22,7 @@ import {
   CONSTRAINED_JSON_SCHEMA,
 } from "./index.js";
 import { getAdapter, listRuntimes } from "./adapters/index.js";
+import * as transformersAdapter from "./adapters/transformers.js";
 
 function makeStats(overrides = {}) {
   const s = new Float32Array(20);
@@ -788,5 +790,90 @@ test("Finding B: recordings without applied commands are reported as not replaya
     assert.deepEqual(replay.commandsAt(30), []);
     assert.deepEqual(await replay.decide(makeStats({ tick: 30 })), []);
     replay.dispose();
+  }
+});
+
+test("describeDownload reports both sizes, pinned source and pinned runtime", () => {
+  const d = describeDownload();
+  assert.equal(d.downloadBytesWebgpu, 364630301);
+  assert.equal(d.downloadBytesCpu, 412494159);
+  assert.equal(d.revision, info.revision);
+  assert.equal(d.source, info.source);
+  for (const m of manifest.models) {
+    const each = describeDownload(m.id);
+    assert.ok(each.runtimeSources.length > 0, m.id);
+    for (const url of each.runtimeSources) {
+      assert.ok(url.includes(`@${each.runtimeVersion}/`), `${url} is not pinned to ${each.runtimeVersion}`);
+    }
+  }
+});
+
+test("a failed WebGPU start never downloads the CPU model unless the callback returns true", async () => {
+  const entry = manifest.models[0];
+  const run = async (onConfirmFallbackDownload) => {
+    const devices = [];
+    const promise = transformersAdapter.load(entry, {
+      onConfirmFallbackDownload,
+      detectDeviceFn: async () => "webgpu",
+      importRuntime: async () => ({
+        env: {},
+        pipeline: async (_task, _source, opts) => {
+          devices.push(opts.device);
+          if (opts.device === "webgpu") throw new Error("no adapter");
+          return { tokenizer: {} };
+        },
+      }),
+    });
+    const error = await promise.then(() => null, (e) => e);
+    return { devices, error };
+  };
+
+  for (const callback of [undefined, () => false, () => "yes", () => Promise.reject(new Error("x"))]) {
+    const { devices, error } = await run(callback);
+    assert.deepEqual(devices, ["webgpu"]);
+    assert.equal(error?.code, "FALLBACK_DOWNLOAD_DECLINED");
+  }
+
+  let asked = null;
+  const approved = await run(async (details) => {
+    asked = details;
+    return true;
+  });
+  assert.equal(approved.error, null);
+  assert.deepEqual(approved.devices, ["webgpu", "wasm"]);
+  assert.equal(asked.downloadBytes, 412494159);
+});
+
+test("the fallback question is relayed from the worker to the page and defaults to no", async () => {
+  for (const [callback, expected] of [[undefined, false], [async () => true, true]]) {
+    let reply = null;
+    const strategist = await createStrategist({
+      onConfirmFallbackDownload: callback,
+      workerFactory: () => {
+        let loadId = null;
+        const w = {
+          onmessage: null,
+          onerror: null,
+          postMessage(msg) {
+            if (msg.type === "load") {
+              loadId = msg.id;
+              queueMicrotask(() => w.onmessage?.({ data: { type: "confirm-fallback", confirmId: 1, details: {} } }));
+            } else if (msg.type === "confirm-fallback-reply") {
+              reply = msg.approved;
+              const data = msg.approved
+                ? { id: loadId, type: "loaded", device: "wasm" }
+                : { id: loadId, type: "error", message: "declined", code: "FALLBACK_DOWNLOAD_DECLINED" };
+              queueMicrotask(() => w.onmessage?.({ data }));
+            }
+          },
+          terminate() {},
+        };
+        return w;
+      },
+    });
+    const error = await strategist.load().then(() => null, (e) => e);
+    assert.equal(reply, expected);
+    assert.equal(error?.code ?? null, expected ? null : "FALLBACK_DOWNLOAD_DECLINED");
+    strategist.dispose();
   }
 });
