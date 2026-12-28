@@ -9,7 +9,7 @@ WebAssembly, a plain JavaScript page, an Arena where setups compete, and behavio
 |---|---|---|
 | `core/` | Engine and brains (Blood) | the built module: `web/`, `arena/`, `scenarios/` |
 | `scenarios/` | Behaviour tests, benchmark, `host.mjs` loader | `web/`, `arena/`, CI |
-| `web/` | Page and site build | releases, GitHub Pages |
+| `web/` | Home page (`home/`, at `/`), simulation (at `/play/`) and site build | releases, GitHub Pages |
 | `web/strategist/` | Optional AI model for one colony | `web/` |
 | `arena/` | Entries, matches, ratings | `web/` |
 | `smoke/` | Smoke test of the built engine | `./dev smoke` |
@@ -32,7 +32,7 @@ machine with the toolchain image already built. The first run also builds the im
 | `./dev smoke` | Module from `core/`, then a short two-colony run of it | 30 s |
 | `./dev site` | Module plus `build/site/` and `build/ai-ant.html` | 18 s |
 | `./dev all` | All of the above | about 1 min |
-| `./play` | Serve `build/site/` on 127.0.0.1 and open it (`--rebuild` builds first) | |
+| `./play` | Serve `build/site/` on 127.0.0.1 and open the simulation (`--rebuild` builds first) | |
 | `node .github/scripts/run-tests.mjs` | Every JavaScript test. Needs `./dev wasm` first | a few s |
 | `node scenarios/run.mjs --quick --no-bench` | Smoke run of behaviour tests | 20 s |
 | `node scenarios/run.mjs --no-bench` | Behaviour tests, 10 seeds | 5 min |

@@ -58,6 +58,10 @@ gh workflow run release.yml --ref main -f tag=vX.Y.Z   # attaches the files
 
 ## Pages
 
+The site has the home page at <https://gitchrisqueen.github.io/ai-ant/> and the simulation at
+<https://gitchrisqueen.github.io/ai-ant/play/>. Both links work only while Pages is on.
+`tools/release/check-site.mjs` refuses to publish without both pages or with the AI models switched on.
+
 Pages is off. A Pages site is public even while the repository is private. To turn it on, the owner sets
 Settings, Pages, Source to **GitHub Actions**, then adds the repository variable `PAGES_ENABLED` = `true`.
 The next release deploys. To deploy an existing release now:

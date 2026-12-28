@@ -3,19 +3,20 @@
 Watch ant colonies find food, lay scent trails and compete, in a simulation you can poke at in a web page.
 
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-light.png">
-  <img src="docs/images/colony-dark.png" alt="Two ant colonies in the browser page. Ants follow glowing scent trails between their nests and patches of food, beside controls for brains, world tools and environment settings.">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-light.webp">
+  <img src="docs/images/colony-dark.webp" alt="The simulation in a browser. Two nests labelled A and B have orange and blue scent trails that lead to yellow heaps of seeds, with the controls on the right.">
 </picture>
 
-<!-- Close-up slot. Add docs/images/colony-close.png, then uncomment the line below.
-<img src="docs/images/colony-close.png" alt="Ants close up, on a scent trail.">
--->
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-close-light.webp">
+  <img src="docs/images/colony-close-dark.webp" alt="A close view of ants walking a scent trail beside a heap of yellow seeds, some of them carrying one.">
+</picture>
 
 **[Play it in your browser](https://gitchrisqueen.github.io/ai-ant/play/)** ·
 **[Home page](https://gitchrisqueen.github.io/ai-ant/)** ·
 [![ci](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml)
 
-**Status (2026-12-28): prototype.** It runs. In the last full behaviour run recorded here (rules version 6), 6 of 9 tests passed: growth, shock and inherit-selection failed.
+**Status (2026-12-28): prototype.** It runs. Not every behaviour test passes yet: see the [results](#tests-and-checks).
 
 A colony finds short paths, shares work and adapts to change, although no ant has a plan.
 This project is a place to watch that happen, to disturb it, and to compare colony setups with tests that can be run again.
@@ -38,7 +39,7 @@ This project is a place to watch that happen, to disturb it, and to compare colo
 - Add food and walls, erase them, remove ants, wipe scent and change the environment.
 - Click an ant to see its genes, and follow population and genes over time.
 - Match two colony setups in the Arena and see which brings home more.
-- Let a scripted or AI strategist steer a colony, save the recording and replay it.
+- Let a scripted strategist steer a colony, save the recording and replay it.
 
 ## Built with Blood
 
@@ -79,10 +80,11 @@ You need Bash, Docker and Node.js 22. The pinned Blood toolchain is a Linux x86-
 
 ```bash
 ./dev all   # check, test, build the WebAssembly module, smoke test, build the page
-./play      # serve build/site/ on 127.0.0.1 and open it; Ctrl+C stops
+./play      # serve build/site/ on 127.0.0.1 and open the simulation; Ctrl+C stops
 ```
 
-`./dev all` ends by writing `build/site/` and the single file `build/ai-ant.html`, which opens from disk.
+`./dev all` ends by writing `build/site/` (home page, with the simulation under `play/`) and the single file
+`build/ai-ant.html`, which opens from disk.
 
 ## How it works
 
@@ -111,6 +113,8 @@ node scenarios/run.mjs --no-bench         # behaviour tests, 10 seeds (minutes)
 node .github/scripts/run-tests.mjs         # JavaScript tests, after ./dev wasm
 ```
 
+<!-- behaviour-results: everything that changes with a new run is between these two lines -->
+
 Behaviour tests, full run of 2026-12-28: pass rules version 6, 10 seeds, engine module with SHA-256
 starting `ef7d27fd`. **6 of 9 pass.** The pass rules are in [scenarios/scenarios.mjs](scenarios/scenarios.mjs).
 
@@ -128,16 +132,21 @@ The rules have since moved to version 8, and no full run under them is recorded 
 | inherit-selection | Do genes shift when the best carriers breed? | **fail** |
 | survive | Does a colony live for 30 minutes, and die without food? | pass |
 
+Growth and shock failed, so do not claim that colonies grow and recover as the rules ask.
+Inherit-selection failed, so do not claim that colonies evolve.
+
+<!-- /behaviour-results -->
+
 CI runs the build, the unit tests and the determinism test. It reports a quick run of the other behaviour tests and does not enforce them.
 
 ## Limits
 
 - It is a prototype. Blood is a pre-alpha language, pinned to v0.0.25.
-- Growth and shock fail. Do not claim that colonies grow and recover as the rules ask.
-- Inherit-selection fails. Do not claim that colonies evolve.
+- A failing behaviour test marks something not shown yet. The [results](#tests-and-checks) say which.
 - The parents of each egg are picked from the workers that carried the most food. That is a shortcut, not how ant colonies breed.
 - Some modes in the page are listed as coming next.
-- The optional AI strategist works when the page is served, as `./play` does, not when `ai-ant.html` is opened from disk. Its AI model needs WebGPU.
+- The AI model for the strategist is switched off in the published page. A local build can try it with
+  `AI_ANT_AI_MODELS=1 ./dev site` and `./play`. It needs WebGPU.
 - The 2009 Java original this grew from is coming in a later change.
 
 ## Decisions and trade-offs
@@ -151,7 +160,8 @@ CI runs the build, the unit tests and the determinism test. It reports a quick r
 
 [MIT](LICENSE).
 
-The optional AI strategist downloads models and runtimes only when a visitor asks. They are not in this repository and keep their own licences:
+The optional AI strategist is switched off in the published page. A local build that turns it on downloads
+models and runtimes only when you ask. They are not in this repository and keep their own licences:
 
 | Part | Licence |
 |---|---|

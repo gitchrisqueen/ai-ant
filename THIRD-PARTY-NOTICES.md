@@ -34,5 +34,5 @@ SOFTWARE.
 
 ## Downloaded on request
 
-The optional AI models and their runtimes are not part of this repository or the site. A visitor downloads
-them only after agreeing, and each keeps its own licence. See the table in [README.md](README.md#licence).
+The optional AI models and their runtimes are not part of this repository or the site, and the published page
+does not offer them. A local build that turns them on downloads them only after you agree. Each keeps its own licence. See the table in [README.md](README.md#licence).
