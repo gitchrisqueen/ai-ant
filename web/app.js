@@ -1,0 +1,1141 @@
+// Main AI_ANT browser application: fixed 30-ticks/s simulation loop, interactive controls,
+// charts, ant inspector, optional dynamic AI strategist, and optional Arena view.
+
+import {
+  initEngine,
+  WORLD_W,
+  WORLD_H,
+  FIELD_W,
+  FIELD_H,
+  ANT_STRIDE,
+  THING_STRIDE,
+  STATS_LEN,
+  GENES_LEN,
+  MAX_THINGS,
+} from "./engine.js";
+import { createRenderer } from "./renderer.js";
+import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
+
+const TICK_MS = 1000 / 30;
+const MAX_FRAME_SIM_MS = 22;
+const HISTORY_LIMIT = 240;
+const STRATEGIST_INTERVAL_MS = 5000;
+
+const TOOL_TO_KIND = {
+  food: 1,
+  wall: 2,
+  erase: 3,
+  "remove-ants": 4,
+  "wipe-scent": 5,
+};
+
+const STRATEGIST_TOOLS = {
+  set_foragers: { key: 5, min: 0, max: 1, label: "foragers" },
+  set_scent: { key: 6, min: 0, max: 2, label: "scent" },
+  set_brood_feed: { key: 7, min: 0, max: 1, label: "brood feed" },
+};
+
+const COMING_MODES = {
+  "one-brain": {
+    title: "One Brain — coming next",
+    desc: "Watch a single ant’s sensors, weights, and steering decisions live as it follows trails and carries food home.",
+  },
+  "build-brain": {
+    title: "Build a Brain — coming next",
+    desc: "Tune trait genes or edit neural network weights directly and test your colony against the baseline.",
+  },
+  "break-colony": {
+    title: "Break the Colony — coming next",
+    desc: "Stress-test foraging resilience with mazes, sudden droughts, scent wipes, and cold snaps.",
+  },
+};
+
+function formatBytes(n) {
+  if (!Number.isFinite(n) || n <= 0) return "unknown size";
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+function formatSimTime(ticks) {
+  const totalSec = Math.floor(ticks / 30);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
+}
+
+function clamp(v, lo, hi) {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+async function boot() {
+  const canvas = document.getElementById("colony-canvas");
+  const engineBadge = document.getElementById("engine-badge");
+  const metricTime = document.getElementById("metric-time");
+  const metricAnts = document.getElementById("metric-ants");
+  const metricRenderer = document.getElementById("metric-renderer");
+  const metricFps = document.getElementById("metric-fps");
+
+  // Theme management (respects system preference, allows manual toggle)
+  const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+  const prefersReducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
+  let theme = prefersDark && prefersDark.matches ? "dark" : "light";
+  const btnTheme = document.getElementById("btn-theme");
+
+  function applyTheme(next) {
+    theme = next;
+    document.documentElement.dataset.theme = theme;
+    btnTheme.textContent = theme === "dark" ? "Light" : "Dark";
+    renderGeneLegend();
+  }
+
+  // State
+  let maxAntsCap = 5000;
+  const loaded = await initEngine();
+  const engine = loaded.engine;
+
+  if (loaded.isStandin) {
+    engineBadge.textContent = "Stand-in engine (JS)";
+    engineBadge.classList.add("is-standin");
+    engineBadge.title = "Running JavaScript stand-in while the compiled WebAssembly engine is absent.";
+  } else {
+    engineBadge.textContent = `WebAssembly (${formatBytes(loaded.wasmBytes)})`;
+    engineBadge.classList.remove("is-standin");
+    engineBadge.title = "Running compiled Blood WebAssembly engine via scenarios/host.mjs.";
+  }
+
+  // Allocate read buffers ONCE (zero per-frame allocations)
+  const antsBuf = new Float32Array(maxAntsCap * ANT_STRIDE);
+  const thingsBuf = new Float32Array(MAX_THINGS * THING_STRIDE);
+  const field0Food = new Uint8Array(FIELD_W * FIELD_H);
+  const field0Home = new Uint8Array(FIELD_W * FIELD_H);
+  const field1Food = new Uint8Array(FIELD_W * FIELD_H);
+  const field1Home = new Uint8Array(FIELD_W * FIELD_H);
+  const stats0 = new Float32Array(STATS_LEN);
+  const stats1 = new Float32Array(STATS_LEN);
+  const inspectorGenes = new Float32Array(GENES_LEN);
+
+  const renderer = createRenderer(canvas, maxAntsCap);
+  metricRenderer.textContent =
+    renderer.backend === "webgl2"
+      ? `WebGL2 (${renderer.isSoftware ? "software" : "GPU"})`
+      : "Canvas 2D (fallback)";
+
+  // Simulation settings
+  const state = {
+    world: null,
+    worldEpoch: 0,
+    paused: false,
+    speed: 1,
+    seed: 1155,
+    colonies: 2,
+    brain0: 0,
+    brain1: 1,
+    startAdults: 100,
+    scentMode: "both",
+    tool: "inspect",
+    brushValue: 24,
+    keys: { 1: 0.1, 2: 0.3, 3: 0.12, 4: 0.65, 9: 0 },
+    selectedAntId: -1,
+    lastAntCount: 0,
+    lastThingCount: 0,
+    history: [],
+    stratHistory: [],
+    lastSampleTick: -1,
+    activeMode: "living",
+    brush: { visible: false, x: 0, y: 0, radius: 24 },
+  };
+
+  // Frame-time instrumentation
+  const perf = {
+    frameTimes: [],
+    simTimes: [],
+    renderTimes: [],
+    lastFpsUpdate: performance.now(),
+    framesSinceUpdate: 0,
+    fps: 0,
+  };
+
+  function applyWorldSettings(world) {
+    world.set(0, 1, state.keys[1]);
+    world.set(0, 2, state.keys[2]);
+    world.set(0, 3, state.keys[3]);
+    world.set(0, 4, state.keys[4]);
+    world.set(0, 9, state.keys[9]);
+  }
+
+  function createFreshWorld(customStartAdults) {
+    if (state.world) {
+      state.world.free();
+      state.world = null;
+    }
+    state.worldEpoch++;
+    const w = engine.create({
+      seed: state.seed >>> 0,
+      width: WORLD_W,
+      height: WORLD_H,
+      maxAnts: maxAntsCap,
+      colonies: state.colonies,
+      brain0: state.brain0,
+      brain1: state.brain1,
+    });
+    if (!w) {
+      throw new Error("Engine failed to create world.");
+    }
+    const adults = customStartAdults ?? state.startAdults;
+    if (adults !== 100) {
+      w.set(0, 8, adults);
+      if (state.colonies === 2) w.set(1, 8, adults);
+    }
+    applyWorldSettings(w);
+    state.world = w;
+    state.selectedAntId = -1;
+    state.history = [];
+    state.stratHistory = [];
+    state.lastSampleTick = -1;
+    field1Food.fill(0);
+    field1Home.fill(0);
+    updateInspectorUI(null);
+    readAllBuffers();
+    sampleHistoryIfNeeded(true);
+    updateStatsUI();
+    updateCharts();
+  }
+
+  function readAllBuffers() {
+    const w = state.world;
+    if (!w) return;
+    state.lastAntCount = w.readAnts(antsBuf);
+    state.lastThingCount = w.readThings(thingsBuf);
+    w.readField(0, 0, field0Food);
+    w.readField(0, 1, field0Home);
+    if (state.colonies === 2) {
+      w.readField(1, 0, field1Food);
+      w.readField(1, 1, field1Home);
+    }
+    w.readStats(0, stats0);
+    if (state.colonies === 2) {
+      w.readStats(1, stats1);
+    }
+  }
+
+  function sampleHistoryIfNeeded(force = false) {
+    const tick = Math.round(stats0[0]);
+    if (!force && tick - state.lastSampleTick < 30) return;
+    state.lastSampleTick = tick;
+
+    const g0 = new Float32Array(8);
+    const g1 = state.colonies === 2 ? new Float32Array(8) : null;
+    for (let i = 0; i < 8; i++) {
+      g0[i] = stats0[11 + i];
+      if (g1) g1[i] = stats1[11 + i];
+    }
+    state.history.push({
+      tick,
+      pop0: stats0[1],
+      pop1: state.colonies === 2 ? stats1[1] : 0,
+      food0: stats0[5],
+      food1: state.colonies === 2 ? stats1[5] : 0,
+      gen0: stats0[8],
+      gen1: state.colonies === 2 ? stats1[8] : 0,
+      genes0: g0,
+      genes1: g1,
+    });
+    if (state.history.length > HISTORY_LIMIT) state.history.shift();
+
+    // Maintain strategist history (up to 12 entries of { tick, stats } copies, oldest first)
+    state.stratHistory.push({
+      tick,
+      stats: new Float32Array(stats0),
+    });
+    if (state.stratHistory.length > 12) state.stratHistory.shift();
+  }
+
+  // --- UI bindings ---
+  const elC0 = {
+    alive: document.getElementById("c0-alive"),
+    carrying: document.getElementById("c0-carrying"),
+    delivered: document.getElementById("c0-delivered"),
+    stored: document.getElementById("c0-stored"),
+    brood: document.getElementById("c0-brood"),
+    gen: document.getElementById("c0-gen"),
+  };
+  const elC1 = {
+    block: document.getElementById("colony-b-block"),
+    alive: document.getElementById("c1-alive"),
+    carrying: document.getElementById("c1-carrying"),
+    delivered: document.getElementById("c1-delivered"),
+    stored: document.getElementById("c1-stored"),
+    brood: document.getElementById("c1-brood"),
+    gen: document.getElementById("c1-gen"),
+  };
+
+  function updateStatsUI() {
+    const tick = Math.round(stats0[0]);
+    metricTime.textContent = `${formatSimTime(tick)} (tick ${tick})`;
+    const totalAnts = Math.round(stats0[1]) + (state.colonies === 2 ? Math.round(stats1[1]) : 0);
+    metricAnts.textContent = `${totalAnts.toLocaleString()} ants`;
+
+    elC0.alive.textContent = Math.round(stats0[1]);
+    elC0.carrying.textContent = Math.round(stats0[19]);
+    elC0.delivered.textContent = Math.round(stats0[10]);
+    elC0.stored.textContent = Math.round(stats0[5]);
+    elC0.brood.textContent = `${Math.round(stats0[2])}/${Math.round(stats0[3])}/${Math.round(stats0[4])}`;
+    elC0.gen.textContent = `${stats0[8].toFixed(1)}/${Math.round(stats0[9])}`;
+
+    if (state.colonies === 2) {
+      elC1.alive.textContent = Math.round(stats1[1]);
+      elC1.carrying.textContent = Math.round(stats1[19]);
+      elC1.delivered.textContent = Math.round(stats1[10]);
+      elC1.stored.textContent = Math.round(stats1[5]);
+      elC1.brood.textContent = `${Math.round(stats1[2])}/${Math.round(stats1[3])}/${Math.round(stats1[4])}`;
+      elC1.gen.textContent = `${stats1[8].toFixed(1)}/${Math.round(stats1[9])}`;
+    }
+  }
+
+  const chartPopCanvas = document.getElementById("chart-pop");
+  const chartGenesCanvas = document.getElementById("chart-genes");
+  const selectGeneColony = document.getElementById("select-gene-colony");
+  const geneLegend = document.getElementById("gene-legend");
+
+  function renderGeneLegend() {
+    const isDark = theme === "dark";
+    geneLegend.innerHTML = "";
+    for (let i = 0; i < GENE_LABELS.length; i++) {
+      const span = document.createElement("span");
+      span.className = "legend-item";
+      const sw = document.createElement("span");
+      sw.className = "legend-line";
+      sw.style.background = getGeneColor(i, isDark);
+      span.appendChild(sw);
+      span.appendChild(document.createTextNode(GENE_LABELS[i]));
+      geneLegend.appendChild(span);
+    }
+  }
+
+  function updateCharts() {
+    const isDark = theme === "dark";
+    drawPopulationChart(chartPopCanvas, state.history, state.colonies === 2, isDark);
+    const colIdx = state.colonies === 2 ? Number(selectGeneColony.value) : 0;
+    drawGenesChart(chartGenesCanvas, state.history, colIdx, isDark);
+  }
+
+  // --- Ant Inspector ---
+  const inspEmpty = document.getElementById("inspector-empty");
+  const inspDetail = document.getElementById("inspector-detail");
+  const inspId = document.getElementById("insp-id");
+  const inspColony = document.getElementById("insp-colony");
+  const inspState = document.getElementById("insp-state");
+  const inspVitals = document.getElementById("insp-vitals");
+  const inspGenesWrap = document.getElementById("insp-genes");
+  const inspNetSummary = document.getElementById("insp-net-summary");
+
+  // Build 8 reusable gene bar rows
+  const geneBarEls = [];
+  for (let i = 0; i < 8; i++) {
+    const row = document.createElement("div");
+    row.className = "gene-row";
+    const lbl = document.createElement("span");
+    lbl.textContent = GENE_LABELS[i];
+    const track = document.createElement("div");
+    track.className = "gene-track";
+    const fill = document.createElement("div");
+    fill.className = "gene-fill";
+    track.appendChild(fill);
+    const num = document.createElement("span");
+    num.className = "gene-num";
+    row.append(lbl, track, num);
+    inspGenesWrap.appendChild(row);
+    geneBarEls.push({ fill, num });
+  }
+
+  function findSelectedAntRecord() {
+    if (state.selectedAntId <= 0) return null;
+    for (let i = 0; i < state.lastAntCount; i++) {
+      const o = i * ANT_STRIDE;
+      if (Math.round(antsBuf[o + 7]) === state.selectedAntId) {
+        return {
+          x: antsBuf[o],
+          y: antsBuf[o + 1],
+          heading: antsBuf[o + 2],
+          state: Math.round(antsBuf[o + 3]),
+          colony: Math.round(antsBuf[o + 4]),
+          age: antsBuf[o + 5],
+          energy: antsBuf[o + 6],
+          id: state.selectedAntId,
+        };
+      }
+    }
+    return null;
+  }
+
+  function updateInspectorUI(rec) {
+    if (!rec) {
+      inspEmpty.classList.remove("hidden");
+      inspDetail.classList.add("hidden");
+      return;
+    }
+    const ok = state.world && state.world.readGenes(rec.id, inspectorGenes);
+    if (!ok) {
+      state.selectedAntId = -1;
+      inspEmpty.textContent = `Ant #${rec.id} died. Click another ant to inspect it.`;
+      inspEmpty.classList.remove("hidden");
+      inspDetail.classList.add("hidden");
+      return;
+    }
+    inspEmpty.classList.add("hidden");
+    inspDetail.classList.remove("hidden");
+    inspId.textContent = `#${rec.id}`;
+    const brainKind = rec.colony === 0 ? state.brain0 : state.brain1;
+    inspColony.textContent = `${rec.colony === 0 ? "Colony A" : "Colony B"} · ${brainKind === 1 ? "Network" : "Rules"}`;
+    inspState.textContent = rec.state === 1 ? "Carrying food" : rec.state === 2 ? "Inside nest" : "Searching";
+    inspVitals.textContent = `${Math.round(rec.age * 100)}% age · ${Math.round(rec.energy * 100)}% energy`;
+
+    for (let i = 0; i < 8; i++) {
+      const v = clamp(inspectorGenes[i], 0, 1);
+      geneBarEls[i].fill.style.width = `${(v * 100).toFixed(1)}%`;
+      geneBarEls[i].fill.style.background = rec.colony === 0 ? "var(--accent-a)" : "var(--accent-b)";
+      geneBarEls[i].num.textContent = v.toFixed(2);
+    }
+
+    if (brainKind === 1) {
+      let sumAbs = 0;
+      let maxAbs = 0;
+      for (let i = 8; i <= 66; i++) {
+        const a = Math.abs(inspectorGenes[i]);
+        sumAbs += a;
+        if (a > maxAbs) maxAbs = a;
+      }
+      inspNetSummary.textContent = `Network weights (59 genes): mean |w| ${(sumAbs / 59).toFixed(2)}, max |w| ${maxAbs.toFixed(2)}`;
+    } else {
+      inspNetSummary.textContent = "Rule-based brain (uses trait genes 0–7).";
+    }
+  }
+
+  document.getElementById("btn-clear-inspector").addEventListener("click", () => {
+    state.selectedAntId = -1;
+    inspEmpty.textContent = "Click any ant on the field to inspect its state and inherited genes.";
+    updateInspectorUI(null);
+  });
+
+  // --- Transport & Colony Controls ---
+  const btnPause = document.getElementById("btn-pause");
+  const inputSeed = document.getElementById("input-seed");
+  const selectBrain0 = document.getElementById("select-brain-0");
+  const selectBrain1 = document.getElementById("select-brain-1");
+  const btnCol1 = document.getElementById("btn-col-1");
+  const btnCol2 = document.getElementById("btn-col-2");
+  const legendPopB = document.getElementById("legend-pop-b");
+
+  function setPaused(p) {
+    state.paused = p;
+    btnPause.textContent = p ? "Resume" : "Pause";
+    btnPause.setAttribute("aria-pressed", String(p));
+  }
+
+  btnPause.addEventListener("click", () => setPaused(!state.paused));
+
+  const speedBtns = Array.from(document.querySelectorAll("[data-speed]"));
+  function setSpeed(sp) {
+    state.speed = sp;
+    for (const b of speedBtns) {
+      b.setAttribute("aria-pressed", String(Number(b.dataset.speed) === sp));
+    }
+  }
+  for (const b of speedBtns) {
+    b.addEventListener("click", () => setSpeed(Number(b.dataset.speed)));
+  }
+
+  document.getElementById("btn-restart").addEventListener("click", () => {
+    const parsed = Number(inputSeed.value);
+    if (Number.isFinite(parsed) && parsed >= 1) state.seed = parsed >>> 0;
+    createFreshWorld();
+  });
+
+  document.getElementById("btn-random-seed").addEventListener("click", () => {
+    state.seed = ((Math.random() * 900000) | 0) + 1000;
+    inputSeed.value = String(state.seed);
+    createFreshWorld();
+  });
+
+  inputSeed.addEventListener("change", () => {
+    const parsed = Number(inputSeed.value);
+    if (Number.isFinite(parsed) && parsed >= 1) {
+      state.seed = parsed >>> 0;
+      createFreshWorld();
+    }
+  });
+
+  btnTheme.addEventListener("click", () => applyTheme(theme === "dark" ? "light" : "dark"));
+  if (prefersDark && prefersDark.addEventListener) {
+    prefersDark.addEventListener("change", (e) => applyTheme(e.matches ? "dark" : "light"));
+  }
+
+  function setColonyCount(n) {
+    state.colonies = n;
+    btnCol1.setAttribute("aria-pressed", String(n === 1));
+    btnCol2.setAttribute("aria-pressed", String(n === 2));
+    elC1.block.classList.toggle("hidden", n === 1);
+    legendPopB.classList.toggle("hidden", n === 1);
+    selectGeneColony.disabled = n === 1;
+    if (n === 1) selectGeneColony.value = "0";
+    createFreshWorld();
+  }
+
+  btnCol1.addEventListener("click", () => setColonyCount(1));
+  btnCol2.addEventListener("click", () => setColonyCount(2));
+
+  selectBrain0.addEventListener("change", () => {
+    state.brain0 = Number(selectBrain0.value);
+    createFreshWorld();
+  });
+  selectBrain1.addEventListener("change", () => {
+    state.brain1 = Number(selectBrain1.value);
+    createFreshWorld();
+  });
+
+  selectGeneColony.addEventListener("change", () => updateCharts());
+
+  document.getElementById("select-scent-view").addEventListener("change", (e) => {
+    state.scentMode = e.target.value;
+  });
+
+  // --- World Tools & Pointer Interaction ---
+  const toolBtns = Array.from(document.querySelectorAll("[data-tool]"));
+  const sliderBrush = document.getElementById("slider-brush");
+  const valBrush = document.getElementById("val-brush");
+
+  function setTool(t) {
+    state.tool = t;
+    for (const b of toolBtns) {
+      b.setAttribute("aria-pressed", String(b.dataset.tool === t));
+    }
+    canvas.classList.toggle("tool-inspect", t === "inspect");
+  }
+  for (const b of toolBtns) {
+    b.addEventListener("click", () => setTool(b.dataset.tool));
+  }
+
+  sliderBrush.addEventListener("input", () => {
+    state.brushValue = Number(sliderBrush.value);
+    valBrush.textContent = String(state.brushValue);
+  });
+
+  function canvasToWorld(ev) {
+    const rect = canvas.getBoundingClientRect();
+    const x = ((ev.clientX - rect.left) / rect.width) * WORLD_W;
+    const y = ((ev.clientY - rect.top) / rect.height) * WORLD_H;
+    return { x: clamp(x, 0, WORLD_W), y: clamp(y, 0, WORLD_H) };
+  }
+
+  function pickAntAt(wx, wy) {
+    let bestId = -1;
+    let bestD2 = 18 * 18;
+    for (let i = 0; i < state.lastAntCount; i++) {
+      const o = i * ANT_STRIDE;
+      const dx = antsBuf[o] - wx;
+      const dy = antsBuf[o + 1] - wy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bestId = Math.round(antsBuf[o + 7]);
+      }
+    }
+    return bestId;
+  }
+
+  function applyCanvasTool(wx, wy) {
+    if (!state.world) return;
+    if (state.tool === "inspect") {
+      const id = pickAntAt(wx, wy);
+      state.selectedAntId = id;
+      if (id > 0) {
+        document.getElementById("section-inspector").open = true;
+        updateInspectorUI(findSelectedAntRecord());
+      } else {
+        inspEmpty.textContent = "No ant right there. Click closer to a moving ant.";
+        updateInspectorUI(null);
+      }
+      return;
+    }
+    const kind = TOOL_TO_KIND[state.tool];
+    if (!kind) return;
+    // For food, value is amount; for others, value is radius
+    const val = kind === 1 ? state.brushValue * 4 : state.brushValue;
+    state.world.input(kind, wx, wy, val);
+  }
+
+  let pointerDown = false;
+  let lastPaintTime = 0;
+
+  canvas.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0 && ev.pointerType === "mouse") return;
+    pointerDown = true;
+    canvas.setPointerCapture(ev.pointerId);
+    const { x, y } = canvasToWorld(ev);
+    applyCanvasTool(x, y);
+    lastPaintTime = performance.now();
+  });
+
+  canvas.addEventListener("pointermove", (ev) => {
+    const { x, y } = canvasToWorld(ev);
+    state.brush.x = x;
+    state.brush.y = y;
+    state.brush.radius = state.tool === "food" ? clamp(2 * Math.sqrt(state.brushValue * 4), 6, 40) : state.brushValue;
+    state.brush.visible = state.tool !== "inspect";
+
+    if (pointerDown && state.tool !== "inspect") {
+      const now = performance.now();
+      if (now - lastPaintTime >= 45) {
+        applyCanvasTool(x, y);
+        lastPaintTime = now;
+      }
+    }
+  });
+
+  canvas.addEventListener("pointerup", () => {
+    pointerDown = false;
+  });
+  canvas.addEventListener("pointerleave", () => {
+    pointerDown = false;
+    state.brush.visible = false;
+  });
+
+  // --- Environment sliders (keys 1-4 + key 9) ---
+  for (const keyNum of [1, 2, 3, 4]) {
+    const sl = document.getElementById(`slider-key-${keyNum}`);
+    const out = document.getElementById(`val-key-${keyNum}`);
+    sl.addEventListener("input", () => {
+      const v = Number(sl.value);
+      state.keys[keyNum] = v;
+      out.textContent = v.toFixed(2);
+      if (state.world) state.world.set(0, keyNum, v);
+    });
+  }
+
+  const selectKey9 = document.getElementById("select-key-9");
+  const valKey9 = document.getElementById("val-key-9");
+  selectKey9.addEventListener("change", () => {
+    const v = Number(selectKey9.value);
+    state.keys[9] = v;
+    valKey9.textContent = v === 1 ? "Random control" : "Best carriers";
+    if (state.world) state.world.set(0, 9, v);
+  });
+
+  // --- Optional AI Strategist (web/strategist/index.js) ---
+  // Off by default; dynamically imported ONLY on user click; shows download size & license before loading.
+  const stratStatus = document.getElementById("strat-status");
+  const stratInfo = document.getElementById("strat-info");
+  const stratLog = document.getElementById("strat-log");
+  const btnStratCheck = document.getElementById("btn-strat-check");
+  const btnStratLoad = document.getElementById("btn-strat-load");
+  const btnStratStop = document.getElementById("btn-strat-stop");
+
+  let stratModule = null;
+  let stratInstance = null;
+  let stratActive = false;
+  let stratInFlight = false;
+  let lastStratCallMs = 0;
+
+  function appendStratLog(line) {
+    stratLog.classList.remove("hidden");
+    const div = document.createElement("div");
+    div.textContent = line;
+    stratLog.prepend(div);
+    while (stratLog.children.length > 24) stratLog.removeChild(stratLog.lastChild);
+  }
+
+  btnStratCheck.addEventListener("click", async () => {
+    btnStratCheck.disabled = true;
+    stratStatus.textContent = "Checking for web/strategist/index.js…";
+    try {
+      const mod = await import("./strategist/index.js");
+      if (!mod || !mod.info || typeof mod.createStrategist !== "function") {
+        throw new Error("Strategist module is missing required exports (info, createStrategist).");
+      }
+      stratModule = mod;
+      const info = mod.info;
+      stratInfo.innerHTML = "";
+      const rows = [
+        ["Name", info.name || "Unnamed"],
+        ["Model", info.model || "—"],
+        ["Download size", formatBytes(info.downloadBytes)],
+        ["Licence", info.license || "Not specified"],
+        ["Runtime", info.runtime || "—"],
+        ["Version", info.version || "—"],
+      ];
+      for (const [k, v] of rows) {
+        const line = document.createElement("div");
+        const strong = document.createElement("strong");
+        strong.textContent = `${k}: `;
+        line.append(strong, document.createTextNode(String(v)));
+        stratInfo.appendChild(line);
+      }
+      stratInfo.classList.remove("hidden");
+      btnStratLoad.classList.remove("hidden");
+      stratStatus.textContent = "Review the download size and licence above before starting the model.";
+    } catch {
+      stratStatus.textContent =
+        "Strategist module is not present in this build (web/strategist/index.js missing). The colony runs normally without it.";
+      btnStratCheck.disabled = false;
+    }
+  });
+
+  btnStratLoad.addEventListener("click", async () => {
+    if (!stratModule) return;
+    btnStratLoad.disabled = true;
+    stratStatus.textContent = "Loading strategist model…";
+    try {
+      stratInstance = await stratModule.createStrategist({
+        onStatus(msg) {
+          stratStatus.textContent = typeof msg === "string" ? msg : String(msg?.text || msg?.status || "Working…");
+        },
+      });
+      await stratInstance.load();
+      stratActive = true;
+      lastStratCallMs = 0;
+      btnStratLoad.classList.add("hidden");
+      btnStratStop.classList.remove("hidden");
+      stratStatus.textContent = "Strategist running for Colony A (updates at most every 5 seconds).";
+      appendStratLog(`[tick ${Math.round(stats0[0])}] Strategist started for Colony A.`);
+    } catch (err) {
+      stratStatus.textContent = `Strategist could not start: ${err && err.message ? err.message : "unknown error"}`;
+      btnStratLoad.disabled = false;
+    }
+  });
+
+  btnStratStop.addEventListener("click", () => {
+    stratActive = false;
+    stratInFlight = false;
+    if (stratInstance && typeof stratInstance.dispose === "function") {
+      try {
+        stratInstance.dispose();
+      } catch {
+        // Ignore cleanup error
+      }
+    }
+    stratInstance = null;
+    btnStratStop.classList.add("hidden");
+    btnStratLoad.classList.remove("hidden");
+    btnStratLoad.disabled = false;
+    stratStatus.textContent = "Strategist stopped and unloaded.";
+  });
+
+  function maybePollStrategist(now) {
+    if (!stratActive || !stratInstance || stratInFlight || state.paused || !state.world) return;
+    if (now - lastStratCallMs < STRATEGIST_INTERVAL_MS) return;
+    lastStratCallMs = now;
+    stratInFlight = true;
+
+    const callEpoch = state.worldEpoch;
+    // Contract: copied Float32Array(20) for colony 0, and up to 12 copied { tick, stats } oldest first
+    const statsCopy = new Float32Array(stats0);
+    const historyCopy = state.stratHistory.map((entry) => ({
+      tick: entry.tick,
+      stats: new Float32Array(entry.stats),
+    }));
+
+    Promise.resolve()
+      .then(() => stratInstance.decide(statsCopy, historyCopy))
+      .then((actions) => {
+        stratInFlight = false;
+        // Contract: drop answers that come back after the world was restarted
+        if (!stratActive || callEpoch !== state.worldEpoch || !state.world) return;
+        if (!Array.isArray(actions)) return;
+        const appliedTick = Math.round(stats0[0]);
+        let appliedCount = 0;
+        for (const item of actions) {
+          if (appliedCount >= 3) break;
+          if (!item || typeof item !== "object") continue;
+          const spec = STRATEGIST_TOOLS[item.tool];
+          if (!spec) continue;
+          const val = Number(item.value);
+          if (!Number.isFinite(val) || val < spec.min || val > spec.max) continue;
+          // Apply to colony 0 only
+          state.world.set(0, spec.key, val);
+          appliedCount++;
+          const reason = typeof item.reason === "string" && item.reason.trim() ? ` — ${item.reason.trim()}` : "";
+          appendStratLog(`[tick ${appliedTick}] ${spec.label} = ${val.toFixed(2)}${reason}`);
+        }
+      })
+      .catch(() => {
+        stratInFlight = false;
+      });
+  }
+
+  // --- Mode Menu & Optional Arena ---
+  const modeBtns = Array.from(document.querySelectorAll("[data-mode]"));
+  const viewLiving = document.getElementById("view-living");
+  const viewComing = document.getElementById("view-coming");
+  const viewArena = document.getElementById("view-arena");
+  const comingTitle = document.getElementById("coming-title");
+  const comingDesc = document.getElementById("coming-desc");
+
+  let arenaModule = null;
+  let arenaChecked = false;
+
+  const FALLBACK_ARENA_ENTRIES = [
+    {
+      format: 1,
+      name: "Default Rules",
+      author: "prototype",
+      brain: 0,
+      notes: "Engine default rule-based colony",
+    },
+    {
+      format: 1,
+      name: "Default Network",
+      author: "prototype",
+      brain: 1,
+      notes: "Engine default 10-4-3 neural network colony",
+    },
+  ];
+
+  async function tryLoadArenaModule() {
+    if (arenaChecked) return arenaModule;
+    arenaChecked = true;
+    const candidates = ["./arena/index.js", "../arena/index.js"];
+    for (const url of candidates) {
+      try {
+        const mod = await import(url);
+        if (mod && typeof mod.checkEntry === "function" && typeof mod.playMatch === "function") {
+          arenaModule = mod;
+          const arenaBtn = document.querySelector('[data-mode="arena"]');
+          if (arenaBtn) arenaBtn.classList.remove("is-coming");
+          return mod;
+        }
+      } catch {
+        // Missing in this checkout/build
+      }
+    }
+    return null;
+  }
+
+  const arenaStatus = document.getElementById("arena-status");
+  const arenaControls = document.getElementById("arena-controls");
+  const arenaSelA = document.getElementById("arena-select-a");
+  const arenaSelB = document.getElementById("arena-select-b");
+  const arenaJsonA = document.getElementById("arena-json-a");
+  const arenaJsonB = document.getElementById("arena-json-b");
+  const arenaValidA = document.getElementById("arena-valid-a");
+  const arenaValidB = document.getElementById("arena-valid-b");
+  const arenaOutput = document.getElementById("arena-output");
+  const btnArenaRun = document.getElementById("btn-arena-run");
+  let arenaSetupDone = false;
+
+  function validateArenaJson(textarea, statusEl) {
+    try {
+      const parsed = JSON.parse(textarea.value);
+      if (arenaModule && typeof arenaModule.checkEntry === "function") {
+        const res = arenaModule.checkEntry(parsed);
+        if (res === false || (res && res.ok === false)) {
+          const msg = (res && (res.error || res.reason || res.message)) || "Entry rejected by checkEntry().";
+          statusEl.textContent = `Invalid: ${msg}`;
+          return null;
+        }
+      }
+      statusEl.textContent = `Valid entry: ${parsed.name || "Unnamed"} (brain ${parsed.brain ?? 0})`;
+      return parsed;
+    } catch (err) {
+      statusEl.textContent = `JSON error: ${err.message}`;
+      return null;
+    }
+  }
+
+  async function openArenaView() {
+    const mod = await tryLoadArenaModule();
+    if (!mod) {
+      arenaStatus.textContent =
+        "Arena is coming next — arena/index.js is not present in this build yet. Once present, you will be able to pick two entries or paste JSON, run a deterministic match, and see the score.";
+      arenaControls.classList.add("hidden");
+      return;
+    }
+    arenaStatus.textContent = `Arena ready (${loaded.isStandin ? "running on JS stand-in" : "running on WebAssembly engine"}). Pick two entries or paste JSON below.`;
+    arenaControls.classList.remove("hidden");
+
+    if (!arenaSetupDone) {
+      arenaSetupDone = true;
+      const presets = Array.isArray(mod.baselines) && mod.baselines.length > 0 ? mod.baselines : FALLBACK_ARENA_ENTRIES;
+      for (const [sel, ta, defIdx] of [
+        [arenaSelA, arenaJsonA, 0],
+        [arenaSelB, arenaJsonB, Math.min(1, presets.length - 1)],
+      ]) {
+        sel.innerHTML = "";
+        presets.forEach((entry, idx) => {
+          const opt = document.createElement("option");
+          opt.value = String(idx);
+          opt.textContent = `${entry.name || `Entry ${idx + 1}`} (${entry.brain === 1 ? "Network" : "Rules"})`;
+          sel.appendChild(opt);
+        });
+        sel.value = String(defIdx);
+        ta.value = JSON.stringify(presets[defIdx], null, 2);
+        sel.addEventListener("change", () => {
+          const picked = presets[Number(sel.value)];
+          if (picked) {
+            ta.value = JSON.stringify(picked, null, 2);
+            validateArenaJson(ta, ta === arenaJsonA ? arenaValidA : arenaValidB);
+          }
+        });
+      }
+      arenaJsonA.addEventListener("input", () => validateArenaJson(arenaJsonA, arenaValidA));
+      arenaJsonB.addEventListener("input", () => validateArenaJson(arenaJsonB, arenaValidB));
+      validateArenaJson(arenaJsonA, arenaValidA);
+      validateArenaJson(arenaJsonB, arenaValidB);
+
+      btnArenaRun.addEventListener("click", async () => {
+        const entryA = validateArenaJson(arenaJsonA, arenaValidA);
+        const entryB = validateArenaJson(arenaJsonB, arenaValidB);
+        if (!entryA || !entryB) return;
+        btnArenaRun.disabled = true;
+        arenaOutput.classList.remove("hidden");
+        arenaOutput.textContent = "Running match…";
+        try {
+          const seed = Number(document.getElementById("arena-seed").value) >>> 0 || 1155;
+          const ticks = Number(document.getElementById("arena-ticks").value) | 0 || 3600;
+          const result = await mod.playMatch(engine, entryA, entryB, { seed, ticks });
+          arenaOutput.textContent = JSON.stringify(
+            result,
+            (_k, v) => (typeof v === "bigint" ? `0x${v.toString(16)}` : v),
+            2
+          );
+        } catch (err) {
+          arenaOutput.textContent = `Match failed: ${err && err.message ? err.message : String(err)}`;
+        } finally {
+          btnArenaRun.disabled = false;
+        }
+      });
+    }
+  }
+
+  function switchMode(mode) {
+    state.activeMode = mode;
+    for (const b of modeBtns) {
+      const active = b.dataset.mode === mode;
+      b.classList.toggle("is-active", active);
+      b.setAttribute("aria-pressed", String(active));
+    }
+    viewLiving.classList.toggle("hidden", mode !== "living");
+    viewComing.classList.toggle("hidden", !(mode in COMING_MODES));
+    viewArena.classList.toggle("hidden", mode !== "arena");
+
+    if (mode in COMING_MODES) {
+      comingTitle.textContent = COMING_MODES[mode].title;
+      comingDesc.textContent = COMING_MODES[mode].desc;
+    } else if (mode === "arena") {
+      openArenaView();
+    }
+  }
+
+  for (const b of modeBtns) {
+    b.addEventListener("click", () => switchMode(b.dataset.mode));
+  }
+  document.getElementById("btn-back-living-coming").addEventListener("click", () => switchMode("living"));
+  document.getElementById("btn-back-living-arena").addEventListener("click", () => switchMode("living"));
+
+  // Quietly probe if arena/index.js exists so the menu button loses dashed styling when available
+  if (location.protocol === "http:" || location.protocol === "https:") {
+    tryLoadArenaModule();
+  }
+
+  // --- Keyboard Shortcuts ---
+  window.addEventListener("keydown", (ev) => {
+    const tag = ev.target && ev.target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (state.activeMode !== "living") return;
+
+    if (ev.code === "Space") {
+      ev.preventDefault();
+      setPaused(!state.paused);
+    } else if (ev.key === "1") setTool("inspect");
+    else if (ev.key === "2") setTool("food");
+    else if (ev.key === "3") setTool("wall");
+    else if (ev.key === "4") setTool("erase");
+    else if (ev.key === "5") setTool("remove-ants");
+    else if (ev.key === "6") setTool("wipe-scent");
+    else if (ev.key === "r" || ev.key === "R") createFreshWorld();
+    else if (ev.key === "Escape") {
+      state.selectedAntId = -1;
+      updateInspectorUI(null);
+    } else if (ev.key === "[") {
+      setSpeed(state.speed === 16 ? 4 : 1);
+    } else if (ev.key === "]") {
+      setSpeed(state.speed === 1 ? 4 : 16);
+    }
+  });
+
+  // --- Responsive Canvas Sizing ---
+  function syncCanvasSize() {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      renderer.resize(rect.width, rect.height, dpr);
+    }
+  }
+  const resizeObserver = new ResizeObserver(() => {
+    syncCanvasSize();
+    updateCharts();
+  });
+  resizeObserver.observe(canvas);
+
+  // --- Main 30-ticks/s Simulation & Render Loop ---
+  let lastFrameMs = performance.now();
+  let accumulatorMs = 0;
+  let lastUiUpdateMs = 0;
+
+  function tickLoop(now) {
+    requestAnimationFrame(tickLoop);
+    if (state.activeMode !== "living" || !state.world) {
+      lastFrameMs = now;
+      return;
+    }
+
+    const frameStart = performance.now();
+    // Clamp dt so background tabs don't cause giant simulation spikes
+    const dtMs = Math.min(Math.max(0, now - lastFrameMs), 150);
+    lastFrameMs = now;
+
+    // Fixed 30 ticks/s simulation; drop excess ticks if machine falls behind rather than freezing
+    const simStart = performance.now();
+    if (!state.paused) {
+      const maxAccum = TICK_MS * state.speed * 2;
+      accumulatorMs = Math.min(accumulatorMs + dtMs * state.speed, maxAccum);
+
+      let ticksBudget = Math.floor(accumulatorMs / TICK_MS);
+      if (ticksBudget > 0) {
+        let ticksDone = 0;
+        const stepChunk = state.speed >= 16 ? 4 : 1;
+        while (ticksDone < ticksBudget) {
+          const runN = Math.min(stepChunk, ticksBudget - ticksDone);
+          state.world.step(runN);
+          ticksDone += runN;
+          if (performance.now() - simStart >= MAX_FRAME_SIM_MS) {
+            // Machine is behind: drop remaining accumulated ticks rather than freezing
+            accumulatorMs = 0;
+            break;
+          }
+        }
+        if (accumulatorMs > 0) {
+          accumulatorMs -= ticksDone * TICK_MS;
+        }
+      }
+    }
+    const simElapsed = performance.now() - simStart;
+
+    // Read state buffers once per frame & draw
+    readAllBuffers();
+    const selectedRec = findSelectedAntRecord();
+
+    const renderStart = performance.now();
+    renderer.render({
+      theme,
+      scentMode: state.scentMode,
+      field0Food,
+      field0Home,
+      field1Food,
+      field1Home,
+      hasColony1: state.colonies === 2,
+      things: thingsBuf,
+      thingCount: state.lastThingCount,
+      ants: antsBuf,
+      antCount: state.lastAntCount,
+      selectedAnt: selectedRec,
+      brush: state.brush,
+      reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
+      timeSec: now * 0.001,
+    });
+    const renderElapsed = performance.now() - renderStart;
+    const totalElapsed = performance.now() - frameStart;
+
+    perf.frameTimes.push(totalElapsed);
+    perf.simTimes.push(simElapsed);
+    perf.renderTimes.push(renderElapsed);
+    if (perf.frameTimes.length > 180) {
+      perf.frameTimes.shift();
+      perf.simTimes.shift();
+      perf.renderTimes.shift();
+    }
+
+    perf.framesSinceUpdate++;
+    if (now - perf.lastFpsUpdate >= 500) {
+      perf.fps = Math.round((perf.framesSinceUpdate * 1000) / (now - perf.lastFpsUpdate));
+      perf.framesSinceUpdate = 0;
+      perf.lastFpsUpdate = now;
+      metricFps.textContent = `${perf.fps} fps`;
+    }
+
+    // Throttle DOM text & chart updates to ~6 Hz so rendering stays silky smooth
+    if (now - lastUiUpdateMs >= 160) {
+      lastUiUpdateMs = now;
+      sampleHistoryIfNeeded(false);
+      updateStatsUI();
+      updateCharts();
+      if (selectedRec || state.selectedAntId > 0) {
+        updateInspectorUI(selectedRec);
+      }
+    }
+
+    maybePollStrategist(now);
+  }
+
+  // Expose lightweight diagnostic hook for headless browser verification & benchmarking
+  window.__AI_ANT__ = {
+    getInfo() {
+      const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
+      const p95 = (arr) => {
+        if (!arr.length) return 0;
+        const s = [...arr].sort((a, b) => a - b);
+        return s[Math.min(s.length - 1, Math.floor(s.length * 0.95))];
+      };
+      return {
+        isStandin: loaded.isStandin,
+        engineSource: loaded.source,
+        wasmBytes: loaded.wasmBytes,
+        backend: renderer.backend,
+        rendererInfo: renderer.rendererInfo,
+        isSoftware: renderer.isSoftware,
+        antCount: state.lastAntCount,
+        thingCount: state.lastThingCount,
+        tick: Math.round(stats0[0]),
+        fps: perf.fps,
+        avgFrameMs: Number(avg(perf.frameTimes).toFixed(2)),
+        p95FrameMs: Number(p95(perf.frameTimes).toFixed(2)),
+        avgSimMs: Number(avg(perf.simTimes).toFixed(2)),
+        avgRenderMs: Number(avg(perf.renderTimes).toFixed(2)),
+        samples: perf.frameTimes.length,
+        theme,
+      };
+    },
+    setPopulation(perColony) {
+      state.startAdults = perColony;
+      createFreshWorld(perColony);
+      perf.frameTimes.length = 0;
+      perf.simTimes.length = 0;
+      perf.renderTimes.length = 0;
+    },
+    setTheme(t) {
+      applyTheme(t);
+    },
+    selectFirstAnt() {
+      if (state.lastAntCount > 0) {
+        state.selectedAntId = Math.round(antsBuf[7]);
+        updateInspectorUI(findSelectedAntRecord());
+        return state.selectedAntId;
+      }
+      return -1;
+    },
+    switchMode,
+  };
+
+  // Start immediately — no start screen!
+  applyTheme(theme);
+  syncCanvasSize();
+  createFreshWorld();
+  requestAnimationFrame(tickLoop);
+}
+
+boot().catch((err) => {
+  const badge = document.getElementById("engine-badge");
+  if (badge) badge.textContent = `Init error: ${err.message}`;
+  console.error(err);
+});
