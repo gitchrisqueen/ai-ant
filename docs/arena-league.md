@@ -1,6 +1,6 @@
 # Arena league: design
 
-Status: proposal, 2026-12-28. Nothing is built. Numbers are **measured** on this host, **simulated** (a model, not real entries), an **estimate**, or linked. The score formula and the entry format are being designed in `docs/arena-scoring.md` on `proto/arena-scoring`, which held only an outline when this was written. This design works with either kind of contest.
+Status: proposal, 2026-12-28. Nothing is built. Numbers are **measured** on an 8-core x86_64 machine, **simulated** (a model, not real entries), an **estimate**, or linked. The score formula and the entry format are being designed in `docs/arena-scoring.md` on `proto/arena-scoring`, which held only an outline when this was written. This design works with either kind of contest.
 
 ## Decisions
 
@@ -119,7 +119,7 @@ The climb is a little more accurate when there are no circles, at twice the matc
 
 ### Cost
 
-Processor time on an AMD EPYC 9354P with other work running: 5.13 s for a two-colony match (7 matches, 4.7 to 5.6), 2.88 s for a colony alone (6 runs). Runner times are an **estimate**: 1.5 times slower, 2 cores. That looks cautious: the quick behaviour tests took 14 s on a GitHub runner (CI run 52382172080) and 16 s of processor time here, on slightly different commits.
+Processor time on an 8-core x86_64 machine with other work running: 5.13 s for a two-colony match (7 matches, 4.7 to 5.6), 2.88 s for a colony alone (6 runs). Runner times are an **estimate**: 1.5 times slower, 2 cores. That looks cautious: the quick behaviour tests took 14 s on a GitHub runner (CI run 52382172080) and 16 s of processor time on that machine, on slightly different commits.
 
 | Per entry | Matches: average / most | Processor minutes here | Runner time (estimate) |
 |---|---|---|---|

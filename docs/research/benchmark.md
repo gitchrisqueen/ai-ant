@@ -2,7 +2,7 @@
 
 Research notes on fair head-to-head evaluation, uncertainty-aware rating, anti-cheating, non-deterministic AI handling, and safe WebAssembly execution for user-submitted brains.
 
-**Number labels used throughout:** `[measured]` = simulated on this machine (Python 3.15.2); `[quoted]` = taken directly from an opened source; `[contract]` = taken from `docs/contract.md`; `[derived]` = arithmetic from match parameters. Unmarked caps, horizons, and thresholds in Sections 2–3 are proposed design constants.
+**Number labels used throughout:** `[measured]` = simulated on an 8-core x86_64 machine (Python 3.15.2); `[quoted]` = taken directly from an opened source; `[contract]` = taken from `docs/contract.md`; `[derived]` = arithmetic from match parameters. Unmarked caps, horizons, and thresholds in Sections 2–3 are proposed design constants.
 
 ---
 

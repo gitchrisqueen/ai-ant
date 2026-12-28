@@ -2,7 +2,7 @@
 
 Research notes on decision methods, multilevel selection, experimental controls, and the version 2 brain contract.
 
-**Number labels used throughout:** `[measured]` = timed on this machine (AMD EPYC 9354P, Node.js v22.23.4, single-threaded JS `Float32Array`, 5,000 ants); `[quoted]` = taken directly from an opened source; `[contract]` = taken from `docs/contract.md`; `[derived]` = arithmetic from architecture dimensions. Unmarked sizes, budgets, and thresholds in Sections 2–4 are proposed design constants. Actual compiled Blood v0.0.25 WebAssembly timings are **unverified** because `core/brain.blood` is not on this branch yet.
+**Number labels used throughout:** `[measured]` = timed on an 8-core x86_64 machine (Node.js v22.23.4, single-threaded JS `Float32Array`, 5,000 ants); `[quoted]` = taken directly from an opened source; `[contract]` = taken from `docs/contract.md`; `[derived]` = arithmetic from architecture dimensions. Unmarked sizes, budgets, and thresholds in Sections 2–4 are proposed design constants. Actual compiled Blood v0.0.25 WebAssembly timings are **unverified** because `core/brain.blood` is not on this branch yet.
 
 ---
 

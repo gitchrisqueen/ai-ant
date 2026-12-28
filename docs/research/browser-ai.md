@@ -122,7 +122,7 @@ Model metadata is decoupled from the strategist core in `web/strategist/models.j
 
 ## Measured CPU Baseline (20 Trials)
 
-Measured on this host (8-vCPU x86_64 Linux, Node.js `v22.23.4`, CPU only via `onnxruntime-node@1.31.1`) using the actual strategist code (`web/strategist/adapters/transformers.js`, `prompt.js`, `schema.js`) against `onnx-community/Qwen3-0.6B-ONNX-OPT` at revision `4799e655597b49210adb5c1ebe5b9d3bd04005a0` (`dtype: "q4"`, `max_new_tokens: 128`, `enable_thinking: false`, `StructuredOutputProcessor` JSON Schema):
+Measured on an 8-core x86_64 machine (Linux, Node.js `v22.23.4`, CPU only via `onnxruntime-node@1.31.1`) using the actual strategist code (`web/strategist/adapters/transformers.js`, `prompt.js`, `schema.js`) against `onnx-community/Qwen3-0.6B-ONNX-OPT` at revision `4799e655597b49210adb5c1ebe5b9d3bd04005a0` (`dtype: "q4"`, `max_new_tokens: 128`, `enable_thinking: false`, `StructuredOutputProcessor` JSON Schema):
 
 - **Cached model load + grammar warmup:** `2,314 ms` (cold download + load: `14,080 ms` for ~412.5 MB of `q4` weights + tokenizer, stored outside the repo).
 - **Valid outputs (strict `parseModelOutput` + `validateActions`):** **20 / 20 (100%)**.

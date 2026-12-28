@@ -150,7 +150,7 @@ Contours, marks and colony shapes always stay.
 4. **Cross-check** with `EXT_disjoint_timer_query_webgl2`, in [70% of Chrome, almost no Firefox or Safari](https://web3dsurvey.com/webgl2/extensions/EXT_disjoint_timer_query_webgl2).
 5. **Pictures:** seed 1155, ticks 1,800 and 5,400, three zooms, both themes, 390, 1440 and 1920 wide.
 
-Run it on the UHD 630 laptop, not this server.
+Run it on the UHD 630 laptop, not on a machine without a graphics card.
 
 ## 6. Accessibility
 
