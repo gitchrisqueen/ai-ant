@@ -1425,3 +1425,55 @@ test("the fixed set is scored against answers written beforehand, and the adviso
     assert.ok(scoreAnswers(SITUATIONS.map(() => [letter])).n <= 5, letter);
   }
 });
+
+test("a replacement worker must pass the health check, and non-finite logits reject a decision", async () => {
+  const good = judgeHealth(healthResults((c) => [rightToken(c)]));
+  const bad = judgeHealth(healthResults((c) => [rightToken(c)], { nan: 1, inf: 0 }));
+  const scores = { A: 9, B: 0, C: 0, D: 0, E: 0, F: 0 };
+  // The first worker passes and then hangs. Its replacement answers with finite letter
+  // scores beside non-finite logits.
+  const run = async (replacementHealth) => {
+    const checks = [];
+    const records = [];
+    let workers = 0;
+    const strategist = await createStrategist({
+      timeoutMs: 20,
+      onDecision: (d) => records.push(d),
+      workerFactory: () => {
+        const n = workers++;
+        const w = {
+          onmessage: null,
+          onerror: null,
+          postMessage(msg) {
+            const send = (data) => queueMicrotask(() => w.onmessage?.({ data }));
+            if (msg.type === "load") {
+              checks.push(msg.healthCheck);
+              const health = n === 0 ? good : replacementHealth;
+              send({ id: msg.id, type: "loaded", device: "webgpu", health });
+            } else if (n > 0) {
+              const nonFinite = { nan: 3, inf: 0 };
+              send({ id: msg.id, type: "result", rawText: "A", scores, nonFinite, durationMs: 1 });
+            }
+          },
+          terminate() {},
+        };
+        return w;
+      },
+    });
+    await strategist.load();
+    await strategist.decide(makeStats({ tick: 300 }), []);
+    await new Promise((r) => setTimeout(r, 10));
+    const actions = await strategist.decide(makeStats({ tick: 450 }), []);
+    strategist.dispose();
+    return { checks, actions, last: records.at(-1) };
+  };
+
+  const refused = await run(bad);
+  assert.deepEqual(refused.checks, [true, true]);
+  assert.deepEqual(refused.actions, [], "an unchecked or failed replacement must not steer");
+
+  const rejected = await run(good);
+  assert.deepEqual(rejected.actions, [], "non-finite logits reject the decision");
+  assert.equal(rejected.last.valid, false);
+  assert.match(rejected.last.error, /non-finite/);
+});

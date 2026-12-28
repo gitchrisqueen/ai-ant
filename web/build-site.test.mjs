@@ -153,6 +153,9 @@ test("the published site holds no Node-only Arena files or package manifests", a
     await buildSite({ buildDir: tmp, siteDir, singleHtmlPath: join(tmp, "ai-ant.html") });
     assert.deepEqual(readdirSync(join(siteDir, "arena")), ["index.js"]);
     assert.equal(existsSync(join(siteDir, "strategist", "package.json")), false);
+    // The test bench downloads models and can run an unhealthy one: local use only.
+    assert.equal(existsSync(join(__dirname, "strategist", "bench.html")), true);
+    assert.equal(existsSync(join(siteDir, "strategist", "bench.html")), false);
     assert.equal(existsSync(join(siteDir, "strategist", "models.json")), true);
   } finally {
     rmSync(tmp, { recursive: true, force: true });

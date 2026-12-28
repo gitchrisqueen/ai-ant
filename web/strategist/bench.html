@@ -100,6 +100,10 @@ try {
   entry = S.getModelEntry(modelId);
   const availability = await S.checkAvailability(modelId);
   if (!availability.available) throw new Error(availability.reason);
+  // Whatever the model claims to need, this bench only measures WebGPU.
+  if (!(await navigator.gpu?.requestAdapter())) {
+    throw new Error("Not available: this browser has no usable WebGPU adapter.");
+  }
   what.textContent =
     `${entry.name}, weights ${entry.promptFormat.dtypeWebgpu}: ${megabytes(entry.downloadBytes)} from ` +
     `huggingface.co/${entry.source} at ${entry.revision}, unless this browser already has it.`;

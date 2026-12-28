@@ -173,7 +173,6 @@ export async function createStrategist(options = {}) {
   let loadPromise = null;
   let loadedDevice = null; // a reload must reuse this so it never needs different model files
   let hasLoaded = false; // the consent given by the first load() is used up once a model has loaded
-  let healthPassed = false;
   let activeEntry = entry; // becomes the alternate weights if the visitor accepts them
   let cancelQuestion = null;
   let decideInFlight = false;
@@ -440,7 +439,7 @@ export async function createStrategist(options = {}) {
               entry: activeEntry,
               device: isReload ? loadedDevice : undefined,
               requireConsent,
-              healthCheck: !healthPassed,
+              healthCheck: true, // every new worker: passing once says nothing about the next
             },
             { stallTimeout: loadStallTimeoutMs }
           );
@@ -452,7 +451,6 @@ export async function createStrategist(options = {}) {
           loadedDevice = loaded?.device ?? null;
           hasLoaded = true;
           if (loaded?.health) {
-            healthPassed = loaded.health.healthy;
             emit({
               state: "loading",
               phase: "health-result",
@@ -636,6 +634,19 @@ export async function createStrategist(options = {}) {
             actions: [],
             valid: false,
             error: res.error,
+            durationMs,
+          });
+          return [];
+        }
+
+        const { nan = 0, inf = 0 } = res?.nonFinite ?? {};
+        if (nan > 0 || inf > 0) {
+          recordDecision({
+            stats: statsCopy,
+            historyTicks,
+            actions: [],
+            valid: false,
+            error: `the model produced non-finite scores (NaN ${nan}, infinite ${inf})`,
             durationMs,
           });
           return [];

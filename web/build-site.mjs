@@ -220,9 +220,10 @@ export function stampLicence(html, licence, { inline = false } = {}) {
   });
 }
 
-// Notes for developers, tests and package manifests are not part of the published site.
+// Notes for developers, tests, package manifests and the strategist's test bench are not part
+// of the published site. The bench is for local runs against web/ itself.
 function isPublished(path) {
-  return !/(\.md|\.test\.m?js|(^|[\\/])package\.json)$|[\\/]test$/.test(path);
+  return !/(\.md|\.test\.m?js|(^|[\\/])package\.json|[\\/]strategist[\\/]bench\.html)$|[\\/]test$/.test(path);
 }
 
 function copyWebToSite(webDir, siteDir) {
