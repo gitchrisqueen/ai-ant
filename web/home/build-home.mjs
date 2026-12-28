@@ -93,13 +93,16 @@ function bloodFacts({ facts, wasmBytes, tests, bloodVersion, repoUrl }) {
     const how = `measured ${step.date} on ${step.machine}, ${step.runtime}`;
     list.push([`${step.ms} ms`, `One step with ${number(step.ants)} ants (median), ${how}.`]);
   }
+  // Each link stands last and alone, so it can be tall enough to tap without breaking a sentence.
+  const source = (href, label) => `<a class="tap" href="${href}">${label}</a>`;
   list.push([
     facts.bloodRepositoryCreated,
-    `<a href="https://api.github.com/repos/anomalyco/blood">Blood’s public repository was created</a>. We use version ${bloodVersion}.`,
+    `Blood’s public repository was created. We use version ${bloodVersion}. ` +
+      source("https://api.github.com/repos/anomalyco/blood", "GitHub’s record"),
   ]);
   list.push([
     facts.engineStart.date,
-    `<a href="${repoUrl}/commit/${facts.engineStart.commit}">Our first commit of the engine</a> (UTC).`,
+    `Our first commit of the engine (UTC). ${source(`${repoUrl}/commit/${facts.engineStart.commit}`, "See the commit")}`,
   ]);
   return list.map(([value, label]) => `        <div><dt>${label}</dt><dd>${value}</dd></div>`).join("\n");
 }
@@ -107,6 +110,16 @@ function bloodFacts({ facts, wasmBytes, tests, bloodVersion, repoUrl }) {
 function testRow({ pass, question }) {
   const [kind, word] = pass ? ["pass", "✓ passes"] : ["fail", "✗ fails"];
   return `        <li class="${kind}"><b>${word}</b><span>${question}</span></li>`;
+}
+
+// The sentence under the test count. It follows facts.json, however many tests fail, and it never
+// says that colonies evolve.
+export function statusNote(stage, tests) {
+  const failing = tests.filter((t) => !t.pass).length;
+  const opening = `This is a ${stage.toLowerCase()}.`;
+  if (failing === 0) return opening;
+  const fails = failing === 1 ? "One test still fails" : `${failing} tests still fail`;
+  return `${opening} ${fails}, and nothing here shows that colonies evolve.`;
 }
 
 export function buildHome({ siteDir, root, homeDir = HERE, wasmBytes, commit, licence }) {
@@ -166,6 +179,7 @@ export function buildHome({ siteDir, root, homeDir = HERE, wasmBytes, commit, li
     SCRIPT: read(homeDir, "home.js"),
     STAGE: facts.stage,
     STATUS_DATE: facts.statusDate,
+    STATUS_NOTE: statusNote(facts.stage, tests),
     PASSED: passed,
     TOTAL: tests.length,
     TESTS: tests.map(testRow).join("\n"),
