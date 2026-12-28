@@ -62,6 +62,9 @@ async function main() {
     `AI_ANT scenarios (rules v${RULES_VERSION}, ${quick ? "quick" : "full"}, ${seeds.length} seeds: ${seeds.join(",")})`,
   );
 
+  const quickNote = quick ? " [smoke test, not a verdict]" : "";
+  if (quick) console.log("smoke test, not a verdict");
+
   const results = [];
   let failures = 0;
 
@@ -101,6 +104,7 @@ async function main() {
         rulesVersion: RULES_VERSION,
         timestamp: new Date().toISOString(),
         quick,
+        verdict: quick ? "smoke test, not a verdict" : "full run",
         seeds,
         wasmPath,
         failures,
@@ -124,7 +128,7 @@ async function main() {
 
   const totalS = (performance.now() - tStart) / 1000;
   console.log(
-    `\nSummary (rules v${RULES_VERSION}): ${selected.length - failures}/${selected.length} scenarios passed in ${totalS.toFixed(2)}s`,
+    `\nSummary (rules v${RULES_VERSION}): ${selected.length - failures}/${selected.length} scenarios passed in ${totalS.toFixed(2)}s${quickNote}`,
   );
 
   if (failures > 0) {

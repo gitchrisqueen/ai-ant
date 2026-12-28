@@ -42,7 +42,7 @@ export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
 ]);
 
-export const QUICK_SEEDS = Object.freeze([101, 102]);
+export const QUICK_SEEDS = Object.freeze([101, 102, 103]);
 
 const GENE_NAMES = [
   "speed",
