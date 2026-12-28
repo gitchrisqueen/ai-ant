@@ -287,26 +287,28 @@ export const trailScenario = {
 };
 
 // ---------------------------------------------------------------------------
-// 2. reroute: wall across busy trail, deliveries recover
+// 2. reroute: wall across busy trail hurts deliveries, then deliveries recover
 // ---------------------------------------------------------------------------
 export const rerouteScenario = {
   name: "reroute",
   passRule:
-    "median preRate >= 15/30s; wall blocks direct interior (med wallIntrusion < 2%); after wall median recoveryRatio >= 0.35 AND postRate >= 10/30s in >= 70% of seeds",
+    "med preRate >= 15/30s; wall crosses active trail (med preBand >= 10%, >= 5% in >= 80% seeds); med wallIntrusion < 2%; clear drop vs paired no-wall control (med drop/ctrl <= 70%, drop < ctrl in >= 80% seeds); recovery (med post > drop, med post/pre >= 35%, post >= 10/30s in >= 70% seeds)",
   run(engine, { seeds = FULL_SEEDS, quick = false } = {}) {
     const { width, height, foodDist, margin, wallHalf } = worldDims(quick);
     const winTicks = 900; // 30 simulated seconds
+    const dropWinTicks = 450; // immediate 15 s shock window right after wall lands
     const preEnd = quick ? 1800 : 2700;
     const preMeasureStart = preEnd - winTicks;
     const postDuration = quick ? 2700 : 3600;
     const recoverWindowTicks = quick ? 900 : 1800;
     const sampleEvery = 60;
+    const wallRadius = 14;
     const maxAnts = 1000;
     const antsBuf = new Float32Array(maxAnts * ANT_STRIDE);
     const statsBuf = new Float32Array(STATS_LEN);
     const perSeed = [];
 
-    for (const seed of seeds) {
+    const setupWorld = (seed) => {
       const w = createOrThrow(engine, {
         seed,
         width,
@@ -321,106 +323,186 @@ export const rerouteScenario = {
         assertEraseAllFood(w, "reroute clear starting food");
         const food = pickFoodSite(nest, w.width, w.height, foodDist, margin);
         assertAddFood(w, food.x, food.y, 25000, "reroute food source");
+        return { w, nest, food };
+      } catch (err) {
+        w.free();
+        throw err;
+      }
+    };
+
+    const buildWallSpecs = (nest, food, w) => {
+      const dx = food.x - nest.x;
+      const dy = food.y - nest.y;
+      const len = Math.hypot(dx, dy);
+      const px = -dy / len;
+      const py = dx / len;
+      const mx = (nest.x + food.x) / 2;
+      const my = (nest.y + food.y) / 2;
+      const stepDist = 16;
+      const walls = [];
+      for (let off = -wallHalf; off <= wallHalf; off += stepDist) {
+        const wx = mx + px * off;
+        const wy = my + py * off;
+        if (wx >= 32 && wx <= w.width - 32 && wy >= 32 && wy <= w.height - 32) {
+          walls.push({ x: wx, y: wy, r: wallRadius });
+        }
+      }
+      return walls;
+    };
+
+    const countAntsNearWalls = (w, walls, r2) => {
+      const n = w.readAnts(antsBuf);
+      let outside = 0;
+      let hits = 0;
+      for (let i = 0; i < n; i++) {
+        const o = i * ANT_STRIDE;
+        if (Math.round(antsBuf[o + 4]) !== 0) continue;
+        if (Math.round(antsBuf[o + 3]) === ANT_STATE.NEST) continue;
+        outside++;
+        const ax = antsBuf[o];
+        const ay = antsBuf[o + 1];
+        for (let j = 0; j < walls.length; j++) {
+          const ddx = ax - walls[j].x;
+          const ddy = ay - walls[j].y;
+          if (ddx * ddx + ddy * ddy < r2) {
+            hits++;
+            break;
+          }
+        }
+      }
+      return { outside, hits };
+    };
+
+    for (const seed of seeds) {
+      // Treatment arm: wall placed at preEnd
+      const { w, nest, food } = setupWorld(seed);
+      let preRate;
+      let preWallBandShare;
+      let dropRate;
+      let postRate;
+      let wallIntrusion;
+      try {
+        const walls = buildWallSpecs(nest, food, w);
+        const bandR2 = (wallRadius + 8) * (wallRadius + 8);
+        const innerR2 = (wallRadius - 2) * (wallRadius - 2);
 
         w.step(preMeasureStart);
         const dPreStart = getDelivered(w, 0, statsBuf);
-        w.step(winTicks);
-        const dAtWall = getDelivered(w, 0, statsBuf);
-        const preRate = dAtWall - dPreStart; // per 30s
-
-        // Build perpendicular wall across the midpoint of nest->food
-        const dx = food.x - nest.x;
-        const dy = food.y - nest.y;
-        const len = Math.hypot(dx, dy);
-        const px = -dy / len;
-        const py = dx / len;
-        const mx = (nest.x + food.x) / 2;
-        const my = (nest.y + food.y) / 2;
-        const stepDist = 16;
-        const wallRadius = 14;
-        const walls = [];
-        for (let off = -wallHalf; off <= wallHalf; off += stepDist) {
-          const wx = mx + px * off;
-          const wy = my + py * off;
-          if (wx >= 32 && wx <= w.width - 32 && wy >= 32 && wy <= w.height - 32) {
-            walls.push({ x: wx, y: wy, r: wallRadius });
-          }
+        let preOut = 0;
+        let preBandHits = 0;
+        for (let t = 0; t < winTicks; t += sampleEvery) {
+          const stepN = Math.min(sampleEvery, winTicks - t);
+          w.step(stepN);
+          const s = countAntsNearWalls(w, walls, bandR2);
+          preOut += s.outside;
+          preBandHits += s.hits;
         }
+        const dAtWall = getDelivered(w, 0, statsBuf);
+        preRate = dAtWall - dPreStart; // per 30s
+        preWallBandShare = preOut > 0 ? preBandHits / preOut : 0;
+
         assertAddWalls(w, walls, "reroute barrier wall");
 
-        // Immediate post-wall 30s drop window
-        w.step(winTicks);
+        // Immediate post-wall drop window (normalized to per 30s)
+        w.step(dropWinTicks);
         const dDropEnd = getDelivered(w, 0, statsBuf);
-        const dropRate = dDropEnd - dAtWall;
+        dropRate = ((dDropEnd - dAtWall) / dropWinTicks) * winTicks;
 
         // Advance to start of final recovery window
-        const midSkip = postDuration - winTicks - recoverWindowTicks;
+        const midSkip = postDuration - dropWinTicks - recoverWindowTicks;
         if (midSkip > 0) w.step(midSkip);
         const dRecStart = getDelivered(w, 0, statsBuf);
 
-        // Measure both deliveries and whether ants stay out of the solid wall interior
         let sampledOutside = 0;
         let insideWall = 0;
-        const innerR2 = (wallRadius - 2) * (wallRadius - 2);
         for (let t = 0; t < recoverWindowTicks; t += sampleEvery) {
           const stepN = Math.min(sampleEvery, recoverWindowTicks - t);
           w.step(stepN);
-          const n = w.readAnts(antsBuf);
-          for (let i = 0; i < n; i++) {
-            const o = i * ANT_STRIDE;
-            if (Math.round(antsBuf[o + 4]) !== 0) continue;
-            if (Math.round(antsBuf[o + 3]) === ANT_STATE.NEST) continue;
-            sampledOutside++;
-            const ax = antsBuf[o];
-            const ay = antsBuf[o + 1];
-            for (let j = 0; j < walls.length; j++) {
-              const ddx = ax - walls[j].x;
-              const ddy = ay - walls[j].y;
-              if (ddx * ddx + ddy * ddy < innerR2) {
-                insideWall++;
-                break;
-              }
-            }
-          }
+          const s = countAntsNearWalls(w, walls, innerR2);
+          sampledOutside += s.outside;
+          insideWall += s.hits;
         }
         const dEnd = getDelivered(w, 0, statsBuf);
-        const postRate = ((dEnd - dRecStart) / recoverWindowTicks) * winTicks; // normalized per 30s
-        const recoveryRatio = preRate > 0 ? postRate / preRate : 0;
-        const wallIntrusion = sampledOutside > 0 ? insideWall / sampledOutside : 0;
-
-        perSeed.push({
-          seed,
-          preRate,
-          dropRate,
-          postRate,
-          recoveryRatio,
-          wallIntrusion,
-          recovered: postRate >= 10,
-        });
+        postRate = ((dEnd - dRecStart) / recoverWindowTicks) * winTicks; // normalized per 30s
+        wallIntrusion = sampledOutside > 0 ? insideWall / sampledOutside : 0;
       } finally {
         w.free();
       }
+
+      // Paired no-wall control on the exact same seed
+      const { w: ctrl } = setupWorld(seed);
+      let ctrlDropRate;
+      let ctrlPostRate;
+      try {
+        ctrl.step(preEnd);
+        const cAtWall = getDelivered(ctrl, 0, statsBuf);
+        ctrl.step(dropWinTicks);
+        const cDropEnd = getDelivered(ctrl, 0, statsBuf);
+        ctrlDropRate = ((cDropEnd - cAtWall) / dropWinTicks) * winTicks;
+
+        const midSkip = postDuration - dropWinTicks - recoverWindowTicks;
+        if (midSkip > 0) ctrl.step(midSkip);
+        const cRecStart = getDelivered(ctrl, 0, statsBuf);
+        ctrl.step(recoverWindowTicks);
+        const cEnd = getDelivered(ctrl, 0, statsBuf);
+        ctrlPostRate = ((cEnd - cRecStart) / recoverWindowTicks) * winTicks;
+      } finally {
+        ctrl.free();
+      }
+
+      const dropVsCtrl = ctrlDropRate > 0 ? dropRate / ctrlDropRate : 1;
+      const recoveryRatio = preRate > 0 ? postRate / preRate : 0;
+      const recoveryVsCtrl = ctrlPostRate > 0 ? postRate / ctrlPostRate : 0;
+
+      perSeed.push({
+        seed,
+        preRate,
+        preWallBandShare,
+        dropRate,
+        ctrlDropRate,
+        dropVsCtrl,
+        postRate,
+        ctrlPostRate,
+        recoveryRatio,
+        recoveryVsCtrl,
+        wallIntrusion,
+        crossedTrail: preWallBandShare >= 0.05,
+        hurt: dropRate < ctrlDropRate,
+        recovered: postRate >= 10,
+      });
     }
 
     const medPre = median(perSeed.map((r) => r.preRate));
+    const medPreBand = median(perSeed.map((r) => r.preWallBandShare));
     const medDrop = median(perSeed.map((r) => r.dropRate));
+    const medCtrlDrop = median(perSeed.map((r) => r.ctrlDropRate));
+    const medDropVsCtrl = median(perSeed.map((r) => r.dropVsCtrl));
     const medPost = median(perSeed.map((r) => r.postRate));
     const medRatio = median(perSeed.map((r) => r.recoveryRatio));
     const medWallIntrusion = median(perSeed.map((r) => r.wallIntrusion));
+    const crossedSeeds = perSeed.filter((r) => r.crossedTrail).length;
+    const hurtSeeds = perSeed.filter((r) => r.hurt).length;
     const recSeeds = perSeed.filter((r) => r.recovered).length;
+    const min80 = Math.ceil(seeds.length * 0.8);
     const minRecSeeds = Math.ceil(seeds.length * 0.7);
 
     const pass =
       medPre >= 15 &&
+      medPreBand >= 0.10 &&
+      crossedSeeds >= min80 &&
       medWallIntrusion < 0.02 &&
+      medDropVsCtrl <= 0.70 &&
+      hurtSeeds >= min80 &&
+      medPost > medDrop &&
       medRatio >= 0.35 &&
       recSeeds >= minRecSeeds;
 
     const noteStr = medWallIntrusion >= 0.02 ? " [ants walk through walls]" : "";
 
     const summary =
-      `pre med ${fmt(medPre, 1)}/30s -> drop ${fmt(medDrop, 1)} -> post ${fmt(medPost, 1)}/30s ` +
-      `(rec ${fmt(medRatio * 100, 1)}%, wallIn ${fmt(medWallIntrusion * 100, 1)}%, >=10 in ${recSeeds}/${seeds.length})${noteStr}`;
+      `pre ${fmt(medPre, 0)}/30s (band ${fmt(medPreBand * 100, 1)}%) -> ` +
+      `drop ${fmt(medDrop, 0)} vs ctrl ${fmt(medCtrlDrop, 0)} (${fmt(medDropVsCtrl * 100, 1)}%, hurt ${hurtSeeds}/${seeds.length}) -> ` +
+      `post ${fmt(medPost, 1)}/30s (rec ${fmt(medRatio * 100, 1)}%, wallIn ${fmt(medWallIntrusion * 100, 1)}%, >=10 in ${recSeeds}/${seeds.length})${noteStr}`;
 
     return {
       name: this.name,
@@ -428,7 +510,19 @@ export const rerouteScenario = {
       pass,
       passRule: this.passRule,
       summary,
-      metrics: { medPre, medDrop, medPost, medRatio, medWallIntrusion, recSeeds },
+      metrics: {
+        medPre,
+        medPreBand,
+        crossedSeeds,
+        medDrop,
+        medCtrlDrop,
+        medDropVsCtrl,
+        hurtSeeds,
+        medPost,
+        medRatio,
+        medWallIntrusion,
+        recSeeds,
+      },
       perSeed,
     };
   },
