@@ -887,22 +887,31 @@ async function boot() {
     }
   }
 
-  function askFallback(colIdx, mod, reason, onYes, onNo) {
-    const slot = stratSlots[colIdx];
-    const facts = getDownloadFacts(mod);
-    slot.activeEl.textContent = "AI · confirm second download";
-    slot.confirmEl.classList.remove("hidden");
-    slot.confirmEl.innerHTML = "";
-    fillFacts(slot.confirmEl, [
-      ["Graphics card start failed", reason || "no reason given"],
-      ["Second download", `${facts.cpuMb} for the processor`],
-      ["Weights from", `${facts.source} at ${facts.revision}`],
-      ["Runtime", facts.runtime],
-      ["Runtime files", facts.runtimeSources],
-    ]);
-    addChoice(slot.confirmEl, `Download ${facts.cpuMb}`, onYes, onNo);
-    slot.answerEl.textContent = "Paused before a second download.";
+  // Shows the question in the colony's panel and resolves true only if the visitor says yes.
+  function askDownload(slot, heading, rows, yesLabel) {
+    return new Promise((resolve) => {
+      const answer = (yes) => {
+        slot.answerFallback = null;
+        slot.confirmEl.classList.add("hidden");
+        slot.confirmEl.innerHTML = "";
+        resolve(yes);
+      };
+      slot.answerFallback?.(false);
+      slot.answerFallback = answer;
+      slot.activeEl.textContent = heading;
+      slot.confirmEl.classList.remove("hidden");
+      slot.confirmEl.innerHTML = "";
+      fillFacts(slot.confirmEl, rows);
+      addChoice(slot.confirmEl, yesLabel, () => answer(true), () => answer(false));
+      slot.answerEl.textContent = "Paused. Nothing more is downloaded unless you say so.";
+    });
   }
+
+  // Why a strategist is off when the visitor turned a download down. Not an error.
+  const DECLINED = {
+    FALLBACK_DOWNLOAD_DECLINED: "Off. You chose not to download the processor version. The colony carries on.",
+    DOWNLOAD_DECLINED: "Off. You chose not to download the model again. The colony carries on.",
+  };
 
   async function startAiDownload(colIdx, mod) {
     const slot = stratSlots[colIdx];
@@ -925,16 +934,35 @@ async function boot() {
         mode: "ai",
         onConfirmFallbackDownload(details) {
           if (token !== slot.runToken) return false;
-          return new Promise((resolve) => {
-            const answer = (yes) => {
-              slot.answerFallback = null;
-              slot.confirmEl.classList.add("hidden");
-              slot.confirmEl.innerHTML = "";
-              resolve(yes);
-            };
-            slot.answerFallback = answer;
-            askFallback(colIdx, mod, details?.reason, () => answer(true), () => answer(false));
-          });
+          const facts = getDownloadFacts(mod);
+          return askDownload(
+            slot,
+            "AI · confirm second download",
+            [
+              ["Graphics card start failed", details?.reason || "no reason given"],
+              ["Second download", `${facts.cpuMb} for the processor`],
+              ["Weights from", `${facts.source} at ${facts.revision}`],
+              ["Runtime", facts.runtime],
+              ["Runtime files", facts.runtimeSources],
+            ],
+            `Download ${facts.cpuMb}`,
+          );
+        },
+        // The browser no longer has the files, for example after its cache was cleared
+        onConfirmDownload(details) {
+          if (token !== slot.runToken) return false;
+          const facts = getDownloadFacts(mod);
+          const size = details?.downloadBytes ? `${(details.downloadBytes / 1e6).toFixed(1)} MB` : facts.cpuMb;
+          return askDownload(
+            slot,
+            "AI · confirm download",
+            [
+              ["The model is no longer in the browser cache", `${size} would be downloaded again`],
+              ["Weights from", `${facts.source} at ${facts.revision}`],
+              ["Runtime files", facts.runtimeSources],
+            ],
+            `Download ${size}`,
+          );
         },
         onDecision(rec) {
           if (token !== slot.runToken || slot.callEpoch !== state.worldEpoch) return;
@@ -943,6 +971,18 @@ async function boot() {
         },
         onStatus(st) {
           if (token !== slot.runToken) return;
+          // A reload after timeouts can end here, long after load() returned
+          if (DECLINED[st?.code]) {
+            stopColonyStrategist(colIdx, true);
+            slot.answerEl.textContent = DECLINED[st.code];
+            return;
+          }
+          if (st?.state === "stopped") {
+            stopColonyStrategist(colIdx, true);
+            slot.activeEl.textContent = "Off (too slow)";
+            slot.answerEl.textContent = `${st.message || "The AI strategist stopped after repeated timeouts."} The colony carries on.`;
+            return;
+          }
           const pct = typeof st?.progress === "number" ? ` (${Math.round(st.progress)}%)` : "";
           const msg = st?.message || st?.status || st?.state || "Working…";
           slot.answerEl.textContent = `${msg}${pct}`;
@@ -967,10 +1007,8 @@ async function boot() {
     } catch (err) {
       if (token !== slot.runToken) return;
       stopColonyStrategist(colIdx, true);
-      if (err?.code === "FALLBACK_DOWNLOAD_DECLINED") {
-        // The visitor's choice, not a failure
-        slot.answerEl.textContent =
-          "Off. You chose not to download the processor version. The colony carries on.";
+      if (DECLINED[err?.code]) {
+        slot.answerEl.textContent = DECLINED[err.code];
         return;
       }
       slot.activeEl.textContent = "Off (load failed)";
