@@ -1,0 +1,920 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  info,
+  manifest,
+  createStrategist,
+  describeDownload,
+  createScriptedStrategist,
+  decideScripted,
+  scriptedInfo,
+  validateActions,
+  parseModelOutput,
+  validateManifest,
+  buildPromptMessages,
+  parseStats,
+  createDecisionRecorder,
+  createReplayStrategist,
+  commandsAt,
+  checkReplayable,
+  TOOLS,
+  CONSTRAINED_JSON_SCHEMA,
+} from "./index.js";
+import { getAdapter, listRuntimes } from "./adapters/index.js";
+import * as transformersAdapter from "./adapters/transformers.js";
+
+function makeStats(overrides = {}) {
+  const s = new Float32Array(20);
+  s[0] = overrides.tick ?? 300;
+  s[1] = overrides.ants ?? 100;
+  s[2] = overrides.eggs ?? 10;
+  s[3] = overrides.larvae ?? 15;
+  s[4] = overrides.pupae ?? 8;
+  s[5] = overrides.food ?? 120;
+  s[6] = overrides.births ?? 30;
+  s[7] = overrides.deaths ?? 20;
+  s[8] = overrides.meanGen ?? 1.4;
+  s[9] = overrides.maxGen ?? 3;
+  s[10] = overrides.delivered ?? 85;
+  // Mean genes 0..7
+  for (let i = 0; i < 8; i++) s[11 + i] = 0.5;
+  if (overrides.genes) {
+    for (let i = 0; i < 8; i++) {
+      if (overrides.genes[i] !== undefined) s[11 + i] = overrides.genes[i];
+    }
+  }
+  s[19] = overrides.carrying ?? 12;
+  return s;
+}
+
+function makeHistory(points) {
+  return points.map((p) => ({
+    tick: p.tick,
+    stats: makeStats(p),
+  }));
+}
+
+function createMockWorker({ onDecide, failLoad = false, delayMs = 0 } = {}) {
+  let terminated = false;
+  const sent = [];
+  const worker = {
+    sent,
+    get terminated() {
+      return terminated;
+    },
+    onmessage: null,
+    onerror: null,
+    postMessage(msg) {
+      sent.push(msg);
+      const reply = (payload) => {
+        if (terminated) return;
+        if (typeof worker.onmessage === "function") {
+          worker.onmessage({ data: payload });
+        }
+      };
+      const schedule = (fn) => (delayMs > 0 ? setTimeout(fn, delayMs) : queueMicrotask(fn));
+
+      if (msg.type === "load") {
+        schedule(() => {
+          if (failLoad) {
+            reply({ id: msg.id, type: "error", message: "simulated load failure" });
+          } else {
+            reply({ type: "status", status: { state: "loading", progress: 100 } });
+            reply({ id: msg.id, type: "loaded", device: "wasm", dtype: "q4" });
+          }
+        });
+      } else if (msg.type === "decide") {
+        schedule(() => {
+          const out = onDecide ? onDecide(msg) : '{"set_foragers":{"value":0.7,"reason":"steady foraging"}}';
+          if (out && typeof out === "object" && out.error) {
+            reply({ id: msg.id, type: "error", message: out.error });
+          } else {
+            reply({ id: msg.id, type: "result", rawText: out, durationMs: 12.5 });
+          }
+        });
+      }
+    },
+    terminate() {
+      terminated = true;
+    },
+  };
+  return worker;
+}
+
+test("contract info export has required fields and pinned revision", () => {
+  const required = ["name", "model", "version", "license", "source", "downloadBytes", "runtime", "revision"];
+  for (const key of required) {
+    assert.ok(Object.hasOwn(info, key), `info missing ${key}`);
+  }
+  assert.match(info.revision, /^[0-9a-f]{40}$/i);
+  assert.equal(typeof info.downloadBytes, "number");
+  assert.ok(info.downloadBytes > 0 && info.downloadBytes < 2_000_000_000);
+  assert.equal(info.license, "Apache-2.0");
+});
+
+test("models.json manifest validates cleanly and every entry has an adapter", () => {
+  const res = validateManifest(manifest);
+  assert.equal(res.ok, true, `manifest errors: ${res.errors.join("; ")}`);
+  assert.ok(manifest.models.length >= 2);
+  for (const m of manifest.models) {
+    const adapter = getAdapter(m.runtime);
+    assert.equal(typeof adapter.load, "function");
+    assert.equal(typeof adapter.generate, "function");
+    assert.equal(typeof adapter.dispose, "function");
+  }
+  assert.ok(listRuntimes().includes("transformers.js"));
+  assert.ok(listRuntimes().includes("wllama"));
+});
+
+test("checker accepts valid actions and boundary values", () => {
+  const ok1 = validateActions([
+    { tool: "set_foragers", value: 0, reason: "stay inside" },
+    { tool: "set_scent", value: 2, reason: "max trail" },
+    { tool: "set_brood_feed", value: 1, reason: "feed all brood" },
+  ]);
+  assert.equal(ok1.ok, true);
+  assert.equal(ok1.actions.length, 3);
+
+  const okEmpty = validateActions([]);
+  assert.equal(okEmpty.ok, true);
+  assert.deepEqual(okEmpty.actions, []);
+
+  const parsedMap = parseModelOutput(
+    JSON.stringify({
+      set_brood_feed: { value: 0.4, reason: "moderate brood" },
+      set_foragers: { value: 0.85, reason: "low food" },
+    })
+  );
+  assert.equal(parsedMap.ok, true);
+  assert.deepEqual(parsedMap.actions, [
+    { tool: "set_foragers", value: 0.85, reason: "low food" },
+    { tool: "set_brood_feed", value: 0.4, reason: "moderate brood" },
+  ]);
+
+  const parsedEmptyObj = parseModelOutput("{}");
+  assert.equal(parsedEmptyObj.ok, true);
+  assert.deepEqual(parsedEmptyObj.actions, []);
+
+  const parsedWrapper = parseModelOutput(
+    JSON.stringify({
+      actions: [{ tool: "set_scent", value: 1.25, reason: "good trail" }],
+    })
+  );
+  assert.equal(parsedWrapper.ok, true);
+  assert.equal(parsedWrapper.actions.length, 1);
+});
+
+test("checker rejects bad tools, duplicate tools, and more than 3 actions", () => {
+  const badToolNames = [
+    "set_temperature",
+    "add_food",
+    "set_key_5",
+    "",
+    "__proto__",
+    "constructor",
+    "toString",
+    123,
+    null,
+  ];
+  for (const tool of badToolNames) {
+    const r = validateActions([{ tool, value: 0.5, reason: "test" }]);
+    assert.equal(r.ok, false, `should reject tool ${String(tool)}`);
+    assert.deepEqual(r.actions, []);
+  }
+
+  const dup = validateActions([
+    { tool: "set_foragers", value: 0.5, reason: "first" },
+    { tool: "set_foragers", value: 0.8, reason: "second" },
+  ]);
+  assert.equal(dup.ok, false);
+
+  const tooMany = validateActions([
+    { tool: "set_foragers", value: 0.5, reason: "a" },
+    { tool: "set_scent", value: 1.0, reason: "b" },
+    { tool: "set_brood_feed", value: 0.5, reason: "c" },
+    { tool: "set_foragers", value: 0.6, reason: "d" },
+  ]);
+  assert.equal(tooMany.ok, false);
+
+  const badTopKey = parseModelOutput('{"set_temperature":{"value":0.5,"reason":"warm"}}');
+  assert.equal(badTopKey.ok, false);
+});
+
+test("checker rejects bad numbers (out of range, NaN, Infinity, non-numbers)", () => {
+  const cases = [
+    { tool: "set_foragers", value: -0.01 },
+    { tool: "set_foragers", value: 1.01 },
+    { tool: "set_scent", value: -0.1 },
+    { tool: "set_scent", value: 2.001 },
+    { tool: "set_brood_feed", value: -1 },
+    { tool: "set_brood_feed", value: 1.5 },
+    { tool: "set_foragers", value: Number.NaN },
+    { tool: "set_foragers", value: Number.POSITIVE_INFINITY },
+    { tool: "set_foragers", value: Number.NEGATIVE_INFINITY },
+    { tool: "set_foragers", value: "0.5" },
+    { tool: "set_scent", value: true },
+    { tool: "set_brood_feed", value: null },
+    { tool: "set_brood_feed", value: undefined },
+    { tool: "set_foragers", value: {} },
+  ];
+  for (const c of cases) {
+    const r = validateActions([{ tool: c.tool, value: c.value, reason: "test" }]);
+    assert.equal(r.ok, false, `should reject ${c.tool}=${String(c.value)}`);
+    assert.deepEqual(r.actions, []);
+  }
+
+  assert.equal(parseModelOutput('{"set_foragers":{"value":1.2,"reason":"too high"}}').ok, false);
+  assert.equal(parseModelOutput('{"set_scent":{"value":-0.5,"reason":"negative"}}').ok, false);
+  assert.equal(parseModelOutput('{"set_brood_feed":{"value":"0.5","reason":"string num"}}').ok, false);
+});
+
+test("checker rejects extra fields at every nesting level and malformed untrusted text", () => {
+  const extraInAction = validateActions([
+    { tool: "set_foragers", value: 0.5, reason: "ok", extra: 1 },
+  ]);
+  assert.equal(extraInAction.ok, false);
+
+  const extraInMapEntry = parseModelOutput(
+    '{"set_foragers":{"value":0.5,"reason":"ok","colony":0}}'
+  );
+  assert.equal(extraInMapEntry.ok, false);
+
+  const extraInTopMap = parseModelOutput(
+    '{"set_foragers":{"value":0.5,"reason":"ok"},"notes":"hi"}'
+  );
+  assert.equal(extraInTopMap.ok, false);
+
+  const extraInWrapper = parseModelOutput(
+    '{"actions":[{"tool":"set_foragers","value":0.5,"reason":"ok"}],"meta":1}'
+  );
+  assert.equal(extraInWrapper.ok, false);
+
+  const missingReason = validateActions([{ tool: "set_foragers", value: 0.5 }]);
+  assert.equal(missingReason.ok, false);
+
+  const emptyReason = validateActions([{ tool: "set_foragers", value: 0.5, reason: "   " }]);
+  assert.equal(emptyReason.ok, false);
+
+  const controlReason = validateActions([{ tool: "set_foragers", value: 0.5, reason: "bad\nline" }]);
+  assert.equal(controlReason.ok, false);
+
+  const malformed = [
+    "",
+    "   ",
+    "not json",
+    '```json\n{"set_foragers":{"value":0.5,"reason":"ok"}}\n```',
+    '{"set_foragers":{"value":0.5,"reason":"ok"}} trailing text',
+    "42",
+    '"hello"',
+    "null",
+    null,
+    undefined,
+    123,
+    "x".repeat(5000),
+  ];
+  for (const raw of malformed) {
+    const r = parseModelOutput(raw);
+    assert.equal(r.ok, false);
+    assert.deepEqual(r.actions, []);
+  }
+});
+
+test("scripted strategist gives valid actions across diverse sample colony stats", async () => {
+  const statuses = [];
+  const strategist = await createScriptedStrategist({ onStatus: (s) => statuses.push(s) });
+  await strategist.load();
+  assert.equal(statuses.at(-1)?.state, "ready");
+  assert.equal(scriptedInfo.downloadBytes, 0);
+
+  const scenarios = [
+    {
+      name: "starving colony",
+      stats: makeStats({ tick: 600, ants: 80, food: 10, carrying: 2, larvae: 20 }),
+      history: makeHistory([
+        { tick: 300, ants: 95, food: 45, delivered: 20, carrying: 3 },
+        { tick: 450, ants: 88, food: 25, delivered: 22, carrying: 2 },
+      ]),
+      check: (actions) => {
+        const byTool = Object.fromEntries(actions.map((a) => [a.tool, a.value]));
+        assert.ok(byTool.set_foragers >= 0.8, "should boost foragers when starving");
+        assert.ok(byTool.set_brood_feed <= 0.25, "should cut brood feed when starving");
+      },
+    },
+    {
+      name: "booming surplus colony",
+      stats: makeStats({ tick: 1800, ants: 140, food: 260, carrying: 32, larvae: 35, delivered: 420 }),
+      history: makeHistory([
+        { tick: 1500, ants: 120, food: 200, delivered: 350, carrying: 25 },
+        { tick: 1650, ants: 130, food: 230, delivered: 385, carrying: 28 },
+      ]),
+      check: (actions) => {
+        const byTool = Object.fromEntries(actions.map((a) => [a.tool, a.value]));
+        assert.ok(byTool.set_brood_feed >= 0.8, "should feed brood well during surplus");
+        assert.ok(byTool.set_scent >= 1.3, "should reinforce strong food trails");
+      },
+    },
+    {
+      name: "small struggling colony",
+      stats: makeStats({ tick: 900, ants: 12, food: 50, carrying: 1, eggs: 2, larvae: 2, pupae: 1 }),
+      history: [],
+    },
+    {
+      name: "no carriers exploring",
+      stats: makeStats({ tick: 450, ants: 90, food: 90, carrying: 0, delivered: 0 }),
+      history: makeHistory([{ tick: 300, ants: 92, food: 100, carrying: 0, delivered: 0 }]),
+    },
+    {
+      name: "healthy balanced start",
+      stats: makeStats({ tick: 150, ants: 100, food: 200, carrying: 10, delivered: 15 }),
+      history: [],
+    },
+  ];
+
+  for (const sc of scenarios) {
+    const actions = await strategist.decide(sc.stats, sc.history);
+    const checked = validateActions(actions);
+    assert.equal(checked.ok, true, `${sc.name}: ${checked.error}`);
+    assert.ok(actions.length >= 1 && actions.length <= 3, `${sc.name}: expected 1..3 actions`);
+    if (sc.check) sc.check(actions);
+
+    // Deterministic check
+    const again = decideScripted(sc.stats, sc.history);
+    assert.deepEqual(again, actions);
+  }
+
+  // Dead colony returns []
+  const dead = await strategist.decide(makeStats({ ants: 0, eggs: 0, larvae: 0, pupae: 0, food: 0 }), []);
+  assert.deepEqual(dead, []);
+
+  strategist.dispose();
+  assert.deepEqual(await strategist.decide(makeStats(), []), []);
+});
+
+test("AI strategist loads worker lazily only on load(), returns [] before load, and rejects bad worker output", async () => {
+  let workerSpawns = 0;
+  let nextRaw = '{"set_foragers":{"value":0.75,"reason":"food dropping"},"set_scent":{"value":1.4,"reason":"active trail"}}';
+  let activeWorker = null;
+  const statuses = [];
+  const recorder = createDecisionRecorder(info);
+
+  const strategist = await createStrategist({
+    onStatus: (s) => statuses.push(s),
+    onDecision: (d) => recorder.record(d),
+    workerFactory: () => {
+      workerSpawns++;
+      activeWorker = createMockWorker({ onDecide: () => nextRaw });
+      return activeWorker;
+    },
+  });
+
+  // Before load(): zero workers spawned, decide() returns []
+  assert.equal(workerSpawns, 0);
+  assert.deepEqual(await strategist.decide(makeStats(), []), []);
+  assert.equal(workerSpawns, 0);
+
+  // Now call load()
+  await strategist.load();
+  assert.equal(workerSpawns, 1);
+  assert.equal(activeWorker.sent[0].type, "load");
+  assert.equal(activeWorker.sent[0].entry.revision, info.revision);
+  assert.equal(statuses.at(-1)?.state, "ready");
+
+  // Valid model output -> validated actions
+  const s1 = makeStats({ tick: 600, food: 60 });
+  const h1 = makeHistory([{ tick: 450, food: 90 }]);
+  const actions1 = await strategist.decide(s1, h1);
+  assert.deepEqual(actions1, [
+    { tool: "set_foragers", value: 0.75, reason: "food dropping" },
+    { tool: "set_scent", value: 1.4, reason: "active trail" },
+  ]);
+
+  // Untrusted bad model outputs -> [] without crashing
+  for (const bad of [
+    '{"set_foragers":{"value":99,"reason":"invalid range"}}',
+    '{"hack_tool":{"value":0.5,"reason":"unknown"}}',
+    '{"set_foragers":{"value":0.5,"reason":"ok","extra":1}}',
+    "not json at all",
+    { error: "OOM inside worker" },
+  ]) {
+    nextRaw = bad;
+    const out = await strategist.decide(makeStats({ tick: 750 }), h1);
+    assert.deepEqual(out, []);
+  }
+
+  // Page applies actions at a later tick (e.g. decided at tick 600, applied at tick 645)
+  recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 5, value: 0.75, appliedTick: 645 });
+  recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 6, value: 1.4, appliedTick: 645 });
+
+  // Verify decision recorder captured all decisions + applied commands with model & revision
+  const log = recorder.exportLog();
+  assert.equal(log.format, 1);
+  assert.equal(log.model.revision, info.revision);
+  assert.equal(log.decisions.length, 6);
+  assert.equal(log.decisions[0].valid, true);
+  assert.equal(log.decisions[1].valid, false);
+  assert.equal(log.applied.length, 2);
+
+  // Replay strategist replays at appliedTick (645), NOT decision tick (600)
+  const replay = await createReplayStrategist(log);
+  assert.equal(replay.replayable, true);
+  await replay.load();
+  assert.deepEqual(await replay.decide(s1), [], "must not replay at decision tick 600");
+  const atApplied = await replay.decide(makeStats({ tick: 645 }));
+  assert.deepEqual(
+    atApplied.map(({ tool, value }) => ({ tool, value })),
+    [
+      { tool: "set_foragers", value: 0.75 },
+      { tool: "set_scent", value: 1.4 },
+    ]
+  );
+  assert.deepEqual(await replay.decide(makeStats({ tick: 9999 })), []);
+  replay.dispose();
+
+  // Dispose terminates worker and returns [] afterwards
+  strategist.dispose();
+  assert.equal(activeWorker.terminated, true);
+  assert.deepEqual(await strategist.decide(makeStats({ tick: 900 }), []), []);
+});
+
+test("overlapping decide() calls do not pile up and fallbackOnError activates scripted fallback", async () => {
+  const strategist = await createStrategist({
+    workerFactory: () => createMockWorker({ delayMs: 30 }),
+  });
+  await strategist.load();
+
+  const p1 = strategist.decide(makeStats({ tick: 300 }), []);
+  const p2 = strategist.decide(makeStats({ tick: 330 }), []);
+  assert.deepEqual(await p2, [], "overlapping call should resolve immediately to []");
+  const r1 = await p1;
+  assert.equal(r1.length, 1);
+  strategist.dispose();
+
+  const fbStatuses = [];
+  const fb = await createStrategist({
+    fallbackOnError: true,
+    onStatus: (s) => fbStatuses.push(s),
+    workerFactory: () => createMockWorker({ failLoad: true }),
+  });
+  await fb.load();
+  assert.equal(fbStatuses.at(-1)?.state, "fallback");
+  const fbActions = await fb.decide(makeStats({ tick: 300, food: 15 }), []);
+  assert.equal(validateActions(fbActions).ok, true);
+  assert.ok(fbActions.length >= 1);
+  fb.dispose();
+});
+
+test("prompt builder handles Float32Array stats, 12-entry history, and malformed input safely", () => {
+  const history = [];
+  for (let i = 0; i < 15; i++) {
+    history.push({ tick: i * 150, stats: makeStats({ tick: i * 150, food: 200 - i * 5, delivered: i * 10 }) });
+  }
+  const current = makeStats({ tick: 2250, food: 110, delivered: 160 });
+  const msgs = buildPromptMessages(current, history, { lastApplied: { set_foragers: 0.7 } });
+  assert.equal(msgs.length, 2);
+  assert.equal(msgs[0].role, "system");
+  assert.equal(msgs[1].role, "user");
+  assert.ok(msgs[1].content.includes("t=2250"));
+  assert.ok(msgs[1].content.includes("Last set: set_foragers=0.7"));
+  // Keep prompt compact for small local models
+  assert.ok(msgs[0].content.length + msgs[1].content.length < 1400);
+
+  // Malformed stats never throw
+  const safe = parseStats(null);
+  assert.equal(safe.tick, 0);
+  assert.equal(safe.ants, 0);
+  assert.equal(Object.keys(TOOLS).length, 3);
+  assert.equal(CONSTRAINED_JSON_SCHEMA.additionalProperties, false);
+});
+
+test("Finding A: decision timeout terminates wedged worker, prevents pile-up, and reloads from cache", async () => {
+  const workers = [];
+  const statuses = [];
+  let releaseReload = null;
+
+  const strategist = await createStrategist({
+    timeoutMs: 25,
+    loadStallTimeoutMs: 500,
+    onStatus: (s) => statuses.push(s),
+    workerFactory: () => {
+      const idx = workers.length;
+      let terminated = false;
+      const sent = [];
+      const w = {
+        idx,
+        sent,
+        get terminated() {
+          return terminated;
+        },
+        onmessage: null,
+        onerror: null,
+        postMessage(msg) {
+          sent.push(msg);
+          const reply = (payload) => {
+            if (!terminated && typeof w.onmessage === "function") {
+              w.onmessage({ data: payload });
+            }
+          };
+          if (msg.type === "load") {
+            if (idx === 0) {
+              queueMicrotask(() => reply({ id: msg.id, type: "loaded", device: "wasm", dtype: "q4" }));
+            } else {
+              // Hold reload until test verifies calls during reload are blocked
+              releaseReload = () => reply({ id: msg.id, type: "loaded", device: "wasm", dtype: "q4" });
+            }
+          } else if (msg.type === "decide") {
+            if (idx === 0) {
+              // Hang forever on first worker to trigger timeout
+            } else {
+              queueMicrotask(() =>
+                reply({
+                  id: msg.id,
+                  type: "result",
+                  rawText: '{"set_foragers":{"value":0.6,"reason":"fresh worker"}}',
+                  durationMs: 4,
+                })
+              );
+            }
+          }
+        },
+        terminate() {
+          terminated = true;
+        },
+      };
+      workers.push(w);
+      return w;
+    },
+  });
+
+  await strategist.load();
+  assert.equal(workers.length, 1);
+
+  // Trigger a decision that hangs and times out
+  const timedOutRes = await strategist.decide(makeStats({ tick: 300 }), []);
+  assert.deepEqual(timedOutRes, []);
+
+  // First worker must be terminated and only ever received 1 load + 1 decide (no pile-up!)
+  assert.equal(workers[0].terminated, true);
+  assert.deepEqual(
+    workers[0].sent.map((m) => m.type),
+    ["load", "decide"]
+  );
+  assert.ok(statuses.some((s) => s.state === "reloading"));
+  assert.equal(workers.length, 2, "fresh worker should be spawned to reload from cache");
+
+  // Further decide() calls while reloading must return [] and NOT send decide to either worker
+  assert.deepEqual(await strategist.decide(makeStats({ tick: 450 }), []), []);
+  assert.deepEqual(await strategist.decide(makeStats({ tick: 600 }), []), []);
+  assert.deepEqual(
+    workers[0].sent.map((m) => m.type),
+    ["load", "decide"]
+  );
+  assert.deepEqual(
+    workers[1].sent.map((m) => m.type),
+    ["load"]
+  );
+
+  // Finish reload from cache and verify decisions resume cleanly
+  releaseReload();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(statuses.at(-1)?.state, "ready");
+  assert.equal(statuses.at(-1)?.reloaded, true);
+
+  const nextRes = await strategist.decide(makeStats({ tick: 750 }), []);
+  assert.deepEqual(nextRes, [{ tool: "set_foragers", value: 0.6, reason: "fresh worker" }]);
+  strategist.dispose();
+});
+
+test("Finding A: load timeout measures lack of progress (stall), not total time", async () => {
+  // 1. Progress keeps arriving every 15ms for ~75ms (> 35ms stallTimeout) -> succeeds!
+  let slowWorker = null;
+  const okStrategist = await createStrategist({
+    loadStallTimeoutMs: 40,
+    workerFactory: () => {
+      let terminated = false;
+      const w = {
+        get terminated() {
+          return terminated;
+        },
+        onmessage: null,
+        onerror: null,
+        postMessage(msg) {
+          if (msg.type === "load") {
+            let step = 0;
+            const iv = setInterval(() => {
+              if (terminated) {
+                clearInterval(iv);
+                return;
+              }
+              step++;
+              if (step < 5) {
+                w.onmessage?.({ data: { type: "status", status: { state: "loading", progress: step * 20 } } });
+              } else {
+                clearInterval(iv);
+                w.onmessage?.({ data: { id: msg.id, type: "loaded", device: "wasm", dtype: "q4" } });
+              }
+            }, 15);
+          }
+        },
+        terminate() {
+          terminated = true;
+        },
+      };
+      slowWorker = w;
+      return w;
+    },
+  });
+  await okStrategist.load();
+  assert.equal(slowWorker.terminated, false);
+  okStrategist.dispose();
+
+  // 2. No progress arrives for > 30ms -> rejects as stalled and terminates worker
+  let stalledWorker = null;
+  const stalledStrategist = await createStrategist({
+    loadStallTimeoutMs: 30,
+    workerFactory: () => {
+      let terminated = false;
+      const w = {
+        get terminated() {
+          return terminated;
+        },
+        onmessage: null,
+        onerror: null,
+        postMessage() {
+          // Never sends status or loaded
+        },
+        terminate() {
+          terminated = true;
+        },
+      };
+      stalledWorker = w;
+      return w;
+    },
+  });
+  await assert.rejects(stalledStrategist.load(), /stalled/i);
+  assert.equal(stalledWorker.terminated, true);
+  stalledStrategist.dispose();
+});
+
+test("Finding A: dispose() cancels an in-flight load and rejects load() instead of marking ready", async () => {
+  let hangingWorker = null;
+  const statuses = [];
+  const strategist = await createStrategist({
+    loadStallTimeoutMs: 5000,
+    onStatus: (s) => statuses.push(s),
+    workerFactory: () => {
+      let terminated = false;
+      const w = {
+        get terminated() {
+          return terminated;
+        },
+        onmessage: null,
+        onerror: null,
+        postMessage() {
+          // Hang load indefinitely
+        },
+        terminate() {
+          terminated = true;
+        },
+      };
+      hangingWorker = w;
+      return w;
+    },
+  });
+
+  const loadPromise = strategist.load();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(hangingWorker.terminated, false);
+
+  strategist.dispose();
+  assert.equal(hangingWorker.terminated, true);
+  await assert.rejects(loadPromise, (err) => err?.code === "CANCELLED" || err?.name === "AbortError");
+  assert.equal(statuses.some((s) => s.state === "ready"), false);
+  assert.equal(statuses.at(-1)?.state, "disposed");
+});
+
+test("Finding B: recordApplied and commandsAt replay at appliedTick in original order, never guessing", async () => {
+  const recorder = createDecisionRecorder(info);
+  const strategist = await createStrategist({
+    onDecision: (d) => recorder.record(d),
+    workerFactory: () =>
+      createMockWorker({
+        onDecide: () =>
+          '{"set_foragers":{"value":0.8,"reason":"low food"},"set_scent":{"value":1.5,"reason":"strong trail"}}',
+      }),
+  });
+  await strategist.load();
+
+  // Decided at tick 30
+  const actions = await strategist.decide(makeStats({ tick: 30, food: 20 }), []);
+  assert.equal(actions.length, 2);
+
+  // Applied at tick 60, with multiple commands on the exact same appliedTick (including same key order)
+  recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 5, value: 0.8, appliedTick: 60 });
+  recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 6, value: 1.5, appliedTick: 60 });
+  recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 5, value: 0.9, appliedTick: 60 });
+  recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 7, value: 0.3, appliedTick: 90 });
+
+  const log = recorder.exportLog();
+  assert.equal(checkReplayable(log).replayable, true);
+
+  // Pure commandsAt(recording, tick): nothing at decision tick 30, all 3 in original order at appliedTick 60
+  assert.deepEqual(commandsAt(log, 30), []);
+  const at60 = commandsAt(log, 60);
+  assert.deepEqual(
+    at60.map(({ colony, key, value, appliedTick, order }) => ({ colony, key, value, appliedTick, order })),
+    [
+      { colony: 0, key: 5, value: 0.8, appliedTick: 60, order: 0 },
+      { colony: 0, key: 6, value: 1.5, appliedTick: 60, order: 1 },
+      { colony: 0, key: 5, value: 0.9, appliedTick: 60, order: 2 },
+    ]
+  );
+  assert.equal(commandsAt(log, 90).length, 1);
+
+  // Replay strategist also exposes pure commandsAt(tick) and replays by appliedTick
+  const replay = await createReplayStrategist(log);
+  assert.equal(replay.replayable, true);
+  await replay.load();
+  assert.deepEqual(replay.commandsAt(30), []);
+  assert.deepEqual(replay.commandsAt(60), at60);
+  assert.deepEqual(await replay.decide(makeStats({ tick: 30 })), []);
+  const decided60 = await replay.decide(makeStats({ tick: 60 }));
+  assert.deepEqual(
+    decided60.map(({ tool, value }) => ({ tool, value })),
+    [
+      { tool: "set_foragers", value: 0.9 },
+      { tool: "set_scent", value: 1.5 },
+    ]
+  );
+
+  // Validation rejects bad applied entries
+  assert.throws(() => recorder.recordApplied({ decisionIndex: 0, colony: 0, key: "5", value: 0.5, appliedTick: 60 }));
+  assert.throws(() => recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 99, value: 0.5, appliedTick: 60 }));
+  assert.throws(() => recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 5, value: 1.5, appliedTick: 60 }));
+  assert.throws(() => recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 5, value: 0.5, appliedTick: -1 }));
+  assert.throws(() => recorder.recordApplied({ decisionIndex: 0, colony: -1, key: 5, value: 0.5, appliedTick: 60 }));
+
+  replay.dispose();
+  strategist.dispose();
+});
+
+test("Finding B: recordings without applied commands are reported as not replayable without guessing", async () => {
+  const recorder = createDecisionRecorder(info);
+  recorder.record({
+    stats: makeStats({ tick: 30 }),
+    actions: [{ tool: "set_foragers", value: 0.7, reason: "old recording" }],
+    valid: true,
+    durationMs: 10,
+  });
+
+  // Exported log has decisions at tick 30, but zero applied commands
+  const logNoApplied = recorder.exportLog();
+  assert.equal(logNoApplied.decisions.length, 1);
+  assert.equal(logNoApplied.applied.length, 0);
+
+  // Also test legacy shape with missing `applied` property altogether
+  const legacyLog = { format: 1, model: logNoApplied.model, decisions: logNoApplied.decisions };
+
+  for (const rec of [logNoApplied, legacyLog]) {
+    const check = checkReplayable(rec);
+    assert.equal(check.replayable, false);
+    assert.ok(check.reason && check.reason.length > 0);
+    assert.deepEqual(commandsAt(rec, 30), [], "must not guess from decision.tick");
+
+    const statuses = [];
+    const replay = await createReplayStrategist(rec, { onStatus: (s) => statuses.push(s) });
+    assert.equal(replay.replayable, false);
+    assert.ok(replay.replayError);
+    await replay.load();
+    assert.equal(statuses.at(-1)?.state, "not_replayable");
+    assert.equal(statuses.at(-1)?.replayable, false);
+    assert.deepEqual(replay.commandsAt(30), []);
+    assert.deepEqual(await replay.decide(makeStats({ tick: 30 })), []);
+    replay.dispose();
+  }
+});
+
+test("describeDownload reports both sizes, pinned source and pinned runtime", () => {
+  const d = describeDownload();
+  assert.equal(d.downloadBytesWebgpu, 364630301);
+  assert.equal(d.downloadBytesCpu, 412494159);
+  assert.equal(d.revision, info.revision);
+  assert.equal(d.source, info.source);
+  for (const m of manifest.models) {
+    const each = describeDownload(m.id);
+    assert.ok(each.runtimeSources.length > 0, m.id);
+    for (const url of each.runtimeSources) {
+      const pin = url.includes("/onnxruntime-web@") ? "1.31.1" : each.runtimeVersion;
+      assert.ok(url.includes(`@${pin}/`), `${url} is not pinned to ${pin}`);
+    }
+  }
+});
+
+test("a failed WebGPU start never downloads the CPU model unless the callback returns true", async () => {
+  const entry = manifest.models[0];
+  const run = async (onConfirmFallbackDownload) => {
+    const devices = [];
+    const promise = transformersAdapter.load(entry, {
+      onConfirmFallbackDownload,
+      detectDeviceFn: async () => "webgpu",
+      importRuntime: async () => ({
+        env: {},
+        pipeline: async (_task, _source, opts) => {
+          devices.push(opts.device);
+          if (opts.device === "webgpu") throw new Error("no adapter");
+          return { tokenizer: {} };
+        },
+      }),
+    });
+    const error = await promise.then(() => null, (e) => e);
+    return { devices, error };
+  };
+
+  for (const callback of [undefined, () => false, () => "yes", () => Promise.reject(new Error("x"))]) {
+    const { devices, error } = await run(callback);
+    assert.deepEqual(devices, ["webgpu"]);
+    assert.equal(error?.code, "FALLBACK_DOWNLOAD_DECLINED");
+  }
+
+  let asked = null;
+  const approved = await run(async (details) => {
+    asked = details;
+    return true;
+  });
+  assert.equal(approved.error, null);
+  assert.deepEqual(approved.devices, ["webgpu", "wasm"]);
+  assert.equal(asked.downloadBytes, 412494159);
+});
+
+test("the fallback question is relayed from the worker to the page and defaults to no", async () => {
+  for (const [callback, expected] of [[undefined, false], [async () => true, true]]) {
+    let reply = null;
+    const strategist = await createStrategist({
+      onConfirmFallbackDownload: callback,
+      workerFactory: () => {
+        let loadId = null;
+        const w = {
+          onmessage: null,
+          onerror: null,
+          postMessage(msg) {
+            if (msg.type === "load") {
+              loadId = msg.id;
+              queueMicrotask(() => w.onmessage?.({ data: { type: "confirm-fallback", confirmId: 1, details: {} } }));
+            } else if (msg.type === "confirm-fallback-reply") {
+              reply = msg.approved;
+              const data = msg.approved
+                ? { id: loadId, type: "loaded", device: "wasm" }
+                : { id: loadId, type: "error", message: "declined", code: "FALLBACK_DOWNLOAD_DECLINED" };
+              queueMicrotask(() => w.onmessage?.({ data }));
+            }
+          },
+          terminate() {},
+        };
+        return w;
+      },
+    });
+    const error = await strategist.load().then(() => null, (e) => e);
+    assert.equal(reply, expected);
+    assert.equal(error?.code ?? null, expected ? null : "FALLBACK_DOWNLOAD_DECLINED");
+    strategist.dispose();
+  }
+});
+
+test("a reload after a timeout asks the worker for the device that already loaded", async () => {
+  const loads = [];
+  const strategist = await createStrategist({
+    timeoutMs: 20,
+    workerFactory: () => {
+      const w = {
+        onmessage: null,
+        onerror: null,
+        postMessage(msg) {
+          if (msg.type !== "load") return; // decide hangs
+          loads.push(msg.device);
+          queueMicrotask(() => w.onmessage?.({ data: { id: msg.id, type: "loaded", device: "wasm" } }));
+        },
+        terminate() {},
+      };
+      return w;
+    },
+  });
+  await strategist.load();
+  await strategist.decide(makeStats({ tick: 300 }), []);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(loads, [undefined, "wasm"]);
+  strategist.dispose();
+});
+
+test("load() can be retried after the worker factory throws", async () => {
+  let calls = 0;
+  const strategist = await createStrategist({
+    workerFactory: () => {
+      calls++;
+      throw new Error("no workers");
+    },
+  });
+  await assert.rejects(strategist.load(), /no workers/);
+  await assert.rejects(strategist.load(), /no workers/);
+  assert.equal(calls, 2);
+  strategist.dispose();
+});

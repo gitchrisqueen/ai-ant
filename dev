@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# One command for the Blood toolchain: ./dev check | test | wasm | smoke | all
+# One command for the Blood toolchain and site build: ./dev check | test | wasm | smoke | site | all
 # Runs blood inside the pinned docker image (see Dockerfile). Needs docker and node.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
 IMAGE="${AI_ANT_IMAGE:-ai-ant-blood:0.0.25}"
-PKG_DIR="smoke/antcore"   # placeholder package; change when the real one exists
+if [[ -f "core/package.blood" ]]; then
+  PKG_DIR="core"
+else
+  PKG_DIR="smoke/antcore"
+fi
 OUT="build/ant.wasm"
 
 toolchain() {
@@ -14,9 +18,15 @@ toolchain() {
   fi
 }
 
-blood() {
+blood_in() {
+  local dir="$1"
+  shift
   toolchain
-  docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w "/work/$PKG_DIR" "$IMAGE" blood "$@"
+  docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w "/work/$dir" "$IMAGE" blood "$@"
+}
+
+blood() {
+  blood_in "$PKG_DIR" "$@"
 }
 
 cmd_check() { blood check; }
@@ -27,8 +37,22 @@ cmd_wasm()  {
   echo "wrote $OUT ($(wc -c < "$OUT") bytes)"
 }
 cmd_smoke() {
-  [[ -f "$OUT" ]] || cmd_wasm
-  node smoke/smoke.mjs "$OUT"
+  if [[ "$PKG_DIR" == "smoke/antcore" ]]; then
+    [[ -f "$OUT" ]] || cmd_wasm
+    node smoke/smoke.mjs "$OUT"
+  else
+    mkdir -p build
+    blood_in "smoke/antcore" build antcore.main --emit cdylib --target wasm32-unknown-unknown -o "/work/build/smoke.wasm"
+    node smoke/smoke.mjs "build/smoke.wasm"
+  fi
+}
+cmd_site() {
+  if [[ -f "core/package.blood" ]]; then
+    mkdir -p build
+    blood_in "core" build antcore.main --emit cdylib --target wasm32-unknown-unknown -o "/work/$OUT"
+    echo "wrote $OUT ($(wc -c < "$OUT") bytes)"
+  fi
+  node web/build-site.mjs
 }
 
 case "${1:-}" in
@@ -36,6 +60,7 @@ case "${1:-}" in
   test)  cmd_test ;;
   wasm)  cmd_wasm ;;
   smoke) cmd_smoke ;;
-  all)   cmd_check; cmd_test; cmd_wasm; cmd_smoke ;;
-  *) echo "usage: ./dev check|test|wasm|smoke|all" >&2; exit 2 ;;
+  site)  cmd_site ;;
+  all)   cmd_check; cmd_test; cmd_wasm; cmd_smoke; cmd_site ;;
+  *) echo "usage: ./dev check|test|wasm|smoke|site|all" >&2; exit 2 ;;
 esac

@@ -58,7 +58,7 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 | 4 | Wander |
 | 5 | Scent laid |
 | 6 | Pull toward scent |
-| 7 | Chance to leave a trail |
+| 7 | How much trail to leave |
 | 8 to 66 | Network weights and biases, from -4 to 4: 40 + 4, then 12 + 3 |
 | 67 to 71 | Unused, 0 |
 
@@ -77,7 +77,7 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 
 **Angles:** heading 0 points along +x and grows toward +y, which is down the screen. A positive turn, and a positive sine in inputs 3 and 5, means to the ant's right.
 
-**Who applies which gene:** the engine applies 0 (top speed), 1 and 2 (sensing), 3 (largest turn per tick), 4 (wander) and 5 (scent strength). `decide` applies 6 and 7. The rules put gene 7 into output 2 as an amount. Nobody rolls dice for it. No gene is applied twice.
+**Who applies which gene:** the engine applies 0 (top speed), 1 and 2 (sensing), 3 (largest turn per tick), 4 (wander) and 5 (scent strength). For kind 0, `decide` applies 6 and 7. Kind 1 uses genes 8 to 66 instead and ignores 6 and 7. The rules put gene 7 into output 2 as an amount. Nobody rolls dice for it. No gene is applied twice.
 
 **Outputs (`act`):** 0 is turn from -1 to 1, 1 is speed from 0 to 1, 2 is scent laid from 0 to 1.
 
@@ -105,6 +105,7 @@ ant_hash(handle: u64) -> u64
 - `ant_new`: 0 means it failed. Default world is 1024 × 640 with 1 or 2 colonies.
 - `ant_step`: returns the total tick count. 30 ticks are one simulated second.
 - `ant_set_founder`: gives every ant and brood of one colony these 72 genes. It works only before the first step. It returns false and changes nothing if the count is not 72 or a value is not finite. Values are clamped to each gene's range.
+- Unknown brain kinds make `ant_new` return 0. The first ants are generation 0. `ant_set` with key 8 returns false if both colonies together would pass `max_ants`.
 - Width and height must divide by 4, and `max_ants` is 1 to 20,000. Otherwise `ant_new` returns 0.
 - `ant_read_ants` and `ant_read_things` return how many whole records they wrote, and stop when the slice is full. A world holds at most 256 things.
 - `ant_read_stats` and `ant_read_genes` return 1 for a full record, else 0. `ant_read_field` returns the number of cells, or 0 if the slice is too short.
@@ -114,15 +115,17 @@ ant_hash(handle: u64) -> u64
 
 **Thing record, 5 floats:** kind, x, y, size, colony. Kinds: 1 food, 2 wall, 3 nest. Colony is -1 for none.
 
-**Sizes:** positions and radii are in world units. For walls and nests, size is the radius. For food, size is the amount left, and its radius is `2 * sqrt(amount)`, kept between 4 and 40.
+**Sizes:** positions and radii are in world units. For walls and nests, size is the radius. For food, size is the amount left, and its radius is `2 * sqrt(amount)`, kept between 4 and 40. A heap holds at most 65,536, so taking one load is always exact in a 32-bit float; larger amounts are cut to that. A heap that falls below 1 disappears.
 
-**Ant ids** start at 1, are never reused, and stay below 2^24. `ant_read_genes` returns 0 for an ant that has died.
+**Ant ids** start at 1, are never reused, and stay below 2^24. If they run out, queens stop laying and brood that is ready dies. `ant_read_genes` returns 0 for an ant that has died.
 
 **Field:** one byte per 4 × 4 cell, row by row, so 256 × 160 by default. Channel 0 is food scent, 1 is home scent.
 
 **Stats, 20 floats:** 0 tick, 1 ants alive, 2 eggs, 3 larvae, 4 pupae, 5 food stored, 6 total births, 7 total deaths, 8 mean generation, 9 highest generation, 10 total food delivered, 11 to 18 mean of genes 0 to 7, 19 ants carrying.
 
 **Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius).
+
+**Walls:** an ant's path never enters or crosses a wall, whatever order ants or walls were added in, also between two walls and at the edge of the world. A wall that would overlap a nest is refused. A new wall pushes ants under it to the nearest free place. If there is none, the wall is refused.
 
 **Settings (`key`):**
 
@@ -138,17 +141,17 @@ ant_hash(handle: u64) -> u64
 | 8 | Adults at the start, per colony, default 100. Only before the first step | 1 to 10,000 |
 | 9 | How parents are picked, whole world: 0 best carriers, 1 at random. Default 0 | 0 or 1 |
 
-Keys 8 and `ant_set_founder` give the same world in either order. Key 9 set to 1 is the control for any claim about evolution.
+Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes. Key 9 set to 1 is the control for any claim about evolution.
 
 ## One tick, in this order
 
 1. Each ant senses the scent field as the last tick left it, then decides and moves.
-2. Pick-up and delivery. The ant turns around, its scent freshness goes back to 1, and it lays its new scent in this same tick.
+2. Pick-up and delivery, after every ant has moved. If more ants reach a heap than it has loads, a seeded draw decides who gets one, so neither colony has an edge. The draw must not depend on the order in which ants were added. A load is a whole unit: a heap with less than 1 gives nothing. The ant turns around, its scent freshness goes back to 1, and it lays its new scent in this same tick.
 3. Searching ants lay **home scent**. Carrying ants lay **food scent**. Each goes only into its own colony's field. The amount is output 2 × gene 5 × key 6 × freshness. Freshness is 1 at the nest or food and fades as the ant walks away, so scent is strongest near its source.
 4. The old field fades and spreads. Then this tick's scent is added, so new scent is never faded in the tick it is laid.
-5. Eating, ageing, death, laying, hatching.
+5. Eating, ageing, death, laying, hatching, in that order. An ant that hatches can't be a parent until the next tick. If both queens want the last free place, a seeded draw decides.
 
-Fading keeps `1 - 0.02 × key 1` of the scent each tick. The default for key 1 is 0.1.
+Fading keeps `1 - 0.02 × key 1` of the scent each tick. The default for key 1 is 0.04, a half-life of about 29 s.
 
 ## Starting world and life cycle
 
@@ -159,11 +162,13 @@ These are prototype numbers, not biology. Research will replace them. The engine
 | Food at the start | Two heaps of 200, 150 to 250 units from each nest, no wall between |
 | Store at the start | 200 per colony |
 | One load | 1 food |
-| Adult | Full energy lasts 60 s. Refills in the nest for 0.25 food. Dies at 0 energy, or at about 180 s, varied by 20% |
-| Queen | 1 egg per second while the store holds 10 or more, there is room, and an adult is alive |
-| Egg, larva, pupa | 10 s, 15 s, 10 s. A larva needs 1 food in total |
+| Adult | Full energy lasts 60 s. Refills in the nest for 0.25 food. Dies at 0 energy, or of age at 90 to 150 s |
+| Queen | Lays `store / 100` eggs per second, at most 10, while the store holds 10 or more, there is room, and an adult is alive. So a colony that brings home more food grows faster. Only the store sets this rate: keys 4 and 7 change how fast brood is fed and develops, not laying. At exactly 10 the first egg comes after 10 seconds |
+| Egg, larva, pupa | 10 s, 18 s, 12 s. A larva needs 1 food in total, and the store pays exactly that much. Once fed, it keeps developing without more food |
 
-**Parents:** two adults of the same colony, picked from the tenth that delivered most in the last 60 s. If nobody delivered, any adults at random. If only one can be picked, it is both parents. The child's genes and generation (highest parent + 1) are made when the egg is laid and stored with it, so a dead parent changes nothing. A colony has died out when it has no adults and no brood.
+**Food count:** food leaves the world only by being eaten, erased, or lost with an ant that dies or is removed while carrying, or as the last part of a heap below 1. Nothing else creates or destroys it.
+
+**Parents:** two adults of the same colony, picked from the tenth that delivered most in the last 60 s, rounded up and never fewer than two. A seeded draw breaks ties for the last places. If fewer than two delivered, the missing places are filled by other adults at random. The two are different ants whenever two can be picked. If only one can be picked, it is both parents. The child's genes and generation (highest parent + 1) are made when the egg is laid and stored with it, so a dead parent changes nothing. A colony has died out when it has no adults and no brood.
 
 ## Life cycle in the prototype
 

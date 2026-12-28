@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "defaultModelId": "qwen3-0.6b-onnx",
+  "models": [
+    {
+      "id": "qwen3-0.6b-onnx",
+      "name": "Qwen3 0.6B (Transformers.js)",
+      "model": "Qwen3-0.6B",
+      "version": "q4f16-opt",
+      "runtime": "transformers.js",
+      "runtimeVersion": "4.4.0",
+      "structuredOutputVersion": "4.4.0",
+      "runtimeSource": "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.min.js",
+      "runtimeExtraSources": [
+        "https://cdn.jsdelivr.net/npm/@huggingface/transformers-structured-output@4.4.0/+esm",
+        "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/+esm",
+        "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/"
+      ],
+      "source": "onnx-community/Qwen3-0.6B-ONNX-OPT",
+      "baseSource": "https://huggingface.co/Qwen/Qwen3-0.6B",
+      "revision": "4799e655597b49210adb5c1ebe5b9d3bd04005a0",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/Qwen/Qwen3-0.6B/blob/main/LICENSE",
+      "downloadBytes": 364630301,
+      "downloadBytesCpu": 412494159,
+      "needs": {
+        "webgpu": "optional",
+        "wasm": true,
+        "worker": true,
+        "coopCoepForThreads": false,
+        "minRamMb": 1024
+      },
+      "promptFormat": {
+        "style": "chat",
+        "chatTemplate": "qwen3",
+        "enableThinking": false,
+        "outputMode": "json_schema_tool_map",
+        "maxNewTokens": 128,
+        "dtypeWebgpu": "q4f16",
+        "dtypeCpu": "q4"
+      }
+    },
+    {
+      "id": "qwen2.5-0.5b-gguf",
+      "name": "Qwen2.5 0.5B Instruct (wllama)",
+      "model": "Qwen2.5-0.5B-Instruct",
+      "version": "q4_k_m",
+      "runtime": "wllama",
+      "runtimeVersion": "4.1.0",
+      "runtimeSource": "https://cdn.jsdelivr.net/npm/@wllama/wllama@4.1.0/esm/index.js",
+      "runtimeExtraSources": [
+        "https://cdn.jsdelivr.net/npm/@wllama/wllama@4.1.0/esm/wasm/wllama.wasm"
+      ],
+      "source": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "file": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "baseSource": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct",
+      "revision": "9217f5db79a29953eb74d5343926648285ec7e67",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/blob/main/LICENSE",
+      "downloadBytes": 491400032,
+      "needs": {
+        "webgpu": "optional",
+        "wasm": true,
+        "worker": true,
+        "coopCoepForThreads": true,
+        "minRamMb": 1024
+      },
+      "promptFormat": {
+        "style": "chat",
+        "chatTemplate": "chatml",
+        "enableThinking": false,
+        "outputMode": "json_schema_tool_map",
+        "maxNewTokens": 128
+      }
+    },
+    {
+      "id": "smollm2-360m-onnx",
+      "name": "SmolLM2 360M Instruct (Transformers.js)",
+      "model": "SmolLM2-360M-Instruct",
+      "version": "q4f16",
+      "runtime": "transformers.js",
+      "runtimeVersion": "4.4.0",
+      "structuredOutputVersion": "4.4.0",
+      "runtimeSource": "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.min.js",
+      "runtimeExtraSources": [
+        "https://cdn.jsdelivr.net/npm/@huggingface/transformers-structured-output@4.4.0/+esm",
+        "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/+esm",
+        "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/"
+      ],
+      "source": "HuggingFaceTB/SmolLM2-360M-Instruct",
+      "baseSource": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct",
+      "revision": "a10cc1512eabd3dde888204e902eca88bddb4951",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct",
+      "downloadBytes": 274841831,
+      "downloadBytesCpu": 390047802,
+      "needs": {
+        "webgpu": "optional",
+        "wasm": true,
+        "worker": true,
+        "coopCoepForThreads": false,
+        "minRamMb": 768
+      },
+      "promptFormat": {
+        "style": "chat",
+        "chatTemplate": "chatml",
+        "enableThinking": false,
+        "outputMode": "json_schema_tool_map",
+        "maxNewTokens": 128,
+        "dtypeWebgpu": "q4f16",
+        "dtypeCpu": "q4"
+      }
+    }
+  ]
+}

@@ -1,0 +1,371 @@
+namespace antcore
+
+priv fn assert_act_in_range(act: [f32]) {
+    assert act[0].is_finite()
+    assert act[1].is_finite()
+    assert act[2].is_finite()
+    assert act[0] >= -1.0 && act[0] <= 1.0
+    assert act[1] >= 0.0 && act[1] <= 1.0
+    assert act[2] >= 0.0 && act[2] <= 1.0
+}
+
+priv fn assert_genes_in_range(genes: [f32]) {
+    for i in 0u64..8u64 {
+        assert genes[i].is_finite()
+        assert genes[i] >= 0.0 && genes[i] <= 1.0
+    }
+    for i in 8u64..67u64 {
+        assert genes[i].is_finite()
+        assert genes[i] >= -4.0 && genes[i] <= 4.0
+    }
+    for i in 67u64..GENES {
+        assert genes[i] == 0.0
+    }
+}
+
+priv fn make_zeros(n: u64) -> Vec<f32> {
+    Vec.filled<f32>(n, 0.0)
+}
+
+@budget(max_heap_allocs: 0)
+priv fn run_hot_paths(
+    mut g0: [f32],
+    mut g1: [f32],
+    mut child: [f32],
+    obs: [f32],
+    mut act: [f32],
+) -> u32 {
+    let r: u32 = founder(0u32, mut g0, 11u32)
+    r = founder(1u32, mut g1, r)
+    decide(0u32, g0, obs, mut act)
+    decide(1u32, g1, obs, mut act)
+    inherit(g0, g1, 0.15, mut child, r)
+}
+
+test "zero heap allocation in decide, founder, and inherit" {
+    let g0: Vec<f32> = make_zeros(GENES)
+    let g1: Vec<f32> = make_zeros(GENES)
+    let child: Vec<f32> = make_zeros(GENES)
+    let obs: [f32; 10] = [0.2, 0.5, 0.8, 0.3, 0.9, 0.0, 0.0, 0.0, 0.7, 0.1]
+    let act: [f32; 3] = [0.0, 0.0, 0.0]
+    let r: u32 = run_hot_paths(mut g0, mut g1, mut child, obs, mut act)
+    assert r != 11u32
+    assert_act_in_range(act)
+    assert_genes_in_range(child)
+}
+
+test "fast_tanh accuracy, bounds, and special values" {
+    assert fast_tanh(0.0) == 0.0
+    assert fast_tanh(std.f32.NAN) == 0.0
+    assert fast_tanh(std.f32.INFINITY) == 1.0
+    assert fast_tanh(std.f32.NEG_INFINITY) == -1.0
+    assert fast_tanh(100.0) == 1.0
+    assert fast_tanh(-100.0) == -1.0
+
+    let max_err: f32 = 0.0
+    for i in 0u64..2001u64 {
+        let x: f32 = -10.0 + i.to_f32() * 0.01
+        let y: f32 = fast_tanh(x)
+        assert y.is_finite()
+        assert y >= -1.0 && y <= 1.0
+        let err: f32 = (y - std.f32.tanh(x)).abs()
+        if err > max_err { max_err = err }
+    }
+    // Check right around the +/-4.97 clamp threshold as well.
+    for i in 0u64..401u64 {
+        let x: f32 = 4.90 + i.to_f32() * 0.0005
+        let y: f32 = fast_tanh(x)
+        assert y >= -1.0 && y <= 1.0
+        let err: f32 = (y - std.f32.tanh(x)).abs()
+        if err > max_err { max_err = err }
+    }
+    assert max_err < 0.0001
+}
+
+test "outputs stay in range for extreme and arbitrary inputs" (seed: u64) {
+    let g0: Vec<f32> = make_zeros(GENES)
+    let g1: Vec<f32> = make_zeros(GENES)
+    let r: u32 = founder(0u32, mut g0, seed.to_u32())
+    r = founder(1u32, mut g1, r)
+
+    let extremes: [f32; 9] = [
+        -1.0e30,
+        -100.0,
+        -1.0,
+        0.0,
+        0.5,
+        1.0,
+        100.0,
+        1.0e30,
+        std.f32.INFINITY,
+    ]
+    let obs: [f32; 10] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    let act: [f32; 3] = [0.0, 0.0, 0.0]
+
+    for k in 0u64..40u64 {
+        for j in 0u64..OBS {
+            let idx: u64 = (k * 7u64 + j * 3u64 + seed) % 9u64
+            let val: f32 = if (k + j) % 5u64 == 0u64 { -extremes[idx] } else { extremes[idx] }
+            obs[j] = val
+        }
+        decide(0u32, g0, obs, mut act)
+        assert_act_in_range(act)
+        decide(1u32, g1, obs, mut act)
+        assert_act_in_range(act)
+        decide(99u32, g0, obs, mut act)
+        assert_act_in_range(act)
+    }
+
+    // Extreme out-of-range genes also stay bounded.
+    let wild_genes: Vec<f32> = Vec.filled<f32>(GENES, 1.0e20)
+    decide(0u32, wild_genes, obs, mut act)
+    assert_act_in_range(act)
+    decide(1u32, wild_genes, obs, mut act)
+    assert_act_in_range(act)
+
+    let neg_genes: Vec<f32> = Vec.filled<f32>(GENES, std.f32.NEG_INFINITY)
+    decide(0u32, neg_genes, obs, mut act)
+    assert_act_in_range(act)
+    decide(1u32, neg_genes, obs, mut act)
+    assert_act_in_range(act)
+}
+
+test "genes stay in range after 1,000 generations" {
+    let mother: Vec<f32> = make_zeros(GENES)
+    let father: Vec<f32> = make_zeros(GENES)
+    let child: Vec<f32> = make_zeros(GENES)
+
+    let r: u32 = founder(1u32, mut mother, 1u32)
+    r = founder(1u32, mut father, r)
+    assert_genes_in_range(mother)
+    assert_genes_in_range(father)
+
+    for gen in 0u64..1000u64 {
+        let rate: f32 = if gen % 3u64 == 0u64 { 1.0 } else if gen % 3u64 == 1u64 { 0.35 } else { 0.08 }
+        r = inherit(mother, father, rate, mut child, r)
+        assert_genes_in_range(child)
+        for i in 0u64..GENES {
+            if gen % 2u64 == 0u64 {
+                mother[i] = child[i]
+            } else {
+                father[i] = child[i]
+            }
+        }
+    }
+    assert_genes_in_range(mother)
+    assert_genes_in_range(father)
+}
+
+test "rate 0 invents no value" {
+    let mother: Vec<f32> = make_zeros(GENES)
+    let father: Vec<f32> = make_zeros(GENES)
+    let child: Vec<f32> = make_zeros(GENES)
+
+    for i in 0u64..8u64 {
+        mother[i] = 0.1 + i.to_f32() * 0.05
+        father[i] = 0.9 - i.to_f32() * 0.05
+    }
+    for i in 8u64..67u64 {
+        mother[i] = -3.0 + (i - 8u64).to_f32() * 0.05
+        father[i] = 3.0 - (i - 8u64).to_f32() * 0.05
+    }
+
+    let from_mother: u64 = 0u64
+    let from_father: u64 = 0u64
+    let _ = inherit(mother, father, 0.0, mut child, 42u32)
+
+    for i in 0u64..67u64 {
+        let is_m: bool = child[i] == mother[i]
+        let is_f: bool = child[i] == father[i]
+        assert is_m || is_f
+        if is_m && !is_f { from_mother += 1u64 }
+        if is_f && !is_m { from_father += 1u64 }
+    }
+    for i in 67u64..GENES {
+        assert child[i] == 0.0
+    }
+    assert from_mother > 0u64 && from_father > 0u64
+}
+
+test "same random state gives the same child and founder" {
+    let m: Vec<f32> = make_zeros(GENES)
+    let f: Vec<f32> = make_zeros(GENES)
+    let c1: Vec<f32> = make_zeros(GENES)
+    let c2: Vec<f32> = make_zeros(GENES)
+
+    let r0a: u32 = founder(1u32, mut m, 0u32)
+    let r0b: u32 = founder(1u32, mut f, 0u32)
+    assert r0a == r0b
+    assert r0a != 0u32
+    for i in 0u64..GENES {
+        assert m[i] == f[i]
+    }
+
+    let _ = founder(1u32, mut f, 777u32)
+    let ra: u32 = inherit(m, f, 0.25, mut c1, 12345u32)
+    let rb: u32 = inherit(m, f, 0.25, mut c2, 12345u32)
+    assert ra == rb
+    for i in 0u64..GENES {
+        assert c1[i] == c2[i]
+    }
+}
+
+test "kind 0 rules follow scent, visible food, nest direction, and gene 7" {
+    let genes: Vec<f32> = make_zeros(GENES)
+    for i in 0u64..8u64 { genes[i] = FOUNDER_TRAITS[i] }
+    let act: [f32; 3] = [0.0, 0.0, 0.0]
+
+    // Searching: food scent right -> positive turn; left -> negative turn.
+    let obs_sr: [f32; 10] = [0.1, 0.2, 0.8, 0.0, 1.0, 0.0, 0.0, 0.0, 0.8, 0.0]
+    decide(0u32, genes, obs_sr, mut act)
+    assert act[0] > 0.5
+    let scent_search: f32 = act[2]
+
+    let obs_sl: [f32; 10] = [0.8, 0.2, 0.1, 0.0, 1.0, 0.0, 0.0, 0.0, 0.8, 0.0]
+    decide(0u32, genes, obs_sl, mut act)
+    assert act[0] < -0.5
+
+    // Searching: visible food overrides opposing food scent.
+    let obs_food: [f32; 10] = [0.9, 0.1, 0.0, 0.0, 1.0, 0.8, 0.6, 0.0, 0.8, 0.0]
+    decide(0u32, genes, obs_food, mut act)
+    assert act[0] > 0.5
+
+    // Carrying: follows nest direction without scent and lays stronger trail.
+    let obs_nest: [f32; 10] = [0.0, 0.0, 0.0, -0.8, 0.6, 0.9, 0.4, 1.0, 0.8, 0.0]
+    decide(0u32, genes, obs_nest, mut act)
+    assert act[0] < -0.3
+    assert act[2] > scent_search
+
+    // Carrying: follows home scent when nest is ahead.
+    let obs_home: [f32; 10] = [0.1, 0.2, 0.9, 0.0, 1.0, 0.0, 0.0, 1.0, 0.8, 0.0]
+    decide(0u32, genes, obs_home, mut act)
+    assert act[0] > 0.5
+
+    // Gene 7 controls output 2 directly; genes 0..5 do not alter decide outputs.
+    let act_before: [f32; 3] = [act[0], act[1], act[2]]
+    genes[0] = 0.0
+    genes[1] = 1.0
+    genes[2] = 0.0
+    genes[3] = 1.0
+    genes[4] = 1.0
+    genes[5] = 0.0
+    decide(0u32, genes, obs_home, mut act)
+    assert act[0] == act_before[0] && act[1] == act_before[1] && act[2] == act_before[2]
+
+    genes[7] = 0.0
+    decide(0u32, genes, obs_home, mut act)
+    assert act[2] == 0.0
+}
+
+test "network turns the same way as the rules on simple cases" (seed: u64) {
+    let g_rules: Vec<f32> = make_zeros(GENES)
+    for i in 0u64..8u64 { g_rules[i] = FOUNDER_TRAITS[i] }
+
+    let g_net: Vec<f32> = make_zeros(GENES)
+    let _ = founder(1u32, mut g_net, seed.to_u32())
+
+    let cases: [[f32; 10]; 10] = [
+        // 0: searching, food scent right
+        [0.1, 0.2, 0.8, 0.0, 1.0, 0.0, 0.0, 0.0, 0.8, 0.0],
+        // 1: searching, food scent left
+        [0.8, 0.2, 0.1, 0.0, 1.0, 0.0, 0.0, 0.0, 0.8, 0.0],
+        // 2: searching, visible food right
+        [0.0, 0.0, 0.0, 0.0, 1.0, 0.7, 0.7, 0.0, 0.8, 0.0],
+        // 3: searching, visible food left
+        [0.0, 0.0, 0.0, 0.0, 1.0, -0.7, 0.7, 0.0, 0.8, 0.0],
+        // 4: searching, visible food right overrides scent left
+        [0.9, 0.1, 0.0, 0.0, 1.0, 0.8, 0.6, 0.0, 0.8, 0.0],
+        // 5: carrying, nest right, no scent
+        [0.0, 0.0, 0.0, 0.8, 0.6, 0.0, 0.0, 1.0, 0.8, 0.0],
+        // 6: carrying, nest left, no scent
+        [0.0, 0.0, 0.0, -0.8, 0.6, 0.0, 0.0, 1.0, 0.8, 0.0],
+        // 7: carrying, home scent right
+        [0.1, 0.2, 0.9, 0.0, 1.0, 0.0, 0.0, 1.0, 0.8, 0.0],
+        // 8: carrying, home scent left
+        [0.9, 0.2, 0.1, 0.0, 1.0, 0.0, 0.0, 1.0, 0.8, 0.0],
+        // 9: carrying, nest left while food visible right
+        [0.0, 0.0, 0.0, -0.8, 0.6, 0.9, 0.4, 1.0, 0.8, 0.0],
+    ]
+
+    let ar: [f32; 3] = [0.0, 0.0, 0.0]
+    let an: [f32; 3] = [0.0, 0.0, 0.0]
+
+    for i in 0u64..10u64 {
+        decide(0u32, g_rules, cases[i], mut ar)
+        decide(1u32, g_net, cases[i], mut an)
+        assert_act_in_range(ar)
+        assert_act_in_range(an)
+        assert (ar[0] > 0.0 && an[0] > 0.0) || (ar[0] < 0.0 && an[0] < 0.0)
+    }
+}
+
+test "not-a-number input cannot spread" {
+    let g0: Vec<f32> = make_zeros(GENES)
+    let g1: Vec<f32> = make_zeros(GENES)
+    let r: u32 = founder(0u32, mut g0, 5u32)
+    let _ = founder(1u32, mut g1, r)
+
+    let act: [f32; 3] = [std.f32.NAN, std.f32.NAN, std.f32.NAN]
+
+    // Single NaN in each observation slot, for both kinds.
+    for bad in 0u64..OBS {
+        let obs: [f32; 10] = [0.2, 0.3, 0.7, 0.5, 0.5, 0.0, 0.0, 0.0, 0.8, 0.1]
+        obs[bad] = std.f32.NAN
+        decide(0u32, g0, obs, mut act)
+        assert_act_in_range(act)
+        decide(1u32, g1, obs, mut act)
+        assert_act_in_range(act)
+    }
+
+    // All-NaN observations and all-NaN genes.
+    let nan_obs: [f32; 10] = [
+        std.f32.NAN, std.f32.NAN, std.f32.NAN, std.f32.NAN, std.f32.NAN,
+        std.f32.NAN, std.f32.NAN, std.f32.NAN, std.f32.NAN, std.f32.NAN,
+    ]
+    let nan_genes: Vec<f32> = Vec.filled<f32>(GENES, std.f32.NAN)
+    decide(0u32, nan_genes, nan_obs, mut act)
+    assert_act_in_range(act)
+    decide(1u32, nan_genes, nan_obs, mut act)
+    assert_act_in_range(act)
+
+    // NaN in mother, father, and rate cannot spread through inherit.
+    let child: Vec<f32> = Vec.filled<f32>(GENES, std.f32.NAN)
+    let _ = inherit(nan_genes, g1, std.f32.NAN, mut child, 99u32)
+    assert_genes_in_range(child)
+    let _ = inherit(g0, nan_genes, 0.5, mut child, 100u32)
+    assert_genes_in_range(child)
+    let _ = inherit(g0, g1, std.f32.INFINITY, mut child, 101u32)
+    assert_genes_in_range(child)
+    let _ = inherit(g0, g1, std.f32.NEG_INFINITY, mut child, 102u32)
+    assert_genes_in_range(child)
+}
+
+test "network weight indices and output mapping match contract" {
+    let genes: Vec<f32> = make_zeros(GENES)
+    // hidden h=2 reads obs i=5 through gene 8 + 2*10 + 5 = 33, bias 48 + 2 = 50.
+    genes[33] = 2.0
+    genes[50] = -0.5
+    // output o=0 reads h=2 through gene 52 + 0*4 + 2 = 54, bias 64 + 0 = 64.
+    genes[54] = 1.5
+    genes[64] = 0.1
+    // output o=1 reads h=2 through gene 52 + 1*4 + 2 = 58, bias 64 + 1 = 65.
+    genes[58] = 1.2
+    genes[65] = -0.2
+    // output o=2 reads h=2 through gene 52 + 2*4 + 2 = 62, bias 64 + 2 = 66.
+    genes[62] = -1.0
+    genes[66] = 0.4
+
+    let obs: [f32; 10] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.75, 0.0, 0.0, 0.0, 0.0]
+    let act: [f32; 3] = [0.0, 0.0, 0.0]
+    decide(1u32, genes, obs, mut act)
+
+    let h2: f32 = std.f32.tanh(2.0 * 0.75 - 0.5)
+    let want0: f32 = std.f32.tanh(1.5 * h2 + 0.1)
+    let want1: f32 = (std.f32.tanh(1.2 * h2 - 0.2) + 1.0) * 0.5
+    let want2: f32 = (std.f32.tanh(-1.0 * h2 + 0.4) + 1.0) * 0.5
+
+    assert (act[0] - want0).abs() < 0.0005
+    assert (act[1] - want1).abs() < 0.0005
+    assert (act[2] - want2).abs() < 0.0005
+}
+
