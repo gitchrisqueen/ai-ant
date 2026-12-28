@@ -1,0 +1,181 @@
+// Lightweight Canvas 2D scientific instrument charts (no external libraries).
+// Draws population & food over time, plus generation & mean trait genes (0..7) over time.
+
+export const GENE_LABELS = [
+  "Speed",
+  "Sensing distance",
+  "Sensing angle",
+  "Turn rate",
+  "Wander",
+  "Scent laid",
+  "Pull toward scent",
+  "Trail amount",
+];
+
+const GENE_COLORS_LIGHT = [
+  "#9c4a1a",
+  "#1c5d6b",
+  "#3b7a38",
+  "#7a5a1e",
+  "#6e4369",
+  "#2f6f5e",
+  "#8c3b3b",
+  "#4c5f7a",
+];
+
+const GENE_COLORS_DARK = [
+  "#e39347",
+  "#53b6c7",
+  "#73cc6e",
+  "#d9b25f",
+  "#c48ebf",
+  "#5cc4a9",
+  "#e07b7b",
+  "#89a9d6",
+];
+
+function setupCanvas(canvas) {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(120, Math.round(rect.width));
+  const h = Math.max(72, Math.round(rect.height));
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h };
+}
+
+function drawGrid(ctx, w, h, pad, isDark) {
+  ctx.strokeStyle = isDark ? "rgba(255,255,255,0.08)" : "rgba(36,33,27,0.09)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 0; i <= 2; i++) {
+    const y = pad.top + ((h - pad.top - pad.bottom) * i) / 2;
+    ctx.moveTo(pad.left, Math.round(y) + 0.5);
+    ctx.lineTo(w - pad.right, Math.round(y) + 0.5);
+  }
+  ctx.stroke();
+}
+
+function drawLine(ctx, series, getter, maxVal, w, h, pad, color, dashed = false) {
+  if (series.length < 2) return;
+  const plotW = w - pad.left - pad.right;
+  const plotH = h - pad.top - pad.bottom;
+  const denom = Math.max(1, series.length - 1);
+  const scaleY = maxVal > 0 ? plotH / maxVal : 0;
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = dashed ? 1.3 : 1.75;
+  if (dashed) ctx.setLineDash([4, 3]);
+  ctx.beginPath();
+  for (let i = 0; i < series.length; i++) {
+    const x = pad.left + (i / denom) * plotW;
+    const v = Math.max(0, Math.min(maxVal, getter(series[i])));
+    const y = pad.top + plotH - v * scaleY;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawPopulationChart(canvas, history, hasColony1, isDark) {
+  if (!canvas) return;
+  const { ctx, w, h } = setupCanvas(canvas);
+  ctx.clearRect(0, 0, w, h);
+
+  const pad = { left: 34, right: 8, top: 8, bottom: 16 };
+  drawGrid(ctx, w, h, pad, isDark);
+
+  let maxPop = 50;
+  let maxFood = 100;
+  for (let i = 0; i < history.length; i++) {
+    const s = history[i];
+    if (s.pop0 > maxPop) maxPop = s.pop0;
+    if (hasColony1 && s.pop1 > maxPop) maxPop = s.pop1;
+    if (s.food0 > maxFood) maxFood = s.food0;
+    if (hasColony1 && s.food1 > maxFood) maxFood = s.food1;
+  }
+  maxPop = Math.ceil(maxPop / 50) * 50;
+  maxFood = Math.ceil(maxFood / 50) * 50;
+
+  const col0 = isDark ? "#e39347" : "#9c4a1a";
+  const col1 = isDark ? "#53b6c7" : "#1c5d6b";
+  const food0Col = isDark ? "rgba(115,204,110,0.85)" : "rgba(59,122,56,0.85)";
+  const food1Col = isDark ? "rgba(130,210,195,0.75)" : "rgba(38,118,108,0.75)";
+
+  // Food stored (dashed)
+  drawLine(ctx, history, (s) => s.food0, maxFood, w, h, pad, food0Col, true);
+  if (hasColony1) {
+    drawLine(ctx, history, (s) => s.food1, maxFood, w, h, pad, food1Col, true);
+  }
+
+  // Ants alive (solid)
+  drawLine(ctx, history, (s) => s.pop0, maxPop, w, h, pad, col0, false);
+  if (hasColony1) {
+    drawLine(ctx, history, (s) => s.pop1, maxPop, w, h, pad, col1, false);
+  }
+
+  // Axis labels
+  ctx.fillStyle = isDark ? "#9da297" : "#625c51";
+  ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "top";
+  ctx.fillText(String(maxPop), pad.left - 4, pad.top - 2);
+  ctx.textBaseline = "bottom";
+  ctx.fillText("0", pad.left - 4, h - pad.bottom + 2);
+
+  if (history.length > 0) {
+    const firstSec = Math.round(history[0].tick / 30);
+    const lastSec = Math.round(history[history.length - 1].tick / 30);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(`${firstSec}s`, pad.left, h - 2);
+    ctx.textAlign = "right";
+    ctx.fillText(`${lastSec}s`, w - pad.right, h - 2);
+  }
+}
+
+export function drawGenesChart(canvas, history, colonyIndex, isDark) {
+  if (!canvas) return;
+  const { ctx, w, h } = setupCanvas(canvas);
+  ctx.clearRect(0, 0, w, h);
+
+  const pad = { left: 28, right: 8, top: 8, bottom: 16 };
+  drawGrid(ctx, w, h, pad, isDark);
+
+  const palette = isDark ? GENE_COLORS_DARK : GENE_COLORS_LIGHT;
+  const key = colonyIndex === 1 ? "genes1" : "genes0";
+
+  for (let g = 0; g < 8; g++) {
+    drawLine(ctx, history, (s) => (s[key] ? s[key][g] : 0), 1.0, w, h, pad, palette[g], false);
+  }
+
+  // Axis labels (0.0 .. 1.0)
+  ctx.fillStyle = isDark ? "#9da297" : "#625c51";
+  ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "top";
+  ctx.fillText("1.0", pad.left - 4, pad.top - 2);
+  ctx.textBaseline = "middle";
+  ctx.fillText("0.5", pad.left - 4, pad.top + (h - pad.top - pad.bottom) / 2);
+  ctx.textBaseline = "bottom";
+  ctx.fillText("0.0", pad.left - 4, h - pad.bottom + 2);
+
+  if (history.length > 0) {
+    const last = history[history.length - 1];
+    const gen = colonyIndex === 1 ? last.gen1 : last.gen0;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(`mean gen ${gen.toFixed(1)}`, w - pad.right, h - 2);
+  }
+}
+
+export function getGeneColor(index, isDark) {
+  const pal = isDark ? GENE_COLORS_DARK : GENE_COLORS_LIGHT;
+  return pal[index % pal.length];
+}
