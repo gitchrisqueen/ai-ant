@@ -428,6 +428,12 @@ priv fn compute_hash(w: World) -> u64 {
         h = hash_f32(h, w.outside_share[c])
         h = hash_f32(h, w.scent_strength[c])
         h = hash_f32(h, w.brood_feed[c])
+        h = hash_u64(h, if w.has_founder[c] { 1u64 } else { 0u64 })
+        if w.has_founder[c] {
+            for k in 0u64..GENES {
+                h = hash_f32(h, w.founder_genes[c * GENES + k])
+            }
+        }
         h = hash_f32(h, w.food_stored[c])
         h = hash_u64(h, w.total_births[c].to_u64())
         h = hash_u64(h, w.total_deaths[c].to_u64())

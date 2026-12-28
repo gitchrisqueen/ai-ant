@@ -1277,3 +1277,25 @@ test "order: with one adult that delivered, the other parent is another adult" {
     assert seen[4] > 80u32 && seen[4] < 240u32
     for i in 5u64..11u64 { assert seen[i] > 0u32 }
 }
+
+// --- Hash: founder genes ---
+
+test "hash: covers the founder genes" {
+    // Founder genes of 0.25, 0.25 again, 0.5, 0.0, and none at all.
+    let values: [f32; 5] = [0.25, 0.25, 0.5, 0.0, -1.0]
+    let hashes: [u64; 5] = [0u64, 0u64, 0u64, 0u64, 0u64]
+    for k in 0u64..5u64 {
+        let h = ant_new(7u32, 64u32, 64u32, 10u32, 1u32, 0u32, 0u32)
+        let genes = Vec.filled<f32>(72u64, values[k])
+        if values[k] >= 0.0f32 {
+            assert ant_set_founder(h, 0u32, genes)
+        }
+        // With every ant gone, only the founder setting itself can tell the worlds apart.
+        assert ant_input(h, 4u32, 32.0f32, 32.0f32, 100.0f32)
+        hashes[k] = ant_hash(h)
+        assert ant_free(h)
+    }
+    assert hashes[0] == hashes[1]
+    assert hashes[0] != hashes[2]
+    assert hashes[3] != hashes[4]
+}
