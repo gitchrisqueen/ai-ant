@@ -1010,6 +1010,18 @@ async function boot() {
   const NO_WEBGPU =
     "The AI model is not offered because this browser has no WebGPU graphics support; Scripted works here.";
 
+  // This browser cannot run the model: say why, and leave Scripted as the choice.
+  function refuseAi(slot, reason) {
+    stopColonyStrategist(slot.colIdx, true);
+    for (const btn of slot.buttons) {
+      if (btn.dataset.stratMode !== "ai") continue;
+      btn.disabled = true;
+      btn.title = reason;
+    }
+    stratEnvNote.textContent = `The AI model is not offered here. ${reason} Scripted works.`;
+    slot.answerEl.textContent = "No strategist active.";
+  }
+
   async function promptAiStrategist(colIdx) {
     const slot = stratSlots[colIdx];
     stopColonyStrategist(colIdx, true);
@@ -1022,6 +1034,13 @@ async function boot() {
     try {
       const mod = await loadStrategistModule();
       if (token !== slot.runToken) return;
+      // Asks the graphics card what it can do. It downloads nothing.
+      const availability = await mod.checkAvailability();
+      if (token !== slot.runToken) return;
+      if (!availability.available) {
+        refuseAi(slot, availability.reason);
+        return;
+      }
       const facts = getDownloadFacts(mod);
       slot.confirmEl.innerHTML = "";
       fillFacts(slot.confirmEl, [
@@ -1069,8 +1088,6 @@ async function boot() {
 
   // Why a strategist is off when the visitor turned a download down. Not an error.
   const DECLINED = {
-    FALLBACK_DOWNLOAD_DECLINED:
-      "Off. Your graphics card could not start the model, and it does not run on the processor. Choose Scripted instead.",
     DOWNLOAD_DECLINED: "Off. You chose not to download the model again. The colony carries on.",
   };
 
@@ -1093,8 +1110,6 @@ async function boot() {
       slot.lastDecisionIndex = -1;
       inst = await mod.createStrategist({
         mode: "ai",
-        // The default model cannot run on the processor alone, so that download is never approved
-        onConfirmFallbackDownload: () => false,
         // The browser no longer has the files, for example after its cache was cleared
         onConfirmDownload(details) {
           if (token !== slot.runToken) return false;
@@ -1157,6 +1172,10 @@ async function boot() {
       stopColonyStrategist(colIdx, true);
       if (DECLINED[err?.code]) {
         slot.answerEl.textContent = DECLINED[err.code];
+        return;
+      }
+      if (err?.code === "NOT_AVAILABLE") {
+        refuseAi(slot, err.message);
         return;
       }
       slot.activeEl.textContent = "Off (load failed)";
