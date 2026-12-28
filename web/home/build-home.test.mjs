@@ -133,10 +133,10 @@ test("text and code colours reach 4.5 to 1 in light and dark", () => {
         const ratio = contrast(colour(ink), colour(back));
         assert.ok(ratio >= 4.5, `${i ? "dark" : "light"} --${ink} on --${back}: ${ratio.toFixed(2)}`);
       }
+      // Numbers in the code sample, and the word "passes"
       assert.ok(contrast(numbers[i], colour(back)) >= 4.5, `numbers on --${back}, theme ${i}`);
     }
     assert.ok(contrast(colour("warn-ink"), colour("warn-bg")) >= 4.5);
-    assert.ok(contrast(colour("accent-food"), colour("bg")) >= 4.5, "the word passes");
     assert.ok(contrast(colour("btn-active-ink"), colour("btn-active-bg")) >= 4.5);
   });
 });

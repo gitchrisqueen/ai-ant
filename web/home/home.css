@@ -135,7 +135,7 @@ section { padding: 40px 16px 0; max-width: 1072px; margin: 0 auto; }
   font-size: 0.9375rem;
 }
 .tests b { font-family: var(--font-mono); font-size: 0.8125rem; }
-.tests .pass b { color: var(--accent-food); }
+.tests .pass b { color: var(--code-number); }
 .tests .fail b { color: var(--accent-a); }
 .tests .fail { background: var(--warn-bg); }
 .tests .fail b, .tests .fail span { color: var(--warn-ink); }
