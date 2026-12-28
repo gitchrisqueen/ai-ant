@@ -62,7 +62,7 @@ body {
   font-size: 14px;
   line-height: 1.45;
   min-height: 100%;
-  overflow-x: clip; /* "hidden" would stop the instrument column from sticking */
+  overflow-x: clip;
 }
 
 :focus-visible {
@@ -303,8 +303,6 @@ input[type="range"] {
 .instruments {
   background: var(--panel);
   border-left: 1px solid var(--border);
-  overflow-y: auto;
-  max-height: calc(100vh - 50px);
   display: flex;
   flex-direction: column;
 }
@@ -806,17 +804,6 @@ input[type="range"] {
   }
 }
 
-/* The page is taller than the screen once the charts sit under the world, so the instruments
-   stay in view while it scrolls. */
-@media (min-width: 1025px) {
-  .instruments {
-    position: sticky;
-    top: 0;
-    align-self: start;
-    max-height: 100vh;
-  }
-}
-
 /* Charts under the world (app.js moves them there on wide screens) */
 .stage-col .inst-section {
   border: 1px solid var(--border);
@@ -859,6 +846,10 @@ input[type="range"] {
 }
 
 /* Keyboard cursor on the field: a ring with a dot, above the drawing */
+.overview.hidden {
+  display: none;
+}
+
 .field-cursor {
   position: absolute;
   width: 22px;
@@ -869,6 +860,65 @@ input[type="range"] {
   box-shadow: 0 0 0 2px var(--bg);
   background: radial-gradient(circle, var(--focus) 0 2px, transparent 3px);
   pointer-events: none;
+}
+
+.licence-link {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+details.licence-link summary {
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+details.licence-link pre {
+  position: absolute;
+  z-index: 10;
+  left: 10px;
+  right: 10px;
+  max-width: 640px;
+  max-height: 60vh;
+  overflow: auto;
+  margin: 6px 0 0;
+  padding: 12px;
+  white-space: pre-wrap;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--border-input);
+}
+
+.zoom-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.zoom-group button {
+  min-width: 32px;
+}
+
+#zoom-level {
+  min-width: 3ch;
+  text-align: center;
+  font-family: var(--font-mono);
+}
+
+.overview {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: min(160px, 30%);
+  border: 1px solid var(--border-input);
+  pointer-events: none;
+}
+
+#colony-canvas.tool-pan {
+  cursor: grab;
+}
+
+#colony-canvas.is-panning {
+  cursor: grabbing;
 }
 
 /* Reduced motion */

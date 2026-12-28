@@ -208,6 +208,18 @@ export function stampVersion(html, { version, commit }) {
   );
 }
 
+/**
+ * Point the header's licence link at what was built. The site links the copied file. The single file
+ * has no neighbour to link to, so it carries the text. With no LICENSE there is no link to show.
+ */
+export function stampLicence(html, licence, { inline = false } = {}) {
+  return html.replace(/<a id="licence-link"[^>]*>([^<]*)<\/a>/, (link, label) => {
+    if (!licence) return "";
+    if (!inline) return link;
+    return `<details class="licence-link"><summary>${label}</summary><pre>${escapeHtml(licence)}</pre></details>`;
+  });
+}
+
 // Notes for developers, tests and package manifests are not part of the published site.
 function isPublished(path) {
   return !/(\.md|\.test\.m?js|(^|[\\/])package\.json)$|[\\/]test$/.test(path);
@@ -270,8 +282,12 @@ export async function buildSite(options = {}) {
 
   const version = options.version || readVersion();
   writeFileSync(join(siteDir, "version.json"), `${JSON.stringify(version)}\n`, "utf8");
-  const htmlTemplate = stampVersion(readFileSync(join(webDir, "index.html"), "utf8"), version);
-  writeFileSync(join(siteDir, "index.html"), htmlTemplate, "utf8");
+  const licencePath = options.licencePath || resolve(ROOT, "LICENSE");
+  const licence = existsSync(licencePath) ? readFileSync(licencePath, "utf8") : "";
+  if (licence) writeFileSync(join(siteDir, "LICENSE.txt"), licence, "utf8");
+  const template = stampVersion(readFileSync(join(webDir, "index.html"), "utf8"), version);
+  writeFileSync(join(siteDir, "index.html"), stampLicence(template, licence), "utf8");
+  const htmlTemplate = stampLicence(template, licence, { inline: true });
   const cssText = readFileSync(join(webDir, "styles.css"), "utf8");
   const modules = [
     {
@@ -304,6 +320,11 @@ export async function buildSite(options = {}) {
       id: "./strategist-apply.js",
       src: readFileSync(join(webDir, "strategist-apply.js"), "utf8"),
       exports: ["applyActions", "STRATEGIST_TOOLS"],
+    },
+    {
+      id: "./camera.js",
+      src: readFileSync(join(webDir, "camera.js"), "utf8"),
+      exports: ["createCamera", "MAX_ZOOM"],
     },
     {
       id: "./runlog.js",

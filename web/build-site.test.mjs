@@ -158,3 +158,22 @@ test("the published site holds no Node-only Arena files or package manifests", a
     rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("the licence is linked in the site, carried in the single file, and never a dead link", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), "ai-ant-licence-"));
+  try {
+    const siteDir = join(tmp, "site");
+    const singleHtmlPath = join(tmp, "ai-ant.html");
+    const licencePath = join(tmp, "LICENSE");
+    writeFileSync(licencePath, "MIT License <test>\n", "utf8");
+    await buildSite({ buildDir: tmp, siteDir, singleHtmlPath, licencePath });
+    assert.match(readFileSync(join(siteDir, "index.html"), "utf8"), /href="\.\/LICENSE\.txt">MIT licence</);
+    assert.equal(readFileSync(join(siteDir, "LICENSE.txt"), "utf8"), "MIT License <test>\n");
+    assert.match(readFileSync(singleHtmlPath, "utf8"), /<summary>MIT licence<\/summary><pre>MIT License &#60;test&#62;/);
+
+    await buildSite({ buildDir: tmp, siteDir, singleHtmlPath, licencePath: join(tmp, "none") });
+    assert.doesNotMatch(readFileSync(join(siteDir, "index.html"), "utf8"), /licence-link/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});

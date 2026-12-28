@@ -14,6 +14,7 @@ import {
   MAX_THINGS,
 } from "./engine.js";
 import { applyActions } from "./strategist-apply.js";
+import { createCamera, MAX_ZOOM } from "./camera.js";
 import { createRunLog, createReplay, runCommand } from "./runlog.js";
 import { createRenderer } from "./renderer.js";
 import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
@@ -356,6 +357,7 @@ async function boot() {
   function placeCharts() {
     if (wideScreen.matches) document.querySelector(".stage-col").append(chartsSection);
     else document.getElementById("section-inspector").before(chartsSection);
+    chartsSection.open = wideScreen.matches;
     updateCharts();
   }
   wideScreen.addEventListener("change", placeCharts);
@@ -552,6 +554,9 @@ async function boot() {
       b.setAttribute("aria-pressed", String(b.dataset.tool === t));
     }
     canvas.classList.toggle("tool-inspect", t === "inspect");
+    canvas.classList.toggle("tool-pan", t === "pan");
+    if (t === "pan") state.brush.visible = false;
+    setTouchAction();
   }
   for (const b of toolBtns) {
     b.addEventListener("click", () => setTool(b.dataset.tool));
@@ -562,16 +567,86 @@ async function boot() {
     valBrush.textContent = String(state.brushValue);
   });
 
-  function canvasToWorld(ev) {
+  // --- The camera: camera.js alone holds which part of the world is on screen ---
+  const camera = createCamera(WORLD_W, WORLD_H);
+  const zoomLabel = document.getElementById("zoom-level");
+  const btnZoomIn = document.getElementById("btn-zoom-in");
+  const btnZoomOut = document.getElementById("btn-zoom-out");
+  const btnZoomReset = document.getElementById("btn-zoom-reset");
+  const overview = document.getElementById("overview");
+
+  // A client position as fractions of the field
+  function fieldFraction(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    const x = ((ev.clientX - rect.left) / rect.width) * WORLD_W;
-    const y = ((ev.clientY - rect.top) / rect.height) * WORLD_H;
-    return { x: clamp(x, 0, WORLD_W), y: clamp(y, 0, WORLD_H) };
+    return { fx: clamp((clientX - rect.left) / rect.width, 0, 1), fy: clamp((clientY - rect.top) / rect.height, 0, 1) };
   }
+
+  function canvasToWorld(ev) {
+    const { fx, fy } = fieldFraction(ev.clientX, ev.clientY);
+    return camera.screenToWorld(fx, fy);
+  }
+
+  // At the whole field, one finger may still scroll the page with the inspect tool.
+  function setTouchAction() {
+    canvas.style.touchAction = state.tool === "inspect" && camera.zoom === 1 ? "pan-y" : "none";
+  }
+
+  function drawOverview() {
+    if (camera.zoom === 1) return;
+    const ctx = overview.getContext("2d");
+    const k = overview.width / WORLD_W;
+    const css = getComputedStyle(document.documentElement);
+    const colour = (name) => css.getPropertyValue(name).trim();
+    ctx.fillStyle = colour("--panel");
+    ctx.fillRect(0, 0, overview.width, overview.height);
+    for (let i = 0; i < state.lastThingCount; i++) {
+      const o = i * THING_STRIDE;
+      const kind = thingsBuf[o];
+      const radius = kind === 1 ? clamp(2 * Math.sqrt(thingsBuf[o + 3]), 4, 40) : thingsBuf[o + 3];
+      ctx.fillStyle = kind === 1 ? colour("--accent-food") : kind === 2 ? colour("--muted") : colour(thingsBuf[o + 4] < 0.5 ? "--accent-a" : "--accent-b");
+      ctx.beginPath();
+      ctx.arc(thingsBuf[o + 1] * k, thingsBuf[o + 2] * k, Math.max(1.5, radius * k), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const colonies = [colour("--accent-a"), colour("--accent-b")];
+    for (let i = 0; i < state.lastAntCount; i++) {
+      const o = i * ANT_STRIDE;
+      ctx.fillStyle = colonies[antsBuf[o + 4] < 0.5 ? 0 : 1];
+      ctx.fillRect(antsBuf[o] * k, antsBuf[o + 1] * k, 1, 1);
+    }
+    const { x, y, w, h } = camera.view;
+    ctx.strokeStyle = colour("--ink");
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x * k, y * k, w * k, h * k);
+  }
+
+  function viewChanged() {
+    zoomLabel.textContent = `${camera.zoom.toFixed(camera.zoom < 10 && camera.zoom % 1 ? 1 : 0)}×`;
+    btnZoomIn.disabled = camera.zoom >= MAX_ZOOM;
+    btnZoomOut.disabled = btnZoomReset.disabled = camera.zoom === 1;
+    overview.classList.toggle("hidden", camera.zoom === 1);
+    setTouchAction();
+    drawOverview();
+    if (!fieldCursor.classList.contains("hidden")) showCursor();
+  }
+
+  // Buttons and keys zoom about the keyboard cursor when it shows, else about the middle.
+  function zoomBy(factor) {
+    const at = fieldCursor.classList.contains("hidden") ? { x: 0.5, y: 0.5 } : camera.worldToScreen(cursor.x, cursor.y);
+    camera.zoomAt(clamp(at.x, 0, 1), clamp(at.y, 0, 1), factor);
+    viewChanged();
+  }
+  btnZoomIn.addEventListener("click", () => zoomBy(1.5));
+  btnZoomOut.addEventListener("click", () => zoomBy(1 / 1.5));
+  btnZoomReset.addEventListener("click", () => {
+    camera.reset();
+    viewChanged();
+  });
 
   function pickAntAt(wx, wy) {
     let bestId = -1;
-    let bestD2 = 18 * 18;
+    const reach = Math.max(4, 18 / camera.zoom); // the same distance on screen, more or less
+    let bestD2 = reach * reach;
     for (let i = 0; i < state.lastAntCount; i++) {
       const o = i * ANT_STRIDE;
       const dx = antsBuf[o] - wx;
@@ -606,23 +681,125 @@ async function boot() {
     command({ type: "input", kind, x: wx, y: wy, value: val });
   }
 
-  let pointerDown = false;
+  // One gesture at a time: "paint" uses the tool, "tap" waits to see whether a touch is a tap,
+  // "pan" moves the view, "pinch" zooms with two fingers.
+  const pointers = new Map();
+  let gesture = null;
+  let tapStart = null;
   let lastPaintTime = 0;
+  let spaceHeld = false;
+  let spaceUsed = false;
+
+  function paintAt(point) {
+    applyCanvasTool(point.x, point.y);
+    lastPaintTime = performance.now();
+  }
 
   canvas.addEventListener("pointerdown", (ev) => {
-    if (ev.button !== 0 && ev.pointerType === "mouse") return;
-    pointerDown = true;
+    const middle = ev.pointerType === "mouse" && ev.button === 1;
+    if (ev.pointerType === "mouse" && ev.button !== 0 && !middle) return;
     canvas.setPointerCapture(ev.pointerId);
-    const { x, y } = canvasToWorld(ev);
-    applyCanvasTool(x, y);
-    lastPaintTime = performance.now();
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (pointers.size > 1) {
+      gesture = "pinch";
+    } else if (middle || spaceHeld || state.tool === "pan") {
+      gesture = "pan";
+      spaceUsed = true;
+      canvas.classList.add("is-panning");
+    } else if (ev.pointerType === "touch") {
+      gesture = "tap"; // a second finger may follow, so nothing is placed yet
+      tapStart = { x: ev.clientX, y: ev.clientY, world: canvasToWorld(ev) };
+    } else {
+      gesture = "paint";
+      paintAt(canvasToWorld(ev));
+    }
+  });
+  // Stops the browser's own middle-button scrolling over the field
+  canvas.addEventListener("mousedown", (ev) => {
+    if (ev.button === 1) ev.preventDefault();
+  });
+
+  const spread = () => {
+    const [a, b] = [...pointers.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.hypot(a.x - b.x, a.y - b.y) };
+  };
+
+  function dragPointer(ev) {
+    const last = pointers.get(ev.pointerId);
+    if (!last) return;
+    const rect = canvas.getBoundingClientRect();
+    if (gesture === "pinch" && pointers.size === 2) {
+      const before = spread();
+      pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      const after = spread();
+      camera.pan((after.x - before.x) / rect.width, (after.y - before.y) / rect.height);
+      const at = fieldFraction(after.x, after.y);
+      if (before.gap > 0) camera.zoomAt(at.fx, at.fy, after.gap / before.gap);
+      viewChanged();
+      return;
+    }
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (gesture === "pan") {
+      camera.pan((ev.clientX - last.x) / rect.width, (ev.clientY - last.y) / rect.height);
+      viewChanged();
+    } else if (gesture === "tap" && state.tool !== "inspect" && Math.hypot(ev.clientX - tapStart.x, ev.clientY - tapStart.y) > 8) {
+      gesture = "paint";
+      paintAt(tapStart.world);
+    } else if (gesture === "paint" && state.tool !== "inspect" && performance.now() - lastPaintTime >= 45) {
+      paintAt(canvasToWorld(ev));
+    }
+  }
+
+  function endPointer(ev, cancelled) {
+    if (!pointers.delete(ev.pointerId)) return;
+    if (gesture === "tap" && !cancelled) paintAt(tapStart.world);
+    canvas.classList.remove("is-panning");
+    gesture = pointers.size ? "done" : null; // after a pinch, the other finger does nothing
+  }
+
+  // The wheel. Ctrl or ⌘ with the wheel, which is also what a trackpad pinch sends, always zooms.
+  // A plain wheel zooms only when that cannot trap anyone: the page is at its top, no page scroll
+  // is under way, and there is zoom left in that direction. Otherwise it scrolls the page.
+  let pageScrollAt = -1000;
+  window.addEventListener("wheel", (ev) => {
+    // Wheeling up at the very top scrolls nothing, so it does not count as a page scroll.
+    const scrolls = ev.deltaY > 0 || window.scrollY > 0;
+    if (!ev.defaultPrevented && scrolls) pageScrollAt = performance.now();
+  }, { passive: true });
+  canvas.addEventListener("wheel", (ev) => {
+    if (!ev.deltaY) return;
+    const modified = ev.ctrlKey || ev.metaKey;
+    if (!modified) {
+      const spent = ev.deltaY > 0 ? camera.zoom === 1 : camera.zoom >= MAX_ZOOM;
+      if (window.scrollY > 0 || spent || performance.now() - pageScrollAt < 400) return;
+    }
+    ev.preventDefault();
+    const pixels = ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 400 : 1);
+    const { fx, fy } = fieldFraction(ev.clientX, ev.clientY);
+    camera.zoomAt(fx, fy, Math.exp(-clamp(pixels, -120, 120) * (modified ? 0.01 : 0.002)));
+    viewChanged();
+  }, { passive: false });
+
+  // Safari reports a trackpad pinch as gesture events. A touch screen also sends pointers, above.
+  let gestureScale = 1;
+  canvas.addEventListener("gesturestart", (ev) => {
+    ev.preventDefault();
+    gestureScale = 1;
+  });
+  canvas.addEventListener("gesturechange", (ev) => {
+    ev.preventDefault();
+    if (pointers.size) return;
+    const { fx, fy } = fieldFraction(ev.clientX, ev.clientY);
+    camera.zoomAt(fx, fy, ev.scale / gestureScale);
+    gestureScale = ev.scale;
+    viewChanged();
   });
 
   function placeBrush(x, y) {
     state.brush.x = x;
     state.brush.y = y;
     state.brush.radius = state.tool === "food" ? clamp(2 * Math.sqrt(state.brushValue * 4), 6, 40) : state.brushValue;
-    state.brush.visible = state.tool !== "inspect";
+    state.brush.visible = state.tool !== "inspect" && state.tool !== "pan";
   }
 
   // --- The field by keyboard ---
@@ -634,8 +811,9 @@ async function boot() {
   let enterHeld = false;
 
   function showCursor() {
-    fieldCursor.style.left = `${(cursor.x / WORLD_W) * 100}%`;
-    fieldCursor.style.top = `${(cursor.y / WORLD_H) * 100}%`;
+    const at = camera.worldToScreen(cursor.x, cursor.y);
+    fieldCursor.style.left = `${at.x * 100}%`;
+    fieldCursor.style.top = `${at.y * 100}%`;
     fieldCursor.classList.remove("hidden");
     placeBrush(cursor.x, cursor.y);
   }
@@ -646,6 +824,10 @@ async function boot() {
   }
 
   function useToolAtCursor() {
+    if (state.tool === "pan") {
+      fieldStatus.textContent = "Move tool: drag the field, or move the cursor to the edge.";
+      return;
+    }
     applyCanvasTool(cursor.x, cursor.y);
     const where = `at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}`;
     if (state.tool !== "inspect") fieldStatus.textContent = `${TOOL_DONE[state.tool]} ${where}.`;
@@ -658,11 +840,13 @@ async function boot() {
     const arrow = ARROWS[ev.key];
     if (arrow) {
       ev.preventDefault();
-      const step = ev.shiftKey ? 64 : 16;
+      const step = (ev.shiftKey ? 64 : 16) / camera.zoom; // the same distance on screen
       const from = { ...cursor };
       cursor.x = clamp(cursor.x + arrow[0] * step, 0, WORLD_W);
       cursor.y = clamp(cursor.y + arrow[1] * step, 0, WORLD_H);
+      camera.reveal(cursor.x, cursor.y);
       showCursor();
+      viewChanged();
       if (enterHeld && state.tool !== "inspect") {
         // A long step would leave gaps in a wall, so fill the way there. Food is placed once.
         const parts = state.tool === "food" ? 1 : Math.ceil(step / state.brushValue);
@@ -673,7 +857,9 @@ async function boot() {
       } else fieldStatus.textContent = `Cursor at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}.`;
     } else if (ev.key === "Enter") {
       ev.preventDefault();
+      camera.reveal(cursor.x, cursor.y);
       showCursor();
+      viewChanged();
       if (!ev.repeat) useToolAtCursor();
       enterHeld = true;
     }
@@ -690,21 +876,11 @@ async function boot() {
   canvas.addEventListener("pointermove", (ev) => {
     const { x, y } = canvasToWorld(ev);
     placeBrush(x, y);
-
-    if (pointerDown && state.tool !== "inspect") {
-      const now = performance.now();
-      if (now - lastPaintTime >= 45) {
-        applyCanvasTool(x, y);
-        lastPaintTime = now;
-      }
-    }
+    dragPointer(ev);
   });
-
-  canvas.addEventListener("pointerup", () => {
-    pointerDown = false;
-  });
+  canvas.addEventListener("pointerup", (ev) => endPointer(ev, false));
+  canvas.addEventListener("pointercancel", (ev) => endPointer(ev, true));
   canvas.addEventListener("pointerleave", () => {
-    pointerDown = false;
     state.brush.visible = false;
   });
 
@@ -1010,6 +1186,18 @@ async function boot() {
   const NO_WEBGPU =
     "The AI model is not offered because this browser has no WebGPU graphics support; Scripted works here.";
 
+  // This browser cannot run the model: say why, and leave Scripted as the choice.
+  function refuseAi(slot, reason) {
+    stopColonyStrategist(slot.colIdx, true);
+    for (const btn of slot.buttons) {
+      if (btn.dataset.stratMode !== "ai") continue;
+      btn.disabled = true;
+      btn.title = reason;
+    }
+    stratEnvNote.textContent = `The AI model is not offered here. ${reason} Scripted works.`;
+    slot.answerEl.textContent = "No strategist active.";
+  }
+
   async function promptAiStrategist(colIdx) {
     const slot = stratSlots[colIdx];
     stopColonyStrategist(colIdx, true);
@@ -1022,6 +1210,13 @@ async function boot() {
     try {
       const mod = await loadStrategistModule();
       if (token !== slot.runToken) return;
+      // Asks the graphics card what it can do. It downloads nothing.
+      const availability = await mod.checkAvailability();
+      if (token !== slot.runToken) return;
+      if (!availability.available) {
+        refuseAi(slot, availability.reason);
+        return;
+      }
       const facts = getDownloadFacts(mod);
       slot.confirmEl.innerHTML = "";
       fillFacts(slot.confirmEl, [
@@ -1069,8 +1264,6 @@ async function boot() {
 
   // Why a strategist is off when the visitor turned a download down. Not an error.
   const DECLINED = {
-    FALLBACK_DOWNLOAD_DECLINED:
-      "Off. Your graphics card could not start the model, and it does not run on the processor. Choose Scripted instead.",
     DOWNLOAD_DECLINED: "Off. You chose not to download the model again. The colony carries on.",
   };
 
@@ -1093,8 +1286,6 @@ async function boot() {
       slot.lastDecisionIndex = -1;
       inst = await mod.createStrategist({
         mode: "ai",
-        // The default model cannot run on the processor alone, so that download is never approved
-        onConfirmFallbackDownload: () => false,
         // The browser no longer has the files, for example after its cache was cleared
         onConfirmDownload(details) {
           if (token !== slot.runToken) return false;
@@ -1157,6 +1348,10 @@ async function boot() {
       stopColonyStrategist(colIdx, true);
       if (DECLINED[err?.code]) {
         slot.answerEl.textContent = DECLINED[err.code];
+        return;
+      }
+      if (err?.code === "NOT_AVAILABLE") {
+        refuseAi(slot, err.message);
         return;
       }
       slot.activeEl.textContent = "Off (load failed)";
@@ -1587,16 +1782,25 @@ async function boot() {
     // Space and Enter belong to the focused control, so that they press it
     if ((ev.code === "Space" || ev.key === "Enter") && (tag === "BUTTON" || tag === "SUMMARY" || tag === "A")) return;
     if (state.activeMode !== "living") return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return; // the browser's own shortcuts
 
     if (ev.code === "Space") {
+      // Held, it moves the view; tapped, it pauses. So the pause happens on release.
       ev.preventDefault();
-      setPaused(!state.paused);
+      if (!ev.repeat) {
+        spaceHeld = true;
+        spaceUsed = false;
+      }
     } else if (ev.key === "1") setTool("inspect");
     else if (ev.key === "2") setTool("food");
     else if (ev.key === "3") setTool("wall");
     else if (ev.key === "4") setTool("erase");
     else if (ev.key === "5") setTool("remove-ants");
     else if (ev.key === "6") setTool("wipe-scent");
+    else if (ev.key === "7") setTool("pan");
+    else if (ev.key === "+" || ev.key === "=") zoomBy(1.5);
+    else if (ev.key === "-" || ev.key === "_") zoomBy(1 / 1.5);
+    else if (ev.key === "0") btnZoomReset.click();
     else if (ev.key === "r" || ev.key === "R") createFreshWorld();
     else if (ev.key === "Escape") {
       state.selectedAntId = -1;
@@ -1606,6 +1810,15 @@ async function boot() {
     } else if (ev.key === "]") {
       setSpeed(state.speed === 1 ? 4 : 16);
     }
+  });
+
+  window.addEventListener("keyup", (ev) => {
+    if (ev.code !== "Space" || !spaceHeld) return;
+    spaceHeld = false;
+    if (!spaceUsed) setPaused(!state.paused);
+  });
+  window.addEventListener("blur", () => {
+    spaceHeld = false;
   });
 
   // --- Responsive Canvas Sizing ---
@@ -1692,6 +1905,7 @@ async function boot() {
       antCount: state.lastAntCount,
       selectedAnt: selectedRec,
       brush: state.brush,
+      view: camera.view,
       reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
       timeSec: now * 0.001,
     });
@@ -1723,6 +1937,7 @@ async function boot() {
       sampleHistoryIfNeeded(false);
       updateStatsUI();
       updateCharts();
+      drawOverview();
       if (selectedRec || state.selectedAntId > 0) {
         updateInspectorUI(selectedRec);
       }
@@ -1733,6 +1948,9 @@ async function boot() {
 
   // Expose lightweight diagnostic hook for headless browser verification & benchmarking
   window.__AI_ANT__ = {
+    getView() {
+      return { zoom: camera.zoom, ...camera.view };
+    },
     getInfo() {
       const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
       const p95 = (arr) => {
@@ -1794,6 +2012,7 @@ async function boot() {
 
   // Start immediately — no start screen!
   applyTheme(theme);
+  viewChanged();
   syncCanvasSize();
   createFreshWorld();
   placeCharts();
