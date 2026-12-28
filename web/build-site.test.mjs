@@ -151,9 +151,11 @@ test("the published site holds no Node-only Arena files or package manifests", a
   try {
     const siteDir = join(tmp, "site");
     await buildSite({ buildDir: tmp, siteDir, singleHtmlPath: join(tmp, "ai-ant.html") });
-    assert.deepEqual(readdirSync(join(siteDir, "arena")), ["index.js"]);
-    assert.equal(existsSync(join(siteDir, "strategist", "package.json")), false);
-    assert.equal(existsSync(join(siteDir, "strategist", "models.json")), true);
+    const play = join(siteDir, "play");
+    assert.deepEqual(readdirSync(join(play, "arena")), ["index.js"]);
+    assert.equal(existsSync(join(play, "strategist", "package.json")), false);
+    assert.equal(existsSync(join(play, "strategist", "models.json")), true);
+    assert.equal(existsSync(join(play, "home")), false, "the home page's sources are not published");
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
@@ -167,12 +169,15 @@ test("the licence is linked in the site, carried in the single file, and never a
     const licencePath = join(tmp, "LICENSE");
     writeFileSync(licencePath, "MIT License <test>\n", "utf8");
     await buildSite({ buildDir: tmp, siteDir, singleHtmlPath, licencePath });
-    assert.match(readFileSync(join(siteDir, "index.html"), "utf8"), /href="\.\/LICENSE\.txt">MIT licence</);
-    assert.equal(readFileSync(join(siteDir, "LICENSE.txt"), "utf8"), "MIT License <test>\n");
+    for (const dir of [siteDir, join(siteDir, "play")]) {
+      assert.match(readFileSync(join(dir, "index.html"), "utf8"), /href="\.\/LICENSE\.txt">MIT licence</);
+      assert.equal(readFileSync(join(dir, "LICENSE.txt"), "utf8"), "MIT License <test>\n");
+    }
     assert.match(readFileSync(singleHtmlPath, "utf8"), /<summary>MIT licence<\/summary><pre>MIT License &#60;test&#62;/);
 
     await buildSite({ buildDir: tmp, siteDir, singleHtmlPath, licencePath: join(tmp, "none") });
-    assert.doesNotMatch(readFileSync(join(siteDir, "index.html"), "utf8"), /licence-link/);
+    assert.doesNotMatch(readFileSync(join(siteDir, "play", "index.html"), "utf8"), /licence-link/);
+    assert.doesNotMatch(readFileSync(join(siteDir, "index.html"), "utf8"), /LICENSE/);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

@@ -35,7 +35,7 @@ docker_available() {
 }
 
 need_build=0
-if [[ "${1:-}" == "--rebuild" || ! -f "$SITE_DIR/index.html" ]]; then
+if [[ "${1:-}" == "--rebuild" || ! -f "$SITE_DIR/play/index.html" ]]; then
   need_build=1
 fi
 
@@ -90,8 +90,12 @@ const MIME = {
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".wasm": "application/wasm",
-  ".svg": "image/svg+xml",
+  ".webp": "image/webp",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".svg": "image/svg+xml",
   ".txt": "text/plain; charset=utf-8",
 };
 
@@ -115,7 +119,21 @@ function resolve(url) {
   }
   // A link inside the site must not lead out of it.
   if (!real.startsWith(fs.realpathSync(root) + path.sep)) return [403];
-  return fs.statSync(real).isFile() ? [200, real] : [404];
+  if (fs.statSync(real).isFile()) return [200, real];
+  // A folder with a page answers with that page, as GitHub Pages does.
+  const index = path.join(real, "index.html");
+  if (!fs.existsSync(index)) return [404];
+  if (!pathname.endsWith("/") && wanted !== root) return [301, pathname + "/"];
+  return resolve(url.split(/[?#]/)[0].replace(/\/?$/, "/index.html"));
+}
+
+// One byte range, which is what Safari asks for before it plays a video.
+function slice(header, size) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header || "");
+  if (!m || (!m[1] && !m[2])) return null;
+  const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+  const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  return start <= end ? [start, end] : null;
 }
 
 const server = http.createServer((req, res) => {
@@ -123,11 +141,21 @@ const server = http.createServer((req, res) => {
   const [status, file] = allowed ? resolve(req.url) : [405];
   let body = Buffer.from(`${status}\n`);
   let type = "text/plain; charset=utf-8";
+  const headers = { "Cache-Control": "no-store" };
+  let code = status;
   if (status === 200) {
     body = fs.readFileSync(file);
     type = MIME[path.extname(file).toLowerCase()] || "application/octet-stream";
+    headers["Accept-Ranges"] = "bytes";
+    const range = slice(req.headers.range, body.length);
+    if (range) {
+      code = 206;
+      headers["Content-Range"] = `bytes ${range[0]}-${range[1]}/${body.length}`;
+      body = body.subarray(range[0], range[1] + 1);
+    }
   }
-  res.writeHead(status, { "Content-Type": type, "Content-Length": body.length, "Cache-Control": "no-store" });
+  if (status === 301) headers.Location = encodeURI(file);
+  res.writeHead(code, { ...headers, "Content-Type": type, "Content-Length": body.length });
   res.end(req.method === "HEAD" ? undefined : body);
 });
 
@@ -142,8 +170,10 @@ function openUrl(url) {
 
 server.listen(0, "127.0.0.1", () => {
   const { port } = server.address();
-  const url = `http://127.0.0.1:${port}/`;
+  const home = `http://127.0.0.1:${port}/`;
+  const url = fs.existsSync(path.join(root, "play", "index.html")) ? `${home}play/` : home;
   console.log(`Serving ${root} at ${url} (Ctrl+C to stop)`);
+  if (url !== home) console.log(`The home page is at ${home}`);
   openUrl(url);
 });
 
@@ -168,8 +198,12 @@ MIME = {
     ".css": "text/css; charset=utf-8",
     ".json": "application/json; charset=utf-8",
     ".wasm": "application/wasm",
-    ".svg": "image/svg+xml",
+    ".webp": "image/webp",
     ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".mp4": "video/mp4",
+    ".webm": "video/webm",
+    ".svg": "image/svg+xml",
     ".txt": "text/plain; charset=utf-8",
 }
 
@@ -194,17 +228,45 @@ def resolve(url):
     # A link inside the site must not lead out of it.
     if not real.startswith(os.path.realpath(root) + os.sep):
         return 403, None
-    return (200, real) if os.path.isfile(real) else (404, None)
+    if os.path.isfile(real):
+        return 200, real
+    # A folder with a page answers with that page, as GitHub Pages does.
+    if not os.path.isfile(os.path.join(real, "index.html")):
+        return 404, None
+    if not pathname.endswith("/") and wanted != root:
+        return 301, pathname + "/"
+    bare = url.split("?")[0].split("#")[0]
+    return resolve(bare + ("" if bare.endswith("/") else "/") + "index.html")
+
+# One byte range, which is what Safari asks for before it plays a video.
+def byte_range(header, size):
+    m = re.fullmatch("bytes=([0-9]*)-([0-9]*)", header or "")
+    if not m or not (m[1] or m[2]):
+        return None
+    start = int(m[1]) if m[1] else max(0, size - int(m[2]))
+    end = min(int(m[2]), size - 1) if m[1] and m[2] else size - 1
+    return (start, end) if start <= end else None
 
 class Handler(http.server.BaseHTTPRequestHandler):
     def reply(self, status, file=None):
         body = f"{status}\n".encode()
         kind = "text/plain; charset=utf-8"
+        code, extra = status, {}
         if status == 200:
             with open(file, "rb") as handle:
                 body = handle.read()
             kind = MIME.get(os.path.splitext(file)[1].lower(), "application/octet-stream")
-        self.send_response(status)
+            extra["Accept-Ranges"] = "bytes"
+            found = byte_range(self.headers.get("Range"), len(body))
+            if found:
+                code = 206
+                extra["Content-Range"] = f"bytes {found[0]}-{found[1]}/{len(body)}"
+                body = body[found[0] : found[1] + 1]
+        if status == 301:
+            extra["Location"] = urllib.parse.quote(file, safe="/;,?:@&=+$-_.!~*()#")
+        self.send_response(code)
+        for name, value in extra.items():
+            self.send_header(name, value)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
@@ -227,8 +289,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 port = server.server_address[1]
-url = f"http://127.0.0.1:{port}/"
+home = f"http://127.0.0.1:{port}/"
+url = home + "play/" if os.path.isfile(os.path.join(root, "play", "index.html")) else home
 print(f"Serving {root} at {url} (Ctrl+C to stop)", flush=True)
+if url != home:
+    print(f"The home page is at {home}", flush=True)
 
 if not no_open:
     opener = "open" if platform.system() == "Darwin" else os.environ.get("BROWSER") or "xdg-open"
