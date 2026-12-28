@@ -60,7 +60,7 @@ if [[ "$need_build" -eq 1 ]]; then
     fi
     exit 1
   fi
-  ./dev site
+  AI_ANT_AI_MODELS=1 ./dev site # a local run may try the AI adviser
 fi
 
 if [[ ! -d "$SITE_DIR" || ! -f "$SITE_DIR/index.html" ]]; then

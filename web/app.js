@@ -14,6 +14,7 @@ import {
   MAX_THINGS,
 } from "./engine.js";
 import { applyActions } from "./strategist-apply.js";
+import { AI_MODELS } from "./flags.js";
 import { createCamera, MAX_ZOOM } from "./camera.js";
 import { createRunLog, createReplay, runCommand } from "./runlog.js";
 import { createRenderer } from "./renderer.js";
@@ -1364,7 +1365,8 @@ async function boot() {
 
   // Wire strategist buttons; on file:// mark AI (and Scripted dynamic import) unavailable with plain reason
   if (isFileProtocol) {
-    stratEnvNote.textContent =
+    // With AI models off the page keeps its one line about them.
+    if (AI_MODELS) stratEnvNote.textContent =
       "Opened from file:// — AI model (364.6 MB) and dynamic strategist modules are unavailable because browsers block module workers and dynamic imports from disk. Run ./play to serve over http://127.0.0.1.";
     for (const slot of stratSlots) {
       for (const btn of slot.buttons) {
@@ -1386,7 +1388,7 @@ async function boot() {
           const target = btn.dataset.stratMode;
           if (target === "off") stopColonyStrategist(slot.colIdx);
           else if (target === "scripted") startScripted(slot.colIdx);
-          else if (target === "ai") promptAiStrategist(slot.colIdx);
+          else if (target === "ai" && AI_MODELS) promptAiStrategist(slot.colIdx);
         });
         if (btn.dataset.stratMode !== "ai") continue;
         btn.disabled = true; // until the browser says it has WebGPU

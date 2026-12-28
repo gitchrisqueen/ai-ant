@@ -226,6 +226,19 @@ function isPublished(path) {
   return !/(\.md|\.test\.m?js|(^|[\\/])package\.json|[\\/]strategist[\\/]bench\.html)$|[\\/]test$/.test(path);
 }
 
+export const AI_OFF_NOTE = "The AI adviser is being tested and can be tried from a local copy.";
+
+/** With AI models off: no button to start one, and one line that says why. */
+export function stampAi(html, aiModels) {
+  if (aiModels) return html;
+  return html
+    .replace(/\s*<button[^>]*data-strat-mode="ai"[^>]*>[^<]*<\/button>/g, "")
+    .replace(/(<p[^>]*id="strat-env-note"[^>]*>)[^<]*(<\/p>)/, `$1${AI_OFF_NOTE}$2`);
+}
+
+// Without these the published files hold nothing that can fetch a model or its runtime.
+const AI_ONLY_FILES = ["strategist/worker.js", "strategist/adapters", "strategist/sensible.js"];
+
 function copyWebToSite(webDir, siteDir) {
   rmSync(siteDir, { recursive: true, force: true });
   mkdirSync(siteDir, { recursive: true });
@@ -256,8 +269,16 @@ export async function buildSite(options = {}) {
   const arenaDir =
     options.arenaDir || (process.env.AI_ANT_ARENA_DIR ? resolve(process.env.AI_ANT_ARENA_DIR) : resolve(ROOT, "arena"));
 
+  // Off unless asked for, so a plain build is safe to publish.
+  const aiModels = options.aiModels ?? process.env.AI_ANT_AI_MODELS === "1";
+  const flagsSource = `export const AI_MODELS = ${aiModels};\n`;
+
   mkdirSync(buildDir, { recursive: true });
   copyWebToSite(webDir, siteDir);
+  writeFileSync(join(siteDir, "flags.js"), flagsSource, "utf8");
+  if (!aiModels) {
+    for (const path of AI_ONLY_FILES) rmSync(join(siteDir, path), { recursive: true, force: true });
+  }
 
   let hostSource = null;
   if (existsSync(hostPath)) {
@@ -286,7 +307,7 @@ export async function buildSite(options = {}) {
   const licencePath = options.licencePath || resolve(ROOT, "LICENSE");
   const licence = existsSync(licencePath) ? readFileSync(licencePath, "utf8") : "";
   if (licence) writeFileSync(join(siteDir, "LICENSE.txt"), licence, "utf8");
-  const template = stampVersion(readFileSync(join(webDir, "index.html"), "utf8"), version);
+  const template = stampAi(stampVersion(readFileSync(join(webDir, "index.html"), "utf8"), version), aiModels);
   writeFileSync(join(siteDir, "index.html"), stampLicence(template, licence), "utf8");
   const htmlTemplate = stampLicence(template, licence, { inline: true });
   const cssText = readFileSync(join(webDir, "styles.css"), "utf8");
@@ -337,6 +358,7 @@ export async function buildSite(options = {}) {
       src: readFileSync(join(webDir, "charts.js"), "utf8"),
       exports: ["GENE_LABELS", "drawPopulationChart", "drawGenesChart", "getGeneColor"],
     },
+    { id: "./flags.js", src: flagsSource, exports: ["AI_MODELS"] },
     {
       id: "./app.js",
       src: readFileSync(join(webDir, "app.js"), "utf8"),
@@ -355,7 +377,7 @@ export async function buildSite(options = {}) {
   });
 
   writeFileSync(singleHtmlPath, singleHtml, "utf8");
-  return { siteDir, singleHtmlPath, singleHtmlBytes: Buffer.byteLength(singleHtml), hostSource, wasmBytes, arenaEntries };
+  return { aiModels, siteDir, singleHtmlPath, singleHtmlBytes: Buffer.byteLength(singleHtml), hostSource, wasmBytes, arenaEntries };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -365,6 +387,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         res.hostSource && res.wasmBytes
           ? `real WebAssembly engine (${res.wasmBytes.byteLength} bytes) + host.mjs`
           : "JavaScript stand-in (core/ or scenarios/host.mjs not present)";
+      console.log(`AI models: ${res.aiModels ? "ON (do not publish this build)" : "off"}`);
       console.log(`wrote ${res.siteDir}`);
       console.log(`wrote ${res.singleHtmlPath} (${res.singleHtmlBytes} bytes) [${modeLabel}]`);
     })
