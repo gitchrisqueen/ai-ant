@@ -1,5 +1,7 @@
 # Releases and the Pages site. How it works and how to undo it: .claude/skills/release/SKILL.md
 name: release
+# The rollback steps find their own run by this name.
+run-name: ${{ inputs.tag && format('rebuild {0}', inputs.tag) || 'release' }}
 
 on:
   schedule:

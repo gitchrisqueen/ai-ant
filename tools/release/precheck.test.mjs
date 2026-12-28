@@ -77,3 +77,9 @@ test("a revert releases a patch, and a breaking change stays below 1.0.0 while 0
     assert.equal(rules.find((r) => r.breaking).release, breaking);
   }
 });
+
+test("a rebuild run is named after its tag, which is how the rollback steps find it", () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+  assert.match(read("../../.github/workflows/release.yml"), /^run-name: \$\{\{ inputs\.tag && format\('rebuild \{0\}', inputs\.tag\) \|\| 'release' \}\}$/m);
+  assert.match(read("../../.claude/skills/release/SKILL.md"), /title="rebuild \$tag"/);
+});

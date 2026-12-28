@@ -78,18 +78,54 @@ so expect this site to be public.
 
 ## Undo
 
-- **Roll back the site:** in this order, because a disabled workflow cannot be run.
-  1. With the workflow on: `gh workflow run release.yml --ref main -f tag=vOLDER`
-  2. Wait until that run has succeeded: `gh run list --workflow release.yml --limit 1`
-  3. To keep a later release from deploying over it: `gh workflow disable release.yml`
-
-  The older tag's commit needs a successful `ci` run on `main` that GitHub still lists.
+- **Roll back the site:** see below.
 - **Withdraw a release:** disable the workflow, then `gh release delete vX.Y.Z --cleanup-tag`.
   Revert the bad change through a pull request, then `gh workflow enable release.yml`.
   The next release can reuse the deleted number.
 - **Turn Pages off:** set `PAGES_ENABLED` to anything else. That stops new deploys but leaves the site up.
   To take it down, unpublish it in Settings, Pages.
 - **Assets missing** (the build failed after the release): `gh workflow run release.yml --ref main -f tag=vX.Y.Z`.
+
+## Roll back the site
+
+Keep this order: a disabled workflow cannot be run. The older tag's commit needs a successful `ci` run on
+`main` that GitHub still lists.
+
+1. Start the rollback, noting what existed before it:
+
+   ```bash
+   tag=vOLDER
+   title="rebuild $tag"
+   before="$(gh run list --workflow release.yml --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
+   sha="$(gh api 'repos/{owner}/{repo}/commits/main' --jq .sha)"
+   gh workflow run release.yml --ref main -f tag="$tag"
+   ```
+
+2. Find the run you started: newer than `before`, on that commit of `main`, named for that tag.
+
+   ```bash
+   gh run list --workflow release.yml --event workflow_dispatch --commit "$sha" --limit 20 \
+     --json databaseId,displayTitle,createdAt,url \
+     --jq ".[] | select(.databaseId > $before and .displayTitle == \"$title\")"
+   ```
+
+   Expect exactly one. If there is none, list again after a few seconds. If `main` moved while you
+   started it, leave out `--commit`. If there are two, someone else started the same rollback: take the later one.
+
+3. Wait for that run, by its id, and check that it deployed. A skipped `pages` job means nothing changed.
+
+   ```bash
+   gh run watch RUN_ID --exit-status
+   gh run view RUN_ID --json jobs --jq '.jobs[] | select(.name == "pages") | .conclusion'   # success
+   ```
+
+4. Stop later releases from deploying over it, and cancel any release run still waiting:
+
+   ```bash
+   gh workflow disable release.yml
+   gh run list --all --workflow release.yml --limit 10 --json databaseId,status,displayTitle --jq '.[] | select(.status != "completed")'
+   gh run cancel RUN_ID   # for each one listed
+   ```
 
 ## Notes
 
