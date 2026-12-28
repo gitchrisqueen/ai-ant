@@ -319,6 +319,11 @@ export async function buildSite(options = {}) {
       exports: ["createMotion", "antLength", "PACKED", "STRIDE_SHARE", "MAX_PHASE_STEP"],
     },
     { id: "./ground.js", src: readFileSync(join(webDir, "ground.js"), "utf8"), exports: ["createGroundPass"] },
+    {
+      id: "./food.js",
+      src: readFileSync(join(webDir, "food.js"), "utf8"),
+      exports: ["createFoodPass", "layHeaps", "heapRadius", "MAX_GRAINS", "GRAIN_FLOATS"],
+    },
     { id: "./ants.js", src: readFileSync(join(webDir, "ants.js"), "utf8"), exports: ["createAntPass"] },
     {
       id: "./renderer.js",

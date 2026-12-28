@@ -263,6 +263,7 @@ export function createAntPass(gl, maxAnts) {
 
   return {
     ready,
+    seedSheet: () => textures.small,
     draw(frame, pal, pxPerUnit, zoom) {
       const { ants, antCount, view, reducedMotion } = frame;
       const length = antLength(zoom, antCount, pxPerUnit);

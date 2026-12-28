@@ -5,6 +5,7 @@ import { WORLD_W, WORLD_H, FIELD_W, FIELD_H, ANT_STRIDE, THING_STRIDE } from "./
 import { createProgram } from "./gl.js";
 import { createAntPass } from "./ants.js";
 import { createGroundPass } from "./ground.js";
+import { createFoodPass } from "./food.js";
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -107,10 +108,6 @@ void main() {
   float kind = a_thing0.x;
   float size = a_thing0.w;
   float radius = size;
-  if (kind < 1.5) {
-    // Food: radius = clamp(2 * sqrt(amount), 4, 40)
-    radius = clamp(2.0 * sqrt(max(0.0, size)), 4.0, 40.0);
-  }
   float pad = radius + 2.0;
   vec2 worldPos = a_thing0.yz + a_corner * pad;
   vec2 clip = vec2(
@@ -121,7 +118,8 @@ void main() {
   v_kind = kind;
   v_radius = radius;
   v_colony = a_colony;
-  gl_Position = vec4(clip, 0.0, 1.0);
+  // Food is drawn as grains, in food.js
+  gl_Position = kind < 1.5 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(clip, 0.0, 1.0);
 }`;
 
 const THING_FS = `#version 300 es
@@ -131,8 +129,6 @@ in float v_kind;
 in float v_radius;
 in float v_colony;
 
-uniform vec3 u_food;
-uniform vec3 u_foodHi;
 uniform vec3 u_wall;
 uniform vec3 u_wallHi;
 uniform vec3 u_nestFill;
@@ -147,18 +143,7 @@ void main() {
   float d = length(v_local);
   float aa = 1.2 * u_px;
 
-  if (v_kind < 1.5) {
-    // Food: organic lobed botanical heap
-    float ang = atan(v_local.y, v_local.x);
-    float lobe = 1.0 + 0.08 * sin(ang * 5.0 + v_radius) + 0.05 * cos(ang * 3.0);
-    float r = v_radius * lobe;
-    float alpha = 1.0 - smoothstep(r - aa, r + aa, d);
-    if (alpha < 0.01) discard;
-    float inner = 1.0 - smoothstep(0.0, r * 0.85, d);
-    float grain = 0.5 + 0.5 * sin(v_local.x * 1.4) * cos(v_local.y * 1.4);
-    vec3 col = mix(u_food, u_foodHi, inner * 0.55 + grain * 0.16);
-    outColor = vec4(col, alpha * 0.94);
-  } else if (v_kind < 2.5) {
+  if (v_kind < 2.5) {
     // Wall: natural mineral stone
     float alpha = 1.0 - smoothstep(v_radius - aa, v_radius + aa, d);
     if (alpha < 0.01) discard;
@@ -274,14 +259,13 @@ function createWebGL2Renderer(canvas, maxAnts) {
 
   const antPass = createAntPass(gl, maxAnts);
   const ground = createGroundPass(gl);
+  const food = createFoodPass(gl, antPass.seedSheet);
   let dpr = 1;
 
   // Cache uniform locations
   const uThing = {
     view: gl.getUniformLocation(thingProg, "u_view"),
     px: gl.getUniformLocation(thingProg, "u_px"),
-    food: gl.getUniformLocation(thingProg, "u_food"),
-    foodHi: gl.getUniformLocation(thingProg, "u_foodHi"),
     wall: gl.getUniformLocation(thingProg, "u_wall"),
     wallHi: gl.getUniformLocation(thingProg, "u_wallHi"),
     nestFill: gl.getUniformLocation(thingProg, "u_nestFill"),
@@ -362,8 +346,6 @@ function createWebGL2Renderer(canvas, maxAnts) {
         }
         gl.uniform4f(uThing.view, view.x, view.y, view.w, view.h);
         gl.uniform1f(uThing.px, px);
-        gl.uniform3fv(uThing.food, pal.food);
-        gl.uniform3fv(uThing.foodHi, pal.foodHi);
         gl.uniform3fv(uThing.wall, pal.wall);
         gl.uniform3fv(uThing.wallHi, pal.wallHi);
         gl.uniform3fv(uThing.nestFill, pal.nestFill);
@@ -373,6 +355,8 @@ function createWebGL2Renderer(canvas, maxAnts) {
         gl.uniform1f(uThing.pulse, reducedMotion ? 0 : Math.sin(timeSec * 2.2) * 0.5 + 0.5);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, thingCount);
       }
+
+      food.draw(frame, colors, canvas.width / view.w);
 
       // 3. Ants
       antPass.draw(frame, colors, canvas.width / view.w, zoom);
