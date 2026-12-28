@@ -227,8 +227,8 @@ test "counts add up across life cycle, hatching, and removals" {
     assert ant_read_stats(h, 0u32, mut stats) == 1u32
     assert stats[6] - stats[7] == stats[1]
 
-    // Step 1200 ticks (40 s): enough for egg (10s) + larva (15s) + pupa (10s) to hatch!
-    assert ant_step(h, 1200u32) == 1200u32
+    // Step 1400 ticks (~47 s): enough for egg (10s) + larva (18s) + pupa (12s) to hatch!
+    assert ant_step(h, 1400u32) == 1400u32
     assert ant_read_stats(h, 0u32, mut stats) == 1u32
     let alive_before = stats[1]
     let births_before = stats[6]

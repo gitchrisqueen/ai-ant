@@ -279,16 +279,16 @@ priv fn world_new(
         next_ant_id: 1u32
         alive: 0u32
 
-        scent_fade: 0.1f32
-        food_rate: 0.35f32
-        mutation_rate: 0.15f32
+        scent_fade: 0.04f32
+        food_rate: 0.40f32
+        mutation_rate: 0.10f32
         temperature: 0.65f32
         parent_mode: 0u32
         food_spawn_accum: 0.0f32
 
-        outside_share: [0.85f32, 0.85f32]
+        outside_share: [0.35f32, 0.35f32]
         scent_strength: [1.0f32, 1.0f32]
-        brood_feed: [0.8f32, 0.8f32]
+        brood_feed: [0.50f32, 0.50f32]
         start_adults: [sa0, sa1]
         has_founder: [false, false]
         founder_genes: Vec.filled<f32>(2u64 * GENES, 0.0f32)
@@ -310,7 +310,7 @@ priv fn world_new(
         ant_state: Vec.filled<u8>(cap, 0u8)
         ant_colony: Vec.filled<u8>(cap, 0u8)
         ant_age: Vec.filled<f32>(cap, 0.0f32)
-        ant_max_age: Vec.filled<f32>(cap, 5400.0f32)
+        ant_max_age: Vec.filled<f32>(cap, 3600.0f32)
         ant_energy: Vec.filled<f32>(cap, 1.0f32)
         ant_fresh: Vec.filled<f32>(cap, 1.0f32)
         ant_id: Vec.filled<u32>(cap, 0u32)
@@ -487,9 +487,9 @@ priv fn rebuild_initial_ants(mut w: World) {
             let head = rng_u01(pos_rng) * std.f32.TAU
             let hti = trig_index(head)
 
-            // Lifespan: ~180s (5400 ticks) varied by +/- 20%.
+            // Lifespan: 90 to 150s (mean 120s = 3600 ticks).
             pos_rng = world_rng_next(pos_rng)
-            let max_age = 5400.0f32 * (0.8f32 + 0.4f32 * rng_u01(pos_rng))
+            let max_age = 2700.0f32 + 1800.0f32 * rng_u01(pos_rng)
             pos_rng = world_rng_next(pos_rng)
             let start_age = rng_u01(pos_rng) * max_age * 0.25f32
 

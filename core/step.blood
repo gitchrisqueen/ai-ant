@@ -104,7 +104,17 @@ priv fn step_one_tick(mut w: World) {
         }
     }
 
-    let temp_rate = 0.25f32 + 1.15f32 * w.temperature
+    // Temperature rate: optimum at key 4 = 0.65 (1.0x); cold slows ants and brood.
+    let temp_rate = if w.temperature <= 0.65f32 {
+        0.25f32 + (w.temperature / 0.65f32) * 0.75f32
+    } else {
+        1.0f32 + ((w.temperature - 0.65f32) / 0.35f32) * 0.15f32
+    }
+    let brood_temp_rate = if w.temperature <= 0.65f32 {
+        0.15f32 + (w.temperature / 0.65f32) * 0.85f32
+    } else {
+        1.0f32 - ((w.temperature - 0.65f32) / 0.35f32) * 0.45f32
+    }
     let dep_count: u64 = 0u64
     let obs: [f32; 10] = [0.0f32; 10]
     let act: [f32; 3] = [0.0f32; 3]
@@ -149,10 +159,10 @@ priv fn step_one_tick(mut w: World) {
         let g_wander = w.ant_genes[gbase + 4u64]
         let g_scent_laid = w.ant_genes[gbase + 5u64]
 
-        let sense_dist = 10.0f32 + 30.0f32 * g_sense_dist
-        let sense_ang = 0.25f32 + 0.95f32 * g_sense_angle
-        let max_turn = 0.12f32 + 0.38f32 * g_turn_rate
-        let top_speed = 1.2f32 + 2.4f32 * g_speed
+        let sense_dist = 8.0f32 + 22.0f32 * g_sense_dist
+        let sense_ang = 0.35f32 + 0.87f32 * g_sense_angle
+        let max_turn = 0.05f32 + 0.24f32 * g_turn_rate
+        let top_speed = 0.55f32 + 1.75f32 * g_speed
 
         let sense_ch: u64 = if state == STATE_SEARCH { 0u64 } else { 1u64 }
         let sense_plane = (cu * 2u64 + sense_ch) * w.plane_len
@@ -225,7 +235,7 @@ priv fn step_one_tick(mut w: World) {
 
         // Apply turn (gene 3) and wander (gene 4).
         w.rng = world_rng_next(w.rng)
-        let wander = (rng_u01(w.rng) - 0.5f32) * 2.0f32 * (0.04f32 + 0.24f32 * g_wander)
+        let wander = (rng_u01(w.rng) - 0.5f32) * 2.0f32 * (0.04f32 + 0.20f32 * g_wander)
         let new_head = wrap_tau(head + a_turn * max_turn + wander)
         let nh_idx = trig_index(new_head)
         let nhx = w.cos_lut[nh_idx]
@@ -376,7 +386,7 @@ priv fn step_one_tick(mut w: World) {
     }
 
     // Step 5: Eating, nest transitions, ageing, death, brood, laying, hatching, new food.
-    step_lifecycle(mut w, temp_rate, col_alive, col_outside)
+    step_lifecycle(mut w, temp_rate, brood_temp_rate, col_alive, col_outside)
     step_food_spawn(mut w)
 
     w.tick += 1u32
@@ -385,6 +395,7 @@ priv fn step_one_tick(mut w: World) {
 priv fn step_lifecycle(
     mut w: World,
     temp_rate: f32,
+    brood_temp_rate: f32,
     col_alive_in: [u32; 2],
     col_outside_in: [u32; 2],
 ) {
@@ -468,7 +479,7 @@ priv fn step_lifecycle(
         let stage = w.brood_stage[b]
 
         if stage == BROOD_EGG {
-            let nt = w.brood_timer[b] + temp_rate
+            let nt = w.brood_timer[b] + brood_temp_rate
             if nt >= 300.0f32 {
                 w.brood_stage[b] = BROOD_LARVA
                 w.brood_timer[b] = 0.0f32
@@ -478,26 +489,29 @@ priv fn step_lifecycle(
             }
             b += 1u64
         } else if stage == BROOD_LARVA {
-            let feed_scale = clamp_f32(w.brood_feed[cu] * 1.25f32, 0.0f32, 1.0f32)
+            let feed_scale = clamp_f32(w.brood_feed[cu] * 2.0f32, 0.0f32, 1.0f32)
             let rem_food = 1.0f32 - w.brood_food[b]
-            if rem_food > 0.0f32 && feed_scale > 0.0f32 && w.food_stored[cu] > 0.0f32 {
-                let want = (1.0f32 / 450.0f32) * temp_rate * feed_scale
+            if rem_food <= 0.001f32 {
+                w.brood_timer[b] += brood_temp_rate
+            } else if feed_scale > 0.0f32 && w.food_stored[cu] > 0.0f32 {
+                let want = (1.0f32 / 540.0f32) * brood_temp_rate * feed_scale
                 let take = if want < rem_food { want } else { rem_food }
                 let eaten = if w.food_stored[cu] >= take { take } else { w.food_stored[cu] }
                 w.food_stored[cu] -= eaten
                 w.brood_food[b] += eaten
-                w.brood_timer[b] += temp_rate * (eaten / (if want > 1.0e-6f32 { want } else { 1.0f32 }))
+                let frac = if want > 1.0e-6f32 { clamp_f32(eaten / want, 0.0f32, 1.0f32) } else { 1.0f32 }
+                w.brood_timer[b] += brood_temp_rate * frac
             }
-            if w.brood_food[b] >= 0.999f32 && w.brood_timer[b] >= 450.0f32 {
+            if w.brood_food[b] >= 0.999f32 && w.brood_timer[b] >= 540.0f32 {
                 w.brood_stage[b] = BROOD_PUPA
                 w.brood_timer[b] = 0.0f32
             }
             b += 1u64
         } else {
-            // BROOD_PUPA
-            let nt = w.brood_timer[b] + temp_rate
+            // BROOD_PUPA (12 s = 360 ticks)
+            let nt = w.brood_timer[b] + brood_temp_rate
             w.brood_timer[b] = nt
-            if nt >= 300.0f32 && w.alive < w.max_ants && w.next_ant_id < MAX_ANT_ID {
+            if nt >= 360.0f32 && w.alive < w.max_ants && w.next_ant_id < MAX_ANT_ID {
                 hatch_brood(mut w, b)
                 col_alive[cu] += 1u32
                 remove_brood_at(mut w, b)
@@ -507,16 +521,16 @@ priv fn step_lifecycle(
         }
     }
 
-    // Queen egg laying: 1 egg/sec while store >= 10, room, and adult alive.
+    // Queen egg laying: 1 egg/sec at default brood_feed (0.50) while store >= 10, room, and adult alive.
     for c in 0u32..w.colonies {
         let cu = c.to_u64()
-        let feed_scale = clamp_f32(w.brood_feed[cu] * 1.25f32, 0.0f32, 1.0f32)
+        let lay_scale = clamp_f32(w.brood_feed[cu] * 2.0f32, 0.0f32, 1.5f32)
         if w.food_stored[cu] >= 10.0f32
             && col_alive[cu] > 0u32
-            && feed_scale > 0.0f32
+            && lay_scale > 0.0f32
             && (w.alive + w.brood_count) < w.max_ants
         {
-            w.lay_timer[cu] += temp_rate * feed_scale
+            w.lay_timer[cu] += brood_temp_rate * lay_scale
             if w.lay_timer[cu] >= 30.0f32 {
                 w.lay_timer[cu] -= 30.0f32
                 lay_egg(mut w, c)
@@ -542,7 +556,7 @@ priv fn hatch_brood(mut w: World, b: u64) {
     let head = rng_u01(w.rng) * std.f32.TAU
     let hi = trig_index(head)
     w.rng = world_rng_next(w.rng)
-    let max_age = 5400.0f32 * (0.8f32 + 0.4f32 * rng_u01(w.rng))
+    let max_age = 2700.0f32 + 1800.0f32 * rng_u01(w.rng)
 
     w.ant_x[idx] = ax
     w.ant_y[idx] = ay
@@ -747,7 +761,7 @@ priv fn fade_and_spread_fields(mut w: World) {
     let fh = w.fh.to_u64()
     let plen = w.plane_len
     let planes = w.colonies.to_u64() * 2u64
-    let spread: f32 = 0.06f32
+    let spread: f32 = 0.03f32
     let center_w = (1.0f32 - 4.0f32 * spread) * keep
     let neigh_w = spread * keep
     let has_walls = w.wall_count > 0u32
