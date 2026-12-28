@@ -20,7 +20,8 @@ It never pushes commits to `main`.
 | `docs:`, `ci:`, `chore:`, `build:`, `refactor:`, `test:`, `style:` | none | none |
 
 Going to 1.0.0 is a deliberate act: tag `v1.0.0` by hand.
-Check the rules with `npm ci --ignore-scripts --prefix tools/release && bash tools/release/dry-run.sh`.
+Check the rules with `npm ci --ignore-scripts --prefix tools/release && bash tools/release/dry-run.sh`
+(needs Node 26.13 or later, as the release job does). It works in throwaway clones and creates nothing.
 
 ## Baseline tag (once, by the owner)
 
