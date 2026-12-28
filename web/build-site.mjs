@@ -13,30 +13,61 @@ import {
   statSync,
 } from "node:fs";
 import { resolve, dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
-const WEB_DIR = resolve(ROOT, "web");
-const BUILD_DIR = resolve(ROOT, "build");
-const SITE_DIR = resolve(BUILD_DIR, "site");
-const SINGLE_HTML = resolve(BUILD_DIR, "ai-ant.html");
 
-const HOST_PATH = process.env.AI_ANT_HOST_MJS
-  ? resolve(process.env.AI_ANT_HOST_MJS)
-  : resolve(ROOT, "scenarios", "host.mjs");
+/**
+ * Serialize a JS value as JSON that is safe to embed inside an HTML <script> tag.
+ * Escapes every `<` as `\u003c`, `>` as `\u003e`, `&` as `\u0026`, and JS line separators
+ * so no HTML closing tag (`</script`, `<!--`, `-->`) can ever appear raw.
+ */
+export function safeJsonForScript(value) {
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
 
-const WASM_PATH = process.env.AI_ANT_WASM
-  ? resolve(process.env.AI_ANT_WASM)
-  : resolve(BUILD_DIR, "ant.wasm");
+/**
+ * Escape script source for safe placement inside an HTML <script> element.
+ * Covers every HTML5 script-data end-tag spelling (`</script>` / `</script >` / `</script/` / `</script\t`),
+ * `<script` inside HTML comment states, and `<!--` / `-->` comment delimiters.
+ */
+export function escapeInlineScript(code) {
+  return code
+    .replace(/<(\/?script)(?=[\s/>]|$)/gi, "<\\/$1".replace("\\/", "\\u002f"))
+    // Actually escape the leading `<` cleanly inside string/comment contexts:
+    // Note: `<\/script` works in JS string literals and regexes; `<\!--` breaks `<!--` HTML state.
+    .replace(/<\\u002f(\/?script)/gi, (_m, tag) =>
+      tag.startsWith("/") ? `<\\/${tag.slice(1)}` : `<\\${tag}`
+    )
+    .replace(/<!--/g, "<\\!--")
+    .replace(/-->/g, "--\\>");
+}
 
-const ARENA_DIR = process.env.AI_ANT_ARENA_DIR
-  ? resolve(process.env.AI_ANT_ARENA_DIR)
-  : resolve(ROOT, "arena");
+/**
+ * Escape inline CSS for safe placement inside an HTML <style> element.
+ */
+export function escapeInlineStyle(css) {
+  return css.replace(/<\/style(?=[\s/>]|$)/gi, "<\\/style");
+}
+
+// Cleanly rewrite `<script` / `</script` / `<!--` for HTML5 script-data safety without breaking valid JS syntax.
+export function sanitizeScriptForHtml(code) {
+  // Replace every case-insensitive `</script` (regardless of trailing `>`, space, `/`, tab, newline)
+  // with `<\/script` and every `<!--` with `<\!--` so HTML5 never terminates or double-escapes <script>.
+  return code
+    .replace(/<\/(script)(?=[\s/>]|$)/gi, "<\\/$1")
+    .replace(/<!--/g, "<\\!--");
+}
 
 // Verify whether a compiled .wasm file actually implements the full engine contract
 // (distinguishing core/ from the placeholder smoke/antcore wasm).
-async function checkEngineWasm(wasmFile) {
+export async function checkEngineWasm(wasmFile) {
   if (!existsSync(wasmFile)) return null;
   try {
     const bytes = readFileSync(wasmFile);
@@ -68,10 +99,9 @@ async function checkEngineWasm(wasmFile) {
   }
 }
 
-// Convert one of our clean ES modules (or scenarios/host.mjs) into an inline IIFE
+// Convert one of our clean ES modules (or scenarios/host.mjs / arena/index.js) into an inline IIFE
 // registered on __mods[id], so build/ai-ant.html runs cleanly over file:// with zero CORS errors.
-function wrapModule(id, source, exportNames) {
-  // Rewrite static ES imports from sibling files to __mods lookups
+export function wrapModule(id, source, exportNames) {
   let code = source.replace(
     /^import\s+\{([^}]+)\}\s+from\s+["'](\.[^"']+)["'];?\s*$/gm,
     (_m, specifiers, fromPath) => {
@@ -88,21 +118,92 @@ function wrapModule(id, source, exportNames) {
     }
   );
 
-  // Strip top-level `export ` modifiers while keeping declarations intact
   code = code.replace(/^export\s+(async\s+function|function|const|let|var|class)\s+/gm, "$1 ");
 
   const exportsObj = exportNames.length > 0 ? `{ ${exportNames.join(", ")} }` : "{}";
   return `  __mods[${JSON.stringify(id)}] = (() => {\n${code}\n    return ${exportsObj};\n  })();\n`;
 }
 
-function copyWebToSite() {
-  rmSync(SITE_DIR, { recursive: true, force: true });
-  mkdirSync(SITE_DIR, { recursive: true });
+/**
+ * Load and validate every preset JSON file in `entriesDir` through Arena's `checkEntry`
+ * (passing the raw text so the 16 KiB size limit is enforced before JSON.parse).
+ * Throws on any invalid or malformed entry file.
+ */
+export async function loadValidatedArenaEntries(arenaDir) {
+  const indexPath = join(arenaDir, "index.js");
+  if (!existsSync(indexPath)) return { arenaSource: null, arenaEntries: [] };
 
-  for (const entry of readdirSync(WEB_DIR)) {
-    if (entry === "build-site.mjs") continue;
-    const src = join(WEB_DIR, entry);
-    const dst = join(SITE_DIR, entry);
+  const arenaSource = readFileSync(indexPath, "utf8");
+  const arenaMod = await import(pathToFileURL(indexPath).href);
+  if (typeof arenaMod.checkEntry !== "function") {
+    throw new Error(`Arena module ${indexPath} does not export checkEntry`);
+  }
+
+  const arenaEntries = [];
+  const entriesDir = join(arenaDir, "entries");
+  if (existsSync(entriesDir)) {
+    for (const file of readdirSync(entriesDir).sort()) {
+      if (!file.endsWith(".json")) continue;
+      const fullPath = join(entriesDir, file);
+      const rawText = readFileSync(fullPath, "utf8");
+      const checked = arenaMod.checkEntry(rawText);
+      if (!checked || checked.ok !== true) {
+        const reason = checked?.error || (Array.isArray(checked?.errors) ? checked.errors.join("; ") : "invalid entry");
+        throw new Error(`Invalid Arena preset ${file}: ${reason}`);
+      }
+      arenaEntries.push(checked.entry);
+    }
+  }
+  return { arenaSource, arenaEntries };
+}
+
+/**
+ * Assemble the self-contained single HTML string using safe JSON escaping,
+ * script-tag sanitization, and function-callback `.replace()` (so `$&`/`$'` are never expanded).
+ */
+export function assembleSingleHtml({ htmlTemplate, cssText, hostSource, wasmBytes, arenaSource, arenaEntries, modules }) {
+  let bundle = "(() => {\n  const __mods = Object.create(null);\n";
+  if (hostSource && wasmBytes) {
+    bundle += wrapModule("./host.mjs", hostSource, ["loadEngine"]);
+    bundle += '  globalThis.__AI_ANT_HOST_LOAD_ENGINE__ = __mods["./host.mjs"].loadEngine;\n';
+    bundle += `  globalThis.__AI_ANT_WASM_B64__ = ${safeJsonForScript(wasmBytes.toString("base64"))};\n`;
+  }
+  if (arenaSource) {
+    const arenaExports = ["checkEntry", "playMatch", "runTournament"];
+    if (/^export\s+(?:async\s+)?function\s+createMatch\b/m.test(arenaSource)) {
+      arenaExports.push("createMatch");
+    }
+    bundle += wrapModule("./arena/index.js", arenaSource, arenaExports);
+    bundle += '  globalThis.__AI_ANT_ARENA_MODULE__ = __mods["./arena/index.js"];\n';
+    if (arenaEntries && arenaEntries.length > 0) {
+      bundle += `  globalThis.__AI_ANT_ARENA_ENTRIES__ = ${safeJsonForScript(arenaEntries)};\n`;
+    }
+  }
+  for (const m of modules) {
+    bundle += wrapModule(m.id, m.src, m.exports);
+  }
+  bundle += "})();\n";
+
+  // Verify the bundled JS parses cleanly before writing
+  new Function(bundle);
+
+  const safeBundle = sanitizeScriptForHtml(bundle);
+  const safeCss = escapeInlineStyle(cssText);
+
+  // Use function callbacks so `$&`, `$'`, `` $` ``, and `$$` inside bundle/CSS are NEVER expanded!
+  return htmlTemplate
+    .replace(/<link\s+rel="stylesheet"\s+href="\.\/styles\.css"\s*\/?>/, () => `<style>\n${safeCss}\n  </style>`)
+    .replace(/<script\s+type="module"\s+src="\.\/app\.js"><\/script>/, () => `<script>\n${safeBundle}\n  </script>`);
+}
+
+function copyWebToSite(webDir, siteDir) {
+  rmSync(siteDir, { recursive: true, force: true });
+  mkdirSync(siteDir, { recursive: true });
+
+  for (const entry of readdirSync(webDir)) {
+    if (entry === "build-site.mjs" || entry.endsWith(".test.mjs")) continue;
+    const src = join(webDir, entry);
+    const dst = join(siteDir, entry);
     const st = statSync(src);
     if (st.isDirectory()) {
       cpSync(src, dst, { recursive: true });
@@ -112,57 +213,53 @@ function copyWebToSite() {
   }
 }
 
-async function main() {
-  mkdirSync(BUILD_DIR, { recursive: true });
-  copyWebToSite();
+export async function buildSite(options = {}) {
+  const webDir = options.webDir || resolve(ROOT, "web");
+  const buildDir = options.buildDir || resolve(ROOT, "build");
+  const siteDir = options.siteDir || resolve(buildDir, "site");
+  const singleHtmlPath = options.singleHtmlPath || resolve(buildDir, "ai-ant.html");
+  const hostPath =
+    options.hostPath ||
+    (process.env.AI_ANT_HOST_MJS ? resolve(process.env.AI_ANT_HOST_MJS) : resolve(ROOT, "scenarios", "host.mjs"));
+  const wasmPath =
+    options.wasmPath || (process.env.AI_ANT_WASM ? resolve(process.env.AI_ANT_WASM) : resolve(buildDir, "ant.wasm"));
+  const arenaDir =
+    options.arenaDir || (process.env.AI_ANT_ARENA_DIR ? resolve(process.env.AI_ANT_ARENA_DIR) : resolve(ROOT, "arena"));
 
-  const hasHost = existsSync(HOST_PATH);
+  mkdirSync(buildDir, { recursive: true });
+  copyWebToSite(webDir, siteDir);
+
   let hostSource = null;
-  if (hasHost) {
+  if (existsSync(hostPath)) {
     // Copy scenarios/host.mjs verbatim without editing it
-    cpSync(HOST_PATH, join(SITE_DIR, "host.mjs"));
-    hostSource = readFileSync(HOST_PATH, "utf8");
+    cpSync(hostPath, join(siteDir, "host.mjs"));
+    hostSource = readFileSync(hostPath, "utf8");
   }
 
-  const wasmBytes = await checkEngineWasm(WASM_PATH);
+  const wasmBytes = await checkEngineWasm(wasmPath);
   if (wasmBytes) {
-    writeFileSync(join(SITE_DIR, "ant.wasm"), wasmBytes);
+    writeFileSync(join(siteDir, "ant.wasm"), wasmBytes);
   }
 
-  let arenaSource = null;
-  const arenaEntries = [];
-  if (existsSync(join(ARENA_DIR, "index.js"))) {
-    cpSync(ARENA_DIR, join(SITE_DIR, "arena"), { recursive: true });
-    arenaSource = readFileSync(join(ARENA_DIR, "index.js"), "utf8");
-    const entriesDir = join(ARENA_DIR, "entries");
-    if (existsSync(entriesDir)) {
-      for (const file of readdirSync(entriesDir).sort()) {
-        if (!file.endsWith(".json")) continue;
-        try {
-          arenaEntries.push(JSON.parse(readFileSync(join(entriesDir, file), "utf8")));
-        } catch {
-          // Ignore malformed entry file
-        }
-      }
-    }
+  const { arenaSource, arenaEntries } = await loadValidatedArenaEntries(arenaDir);
+  if (arenaSource) {
+    cpSync(arenaDir, join(siteDir, "arena"), { recursive: true });
     if (arenaEntries.length > 0) {
-      writeFileSync(join(SITE_DIR, "arena-entries.json"), JSON.stringify(arenaEntries, null, 2), "utf8");
+      writeFileSync(join(siteDir, "arena-entries.json"), JSON.stringify(arenaEntries, null, 2), "utf8");
     }
   }
 
-  // Build self-contained build/ai-ant.html
-  const htmlTemplate = readFileSync(join(WEB_DIR, "index.html"), "utf8");
-  const cssText = readFileSync(join(WEB_DIR, "styles.css"), "utf8");
-
+  const htmlTemplate = readFileSync(join(webDir, "index.html"), "utf8");
+  const cssText = readFileSync(join(webDir, "styles.css"), "utf8");
   const modules = [
     {
       id: "./standin.js",
-      src: readFileSync(join(WEB_DIR, "standin.js"), "utf8"),
+      src: readFileSync(join(webDir, "standin.js"), "utf8"),
       exports: ["loadEngine"],
     },
     {
       id: "./engine.js",
-      src: readFileSync(join(WEB_DIR, "engine.js"), "utf8"),
+      src: readFileSync(join(webDir, "engine.js"), "utf8"),
       exports: [
         "initEngine",
         "WORLD_W",
@@ -178,66 +275,47 @@ async function main() {
     },
     {
       id: "./renderer.js",
-      src: readFileSync(join(WEB_DIR, "renderer.js"), "utf8"),
+      src: readFileSync(join(webDir, "renderer.js"), "utf8"),
       exports: ["createRenderer"],
     },
     {
       id: "./charts.js",
-      src: readFileSync(join(WEB_DIR, "charts.js"), "utf8"),
+      src: readFileSync(join(webDir, "charts.js"), "utf8"),
       exports: ["GENE_LABELS", "drawPopulationChart", "drawGenesChart", "getGeneColor"],
     },
     {
       id: "./app.js",
-      src: readFileSync(join(WEB_DIR, "app.js"), "utf8"),
+      src: readFileSync(join(webDir, "app.js"), "utf8"),
       exports: [],
     },
   ];
 
-  let bundle = "(() => {\n  const __mods = Object.create(null);\n";
-  if (hostSource && wasmBytes) {
-    bundle += wrapModule("./host.mjs", hostSource, ["loadEngine"]);
-    bundle += '  globalThis.__AI_ANT_HOST_LOAD_ENGINE__ = __mods["./host.mjs"].loadEngine;\n';
-    bundle += `  globalThis.__AI_ANT_WASM_B64__ = ${JSON.stringify(wasmBytes.toString("base64"))};\n`;
-  }
-  if (arenaSource) {
-    bundle += wrapModule("./arena/index.js", arenaSource, ["checkEntry", "playMatch", "runTournament"]);
-    bundle += '  globalThis.__AI_ANT_ARENA_MODULE__ = __mods["./arena/index.js"];\n';
-    if (arenaEntries.length > 0) {
-      bundle += `  globalThis.__AI_ANT_ARENA_ENTRIES__ = ${JSON.stringify(arenaEntries)};\n`;
-    }
-  }
-  for (const m of modules) {
-    bundle += wrapModule(m.id, m.src, m.exports);
-  }
-  bundle += "})();\n";
+  const singleHtml = assembleSingleHtml({
+    htmlTemplate,
+    cssText,
+    hostSource,
+    wasmBytes,
+    arenaSource,
+    arenaEntries,
+    modules,
+  });
 
-  // Verify the bundled JS parses cleanly before writing
-  try {
-    new Function(bundle);
-  } catch (err) {
-    console.error("Failed to validate bundled JavaScript for build/ai-ant.html:", err);
-    process.exit(1);
-  }
-
-  // Prevent accidental </script> closing inside inline script
-  const safeBundle = bundle.replace(/<\/script>/gi, "<\\/script>");
-  const safeCss = cssText.replace(/<\/style>/gi, "<\\/style>");
-
-  const singleHtml = htmlTemplate
-    .replace(/<link\s+rel="stylesheet"\s+href="\.\/styles\.css"\s*\/?>/, `<style>\n${safeCss}\n  </style>`)
-    .replace(
-      /<script\s+type="module"\s+src="\.\/app\.js"><\/script>/,
-      `<script>\n${safeBundle}\n  </script>`
-    );
-
-  writeFileSync(SINGLE_HTML, singleHtml, "utf8");
-
-  const modeLabel =
-    hostSource && wasmBytes
-      ? `real WebAssembly engine (${wasmBytes.byteLength} bytes) + host.mjs`
-      : "JavaScript stand-in (core/ or scenarios/host.mjs not present)";
-  console.log(`wrote ${SITE_DIR}`);
-  console.log(`wrote ${SINGLE_HTML} (${Buffer.byteLength(singleHtml)} bytes) [${modeLabel}]`);
+  writeFileSync(singleHtmlPath, singleHtml, "utf8");
+  return { siteDir, singleHtmlPath, singleHtmlBytes: Buffer.byteLength(singleHtml), hostSource, wasmBytes, arenaEntries };
 }
 
-main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  buildSite()
+    .then((res) => {
+      const modeLabel =
+        res.hostSource && res.wasmBytes
+          ? `real WebAssembly engine (${res.wasmBytes.byteLength} bytes) + host.mjs`
+          : "JavaScript stand-in (core/ or scenarios/host.mjs not present)";
+      console.log(`wrote ${res.siteDir}`);
+      console.log(`wrote ${res.singleHtmlPath} (${res.singleHtmlBytes} bytes) [${modeLabel}]`);
+    })
+    .catch((err) => {
+      console.error(err?.message || err);
+      process.exit(1);
+    });
+}

@@ -1,0 +1,131 @@
+// Tests for web/build-site.mjs: hostile Arena entry HTML/script injection,
+// String.replace $&/$' safety, preset validation through Arena's checkEntry, and final HTML parsing.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, cpSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import {
+  safeJsonForScript,
+  sanitizeScriptForHtml,
+  loadValidatedArenaEntries,
+  buildSite,
+} from "./build-site.mjs";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(__dirname, "..");
+
+test("safeJsonForScript escapes every <, >, &, and JS line separator", () => {
+  const payload = {
+    notes: "</script><script>alert(1)</script> </SCRIPT\t> </script/> <!-- <script> --> $& $' $` $$ \u2028 \u2029",
+  };
+  const encoded = safeJsonForScript(payload);
+  assert.equal(encoded.includes("<"), false, "raw < must never appear in script JSON");
+  assert.equal(encoded.includes(">"), false, "raw > must never appear in script JSON");
+  assert.equal(encoded.includes("\u2028"), false);
+  assert.equal(encoded.includes("\u2029"), false);
+  assert.deepEqual(JSON.parse(encoded), payload);
+});
+
+test("sanitizeScriptForHtml neutralizes all HTML5 closing script spellings and HTML comments", () => {
+  const hostile = [
+    'const a = "</script>";',
+    'const b = "</SCRIPT >";',
+    'const c = "</ScRiPt\\t>";',
+    'const d = "</script/foo>";',
+    'const e = "<!-- <script> -->";',
+  ].join("\n");
+  const safe = sanitizeScriptForHtml(hostile);
+  assert.equal(/<\/script(?=[\s/>]|$)/i.test(safe), false);
+  assert.equal(safe.includes("<!--"), false);
+  // Must remain valid executable JavaScript
+  new Function(safe);
+});
+
+test("buildSite safely embeds hostile Arena entries and parses back cleanly from the final HTML", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), "ai-ant-bundler-test-"));
+  try {
+    const fakeArena = join(tmp, "arena");
+    mkdirSync(join(fakeArena, "entries"), { recursive: true });
+    cpSync(join(ROOT, "arena", "index.js"), join(fakeArena, "index.js"));
+
+    const hostileEntry = {
+      format: 1,
+      name: "hostile-</script >-<!--",
+      author: "tester-$&-$'-$$",
+      brain: 0,
+      notes: "</script><script>alert(1)</script> </SCRIPT > </script/> <!-- <script> --> $& $' $` $$",
+    };
+    writeFileSync(join(fakeArena, "entries", "hostile.json"), JSON.stringify(hostileEntry), "utf8");
+
+    const buildDir = join(tmp, "build");
+    const singleHtmlPath = join(buildDir, "ai-ant.html");
+    await buildSite({
+      webDir: join(ROOT, "web"),
+      buildDir,
+      siteDir: join(buildDir, "site"),
+      singleHtmlPath,
+      arenaDir: fakeArena,
+      hostPath: join(tmp, "nonexistent-host.mjs"),
+      wasmPath: join(tmp, "nonexistent.wasm"),
+    });
+
+    const html = readFileSync(singleHtmlPath, "utf8");
+
+    // Extract inline <script> blocks using HTML5-aware script-tag boundaries
+    const scriptMatches = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script[\s/>][^>]*>|<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+    assert.equal(scriptMatches.length, 1, "final HTML must contain exactly one <script> block");
+    const scriptBody = scriptMatches[0][1] ?? scriptMatches[0][2];
+
+    // No raw closing script spelling or HTML comment opener inside the <script> body
+    assert.equal(/<\/script(?=[\s/>]|$)/i.test(scriptBody), false, "no raw </script inside inline script");
+    assert.equal(scriptBody.includes("<!--"), false, "no raw <!-- inside inline script");
+
+    // Verify `$&` and `$'` were NOT expanded into `<script type="module" src="./app.js">`
+    assert.equal(scriptBody.includes('src="./app.js"'), false, "replacement tokens must not expand");
+
+    // Parse the full inline script as valid JavaScript
+    new Function(scriptBody);
+
+    // Extract the embedded __AI_ANT_ARENA_ENTRIES__ assignment and verify exact round-trip equality
+    const m = scriptBody.match(/globalThis\.__AI_ANT_ARENA_ENTRIES__\s*=\s*(\[.*?\]);/s);
+    assert.ok(m, "__AI_ANT_ARENA_ENTRIES__ assignment must exist");
+    const parsedEntries = JSON.parse(m[1]);
+    assert.equal(parsedEntries.length, 1);
+    assert.equal(parsedEntries[0].name, hostileEntry.name);
+    assert.equal(parsedEntries[0].author, hostileEntry.author);
+    assert.equal(parsedEntries[0].notes, hostileEntry.notes);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("loadValidatedArenaEntries rejects malformed and oversized (>16 KiB) preset files", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), "ai-ant-bundler-reject-"));
+  try {
+    const fakeArena = join(tmp, "arena");
+    mkdirSync(join(fakeArena, "entries"), { recursive: true });
+    cpSync(join(ROOT, "arena", "index.js"), join(fakeArena, "index.js"));
+
+    // 1. Malformed JSON must throw (never silently skip)
+    writeFileSync(join(fakeArena, "entries", "broken.json"), "{ not valid json", "utf8");
+    await assert.rejects(() => loadValidatedArenaEntries(fakeArena), /Invalid Arena preset broken\.json/);
+
+    // 2. Oversized >16 KiB entry must be rejected by Arena's checkEntry
+    rmSync(join(fakeArena, "entries", "broken.json"));
+    const huge = JSON.stringify({
+      format: 1,
+      name: "oversized",
+      author: "tester",
+      brain: 0,
+      notes: "x".repeat(20 * 1024),
+    });
+    writeFileSync(join(fakeArena, "entries", "huge.json"), huge, "utf8");
+    await assert.rejects(() => loadValidatedArenaEntries(fakeArena), /Invalid Arena preset huge\.json/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
