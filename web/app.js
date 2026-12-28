@@ -16,6 +16,7 @@ import {
 import { applyActions } from "./strategist-apply.js";
 import { AI_MODELS } from "./flags.js";
 import { createCamera, MAX_ZOOM } from "./camera.js";
+import { strokePoints } from "./stroke.js";
 import { createRunLog, createReplay } from "./runlog.js";
 import { buildWorld, createCheck, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
 import { createRenderer } from "./renderer.js";
@@ -85,6 +86,8 @@ async function boot() {
     theme = next;
     document.documentElement.dataset.theme = theme;
     btnTheme.textContent = theme === "dark" ? "Light" : "Dark";
+    // The spoken name holds the visible word (WCAG 2.5.3)
+    btnTheme.setAttribute("aria-label", `${btnTheme.textContent} theme`);
     renderGeneLegend();
   }
 
@@ -711,12 +714,7 @@ async function boot() {
       if (performance.now() - lastPaintTime >= 45) paintAt(point);
       return;
     }
-    const from = lastPaint;
-    const length = Math.hypot(point.x - from.x, point.y - from.y);
-    const step = state.brushValue / 2;
-    for (let done = step; done <= length; done += step) {
-      paintAt({ x: from.x + ((point.x - from.x) * done) / length, y: from.y + ((point.y - from.y) * done) / length });
-    }
+    for (const next of strokePoints(lastPaint, point, state.brushValue / 2)) paintAt(next);
   }
 
   canvas.addEventListener("pointerdown", (ev) => {
@@ -1842,7 +1840,10 @@ async function boot() {
     for (const b of modeBtns) {
       const active = b.dataset.mode === mode;
       b.classList.toggle("is-active", active);
-      b.setAttribute("aria-pressed", String(active));
+      if (active) {
+        b.setAttribute("aria-current", "page");
+        document.title = `AI_ANT — ${b.dataset.title}`;
+      } else b.removeAttribute("aria-current");
     }
     viewLiving.classList.toggle("hidden", mode !== "living");
     viewComing.classList.toggle("hidden", !(mode in COMING_MODES));

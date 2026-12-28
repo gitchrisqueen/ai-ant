@@ -368,6 +368,11 @@ export async function buildSite(options = {}) {
       exports: ["applyActions", "STRATEGIST_TOOLS"],
     },
     {
+      id: "./stroke.js",
+      src: readFileSync(join(webDir, "stroke.js"), "utf8"),
+      exports: ["strokePoints"],
+    },
+    {
       id: "./camera.js",
       src: readFileSync(join(webDir, "camera.js"), "utf8"),
       exports: ["createCamera", "MAX_ZOOM"],

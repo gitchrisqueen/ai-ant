@@ -17,11 +17,11 @@
         <a id="licence-link" class="licence-link" href="./LICENSE.txt">MIT licence</a>
       </div>
       <nav class="mode-nav" aria-label="Prototype modes">
-        <button type="button" class="mode-btn is-active" data-mode="living" aria-pressed="true">Living Colony</button>
-        <button type="button" class="mode-btn is-coming" data-mode="one-brain" aria-pressed="false" title="Planned, not built yet">One Brain <span class="planned">planned</span></button>
-        <button type="button" class="mode-btn is-coming" data-mode="build-brain" aria-pressed="false" title="Planned, not built yet">Build a Brain <span class="planned">planned</span></button>
-        <button type="button" class="mode-btn is-coming" data-mode="break-colony" aria-pressed="false" title="Planned, not built yet">Break the Colony <span class="planned">planned</span></button>
-        <button type="button" class="mode-btn" data-mode="arena" aria-pressed="false" title="Arena">Arena</button>
+        <button type="button" class="mode-btn is-active" data-mode="living" data-title="Living Colony" aria-current="page">Living Colony</button>
+        <button type="button" class="mode-btn is-coming" data-mode="one-brain" data-title="One Brain" title="Planned, not built yet">One Brain <span class="planned">planned</span></button>
+        <button type="button" class="mode-btn is-coming" data-mode="build-brain" data-title="Build a Brain" title="Planned, not built yet">Build a Brain <span class="planned">planned</span></button>
+        <button type="button" class="mode-btn is-coming" data-mode="break-colony" data-title="Break the Colony" title="Planned, not built yet">Break the Colony <span class="planned">planned</span></button>
+        <button type="button" class="mode-btn" data-mode="arena" data-title="Arena" title="Arena">Arena</button>
       </nav>
     </div>
 
@@ -41,12 +41,13 @@
         </label>
         <span id="seed-error" class="seed-error" role="alert"></span>
         <button type="button" id="btn-random-seed" title="Pick a random seed and restart">New seed</button>
-        <button type="button" id="btn-theme" aria-label="Switch color theme" title="Switch light or dark theme">Dark</button>
+        <button type="button" id="btn-theme" aria-label="Dark theme" title="Switch light or dark theme">Dark</button>
       </div>
     </div>
   </header>
 
-  <main id="view-living" class="workspace">
+  <main>
+  <div id="view-living" class="workspace">
     <section class="stage-col" aria-label="Colony field">
       <div class="stage-frame">
         <canvas id="colony-canvas" width="1024" height="640" tabindex="0" role="application" aria-label="Colony field" aria-describedby="field-help"></canvas>
@@ -301,7 +302,7 @@
         </div>
       </details>
     </aside>
-  </main>
+  </div>
 
   <!-- Coming-next placeholder view -->
   <section id="view-coming" class="panel-view hidden" aria-live="polite">
@@ -350,6 +351,7 @@
       <div id="arena-output" class="arena-results hidden"></div>
     </div>
   </section>
+  </main>
 
   <script type="module" src="./app.js"></script>
 </body>

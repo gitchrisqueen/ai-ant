@@ -475,8 +475,7 @@ input[type="range"] {
 
 .tool-btn kbd {
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  opacity: 0.65;
+  font-size: 11px;
 }
 
 /* Sliders */
@@ -935,10 +934,9 @@ details.licence-link pre {
 
 .planned {
   margin-left: 4px;
-  font-size: 10px;
+  font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  opacity: 0.8;
 }
 
 .menu-btn,
