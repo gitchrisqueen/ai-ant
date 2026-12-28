@@ -53,6 +53,13 @@ function defaultWorkerFactory() {
   return new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
 }
 
+function makeCancelledError(message = "Strategist load cancelled (disposed)") {
+  const err = new Error(message);
+  err.name = "AbortError";
+  err.code = "CANCELLED";
+  return err;
+}
+
 /**
  * Contract export: create a strategist instance.
  * Does NO network requests and spawns NO Web Worker until load() is called.
@@ -65,7 +72,8 @@ function defaultWorkerFactory() {
  *   - fallbackOnError: if true and load() fails, fall back to scripted strategist (default false)
  *   - onDecision(record): optional hook receiving { stats, historyTicks, actions, valid, durationMs, model, revision, runtime }
  *   - workerFactory: optional custom Worker factory for tests
- *   - timeoutMs: optional per-decision timeout in ms (default 30000)
+ *   - timeoutMs: optional per-decision timeout in ms (default 90000)
+ *   - loadStallTimeoutMs: optional inactivity timeout during load/reload in ms (default 30000); resets on progress
  */
 export async function createStrategist(options = {}) {
   const {
@@ -76,6 +84,7 @@ export async function createStrategist(options = {}) {
     onDecision,
     workerFactory = defaultWorkerFactory,
     timeoutMs = 90000,
+    loadStallTimeoutMs = 30000,
   } = options || {};
 
   if (mode === "scripted") {
@@ -85,7 +94,7 @@ export async function createStrategist(options = {}) {
   const entry = getModelEntry(modelId);
   const modelInfo = toContractInfo(entry);
 
-  let state = "idle"; // idle | loading | ready | error | fallback | disposed
+  let state = "idle"; // idle | loading | reloading | ready | error | fallback | disposed
   let worker = null;
   let loadPromise = null;
   let decideInFlight = false;
@@ -127,24 +136,67 @@ export async function createStrategist(options = {}) {
     }
   };
 
-  function settlePending(errMessage) {
-    for (const [, p] of pending) {
-      if (p.timer) clearTimeout(p.timer);
+  function clearPendingTimer(p) {
+    if (p.timer) {
+      clearTimeout(p.timer);
+      p.timer = null;
+    }
+  }
+
+  function armStallTimer(id, p) {
+    clearPendingTimer(p);
+    if (!p.stallTimeout || p.stallTimeout <= 0) return;
+    p.timer = setTimeout(() => {
+      pending.delete(id);
+      p.timer = null;
+      p.reject(new Error(`Model load stalled (no progress for ${p.stallTimeout} ms)`));
+    }, p.stallTimeout);
+  }
+
+  function resetLoadStallTimers() {
+    for (const [id, p] of pending) {
+      if (p.stallTimeout > 0) {
+        armStallTimer(id, p);
+      }
+    }
+  }
+
+  function settlePending(err) {
+    const errorObj = err instanceof Error ? err : new Error(String(err));
+    const entries = Array.from(pending.values());
+    pending.clear();
+    for (const p of entries) {
+      clearPendingTimer(p);
       if (p.resolveOnCancel) {
         p.resolve(p.cancelValue);
       } else {
-        p.reject(new Error(errMessage));
+        p.reject(errorObj);
       }
     }
-    pending.clear();
+  }
+
+  function terminateWorker() {
+    if (!worker) return;
+    const w = worker;
+    worker = null;
+    try {
+      w.onmessage = null;
+      w.onerror = null;
+      w.terminate();
+    } catch {
+      // Ignore terminate errors
+    }
   }
 
   function attachWorker(w) {
     w.onmessage = (event) => {
+      if (w !== worker || state === "disposed") return;
       const msg = event?.data;
       if (!msg || typeof msg !== "object") return;
 
       if (msg.type === "status") {
+        // Progress arrived from the worker; reset stall timers so slow downloads do not time out.
+        resetLoadStallTimers();
         emit(msg.status || {});
         return;
       }
@@ -152,7 +204,7 @@ export async function createStrategist(options = {}) {
       const p = pending.get(msg.id);
       if (!p) return;
       pending.delete(msg.id);
-      if (p.timer) clearTimeout(p.timer);
+      clearPendingTimer(p);
 
       if (msg.type === "error") {
         if (p.resolveOnCancel) {
@@ -167,34 +219,136 @@ export async function createStrategist(options = {}) {
     };
 
     w.onerror = (event) => {
+      if (w !== worker || state === "disposed") return;
       const message = event?.message || "Worker crashed";
       state = "error";
       emit({ state: "error", message });
-      settlePending(message);
+      terminateWorker();
+      settlePending(new Error(message));
     };
   }
 
-  function sendRequest(payload, { timeout = 0, resolveOnCancel = false, cancelValue = null } = {}) {
+  function sendRequest(
+    payload,
+    { timeout = 0, stallTimeout = 0, resolveOnCancel = false, cancelValue = null } = {}
+  ) {
     return new Promise((resolve, reject) => {
       if (!worker || state === "disposed") {
         if (resolveOnCancel) return resolve(cancelValue);
-        return reject(new Error("Strategist worker is not running"));
+        return reject(makeCancelledError("Strategist worker is not running"));
       }
       const id = nextReqId++;
-      let timer = null;
-      if (timeout > 0) {
-        timer = setTimeout(() => {
+      const rec = {
+        resolve,
+        reject,
+        timer: null,
+        stallTimeout,
+        resolveOnCancel,
+        cancelValue,
+      };
+      if (stallTimeout > 0) {
+        armStallTimer(id, rec);
+      } else if (timeout > 0) {
+        rec.timer = setTimeout(() => {
           pending.delete(id);
+          rec.timer = null;
           if (resolveOnCancel) {
-            resolve({ rawText: "", durationMs: timeout, error: "decision timed out" });
+            resolve({ rawText: "", durationMs: timeout, error: "decision timed out", timedOut: true });
           } else {
             reject(new Error("Worker request timed out"));
           }
         }, timeout);
       }
-      pending.set(id, { resolve, reject, timer, resolveOnCancel, cancelValue });
+      pending.set(id, rec);
       worker.postMessage({ id, ...payload });
     });
+  }
+
+  function startWorkerLoad({ isReload = false } = {}) {
+    const phaseState = isReload ? "reloading" : "loading";
+    state = phaseState;
+    emit({
+      state: phaseState,
+      phase: "worker",
+      reloading: isReload,
+      message: isReload
+        ? "Decision timed out; terminating wedged worker and reloading from browser cache"
+        : "Starting strategist worker",
+    });
+
+    const p = (async () => {
+      try {
+        terminateWorker();
+        if (state === "disposed") {
+          throw makeCancelledError();
+        }
+        const nextWorker = workerFactory();
+        if (state === "disposed") {
+          try {
+            nextWorker.terminate();
+          } catch {
+            // Ignore terminate errors
+          }
+          throw makeCancelledError();
+        }
+        worker = nextWorker;
+        attachWorker(worker);
+
+        const res = await sendRequest(
+          { type: "load", entry },
+          { stallTimeout: loadStallTimeoutMs }
+        );
+
+        if (state === "disposed") {
+          throw makeCancelledError();
+        }
+
+        state = "ready";
+        emit({
+          state: "ready",
+          reloaded: isReload,
+          device: res?.device || "unknown",
+          dtype: res?.dtype || null,
+          message: isReload
+            ? `${entry.name} reloaded from cache (${res?.device || "unknown"})`
+            : `${entry.name} ready (${res?.device || "unknown"})`,
+        });
+      } catch (err) {
+        terminateWorker();
+        if (state === "disposed") {
+          throw err?.code === "CANCELLED" ? err : makeCancelledError();
+        }
+
+        const message = err instanceof Error ? err.message : String(err);
+
+        if (fallbackOnError) {
+          fallbackStrategist = await createScriptedStrategist({ onStatus, onDecision });
+          await fallbackStrategist.load();
+          if (state === "disposed") {
+            fallbackStrategist.dispose();
+            fallbackStrategist = null;
+            throw makeCancelledError();
+          }
+          state = "fallback";
+          emit({
+            state: "fallback",
+            message: `Model load failed (${message}); using scripted strategist`,
+          });
+          return;
+        }
+
+        state = "error";
+        emit({ state: "error", message });
+        throw err;
+      } finally {
+        if (loadPromise === p) {
+          loadPromise = null;
+        }
+      }
+    })();
+
+    loadPromise = p;
+    return p;
   }
 
   emit({ state: "idle", message: "Model not loaded" });
@@ -202,7 +356,7 @@ export async function createStrategist(options = {}) {
   return {
     async load() {
       if (state === "disposed") {
-        throw new Error("Strategist has been disposed");
+        throw makeCancelledError("Strategist has been disposed");
       }
       if (state === "ready" || state === "fallback") {
         return;
@@ -210,55 +364,7 @@ export async function createStrategist(options = {}) {
       if (loadPromise) {
         return loadPromise;
       }
-
-      state = "loading";
-      emit({ state: "loading", phase: "worker", message: "Starting strategist worker" });
-
-      loadPromise = (async () => {
-        try {
-          worker = workerFactory();
-          attachWorker(worker);
-          const res = await sendRequest({ type: "load", entry });
-          if (state === "disposed") return;
-          state = "ready";
-          emit({
-            state: "ready",
-            device: res?.device || "unknown",
-            dtype: res?.dtype || null,
-            message: `${entry.name} ready (${res?.device || "unknown"})`,
-          });
-        } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          if (worker) {
-            try {
-              worker.terminate();
-            } catch {
-              // Ignore terminate errors
-            }
-            worker = null;
-          }
-          if (state === "disposed") return;
-
-          if (fallbackOnError) {
-            fallbackStrategist = await createScriptedStrategist({ onStatus, onDecision });
-            await fallbackStrategist.load();
-            state = "fallback";
-            emit({
-              state: "fallback",
-              message: `Model load failed (${message}); using scripted strategist`,
-            });
-            return;
-          }
-
-          state = "error";
-          emit({ state: "error", message });
-          throw err;
-        } finally {
-          loadPromise = null;
-        }
-      })();
-
-      return loadPromise;
+      return startWorkerLoad({ isReload: false });
     },
 
     async decide(stats, history = []) {
@@ -268,7 +374,7 @@ export async function createStrategist(options = {}) {
         return fallbackStrategist.decide(stats, history);
       }
 
-      // Contract: with no model loaded, nothing changes.
+      // Contract: with no model loaded, or while reloading after timeout, nothing changes.
       if (state !== "ready" || !worker || decideInFlight) {
         return [];
       }
@@ -301,12 +407,35 @@ export async function createStrategist(options = {}) {
           }
         );
 
-        if (state !== "ready") return [];
+        if (state === "disposed") return [];
 
         const durationMs =
           typeof res?.durationMs === "number" && res.durationMs > 0
             ? res.durationMs
             : Math.round((performance.now() - t0) * 100) / 100;
+
+        if (res?.timedOut) {
+          // The runtime cannot preempt mid-generation in JS/WASM; terminate the wedged
+          // worker and reload from browser cache before any further decide() is allowed.
+          recordDecision({
+            stats: statsCopy,
+            historyTicks,
+            actions: [],
+            valid: false,
+            error: res.error || "decision timed out",
+            durationMs,
+          });
+          terminateWorker();
+          settlePending(new Error("decision timed out"));
+          if (state !== "disposed") {
+            // Attach a catch handler so a later dispose() or reload error cannot cause
+            // an unhandled rejection when triggered asynchronously from decide().
+            startWorkerLoad({ isReload: true }).catch(() => {});
+          }
+          return [];
+        }
+
+        if (state !== "ready") return [];
 
         if (res?.error) {
           recordDecision({
@@ -367,15 +496,8 @@ export async function createStrategist(options = {}) {
       if (state === "disposed") return;
       state = "disposed";
       decideInFlight = false;
-      settlePending("Strategist disposed");
-      if (worker) {
-        try {
-          worker.terminate();
-        } catch {
-          // Ignore terminate errors
-        }
-        worker = null;
-      }
+      terminateWorker();
+      settlePending(makeCancelledError());
       if (fallbackStrategist) {
         fallbackStrategist.dispose();
         fallbackStrategist = null;

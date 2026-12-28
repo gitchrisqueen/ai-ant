@@ -468,3 +468,209 @@ test("prompt builder handles Float32Array stats, 12-entry history, and malformed
   assert.equal(Object.keys(TOOLS).length, 3);
   assert.equal(CONSTRAINED_JSON_SCHEMA.additionalProperties, false);
 });
+
+test("Finding A: decision timeout terminates wedged worker, prevents pile-up, and reloads from cache", async () => {
+  const workers = [];
+  const statuses = [];
+  let releaseReload = null;
+
+  const strategist = await createStrategist({
+    timeoutMs: 25,
+    loadStallTimeoutMs: 500,
+    onStatus: (s) => statuses.push(s),
+    workerFactory: () => {
+      const idx = workers.length;
+      let terminated = false;
+      const sent = [];
+      const w = {
+        idx,
+        sent,
+        get terminated() {
+          return terminated;
+        },
+        onmessage: null,
+        onerror: null,
+        postMessage(msg) {
+          sent.push(msg);
+          const reply = (payload) => {
+            if (!terminated && typeof w.onmessage === "function") {
+              w.onmessage({ data: payload });
+            }
+          };
+          if (msg.type === "load") {
+            if (idx === 0) {
+              queueMicrotask(() => reply({ id: msg.id, type: "loaded", device: "wasm", dtype: "q4" }));
+            } else {
+              // Hold reload until test verifies calls during reload are blocked
+              releaseReload = () => reply({ id: msg.id, type: "loaded", device: "wasm", dtype: "q4" });
+            }
+          } else if (msg.type === "decide") {
+            if (idx === 0) {
+              // Hang forever on first worker to trigger timeout
+            } else {
+              queueMicrotask(() =>
+                reply({
+                  id: msg.id,
+                  type: "result",
+                  rawText: '{"set_foragers":{"value":0.6,"reason":"fresh worker"}}',
+                  durationMs: 4,
+                })
+              );
+            }
+          }
+        },
+        terminate() {
+          terminated = true;
+        },
+      };
+      workers.push(w);
+      return w;
+    },
+  });
+
+  await strategist.load();
+  assert.equal(workers.length, 1);
+
+  // Trigger a decision that hangs and times out
+  const timedOutRes = await strategist.decide(makeStats({ tick: 300 }), []);
+  assert.deepEqual(timedOutRes, []);
+
+  // First worker must be terminated and only ever received 1 load + 1 decide (no pile-up!)
+  assert.equal(workers[0].terminated, true);
+  assert.deepEqual(
+    workers[0].sent.map((m) => m.type),
+    ["load", "decide"]
+  );
+  assert.ok(statuses.some((s) => s.state === "reloading"));
+  assert.equal(workers.length, 2, "fresh worker should be spawned to reload from cache");
+
+  // Further decide() calls while reloading must return [] and NOT send decide to either worker
+  assert.deepEqual(await strategist.decide(makeStats({ tick: 450 }), []), []);
+  assert.deepEqual(await strategist.decide(makeStats({ tick: 600 }), []), []);
+  assert.deepEqual(
+    workers[0].sent.map((m) => m.type),
+    ["load", "decide"]
+  );
+  assert.deepEqual(
+    workers[1].sent.map((m) => m.type),
+    ["load"]
+  );
+
+  // Finish reload from cache and verify decisions resume cleanly
+  releaseReload();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(statuses.at(-1)?.state, "ready");
+  assert.equal(statuses.at(-1)?.reloaded, true);
+
+  const nextRes = await strategist.decide(makeStats({ tick: 750 }), []);
+  assert.deepEqual(nextRes, [{ tool: "set_foragers", value: 0.6, reason: "fresh worker" }]);
+  strategist.dispose();
+});
+
+test("Finding A: load timeout measures lack of progress (stall), not total time", async () => {
+  // 1. Progress keeps arriving every 15ms for ~75ms (> 35ms stallTimeout) -> succeeds!
+  let slowWorker = null;
+  const okStrategist = await createStrategist({
+    loadStallTimeoutMs: 40,
+    workerFactory: () => {
+      let terminated = false;
+      const w = {
+        get terminated() {
+          return terminated;
+        },
+        onmessage: null,
+        onerror: null,
+        postMessage(msg) {
+          if (msg.type === "load") {
+            let step = 0;
+            const iv = setInterval(() => {
+              if (terminated) {
+                clearInterval(iv);
+                return;
+              }
+              step++;
+              if (step < 5) {
+                w.onmessage?.({ data: { type: "status", status: { state: "loading", progress: step * 20 } } });
+              } else {
+                clearInterval(iv);
+                w.onmessage?.({ data: { id: msg.id, type: "loaded", device: "wasm", dtype: "q4" } });
+              }
+            }, 15);
+          }
+        },
+        terminate() {
+          terminated = true;
+        },
+      };
+      slowWorker = w;
+      return w;
+    },
+  });
+  await okStrategist.load();
+  assert.equal(slowWorker.terminated, false);
+  okStrategist.dispose();
+
+  // 2. No progress arrives for > 30ms -> rejects as stalled and terminates worker
+  let stalledWorker = null;
+  const stalledStrategist = await createStrategist({
+    loadStallTimeoutMs: 30,
+    workerFactory: () => {
+      let terminated = false;
+      const w = {
+        get terminated() {
+          return terminated;
+        },
+        onmessage: null,
+        onerror: null,
+        postMessage() {
+          // Never sends status or loaded
+        },
+        terminate() {
+          terminated = true;
+        },
+      };
+      stalledWorker = w;
+      return w;
+    },
+  });
+  await assert.rejects(stalledStrategist.load(), /stalled/i);
+  assert.equal(stalledWorker.terminated, true);
+  stalledStrategist.dispose();
+});
+
+test("Finding A: dispose() cancels an in-flight load and rejects load() instead of marking ready", async () => {
+  let hangingWorker = null;
+  const statuses = [];
+  const strategist = await createStrategist({
+    loadStallTimeoutMs: 5000,
+    onStatus: (s) => statuses.push(s),
+    workerFactory: () => {
+      let terminated = false;
+      const w = {
+        get terminated() {
+          return terminated;
+        },
+        onmessage: null,
+        onerror: null,
+        postMessage() {
+          // Hang load indefinitely
+        },
+        terminate() {
+          terminated = true;
+        },
+      };
+      hangingWorker = w;
+      return w;
+    },
+  });
+
+  const loadPromise = strategist.load();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(hangingWorker.terminated, false);
+
+  strategist.dispose();
+  assert.equal(hangingWorker.terminated, true);
+  await assert.rejects(loadPromise, (err) => err?.code === "CANCELLED" || err?.name === "AbortError");
+  assert.equal(statuses.some((s) => s.state === "ready"), false);
+  assert.equal(statuses.at(-1)?.state, "disposed");
+});
