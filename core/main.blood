@@ -228,11 +228,76 @@ priv fn apply_input(mut w: World, kind: u32, x: f32, y: f32, value: f32) -> bool
     }
     let cx = clamp_f32(x, 0.0f32, w.w_f)
     let cy = clamp_f32(y, 0.0f32, w.h_f)
+
     if kind == 1u32 {
         return add_thing(mut w, THING_FOOD, cx, cy, value, -1i8)
     }
     if kind == 2u32 {
         return add_thing(mut w, THING_WALL, cx, cy, clamp_f32(value, 4.0f32, 200.0f32), -1i8)
+    }
+    if kind == 3u32 {
+        // Erase walls and food within radius `value` (never erase nests).
+        let i: u64 = 0u64
+        while i < w.thing_count.to_u64() {
+            let tk = w.thing_kind[i]
+            if tk == THING_FOOD || tk == THING_WALL {
+                let dx = w.thing_x[i] - cx
+                let dy = w.thing_y[i] - cy
+                let tr = if tk == THING_FOOD { food_radius(w.thing_size[i]) } else { w.thing_size[i] }
+                let reach = value + tr
+                if dx * dx + dy * dy <= reach * reach {
+                    remove_thing_at(mut w, i)
+                    continue
+                }
+            }
+            i += 1u64
+        }
+        return true
+    }
+    if kind == 4u32 {
+        // Remove ants within radius `value` (counts as deaths).
+        let r2 = value * value
+        let i: u64 = 0u64
+        while i < w.alive.to_u64() {
+            let dx = w.ant_x[i] - cx
+            let dy = w.ant_y[i] - cy
+            if dx * dx + dy * dy <= r2 {
+                kill_ant_at(mut w, i)
+                continue
+            }
+            i += 1u64
+        }
+        return true
+    }
+    if kind == 5u32 {
+        // Wipe scent within radius `value` across all colonies & channels.
+        let r2 = value * value
+        let gx0 = if cx > value { (cx - value).to_u32() >> 2u32 } else { 0u32 }
+        let gy0 = if cy > value { (cy - value).to_u32() >> 2u32 } else { 0u32 }
+        let gx1 = clamp_u32((cx + value).to_u32() >> 2u32, 0u32, w.fw - 1u32)
+        let gy1 = clamp_u32((cy + value).to_u32() >> 2u32, 0u32, w.fh - 1u32)
+        let planes = w.colonies.to_u64() * 2u64
+        let gy = gy0
+        while gy <= gy1 {
+            let py = gy.to_f32() * 4.0f32 + 2.0f32
+            let dy = py - cy
+            let dy2 = dy * dy
+            let row = gy.to_u64() * w.fw.to_u64()
+            let gx = gx0
+            while gx <= gx1 {
+                let px = gx.to_f32() * 4.0f32 + 2.0f32
+                let dx = px - cx
+                if dx * dx + dy2 <= r2 {
+                    let cell = row + gx.to_u64()
+                    for p in 0u64..planes {
+                        w.field[p * w.plane_len + cell] = 0.0f32
+                    }
+                }
+                gx += 1u32
+            }
+            gy += 1u32
+        }
+        return true
     }
     false
 }
@@ -336,12 +401,24 @@ priv fn compute_hash(w: World) -> u64 {
     h = hash_u64(h, w.next_ant_id.to_u64())
     h = hash_u64(h, w.brood_count.to_u64())
     h = hash_u64(h, w.thing_count.to_u64())
+    h = hash_u64(h, w.deliv_bucket.to_u64())
+    h = hash_f32(h, w.food_spawn_accum)
+    h = hash_f32(h, w.scent_fade)
+    h = hash_f32(h, w.food_rate)
+    h = hash_f32(h, w.mutation_rate)
+    h = hash_f32(h, w.temperature)
+    h = hash_u64(h, w.parent_mode.to_u64())
+
     for c in 0u64..w.colonies.to_u64() {
+        h = hash_f32(h, w.outside_share[c])
+        h = hash_f32(h, w.scent_strength[c])
+        h = hash_f32(h, w.brood_feed[c])
         h = hash_f32(h, w.food_stored[c])
         h = hash_u64(h, w.total_births[c].to_u64())
         h = hash_u64(h, w.total_deaths[c].to_u64())
         h = hash_f32(h, w.total_delivered[c])
         h = hash_u64(h, w.highest_gen[c].to_u64())
+        h = hash_f32(h, w.lay_timer[c])
     }
     for i in 0u64..w.alive.to_u64() {
         h = hash_f32(h, w.ant_x[i])
@@ -350,11 +427,17 @@ priv fn compute_hash(w: World) -> u64 {
         h = hash_u64(h, w.ant_state[i].to_u64())
         h = hash_u64(h, w.ant_colony[i].to_u64())
         h = hash_f32(h, w.ant_age[i])
+        h = hash_f32(h, w.ant_max_age[i])
         h = hash_f32(h, w.ant_energy[i])
+        h = hash_f32(h, w.ant_fresh[i])
         h = hash_u64(h, w.ant_id[i].to_u64())
         h = hash_u64(h, w.ant_gen[i].to_u64())
+        h = hash_u64(h, w.ant_deliv_b0[i].to_u64())
+        h = hash_u64(h, w.ant_deliv_b1[i].to_u64())
+        h = hash_u64(h, w.ant_deliv_b2[i].to_u64())
+        h = hash_u64(h, w.ant_deliv_b3[i].to_u64())
         let gbase = i * GENES
-        for k in 0u64..8u64 {
+        for k in 0u64..GENES {
             h = hash_f32(h, w.ant_genes[gbase + k])
         }
     }
@@ -364,18 +447,21 @@ priv fn compute_hash(w: World) -> u64 {
         h = hash_f32(h, w.brood_timer[b])
         h = hash_f32(h, w.brood_food[b])
         h = hash_u64(h, w.brood_gen[b].to_u64())
+        let bbase = b * GENES
+        for k in 0u64..GENES {
+            h = hash_f32(h, w.brood_genes[bbase + k])
+        }
     }
     for t in 0u64..w.thing_count.to_u64() {
         h = hash_u64(h, w.thing_kind[t].to_u64())
         h = hash_f32(h, w.thing_x[t])
         h = hash_f32(h, w.thing_y[t])
         h = hash_f32(h, w.thing_size[t])
+        h = hash_u64(h, w.thing_colony[t].to_u64())
     }
     let total_field = w.colonies.to_u64() * 2u64 * w.plane_len
-    let idx: u64 = 0u64
-    while idx < total_field {
+    for idx in 0u64..total_field {
         h = hash_f32(h, w.field[idx])
-        idx += 16u64
     }
     h
 }

@@ -1,31 +1,309 @@
 namespace antcore
 
-test "initial engine steps and stays in bounds" {
-    let h = ant_new(42u32, 256u32, 160u32, 200u32, 1u32, 0u32, 0u32)
-    assert h != 0u64
-    let t = ant_step(h, 60u32)
-    assert t == 60u32
+@budget(max_heap_allocs: 0)
+priv fn run_step_no_alloc(mut w: World) {
+    step_one_tick(mut w)
+}
 
-    let buf = Vec.filled<f32>(200u64 * 8u64, 0.0f32)
+test "ant_new validates dimensions, max_ants, and colonies" {
+    assert ant_new(1u32, 102u32, 160u32, 100u32, 1u32, 0u32, 0u32) == 0u64
+    assert ant_new(1u32, 160u32, 102u32, 100u32, 1u32, 0u32, 0u32) == 0u64
+    assert ant_new(1u32, 0u32, 160u32, 100u32, 1u32, 0u32, 0u32) == 0u64
+    assert ant_new(1u32, 160u32, 160u32, 0u32, 1u32, 0u32, 0u32) == 0u64
+    assert ant_new(1u32, 160u32, 160u32, 20_001u32, 1u32, 0u32, 0u32) == 0u64
+    assert ant_new(1u32, 160u32, 160u32, 100u32, 0u32, 0u32, 0u32) == 0u64
+    assert ant_new(1u32, 160u32, 160u32, 100u32, 3u32, 0u32, 0u32) == 0u64
+
+    let h = ant_new(0u32, 160u32, 120u32, 20_000u32, 2u32, 0u32, 1u32)
+    assert h != 0u64
+    assert ant_free(h)
+}
+
+test "bad and freed handles return 0 or false" {
+    let ants = Vec.filled<f32>(80u64, -1.0f32)
+    let things = Vec.filled<f32>(50u64, -1.0f32)
+    let field = Vec.filled<u8>(6400u64, 7u8)
+    let stats = Vec.filled<f32>(20u64, -1.0f32)
+    let genes = Vec.filled<f32>(72u64, 0.5f32)
+
+    let bogus: u64 = 0x1234_5678_9ABC_DEF0u64
+    for h in [0u64, bogus] {
+        assert !ant_free(h)
+        assert ant_step(h, 5u32) == 0u32
+        assert ant_read_ants(h, mut ants) == 0u32
+        assert ant_read_things(h, mut things) == 0u32
+        assert ant_read_field(h, 0u32, 0u32, mut field) == 0u32
+        assert ant_read_stats(h, 0u32, mut stats) == 0u32
+        assert ant_read_genes(h, 1u32, mut genes) == 0u32
+        assert !ant_input(h, 1u32, 50.0f32, 50.0f32, 10.0f32)
+        assert !ant_set(h, 0u32, 1u32, 0.2f32)
+        assert !ant_set_founder(h, 0u32, genes)
+        assert ant_hash(h) == 0u64
+    }
+
+    let live = ant_new(7u32, 128u32, 128u32, 50u32, 1u32, 0u32, 0u32)
+    assert live != 0u64
+    assert ant_free(live)
+    assert !ant_free(live)
+    assert ant_step(live, 1u32) == 0u32
+    assert ant_read_ants(live, mut ants) == 0u32
+    assert ant_hash(live) == 0u64
+}
+
+test "ants stay inside the world with walls" {
+    let h = ant_new(42u32, 256u32, 160u32, 150u32, 1u32, 0u32, 0u32)
+    assert h != 0u64
+    assert ant_set(h, 0u32, 8u32, 80.0f32)
+    assert ant_input(h, 2u32, 128.0f32, 40.0f32, 20.0f32)
+    assert ant_input(h, 2u32, 20.0f32, 20.0f32, 18.0f32)
+    assert ant_step(h, 180u32) == 180u32
+
+    let buf = Vec.filled<f32>(150u64 * 8u64, 0.0f32)
     let n = ant_read_ants(h, mut buf)
-    assert n == 100u32
+    assert n > 0u32
     for i in 0u64..n.to_u64() {
         let x = buf[i * 8u64]
         let y = buf[i * 8u64 + 1u64]
+        let id = buf[i * 8u64 + 7u64]
         assert x >= 0.0f32 && x <= 256.0f32
         assert y >= 0.0f32 && y <= 160.0f32
+        assert id >= 1.0f32 && id < 16_777_216.0f32
     }
     assert ant_free(h)
 }
 
-test "same seed gives same hash" {
-    let h1 = ant_new(123u32, 256u32, 160u32, 100u32, 1u32, 0u32, 0u32)
-    let h2 = ant_new(123u32, 256u32, 160u32, 100u32, 1u32, 0u32, 0u32)
-    assert ant_step(h1, 50u32) == 50u32
-    for _ in 0u32..50u32 {
+test "same seed gives same hash and multi-step equals single steps" {
+    let h1 = ant_new(999u32, 256u32, 160u32, 120u32, 2u32, 0u32, 1u32)
+    let h2 = ant_new(999u32, 256u32, 160u32, 120u32, 2u32, 0u32, 1u32)
+    let h3 = ant_new(1000u32, 256u32, 160u32, 120u32, 2u32, 0u32, 1u32)
+    assert ant_set(h1, 0u32, 8u32, 30.0f32)
+    assert ant_set(h1, 1u32, 8u32, 30.0f32)
+    assert ant_set(h2, 0u32, 8u32, 30.0f32)
+    assert ant_set(h2, 1u32, 8u32, 30.0f32)
+    assert ant_set(h3, 0u32, 8u32, 30.0f32)
+    assert ant_set(h3, 1u32, 8u32, 30.0f32)
+
+    assert ant_step(h1, 80u32) == 80u32
+    for _ in 0u32..80u32 {
         let _ = ant_step(h2, 1u32)
     }
-    assert ant_hash(h1) == ant_hash(h2)
+    assert ant_step(h3, 80u32) == 80u32
+
+    let hash1 = ant_hash(h1)
+    let hash2 = ant_hash(h2)
+    let hash3 = ant_hash(h3)
+    assert hash1 != 0u64
+    assert hash1 == hash2
+    assert hash1 != hash3
+
     assert ant_free(h1)
     assert ant_free(h2)
+    assert ant_free(h3)
+}
+
+test "reads never write past slice and obey return value rules" {
+    let h = ant_new(55u32, 128u32, 96u32, 60u32, 1u32, 0u32, 0u32)
+    assert h != 0u64
+    assert ant_set(h, 0u32, 8u32, 20.0f32)
+
+    // ant_read_ants: 12 floats fits 1 whole record (8 floats); tail untouched.
+    let ants = Vec.filled<f32>(12u64, 999.0f32)
+    assert ant_read_ants(h, mut ants) == 1u32
+    assert ants[8] == 999.0f32
+    assert ants[11] == 999.0f32
+    let first_id = ants[7].to_u32()
+    assert first_id >= 1u32
+
+    // ant_read_things: 7 floats fits 1 whole record (5 floats); tail untouched.
+    let things = Vec.filled<f32>(7u64, 888.0f32)
+    assert ant_read_things(h, mut things) == 1u32
+    assert things[5] == 888.0f32
+    assert things[6] == 888.0f32
+
+    // ant_read_stats: 19 floats too short -> returns 0, untouched; 20 -> returns 1.
+    let short_stats = Vec.filled<f32>(19u64, 777.0f32)
+    assert ant_read_stats(h, 0u32, mut short_stats) == 0u32
+    assert short_stats[0] == 777.0f32
+    let full_stats = Vec.filled<f32>(20u64, 0.0f32)
+    assert ant_read_stats(h, 0u32, mut full_stats) == 1u32
+    assert ant_read_stats(h, 1u32, mut full_stats) == 0u32
+
+    // ant_read_genes: 71 floats too short -> 0; 72 -> 1; unknown id -> 0.
+    let short_genes = Vec.filled<f32>(71u64, 666.0f32)
+    assert ant_read_genes(h, first_id, mut short_genes) == 0u32
+    assert short_genes[0] == 666.0f32
+    let full_genes = Vec.filled<f32>(72u64, -99.0f32)
+    assert ant_read_genes(h, first_id, mut full_genes) == 1u32
+    assert ant_read_genes(h, 999_999u32, mut full_genes) == 0u32
+
+    // ant_read_field: 128/4 * 96/4 = 32 * 24 = 768 cells.
+    let short_field = Vec.filled<u8>(767u64, 42u8)
+    assert ant_read_field(h, 0u32, 0u32, mut short_field) == 0u32
+    assert short_field[0] == 42u8
+    let full_field = Vec.filled<u8>(768u64, 42u8)
+    assert ant_read_field(h, 0u32, 0u32, mut full_field) == 768u32
+    assert ant_read_field(h, 0u32, 2u32, mut full_field) == 0u32
+    assert ant_read_field(h, 1u32, 0u32, mut full_field) == 0u32
+
+    assert ant_free(h)
+}
+
+test "ant_set_founder rejects bad input, clamps, refuses after step, commutes with key 8" {
+    let h = ant_new(11u32, 160u32, 160u32, 100u32, 1u32, 0u32, 0u32)
+    assert h != 0u64
+    let before = ant_hash(h)
+
+    // Wrong lengths rejected.
+    let short_g = Vec.filled<f32>(71u64, 0.5f32)
+    let long_g = Vec.filled<f32>(73u64, 0.5f32)
+    assert !ant_set_founder(h, 0u32, short_g)
+    assert !ant_set_founder(h, 0u32, long_g)
+    assert ant_hash(h) == before
+
+    // Non-finite rejected without changing state.
+    let nan_g = Vec.filled<f32>(72u64, 0.5f32)
+    nan_g[10] = std.f32.NAN
+    assert !ant_set_founder(h, 0u32, nan_g)
+    assert ant_hash(h) == before
+
+    let inf_g = Vec.filled<f32>(72u64, 0.5f32)
+    inf_g[2] = std.f32.INFINITY
+    assert !ant_set_founder(h, 0u32, inf_g)
+    assert ant_hash(h) == before
+
+    // Bad colony rejected.
+    let ok_g = Vec.filled<f32>(72u64, 0.25f32)
+    assert !ant_set_founder(h, 1u32, ok_g)
+
+    // Out-of-range finite values clamped per gene range.
+    ok_g[0] = -2.0f32
+    ok_g[1] = 3.5f32
+    ok_g[8] = -10.0f32
+    ok_g[9] = 10.0f32
+    ok_g[68] = 2.0f32
+    assert ant_set_founder(h, 0u32, ok_g)
+
+    let ants = Vec.filled<f32>(8u64, 0.0f32)
+    assert ant_read_ants(h, mut ants) == 1u32
+    let aid = ants[7].to_u32()
+    let got = Vec.filled<f32>(72u64, -1.0f32)
+    assert ant_read_genes(h, aid, mut got) == 1u32
+    assert got[0] == 0.0f32
+    assert got[1] == 1.0f32
+    assert got[8] == -4.0f32
+    assert got[9] == 4.0f32
+    assert got[68] == 0.0f32
+
+    // Refused after the first step.
+    assert ant_step(h, 1u32) == 1u32
+    let after_step = ant_hash(h)
+    let other_g = Vec.filled<f32>(72u64, 0.9f32)
+    assert !ant_set_founder(h, 0u32, other_g)
+    assert !ant_set(h, 0u32, 8u32, 10.0f32)
+    assert ant_hash(h) == after_step
+    assert ant_free(h)
+
+    // Key 8 and ant_set_founder produce the exact same world in either order.
+    let ha = ant_new(77u32, 256u32, 160u32, 100u32, 1u32, 0u32, 0u32)
+    let hb = ant_new(77u32, 256u32, 160u32, 100u32, 1u32, 0u32, 0u32)
+    let fg = Vec.filled<f32>(72u64, 0.42f32)
+    assert ant_set(ha, 0u32, 8u32, 25.0f32)
+    assert ant_set_founder(ha, 0u32, fg)
+    assert ant_set_founder(hb, 0u32, fg)
+    assert ant_set(hb, 0u32, 8u32, 25.0f32)
+    assert ant_hash(ha) == ant_hash(hb)
+    assert ant_free(ha)
+    assert ant_free(hb)
+}
+
+test "counts add up across life cycle, hatching, and removals" {
+    let h = ant_new(21u32, 256u32, 160u32, 80u32, 1u32, 0u32, 0u32)
+    assert h != 0u64
+    assert ant_set(h, 0u32, 8u32, 20.0f32)
+    // Place extra food close to the nest so deliveries happen quickly.
+    assert ant_input(h, 1u32, 150.0f32, 80.0f32, 100.0f32)
+
+    let stats = Vec.filled<f32>(20u64, 0.0f32)
+    assert ant_read_stats(h, 0u32, mut stats) == 1u32
+    assert stats[6] - stats[7] == stats[1]
+
+    // Step 1200 ticks (40 s): enough for egg (10s) + larva (15s) + pupa (10s) to hatch!
+    assert ant_step(h, 1200u32) == 1200u32
+    assert ant_read_stats(h, 0u32, mut stats) == 1u32
+    let alive_before = stats[1]
+    let births_before = stats[6]
+    let deaths_before = stats[7]
+    assert births_before - deaths_before == alive_before
+    // New ants must have hatched and reached generation >= 1.
+    assert births_before > 20.0f32
+    assert stats[9] >= 1.0f32
+
+    // Remove some ants via visitor tool 4 and re-verify births - deaths == alive.
+    let ants = Vec.filled<f32>(80u64 * 8u64, 0.0f32)
+    let n = ant_read_ants(h, mut ants)
+    assert n > 0u32
+    let target_x = ants[0]
+    let target_y = ants[1]
+    let target_id = ants[7].to_u32()
+    assert ant_input(h, 4u32, target_x, target_y, 20.0f32)
+
+    assert ant_read_stats(h, 0u32, mut stats) == 1u32
+    assert stats[6] - stats[7] == stats[1]
+    assert stats[7] > deaths_before
+
+    // Dead ant's genes return 0.
+    let g = Vec.filled<f32>(72u64, 0.0f32)
+    assert ant_read_genes(h, target_id, mut g) == 0u32
+
+    assert ant_free(h)
+}
+
+test "visitor inputs erase, wipe scent, and key 9 control" {
+    let h = ant_new(33u32, 128u32, 128u32, 40u32, 1u32, 0u32, 0u32)
+    assert h != 0u64
+    assert ant_set(h, 0u32, 8u32, 15.0f32)
+    assert ant_set(h, 0u32, 9u32, 1.0f32)
+    assert !ant_set(h, 0u32, 9u32, 2.0f32)
+
+    // Add a wall and food, then erase both; nest must survive.
+    assert ant_input(h, 1u32, 20.0f32, 20.0f32, 50.0f32)
+    assert ant_input(h, 2u32, 25.0f32, 25.0f32, 10.0f32)
+    assert ant_input(h, 3u32, 22.0f32, 22.0f32, 15.0f32)
+    // Even erasing right over the nest leaves the nest intact.
+    assert ant_input(h, 3u32, 64.0f32, 64.0f32, 30.0f32)
+    let things = Vec.filled<f32>(256u64 * 5u64, 0.0f32)
+    let tn = ant_read_things(h, mut things)
+    let has_nest = false
+    for i in 0u64..tn.to_u64() {
+        if things[i * 5u64] == 3.0f32 { has_nest = true }
+    }
+    assert has_nest
+
+    // Step to create scent, then wipe the entire world and verify zero scent.
+    assert ant_step(h, 15u32) == 15u32
+    let field = Vec.filled<u8>(32u64 * 32u64, 0u8)
+    assert ant_read_field(h, 0u32, 1u32, mut field) == 1024u32
+    let any_scent = false
+    for i in 0u64..1024u64 {
+        if field[i] > 0u8 { any_scent = true }
+    }
+    assert any_scent
+
+    assert ant_input(h, 5u32, 64.0f32, 64.0f32, 200.0f32)
+    assert ant_read_field(h, 0u32, 1u32, mut field) == 1024u32
+    for i in 0u64..1024u64 {
+        assert field[i] == 0u8
+    }
+    assert ant_free(h)
+}
+
+test "step_one_tick performs zero heap allocations" {
+    let .Some(w) = world_new(5u32, 128u32, 128u32, 50u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    for _ in 0u32..10u32 {
+        run_step_no_alloc(mut w)
+    }
+    assert w.tick == 10u32
 }

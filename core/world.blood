@@ -1,7 +1,7 @@
 namespace antcore
 
 // Core world data structures, constants, deterministic PRNG, trig lookup table,
-// and initialization/rebuild logic.
+// spatial grids, and initialization/rebuild logic.
 
 priv const MAX_THINGS: u64 = 256
 priv const MAX_ANTS_LIMIT: u32 = 20_000
@@ -27,7 +27,7 @@ priv const BROOD_LARVA: u8 = 2
 priv const BROOD_PUPA: u8 = 3
 
 priv const CROWD_SHIFT: u32 = 4
-priv const SPATIAL_SHIFT: u32 = 6
+priv const SPATIAL_SHIFT: u32 = 7
 
 @overflow(wrap)
 priv fn rng_next(r: u32) -> u32 {
@@ -53,6 +53,10 @@ priv fn rng_u01(r: u32) -> f32 {
 
 priv fn clamp_f32(x: f32, lo: f32, hi: f32) -> f32 {
     if x < lo { lo } else if x > hi { hi } else { x }
+}
+
+priv fn clamp_u32(v: u32, lo: u32, hi: u32) -> u32 {
+    if v < lo { lo } else if v > hi { hi } else { v }
 }
 
 priv fn wrap_tau(a: f32) -> f32 {
@@ -147,6 +151,7 @@ priv struct World {
     // Parent selection scratch buffers (zero-alloc)
     cand_idx: Vec<u32>
     cand_score: Vec<u32>
+    top_idx: Vec<u32>
 
     // Brood SoA (fixed capacity = max_ants)
     brood_count: u32
@@ -171,19 +176,22 @@ priv struct World {
     plane_len: u64
     field: Vec<f32>
     field_tmp: Vec<f32>
+    wall_mask: Vec<u8>
 
     // Crowding grid (16x16 cells)
     cw: u32
     ch: u32
     crowd: Vec<u16>
 
-    // Spatial grids for food & walls (64x64 cells, linked lists over thing indices)
+    // Spatial grids for food & walls (128x128 cells)
     sw: u32
     sh: u32
     food_head: Vec<i16>
     food_next: Vec<i16>
-    wall_head: Vec<i16>
-    wall_next: Vec<i16>
+    wall_cell_flag: Vec<u8>
+    wall_indices: Vec<u16>
+    wall_count: u32
+    food_count: u32
     things_dirty: bool
 
     // Trig lookup tables (1024 entries)
@@ -223,8 +231,8 @@ priv fn world_new(
     let ch = (height + 15u32) >> CROWD_SHIFT
     let crowd_len = cw.to_u64() * ch.to_u64()
 
-    let sw = (width + 63u32) >> SPATIAL_SHIFT
-    let sh = (height + 63u32) >> SPATIAL_SHIFT
+    let sw = (width + 127u32) >> SPATIAL_SHIFT
+    let sh = (height + 127u32) >> SPATIAL_SHIFT
     let spatial_len = sw.to_u64() * sh.to_u64()
 
     let sin_lut = Vec.filled<f32>(TRIG_SIZE, 0.0f32)
@@ -280,7 +288,7 @@ priv fn world_new(
 
         outside_share: [0.85f32, 0.85f32]
         scent_strength: [1.0f32, 1.0f32]
-        brood_feed: [0.7f32, 0.7f32]
+        brood_feed: [0.8f32, 0.8f32]
         start_adults: [sa0, sa1]
         has_founder: [false, false]
         founder_genes: Vec.filled<f32>(2u64 * GENES, 0.0f32)
@@ -320,6 +328,7 @@ priv fn world_new(
 
         cand_idx: Vec.filled<u32>(cap, 0u32)
         cand_score: Vec.filled<u32>(cap, 0u32)
+        top_idx: Vec.filled<u32>(cap, 0u32)
 
         brood_count: 0u32
         brood_colony: Vec.filled<u8>(cap, 0u8)
@@ -341,6 +350,7 @@ priv fn world_new(
         plane_len
         field: Vec.filled<f32>(planes * plane_len, 0.0f32)
         field_tmp: Vec.filled<f32>(plane_len, 0.0f32)
+        wall_mask: Vec.filled<u8>(plane_len, 0u8)
 
         cw
         ch
@@ -350,8 +360,10 @@ priv fn world_new(
         sh
         food_head: Vec.filled<i16>(spatial_len, -1i16)
         food_next: Vec.filled<i16>(MAX_THINGS, -1i16)
-        wall_head: Vec.filled<i16>(spatial_len, -1i16)
-        wall_next: Vec.filled<i16>(MAX_THINGS, -1i16)
+        wall_cell_flag: Vec.filled<u8>(spatial_len, 0u8)
+        wall_indices: Vec.filled<u16>(MAX_THINGS, 0u16)
+        wall_count: 0u32
+        food_count: 0u32
         things_dirty: true
 
         sin_lut
@@ -391,12 +403,10 @@ priv fn remove_thing_at(mut w: World, idx: u64) {
 }
 
 priv fn init_things(mut w: World) {
-    // Nests first.
     for c in 0u32..w.colonies {
         let cu = c.to_u64()
         let _ = add_thing(mut w, THING_NEST, w.nest_x[cu], w.nest_y[cu], NEST_RADIUS, c.to_i8())
     }
-    // Two heaps of 200 food, 150 to 250 units from each nest (clamped inside world).
     let fr = mix32(w.seed ^ 0x51F0_0D23u32)
     let margin: f32 = 32.0f32
     let max_x = if w.w_f > margin * 2.0f32 { w.w_f - margin } else { w.w_f * 0.5f32 }
@@ -418,7 +428,6 @@ priv fn init_things(mut w: World) {
             let _ = add_thing(mut w, THING_FOOD, fx, fy, 200.0f32, -1i8)
         }
     } else {
-        // Symmetric food placement for fair 2-colony worlds.
         fr = rng_next(fr)
         let base_a = rng_u01(fr) * std.f32.TAU
         for h in 0u32..2u32 {
@@ -440,8 +449,9 @@ priv fn init_things(mut w: World) {
 }
 
 priv fn rebuild_initial_ants(mut w: World) {
-    // Only called at tick 0 (from world_new, key 8, or ant_set_founder).
-    // Uses dedicated PRNG streams so key 8 and ant_set_founder commute identically.
+    // Called only at tick 0 (from world_new, key 8, or ant_set_founder).
+    // Dedicated per-colony PRNG streams ensure key 8 and ant_set_founder produce
+    // the exact same world in either order.
     w.alive = 0u32
     w.next_ant_id = 1u32
     w.total_births[0] = 0u32
@@ -477,7 +487,7 @@ priv fn rebuild_initial_ants(mut w: World) {
             let head = rng_u01(pos_rng) * std.f32.TAU
             let hti = trig_index(head)
 
-            // Lifespan: ~180s (5400 ticks) varied by +/- 20%
+            // Lifespan: ~180s (5400 ticks) varied by +/- 20%.
             pos_rng = rng_next(pos_rng)
             let max_age = 5400.0f32 * (0.8f32 + 0.4f32 * rng_u01(pos_rng))
             pos_rng = rng_next(pos_rng)
@@ -520,7 +530,6 @@ priv fn rebuild_initial_ants(mut w: World) {
         }
     }
 
-    // Also apply founder genes to any brood if present.
     for b in 0u64..w.brood_count.to_u64() {
         let cu = w.brood_colony[b].to_u64()
         if w.has_founder[cu] {
@@ -533,16 +542,67 @@ priv fn rebuild_initial_ants(mut w: World) {
     }
 }
 
+priv fn kill_ant_at(mut w: World, idx: u64) {
+    let cu = w.ant_colony[idx].to_u64()
+    w.total_deaths[cu] += 1u32
+    let last = w.alive.to_u64() - 1u64
+    if idx != last {
+        w.ant_x[idx] = w.ant_x[last]
+        w.ant_y[idx] = w.ant_y[last]
+        w.ant_heading[idx] = w.ant_heading[last]
+        w.ant_dir_x[idx] = w.ant_dir_x[last]
+        w.ant_dir_y[idx] = w.ant_dir_y[last]
+        w.ant_state[idx] = w.ant_state[last]
+        w.ant_colony[idx] = w.ant_colony[last]
+        w.ant_age[idx] = w.ant_age[last]
+        w.ant_max_age[idx] = w.ant_max_age[last]
+        w.ant_energy[idx] = w.ant_energy[last]
+        w.ant_fresh[idx] = w.ant_fresh[last]
+        w.ant_id[idx] = w.ant_id[last]
+        w.ant_gen[idx] = w.ant_gen[last]
+        w.ant_deliv_b0[idx] = w.ant_deliv_b0[last]
+        w.ant_deliv_b1[idx] = w.ant_deliv_b1[last]
+        w.ant_deliv_b2[idx] = w.ant_deliv_b2[last]
+        w.ant_deliv_b3[idx] = w.ant_deliv_b3[last]
+        let dst = idx * GENES
+        let src = last * GENES
+        for k in 0u64..GENES {
+            w.ant_genes[dst + k] = w.ant_genes[src + k]
+        }
+    }
+    w.alive -= 1u32
+}
+
+priv fn remove_brood_at(mut w: World, idx: u64) {
+    let last = w.brood_count.to_u64() - 1u64
+    if idx != last {
+        w.brood_colony[idx] = w.brood_colony[last]
+        w.brood_stage[idx] = w.brood_stage[last]
+        w.brood_timer[idx] = w.brood_timer[last]
+        w.brood_food[idx] = w.brood_food[last]
+        w.brood_gen[idx] = w.brood_gen[last]
+        let dst = idx * GENES
+        let src = last * GENES
+        for k in 0u64..GENES {
+            w.brood_genes[dst + k] = w.brood_genes[src + k]
+        }
+    }
+    w.brood_count -= 1u32
+}
+
 priv fn rebuild_thing_grids(mut w: World) {
     let slen = w.sw.to_u64() * w.sh.to_u64()
     for i in 0u64..slen {
         w.food_head[i] = -1i16
-        w.wall_head[i] = -1i16
+        w.wall_cell_flag[i] = 0u8
     }
+    let had_walls = w.wall_count > 0u32
+    w.wall_count = 0u32
+    w.food_count = 0u32
+
     let n = w.thing_count.to_u64()
     for i in 0u64..n {
         w.food_next[i] = -1i16
-        w.wall_next[i] = -1i16
         let kind = w.thing_kind[i]
         if kind == THING_FOOD {
             let gx = clamp_u32(w.thing_x[i].to_u32() >> SPATIAL_SHIFT, 0u32, w.sw - 1u32)
@@ -550,17 +610,65 @@ priv fn rebuild_thing_grids(mut w: World) {
             let cell = gy.to_u64() * w.sw.to_u64() + gx.to_u64()
             w.food_next[i] = w.food_head[cell]
             w.food_head[cell] = i.to_i16()
+            w.food_count += 1u32
         } else if kind == THING_WALL {
-            let gx = clamp_u32(w.thing_x[i].to_u32() >> SPATIAL_SHIFT, 0u32, w.sw - 1u32)
-            let gy = clamp_u32(w.thing_y[i].to_u32() >> SPATIAL_SHIFT, 0u32, w.sh - 1u32)
-            let cell = gy.to_u64() * w.sw.to_u64() + gx.to_u64()
-            w.wall_next[i] = w.wall_head[cell]
-            w.wall_head[cell] = i.to_i16()
+            let wc = w.wall_count.to_u64()
+            w.wall_indices[wc] = i.to_u16()
+            w.wall_count += 1u32
+
+            let wx = w.thing_x[i]
+            let wy = w.thing_y[i]
+            let wr = w.thing_size[i] + 4.0f32
+            let x0 = if wx > wr { (wx - wr).to_u32() >> SPATIAL_SHIFT } else { 0u32 }
+            let y0 = if wy > wr { (wy - wr).to_u32() >> SPATIAL_SHIFT } else { 0u32 }
+            let x1 = clamp_u32((wx + wr).to_u32() >> SPATIAL_SHIFT, 0u32, w.sw - 1u32)
+            let y1 = clamp_u32((wy + wr).to_u32() >> SPATIAL_SHIFT, 0u32, w.sh - 1u32)
+            let sy = y0
+            while sy <= y1 {
+                let row = sy.to_u64() * w.sw.to_u64()
+                let sx = x0
+                while sx <= x1 {
+                    w.wall_cell_flag[row + sx.to_u64()] = 1u8
+                    sx += 1u32
+                }
+                sy += 1u32
+            }
+        }
+    }
+
+    // Update 4x4 scent wall mask only if walls exist or were just removed.
+    if had_walls || w.wall_count > 0u32 {
+        for i in 0u64..w.plane_len {
+            w.wall_mask[i] = 0u8
+        }
+        for wi in 0u64..w.wall_count.to_u64() {
+            let ti = w.wall_indices[wi].to_u64()
+            let wx = w.thing_x[ti]
+            let wy = w.thing_y[ti]
+            let wr = w.thing_size[ti]
+            let wr2 = wr * wr
+            let gx0 = if wx > wr { (wx - wr).to_u32() >> 2u32 } else { 0u32 }
+            let gy0 = if wy > wr { (wy - wr).to_u32() >> 2u32 } else { 0u32 }
+            let gx1 = clamp_u32((wx + wr).to_u32() >> 2u32, 0u32, w.fw - 1u32)
+            let gy1 = clamp_u32((wy + wr).to_u32() >> 2u32, 0u32, w.fh - 1u32)
+            let gy = gy0
+            while gy <= gy1 {
+                let cy = gy.to_f32() * 4.0f32 + 2.0f32
+                let dy = cy - wy
+                let dy2 = dy * dy
+                let row = gy.to_u64() * w.fw.to_u64()
+                let gx = gx0
+                while gx <= gx1 {
+                    let cx = gx.to_f32() * 4.0f32 + 2.0f32
+                    let dx = cx - wx
+                    if dx * dx + dy2 <= wr2 {
+                        w.wall_mask[row + gx.to_u64()] = 1u8
+                    }
+                    gx += 1u32
+                }
+                gy += 1u32
+            }
         }
     }
     w.things_dirty = false
-}
-
-priv fn clamp_u32(v: u32, lo: u32, hi: u32) -> u32 {
-    if v < lo { lo } else if v > hi { hi } else { v }
 }
