@@ -1,4 +1,4 @@
-# Releases. How it works and how to undo it: .claude/skills/release/SKILL.md
+# Releases and the Pages site. How it works and how to undo it: .claude/skills/release/SKILL.md
 name: release
 
 on:
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Rebuild this existing tag (leave empty for a normal release)
+        description: Rebuild and deploy this existing tag (leave empty for a normal release)
         required: false
         type: string
 
@@ -150,6 +150,12 @@ jobs:
             src/build/ai-ant.html.sha256
           retention-days: 7
           if-no-files-found: error
+      # actions/upload-pages-artifact v5.0.1
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
+        if: vars.PAGES_ENABLED == 'true'
+        with:
+          path: src/build/site
+          retention-days: 7
 
   assets:
     needs: [precheck, release, build]
@@ -179,3 +185,20 @@ jobs:
           else
             gh release upload "$TAG" ai-ant.html ai-ant.html.sha256 --clobber
           fi
+
+  # Off unless the owner sets the repository variable PAGES_ENABLED to true.
+  pages:
+    needs: [precheck, release, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.ref == 'refs/heads/main' && vars.PAGES_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      # actions/deploy-pages v5.0.1
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
