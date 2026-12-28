@@ -60,7 +60,7 @@ body {
   font-size: 14px;
   line-height: 1.45;
   min-height: 100%;
-  overflow-x: hidden;
+  overflow-x: clip; /* "hidden" would stop the instrument column from sticking */
 }
 
 :focus-visible {
@@ -86,7 +86,7 @@ button {
   transition: background-color 120ms ease, border-color 120ms ease;
 }
 
-button:hover:not(:disabled) {
+button:hover:not(:disabled):not([aria-pressed="true"]):not(.is-active) {
   background: var(--btn-hover);
 }
 
