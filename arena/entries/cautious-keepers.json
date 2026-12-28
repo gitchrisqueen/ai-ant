@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "name": "cautious-keepers",
+  "author": "ai-ant",
+  "brain": 0,
+  "genes": [
+    0.35, 0.6, 0.5, 0.55, 0.25, 0.6, 0.65, 0.6,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0,
+    0, 0, 0, 0, 0
+  ],
+  "settings": {
+    "5": 0.45,
+    "6": 1.0,
+    "7": 0.4
+  },
+  "notes": "Rules colony that moves slower and keeps more ants inside the nest to conserve food and energy."
+}

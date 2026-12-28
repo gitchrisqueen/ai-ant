@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "name": "default-network",
+  "author": "ai-ant",
+  "brain": 1,
+  "notes": "Engine default neural network brain with default starting weights and colony settings."
+}
