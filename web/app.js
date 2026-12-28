@@ -146,6 +146,8 @@ async function boot() {
     keys: { 1: 0.1, 2: 0.3, 3: 0.12, 4: 0.65, 5: 0.85, 6: 1.0, 7: 0.7, 9: 0 },
     selectedAntId: -1,
     lastAntCount: 0,
+    stale: true, // the world changed since it was last copied out
+    version: 0, // counts copies, so the renderer uploads only new data
     lastThingCount: 0,
     history: [],
     stratHistory: [[], []],
@@ -220,16 +222,21 @@ async function boot() {
     if (!w) return;
     state.lastAntCount = w.readAnts(antsBuf);
     state.lastThingCount = w.readThings(thingsBuf);
-    w.readField(0, 0, field0Food);
-    w.readField(0, 1, field0Home);
+    // Hidden scent channels are not copied.
+    const food = state.scentMode === "both" || state.scentMode === "food";
+    const home = state.scentMode === "both" || state.scentMode === "home";
+    if (food) w.readField(0, 0, field0Food);
+    if (home) w.readField(0, 1, field0Home);
     if (state.colonies === 2) {
-      w.readField(1, 0, field1Food);
-      w.readField(1, 1, field1Home);
+      if (food) w.readField(1, 0, field1Food);
+      if (home) w.readField(1, 1, field1Home);
     }
     w.readStats(0, stats0);
     if (state.colonies === 2) {
       w.readStats(1, stats1);
     }
+    state.stale = false;
+    state.version++;
   }
 
   function sampleHistoryIfNeeded(force = false) {
@@ -515,6 +522,7 @@ async function boot() {
 
   document.getElementById("select-scent-view").addEventListener("change", (e) => {
     state.scentMode = e.target.value;
+    state.stale = true;
   });
 
   // --- World Tools & Pointer Interaction ---
@@ -580,6 +588,7 @@ async function boot() {
     // For food, value is amount; for others, value is radius
     const val = kind === 1 ? state.brushValue * 4 : state.brushValue;
     state.world.input(kind, wx, wy, val);
+    state.stale = true;
   }
 
   let pointerDown = false;
@@ -1461,6 +1470,7 @@ async function boot() {
         while (ticksDone < ticksBudget) {
           const runN = Math.min(stepChunk, ticksBudget - ticksDone);
           state.world.step(runN);
+          state.stale = true;
           ticksDone += runN;
           if (performance.now() - simStart >= MAX_FRAME_SIM_MS) {
             // Machine is behind: drop remaining accumulated ticks rather than freezing
@@ -1475,12 +1485,13 @@ async function boot() {
     }
     const simElapsed = performance.now() - simStart;
 
-    // Read state buffers once per frame & draw
-    readAllBuffers();
+    // Copy the world out only when it changed, then draw
+    if (state.stale) readAllBuffers();
     const selectedRec = findSelectedAntRecord();
 
     const renderStart = performance.now();
     renderer.render({
+      version: state.version,
       theme,
       scentMode: state.scentMode,
       field0Food,
