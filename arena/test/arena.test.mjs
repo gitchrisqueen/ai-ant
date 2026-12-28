@@ -351,6 +351,64 @@ test("an entry against itself comes out even and identical entries are reported 
   );
 });
 
+// Wraps an engine and logs, per world in creation order, the seed it received and
+// the forager share (key 5) each side was given, which identifies the entry there.
+function recordingEngine(inner) {
+  const worlds = [];
+  return {
+    worlds,
+    sha256: inner.sha256,
+    create(options) {
+      const world = inner.create(options);
+      const seen = { seed: options.seed, sides: [null, null] };
+      worlds.push(seen);
+      return {
+        ...world,
+        set(colony, key, value) {
+          if (key === 5) seen.sides[colony] = value;
+          return world.set(colony, key, value);
+        },
+      };
+    },
+  };
+}
+
+test("the engine receives every ordered pair once per seed, in schedule order", async () => {
+  const engine = recordingEngine(await loadFakeEngine());
+  const entries = [0.2, 0.4, 0.6].map((share) =>
+    baseEntry({ name: `share-${share}`, settings: { 5: share } }),
+  );
+  runTournament(engine, entries, { seeds: [909, 7], ticks: 60 });
+
+  const expected = [];
+  for (const [x, y] of [[0.2, 0.4], [0.2, 0.6], [0.4, 0.6]]) {
+    for (const seed of [909, 7]) {
+      expected.push({ seed, sides: [x, y] }, { seed, sides: [y, x] });
+    }
+  }
+  assert.deepEqual(engine.worlds, expected);
+});
+
+test("swapping sides cancels a deliberate side advantage", async () => {
+  const engine = await loadFakeEngine(undefined, { sideBias: 0.3 });
+  const cloneA = baseEntry({ name: "mirror-a" });
+  const cloneB = baseEntry({ name: "mirror-b" });
+  const seeds = [101, 202, 303, 404, 505];
+
+  // The advantage is real: colony 0 wins every single-sided match.
+  for (const seed of seeds) {
+    assert.equal(playMatch(engine, cloneA, cloneB, { seed, ticks: 1800 }).winner, "a");
+  }
+
+  const results = runTournament(engine, [cloneA, cloneB], { seeds, ticks: 1800 });
+  assert.equal(results.sideSummary.side0Wins, seeds.length * 2);
+  assert.equal(results.sideSummary.side1Wins, 0);
+  assert.equal(results.ranking[0].points, seeds.length);
+  assert.equal(results.ranking[1].points, seeds.length);
+  assert.equal(results.ranking[0].elo, results.ranking[1].elo);
+  assert.equal(results.pairwise[0].separable, false);
+});
+
 test("runTournament separates a clearly stronger entry from a non-foraging entry", async () => {
   const engine = await loadFakeEngine();
   const active = checkEntry(readFileSync(join(ENTRIES_DIR, "default-rules.json"), "utf8")).entry;
@@ -678,7 +736,8 @@ test("tuneEntry rejects overlapping train/test seeds and evaluates on held-out t
     );
   }
 
-  const report = tuneEntry(engine, {
+  const recorder = recordingEngine(engine);
+  const report = tuneEntry(recorder, {
     brain: 0,
     opponents: [opp],
     trainSeeds: [11, 22],
@@ -693,6 +752,16 @@ test("tuneEntry rejects overlapping train/test seeds and evaluates on held-out t
   assert.deepEqual(report.testSeeds, [101, 202, 303, 404]);
   assert.equal(report.testResult.tuned.games, 8);
   assert.equal(report.testResult.baseline.games, 8);
+  // Two games per seed. The start and 4 candidates see training seeds only; then
+  // the start and the tuned entry see the held-out seeds only.
+  const twice = (list) => list.flatMap((seed) => [seed, seed]);
+  assert.deepEqual(
+    recorder.worlds.map((w) => w.seed),
+    [
+      ...Array.from({ length: 5 }, () => twice([11, 22])).flat(),
+      ...Array.from({ length: 2 }, () => twice([101, 202, 303, 404])).flat(),
+    ],
+  );
   assert.equal(report.testResult.confidence, 0.95);
   assert.equal(report.testResult.rateDeltaCi.length, 2);
 });
