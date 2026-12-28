@@ -2,6 +2,8 @@
 
 Written 2026-12-28 against engine `93035fa`; the engine is the same in `9169076`. **Measured** means I ran the engine. **Model** means a small calculation outside it. Thresholds and limits are proposals.
 
+> **Later corrections:** [`inheritance-and-lab.md`](inheritance-and-lab.md) replaces stages 1, 6 and 7 below. Its model also withdraws the claim that a winter makes selection between nests visible.
+
 ## The five decisions
 
 1. **Evolution happens between colonies, in stages.** First "Valleys": ten small colonies live one season, and the three with the most food found the next ten. Later, real queens and males, with a winter that kills colonies that can't pay their food bill. Breeding from the best workers goes away.

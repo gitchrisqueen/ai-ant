@@ -63,9 +63,18 @@ self.onmessage = async (event) => {
         activeAdapter = adapter;
         activeHandle = handle;
 
+        let health = null;
+        if (msg.healthCheck && adapter.healthCheck) {
+          health = await adapter.healthCheck(handle, {
+            onCase: (n, total) =>
+              post({ type: "status", status: { state: "loading", phase: "health", message: `Checking the model (${n} of ${total})` } }),
+          });
+        }
+
         post({
           id,
           type: "loaded",
+          health,
           device: handle.device || "unknown",
           dtype: handle.dtype || null,
         });
