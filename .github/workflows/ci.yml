@@ -101,8 +101,8 @@ jobs:
       - name: Site build
         run: node web/build-site.mjs
 
-      - name: Node tests
-        run: node --test "arena/**/*.test.mjs" "web/**/*.test.js" "web/**/*.test.mjs" "tools/**/*.test.mjs"
+      - name: JavaScript tests
+        run: node .github/scripts/run-tests.mjs
 
       - name: Determinism scenario
         run: node scenarios/run.mjs --only determinism --no-bench
@@ -118,3 +118,9 @@ jobs:
             cat "$RUNNER_TEMP/scenarios.txt"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # Last, so that every other check has reported before this one can fail.
+      - name: Public build holds only what a browser needs
+        run: |
+          node tools/release/prepare-site.mjs .
+          node tools/release/check-site.mjs build/site build/ai-ant.html

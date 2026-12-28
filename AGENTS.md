@@ -31,11 +31,13 @@ machine with the toolchain image already built. The first run also builds the im
 | `./dev site` | Module plus `build/site/` and `build/ai-ant.html` | 18 s |
 | `./dev all` | All of the above | about 1 min |
 | `./play` | Serve `build/site/` on 127.0.0.1 and open it (`--rebuild` builds first) | |
-| `node --test "arena/**/*.test.mjs" "web/**/*.test.js" "web/**/*.test.mjs" "tools/**/*.test.mjs"` | JavaScript tests | a few s |
+| `node .github/scripts/run-tests.mjs` | Every JavaScript test. Needs `./dev wasm` first | a few s |
 | `node scenarios/run.mjs --quick --no-bench` | Smoke run of behaviour tests | 20 s |
 | `node scenarios/run.mjs --no-bench` | Behaviour tests, 10 seeds | 5 min |
 | `node .github/scripts/check-docs.mjs` | Relative links, and `CLAUDE.md` beside each `AGENTS.md` | 1 s |
 | `npm ci --ignore-scripts --prefix tools/release && bash tools/release/dry-run.sh` | Which version a fix, feature or breaking change gets. Needs Node 26.13 or later | under 1 min |
+
+`./dev` gives its containers at most 3 CPUs and 4 GB (`AI_ANT_CPUS`, `AI_ANT_MEMORY`).
 
 ## Rules
 

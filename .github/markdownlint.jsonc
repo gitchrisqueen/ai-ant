@@ -1,11 +1,13 @@
-// Line length, table spacing, bare URLs, blank lines around lists and unlabelled fences are free. CLAUDE.md files are one import line, so no H1 rule.
+// Style-only rules that the design and research notes do not follow are off. CLAUDE.md files are one import line, so no H1 rule.
 // The README uses <picture> for light and dark screenshots.
 {
   "MD012": false,
   "MD032": false,
   "MD040": false,
   "MD013": false,
+  "MD029": false,
   "MD034": false,
+  "MD036": false,
   "MD033": { "allowed_elements": ["picture", "source", "img", "br"] },
   "MD041": false,
   "MD060": false
