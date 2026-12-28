@@ -12,7 +12,7 @@ Watch ant colonies find food, lay scent trails and compete, in a simulation you 
   <img src="docs/images/colony-close-dark.webp" alt="A close view of ants walking a scent trail beside a heap of yellow seeds, some of them carrying one.">
 </picture>
 
-**[Play it in your browser](https://gitchrisqueen.github.io/ai-ant/play/)** ·
+**[Start it in your browser](https://gitchrisqueen.github.io/ai-ant/play/)** ·
 **[Home page](https://gitchrisqueen.github.io/ai-ant/)** ·
 [![ci](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml)
 
@@ -25,7 +25,7 @@ This project is a place to watch that happen, to disturb it, and to compare colo
 
 | You are | Start here |
 |---|---|
-| Just curious | [Play it](https://gitchrisqueen.github.io/ai-ant/play/) |
+| Just curious | [Start the simulation](https://gitchrisqueen.github.io/ai-ant/play/) |
 | A student or teacher | [What the behaviour tests show](#tests-and-checks) and the [notes on real ants](docs/research/ants.md) |
 | An ant or simulation researcher | [The specification](docs/contract.md), the [limits](#limits) and [how to repeat a result](CONTRIBUTING.md#report-a-result) |
 | An AI developer | The [brain interface](docs/contract.md#brain-blood) and the [Arena](arena/README.md) |
@@ -102,7 +102,7 @@ flowchart LR
 - The engine holds the world, the ants, two scent fields and the life cycle. Each ant decides with hand-written rules or a small neural network.
 - The same seed and the same inputs give the same world hash.
 - The page draws the colony and lets you add food and walls, remove ants and change the environment.
-- The [Arena](arena/README.md) plays two setups against each other over many seeds and writes a results file that anyone can replay.
+- The [Arena](arena/README.md) runs two setups against each other over many seeds and writes a results file that anyone can replay.
 - The [contract](docs/contract.md) is the specification for all the parts, and [the research notes](docs/research/ants.md) set the numbers.
 - What comes next is designed in [docs/design.md](docs/design.md) and [docs/arena-league.md](docs/arena-league.md). None of that is built yet.
 
