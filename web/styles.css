@@ -10,9 +10,9 @@
   --border: #cfc8b8;
   --border-strong: #b4ab98;
   --border-input: #7d7564; /* at least 3:1 on every surface behind a field */
-  --accent-a: #9c4a1a;
-  --accent-b: #1c5d6b;
-  --accent-food: #3b7a38;
+  --accent-a: #7a2508;
+  --accent-b: #0a3a5e;
+  --accent-food: #c9b24a;
   --focus: #1c5d6b;
   --warn-bg: #efe3c8;
   --warn-ink: #66440f;
@@ -34,9 +34,9 @@
   --border: #2c332c;
   --border-strong: #404a40;
   --border-input: #6f7a6f;
-  --accent-a: #e39347;
-  --accent-b: #53b6c7;
-  --accent-food: #6ec469;
+  --accent-a: #ffb27a;
+  --accent-b: #8fd3ff;
+  --accent-food: #d8c65a;
   --focus: #79d4e3;
   --warn-bg: #2e2617;
   --warn-ink: #e7c27c;
@@ -423,6 +423,7 @@ input[type="range"] {
 }
 
 .swatch.food {
+  box-shadow: inset 0 0 0 1px #6b5e12;
   background: var(--accent-food);
 }
 

@@ -324,6 +324,7 @@ export async function buildSite(options = {}) {
       src: readFileSync(join(webDir, "food.js"), "utf8"),
       exports: ["createFoodPass", "layHeaps", "heapRadius", "MAX_GRAINS", "GRAIN_FLOATS"],
     },
+    { id: "./labels.js", src: readFileSync(join(webDir, "labels.js"), "utf8"), exports: ["createLabels"] },
     { id: "./ants.js", src: readFileSync(join(webDir, "ants.js"), "utf8"), exports: ["createAntPass"] },
     {
       id: "./renderer.js",
