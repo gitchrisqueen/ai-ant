@@ -230,6 +230,8 @@ priv fn apply_input(mut w: World, kind: u32, x: f32, y: f32, value: f32) -> bool
     let cy = clamp_f32(y, 0.0f32, w.h_f)
 
     if kind == 1u32 {
+        // Refuse heap sizes that f32 cannot count down by 1 (above 2^24 = 16,777,216).
+        if value >= 1.0f32 && (value - 1.0f32) == value { return false }
         return add_thing(mut w, THING_FOOD, cx, cy, value, -1i8)
     }
     if kind == 2u32 {
@@ -340,16 +342,7 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
         if value < 1.0f32 || value > MAX_START_ADULTS.to_f32() { return false }
         let n = value.to_u32()
         if n < 1u32 || n > MAX_START_ADULTS || n > w.max_ants { return false }
-        let cu = colony.to_u64()
-        w.start_adults[cu] = n
-        if w.colonies == 2u32 {
-            let other = 1u64 - cu
-            if w.start_adults[0] + w.start_adults[1] > w.max_ants {
-                w.start_adults[other] = w.max_ants - n
-            }
-        }
-        rebuild_initial_ants(mut w)
-        return true
+        return set_colony_start_adults(mut w, colony, n)
     }
     if key == 9u32 {
         if value != 0.0f32 && value != 1.0f32 { return false }
@@ -378,7 +371,23 @@ priv fn apply_set_founder(mut w: World, colony: u32, genes: [f32]) -> bool {
         w.founder_genes[fbase + k] = 0.0f32
     }
     w.has_founder[cu] = true
-    rebuild_initial_ants(mut w)
+    let col_u8 = colony.to_u8()
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_colony[i] == col_u8 {
+            let gbase = i * GENES
+            for k in 0u64..GENES {
+                w.ant_genes[gbase + k] = w.founder_genes[fbase + k]
+            }
+        }
+    }
+    for b in 0u64..w.brood_count.to_u64() {
+        if w.brood_colony[b] == col_u8 {
+            let bbase = b * GENES
+            for k in 0u64..GENES {
+                w.brood_genes[bbase + k] = w.founder_genes[fbase + k]
+            }
+        }
+    }
     true
 }
 
@@ -395,13 +404,18 @@ priv fn hash_f32(h: u64, v: f32) -> u64 {
 
 priv fn compute_hash(w: World) -> u64 {
     let h: u64 = 0xCBF2_9CE4_8422_2325u64
+    h = hash_u64(h, w.width.to_u64())
+    h = hash_u64(h, w.height.to_u64())
+    h = hash_u64(h, w.max_ants.to_u64())
+    h = hash_u64(h, w.colonies.to_u64())
+    h = hash_u64(h, w.brain0.to_u64())
+    h = hash_u64(h, w.brain1.to_u64())
     h = hash_u64(h, w.tick.to_u64())
     h = hash_u64(h, w.rng.to_u64())
     h = hash_u64(h, w.alive.to_u64())
     h = hash_u64(h, w.next_ant_id.to_u64())
     h = hash_u64(h, w.brood_count.to_u64())
     h = hash_u64(h, w.thing_count.to_u64())
-    h = hash_u64(h, w.deliv_bucket.to_u64())
     h = hash_f32(h, w.food_spawn_accum)
     h = hash_f32(h, w.scent_fade)
     h = hash_f32(h, w.food_rate)
@@ -432,10 +446,13 @@ priv fn compute_hash(w: World) -> u64 {
         h = hash_f32(h, w.ant_fresh[i])
         h = hash_u64(h, w.ant_id[i].to_u64())
         h = hash_u64(h, w.ant_gen[i].to_u64())
-        h = hash_u64(h, w.ant_deliv_b0[i].to_u64())
-        h = hash_u64(h, w.ant_deliv_b1[i].to_u64())
-        h = hash_u64(h, w.ant_deliv_b2[i].to_u64())
-        h = hash_u64(h, w.ant_deliv_b3[i].to_u64())
+        h = hash_u64(h, w.ant_deliv_recent[i].to_u64())
+        if w.ant_deliv_recent[i] > 0u16 {
+            let cap_u = w.max_ants.to_u64()
+            for wd in 0u64..DELIV_WORDS {
+                h = hash_u64(h, w.ant_deliv_bits[wd * cap_u + i].to_u64())
+            }
+        }
         let gbase = i * GENES
         for k in 0u64..GENES {
             h = hash_f32(h, w.ant_genes[gbase + k])
