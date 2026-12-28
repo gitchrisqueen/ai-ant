@@ -1,6 +1,8 @@
 // Adapter for @huggingface/transformers + @huggingface/transformers-structured-output.
 // Pins both package versions and the Hugging Face model revision SHA from models.json.
 
+import { requiresWebgpu, unavailableReason, notAvailableError } from "../availability.js";
+
 const DEFAULT_CDN = "https://cdn.jsdelivr.net/npm";
 
 // The structured-output package imports transformers' +esm build, so the adapter must
@@ -68,11 +70,22 @@ export async function load(entry, options = {}) {
     importRuntime = defaultImportRuntime,
     device: preferredDevice,
     detectDeviceFn = detectDevice,
+    checkGpu = unavailableReason,
     cacheDir,
   } = options;
   const emit = (s) => {
     if (typeof onStatus === "function") onStatus(s);
   };
+
+  // Refuse before the runtime or any model file is requested.
+  const webgpuOnly = requiresWebgpu(entry);
+  if (webgpuOnly) {
+    const reason =
+      preferredDevice && preferredDevice !== "webgpu"
+        ? `Not available: ${entry.name} only runs with WebGPU.`
+        : await checkGpu(entry);
+    if (reason) throw notAvailableError(reason);
+  }
 
   emit({
     state: "loading",
@@ -90,7 +103,7 @@ export async function load(entry, options = {}) {
     env.cacheDir = cacheDir;
   }
 
-  let device = await detectDeviceFn(entry, preferredDevice);
+  let device = webgpuOnly ? "webgpu" : await detectDeviceFn(entry, preferredDevice);
   let dtype = dtypeForDevice(entry, device);
 
   const progressCallback = (info) => {
@@ -150,7 +163,7 @@ export async function load(entry, options = {}) {
       progress_callback: progressCallback,
     });
   } catch (err) {
-    if (device === "webgpu" && !preferredDevice) {
+    if (device === "webgpu" && !preferredDevice && !webgpuOnly) {
       const fallbackDevice = "wasm";
       const fallbackDtype = dtypeForDevice(entry, fallbackDevice);
       const fallbackBytes = entry.downloadBytesCpu ?? entry.downloadBytes;
