@@ -198,6 +198,7 @@ async function boot() {
     state.history = [];
     state.stratHistory = [[], []];
     state.lastSampleTick = -1;
+    if (typeof resetStrategistRecordings === "function") resetStrategistRecordings();
     field1Food.fill(0);
     field1Home.fill(0);
     updateInspectorUI(null);
@@ -675,6 +676,10 @@ async function boot() {
     colIdx,
     mode: "off", // "off" | "scripted" | "ai-confirm" | "ai-loading" | "ai"
     instance: null,
+    recorder: null,
+    appliedLog: [],
+    decisionCount: 0,
+    lastDecisionIndex: -1,
     inFlight: false,
     lastCallMs: 0,
     runToken: 0,
@@ -683,6 +688,17 @@ async function boot() {
     answerEl: document.getElementById(`strat-answer-${colIdx}`),
     buttons: Array.from(document.querySelectorAll(`[data-strat-col="${colIdx}"]`)),
   }));
+
+  function resetStrategistRecordings() {
+    for (const slot of stratSlots) {
+      slot.appliedLog = [];
+      slot.decisionCount = 0;
+      slot.lastDecisionIndex = -1;
+      if (slot.recorder && typeof slot.recorder.clear === "function") {
+        slot.recorder.clear();
+      }
+    }
+  }
 
   function setStratButtons(slot, pressedMode) {
     for (const btn of slot.buttons) {
@@ -703,6 +719,10 @@ async function boot() {
       }
     }
     slot.instance = null;
+    slot.recorder = null;
+    slot.appliedLog = [];
+    slot.decisionCount = 0;
+    slot.lastDecisionIndex = -1;
     slot.confirmEl.classList.add("hidden");
     slot.confirmEl.innerHTML = "";
     slot.activeEl.textContent = "Off";
@@ -725,8 +745,19 @@ async function boot() {
     try {
       const mod = await loadStrategistModule();
       if (token !== slot.runToken) return;
+      slot.recorder = typeof mod.createDecisionRecorder === "function"
+        ? mod.createDecisionRecorder(mod.scriptedInfo || { name: "Scripted Baseline", model: "heuristic-rules", runtime: "scripted" })
+        : null;
+      slot.appliedLog = [];
+      slot.decisionCount = 0;
+      slot.lastDecisionIndex = -1;
       const inst = await mod.createStrategist({
         mode: "scripted",
+        onDecision(rec) {
+          if (token !== slot.runToken) return;
+          const recorded = slot.recorder ? slot.recorder.record(rec) : null;
+          slot.lastDecisionIndex = recorded && typeof recorded.index === "number" ? recorded.index : slot.decisionCount++;
+        },
         onStatus(st) {
           if (token !== slot.runToken) return;
           if (st?.message) slot.activeEl.textContent = "Scripted · ready";
@@ -809,8 +840,17 @@ async function boot() {
     slot.answerEl.textContent = "Starting model worker & download…";
 
     try {
+      slot.recorder = typeof mod.createDecisionRecorder === "function" ? mod.createDecisionRecorder(mod.info) : null;
+      slot.appliedLog = [];
+      slot.decisionCount = 0;
+      slot.lastDecisionIndex = -1;
       const inst = await mod.createStrategist({
         mode: "ai",
+        onDecision(rec) {
+          if (token !== slot.runToken) return;
+          const recorded = slot.recorder ? slot.recorder.record(rec) : null;
+          slot.lastDecisionIndex = recorded && typeof recorded.index === "number" ? recorded.index : slot.decisionCount++;
+        },
         onStatus(st) {
           if (token !== slot.runToken) return;
           const pct = typeof st?.progress === "number" ? ` (${Math.round(st.progress)}%)` : "";
@@ -900,6 +940,7 @@ async function boot() {
             return;
           }
           const appliedTick = Math.round(srcStats[0]);
+          const decisionIdx = slot.lastDecisionIndex >= 0 ? slot.lastDecisionIndex : slot.decisionCount++;
           const parts = [];
           let firstReason = "";
           let appliedCount = 0;
@@ -910,7 +951,20 @@ async function boot() {
             if (!spec) continue;
             const val = Number(item.value);
             if (!Number.isFinite(val) || val < spec.min || val > spec.max) continue;
-            state.world.set(c, spec.key, val);
+            const ok = state.world.set(c, spec.key, val);
+            if (!ok) continue;
+            const appliedRecord = {
+              decisionIndex: decisionIdx,
+              colony: c,
+              key: spec.key,
+              value: val,
+              appliedTick,
+            };
+            // Keep full recording separate from the single-line UI readout
+            slot.appliedLog.push(appliedRecord);
+            if (slot.recorder && typeof slot.recorder.recordApplied === "function") {
+              slot.recorder.recordApplied(appliedRecord);
+            }
             if (c === 0) {
               state.keys[spec.key] = val;
               const sl = document.getElementById(`slider-key-${spec.key}`);
@@ -926,7 +980,7 @@ async function boot() {
           }
           if (appliedCount > 0) {
             const reasonSuffix = firstReason ? ` — ${firstReason}` : "";
-            slot.answerEl.textContent = `tick ${appliedTick} (${formatDuration(elapsedMs)}): ${parts.join(", ")}${reasonSuffix}`;
+            slot.answerEl.textContent = `tick ${appliedTick} (${formatDuration(elapsedMs)}, ${slot.appliedLog.length} recorded): ${parts.join(", ")}${reasonSuffix}`;
           } else {
             slot.answerEl.textContent = `tick ${appliedTick} (${formatDuration(elapsedMs)}): ignored invalid actions`;
           }
@@ -1417,6 +1471,15 @@ async function boot() {
       return -1;
     },
     switchMode,
+    getStrategistRecording(colIdx = 0) {
+      const slot = stratSlots[colIdx | 0];
+      if (!slot) return null;
+      return {
+        mode: slot.mode,
+        log: slot.recorder && typeof slot.recorder.exportLog === "function" ? slot.recorder.exportLog() : null,
+        applied: slot.appliedLog.map((e) => ({ ...e })),
+      };
+    },
   };
 
   // Start immediately — no start screen!
