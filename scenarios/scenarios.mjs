@@ -41,7 +41,7 @@ import {
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 7;
+export const RULES_VERSION = 8;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
@@ -1205,7 +1205,7 @@ export const inheritGenesScenario = scenario({
 export const inheritScenario = scenario({
   name: "inherit-selection",
   passRule:
-    "compared at the same mean generation in both arms (>= 3 and reached in >= 80% seeds, >= 80% of both arms alive); ||mean(dSel) - mean(dCtrl)||_2 >= 0.05; ||mean(dSel)||_2 > 1.5 * ||mean(dCtrl)||_2; >= 80% seeds match top-gene sign",
+    "compared at the same mean generation in both arms; only seeds that reached generation 3 with both arms alive count (>= 80% of seeds must reach 3, >= 80% must have both alive, >= 80% must do both); over those seeds: ||mean(dSel) - mean(dCtrl)||_2 >= 0.05; ||mean(dSel)||_2 > 1.5 * ||mean(dCtrl)||_2; >= 80% of all seeds count and match the top-gene sign",
   runSeed(engine, seed, quick) {
     const { width, height, foodDist, margin } = worldDims(quick);
     const ticks = quick ? 5400 : 12000;
@@ -1272,7 +1272,10 @@ export const inheritScenario = scenario({
     };
   },
   aggregate(perSeed) {
-    const avg = (k) => GENE_NAMES.map((_, g) => mean(perSeed.map((r) => r[k][g])));
+    // A seed that died or never got far enough says nothing about selection,
+    // so it is dropped before any shift is computed.
+    const usable = perSeed.filter((r) => r.gen >= 3 && r.selAlive && r.ctrlAlive);
+    const avg = (k) => GENE_NAMES.map((_, g) => mean(usable.map((r) => r[k][g])));
     const meanSel = avg("dSel");
     const meanCtrl = avg("dCtrl");
     const meanDiff = avg("diff");
@@ -1282,20 +1285,21 @@ export const inheritScenario = scenario({
     let top = 0;
     for (let g = 1; g < 8; g++) if (Math.abs(meanDiff[g]) > Math.abs(meanDiff[top])) top = g;
     const sign = Math.sign(meanDiff[top]);
-    const same = sign === 0 ? 0 : perSeed.filter((r) => Math.sign(r.diff[top]) === sign).length;
+    const same = sign === 0 ? 0 : usable.filter((r) => Math.sign(r.diff[top]) === sign).length;
     const medGen = median(perSeed.map((r) => r.gen));
     return {
       clauses: {
         generations: medGen >= 3 && atLeast(perSeed, 0.8, (r) => r.gen >= 3),
-        survive: atLeast(perSeed, 0.8, (r) => r.selAlive) && atLeast(perSeed, 0.8, (r) => r.ctrlAlive),
+        survive: atLeast(perSeed, 0.8, (r) => r.selAlive && r.ctrlAlive),
+        enoughSeeds: usable.length >= Math.ceil(perSeed.length * 0.8),
         shift: diff >= 0.05,
         beatsRandom: sel > 1.5 * ctl,
         consistent: same >= Math.ceil(perSeed.length * 0.8),
       },
       summary:
         `at generation ${fmt(medGen, 2)}: shift sel=${fmt(sel, 3)} ctrl=${fmt(ctl, 3)} diff=${fmt(diff, 3)}, ` +
-        `top gene ${GENE_NAMES[top]} ${meanDiff[top] >= 0 ? "+" : ""}${fmt(meanDiff[top], 3)} (${same}/${perSeed.length})`,
-      metrics: { medGen, sel, ctl, diff, topGene: GENE_NAMES[top], meanDiff },
+        `top gene ${GENE_NAMES[top]} ${meanDiff[top] >= 0 ? "+" : ""}${fmt(meanDiff[top], 3)} (${same}/${perSeed.length}), seeds counted ${usable.length}/${perSeed.length}`,
+      metrics: { medGen, usable: usable.length, sel, ctl, diff, topGene: GENE_NAMES[top], meanDiff },
     };
   },
 });
@@ -1306,7 +1310,7 @@ export const inheritScenario = scenario({
 export const surviveScenario = scenario({
   name: "survive",
   passRule:
-    "default settings, ant limit 5000: after 30 min at least 50 ants in >= 90% seeds; with key 2 = 0 and all food erased at the start, no adults and no brood after 15 min in every seed; food cut at min 8, back (key 2 = 0.4) at min 11: lowest count in min 8-14 <= half of min 8 and count at min 18 >= 2x that lowest (and above 0) in >= 90% seeds; no food heap below 1 at any minute",
+    "default settings, ant limit 5000: after 30 min at least 50 ants in >= 90% seeds; with key 2 = 0 and all food erased at the start, no adults and no brood after 15 min in every seed; food cut at min 8, back (key 2 = 0.4) at min 11: in >= 90% seeds there are ants at min 8, the count drops after the cut, lowest count in min 8-14 <= half of min 8 and count at min 18 >= 2x that lowest (and above 0); no food heap below 1 at any minute",
   runSeed(engine, seed, quick) {
     const minute = quick ? 180 : 1800; // quick: a tenth of the time, a smoke test
     const statsBuf = new Float32Array(STATS_LEN);
@@ -1375,7 +1379,8 @@ export const surviveScenario = scenario({
   aggregate(perSeed) {
     const med = (k) => median(perSeed.map((r) => r[k]));
     const lived = (r) => r.endAlive >= 50;
-    const followed = (r) => r.low <= 0.5 * r.at8 && r.end >= 2 * r.low && r.end > 0;
+    const followed = (r) =>
+      r.at8 > 0 && r.low < r.at8 && r.low <= 0.5 * r.at8 && r.end >= 2 * r.low && r.end > 0;
     const count = (test) => perSeed.filter(test).length;
     const n = perSeed.length;
     return {
