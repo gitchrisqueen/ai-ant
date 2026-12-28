@@ -1122,3 +1122,40 @@ test("the default model never falls back to the processor", async () => {
   assert.equal(asked, 0);
   await assert.rejects(transformersAdapter.load(entry, { device: "wasm" }), (e) => e.code === "NOT_AVAILABLE");
 });
+
+test("restart limit: three timeouts mean three workers created and three stopped", async () => {
+  let created = 0;
+  let stopped = 0;
+  const strategist = await createStrategist({
+    timeoutMs: 15,
+    workerFactory: () => {
+      created++;
+      let terminated = false;
+      const w = {
+        onmessage: null,
+        onerror: null,
+        postMessage(msg) {
+          if (msg.type === "load") {
+            queueMicrotask(() => w.onmessage?.({ data: { id: msg.id, type: "loaded", device: "webgpu" } }));
+          } // decide never answers
+        },
+        terminate() {
+          if (!terminated) stopped++;
+          terminated = true;
+        },
+      };
+      return w;
+    },
+  });
+  await strategist.load();
+  const seen = [];
+  for (let i = 0; i < 6; i++) {
+    await strategist.decide(makeStats({ tick: 300 + i }), []);
+    await new Promise((r) => setTimeout(r, 5));
+    seen.push([created, stopped]);
+  }
+  // Timeouts 1 and 2 replace the worker; timeout 3 stops it and starts none.
+  assert.deepEqual(seen, [[2, 1], [3, 2], [3, 3], [3, 3], [3, 3], [3, 3]]);
+  strategist.dispose();
+  assert.deepEqual([created, stopped], [3, 3]);
+});
