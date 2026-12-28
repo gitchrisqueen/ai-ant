@@ -1,0 +1,108 @@
+# AI_ANT Arena
+
+Compare ant colony setups head-to-head across many seeds, rate them with uncertainty, and replay any results file to verify every match hash.
+
+`arena/index.js` is plain JavaScript with no dependencies and runs in both Node.js and browsers (using the engine object returned by `loadEngine` from `scenarios/host.mjs`).
+
+## Quick start
+
+### 1. Make an entry
+
+An entry is a single JSON file (at most 16 KB, plain data only — no code runs):
+
+```json
+{
+  "format": 1,
+  "name": "my-colony",
+  "author": "your-name",
+  "brain": 0,
+  "genes": [0.6, 0.7, 0.55, 0.65, 0.25, 0.75, 0.8, 0.75, 0, ...],
+  "settings": { "5": 0.75, "6": 1.2, "7": 0.55 },
+  "notes": "One plain sentence describing the idea behind this entry."
+}
+```
+
+- `format` (required): `1`
+- `name` (required): 1–64 plain single-line characters
+- `author` (required): 1–64 plain single-line characters
+- `brain` (required): `0` (hand-written rules) or `1` (10-4-3 tanh neural network)
+- `genes` (optional): array of exactly 72 finite numbers:
+  - `0..7` in `[0, 1]`: speed, sensing distance, sensing angle, turn rate, wander, scent strength, pull toward scent, trail scent output
+  - `8..66` in `[-4, 4]`: network weights and biases (`40 + 4` hidden, `12 + 3` output)
+  - `67..71`: unused, must be `0`
+- `settings` (optional): per-colony keys only (`"5"` forager share in `[0, 1]`, `"6"` scent strength in `[0, 2]`, `"7"` brood feed share in `[0, 1]`). World keys (`1..4`, `9`) and starting adults (`8`) are refused.
+- `notes` (optional): plain text, up to 500 characters.
+
+Shipped baselines live in `arena/entries/`:
+- `default-rules.json`: default rules brain (`brain: 0`) with engine defaults
+- `default-network.json`: default neural network (`brain: 1`) with engine defaults
+- `trail-harvesters.json`: strong scent trails and close trail following
+- `fast-scouts.json`: fast, wide-ranging scouts with heavy brood feeding
+- `cautious-keepers.json`: slower movement with more ants kept inside the nest
+
+### 2. Check an entry
+
+```bash
+node arena/cli.mjs check arena/entries/my-colony.json
+```
+
+Refuses unknown fields, wrong lengths, out-of-range numbers, control characters, and oversized files with clear error messages.
+
+### 3. Play a tournament and verify the results
+
+```bash
+# Quick check (10 paired seeds, 20 games per pair):
+node arena/cli.mjs run --out results.json
+
+# Reported ranking (25 paired seeds, 50 games per pair):
+node arena/cli.mjs run --report --out results.json
+
+# Replay every match and verify all ant_hashes, scores, entry hashes, and rankings:
+node arena/cli.mjs verify results.json
+```
+
+Pass `--module <path>` to target a specific `.wasm` or JS engine, or `--fake` to run against the deterministic test stand-in in `arena/test/fake_module.mjs`.
+
+### 4. Tune an entry (without reporting the training score)
+
+```bash
+node arena/tune.mjs --brain 0 --steps 12 --out arena/entries/my-tuned.json
+```
+
+`tune.mjs` optimizes on `--train-seeds` only, enforces that `--test-seeds` are strictly disjoint, and reports the **held-out test seed result** (with a paired bootstrap 95% confidence interval against the starting baseline) as the result.
+
+### 5. Run the tests
+
+```bash
+node --test arena/test/arena.test.mjs
+```
+
+## How the score and ranking work
+
+- **Match:** two colonies share one world and its food for a fixed number of ticks (default `5400` ticks = 180 simulated seconds, matching one average prototype adult lifespan). World settings and mutation rate are identical for both colonies.
+- **Swapped sides:** every unordered pair plays every seed twice, swapping colony 0 and colony 1.
+- **Match score:** a colony that is alive (has at least one adult or brood: `stats[1] + stats[2] + stats[3] + stats[4] > 0`) beats one that has died out (`0` adults and `0` brood). If both are alive, higher total food delivered (`stats[10]`) wins. A win is `1` point, a draw is `0.5`, a loss is `0`.
+- **Rating & uncertainty:** `runTournament` fits a **Bradley-Terry MLE** model with a small symmetric Laplace prior (`0.5` pseudo-draws per pair, keeping unbeaten entries finite), displayed on the **Elo scale** with `default-rules` anchored at `1000`. Plain points are also kept in the results file.
+- **95% confidence intervals & ties:** uncertainty comes from a **paired-seed cluster bootstrap** that resamples whole seeds (keeping the two side-swapped games together). Two entries are only ordered when the 95% bootstrap CI of their Elo difference excludes `0`; otherwise both entries show a tied rank range (e.g. `2-3 (tied)`) and list each other under `Cannot tell apart from`.
+
+## Limits and known fairness risks
+
+1. **No-activity survival edge case:** under the current contract rule, any surviving colony beats a colony that died out, even if the survivor delivered `0` food. On harsh worlds where active colonies starve out, a passive entry that keeps ants inside the nest (`settings["5"] = 0`, `settings["7"] = 0`, low speed) could win by conserving its starting store without foraging.
+2. **Short-horizon brood skipping:** if matches are much shorter than an adult lifespan (e.g. `1800` ticks = 60 s), setting `settings["7"] = 0` (feeding no brood) and `settings["5"] = 1` (all ants foraging) can boost short-term food delivery at the expense of long-term survival. Longer horizons (`>= 5400` ticks) reduce this gap.
+3. **Engine tick-order / side bias:** if the engine updates colony 0 before colony 1 on shared food pickups, colony 0 can have a small edge on any single game. Swapping sides on every seed cancels symmetric bias in aggregate, and `node arena/cli.mjs fairness` tests mirror matches (`A` vs `A`) directly to expose any remaining bias.
+4. **Public-seed overfitting:** tuning on the same seeds used to rank will overstate strength. Hidden test worlds, multiple map families, compute classes, sandboxed WASM brains, and recorded AI strategist runs are intentionally left for later milestones.
+5. **Untrusted entries are data only:** `checkEntry` limits size and string length and rejects unexpected fields, but callers rendering entry names/notes in a web page must always insert them as plain text (`textContent`), never HTML (`innerHTML`).
+
+## Using `arena/index.js` in JavaScript
+
+```js
+import { loadEngine } from "../scenarios/host.mjs";
+import { checkEntry, playMatch, runTournament } from "./index.js";
+
+const engine = await loadEngine(wasmBytes);
+const checked = checkEntry(jsonString);
+if (!checked.ok) throw new Error(checked.error);
+
+const match = playMatch(engine, entryA, entryB, { seed: 101, ticks: 5400 });
+const tournament = runTournament(engine, [entryA, entryB], { seeds: [101, 202] });
+```

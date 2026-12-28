@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "name": "default-rules",
+  "author": "ai-ant",
+  "brain": 0,
+  "notes": "Engine default hand-written rules with default genes and colony settings."
+}
