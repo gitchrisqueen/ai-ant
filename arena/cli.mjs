@@ -502,7 +502,8 @@ async function cmdFairness(opts) {
     name: "no-brood-forager",
     author: "fairness",
     brain: 0,
-    settings: { 5: 1, 6: 1, 7: 0 },
+    // Key 7 only, so the arm differs from default-rules in brood feeding and nothing else.
+    settings: { 7: 0 },
   };
 
   // 1. Mirror matches: default-rules vs itself on every seed.

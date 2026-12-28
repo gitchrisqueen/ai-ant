@@ -5,6 +5,7 @@ import { readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync } from "n
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 
 import {
   GENE_COUNT,
@@ -609,6 +610,50 @@ test("CLI check, run, and verify work end-to-end and changed results fail verify
       () => execFileSync(process.execPath, [CLI_PATH, "verify", tamperedEntryPath, "--fake"], { stdio: "pipe" }),
       (err) => err.status === 1 && /mismatch/i.test(String(err.stderr)),
     );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("CLI fairness no-brood arm changes setting key 7 and nothing else", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "ai-ant-arena-test-"));
+  try {
+    // An engine that records every setting and founder call the fairness audit makes.
+    const logPath = join(tmp, "calls.log");
+    const enginePath = join(tmp, "recording.mjs");
+    writeFileSync(
+      enginePath,
+      `import { appendFileSync } from "node:fs";
+import { loadEngine as load } from ${JSON.stringify(pathToFileURL(join(ARENA_DIR, "test", "fake_module.mjs")).href)};
+export async function loadEngine() {
+  const engine = await load();
+  return {
+    create(options) {
+      const world = engine.create(options);
+      return {
+        ...world,
+        set(colony, key, value) {
+          appendFileSync(${JSON.stringify(logPath)}, key + "=" + value + "\\n");
+          return world.set(colony, key, value);
+        },
+        setFounder(colony, genes) {
+          appendFileSync(${JSON.stringify(logPath)}, "founder=" + genes[0] + "\\n");
+          return world.setFounder(colony, genes);
+        },
+      };
+    },
+  };
+}
+`,
+    );
+    execFileSync(process.execPath, [CLI_PATH, "fairness", "--module", enginePath, "--seeds", "11", "--ticks", "60"]);
+    // The do-nothing arm sets 5=0, 6=0, 7=0 and zero genes in two tournaments
+    // of two matches. The no-brood arm adds only 7=0, in two more tournaments.
+    const counts = {};
+    for (const call of readFileSync(logPath, "utf8").trim().split("\n")) {
+      counts[call] = (counts[call] ?? 0) + 1;
+    }
+    assert.deepEqual(counts, { "2=0": 2, "5=0": 4, "6=0": 4, "7=0": 8, "founder=0": 4 });
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
