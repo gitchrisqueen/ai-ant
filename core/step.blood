@@ -631,7 +631,7 @@ priv fn step_lifecycle(
     ]
 
     let drain_out = temp_rate * (1.0f32 / 1800.0f32)
-    let drain_in = temp_rate * (1.0f32 / 7200.0f32)
+    let drain_in = temp_rate * (1.0f32 / NEST_ENERGY_TICKS)
 
     // 5a. Adult eating, nest transitions, ageing, death.
     let i: u64 = 0u64
