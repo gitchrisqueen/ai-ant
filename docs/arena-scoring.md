@@ -5,7 +5,7 @@ Status: proposal, 2026-12-28. **The formula and its shape are ready to agree. It
 ## 1. Decisions
 
 1. **Formula.** Each world gives a score from three goals: food brought home, colony size over time, and the share of ants that reach old age. They are multiplied, not added.
-2. **Contest.** Every entry plays the same worlds, on its own. This is case (a) of the [league design](arena-league.md). Entries never play each other for rank.
+2. **Two scores, never mixed.** *Best against worlds* is this formula: every entry plays the same worlds, on its own. *Best against others* comes from duels (section 3 and the [league design](arena-league.md)).
 3. **Rivals.** One kind of world has a fixed house colony on the same map, so reacting to a rival still counts.
 4. **Entries.** Format 2 adds short if-then rules with memory, for the nest and for the single ant. It is still data, never code.
 5. **Match.** 9,000 ticks (5 simulated minutes), 70 worlds: 7 kinds, 10 of each.
@@ -48,20 +48,26 @@ A circle is when A beats B, B beats C and C beats A. **This score can't produce 
 
 **Partial check on the old engine:** 7 strong setups met in 84 shared-map duels under today's rule (alive, then food). There were no circles among 35 groups of three. But the duel order differed from the score order: in 4 of 17 decided pairs, the lower score won. So the two contests do measure different things.
 
-What a rank means: "best at running a colony in this season's worlds". It does not mean "beats every other entry". A **duel** page can still let two entries share a map, with no effect on rank.
+### Best against others
+
+A **round** is two matches on a shared map, sides swapped. The higher food^0.4 × size^0.4 × lives^0.2 wins a match; within 2% is a draw.
+
+**Rating:** Bradley-Terry, which allows missing pairs. Entries start at 1,000 ± 300, so a perfect record keeps a range.
+
+**Circles are shown.** A grid shows who beat whom. When all three links reach odds of 10 to 1, the rows say "circle: A > B > C > A".
 
 | Contest | For | Against |
 |---|---|---|
 | **Alone on the same worlds (chosen)** | No circles; a new entry replays nobody; anyone can repeat a score | No live opponent |
 | **Fixed house rival as one kind of world (chosen, 1 of 7)** | Tests reactions to a rival, still one number | Entries can adapt to that rival. Change it each season |
-| All against all | Real competition | Circles; results depend on who enters, as in [Axelrod's tournaments](https://en.wikipedia.org/wiki/The_Evolution_of_Cooperation) |
+| All against all (second score) | Real competition | Circles; results depend on who enters, as in [Axelrod's tournaments](https://en.wikipedia.org/wiki/The_Evolution_of_Cooperation) |
 | Points for places, as in [ski racing](https://en.wikipedia.org/wiki/FIS_Alpine_Ski_World_Cup) | Easy to follow | A new entry can swap two others. The [Borda count](https://en.wikipedia.org/wiki/Borda_count) has this fault |
 
 ## 4. Answers for the league design
 
 | Open point | Answer |
 |---|---|
-| (a) Kind of contest | **Case (a): each entry alone, same worlds.** The season key and its fingerprint are needed. The rating method and "Screen and settle" are not |
+| (a) Kind of contest | **Both, as two scores.** The season key and its fingerprint are needed |
 | (b) Entry format and limits | Format 2, section 5. At most **12 nest rules, 16 ant rules, 3 conditions each, 4 memories per level**, 16 KiB. This replaces the proposed 64 rules with 4 conditions |
 | Copy rule | Leave out `name`, `author`, `notes` and `why`. Same rules in the same order, and every number within 2% of its range: a copy |
 | (c) Goal columns | **Score, Food ×, Size ×, Full lives %**. Shown but not scored: ants lost after the shock, generations, raw deaths |
@@ -230,7 +236,7 @@ One run also answers what is still open: circles among the 8 best setups, each e
 
 | # | Stage | Passes when |
 |---|---|---|
-| 1 | Crumb fix, two new stats | The refit's crumb check passes; stats equal the refit's own count |
+| 1 | Crumb fix, two new stats, ant limit per colony | The refit's crumb check passes; stats equal the refit's own count |
 | 2 | Formula in `arena/`, then the full refit | All refit checks pass on the frozen engine |
 | 3 | Score page with the three parts | The worked example shows the same numbers |
 | 4 | Format 2 checker and nest rules in `arena/` | Same file, same `ant_hash`; hostile files are refused |
@@ -238,7 +244,7 @@ One run also answers what is still open: circles among the 8 best setups, each e
 | 6 | Ant rules in the engine | 5,000 ants under 4 ms on a laptop; no rules gives the same hash as today |
 | 7 | Search: best fixed against best deciding setup | Same number of trials for both, scored on new seeds. Publish the result either way |
 
-**Only the owner can decide:** the weights (0.4, 0.4, 0.2), above all how much lives should count; and whether the rank should mean "runs a colony best" or "beats the others". Both questions have been put to the owner. Until there is an answer, this document keeps its recommendation: these weights, and the first meaning.
+**The owner decided:** two separate ranks, and lives keeps its 20%.
 
 ## 11. Other sources
 

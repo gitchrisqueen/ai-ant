@@ -631,7 +631,7 @@ priv fn step_lifecycle(
     ]
 
     let drain_out = temp_rate * (1.0f32 / 1800.0f32)
-    let drain_in = temp_rate * (1.0f32 / 7200.0f32)
+    let drain_in = temp_rate * (1.0f32 / NEST_ENERGY_TICKS)
 
     // 5a. Adult eating, nest transitions, ageing, death.
     let i: u64 = 0u64
@@ -951,11 +951,13 @@ priv fn order_claims(mut w: World, count: u64) {
 
 priv fn claim_before(w: World, a: u64, b: u64) -> bool {
     if w.claim_key[a] != w.claim_key[b] { return w.claim_key[a] < w.claim_key[b] }
-    // Same key (same life span): the place decides.
+    // Same key (same life span): the place decides, then the id, which stays with the ant
+    // whatever slot it is in.
     let i = w.claim_ant[a].to_u64()
     let j = w.claim_ant[b].to_u64()
     if w.ant_x[i] != w.ant_x[j] { return w.ant_x[i] < w.ant_x[j] }
-    w.ant_y[i] < w.ant_y[j]
+    if w.ant_y[i] != w.ant_y[j] { return w.ant_y[i] < w.ant_y[j] }
+    w.ant_id[i] < w.ant_id[j]
 }
 
 priv fn swap_claims(mut w: World, a: u64, b: u64) {

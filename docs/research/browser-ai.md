@@ -189,3 +189,14 @@ The default is unchanged. Before switching, run `web/strategist/bench.html?model
 
 *2026-12-28.* On a real graphics card (reported by the reviewer: AMD `gcn-4`, Chrome 159) the JSON prompt gave 1 valid answer in 5. The strategist now describes the colony in words, offers six lettered choices and takes one token. Every token except the offered letters is removed, and the letter scores for a neutral prompt are subtracted to offset the model's favourite letter. The structured-output package described above is no longer loaded. Whether the choices are sensible is not yet measured: run `web/strategist/bench.html`.
 
+## Which way of asking: not yet measured
+
+*2026-12-28.* Real-card results (AMD `gcn-4`, Chrome 159, reported by the reviewer):
+
+- `q4f16` passes short questions but answers noise to decision-length prompts, so it is broken on that card. `q4` is numerically healthy. The health check now asks real decision prompts, and the strategist offers `q4` (a further 412,494,159 bytes) only after an explicit yes.
+- With `q4` and the six-letter list, the choices are poor: `B B B B B`, or `B C C C C` with the neutral baseline subtracted.
+
+`web/strategist/sensible.js` holds ten situations with accepted and never-acceptable letters, written before any model was run on them. On that set the plain rule-based advisor scores **7 of 10** (with two never-answers), and always answering one letter scores at most 5. The advisor changes up to three settings at once, so its score is not a like-for-like comparison with a single letter.
+
+`web/strategist/bench.html` compares four ways of asking: six letters with and without the baseline, one yes/no question per action, and two-way comparisons in both orders. **No result yet for this set.** Until a method scores above the rule-based advisor, treat Scripted as the better choice. The default method is unchanged (`promptFormat.method` in `models.json`).
+

@@ -14,6 +14,7 @@ import {
   MAX_THINGS,
 } from "./engine.js";
 import { applyActions } from "./strategist-apply.js";
+import { AI_MODELS } from "./flags.js";
 import { createCamera, MAX_ZOOM } from "./camera.js";
 import { createRunLog, createReplay } from "./runlog.js";
 import { buildWorld, createCheck, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
@@ -35,15 +36,15 @@ const TOOL_TO_KIND = {
 
 const COMING_MODES = {
   "one-brain": {
-    title: "One Brain — coming next",
+    title: "One Brain — planned",
     desc: "Watch a single ant’s sensors, weights, and steering decisions live as it follows trails and carries food home.",
   },
   "build-brain": {
-    title: "Build a Brain — coming next",
+    title: "Build a Brain — planned",
     desc: "Tune trait genes or edit neural network weights directly and test your colony against the baseline.",
   },
   "break-colony": {
-    title: "Break the Colony — coming next",
+    title: "Break the Colony — planned",
     desc: "Stress-test foraging resilience with mazes, sudden droughts, scent wipes, and cold snaps.",
   },
 };
@@ -103,6 +104,7 @@ async function boot() {
     engineBadge.textContent = `WebAssembly (${formatBytes(loaded.wasmBytes)})`;
     engineBadge.classList.remove("is-standin");
     engineBadge.title = "Running compiled Blood WebAssembly engine via scenarios/host.mjs.";
+    engineBadge.hidden = true; // only the stand-in is worth a badge
   }
 
   // Allocate read buffers ONCE (zero per-frame allocations)
@@ -160,6 +162,7 @@ async function boot() {
     lastSampleTick: -1,
     activeMode: "living",
     brush: { visible: false, x: 0, y: 0, radius: 24 },
+    frozen: false, // set by bench/capture.mjs, which needs the world to hold still
   };
 
   // Frame-time instrumentation
@@ -585,9 +588,14 @@ async function boot() {
     return camera.screenToWorld(fx, fy);
   }
 
-  // At the whole field, one finger may still scroll the page with the inspect tool.
+  // With no tool that needs the drag, one finger scrolls the page. Two fingers belong to the field.
   function setTouchAction() {
-    canvas.style.touchAction = state.tool === "inspect" && camera.zoom === 1 ? "pan-y" : "none";
+    canvas.style.touchAction = state.tool === "inspect" ? "pan-y" : "none";
+  }
+  for (const type of ["touchstart", "touchmove"]) {
+    canvas.addEventListener(type, (ev) => {
+      if (ev.touches.length > 1 && ev.cancelable) ev.preventDefault();
+    }, { passive: false });
   }
 
   function drawOverview() {
@@ -1424,7 +1432,8 @@ async function boot() {
 
   // Wire strategist buttons; on file:// mark AI (and Scripted dynamic import) unavailable with plain reason
   if (isFileProtocol) {
-    stratEnvNote.textContent =
+    // With AI models off the page keeps its one line about them.
+    if (AI_MODELS) stratEnvNote.textContent =
       "Opened from file:// — AI model (364.6 MB) and dynamic strategist modules are unavailable because browsers block module workers and dynamic imports from disk. Run ./play to serve over http://127.0.0.1.";
     for (const slot of stratSlots) {
       for (const btn of slot.buttons) {
@@ -1446,7 +1455,7 @@ async function boot() {
           const target = btn.dataset.stratMode;
           if (target === "off") stopColonyStrategist(slot.colIdx);
           else if (target === "scripted") startScripted(slot.colIdx);
-          else if (target === "ai") promptAiStrategist(slot.colIdx);
+          else if (target === "ai" && AI_MODELS) promptAiStrategist(slot.colIdx);
         });
         if (btn.dataset.stratMode !== "ai") continue;
         btn.disabled = true; // until the browser says it has WebGPU
@@ -1884,6 +1893,35 @@ async function boot() {
     spaceHeld = false;
   });
 
+  // --- Touch phones: the field first, common tools under it, the rest behind a menu ---
+  // styles.css uses the same query.
+  const phoneScreen = window.matchMedia(
+    "(pointer: coarse) and (max-width: 640px), (pointer: coarse) and (max-height: 500px)",
+  );
+  const topbar = document.querySelector(".topbar");
+  const btnMenu = document.getElementById("btn-menu");
+
+  function setMenu(open) {
+    topbar.classList.toggle("menu-open", open);
+    btnMenu.setAttribute("aria-expanded", String(open));
+  }
+  btnMenu.addEventListener("click", () => setMenu(!topbar.classList.contains("menu-open")));
+  for (const button of modeBtns) button.addEventListener("click", () => setMenu(false));
+  window.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") setMenu(false);
+  });
+
+  function placeZoom() {
+    const zoom = document.querySelector(".zoom-group");
+    if (phoneScreen.matches) document.getElementById("quickbar").append(zoom);
+    else document.querySelector(".scent-toggle").before(zoom);
+    btnZoomReset.textContent = phoneScreen.matches ? "Fit" : "Whole field";
+    btnZoomReset.setAttribute("aria-label", "Whole field");
+    if (!phoneScreen.matches) setMenu(false);
+  }
+  phoneScreen.addEventListener("change", placeZoom);
+  placeZoom();
+
   // --- Responsive Canvas Sizing ---
   function syncCanvasSize() {
     const rect = canvas.getBoundingClientRect();
@@ -1918,7 +1956,7 @@ async function boot() {
 
     // Fixed 30 ticks/s simulation; drop excess ticks if machine falls behind rather than freezing
     const simStart = performance.now();
-    if (!state.paused) {
+    if (!state.paused && !state.frozen) {
       const maxAccum = TICK_MS * state.speed * 2;
       accumulatorMs = Math.min(accumulatorMs + dtMs * state.speed, maxAccum);
 
@@ -1972,9 +2010,9 @@ async function boot() {
       tick: state.worldTick,
       epoch: state.worldEpoch,
       // At 1x the drawing runs one tick behind and glides between the last two
-      blend: state.speed === 1 && !state.paused ? accumulatorMs / TICK_MS : 1,
+      blend: state.speed === 1 && !state.paused && !state.frozen ? accumulatorMs / TICK_MS : 1,
       reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
-      timeSec: now * 0.001,
+      timeSec: state.frozen ? state.worldTick / 30 : now * 0.001,
     });
     const renderElapsed = performance.now() - renderStart;
     const totalElapsed = performance.now() - frameStart;
@@ -2017,6 +2055,38 @@ async function boot() {
   window.__AI_ANT__ = {
     getView() {
       return { zoom: camera.zoom, ...camera.view };
+    },
+    // For bench/capture.mjs: stop the clock, then run a fresh world with this seed to this tick
+    freezeAt(seed, ticks) {
+      state.frozen = true;
+      state.seed = seed >>> 0;
+      document.getElementById("input-seed").value = String(state.seed);
+      createFreshWorld();
+      while (state.worldTick < ticks) {
+        state.worldTick = Number(state.world.step(Math.min(30, ticks - state.worldTick)));
+        readAllBuffers();
+        sampleHistoryIfNeeded(false);
+      }
+      updateStatsUI();
+      updateCharts();
+      return state.worldTick;
+    },
+    snapshot() {
+      return {
+        ants: Array.from(antsBuf.subarray(0, state.lastAntCount * ANT_STRIDE)),
+        things: Array.from(thingsBuf.subarray(0, state.lastThingCount * THING_STRIDE)),
+      };
+    },
+    // Centre the view on a point of the world, as far as the edges allow
+    look(x, y, zoom) {
+      camera.reset();
+      camera.zoomAt(0.5, 0.5, zoom);
+      const { view } = camera;
+      camera.pan((view.x + view.w / 2 - x) / view.w, (view.y + view.h / 2 - y) / view.h);
+      viewChanged();
+    },
+    ready() {
+      return Promise.resolve(renderer.ready);
     },
     getInfo() {
       const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);

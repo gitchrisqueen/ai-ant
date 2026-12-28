@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>AI_ANT — Living Colony</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ede8dc'/%3E%3Cellipse cx='10' cy='16' rx='5' ry='3.5' fill='%239c4a1a'/%3E%3Cellipse cx='17' cy='16' rx='3' ry='2.4' fill='%239c4a1a'/%3E%3Cellipse cx='22.5' cy='16' rx='2.8' ry='2.5' fill='%239c4a1a'/%3E%3Ccircle cx='27' cy='16' r='2.3' fill='%233b7a38'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./styles.css">
@@ -13,15 +13,15 @@
       <div class="brand">
         <h1 class="brand-title">AI_ANT</h1>
         <span id="engine-badge" class="engine-badge is-standin" role="status" aria-live="polite">Loading engine…</span>
-        <span id="app-version" class="engine-badge">dev</span>
+        <span id="app-version" class="engine-badge" hidden>dev</span>
         <a id="licence-link" class="licence-link" href="./LICENSE.txt">MIT licence</a>
       </div>
       <nav class="mode-nav" aria-label="Prototype modes">
         <button type="button" class="mode-btn is-active" data-mode="living" aria-pressed="true">Living Colony</button>
-        <button type="button" class="mode-btn is-coming" data-mode="one-brain" aria-pressed="false" title="Coming next">One Brain</button>
-        <button type="button" class="mode-btn is-coming" data-mode="build-brain" aria-pressed="false" title="Coming next">Build a Brain</button>
-        <button type="button" class="mode-btn is-coming" data-mode="break-colony" aria-pressed="false" title="Coming next">Break the Colony</button>
-        <button type="button" class="mode-btn is-coming" data-mode="arena" aria-pressed="false" title="Arena">Arena</button>
+        <button type="button" class="mode-btn is-coming" data-mode="one-brain" aria-pressed="false" title="Planned, not built yet">One Brain <span class="planned">planned</span></button>
+        <button type="button" class="mode-btn is-coming" data-mode="build-brain" aria-pressed="false" title="Planned, not built yet">Build a Brain <span class="planned">planned</span></button>
+        <button type="button" class="mode-btn is-coming" data-mode="break-colony" aria-pressed="false" title="Planned, not built yet">Break the Colony <span class="planned">planned</span></button>
+        <button type="button" class="mode-btn" data-mode="arena" aria-pressed="false" title="Arena">Arena</button>
       </nav>
     </div>
 
@@ -33,6 +33,7 @@
           <button type="button" data-speed="4" aria-pressed="false">4×</button>
           <button type="button" data-speed="16" aria-pressed="false">16×</button>
         </div>
+        <button type="button" id="btn-menu" class="menu-btn" aria-expanded="false">Menu</button>
         <button type="button" id="btn-restart" title="Restart with current seed (R)">Restart</button>
         <label class="seed-control">
           <span>Seed</span>
@@ -52,6 +53,13 @@
         <div id="field-cursor" class="field-cursor hidden" aria-hidden="true"></div>
         <canvas id="overview" class="overview hidden" width="160" height="100" aria-hidden="true"></canvas>
       </div>
+      <div id="quickbar" class="quickbar" role="group" aria-label="Field tools">
+        <button type="button" data-tool="inspect" aria-pressed="true">Inspect</button>
+        <button type="button" data-tool="food" aria-pressed="false">Food</button>
+        <button type="button" data-tool="wall" aria-pressed="false">Wall</button>
+        <button type="button" data-tool="pan" aria-pressed="false">Move</button>
+      </div>
+      <p id="touch-help" class="status-line touch-help">Tap to use the tool. Pinch to zoom, two fingers to move.</p>
       <p id="field-help" class="status-line">The field shows both nests, their ants, food, walls and scent trails. Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 7 choose the tool. Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool.</p>
       <p id="field-status" class="visually-hidden" role="status"></p>
       <div class="stage-strip">

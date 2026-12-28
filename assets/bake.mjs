@@ -183,6 +183,10 @@ const burst = () =>
     return C(OTHER, [Math.cos(a) * 1.1, Math.sin(a) * 1.1, 1], [Math.cos(a) * r, Math.sin(a) * r, 1], 0.45, 0.08);
   });
 
+// A cell for a later build step stays empty until then, which keeps the page under 700 kB
+const BUILT_STEP = 3;
+const fromStep = (step, shapes) => (BUILT_STEP >= step ? shapes : []);
+
 // --- Sheets: cell size in pixels, cell width in units, cells left to right then top to bottom ---
 const walk = (n, make) => Array.from({ length: n }, (_, i) => make(i));
 export const SHEETS = {
@@ -194,16 +198,17 @@ export const SHEETS = {
     cells: [
       ...walk(8, (i) => ant({ phase: i / 16 })),
       ant({ rest: true }),
-      ant({ dead: true }),
-      ant({ phase: 0.1, open: true }),
-      ant({ phase: 0.35, open: true }),
-      queen(0),
-      queen(0.25),
+      fromStep(4, ant({ dead: true })),
+      fromStep(6, ant({ phase: 0.1, open: true })),
+      fromStep(6, ant({ phase: 0.35, open: true })),
+      fromStep(4, queen(0)),
+      fromStep(4, queen(0.25)),
       [],
       [],
     ],
   },
-  small: { size: 128, span: 8, cols: 4, cells: [egg(), larva(), pupa(), seed(), crumb(), burst(), [], []] },
+  small: { size: 128, span: 8, cols: 4, cells: [fromStep(4, egg()), fromStep(4, larva()), fromStep(4, pupa()), seed(),
+    fromStep(6, crumb()), fromStep(6, burst()), [], []] },
   predators: {
     size: 256,
     span: 44,

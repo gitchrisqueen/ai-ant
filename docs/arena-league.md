@@ -1,12 +1,12 @@
 # Arena league: design
 
-Status: proposal, 2026-12-28. Nothing is built. Numbers are **measured** on an 8-core x86_64 machine, **simulated** (a model, not real entries), an **estimate**, or linked. The score formula and the entry format are being designed in `docs/arena-scoring.md` on `proto/arena-scoring`, which held only an outline when this was written. This design works with either kind of contest.
+Status: proposal, 2026-12-28. Nothing is built. Numbers are **measured** on an 8-core x86_64 machine, **simulated** (a model, not real entries), an **estimate**, or linked. Both scores and the entry format are defined in [`arena-scoring.md`](arena-scoring.md).
 
 ## Decisions
 
 1. **Lanes.** The one check, `blood`, sorts pull requests. Exactly one plain file at `arena/league/entries/<your login>/<name>.json` is an Arena pull request. A mix fails.
 2. **Security.** A pull request never starts the league. A daily timer on `main` does, with `main`'s code. It reads entries as numbers and publishes only numbers and checked ids.
-3. **The run.** Start against the lowest ranks, compare with what number 10 scores, stop when it is clear.
+3. **The run.** Two scores: worlds, then duels. Start against the lowest ranks, compare with what number 10 scores, stop when it is clear.
 4. **Budget.** One run a day, at most 30 minutes of play and 4 entries. Worst case $7.01 a month while private, $0 when public.
 5. **Standings.** Data and `STANDINGS.md` live on a branch, `league-data`. The page is built from it. `main` links to it.
 6. **Seasons.** A season pins one engine file. A new engine means a new season.
@@ -75,43 +75,32 @@ No pull request value is placed inside a shell command. The author's login goes 
 
 ## 3. The run
 
-### Shared by both kinds of contest
+### Shared by both scores
 
 - Ranking worlds are hidden, or drawn after the entry's commit is fixed. The seeds in `arena/index.js` are for practice.
-- A match is 5,400 ticks, the current default. The qualifying round uses fewer worlds, not shorter matches, because [skipping brood pays off in short ones](../arena/README.md).
+- A match is 9,000 ticks. The qualifying round uses fewer worlds, not shorter matches, because [skipping brood pays off in short ones](../arena/README.md).
 - Every goal's raw value is stored for every match, so a new formula can re-score without playing.
 - Early stopping uses [a betting test](https://arxiv.org/abs/2010.09686) of "this entry is as good as number 10". It stays valid when checked after every batch; [an ordinary test does not](https://arxiv.org/abs/1512.04922). It stops at odds of 10 to 1.
 - **Lost** means the test stopped against the entry. **Unclear** means it reached the match limit first; then the full ranking decides and the row says so.
 
-### Case (a): every entry is scored on the same worlds
+### Best against worlds
 
-A season has 60 worlds. An entry runs alone, 5 worlds at a time, against number 10's stored scores. Clearly behind: it stops and is listed as "below number 10". Otherwise it finishes all 60, because its total needs them. Nobody else plays again. The worlds come from a random season key, kept as a repository secret that gives no access to GitHub. Its fingerprint is published on day one and the key at the season's end, so everyone can then repeat every run.
+A season has 70 worlds. An entry runs alone, 7 worlds at a time, against number 10's stored scores. Clearly behind: it stops and is listed as "below number 10". Otherwise it finishes all 70, because its total needs them. Nobody else plays again. The worlds come from a random season key, kept as a repository secret that gives no access to GitHub. Its fingerprint is published on day one and the key at the season's end, so everyone can then repeat every run.
 
-### Case (b): entries also play each other
+### Best against others
 
-One seed is two matches, with sides swapped. The simulation shows that number 10 alone is a poor gatekeeper, so:
+1. **Gate.** 6 to 12 rounds against number 10 of the duel ranking. At odds of 10 to 1 against, or under 4 of 12 points, it stops and never plays the other nine.
+2. **Field.** 3 rounds against each of the nine. At most 78 matches in all.
 
-1. **Screen, lowest first.** One seed each against numbers 10, 9, 7, 8, 5, then 6, 3, 4, 2, 1. After every 5 seeds, compare with what number 10 would be expected to score against the same opponents. Clearly worse: stop. Clearly better, or still unclear after 30 seeds: go on.
-2. **Settle.** Two rounds of 3 seeds against each direct neighbour.
+Rounds rotate through six kinds of world. Spare matches go to suspected circles, then to neighbours whose ranges overlap.
 
-The limit is 84 matches. Seeds are published with the results, so no secret is needed.
+Simulated: this wrongly stops 1% of true top-ten entries, 6% with strong circles. Needing 6 of 12 stops 12% and 20%.
 
-Simulated, 2,400 or 3,000 newcomers per figure: a third far below number 10, a third near it, a third inside. "Wrong" means the wrong side of the top-10 line. "Circles" means strategies that beat each other in a ring.
+**Listing** needs 33 rounds (66 matches); before that the row says "24 of 66". A rank is a range, "2 to 5": the places in 95% of 1,000 draws from the fitted ratings. In a tight simulated field it was six places wide.
 
-| Schedule | Matches: average / most | Wrong, no circles | Wrong, strong circles |
-|---|---|---|---|
-| All ten, 25 seeds each | 500 / 500 | 2.5% | 3.7% |
-| All ten, 5 seeds each | 100 / 100 | 4.3% | 4.6% |
-| Must beat number 10, then climb by halving | 66 to 72 / 192 | 15.9% | 23.7% |
-| Same, but an unclear gate may go on | 88 to 98 / 192 | 2.6% | 10.8% |
-| **Screen and settle (chosen)** | **47 to 53 / 84** | **4.5%** | **5.6%** |
+**Fix first:** today's code adds half an imaginary draw to every pair, played or not.
 
-The climb is a little more accurate when there are no circles, at twice the matches. With circles the chosen schedule is better and cheaper. Where the true gap was clear it was wrong in about 0.5% of cases or fewer.
-
-- **Loses to number 10, would beat number 3.** The strict gate missed all of these. The chosen schedule missed 4% to 12%, because it meets five ranks before any decision.
-- **Unequal numbers of matches.** The rating method, Bradley-Terry, finds the strengths that best explain all results, and it allows gaps. Today's code does not: it adds half an imaginary draw to every pair, played or not. A newcomer truly 241 points above the field shows as 182 after 20 matches, and as 145 after 10 matches against one opponent (measured with the repo's function). The league needs one fixed imaginary opponent per entry and whole-seed resampling that accepts different seeds per pair. Fewer matches then show as a wider range. A perfect record also needs care: my test entry won all 20 matches, and today's 95% range for it was 1763 to 1763, as if nothing were uncertain.
-
-### Rules for both cases
+### Rules for both scores
 
 - **Fewer than 10 entries.** The five shipped baselines fill free places, marked "house", and leave as real entries arrive. While a place is free, no entry has to beat number 10.
 - **Near-copies.** Ignore values the chosen brain does not use. If the rest is within 2% of another person's ranked entry, refuse it. If it is the author's own, it replaces the old one. One person holds at most 2 places.
@@ -119,15 +108,12 @@ The climb is a little more accurate when there are no circles, at twice the matc
 
 ### Cost
 
-Processor time on an 8-core x86_64 machine with other work running: 5.13 s for a two-colony match (7 matches, 4.7 to 5.6), 2.88 s for a colony alone (6 runs). Runner times are an **estimate**: 1.5 times slower, 2 cores. That looks cautious: the quick behaviour tests took 14 s on a GitHub runner (CI run 52382172080) and 16 s of processor time on that machine, on slightly different commits.
+Processor time on an 8-core x86_64 machine with other work running: about 9.1 s for a duel (3 runs), 2.7 s for a colony alone (2 runs). Runner times are an **estimate**: 1.5 times slower, 2 cores. That looks cautious: the quick behaviour tests took 14 s on a GitHub runner (CI run 52382172080) and 16 s of processor time on that machine, on slightly different commits.
 
 | Per entry | Matches: average / most | Processor minutes here | Runner time (estimate) |
 |---|---|---|---|
-| (a) Same worlds | 42 / 60 | 2.0 / 2.9 | 1.5 / 2.2 min |
-| (b) Screen and settle | 48 / 84 | 4.1 / 7.2 | 3.1 / 5.4 min |
-| All ten, 25 seeds each | 500 / 500 | 42.8 | 32 min |
-
-Case (b) saves about 39 processor minutes per entry against 25 seeds each, and about half against 5 seeds each.
+| Worlds | most 70 | 4.2 | 3.1 min |
+| Duels | 58 / 78 | 8.8 / 11.8 | 6.6 / 8.9 min |
 
 **What a rank proves.** On this engine, these worlds and this formula, the entry did about this well against these opponents. It does not prove the best design, a win on other worlds, or a difference between entries whose ranges overlap.
 
@@ -137,7 +123,8 @@ Case (b) saves about 39 processor minutes per entry against 25 seeds each, and a
 |---|---|---|
 | League runs | 1 per UTC day | `reserve` records the date before any play. If the date is there, or this is a re-run, it stops |
 | Play | 30 minutes with set-up | The job's `timeout-minutes`. The player stops itself at 25; the rest waits |
-| Entries | 4 a day | Queue |
+| Entries | 4 a day, about 13 minutes of worlds | Queue |
+| Duels | 100 matches a day, about 11 minutes | Counted before play; the rest waits |
 | Per person | 1 waiting, 1 scored version in 3 days | Ledger, by numeric id |
 | Accounts under 30 days old | Wait for the owner's label | Queue |
 | One match | 60 s, then marked failed | Worker is ended |
@@ -157,7 +144,7 @@ Case (b) saves about 39 processor minutes per entry against 25 seeds each, and a
 | Reserve and publish, 1-core runner at $0.002 | 8 | $0.016 |
 | **Day / 31 days** | 43 / 1,333 | **$0.226 / $7.01 (39% of the allowance)** |
 
-A usual month in case (b) should cost about $3 (estimate). `blood` runs are outside this cap; while the repository is private, only invited people can start them.
+`blood` runs are outside this cap; while the repository is private, only invited people can start them.
 
 **Public.** Standard runners are [free and unlimited](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), with 4 cores. Jobs may last [6 hours, 40 at once on Pro](https://docs.github.com/en/actions/reference/limits). Keep the same cap: the [terms](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features) forbid work unrelated to the project and a burden out of proportion to its benefit. That half an hour of the project's own benchmark fits is my reading, not a ruling.
 
@@ -176,13 +163,15 @@ A usual month in case (b) should cost about $3 (estimate). `blood` runs are outs
 - **Page:** the site build turns the data into plain HTML, so the visitor's browser fetches nothing. A push with the built-in token [starts no Pages build](https://docs.github.com/en/actions/concepts/security/github_token), so the league calls the deploy workflow.
 - **Token reach:** `contents: write` cannot be limited to one branch. `main` is safe because its rule has no bypass, but the token could move tags. Only `reserve` and `publish` hold it.
 
-**Each row:** rank range, total with its 95% range, **one column per goal**, entry, author, engine version, matches, tries, status, and a command that repeats a match. Goal names, units and direction come from a file on `main`. In case (a) the command uses a practice world until the season ends.
+**Two ranks, side by side,** for both top tens. `STANDINGS.md` holds both columns, sorted by worlds. The page has a switch, "Against worlds / Against others". The leaders are **Master Keeper** (worlds) and **Duel Champion** (others), shared by everyone whose range includes 1.
+
+**Each row:** both rank ranges, total and rating with their 95% ranges, **one column per goal**, entry, author, engine version, matches, tries, status, and a command that repeats a match. Goal names, units and direction come from a file on `main`. For worlds the command uses a practice world until the season ends.
 
 **Before a merge** the row says only "Pull request 123: would be rank 4". It takes no place, and nobody plays against it. No stranger's words reach the site unread.
 
 ## 6. Engine versions
 
-The league plays the season's pinned engine file and builds nothing. The owner starts a season with a pull request that names the engine and formula, at most once a month. The old table is frozen with its engine, so it can still be repeated. Re-ranking 20 entries (estimate): case (a) 1,200 runs, 43 minutes, 2 days of the cap; case (b) about 930 matches, 60 minutes, 3 days.
+The league plays the season's pinned engine file and builds nothing. The owner starts a season with a pull request that names the engine and formula, at most once a month. The old table is frozen with its engine, so it can still be repeated. Re-ranking 20 entries takes about 5 days of the cap (estimate).
 
 *Rejected:* mixing engines in one table (not comparable), and re-ranking at every release (cost without a reason).
 
@@ -228,7 +217,7 @@ The fixed title matters: on `proto/repo-setup`, titles set the version, so a str
 | 14 | Timer late or [dropped](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows), or off after 60 quiet days | Queue is kept; the page shows the last run date |
 | 15 | Crash between play and publish | The day is spent, nothing half-published |
 | 16 | `play` is taken over | Read-only token, and `publish` checks every value. False numbers are possible, so anyone can repeat matches |
-| 17 | An entry wins by doing nothing | **Not solved here.** It is a scoring question |
+| 17 | An entry wins by doing nothing | No food scores 0 in both |
 
 ## Build plan
 
@@ -238,19 +227,18 @@ Each stage is one small pull request.
 |---|---|---|---|
 | 1 | Safe checker | `arena/` | Hostile files print only fixed codes; repeated keys fail |
 | 2 | Lane script in `blood` | `arena/league/`, `.github/` | The 21 cases pass, and one real pull request per lane behaves |
-| 3 | Schedule and ranking | `arena/league/` | Same input, same output; the simulation repeats the table; the 241-point case falls inside its range; a perfect record gets a range above zero |
+| 3a | Worlds ranking | `arena/league/` | Same input, same output |
+| 3b | Duels, after the ant limit per colony | `arena/league/` | The simulation repeats the gate figures; the 241-point newcomer falls inside its range; a perfect record gets a range above zero; a planted circle is marked, equal entries are not; match 101 waits |
 | 4 | Queue and ledger | `arena/league/` | 300 invented pull requests give 4 entries; a second run that day plays nothing |
 | 5 | `league.yml` | `.github/` | A private week under $0.226 a day; the kill switch works; the token cannot push to `main` |
-| 6 | Standings | `web/`, `arena/` | An entry full of HTML changes no byte of the page |
+| 6 | Standings | `web/`, `arena/` | An entry full of HTML changes no byte of the page; both ranks show without JavaScript |
 | 7 | Guide, then public | `arena/`, `docs/` | A newcomer enters by the guide alone |
 | 8 | Seasons | `arena/league/` | A practice season freezes the old table and stays inside the cap |
-
-**Must change when `docs/arena-scoring.md` is final:** case (a) or (b), and so the season key; the entry format, copy rule and rule limits; the goal columns; match length and count, and so every cost above; the test's scale, which needs a score with known limits per world.
 
 ## What is not verified
 
 - The speed of Arena matches on GitHub's runners, and whether pushes to `league-data` count as activity for the 60-day rule.
-- The simulation assumes ten incumbents 40 points apart and independent matches. My one real test pair ended 20 to 0, so real entries may stop sooner. Case (a)'s average depends on how noisy the formula is.
+- The simulation assumes ten incumbents 40 points apart and independent matches. Match times come from the old engine.
 - `origin/proto/repo-setup` (562df35) had the new CI file but no release or Pages workflow yet. How the league calls the Pages deploy depends on that file.
 
 All linked pages were opened on 2026-12-28.

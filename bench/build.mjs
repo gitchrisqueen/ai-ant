@@ -21,6 +21,8 @@ const MODULES = [
   ["./gl.js", "web/gl.js", ["createProgram", "uniforms"]],
   ["./motion.js", "web/motion.js", ["createMotion", "antLength", "PACKED", "STRIDE_SHARE", "MAX_PHASE_STEP"]],
   ["./ground.js", "web/ground.js", ["createGroundPass"]],
+  ["./food.js", "web/food.js", ["createFoodPass"]],
+  ["./labels.js", "web/labels.js", ["createLabels"]],
   ["./ants.js", "web/ants.js", ["createAntPass"]],
   ["./renderer.js", "web/renderer.js", ["createRenderer"]],
   ["./bench.js", "bench/bench.js", []],

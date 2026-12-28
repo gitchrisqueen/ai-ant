@@ -8,11 +8,13 @@ import {
   describeDownload,
   checkAvailability,
   CHOICES,
+  METHODS,
   describeColony,
   buildChoiceMessages,
   pickLetter,
   choiceFor,
   HEALTH_CASES,
+  DECISION_CASES,
   judgeHealth,
   createScriptedStrategist,
   decideScripted,
@@ -111,7 +113,7 @@ function createMockWorker({ onDecide, failLoad = false, delayMs = 0 } = {}) {
           if (out && typeof out === "object" && out.error) {
             reply({ id: msg.id, type: "error", message: out.error });
           } else {
-            reply({ id: msg.id, type: "result", rawText: out, durationMs: 12.5 });
+            reply({ id: msg.id, type: "result", results: [{ rawText: out }], durationMs: 12.5 });
           }
         });
       }
@@ -548,7 +550,7 @@ test("Finding A: decision timeout terminates wedged worker, prevents pile-up, an
                 reply({
                   id: msg.id,
                   type: "result",
-                  rawText: "B",
+                  results: [{ rawText: "B" }],
                   durationMs: 4,
                 })
               );
@@ -1203,11 +1205,12 @@ test("the recording keeps the letter, the choice, the command and the raw output
           const send = (data) => queueMicrotask(() => w.onmessage?.({ data }));
           if (msg.type === "load") send({ id: msg.id, type: "loaded", device: "webgpu" });
           else {
-            assert.equal(msg.letters.join(""), "ABCDEF");
-            assert.ok(msg.baselineMessages);
+            assert.equal(msg.jobs[0].letters.join(""), "ABCDEF");
+            assert.equal(msg.jobs[1].once, true);
             const scores = { A: 3, B: 0, C: 0, D: 0, E: 0, F: 0 };
             const flat = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0 };
-            send({ id: msg.id, type: "result", rawText: "The", scores, baseline: flat, top: [{ token: "The", score: 9 }], durationMs: 1 });
+            const results = [{ rawText: "The", scores, top: [{ token: "The", score: 9 }] }, { scores: flat }];
+            send({ id: msg.id, type: "result", results, durationMs: 1 });
           }
         },
         terminate() {},
@@ -1250,7 +1253,8 @@ test("the adapter removes every token except the allowed letters", async () => {
       }
     ),
   };
-  const out = await transformersAdapter.generate(handle, { messages: [], letters: ["A", "B", "C", "D"] });
+  const jobs = [{ messages: [], letters: ["A", "B", "C", "D"] }];
+  const [out] = (await transformersAdapter.generate(handle, { jobs })).results;
   assert.deepEqual(seen[0], [-Infinity, 1, 4, 2, -Infinity, 0]);
   assert.equal(out.rawText, "The");
   assert.deepEqual(out.scores, { A: 1, B: 4, C: 2, D: 0 });
@@ -1258,14 +1262,21 @@ test("the adapter removes every token except the allowed letters", async () => {
 });
 
 const healthResults = (topFor, nonFinite = { nan: 0, inf: 0 }) =>
-  HEALTH_CASES.map((c) => ({ name: c.name, expect: c.expect, top: topFor(c).map((token) => ({ token, score: 1 })), nonFinite }));
+  [...HEALTH_CASES, ...DECISION_CASES].map((c) => ({
+    name: c.name,
+    expect: c.expect,
+    allowed: c.allowed,
+    top: topFor(c).map((token) => ({ token, score: 1 })),
+    nonFinite,
+  }));
+const rightToken = (c) => (c.allowed ? "B" : ` ${c.expect[0].toUpperCase()}${c.expect.slice(1)}`);
 
 test("the health check passes right answers and fails noise or non-finite numbers", () => {
-  const good = judgeHealth(healthResults((c) => [` ${c.expect[0].toUpperCase()}${c.expect.slice(1)}`, "x"]));
+  const good = judgeHealth(healthResults((c) => [rightToken(c), "x"]));
   assert.deepEqual([good.healthy, good.passes], [true, 6]);
   assert.equal(judgeHealth(healthResults(() => [" migrationBuilder", ".Getenv", "gunta"])).healthy, false);
-  assert.equal(judgeHealth(healthResults((c) => [c.expect], { nan: 1, inf: 0 })).healthy, false);
-  assert.equal(judgeHealth(healthResults((c) => [c.expect], { nan: 0, inf: 3 })).healthy, false);
+  assert.equal(judgeHealth(healthResults((c) => [rightToken(c)], { nan: 1, inf: 0 })).healthy, false);
+  assert.equal(judgeHealth(healthResults((c) => [rightToken(c)], { nan: 0, inf: 3 })).healthy, false);
   assert.equal(judgeHealth([]).healthy, false);
 });
 
@@ -1284,7 +1295,7 @@ test("the adapter health check asks plain and templated prompts and counts bad n
   const health = await transformersAdapter.healthCheck(handle);
   assert.equal(prompts[0], "The capital of France is");
   assert.ok(prompts[1].startsWith("<user>What is the capital of France?"));
-  assert.deepEqual([health.healthy, health.nonFinite], [false, 12]);
+  assert.deepEqual([health.healthy, health.nonFinite], [false, 16]);
 });
 
 test("load() refuses a model that fails the health check and can fall back to Scripted", async () => {
@@ -1315,4 +1326,234 @@ test("load() refuses a model that fails the health check and can fall back to Sc
   const bench = await createStrategist({ workerFactory: factory([]), allowUnhealthy: true });
   await bench.load();
   bench.dispose();
+});
+
+test("the health check fails the recorded q4f16 output and passes the recorded q4 output", () => {
+  // Recorded on an AMD gcn-4 card. q4f16 passed the short questions (5 of 6) yet put noise
+  // first on decision prompts. q4 passed 5 of 6 and put "B" first on every decision.
+  const run = (decisionTop) =>
+    judgeHealth(
+      healthResults((c) => (c.allowed ? decisionTop : c.name === "rhyme, chat" ? ["x"] : [rightToken(c)]))
+    );
+  for (const noise of [" migrationBuilder", "icker"]) {
+    const q4f16 = run([noise]);
+    assert.deepEqual([q4f16.passes, q4f16.decisionPasses, q4f16.healthy], [5, 0, false]);
+  }
+  const q4 = run(["B", "F", "E", "A", "D"]);
+  assert.deepEqual([q4.passes, q4.decisionPasses, q4.healthy], [5, 2, true]);
+});
+
+test("failed q4f16 weights are replaced by q4 only after an explicit yes", async () => {
+  const bad = judgeHealth(healthResults(() => ["noise"]));
+  const good = judgeHealth(healthResults((c) => [rightToken(c)]));
+  const run = async (onConfirmAlternateDownload, q4Health = good) => {
+    const loads = [];
+    const strategist = await createStrategist({
+      onConfirmAlternateDownload,
+      workerFactory: () => {
+        const w = {
+          onmessage: null,
+          onerror: null,
+          postMessage(msg) {
+            if (msg.type !== "load") return;
+            const dtype = msg.entry.promptFormat.dtypeWebgpu;
+            loads.push([dtype, msg.requireConsent]);
+            const health = dtype === "q4" ? q4Health : bad;
+            queueMicrotask(() => w.onmessage?.({ data: { id: msg.id, type: "loaded", device: "webgpu", health } }));
+          },
+          terminate() {},
+        };
+        return w;
+      },
+    });
+    const error = await strategist.load().then(() => null, (e) => e);
+    strategist.dispose();
+    return { loads, code: error?.code ?? null };
+  };
+
+  for (const no of [undefined, () => false, () => "yes", async () => Promise.reject(new Error("x"))]) {
+    assert.deepEqual(await run(no), { loads: [["q4f16", false]], code: "MODEL_UNHEALTHY" });
+  }
+  let asked = null;
+  const yes = (details) => ((asked = details), true);
+  assert.deepEqual(await run(yes), { loads: [["q4f16", false], ["q4", false]], code: null });
+  assert.deepEqual([asked.dtype, asked.downloadBytes], ["q4", 412494159]);
+  assert.equal(describeDownload().alternateDownloadBytes, 412494159);
+  // q4 can fail too: refused, and not asked a third time
+  assert.deepEqual(await run(yes, bad), { loads: [["q4f16", false], ["q4", false]], code: "MODEL_UNHEALTHY" });
+});
+
+test("dispose() while the q4 question is open cancels the load and downloads nothing more", async () => {
+  let workers = 0;
+  let asked;
+  const opened = new Promise((r) => (asked = r));
+  const bad = judgeHealth(healthResults(() => ["noise"]));
+  const strategist = await createStrategist({
+    onConfirmAlternateDownload: () => (asked(), new Promise(() => {})),
+    workerFactory: () => {
+      workers++;
+      const w = {
+        onmessage: null,
+        onerror: null,
+        postMessage(msg) {
+          if (msg.type === "load") {
+            queueMicrotask(() => w.onmessage?.({ data: { id: msg.id, type: "loaded", device: "webgpu", health: bad } }));
+          }
+        },
+        terminate() {},
+      };
+      return w;
+    },
+  });
+  const loading = strategist.load();
+  await opened;
+  strategist.dispose();
+  await assert.rejects(loading, (e) => e.code === "CANCELLED");
+  assert.equal(workers, 1);
+});
+
+test("the fixed set is scored against answers written beforehand, and the advisor sets the bar", async () => {
+  const { SITUATIONS, scoreAnswers, advisorLetters } = await import("./sensible.js");
+  for (const s of SITUATIONS) {
+    assert.ok(s.accept.length > 0 && s.accept.every((l) => !s.never.includes(l)), s.name);
+  }
+  const starving = SITUATIONS.find((s) => s.name === "starving");
+  assert.deepEqual([starving.accept, starving.never.includes("B")], [["A", "C"], true]);
+  const rich = SITUATIONS.find((s) => s.name === "rich, many young");
+  assert.deepEqual([rich.accept, rich.never], [["D", "B"], ["C"]]);
+  assert.equal(scoreAnswers(SITUATIONS.map((s) => [s.accept[0]])).n, SITUATIONS.length);
+  assert.deepEqual(scoreAnswers(SITUATIONS.map((s) => [s.accept[0], s.never[0]])), { n: 0, of: 10, never: 10 });
+  assert.equal(scoreAnswers(SITUATIONS.map((s) => advisorLetters(s.stats, s.history))).n, 7);
+  for (const letter of ["A", "B", "C", "D", "E", "F"]) {
+    assert.ok(scoreAnswers(SITUATIONS.map(() => [letter])).n <= 5, letter);
+  }
+});
+
+test("a replacement worker must pass the health check, and non-finite logits reject a decision", async () => {
+  const good = judgeHealth(healthResults((c) => [rightToken(c)]));
+  const bad = judgeHealth(healthResults((c) => [rightToken(c)], { nan: 1, inf: 0 }));
+  const scores = { A: 9, B: 0, C: 0, D: 0, E: 0, F: 0 };
+  // The first worker passes and then hangs. Its replacement answers with finite letter
+  // scores beside non-finite logits.
+  const run = async (replacementHealth) => {
+    const checks = [];
+    const records = [];
+    let workers = 0;
+    const strategist = await createStrategist({
+      timeoutMs: 20,
+      onDecision: (d) => records.push(d),
+      workerFactory: () => {
+        const n = workers++;
+        const w = {
+          onmessage: null,
+          onerror: null,
+          postMessage(msg) {
+            const send = (data) => queueMicrotask(() => w.onmessage?.({ data }));
+            if (msg.type === "load") {
+              checks.push(msg.healthCheck);
+              const health = n === 0 ? good : replacementHealth;
+              send({ id: msg.id, type: "loaded", device: "webgpu", health });
+            } else if (n > 0) {
+              const nonFinite = { nan: 3, inf: 0 };
+              const results = [{ rawText: "A", scores }, { scores, nonFinite }]; // any one job is enough
+              send({ id: msg.id, type: "result", results, durationMs: 1 });
+            }
+          },
+          terminate() {},
+        };
+        return w;
+      },
+    });
+    await strategist.load();
+    await strategist.decide(makeStats({ tick: 300 }), []);
+    await new Promise((r) => setTimeout(r, 10));
+    const actions = await strategist.decide(makeStats({ tick: 450 }), []);
+    strategist.dispose();
+    return { checks, actions, last: records.at(-1) };
+  };
+
+  const refused = await run(bad);
+  assert.deepEqual(refused.checks, [true, true]);
+  assert.deepEqual(refused.actions, [], "an unchecked or failed replacement must not steer");
+
+  const rejected = await run(good);
+  assert.deepEqual(rejected.actions, [], "non-finite logits reject the decision");
+  assert.equal(rejected.last.valid, false);
+  assert.match(rejected.last.error, /non-finite/);
+});
+
+const scoresFor = (letters, favourite) => Object.fromEntries(letters.map((l) => [l, l === favourite ? 5 : 0]));
+
+test("yes/no asks one question per action and picks the one most favoured", () => {
+  const jobs = METHODS["yes-no"].jobs(makeStats({ food: 8 }), []);
+  assert.equal(jobs.length, CHOICES.length);
+  assert.ok(jobs[0].messages[1].content.includes("Should the colony send more ants out to find food?"));
+  const results = jobs.map((_, i) => ({ scores: { Yes: i === 2 ? 4 : 1, No: 1 } }));
+  assert.equal(METHODS["yes-no"].pick(results).letter, "C");
+  assert.equal(METHODS["yes-no"].pick([]).letter, null);
+});
+
+test("two-way comparisons use both orders, so favouring one position cancels out", () => {
+  const jobs = METHODS["two-way"].jobs(makeStats(), []);
+  assert.equal(jobs.length, 30);
+  // A model that always says "A" gives every action the same total.
+  const positional = METHODS["two-way"].pick(jobs.map((j) => ({ scores: scoresFor(j.letters, "A") })));
+  for (const v of Object.values(positional.values)) assert.ok(Math.abs(v - 5) < 1e-9);
+  // A model that wants stronger trails wins it wherever it is listed.
+  const wanted = "lay stronger trails to the food";
+  const trails = jobs.map((j) => {
+    const text = j.messages[1].content;
+    return { scores: scoresFor(j.letters, text.includes(`B: ${wanted}`) ? "B" : "A") };
+  });
+  assert.equal(METHODS["two-way"].pick(trails).letter, "E");
+});
+
+test("decide() sends the jobs of the asked method and applies the picked command", async () => {
+  const sent = [];
+  const recorder = createDecisionRecorder(info);
+  const strategist = await createStrategist({
+    onDecision: (d) => recorder.record(d),
+    workerFactory: () => {
+      const w = {
+        onmessage: null,
+        onerror: null,
+        postMessage(msg) {
+          const send = (data) => queueMicrotask(() => w.onmessage?.({ data }));
+          if (msg.type === "load") return send({ id: msg.id, type: "loaded", device: "webgpu" });
+          sent.push(msg.jobs.length);
+          const results = msg.jobs.map((j, i) => ({ scores: scoresFor(j.letters, i === 3 ? "Yes" : "No") }));
+          send({ id: msg.id, type: "result", results, durationMs: 1 });
+        },
+        terminate() {},
+      };
+      return w;
+    },
+  });
+  await strategist.load();
+  const actions = await strategist.decide(makeStats(), [], { method: "yes-no" });
+  assert.deepEqual(sent, [6]);
+  assert.deepEqual([actions[0].tool, actions[0].value], ["set_brood_feed", 0.85]);
+  assert.equal(recorder.exportLog().decisions[0].raw.method, "yes-no");
+  strategist.dispose();
+});
+
+test("the adapter scores a repeated question once", async () => {
+  let asked = 0;
+  const handle = {
+    entry: manifest.models[0],
+    generator: Object.assign(
+      async (_prompt, options) => {
+        asked++;
+        options.logits_processor[0]([[1n]], { data: Float32Array.from([1, 2]) });
+      },
+      { tokenizer: { encode: (t) => [t === "A" ? 0 : 1], decode: () => "A", apply_chat_template: () => "p" } }
+    ),
+  };
+  const jobs = [
+    { messages: [], letters: ["A", "B"] },
+    { messages: [], letters: ["A", "B"], once: true },
+  ];
+  await transformersAdapter.generate(handle, { jobs });
+  await transformersAdapter.generate(handle, { jobs });
+  assert.equal(asked, 3);
 });

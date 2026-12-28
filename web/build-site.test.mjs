@@ -139,7 +139,9 @@ test("version comes from the environment, else dev, and is escaped into the head
   });
   assert.equal(readVersion({}).version, "dev");
   assert.equal(readVersion({}, tmpdir()).commit, "");
-  const html = stampVersion('<span id="app-version" class="engine-badge">dev</span>', {
+  const badge = '<span id="app-version" class="engine-badge" hidden>dev</span>';
+  assert.equal(stampVersion(badge, { version: "dev", commit: "abc" }), badge, "an unreleased build shows no badge");
+  const html = stampVersion(badge, {
     version: "<b>$&",
     commit: "",
   });
@@ -151,9 +153,14 @@ test("the published site holds no Node-only Arena files or package manifests", a
   try {
     const siteDir = join(tmp, "site");
     await buildSite({ buildDir: tmp, siteDir, singleHtmlPath: join(tmp, "ai-ant.html") });
-    assert.deepEqual(readdirSync(join(siteDir, "arena")), ["index.js"]);
-    assert.equal(existsSync(join(siteDir, "strategist", "package.json")), false);
-    assert.equal(existsSync(join(siteDir, "strategist", "models.json")), true);
+    const play = join(siteDir, "play");
+    assert.deepEqual(readdirSync(join(play, "arena")), ["index.js"]);
+    assert.equal(existsSync(join(play, "strategist", "package.json")), false);
+    // The test bench downloads models and can run an unhealthy one: local use only.
+    assert.equal(existsSync(join(__dirname, "strategist", "bench.html")), true);
+    assert.equal(existsSync(join(play, "strategist", "bench.html")), false);
+    assert.equal(existsSync(join(play, "strategist", "models.json")), true);
+    assert.equal(existsSync(join(play, "home")), false, "the home page's sources are not published");
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
@@ -167,13 +174,58 @@ test("the licence is linked in the site, carried in the single file, and never a
     const licencePath = join(tmp, "LICENSE");
     writeFileSync(licencePath, "MIT License <test>\n", "utf8");
     await buildSite({ buildDir: tmp, siteDir, singleHtmlPath, licencePath });
-    assert.match(readFileSync(join(siteDir, "index.html"), "utf8"), /href="\.\/LICENSE\.txt">MIT licence</);
-    assert.equal(readFileSync(join(siteDir, "LICENSE.txt"), "utf8"), "MIT License <test>\n");
+    for (const dir of [siteDir, join(siteDir, "play")]) {
+      assert.match(readFileSync(join(dir, "index.html"), "utf8"), /href="\.\/LICENSE\.txt">MIT licence</);
+      assert.equal(readFileSync(join(dir, "LICENSE.txt"), "utf8"), "MIT License <test>\n");
+    }
     assert.match(readFileSync(singleHtmlPath, "utf8"), /<summary>MIT licence<\/summary><pre>MIT License &#60;test&#62;/);
 
     await buildSite({ buildDir: tmp, siteDir, singleHtmlPath, licencePath: join(tmp, "none") });
-    assert.doesNotMatch(readFileSync(join(siteDir, "index.html"), "utf8"), /licence-link/);
+    assert.doesNotMatch(readFileSync(join(siteDir, "play", "index.html"), "utf8"), /licence-link/);
+    assert.doesNotMatch(readFileSync(join(siteDir, "index.html"), "utf8"), /LICENSE/);
   } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("the public build offers no AI model, and a local build can", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), "ai-ant-flag-"));
+  const before = process.env.AI_ANT_AI_MODELS;
+  delete process.env.AI_ANT_AI_MODELS;
+  try {
+    const build = async (options) => {
+      const siteDir = join(tmp, "site");
+      const single = join(tmp, "ai-ant.html");
+      await buildSite({ buildDir: tmp, siteDir, singleHtmlPath: single, ...options });
+      const play = join(siteDir, "play");
+      const read = (path) => readFileSync(join(play, path), "utf8");
+      return { siteDir: play, html: read("index.html"), flags: read("flags.js"), single: readFileSync(single, "utf8") };
+    };
+
+    const off = await build({});
+    assert.match(off.flags, /AI_MODELS = false/);
+    assert.match(off.single, /AI_MODELS = false/);
+    for (const html of [off.html, off.single.replace(/<script>[\s\S]*<\/script>/, "")]) {
+      assert.doesNotMatch(html, /data-strat-mode="ai"/);
+      assert.doesNotMatch(html, /\d MB/);
+      assert.match(html, /data-strat-mode="scripted"/);
+      assert.equal(html.split("The AI adviser is being tested and can be tried from a local copy.").length, 2);
+    }
+    for (const path of ["worker.js", "adapters", "bench.html", "sensible.js"]) {
+      assert.equal(existsSync(join(off.siteDir, "strategist", path)), false, path);
+    }
+    assert.equal(existsSync(join(off.siteDir, "strategist", "scripted.js")), true);
+
+    const on = await build({ aiModels: true });
+    assert.match(on.flags, /AI_MODELS = true/);
+    assert.match(on.html, /data-strat-mode="ai"/);
+    assert.equal(existsSync(join(on.siteDir, "strategist", "worker.js")), true);
+
+    process.env.AI_ANT_AI_MODELS = "1";
+    assert.match((await build({})).flags, /AI_MODELS = true/);
+  } finally {
+    if (before === undefined) delete process.env.AI_ANT_AI_MODELS;
+    else process.env.AI_ANT_AI_MODELS = before;
     rmSync(tmp, { recursive: true, force: true });
   }
 });

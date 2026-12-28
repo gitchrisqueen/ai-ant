@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Builds build/site/ and a self-contained build/ai-ant.html that opens directly from disk (file://).
+// Builds build/site/ (the home page, with the simulation under play/) and a self-contained
+// build/ai-ant.html of the simulation alone, which opens directly from disk (file://).
 // Zero external dependencies; uses only Node built-ins.
 
 import {
@@ -15,6 +16,8 @@ import {
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
+
+import { buildHome } from "./home/build-home.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
@@ -203,8 +206,10 @@ function escapeHtml(text) {
 export function stampVersion(html, { version, commit }) {
   const title = commit ? ` title="commit ${escapeHtml(commit)}"` : "";
   return html.replace(
-    /<span id="app-version" class="engine-badge">dev<\/span>/,
-    () => `<span id="app-version" class="engine-badge"${title}>${escapeHtml(version)}</span>`,
+    /<span id="app-version" class="engine-badge" hidden>dev<\/span>/,
+    // An unreleased build shows no badge. A release shows its version.
+    (badge) =>
+      version === "dev" ? badge : `<span id="app-version" class="engine-badge"${title}>${escapeHtml(version)}</span>`,
   );
 }
 
@@ -220,17 +225,32 @@ export function stampLicence(html, licence, { inline = false } = {}) {
   });
 }
 
-// Notes for developers, tests and package manifests are not part of the published site.
+// Notes for developers, tests, package manifests and the strategist's test bench are not part
+// of the published site. The bench is for local runs against web/ itself.
 function isPublished(path) {
-  return !/(\.md|\.test\.m?js|(^|[\\/])package\.json)$|[\\/]test$/.test(path);
+  return !/(\.md|\.test\.m?js|(^|[\\/])package\.json|[\\/]strategist[\\/]bench\.html)$|[\\/]test$/.test(path);
 }
+
+export const AI_OFF_NOTE = "The AI adviser is being tested and can be tried from a local copy.";
+
+/** With AI models off: no button to start one, and one line that says why. */
+export function stampAi(html, aiModels) {
+  if (aiModels) return html;
+  return html
+    .replace(/\s*<button[^>]*data-strat-mode="ai"[^>]*>[^<]*<\/button>/g, "")
+    .replace(/(<p[^>]*id="strat-env-note"[^>]*>)[^<]*(<\/p>)/, `$1${AI_OFF_NOTE}$2`);
+}
+
+// Without these the published files hold nothing that can fetch a model or its runtime.
+const AI_ONLY_FILES = ["strategist/worker.js", "strategist/adapters", "strategist/sensible.js"];
 
 function copyWebToSite(webDir, siteDir) {
   rmSync(siteDir, { recursive: true, force: true });
   mkdirSync(siteDir, { recursive: true });
 
   for (const entry of readdirSync(webDir)) {
-    if (entry === "build-site.mjs" || !isPublished(entry)) continue;
+    // home/ is the source of the home page, which buildHome writes to the site's root.
+    if (entry === "build-site.mjs" || entry === "home" || !isPublished(entry)) continue;
     const src = join(webDir, entry);
     const dst = join(siteDir, entry);
     const st = statSync(src);
@@ -255,38 +275,49 @@ export async function buildSite(options = {}) {
   const arenaDir =
     options.arenaDir || (process.env.AI_ANT_ARENA_DIR ? resolve(process.env.AI_ANT_ARENA_DIR) : resolve(ROOT, "arena"));
 
+  // Off unless asked for, so a plain build is safe to publish.
+  const aiModels = options.aiModels ?? process.env.AI_ANT_AI_MODELS === "1";
+  const flagsSource = `export const AI_MODELS = ${aiModels};\n`;
+
   mkdirSync(buildDir, { recursive: true });
-  copyWebToSite(webDir, siteDir);
+  rmSync(siteDir, { recursive: true, force: true });
+  const playDir = join(siteDir, "play");
+  copyWebToSite(webDir, playDir);
+  writeFileSync(join(playDir, "flags.js"), flagsSource, "utf8");
+  if (!aiModels) {
+    for (const path of AI_ONLY_FILES) rmSync(join(playDir, path), { recursive: true, force: true });
+  }
 
   let hostSource = null;
   if (existsSync(hostPath)) {
     // Copy scenarios/host.mjs verbatim without editing it
-    cpSync(hostPath, join(siteDir, "host.mjs"));
+    cpSync(hostPath, join(playDir, "host.mjs"));
     hostSource = readFileSync(hostPath, "utf8");
   }
 
   const wasmBytes = await checkEngineWasm(wasmPath);
   if (wasmBytes) {
-    writeFileSync(join(siteDir, "ant.wasm"), wasmBytes);
+    writeFileSync(join(playDir, "ant.wasm"), wasmBytes);
   }
 
   const { arenaSource, arenaEntries } = await loadValidatedArenaEntries(arenaDir);
   if (arenaSource) {
     // Only the module the browser imports. The rest of arena/ is command-line tooling for Node.
-    mkdirSync(join(siteDir, "arena"), { recursive: true });
-    cpSync(join(arenaDir, "index.js"), join(siteDir, "arena", "index.js"));
+    mkdirSync(join(playDir, "arena"), { recursive: true });
+    cpSync(join(arenaDir, "index.js"), join(playDir, "arena", "index.js"));
     if (arenaEntries.length > 0) {
-      writeFileSync(join(siteDir, "arena-entries.json"), JSON.stringify(arenaEntries, null, 2), "utf8");
+      writeFileSync(join(playDir, "arena-entries.json"), JSON.stringify(arenaEntries, null, 2), "utf8");
     }
   }
 
   const version = options.version || readVersion();
-  writeFileSync(join(siteDir, "version.json"), `${JSON.stringify(version)}\n`, "utf8");
+  writeFileSync(join(playDir, "version.json"), `${JSON.stringify(version)}\n`, "utf8");
   const licencePath = options.licencePath || resolve(ROOT, "LICENSE");
   const licence = existsSync(licencePath) ? readFileSync(licencePath, "utf8") : "";
-  if (licence) writeFileSync(join(siteDir, "LICENSE.txt"), licence, "utf8");
-  const template = stampVersion(readFileSync(join(webDir, "index.html"), "utf8"), version);
-  writeFileSync(join(siteDir, "index.html"), stampLicence(template, licence), "utf8");
+  if (licence) writeFileSync(join(playDir, "LICENSE.txt"), licence, "utf8");
+  const template = stampAi(stampVersion(readFileSync(join(webDir, "index.html"), "utf8"), version), aiModels);
+  writeFileSync(join(playDir, "index.html"), stampLicence(template, licence), "utf8");
+  buildHome({ siteDir, root: ROOT, wasmBytes, commit: version.commit, licence });
   const htmlTemplate = stampLicence(template, licence, { inline: true });
   const cssText = readFileSync(join(webDir, "styles.css"), "utf8");
   const modules = [
@@ -319,6 +350,12 @@ export async function buildSite(options = {}) {
       exports: ["createMotion", "antLength", "PACKED", "STRIDE_SHARE", "MAX_PHASE_STEP"],
     },
     { id: "./ground.js", src: readFileSync(join(webDir, "ground.js"), "utf8"), exports: ["createGroundPass"] },
+    {
+      id: "./food.js",
+      src: readFileSync(join(webDir, "food.js"), "utf8"),
+      exports: ["createFoodPass", "layHeaps", "heapRadius", "MAX_GRAINS", "GRAIN_FLOATS"],
+    },
+    { id: "./labels.js", src: readFileSync(join(webDir, "labels.js"), "utf8"), exports: ["createLabels"] },
     { id: "./ants.js", src: readFileSync(join(webDir, "ants.js"), "utf8"), exports: ["createAntPass"] },
     {
       id: "./renderer.js",
@@ -350,6 +387,7 @@ export async function buildSite(options = {}) {
       src: readFileSync(join(webDir, "charts.js"), "utf8"),
       exports: ["GENE_LABELS", "drawPopulationChart", "drawGenesChart", "getGeneColor"],
     },
+    { id: "./flags.js", src: flagsSource, exports: ["AI_MODELS"] },
     {
       id: "./app.js",
       src: readFileSync(join(webDir, "app.js"), "utf8"),
@@ -368,7 +406,7 @@ export async function buildSite(options = {}) {
   });
 
   writeFileSync(singleHtmlPath, singleHtml, "utf8");
-  return { siteDir, singleHtmlPath, singleHtmlBytes: Buffer.byteLength(singleHtml), hostSource, wasmBytes, arenaEntries };
+  return { aiModels, siteDir, singleHtmlPath, singleHtmlBytes: Buffer.byteLength(singleHtml), hostSource, wasmBytes, arenaEntries };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -378,6 +416,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         res.hostSource && res.wasmBytes
           ? `real WebAssembly engine (${res.wasmBytes.byteLength} bytes) + host.mjs`
           : "JavaScript stand-in (core/ or scenarios/host.mjs not present)";
+      console.log(`AI models: ${res.aiModels ? "ON (do not publish this build)" : "off"}`);
       console.log(`wrote ${res.siteDir}`);
       console.log(`wrote ${res.singleHtmlPath} (${res.singleHtmlBytes} bytes) [${modeLabel}]`);
     })
