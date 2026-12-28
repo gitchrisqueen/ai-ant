@@ -1,0 +1,157 @@
+{
+  "timestamp": "2026-12-28T23:01:49.938Z",
+  "quick": false,
+  "processor": {
+    "model": "AMD EPYC 9354P 32-Core Processor",
+    "cores": 8,
+    "arch": "x64",
+    "platform": "linux",
+    "release": "6.8.0-163-generic"
+  },
+  "nodeVersion": "v22.23.4",
+  "wasm": {
+    "path": "build/ant.wasm",
+    "sha256": "88d71fdae3970b39fa191b5b6aceaa4562b8bdd68986eefee7bff5258abfe78e",
+    "bytes": 152496,
+    "gzipBytes": 52927
+  },
+  "world": {
+    "width": 1024,
+    "height": 640,
+    "fieldCells": 40960
+  },
+  "results": [
+    {
+      "targetAnts": 100,
+      "colonies": 1,
+      "startAdultsSettingOk": true,
+      "actualAntsBefore": 100,
+      "actualAntsAfter": 100,
+      "antRecordsRead": 100,
+      "fieldCellsRead": 40960,
+      "step": {
+        "samples": 100,
+        "p50Ms": 0.5409325000000038,
+        "p95Ms": 0.857674950000004,
+        "meanMs": 0.5976253599999989,
+        "minMs": 0.30969899999999484,
+        "maxMs": 2.229412999999994
+      },
+      "readAnts": {
+        "samples": 50,
+        "p50Ms": 0.004779499999997938,
+        "p95Ms": 0.020749449999996693,
+        "meanMs": 0.019117480000000454,
+        "minMs": 0.0031700000000114414,
+        "maxMs": 0.6103569999999934
+      },
+      "readField": {
+        "samples": 50,
+        "p50Ms": 0.11925549999999419,
+        "p95Ms": 0.22575150000000535,
+        "meanMs": 0.13775590000000024,
+        "minMs": 0.07881000000000427,
+        "maxMs": 0.4684079999999824
+      }
+    },
+    {
+      "targetAnts": 1000,
+      "colonies": 1,
+      "startAdultsSettingOk": true,
+      "actualAntsBefore": 1000,
+      "actualAntsAfter": 1000,
+      "antRecordsRead": 1000,
+      "fieldCellsRead": 40960,
+      "step": {
+        "samples": 100,
+        "p50Ms": 0.48380300000000886,
+        "p95Ms": 0.6149304500000123,
+        "meanMs": 0.5068594100000007,
+        "minMs": 0.33765900000000215,
+        "maxMs": 1.6473039999999912
+      },
+      "readAnts": {
+        "samples": 50,
+        "p50Ms": 0.014605000000017299,
+        "p95Ms": 0.02749654999999078,
+        "meanMs": 0.01571715999999924,
+        "minMs": 0.011949999999984584,
+        "maxMs": 0.04044999999999277
+      },
+      "readField": {
+        "samples": 50,
+        "p50Ms": 0.11347349999999778,
+        "p95Ms": 0.14758049999999798,
+        "meanMs": 0.12291182000000049,
+        "minMs": 0.08108899999999153,
+        "maxMs": 0.5334980000000087
+      }
+    },
+    {
+      "targetAnts": 5000,
+      "colonies": 1,
+      "startAdultsSettingOk": true,
+      "actualAntsBefore": 5000,
+      "actualAntsAfter": 5000,
+      "antRecordsRead": 5000,
+      "fieldCellsRead": 40960,
+      "step": {
+        "samples": 100,
+        "p50Ms": 0.8714860000000044,
+        "p95Ms": 1.0173689500000391,
+        "meanMs": 0.8629980399999999,
+        "minMs": 0.6589579999999842,
+        "maxMs": 1.2109059999999658
+      },
+      "readAnts": {
+        "samples": 50,
+        "p50Ms": 0.032285000000001673,
+        "p95Ms": 0.0656310500000131,
+        "meanMs": 0.03774554000000194,
+        "minMs": 0.02863999999999578,
+        "maxMs": 0.13766999999995733
+      },
+      "readField": {
+        "samples": 50,
+        "p50Ms": 0.11288450000000694,
+        "p95Ms": 0.18942449999999547,
+        "meanMs": 0.1314428400000054,
+        "minMs": 0.07672100000002047,
+        "maxMs": 0.950806
+      }
+    },
+    {
+      "targetAnts": 20000,
+      "colonies": 2,
+      "startAdultsSettingOk": true,
+      "actualAntsBefore": 20000,
+      "actualAntsAfter": 20000,
+      "antRecordsRead": 20000,
+      "fieldCellsRead": 40960,
+      "step": {
+        "samples": 40,
+        "p50Ms": 2.730934999999988,
+        "p95Ms": 3.2406205000000226,
+        "meanMs": 2.7361341750000063,
+        "minMs": 1.983852000000013,
+        "maxMs": 3.244566999999961
+      },
+      "readAnts": {
+        "samples": 50,
+        "p50Ms": 0.14745950000002495,
+        "p95Ms": 0.25762850000000376,
+        "meanMs": 0.17331651999999395,
+        "minMs": 0.10078900000007707,
+        "maxMs": 1.1450860000001057
+      },
+      "readField": {
+        "samples": 50,
+        "p50Ms": 0.11893900000001167,
+        "p95Ms": 0.14090209999994271,
+        "meanMs": 0.12396151999999802,
+        "minMs": 0.11499000000003434,
+        "maxMs": 0.15237899999999627
+      }
+    }
+  ]
+}

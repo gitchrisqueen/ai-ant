@@ -51,6 +51,34 @@ function save(name, bytes) {
   report.push(`${name}  ${bytes.length} bytes`);
 }
 
+// Puts screenshots of equal width one under the other.
+async function stack(pngs) {
+  const data = await encoder.evaluate(async (sources) => {
+    const images = await Promise.all(
+      sources.map(async (src) => {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        return img;
+      }),
+    );
+    const canvas = document.createElement("canvas");
+    const edge = 20;
+    canvas.width = Math.max(...images.map((i) => i.naturalWidth)) + 2 * edge;
+    canvas.height = images.reduce((sum, i) => sum + i.naturalHeight + edge, edge);
+    const ctx = canvas.getContext("2d");
+    // The margin takes the colour of the first picture's corner, which is the panel behind the rows.
+    ctx.drawImage(images[0], 0, 0, 1, 1, 0, 0, canvas.width, canvas.height);
+    let y = edge;
+    for (const img of images) {
+      ctx.drawImage(img, edge, y);
+      y += img.naturalHeight + edge;
+    }
+    return canvas.toDataURL("image/png");
+  }, pngs.map((png) => `data:image/png;base64,${png.toString("base64")}`));
+  return Buffer.from(data.split(",")[1], "base64");
+}
+
 // Chrome re-encodes its own screenshot, so no image library is needed. With `shape` (width over
 // height) the picture is centred on a background of its own corner colour, never cropped.
 const encoder = await browser.newPage();
@@ -82,10 +110,10 @@ const info = (page) => page.evaluate(() => window.__AI_ANT__.getInfo());
 const untilTick = (page, tick) =>
   page.waitForFunction((n) => window.__AI_ANT__.getInfo().tick >= n, tick, { timeout: 600_000, polling: 250 });
 
-async function open(theme) {
+async function open(theme, density = 1.25) {
   const context = await browser.newContext({
     viewport: { width: 1640, height: 1000 },
-    deviceScaleFactor: 1.25,
+    deviceScaleFactor: density,
     colorScheme: theme,
   });
   const page = await context.newPage();
@@ -143,17 +171,25 @@ const heroView = (page) => zoom(page, 0.75, 0.56, 2.1);
 const shot = (page, selector) => page.locator(selector).screenshot({ animations: "disabled" });
 
 async function stills(theme) {
-  const { context, page } = await open(theme);
+  // Twice the pixels, so the pictures are sharp on a screen that shows two for one.
+  const { context, page } = await open(theme, 2);
   await stage(page);
   report.push(`${theme} stills at tick ${(await info(page)).tick}`);
 
   const field = await shot(page, "#colony-canvas");
+  save(`field-${theme}-2080.webp`, await encode(field, { width: 2080, quality: 0.6 }));
   save(`field-${theme}.webp`, await encode(field, { width: 1280, quality: 0.72 }));
   save(`field-${theme}-640.webp`, await encode(field, { width: 640, quality: 0.72 }));
 
   await heroView(page);
   const hero = await shot(page, "#colony-canvas");
-  save(`hero-${theme}.webp`, await encode(hero, { width: 1280, quality: 0.72 }));
+  // The first picture stays under 60 kB: less quality, never fewer pixels.
+  let large;
+  for (const quality of [0.72, 0.64, 0.56, 0.48]) {
+    large = await encode(hero, { width: 1280, quality });
+    if (large.length < 60_000) break;
+  }
+  save(`hero-${theme}.webp`, large);
   save(`hero-${theme}-860.webp`, await encode(hero, { width: 860, quality: 0.72 }));
 
   // Closer still, for the zoom example.
@@ -161,11 +197,14 @@ async function stills(theme) {
   await zoom(page, 0.73, 0.66, 4.5);
   save(`close-${theme}.webp`, await encode(await shot(page, "#colony-canvas"), { width: 800, quality: 0.72 }));
 
-  // The comparison panel, in a window narrow enough to give it a shape close to 4 by 3.
-  await page.setViewportSize({ width: 480, height: 1000 });
+  // Each colony's name and brain, in a window narrow enough for the text to stay readable on a phone.
+  await page.setViewportSize({ width: 340, height: 1000 });
   await page.clock.runFor(500);
-  const panel = page.locator("details.inst-section", { has: page.locator("#select-brain-0") });
-  save(`compare-${theme}.webp`, await encode(await panel.screenshot(), { shape: 4 / 3, quality: 0.82 }));
+  const rows = [];
+  for (const colony of ["#select-brain-0", "#select-brain-1"]) {
+    rows.push(await page.locator(".colony-head", { has: page.locator(colony) }).screenshot());
+  }
+  save(`compare-${theme}.webp`, await encode(await stack(rows), { quality: 0.86 }));
 
   // The two entries and the button, without the JSON boxes between them.
   await page.click('[data-mode="arena"]');

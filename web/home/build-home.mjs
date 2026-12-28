@@ -78,33 +78,55 @@ export function webpSize(bytes) {
 
 const number = (n) => n.toLocaleString("en-US");
 
-function bloodFacts({ facts, wasmBytes, tests, bloodVersion, repoUrl }) {
+// Every picture width that exists, so a recapture with larger ones needs no edit here.
+function srcset(mediaDir, name, theme) {
+  return ["-640", "-860", "", "-2080"]
+    .map((size) => `${name}-${theme}${size}.webp`)
+    .filter((file) => existsSync(join(mediaDir, file)))
+    .map((file) => `./media/${file} ${webpSize(readFileSync(join(mediaDir, file)))[0]}w`)
+    .join(", ");
+}
+
+// The step time comes from the committed benchmark run, never from a typed number.
+export function stepTime(bench, ants = 1000) {
+  const found = bench.results.find((r) => r.targetAnts === ants);
+  if (!found) throw new Error(`Home page: the benchmark file has no run with ${ants} ants`);
+  return {
+    ms: found.step.p50Ms.toFixed(2),
+    ants,
+    processor: bench.processor.model.replace(/ \d+-Core Processor$/, ""),
+    cores: bench.processor.cores,
+    node: bench.nodeVersion.replace(/^v(\d+).*/, "$1"),
+    date: bench.timestamp.slice(0, 10),
+  };
+}
+
+function bloodFacts({ facts, wasmBytes, tests, step, repoUrl, blob }) {
   const list = [];
+  // Each link stands last and alone, so it can be tall enough to tap without breaking a sentence.
+  const link = (href, label) => `<a class="tap" href="${href}">${label}</a>`;
   if (wasmBytes) {
     const imports = WebAssembly.Module.imports(new WebAssembly.Module(wasmBytes)).length;
     const zipped = Math.round(gzipSync(wasmBytes, { level: 9 }).byteLength / 1000);
-    const bytes = `${number(wasmBytes.byteLength)} bytes`;
-    list.push([bytes, `The whole engine as WebAssembly (about ${zipped} kB compressed).`]);
-    list.push([`${imports} imports`, "The module asks the page for nothing, so it can reach nothing by itself."]);
+    list.push(["Engine size", `${number(wasmBytes.byteLength)} bytes (${zipped} kB compressed)`]);
+    list.push(["WebAssembly imports", `${imports}`]);
   }
-  list.push([`${tests} tests`, "Written in Blood, checking the engine and the ants’ brains."]);
-  const step = facts.stepTime;
-  if (step) {
-    const how = `measured ${step.date} on ${step.machine}, ${step.runtime}`;
-    list.push([`${step.ms} ms`, `One step with ${number(step.ants)} ants (median), ${how}.`]);
-  }
-  // Each link stands last and alone, so it can be tall enough to tap without breaking a sentence.
-  const source = (href, label) => `<a class="tap" href="${href}">${label}</a>`;
+  list.push(["Blood tests", `${tests}`]);
+  const where = `${step.cores} cores of an ${step.processor}, Node.js ${step.node}, ${step.date}`;
   list.push([
-    facts.bloodRepositoryCreated,
-    `Blood’s public repository was created. We use version ${bloodVersion}. ` +
-      source("https://api.github.com/repos/anomalyco/blood", "GitHub’s record"),
+    `One step, ${number(step.ants)} ants`,
+    `Median on ${where}. ${link(`${blob}/scenarios/launch-bench.json`, `${step.ms} ms: benchmark results`)}`,
   ]);
   list.push([
-    facts.engineStart.date,
-    `Our first commit of the engine (UTC). ${source(`${repoUrl}/commit/${facts.engineStart.commit}`, "See the commit")}`,
+    "Blood’s repository created",
+    `${facts.bloodRepositoryCreated} ` +
+      link("https://api.github.com/repos/anomalyco/blood", "Blood repository record on GitHub"),
   ]);
-  return list.map(([value, label]) => `        <div><dt>${label}</dt><dd>${value}</dd></div>`).join("\n");
+  list.push([
+    "Our engine started",
+    `${facts.engineStart.date} ${link(`${repoUrl}/commit/${facts.engineStart.commit}`, "Our first engine commit")}`,
+  ]);
+  return list.map(([term, value]) => `        <div><dt>${term}</dt><dd>${value}</dd></div>`).join("\n");
 }
 
 function testRow({ pass, question }) {
@@ -164,12 +186,21 @@ export function buildHome({ siteDir, root, homeDir = HERE, wasmBytes, commit, li
     author: { "@type": "Person", name: "Christopher Queen", url: "https://christopherqueenconsulting.com" },
   };
 
+  const blob = `${REPO_URL}/blob/${commit || "main"}`;
+  const step = stepTime(JSON.parse(read(root, "scenarios", "launch-bench.json")));
+  const failing = tests.filter((t) => !t.pass);
+
   const values = {
     ...code,
     DESCRIPTION: description,
     URL: SITE_URL,
     REPO: REPO_URL,
-    BLOB: `${REPO_URL}/blob/${commit || "main"}`,
+    BLOB: blob,
+    BLOOD_VERSION: bloodVersion,
+    HERO_LIGHT_SET: srcset(mediaDir, "hero", "light"),
+    HERO_DARK_SET: srcset(mediaDir, "hero", "dark"),
+    FIELD_LIGHT_SET: srcset(mediaDir, "field", "light"),
+    FIELD_DARK_SET: srcset(mediaDir, "field", "dark"),
     SHARE_ALT: "AI_ANT: two ant colonies and their scent trails. Watch ant colonies live in your browser.",
     PANEL_LIGHT: token(light, "panel"),
     PANEL_DARK: token(dark, "panel"),
@@ -182,20 +213,24 @@ export function buildHome({ siteDir, root, homeDir = HERE, wasmBytes, commit, li
     STATUS_NOTE: statusNote(facts.stage, tests),
     PASSED: passed,
     TOTAL: tests.length,
-    TESTS: tests.map(testRow).join("\n"),
+    FAILING: failing.length
+      ? `      <ul class="tests" role="list">\n${failing.map(testRow).join("\n")}\n      </ul>`
+      : "",
+    PASSING: tests.filter((t) => t.pass).map(testRow).join("\n"),
     BLOOD_FACTS: bloodFacts({
       facts,
       wasmBytes,
       tests: countBloodTests(join(root, "core")),
-      bloodVersion,
+      step,
       repoUrl: REPO_URL,
+      blob,
     }),
     GRAMMAR_COMMIT,
     COMPARE_W: compareW,
     COMPARE_H: compareH,
     ARENA_W: arenaW,
     ARENA_H: arenaH,
-    LICENCE: licence ? '<a href="./LICENSE.txt">MIT licence</a>. ' : "",
+    LICENCE: licence ? '<a class="tap" href="./LICENSE.txt">MIT licence</a> · ' : "",
   };
 
   // One pass, so nothing inside an inserted value is read as a placeholder.

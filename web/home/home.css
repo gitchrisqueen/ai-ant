@@ -104,24 +104,28 @@ figcaption { font-size: 0.875rem; color: var(--muted); padding-top: 0.5rem; }
 
 section { padding: 40px 16px 0; max-width: 1072px; margin: 0 auto; }
 
-.steps, .flow, .tests, .join { list-style: none; margin: 0; padding: 0; }
+.key, .flow, .tests, .join { list-style: none; margin: 0; padding: 0; }
 
-.steps { display: grid; gap: 12px; }
-.steps li { display: grid; grid-template-columns: 44px 1fr; column-gap: 12px; align-content: start; }
-.steps .icon { grid-row: span 3; width: 44px; height: 44px; border-radius: 50%; }
-.icon.nest { border: 7px solid var(--accent-b); background: radial-gradient(circle, var(--muted) 0 7px, var(--panel) 8px); }
-/* A heap of seeds, as the simulation draws food: yellow grains with a darker edge. */
+/* Prose stays a comfortable width to read at every screen size. */
+p, li, dd, figcaption, summary { max-width: 65ch; }
+
+/* The key draws things as the pictures do. */
+.key { display: flex; flex-wrap: wrap; gap: 10px 22px; }
+.key li { display: flex; align-items: center; gap: 8px; }
+.icon { flex: none; width: 28px; height: 28px; }
+.icon.nest { border: 5px solid; border-color: var(--nest-a) var(--nest-b) var(--nest-b) var(--nest-a); border-radius: 50%; background: radial-gradient(circle, var(--muted) 0 4px, transparent 5px); }
 .icon.food {
-  --grain: var(--accent-food) 0 4px, var(--food-edge) 4.5px 6px, transparent 6.5px;
+  --grain: var(--accent-food) 0 2.5px, var(--food-edge) 3px 4px, transparent 4.5px;
   background:
-    radial-gradient(circle at 50% 50%, var(--grain)), radial-gradient(circle at 25% 40%, var(--grain)),
-    radial-gradient(circle at 75% 42%, var(--grain)), radial-gradient(circle at 38% 74%, var(--grain)),
-    radial-gradient(circle at 66% 73%, var(--grain)), radial-gradient(circle at 50% 22%, var(--grain));
+    radial-gradient(circle at 50% 50%, var(--grain)), radial-gradient(circle at 22% 40%, var(--grain)),
+    radial-gradient(circle at 78% 42%, var(--grain)), radial-gradient(circle at 34% 78%, var(--grain)),
+    radial-gradient(circle at 68% 76%, var(--grain)), radial-gradient(circle at 50% 18%, var(--grain));
 }
-:root { --food-edge: #6b5e12; }
-@media (prefers-color-scheme: dark) { :root { --food-edge: #4a4210; } }
-.icon.trail {
-  background: repeating-linear-gradient(135deg, transparent 0 7px, var(--accent-a) 7px 10px), var(--panel);
+.icon.scent { border-radius: 14px; transform: rotate(-35deg) scaleY(0.62); background: linear-gradient(var(--scent-a) 0 50%, var(--scent-b) 50% 100%); }
+.icon.wall { height: 11px; border-radius: 6px; transform: rotate(-35deg); background: var(--wall); }
+:root { --food-edge: #6b5e12; --nest-a: #7a2508; --nest-b: #0a3a5e; --scent-a: #e8853f; --scent-b: #4e9bd1; --wall: #6e6a66; }
+@media (prefers-color-scheme: dark) {
+  :root { --food-edge: #4a4210; --nest-a: #ffb27a; --nest-b: #8fd3ff; --scent-a: #b4501a; --scent-b: #1f6a9e; --wall: #85827c; }
 }
 
 .cards { display: grid; gap: 24px; }
@@ -129,12 +133,10 @@ section { padding: 40px 16px 0; max-width: 1072px; margin: 0 auto; }
 .card figcaption strong { display: block; color: var(--ink); font-size: 1.0625rem; }
 .cards + .actions { margin-top: 24px; }
 
-.rules { display: grid; gap: 8px; margin: 0; }
-.rules div { background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--accent-a); padding: 10px 14px; }
-.rules dt { font-weight: 600; }
-.rules dd { margin: 0; }
+.decide { margin: 0 0 1rem; padding-left: 1.4rem; }
+.decide li { padding: 2px 0; }
 
-.tests { border-top: 1px solid var(--border); margin-bottom: 1rem; }
+.tests { max-width: 65ch; border-top: 1px solid var(--border); margin-bottom: 0.5rem; }
 .tests li {
   display: grid;
   grid-template-columns: 4.5rem 1fr;
@@ -145,22 +147,20 @@ section { padding: 40px 16px 0; max-width: 1072px; margin: 0 auto; }
 }
 .tests b { font-family: var(--font-mono); font-size: 0.8125rem; }
 .tests .pass b { color: var(--code-number); }
-.tests .fail b { color: var(--accent-a); }
 .tests .fail { background: var(--warn-bg); }
 .tests .fail b, .tests .fail span { color: var(--warn-ink); }
 
-.flow { display: grid; gap: 22px; counter-reset: flow; }
-.flow li { position: relative; background: var(--panel); border: 1px solid var(--border-strong); padding: 10px 14px; }
-.flow strong { display: block; }
-.flow li + li::before { content: "↓"; position: absolute; top: -23px; left: 16px; color: var(--muted); }
+summary { min-height: 44px; padding: 10px 0; cursor: pointer; color: var(--accent-b); }
 
-.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 1.5rem; }
-.facts div { display: flex; flex-direction: column-reverse; justify-content: flex-end; background: var(--panel); border: 1px solid var(--border); padding: 10px 12px; }
-.facts dt { font-size: 0.8125rem; color: var(--muted); line-height: 1.4; }
-.facts dd { margin: 0; font-family: var(--font-mono); font-size: 1.125rem; font-weight: 600; }
+.flow { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 1rem; }
+.flow li + li::before { content: "→"; content: "→" / ""; margin-right: 10px; color: var(--muted); }
 
-.code { margin: 0 0 1.25rem; }
-.code figcaption { padding: 0 0 0.4rem; }
+/* A plain two-column list: what, then how much. */
+.facts { margin: 0 0 1rem; font-size: 0.9375rem; }
+.facts div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+
 .code pre {
   margin: 0;
   padding: 12px 14px;
@@ -184,7 +184,7 @@ section { padding: 40px 16px 0; max-width: 1072px; margin: 0 auto; }
 
 /* A link that stands alone gets a tall enough target for a finger. */
 a.tap { display: inline-flex; align-items: center; min-height: 44px; }
-figcaption a.tap, .facts a.tap { display: flex; }
+.facts a.tap, .code a.tap { display: flex; }
 
 .join li a { display: flex; align-items: center; min-height: 44px; }
 .join { margin-bottom: 1rem; }
@@ -197,19 +197,15 @@ footer {
   text-align: center;
   font-size: 0.9375rem;
 }
-footer p { margin: 0 0 0.25rem; }
+footer p { margin: 0 auto 0.25rem; }
 
 @media (min-width: 640px) {
-  .steps { grid-template-columns: repeat(3, 1fr); gap: 20px; }
   .cards { grid-template-columns: repeat(2, 1fr); align-items: start; }
   .card.wide { grid-column: 1 / -1; }
   /* The three smaller pictures share one shape, so their captions line up. */
   .card:not(.wide) picture img { aspect-ratio: 4 / 3; object-fit: cover; object-position: top; }
   .card.whole picture img { object-fit: contain; object-position: center; }
-  .rules { grid-template-columns: repeat(3, 1fr); }
-  .flow { grid-template-columns: repeat(3, 1fr); gap: 28px; }
-  .flow li + li::before { content: "→"; top: 50%; left: -21px; transform: translateY(-50%); }
-  .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .facts { max-width: 65ch; }
   .shot figcaption { padding-left: 0; padding-right: 0; }
   .hero { max-width: 720px; margin: 0 auto; }
 }

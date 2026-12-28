@@ -13,12 +13,5 @@
     { "id": "inherit-selection", "question": "Does picking the best carriers as parents change the colony enough?", "pass": false }
   ],
   "engineStart": { "commit": "f39a224", "date": "2026-12-28" },
-  "bloodRepositoryCreated": "2026-12-12",
-  "stepTime": {
-    "ms": 0.5,
-    "ants": 1000,
-    "date": "2026-12-28",
-    "machine": "a virtual server with 8 cores of an AMD EPYC 9354P processor",
-    "runtime": "Node.js 22"
-  }
+  "bloodRepositoryCreated": "2026-12-12"
 }
