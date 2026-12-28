@@ -80,6 +80,9 @@ export function describeDownload(modelId = manifest.defaultModelId) {
   });
 }
 
+// Decisions that may time out back to back before the strategist stops reloading.
+export const MAX_CONSECUTIVE_TIMEOUTS = 3;
+
 function defaultWorkerFactory() {
   if (typeof Worker !== "function") {
     throw new Error("Web Workers are not available in this environment");
@@ -137,12 +140,13 @@ export async function createStrategist(options = {}) {
   const entry = getModelEntry(modelId);
   const modelInfo = toContractInfo(entry);
 
-  let state = "idle"; // idle | loading | reloading | ready | error | fallback | disposed
+  let state = "idle"; // idle | loading | reloading | ready | stopped | error | fallback | disposed
   let worker = null;
   let loadPromise = null;
   let loadedDevice = null; // a reload must reuse this so it never needs different model files
   let hasLoaded = false; // the consent given by the first load() is used up once a model has loaded
   let decideInFlight = false;
+  let consecutiveTimeouts = 0;
   let nextReqId = 1;
   const pending = new Map();
   let lastTick = -1;
@@ -444,6 +448,7 @@ export async function createStrategist(options = {}) {
       if (loadPromise) {
         return loadPromise;
       }
+      consecutiveTimeouts = 0; // an explicit load() after a stop is a fresh start
       return startWorkerLoad({ isReload: false });
     },
 
@@ -507,6 +512,21 @@ export async function createStrategist(options = {}) {
           });
           terminateWorker();
           settlePending(new Error("decision timed out"));
+          consecutiveTimeouts++;
+          if (state !== "disposed" && consecutiveTimeouts >= MAX_CONSECUTIVE_TIMEOUTS) {
+            const message = `${consecutiveTimeouts} decisions in a row timed out; the AI strategist has stopped. Choose Scripted or Off.`;
+            if (fallbackOnError) {
+              const scripted = await createScriptedStrategist({ onStatus, onDecision });
+              await scripted.load();
+              if (state === "disposed") return [];
+              fallbackStrategist = scripted;
+              state = "fallback";
+            } else {
+              state = "stopped";
+            }
+            emit({ state, reason: "repeated-timeouts", timeouts: consecutiveTimeouts, message });
+            return [];
+          }
           if (state !== "disposed") {
             // Attach a catch handler so a later dispose() or reload error cannot cause
             // an unhandled rejection when triggered asynchronously from decide().
@@ -516,6 +536,7 @@ export async function createStrategist(options = {}) {
         }
 
         if (state !== "ready") return [];
+        consecutiveTimeouts = 0;
 
         if (res?.error) {
           recordDecision({

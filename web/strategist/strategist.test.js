@@ -985,3 +985,53 @@ test("the reload after a timeout and a later load() both require consent; the fi
   assert.deepEqual(answers, [false, false]);
   strategist.dispose();
 });
+
+test("reloads stop after three timeouts in a row, and a good answer resets the count", async () => {
+  for (const fallbackOnError of [false, true]) {
+    let hang = true;
+    let workers = 0;
+    const statuses = [];
+    const strategist = await createStrategist({
+      timeoutMs: 15,
+      fallbackOnError,
+      onStatus: (s) => statuses.push(s),
+      workerFactory: () => {
+        workers++;
+        const w = {
+          onmessage: null,
+          onerror: null,
+          postMessage(msg) {
+            const send = (data) => queueMicrotask(() => w.onmessage?.({ data }));
+            if (msg.type === "load") send({ id: msg.id, type: "loaded", device: "wasm" });
+            else if (!hang) send({ id: msg.id, type: "result", rawText: "{}", durationMs: 1 });
+          },
+          terminate() {},
+        };
+        return w;
+      },
+    });
+    const decide = async () => {
+      const out = await strategist.decide(makeStats({ tick: 300, food: 15 }), []);
+      await new Promise((r) => setTimeout(r, 5));
+      return out;
+    };
+    await strategist.load();
+    await decide();
+    await decide();
+    hang = false;
+    await decide(); // resets the count
+    hang = true;
+    await decide();
+    await decide();
+    assert.equal(statuses.at(-1).state, "ready");
+    await decide();
+    const last = statuses.at(-1);
+    assert.equal(last.state, fallbackOnError ? "fallback" : "stopped");
+    assert.equal(last.reason, "repeated-timeouts");
+    assert.equal(workers, 5, "no reload after the third timeout in a row");
+    const after = await decide();
+    assert.equal(after.length > 0, fallbackOnError);
+    assert.equal(workers, 5);
+    strategist.dispose();
+  }
+});
