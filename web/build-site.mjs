@@ -318,6 +318,7 @@ export async function buildSite(options = {}) {
       src: readFileSync(join(webDir, "motion.js"), "utf8"),
       exports: ["createMotion", "antLength", "PACKED", "STRIDE_SHARE", "MAX_PHASE_STEP"],
     },
+    { id: "./ground.js", src: readFileSync(join(webDir, "ground.js"), "utf8"), exports: ["createGroundPass"] },
     { id: "./ants.js", src: readFileSync(join(webDir, "ants.js"), "utf8"), exports: ["createAntPass"] },
     {
       id: "./renderer.js",

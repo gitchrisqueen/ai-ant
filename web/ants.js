@@ -118,6 +118,7 @@ uniform vec3 u_reticle;
 uniform float u_closeMix;  // 0 field sheet, 1 close sheet
 uniform float u_shine;
 uniform float u_rim;       // strength of the ground-coloured edge that parts crowded ants
+uniform float u_gain;      // below 1 where the ant colours are already light, or they wash out
 uniform float u_shadow;    // 1 in the shadow pass
 out vec4 outColor;
 
@@ -153,7 +154,7 @@ vec4 shade(sampler2D sheet, vec2 grid, float cell, vec3 base, bool close) {
   if (v_seed < 0.5) {
     if (v_colony > 0.5) {
       float oval = length((v_local + vec2(3.5, 0.0)) / vec2(2.5, 1.7));
-      float limit = close ? 0.6 : 0.68;
+      float limit = close ? 0.6 : 0.64;
       if (material > 1.5) col = mix(u_oval, col, smoothstep(limit - 0.05, limit + 0.05, oval));
     }
     if (material < 0.5) light *= 0.88;
@@ -162,16 +163,16 @@ vec4 shade(sampler2D sheet, vec2 grid, float cell, vec3 base, bool close) {
     float inner = texture(sheet, uv + vec2(0.5, 0.0), 1.6).r;
     col = mix(u_seedEdge, col, smoothstep(0.45, 0.8, inner));
   }
-  col *= light;
+  col *= light * u_gain;
   if (close && u_shine > 0.5 && material > 0.5) {
-    col += 0.4 * pow(max(dot(N, vec3(-0.28, -0.35, 0.89)), 0.0), 24.0);
+    col += 0.4 * u_gain * u_gain * u_gain * pow(max(dot(N, vec3(-0.28, -0.35, 0.89)), 0.0), 24.0);
   }
   col = mix(col, u_reticle, 0.5 * v_selected * (1.0 - v_seed));
 
   // The rim: a blurred copy of the shape, in ground colour, under the ant
   float rim = smoothstep(0.02, 0.3, texture(sheet, uv + vec2(0.5, 0.0), 1.7).r) * inside();
   // Not on ants still fading in under the nest roof: many faint rims add up to a white wash
-  rim *= u_rim * (close ? 1.0 : 0.55) * (1.0 - v_seed) * step(0.99, v_alpha);
+  rim *= u_rim * (close ? 1.0 : 0.4) * (1.0 - v_seed) * step(0.99, v_alpha);
   float under = rim * (1.0 - cover);
   return vec4(col * cover + u_ground * under, cover + under);
 }
@@ -207,7 +208,7 @@ void main() {
 const UNIFORMS = [
   "u_view", "u_blend", "u_length", "u_stride", "u_still", "u_rest", "u_seedScale", "u_offset",
   "u_field", "u_close", "u_small", "u_colA", "u_colB", "u_oval", "u_seedFill", "u_seedEdge",
-  "u_ground", "u_reticle", "u_closeMix", "u_shine", "u_rim", "u_shadow",
+  "u_ground", "u_reticle", "u_closeMix", "u_shine", "u_rim", "u_shadow", "u_gain",
 ];
 
 async function loadSheet(gl, sheet) {
@@ -270,8 +271,9 @@ export function createAntPass(gl, maxAnts) {
         version = frame.version;
         motion.update(ants, antCount, frame.tick ?? frame.version, frame.epoch ?? 0, length);
       }
-      // Resting ants are under the nest roof until the view comes close
-      const rest = Math.min(1, Math.max(0, (zoom - 2.5) / 1.5));
+      // Resting ants are under the nest roof until the view comes close. Until the roof is drawn
+      // (build step 4) a heap of half-faded ants reads as a smudge, so they start at 3x, not 2.5x
+      const rest = Math.min(1, Math.max(0, zoom - 3));
       const selected = frame.selectedAnt ? frame.selectedAnt.id >>> 0 : -1;
       const key = `${version} ${view.x} ${view.y} ${view.w} ${view.h} ${length} ${selected} ${rest > 0}`;
       if (key !== packedFor) {
@@ -314,6 +316,7 @@ export function createAntPass(gl, maxAnts) {
       gl.uniform1f(u.u_closeMix, closeMix);
       gl.uniform1f(u.u_shine, px > 64 ? 1 : 0);
       gl.uniform1f(u.u_rim, pal.rim);
+      gl.uniform1f(u.u_gain, pal.gain);
 
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // the shader gives premultiplied colour
       if (px > 64 && textures.close) {

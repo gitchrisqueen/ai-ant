@@ -1,9 +1,10 @@
 // WebGL2 instanced renderer with automatic Canvas 2D fallback.
-// Zero external assets: procedural scent textures, SDF terrain/food/nests, and instanced ant geometry.
+// Zero external assets: sprite ants (ants.js), ground and scent (ground.js), shapes for food, walls and nests.
 
 import { WORLD_W, WORLD_H, FIELD_W, FIELD_H, ANT_STRIDE, THING_STRIDE } from "./engine.js";
 import { createProgram } from "./gl.js";
 import { createAntPass } from "./ants.js";
+import { createGroundPass } from "./ground.js";
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -59,15 +60,18 @@ const PALETTES = {
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
-// Colours of the sprite ants, from docs/graphics.md. `rim` is the ground-coloured edge around them.
-const ANT_COLORS = {
+// Colours from docs/graphics.md for the sprite ants and the scent. `rim` is the ground-coloured edge
+// around an ant, `mark` how solid the home marks are at the whole field.
+const SPRITE_COLORS = {
   light: {
     antA: hex("#7A2508"), antB: hex("#0A3A5E"), oval: hex("#CFE6F5"), ground: hex("#EFE7D8"),
-    foodFill: hex("#C9B24A"), foodEdge: hex("#6B5E12"), reticle: [0.15, 0.13, 0.11], rim: 0.75,
+    foodFill: hex("#C9B24A"), foodEdge: hex("#6B5E12"), reticle: [0.15, 0.13, 0.11], rim: 0.75, gain: 1,
+    fillA: hex("#E8853F"), fillB: hex("#4E9BD1"), mark: 0.45,
   },
   dark: {
     antA: hex("#FFB27A"), antB: hex("#8FD3FF"), oval: hex("#0A3A5E"), ground: hex("#151815"),
-    foodFill: hex("#D8C65A"), foodEdge: hex("#4A4210"), reticle: [0.95, 0.92, 0.84], rim: 0.7,
+    foodFill: hex("#D8C65A"), foodEdge: hex("#4A4210"), reticle: [0.95, 0.92, 0.84], rim: 0.7, gain: 0.84,
+    fillA: hex("#B4501A"), fillB: hex("#1F6A9E"), mark: 0.55,
   },
 };
 
@@ -86,63 +90,6 @@ function hasGpu() {
 function rgbCss(c, a = 1) {
   return `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`;
 }
-
-const SCENT_VS = `#version 300 es
-precision highp float;
-const vec2 POS[6] = vec2[6](
-  vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 1.0),
-  vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(1.0, 1.0)
-);
-out vec2 v_uv;
-void main() {
-  vec2 p = POS[gl_VertexID];
-  v_uv = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
-  gl_Position = vec4(p, 0.0, 1.0);
-}`;
-
-const SCENT_FS = `#version 300 es
-precision highp float;
-in vec2 v_uv;
-uniform sampler2D u_scent;
-uniform vec3 u_bg;
-uniform vec3 u_grid;
-uniform vec3 u_food0;
-uniform vec3 u_home0;
-uniform vec3 u_food1;
-uniform vec3 u_home1;
-uniform float u_showFood;
-uniform float u_showHome;
-uniform float u_isDark;
-uniform vec2 u_worldSize;
-uniform vec4 u_view; // x, y, width, height in world units
-out vec4 outColor;
-
-void main() {
-  vec3 col = u_bg;
-
-  // Subtle field survey grid (every 64 world units) for nature-documentary instrument feel
-  vec2 wp = u_view.xy + v_uv * u_view.zw;
-  vec2 g = abs(fract(wp / 64.0 - 0.5) - 0.5) / fwidth(wp / 64.0);
-  float line = 1.0 - min(min(g.x, g.y), 1.0);
-  col = mix(col, u_grid, line * 0.28);
-
-  // Soft scent texture (R=c0 food, G=c0 home, B=c1 food, A=c1 home)
-  vec4 s = texture(u_scent, wp / u_worldSize);
-  float f0 = pow(s.r, 0.78) * u_showFood;
-  float h0 = pow(s.g, 0.88) * u_showHome;
-  float f1 = pow(s.b, 0.78) * u_showFood;
-  float h1 = pow(s.a, 0.88) * u_showHome;
-
-  float homeBoost = mix(0.24, 0.30, u_isDark);
-  float foodBoost = mix(0.58, 0.68, u_isDark);
-
-  col = mix(col, u_home0, clamp(h0 * homeBoost, 0.0, 0.45));
-  col = mix(col, u_home1, clamp(h1 * homeBoost, 0.0, 0.45));
-  col = mix(col, u_food0, clamp(f0 * foodBoost, 0.0, 0.72));
-  col = mix(col, u_food1, clamp(f1 * foodBoost, 0.0, 0.72));
-
-  outColor = vec4(col, 1.0);
-}`;
 
 const THING_VS = `#version 300 es
 precision highp float;
@@ -290,21 +237,8 @@ function createWebGL2Renderer(canvas, maxAnts) {
   const isSoftware = SOFTWARE.test(rendererInfo);
 
   // Programs
-  const scentProg = createProgram(gl, SCENT_VS, SCENT_FS);
   const thingProg = createProgram(gl, THING_VS, THING_FS);
   const overlayProg = createProgram(gl, OVERLAY_VS, OVERLAY_FS);
-
-  // Scent RGBA8 texture (256 x 160)
-  const scentRGBA = new Uint8Array(FIELD_W * FIELD_H * 4);
-  const scentTex = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, scentTex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, FIELD_W, FIELD_H, 0, gl.RGBA, gl.UNSIGNED_BYTE, scentRGBA);
-
-  const scentVao = gl.createVertexArray();
 
   // Shared unit quad corners
   const quadCorners = new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]);
@@ -339,23 +273,10 @@ function createWebGL2Renderer(canvas, maxAnts) {
   gl.bindVertexArray(null);
 
   const antPass = createAntPass(gl, maxAnts);
+  const ground = createGroundPass(gl);
+  let dpr = 1;
 
   // Cache uniform locations
-  const uScent = {
-    scent: gl.getUniformLocation(scentProg, "u_scent"),
-    bg: gl.getUniformLocation(scentProg, "u_bg"),
-    grid: gl.getUniformLocation(scentProg, "u_grid"),
-    food0: gl.getUniformLocation(scentProg, "u_food0"),
-    home0: gl.getUniformLocation(scentProg, "u_home0"),
-    food1: gl.getUniformLocation(scentProg, "u_food1"),
-    home1: gl.getUniformLocation(scentProg, "u_home1"),
-    showFood: gl.getUniformLocation(scentProg, "u_showFood"),
-    showHome: gl.getUniformLocation(scentProg, "u_showHome"),
-    isDark: gl.getUniformLocation(scentProg, "u_isDark"),
-    worldSize: gl.getUniformLocation(scentProg, "u_worldSize"),
-    view: gl.getUniformLocation(scentProg, "u_view"),
-  };
-
   const uThing = {
     view: gl.getUniformLocation(thingProg, "u_view"),
     px: gl.getUniformLocation(thingProg, "u_px"),
@@ -391,7 +312,8 @@ function createWebGL2Renderer(canvas, maxAnts) {
     isSoftware,
     ready: antPass.ready,
 
-    resize(cssW, cssH, dpr) {
+    resize(cssW, cssH, density) {
+      dpr = density;
       const pw = Math.max(1, Math.round(cssW * dpr));
       const ph = Math.max(1, Math.round(cssH * dpr));
       if (canvas.width !== pw || canvas.height !== ph) {
@@ -404,12 +326,6 @@ function createWebGL2Renderer(canvas, maxAnts) {
     render(frame) {
       const {
         theme,
-        scentMode,
-        field0Food,
-        field0Home,
-        field1Food,
-        field1Home,
-        hasColony1,
         things,
         thingCount,
         ants,
@@ -421,52 +337,18 @@ function createWebGL2Renderer(canvas, maxAnts) {
       } = frame;
 
       const pal = theme === "dark" ? PALETTES.dark : PALETTES.light;
-      const showFood = scentMode === "both" || scentMode === "food" ? 1 : 0;
-      const showHome = scentMode === "both" || scentMode === "home" ? 1 : 0;
-
       // Upload only what changed since the last draw. A new context starts with nothing uploaded.
       const changed = frame.version !== uploadedVersion;
       uploadedVersion = frame.version;
 
-      if (changed && (showFood || showHome)) {
-        // Pack the visible scent channels into the RGBA8 texture
-        const nCells = FIELD_W * FIELD_H;
-        for (let i = 0; i < nCells; i++) {
-          const o = i << 2;
-          if (showFood) {
-            scentRGBA[o] = field0Food[i];
-            scentRGBA[o + 2] = hasColony1 ? field1Food[i] : 0;
-          }
-          if (showHome) {
-            scentRGBA[o + 1] = field0Home[i];
-            scentRGBA[o + 3] = hasColony1 ? field1Home[i] : 0;
-          }
-        }
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, scentTex);
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FIELD_W, FIELD_H, gl.RGBA, gl.UNSIGNED_BYTE, scentRGBA);
-      }
-
       const view = frame.view; // from camera.js
       const px = view.w / WORLD_W;
 
-      // 1. Background + Scent pass
+      // 1. Ground and scent, over the whole field
+      const colors = SPRITE_COLORS[theme === "dark" ? "dark" : "light"];
+      const zoom = WORLD_W / view.w;
       gl.disable(gl.BLEND);
-      gl.useProgram(scentProg);
-      gl.bindVertexArray(scentVao);
-      gl.uniform1i(uScent.scent, 0);
-      gl.uniform3fv(uScent.bg, pal.bg);
-      gl.uniform3fv(uScent.grid, pal.grid);
-      gl.uniform3fv(uScent.food0, pal.foodScent0);
-      gl.uniform3fv(uScent.home0, pal.homeScent0);
-      gl.uniform3fv(uScent.food1, pal.foodScent1);
-      gl.uniform3fv(uScent.home1, pal.homeScent1);
-      gl.uniform1f(uScent.showFood, showFood);
-      gl.uniform1f(uScent.showHome, showHome);
-      gl.uniform1f(uScent.isDark, theme === "dark" ? 1 : 0);
-      gl.uniform2f(uScent.worldSize, WORLD_W, WORLD_H);
-      gl.uniform4f(uScent.view, view.x, view.y, view.w, view.h);
-      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      ground.draw(frame, colors, canvas.width / view.w, zoom, dpr);
 
       gl.enable(gl.BLEND);
 
@@ -493,7 +375,7 @@ function createWebGL2Renderer(canvas, maxAnts) {
       }
 
       // 3. Ants
-      antPass.draw(frame, ANT_COLORS[theme === "dark" ? "dark" : "light"], canvas.width / view.w, WORLD_W / view.w);
+      antPass.draw(frame, colors, canvas.width / view.w, zoom);
 
       // 4. Overlay rings (selected ant reticle & interactive tool brush cursor)
       if (selectedAnt || brush) {
@@ -736,7 +618,8 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}, opt
   let inner = null;
   try {
     if (forced || hasGpu()) inner = createWebGL2Renderer(canvas, maxAnts);
-  } catch {
+  } catch (err) {
+    console.error("WebGL2 drawing failed, using Canvas 2D:", err);
     // The canvas now belongs to WebGL and can never give a 2D context. Use a fresh one.
     const fresh = canvas.cloneNode(false);
     canvas.replaceWith(fresh);

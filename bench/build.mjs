@@ -20,6 +20,7 @@ const MODULES = [
   ["./sheets.js", "web/sheets.js", ["SHEETS"]],
   ["./gl.js", "web/gl.js", ["createProgram", "uniforms"]],
   ["./motion.js", "web/motion.js", ["createMotion", "antLength", "PACKED", "STRIDE_SHARE", "MAX_PHASE_STEP"]],
+  ["./ground.js", "web/ground.js", ["createGroundPass"]],
   ["./ants.js", "web/ants.js", ["createAntPass"]],
   ["./renderer.js", "web/renderer.js", ["createRenderer"]],
   ["./bench.js", "bench/bench.js", []],
