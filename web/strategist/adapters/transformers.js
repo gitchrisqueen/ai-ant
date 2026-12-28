@@ -3,11 +3,19 @@
 
 const DEFAULT_CDN = "https://cdn.jsdelivr.net/npm";
 
-async function defaultImportRuntime(entry) {
+function runtimeUrls(entry) {
   const ver = entry.runtimeVersion;
   const soVer = entry.structuredOutputVersion || ver;
-  const tfUrl = `${DEFAULT_CDN}/@huggingface/transformers@${ver}/dist/transformers.min.js`;
-  const soUrl = `${DEFAULT_CDN}/@huggingface/transformers-structured-output@${soVer}/+esm`;
+  const tfUrl =
+    entry.runtimeSource || `${DEFAULT_CDN}/@huggingface/transformers@${ver}/dist/transformers.min.js`;
+  const soUrl =
+    (Array.isArray(entry.runtimeExtraSources) && entry.runtimeExtraSources[0]) ||
+    `${DEFAULT_CDN}/@huggingface/transformers-structured-output@${soVer}/+esm`;
+  return { tfUrl, soUrl };
+}
+
+async function defaultImportRuntime(entry) {
+  const { tfUrl, soUrl } = runtimeUrls(entry);
   const [tf, so] = await Promise.all([import(tfUrl), import(soUrl)]);
   return {
     pipeline: tf.pipeline,
@@ -38,7 +46,14 @@ function dtypeForDevice(entry, device) {
 }
 
 export async function load(entry, options = {}) {
-  const { onStatus, importRuntime = defaultImportRuntime, device: preferredDevice, cacheDir } = options;
+  const {
+    onStatus,
+    onConfirmFallbackDownload,
+    importRuntime = defaultImportRuntime,
+    device: preferredDevice,
+    detectDeviceFn = detectDevice,
+    cacheDir,
+  } = options;
   const emit = (s) => {
     if (typeof onStatus === "function") onStatus(s);
   };
@@ -58,7 +73,7 @@ export async function load(entry, options = {}) {
     env.cacheDir = cacheDir;
   }
 
-  let device = await detectDevice(entry, preferredDevice);
+  let device = await detectDeviceFn(entry, preferredDevice);
   let dtype = dtypeForDevice(entry, device);
 
   const progressCallback = (info) => {
@@ -87,8 +102,58 @@ export async function load(entry, options = {}) {
     });
   } catch (err) {
     if (device === "webgpu" && !preferredDevice) {
-      device = "wasm";
-      dtype = dtypeForDevice(entry, device);
+      const fallbackDevice = "wasm";
+      const fallbackDtype = dtypeForDevice(entry, fallbackDevice);
+      const fallbackBytes = entry.downloadBytesCpu ?? entry.downloadBytes;
+      const reason = err?.message || "WebGPU initialization failed";
+      const { tfUrl } = runtimeUrls(entry);
+
+      const fallbackDetails = {
+        reason,
+        fromDevice: "webgpu",
+        toDevice: fallbackDevice,
+        fromDtype: dtype,
+        toDtype: fallbackDtype,
+        downloadBytes: fallbackBytes,
+        downloadBytesWebgpu: entry.downloadBytes,
+        downloadBytesCpu: fallbackBytes,
+        source: entry.source,
+        revision: entry.revision,
+        runtime: entry.runtime,
+        runtimeVersion: entry.runtimeVersion,
+        runtimeSource: tfUrl,
+      };
+
+      // Never start a second (CPU/WASM) download without explicit approval (default: false).
+      let approved = false;
+      if (typeof onConfirmFallbackDownload === "function") {
+        try {
+          approved = (await onConfirmFallbackDownload(fallbackDetails)) === true;
+        } catch {
+          approved = false;
+        }
+      }
+
+      if (!approved) {
+        const declineErr = new Error(
+          `WebGPU load failed (${reason}); CPU/WASM fallback download (${fallbackBytes} bytes) was not approved`
+        );
+        declineErr.code = "FALLBACK_DOWNLOAD_DECLINED";
+        emit({
+          state: "error",
+          phase: "fallback-declined",
+          runtime: entry.runtime,
+          model: entry.model,
+          revision: entry.revision,
+          device: "webgpu",
+          downloadBytesCpu: fallbackBytes,
+          message: declineErr.message,
+        });
+        throw declineErr;
+      }
+
+      device = fallbackDevice;
+      dtype = fallbackDtype;
       emit({
         state: "loading",
         phase: "fallback",
@@ -96,7 +161,8 @@ export async function load(entry, options = {}) {
         model: entry.model,
         revision: entry.revision,
         device,
-        message: `WebGPU unavailable (${err?.message || "init failed"}), falling back to WASM CPU`,
+        downloadBytes: fallbackBytes,
+        message: `WebGPU unavailable (${reason}); user approved WASM CPU fallback download`,
       });
       generator = await pipeline("text-generation", entry.source, {
         revision: entry.revision,

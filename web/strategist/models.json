@@ -10,6 +10,12 @@
       "runtime": "transformers.js",
       "runtimeVersion": "4.4.0",
       "structuredOutputVersion": "4.4.0",
+      "runtimeSource": "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.min.js",
+      "runtimeExtraSources": [
+        "https://cdn.jsdelivr.net/npm/@huggingface/transformers-structured-output@4.4.0/+esm",
+        "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/+esm",
+        "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/"
+      ],
       "source": "onnx-community/Qwen3-0.6B-ONNX-OPT",
       "baseSource": "https://huggingface.co/Qwen/Qwen3-0.6B",
       "revision": "4799e655597b49210adb5c1ebe5b9d3bd04005a0",
@@ -41,6 +47,10 @@
       "version": "q4_k_m",
       "runtime": "wllama",
       "runtimeVersion": "4.1.0",
+      "runtimeSource": "https://cdn.jsdelivr.net/npm/@wllama/wllama@4.1.0/esm/index.js",
+      "runtimeExtraSources": [
+        "https://cdn.jsdelivr.net/npm/@wllama/wllama@4.1.0/esm/wasm/wllama.wasm"
+      ],
       "source": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
       "file": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
       "baseSource": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct",
@@ -71,6 +81,12 @@
       "runtime": "transformers.js",
       "runtimeVersion": "4.4.0",
       "structuredOutputVersion": "4.4.0",
+      "runtimeSource": "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.min.js",
+      "runtimeExtraSources": [
+        "https://cdn.jsdelivr.net/npm/@huggingface/transformers-structured-output@4.4.0/+esm",
+        "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/+esm",
+        "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/"
+      ],
       "source": "HuggingFaceTB/SmolLM2-360M-Instruct",
       "baseSource": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct",
       "revision": "a10cc1512eabd3dde888204e902eca88bddb4951",

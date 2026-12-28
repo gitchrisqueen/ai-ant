@@ -6,9 +6,20 @@ import { getAdapter } from "./adapters/index.js";
 
 let activeAdapter = null;
 let activeHandle = null;
+let busy = false;
+let nextConfirmId = 1;
+const pendingConfirms = new Map();
 
 function post(msg) {
   self.postMessage(msg);
+}
+
+function requestFallbackConfirmation(details) {
+  return new Promise((resolve) => {
+    const confirmId = nextConfirmId++;
+    pendingConfirms.set(confirmId, resolve);
+    post({ type: "confirm-fallback", confirmId, details });
+  });
 }
 
 self.onmessage = async (event) => {
@@ -17,28 +28,48 @@ self.onmessage = async (event) => {
   const { id, type } = msg;
 
   try {
-    if (type === "load") {
-      if (activeHandle && activeAdapter) {
-        await activeAdapter.dispose(activeHandle).catch(() => {});
-        activeHandle = null;
-        activeAdapter = null;
+    if (type === "confirm-fallback-reply") {
+      const resolve = pendingConfirms.get(msg.confirmId);
+      if (resolve) {
+        pendingConfirms.delete(msg.confirmId);
+        resolve(msg.approved === true);
       }
+      return;
+    }
 
-      const entry = msg.entry;
-      const adapter = getAdapter(entry?.runtime);
-      const handle = await adapter.load(entry, {
-        onStatus: (status) => post({ type: "status", status }),
-      });
+    if (type === "load") {
+      if (busy) {
+        post({ id, type: "error", message: "worker busy" });
+        return;
+      }
+      busy = true;
+      try {
+        if (activeHandle && activeAdapter) {
+          await activeAdapter.dispose(activeHandle).catch(() => {});
+          activeHandle = null;
+          activeAdapter = null;
+        }
 
-      activeAdapter = adapter;
-      activeHandle = handle;
+        const entry = msg.entry;
+        const adapter = getAdapter(entry?.runtime);
+        const handle = await adapter.load(entry, {
+          onStatus: (status) => post({ type: "status", status }),
+          onConfirmFallbackDownload: requestFallbackConfirmation,
+          device: msg.device || undefined,
+        });
 
-      post({
-        id,
-        type: "loaded",
-        device: handle.device || "unknown",
-        dtype: handle.dtype || null,
-      });
+        activeAdapter = adapter;
+        activeHandle = handle;
+
+        post({
+          id,
+          type: "loaded",
+          device: handle.device || "unknown",
+          dtype: handle.dtype || null,
+        });
+      } finally {
+        busy = false;
+      }
       return;
     }
 
@@ -47,25 +78,38 @@ self.onmessage = async (event) => {
         post({ id, type: "result", rawText: "", durationMs: 0, error: "model not loaded" });
         return;
       }
+      if (busy) {
+        post({ id, type: "result", rawText: "", durationMs: 0, error: "worker busy" });
+        return;
+      }
 
-      const t0 = performance.now();
-      const rawText = await activeAdapter.generate(activeHandle, {
-        messages: msg.messages,
-        jsonSchema: msg.jsonSchema,
-        maxNewTokens: msg.maxNewTokens,
-      });
-      const durationMs = Math.round((performance.now() - t0) * 100) / 100;
-
-      post({ id, type: "result", rawText, durationMs });
+      busy = true;
+      try {
+        const t0 = performance.now();
+        const rawText = await activeAdapter.generate(activeHandle, {
+          messages: msg.messages,
+          jsonSchema: msg.jsonSchema,
+          maxNewTokens: msg.maxNewTokens,
+        });
+        const durationMs = Math.round((performance.now() - t0) * 100) / 100;
+        post({ id, type: "result", rawText, durationMs });
+      } finally {
+        busy = false;
+      }
       return;
     }
 
     if (type === "dispose") {
+      for (const [, resolve] of pendingConfirms) {
+        resolve(false);
+      }
+      pendingConfirms.clear();
       if (activeHandle && activeAdapter) {
         await activeAdapter.dispose(activeHandle).catch(() => {});
       }
       activeHandle = null;
       activeAdapter = null;
+      busy = false;
       post({ id, type: "disposed" });
     }
   } catch (err) {
@@ -73,6 +117,7 @@ self.onmessage = async (event) => {
       id,
       type: "error",
       message: err instanceof Error ? err.message : String(err),
+      code: typeof err?.code === "string" ? err.code : undefined,
     });
   }
 };

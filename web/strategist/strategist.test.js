@@ -5,6 +5,7 @@ import {
   info,
   manifest,
   createStrategist,
+  describeDownload,
   createScriptedStrategist,
   decideScripted,
   scriptedInfo,
@@ -15,10 +16,13 @@ import {
   parseStats,
   createDecisionRecorder,
   createReplayStrategist,
+  commandsAt,
+  checkReplayable,
   TOOLS,
   CONSTRAINED_JSON_SCHEMA,
 } from "./index.js";
 import { getAdapter, listRuntimes } from "./adapters/index.js";
+import * as transformersAdapter from "./adapters/transformers.js";
 
 function makeStats(overrides = {}) {
   const s = new Float32Array(20);
@@ -398,18 +402,32 @@ test("AI strategist loads worker lazily only on load(), returns [] before load, 
     assert.deepEqual(out, []);
   }
 
-  // Verify decision recorder captured all decisions with model & revision
+  // Page applies actions at a later tick (e.g. decided at tick 600, applied at tick 645)
+  recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 5, value: 0.75, appliedTick: 645 });
+  recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 6, value: 1.4, appliedTick: 645 });
+
+  // Verify decision recorder captured all decisions + applied commands with model & revision
   const log = recorder.exportLog();
   assert.equal(log.format, 1);
   assert.equal(log.model.revision, info.revision);
   assert.equal(log.decisions.length, 6);
   assert.equal(log.decisions[0].valid, true);
   assert.equal(log.decisions[1].valid, false);
+  assert.equal(log.applied.length, 2);
 
-  // Replay strategist reproduces the valid recorded decision deterministically
+  // Replay strategist replays at appliedTick (645), NOT decision tick (600)
   const replay = await createReplayStrategist(log);
+  assert.equal(replay.replayable, true);
   await replay.load();
-  assert.deepEqual(await replay.decide(s1), actions1);
+  assert.deepEqual(await replay.decide(s1), [], "must not replay at decision tick 600");
+  const atApplied = await replay.decide(makeStats({ tick: 645 }));
+  assert.deepEqual(
+    atApplied.map(({ tool, value }) => ({ tool, value })),
+    [
+      { tool: "set_foragers", value: 0.75 },
+      { tool: "set_scent", value: 1.4 },
+    ]
+  );
   assert.deepEqual(await replay.decide(makeStats({ tick: 9999 })), []);
   replay.dispose();
 
@@ -467,4 +485,436 @@ test("prompt builder handles Float32Array stats, 12-entry history, and malformed
   assert.equal(safe.ants, 0);
   assert.equal(Object.keys(TOOLS).length, 3);
   assert.equal(CONSTRAINED_JSON_SCHEMA.additionalProperties, false);
+});
+
+test("Finding A: decision timeout terminates wedged worker, prevents pile-up, and reloads from cache", async () => {
+  const workers = [];
+  const statuses = [];
+  let releaseReload = null;
+
+  const strategist = await createStrategist({
+    timeoutMs: 25,
+    loadStallTimeoutMs: 500,
+    onStatus: (s) => statuses.push(s),
+    workerFactory: () => {
+      const idx = workers.length;
+      let terminated = false;
+      const sent = [];
+      const w = {
+        idx,
+        sent,
+        get terminated() {
+          return terminated;
+        },
+        onmessage: null,
+        onerror: null,
+        postMessage(msg) {
+          sent.push(msg);
+          const reply = (payload) => {
+            if (!terminated && typeof w.onmessage === "function") {
+              w.onmessage({ data: payload });
+            }
+          };
+          if (msg.type === "load") {
+            if (idx === 0) {
+              queueMicrotask(() => reply({ id: msg.id, type: "loaded", device: "wasm", dtype: "q4" }));
+            } else {
+              // Hold reload until test verifies calls during reload are blocked
+              releaseReload = () => reply({ id: msg.id, type: "loaded", device: "wasm", dtype: "q4" });
+            }
+          } else if (msg.type === "decide") {
+            if (idx === 0) {
+              // Hang forever on first worker to trigger timeout
+            } else {
+              queueMicrotask(() =>
+                reply({
+                  id: msg.id,
+                  type: "result",
+                  rawText: '{"set_foragers":{"value":0.6,"reason":"fresh worker"}}',
+                  durationMs: 4,
+                })
+              );
+            }
+          }
+        },
+        terminate() {
+          terminated = true;
+        },
+      };
+      workers.push(w);
+      return w;
+    },
+  });
+
+  await strategist.load();
+  assert.equal(workers.length, 1);
+
+  // Trigger a decision that hangs and times out
+  const timedOutRes = await strategist.decide(makeStats({ tick: 300 }), []);
+  assert.deepEqual(timedOutRes, []);
+
+  // First worker must be terminated and only ever received 1 load + 1 decide (no pile-up!)
+  assert.equal(workers[0].terminated, true);
+  assert.deepEqual(
+    workers[0].sent.map((m) => m.type),
+    ["load", "decide"]
+  );
+  assert.ok(statuses.some((s) => s.state === "reloading"));
+  assert.equal(workers.length, 2, "fresh worker should be spawned to reload from cache");
+
+  // Further decide() calls while reloading must return [] and NOT send decide to either worker
+  assert.deepEqual(await strategist.decide(makeStats({ tick: 450 }), []), []);
+  assert.deepEqual(await strategist.decide(makeStats({ tick: 600 }), []), []);
+  assert.deepEqual(
+    workers[0].sent.map((m) => m.type),
+    ["load", "decide"]
+  );
+  assert.deepEqual(
+    workers[1].sent.map((m) => m.type),
+    ["load"]
+  );
+
+  // Finish reload from cache and verify decisions resume cleanly
+  releaseReload();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(statuses.at(-1)?.state, "ready");
+  assert.equal(statuses.at(-1)?.reloaded, true);
+
+  const nextRes = await strategist.decide(makeStats({ tick: 750 }), []);
+  assert.deepEqual(nextRes, [{ tool: "set_foragers", value: 0.6, reason: "fresh worker" }]);
+  strategist.dispose();
+});
+
+test("Finding A: load timeout measures lack of progress (stall), not total time", async () => {
+  // 1. Progress keeps arriving every 15ms for ~75ms (> 35ms stallTimeout) -> succeeds!
+  let slowWorker = null;
+  const okStrategist = await createStrategist({
+    loadStallTimeoutMs: 40,
+    workerFactory: () => {
+      let terminated = false;
+      const w = {
+        get terminated() {
+          return terminated;
+        },
+        onmessage: null,
+        onerror: null,
+        postMessage(msg) {
+          if (msg.type === "load") {
+            let step = 0;
+            const iv = setInterval(() => {
+              if (terminated) {
+                clearInterval(iv);
+                return;
+              }
+              step++;
+              if (step < 5) {
+                w.onmessage?.({ data: { type: "status", status: { state: "loading", progress: step * 20 } } });
+              } else {
+                clearInterval(iv);
+                w.onmessage?.({ data: { id: msg.id, type: "loaded", device: "wasm", dtype: "q4" } });
+              }
+            }, 15);
+          }
+        },
+        terminate() {
+          terminated = true;
+        },
+      };
+      slowWorker = w;
+      return w;
+    },
+  });
+  await okStrategist.load();
+  assert.equal(slowWorker.terminated, false);
+  okStrategist.dispose();
+
+  // 2. No progress arrives for > 30ms -> rejects as stalled and terminates worker
+  let stalledWorker = null;
+  const stalledStrategist = await createStrategist({
+    loadStallTimeoutMs: 30,
+    workerFactory: () => {
+      let terminated = false;
+      const w = {
+        get terminated() {
+          return terminated;
+        },
+        onmessage: null,
+        onerror: null,
+        postMessage() {
+          // Never sends status or loaded
+        },
+        terminate() {
+          terminated = true;
+        },
+      };
+      stalledWorker = w;
+      return w;
+    },
+  });
+  await assert.rejects(stalledStrategist.load(), /stalled/i);
+  assert.equal(stalledWorker.terminated, true);
+  stalledStrategist.dispose();
+});
+
+test("Finding A: dispose() cancels an in-flight load and rejects load() instead of marking ready", async () => {
+  let hangingWorker = null;
+  const statuses = [];
+  const strategist = await createStrategist({
+    loadStallTimeoutMs: 5000,
+    onStatus: (s) => statuses.push(s),
+    workerFactory: () => {
+      let terminated = false;
+      const w = {
+        get terminated() {
+          return terminated;
+        },
+        onmessage: null,
+        onerror: null,
+        postMessage() {
+          // Hang load indefinitely
+        },
+        terminate() {
+          terminated = true;
+        },
+      };
+      hangingWorker = w;
+      return w;
+    },
+  });
+
+  const loadPromise = strategist.load();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(hangingWorker.terminated, false);
+
+  strategist.dispose();
+  assert.equal(hangingWorker.terminated, true);
+  await assert.rejects(loadPromise, (err) => err?.code === "CANCELLED" || err?.name === "AbortError");
+  assert.equal(statuses.some((s) => s.state === "ready"), false);
+  assert.equal(statuses.at(-1)?.state, "disposed");
+});
+
+test("Finding B: recordApplied and commandsAt replay at appliedTick in original order, never guessing", async () => {
+  const recorder = createDecisionRecorder(info);
+  const strategist = await createStrategist({
+    onDecision: (d) => recorder.record(d),
+    workerFactory: () =>
+      createMockWorker({
+        onDecide: () =>
+          '{"set_foragers":{"value":0.8,"reason":"low food"},"set_scent":{"value":1.5,"reason":"strong trail"}}',
+      }),
+  });
+  await strategist.load();
+
+  // Decided at tick 30
+  const actions = await strategist.decide(makeStats({ tick: 30, food: 20 }), []);
+  assert.equal(actions.length, 2);
+
+  // Applied at tick 60, with multiple commands on the exact same appliedTick (including same key order)
+  recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 5, value: 0.8, appliedTick: 60 });
+  recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 6, value: 1.5, appliedTick: 60 });
+  recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 5, value: 0.9, appliedTick: 60 });
+  recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 7, value: 0.3, appliedTick: 90 });
+
+  const log = recorder.exportLog();
+  assert.equal(checkReplayable(log).replayable, true);
+
+  // Pure commandsAt(recording, tick): nothing at decision tick 30, all 3 in original order at appliedTick 60
+  assert.deepEqual(commandsAt(log, 30), []);
+  const at60 = commandsAt(log, 60);
+  assert.deepEqual(
+    at60.map(({ colony, key, value, appliedTick, order }) => ({ colony, key, value, appliedTick, order })),
+    [
+      { colony: 0, key: 5, value: 0.8, appliedTick: 60, order: 0 },
+      { colony: 0, key: 6, value: 1.5, appliedTick: 60, order: 1 },
+      { colony: 0, key: 5, value: 0.9, appliedTick: 60, order: 2 },
+    ]
+  );
+  assert.equal(commandsAt(log, 90).length, 1);
+
+  // Replay strategist also exposes pure commandsAt(tick) and replays by appliedTick
+  const replay = await createReplayStrategist(log);
+  assert.equal(replay.replayable, true);
+  await replay.load();
+  assert.deepEqual(replay.commandsAt(30), []);
+  assert.deepEqual(replay.commandsAt(60), at60);
+  assert.deepEqual(await replay.decide(makeStats({ tick: 30 })), []);
+  const decided60 = await replay.decide(makeStats({ tick: 60 }));
+  assert.deepEqual(
+    decided60.map(({ tool, value }) => ({ tool, value })),
+    [
+      { tool: "set_foragers", value: 0.9 },
+      { tool: "set_scent", value: 1.5 },
+    ]
+  );
+
+  // Validation rejects bad applied entries
+  assert.throws(() => recorder.recordApplied({ decisionIndex: 0, colony: 0, key: "5", value: 0.5, appliedTick: 60 }));
+  assert.throws(() => recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 99, value: 0.5, appliedTick: 60 }));
+  assert.throws(() => recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 5, value: 1.5, appliedTick: 60 }));
+  assert.throws(() => recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 5, value: 0.5, appliedTick: -1 }));
+  assert.throws(() => recorder.recordApplied({ decisionIndex: 0, colony: -1, key: 5, value: 0.5, appliedTick: 60 }));
+
+  replay.dispose();
+  strategist.dispose();
+});
+
+test("Finding B: recordings without applied commands are reported as not replayable without guessing", async () => {
+  const recorder = createDecisionRecorder(info);
+  recorder.record({
+    stats: makeStats({ tick: 30 }),
+    actions: [{ tool: "set_foragers", value: 0.7, reason: "old recording" }],
+    valid: true,
+    durationMs: 10,
+  });
+
+  // Exported log has decisions at tick 30, but zero applied commands
+  const logNoApplied = recorder.exportLog();
+  assert.equal(logNoApplied.decisions.length, 1);
+  assert.equal(logNoApplied.applied.length, 0);
+
+  // Also test legacy shape with missing `applied` property altogether
+  const legacyLog = { format: 1, model: logNoApplied.model, decisions: logNoApplied.decisions };
+
+  for (const rec of [logNoApplied, legacyLog]) {
+    const check = checkReplayable(rec);
+    assert.equal(check.replayable, false);
+    assert.ok(check.reason && check.reason.length > 0);
+    assert.deepEqual(commandsAt(rec, 30), [], "must not guess from decision.tick");
+
+    const statuses = [];
+    const replay = await createReplayStrategist(rec, { onStatus: (s) => statuses.push(s) });
+    assert.equal(replay.replayable, false);
+    assert.ok(replay.replayError);
+    await replay.load();
+    assert.equal(statuses.at(-1)?.state, "not_replayable");
+    assert.equal(statuses.at(-1)?.replayable, false);
+    assert.deepEqual(replay.commandsAt(30), []);
+    assert.deepEqual(await replay.decide(makeStats({ tick: 30 })), []);
+    replay.dispose();
+  }
+});
+
+test("describeDownload reports both sizes, pinned source and pinned runtime", () => {
+  const d = describeDownload();
+  assert.equal(d.downloadBytesWebgpu, 364630301);
+  assert.equal(d.downloadBytesCpu, 412494159);
+  assert.equal(d.revision, info.revision);
+  assert.equal(d.source, info.source);
+  for (const m of manifest.models) {
+    const each = describeDownload(m.id);
+    assert.ok(each.runtimeSources.length > 0, m.id);
+    for (const url of each.runtimeSources) {
+      const pin = url.includes("/onnxruntime-web@") ? "1.31.1" : each.runtimeVersion;
+      assert.ok(url.includes(`@${pin}/`), `${url} is not pinned to ${pin}`);
+    }
+  }
+});
+
+test("a failed WebGPU start never downloads the CPU model unless the callback returns true", async () => {
+  const entry = manifest.models[0];
+  const run = async (onConfirmFallbackDownload) => {
+    const devices = [];
+    const promise = transformersAdapter.load(entry, {
+      onConfirmFallbackDownload,
+      detectDeviceFn: async () => "webgpu",
+      importRuntime: async () => ({
+        env: {},
+        pipeline: async (_task, _source, opts) => {
+          devices.push(opts.device);
+          if (opts.device === "webgpu") throw new Error("no adapter");
+          return { tokenizer: {} };
+        },
+      }),
+    });
+    const error = await promise.then(() => null, (e) => e);
+    return { devices, error };
+  };
+
+  for (const callback of [undefined, () => false, () => "yes", () => Promise.reject(new Error("x"))]) {
+    const { devices, error } = await run(callback);
+    assert.deepEqual(devices, ["webgpu"]);
+    assert.equal(error?.code, "FALLBACK_DOWNLOAD_DECLINED");
+  }
+
+  let asked = null;
+  const approved = await run(async (details) => {
+    asked = details;
+    return true;
+  });
+  assert.equal(approved.error, null);
+  assert.deepEqual(approved.devices, ["webgpu", "wasm"]);
+  assert.equal(asked.downloadBytes, 412494159);
+});
+
+test("the fallback question is relayed from the worker to the page and defaults to no", async () => {
+  for (const [callback, expected] of [[undefined, false], [async () => true, true]]) {
+    let reply = null;
+    const strategist = await createStrategist({
+      onConfirmFallbackDownload: callback,
+      workerFactory: () => {
+        let loadId = null;
+        const w = {
+          onmessage: null,
+          onerror: null,
+          postMessage(msg) {
+            if (msg.type === "load") {
+              loadId = msg.id;
+              queueMicrotask(() => w.onmessage?.({ data: { type: "confirm-fallback", confirmId: 1, details: {} } }));
+            } else if (msg.type === "confirm-fallback-reply") {
+              reply = msg.approved;
+              const data = msg.approved
+                ? { id: loadId, type: "loaded", device: "wasm" }
+                : { id: loadId, type: "error", message: "declined", code: "FALLBACK_DOWNLOAD_DECLINED" };
+              queueMicrotask(() => w.onmessage?.({ data }));
+            }
+          },
+          terminate() {},
+        };
+        return w;
+      },
+    });
+    const error = await strategist.load().then(() => null, (e) => e);
+    assert.equal(reply, expected);
+    assert.equal(error?.code ?? null, expected ? null : "FALLBACK_DOWNLOAD_DECLINED");
+    strategist.dispose();
+  }
+});
+
+test("a reload after a timeout asks the worker for the device that already loaded", async () => {
+  const loads = [];
+  const strategist = await createStrategist({
+    timeoutMs: 20,
+    workerFactory: () => {
+      const w = {
+        onmessage: null,
+        onerror: null,
+        postMessage(msg) {
+          if (msg.type !== "load") return; // decide hangs
+          loads.push(msg.device);
+          queueMicrotask(() => w.onmessage?.({ data: { id: msg.id, type: "loaded", device: "wasm" } }));
+        },
+        terminate() {},
+      };
+      return w;
+    },
+  });
+  await strategist.load();
+  await strategist.decide(makeStats({ tick: 300 }), []);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(loads, [undefined, "wasm"]);
+  strategist.dispose();
+});
+
+test("load() can be retried after the worker factory throws", async () => {
+  let calls = 0;
+  const strategist = await createStrategist({
+    workerFactory: () => {
+      calls++;
+      throw new Error("no workers");
+    },
+  });
+  await assert.rejects(strategist.load(), /no workers/);
+  await assert.rejects(strategist.load(), /no workers/);
+  assert.equal(calls, 2);
+  strategist.dispose();
 });
