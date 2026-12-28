@@ -162,6 +162,8 @@ priv struct World {
     ant_near_food: Vec<i16>
     claim_ant: Vec<u32>
     claim_food: Vec<u16>
+    claim_key: Vec<u32>
+    heap_claims: Vec<u32>
     hatch_idx: Vec<u32>
 
     // Pending scent deposits for current tick (zero-alloc)
@@ -172,7 +174,12 @@ priv struct World {
     // Parent selection scratch buffers (zero-alloc)
     cand_idx: Vec<u32>
     cand_score: Vec<u32>
+    // Parent group per colony, in top_idx from colony * max_ants: `above` sure members,
+    // then `ties` who draw for the remaining `take` places.
     top_idx: Vec<u32>
+    pool_above: [u32; 2]
+    pool_ties: [u32; 2]
+    pool_take: [u32; 2]
 
     // Brood SoA (fixed capacity = max_ants)
     brood_count: u32
@@ -355,6 +362,8 @@ priv fn world_new(
         ant_near_food: Vec.filled<i16>(cap, -1i16)
         claim_ant: Vec.filled<u32>(cap, 0u32)
         claim_food: Vec.filled<u16>(cap, 0u16)
+        claim_key: Vec.filled<u32>(cap, 0u32)
+        heap_claims: Vec.filled<u32>(MAX_THINGS, 0u32)
         hatch_idx: Vec.filled<u32>(cap, 0u32)
 
         dep_cell: Vec.filled<u32>(cap, 0u32)
@@ -363,7 +372,10 @@ priv fn world_new(
 
         cand_idx: Vec.filled<u32>(cap, 0u32)
         cand_score: Vec.filled<u32>(cap, 0u32)
-        top_idx: Vec.filled<u32>(cap, 0u32)
+        top_idx: Vec.filled<u32>(2u64 * cap, 0u32)
+        pool_above: [0u32, 0u32]
+        pool_ties: [0u32, 0u32]
+        pool_take: [0u32, 0u32]
 
         brood_count: 0u32
         brood_colony: Vec.filled<u8>(cap, 0u8)

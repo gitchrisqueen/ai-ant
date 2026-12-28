@@ -1187,3 +1187,93 @@ test "hunger: a starved larva is removed without disturbing the brood that moves
     assert w.brood_gen[0] == 5u32
     assert w.brood_hunger[0] == 8u16
 }
+
+// --- Order: contested loads and parent ties ---
+
+// Exchanges the two ants' slots, as if they had been added the other way round.
+priv fn test_swap_ants(mut w: World) {
+    let x = w.ant_x[0]
+    w.ant_x[0] = w.ant_x[1]
+    w.ant_x[1] = x
+    let y = w.ant_y[0]
+    w.ant_y[0] = w.ant_y[1]
+    w.ant_y[1] = y
+    let col = w.ant_colony[0]
+    w.ant_colony[0] = w.ant_colony[1]
+    w.ant_colony[1] = col
+    let age = w.ant_max_age[0]
+    w.ant_max_age[0] = w.ant_max_age[1]
+    w.ant_max_age[1] = age
+}
+
+// Two ants of two colonies on a heap with one load. Returns the colony that got it.
+priv fn test_contest(seed: u32, swapped: bool) -> u32 {
+    let .Some(w) = world_new(seed, 4u32, 4u32, 2u32, 2u32, 0u32, 0u32) else {
+        return 9u32
+    }
+    test_wall_setup(mut w)
+    w.thing_count = 0u32
+    w.outside_share[1] = 1.0f32
+    if swapped { test_swap_ants(mut w) }
+    let _ = apply_input(mut w, 1u32, 2.0f32, 2.0f32, 1.0f32)
+    step_one_tick(mut w)
+    for i in 0u64..2u64 {
+        if w.ant_state[i] == STATE_CARRY { return w.ant_colony[i].to_u32() }
+    }
+    9u32
+}
+
+test "order: who gets a contested load does not depend on the order ants were added" {
+    let wins: [u32; 2] = [0u32, 0u32]
+    for seed in 1u32..41u32 {
+        let a = test_contest(seed, false)
+        assert a < 2u32
+        assert test_contest(seed, true) == a
+        wins[a.to_u64()] += 1u32
+    }
+    assert wins[0] >= 8u32 && wins[1] >= 8u32
+}
+
+// Eleven adults (so the parent group has two places) with these delivery counts.
+// Lays `eggs` eggs and counts how often each slot's generation came through.
+priv fn test_parents(scores: [u16; 11], eggs: u32, mut seen: [u32; 11]) -> u32 {
+    let .Some(w) = world_new(7u32, 4u32, 4u32, 2048u32, 1u32, 0u32, 0u32) else {
+        return 9999u32
+    }
+    if !set_colony_start_adults(mut w, 0u32, 11u32) { return 9999u32 }
+    w.mutation_rate = 0.0f32
+    for i in 0u64..11u64 {
+        w.ant_deliv_recent[i] = scores[i]
+        // Powers of two: the child's generation names the higher parent.
+        w.ant_gen[i] = 1u32 << i.to_u32()
+    }
+    for e in 0u32..eggs {
+        lay_egg(mut w, 0u32)
+        let top = w.brood_gen[e.to_u64()] - 1u32
+        for i in 0u64..11u64 {
+            if top == (1u32 << i.to_u32()) { seen[i] += 1u32 }
+        }
+    }
+    eggs
+}
+
+test "order: a seeded draw breaks ties for the last parent places" {
+    // Slot 1 is ahead; slots 3, 5 and 9 tie for the second place.
+    let scores: [u16; 11] = [0, 8, 0, 2, 0, 2, 0, 0, 0, 2, 0]
+    let seen: [u32; 11] = [0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32]
+    assert test_parents(scores, 600u32, mut seen) == 600u32
+    // Slot 1 is a parent every time, so it is the higher parent when the other is slot 0.
+    assert seen[1] == 0u32
+    assert seen[3] > 120u32 && seen[5] > 120u32 && seen[9] > 120u32
+    assert seen[3] + seen[5] + seen[9] == 600u32
+}
+
+test "order: with one adult that delivered, the other parent is another adult" {
+    let scores: [u16; 11] = [0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0]
+    let seen: [u32; 11] = [0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32]
+    assert test_parents(scores, 400u32, mut seen) == 400u32
+    // Slot 4 as both parents would give generation 17 every time.
+    for i in 0u64..4u64 { assert seen[i] == 0u32 }
+    assert seen[4] > 80u32 && seen[4] < 240u32
+    for i in 5u64..11u64 { assert seen[i] > 0u32 }
+}
