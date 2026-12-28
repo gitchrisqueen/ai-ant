@@ -2,7 +2,7 @@
 
 An ant colony simulator in Blood and WebAssembly, for watching colonies live, breed and compete in a web page.
 
-**Status (2026-12-28): prototype.** It runs. The last full behaviour run, 6 of 7 passing, was on an older engine (`52630b4`).
+**Status (2026-12-28): prototype.** It runs. 6 of its 9 behaviour tests pass: growth, shock and inherit-selection fail.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-light.png">
@@ -54,8 +54,8 @@ node scenarios/run.mjs --no-bench         # behaviour tests, 10 seeds (minutes)
 node .github/scripts/run-tests.mjs         # JavaScript tests, after ./dev wasm
 ```
 
-Behaviour tests (pass rules version 5, 10 seeds) on the older engine at commit `52630b4`: **6 of 7 pass.**
-The pass rules are in [scenarios/scenarios.mjs](scenarios/scenarios.mjs).
+Behaviour tests, full run of 2026-12-28: pass rules version 6, 10 seeds, engine module with SHA-256
+starting `ef7d27fd`. **6 of 9 pass.** The pass rules are in [scenarios/scenarios.mjs](scenarios/scenarios.mjs).
 
 | Test | What it asks | Result |
 |---|---|---|
@@ -63,23 +63,19 @@ The pass rules are in [scenarios/scenarios.mjs](scenarios/scenarios.mjs).
 | trail | Do ants gather on the scented path to food? | pass |
 | reroute | Do they find a way round a new wall? | pass |
 | switch | Do they move to a new food source? | pass |
-| growth | Does a fed colony grow and a starved one shrink? | pass |
-| shock | Does a colony recover after losing ants? | pass |
-| inherit | Do genes shift when the best carriers breed? | **fail** (shift 0.016, needs 0.05) |
-
-Since that run the engine has changed, including the survival fix, merged in `38495aa`.
-The full run on the merged engine is still to come.
-
-At `52630b4`, colonies with default settings died out by about 16 simulated minutes, because eaten food
-heaps left crumbs that stopped new food ([issue 16](https://github.com/gitchrisqueen/ai-ant/issues/16)).
+| growth | Does a fed colony grow and a starved one shrink? | **fail** |
+| shock | Does a colony recover after losing ants? | **fail** |
+| inherit-genes | Do children get their parents' genes, changed only by mutation? | pass |
+| inherit-selection | Do genes shift when the best carriers breed? | **fail** |
+| survive | Does a colony live for 30 minutes, and die without food? | pass |
 
 CI runs the build, the unit tests and the determinism test. It reports a quick run of the other behaviour tests and does not enforce them.
 
 ## Limits
 
 - It is a prototype. Blood is a pre-alpha language, pinned to v0.0.25.
-- Long-run survival and the behaviour tests are not yet confirmed on the merged engine.
-- Inherit failed on the last full run. Do not claim that colonies evolve.
+- Growth and shock fail. Do not claim that colonies grow and recover as the rules ask.
+- Inherit-selection fails. Do not claim that colonies evolve.
 - The parents of each egg are picked from the workers that carried the most food. That is a shortcut, not how ant colonies breed.
 - Some modes in the page are listed as coming next.
 - The optional AI strategist works when the page is served, as `./play` does, not when `ai-ant.html` is opened from disk. Its AI model needs WebGPU.
