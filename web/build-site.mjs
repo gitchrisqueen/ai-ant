@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Builds build/site/ and a self-contained build/ai-ant.html that opens directly from disk (file://).
+// Builds build/site/ (the home page, with the simulation under play/) and a self-contained
+// build/ai-ant.html of the simulation alone, which opens directly from disk (file://).
 // Zero external dependencies; uses only Node built-ins.
 
 import {
@@ -15,6 +16,8 @@ import {
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
+
+import { buildHome } from "./home/build-home.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
@@ -246,7 +249,8 @@ function copyWebToSite(webDir, siteDir) {
   mkdirSync(siteDir, { recursive: true });
 
   for (const entry of readdirSync(webDir)) {
-    if (entry === "build-site.mjs" || !isPublished(entry)) continue;
+    // home/ is the source of the home page, which buildHome writes to the site's root.
+    if (entry === "build-site.mjs" || entry === "home" || !isPublished(entry)) continue;
     const src = join(webDir, entry);
     const dst = join(siteDir, entry);
     const st = statSync(src);
@@ -276,41 +280,44 @@ export async function buildSite(options = {}) {
   const flagsSource = `export const AI_MODELS = ${aiModels};\n`;
 
   mkdirSync(buildDir, { recursive: true });
-  copyWebToSite(webDir, siteDir);
-  writeFileSync(join(siteDir, "flags.js"), flagsSource, "utf8");
+  rmSync(siteDir, { recursive: true, force: true });
+  const playDir = join(siteDir, "play");
+  copyWebToSite(webDir, playDir);
+  writeFileSync(join(playDir, "flags.js"), flagsSource, "utf8");
   if (!aiModels) {
-    for (const path of AI_ONLY_FILES) rmSync(join(siteDir, path), { recursive: true, force: true });
+    for (const path of AI_ONLY_FILES) rmSync(join(playDir, path), { recursive: true, force: true });
   }
 
   let hostSource = null;
   if (existsSync(hostPath)) {
     // Copy scenarios/host.mjs verbatim without editing it
-    cpSync(hostPath, join(siteDir, "host.mjs"));
+    cpSync(hostPath, join(playDir, "host.mjs"));
     hostSource = readFileSync(hostPath, "utf8");
   }
 
   const wasmBytes = await checkEngineWasm(wasmPath);
   if (wasmBytes) {
-    writeFileSync(join(siteDir, "ant.wasm"), wasmBytes);
+    writeFileSync(join(playDir, "ant.wasm"), wasmBytes);
   }
 
   const { arenaSource, arenaEntries } = await loadValidatedArenaEntries(arenaDir);
   if (arenaSource) {
     // Only the module the browser imports. The rest of arena/ is command-line tooling for Node.
-    mkdirSync(join(siteDir, "arena"), { recursive: true });
-    cpSync(join(arenaDir, "index.js"), join(siteDir, "arena", "index.js"));
+    mkdirSync(join(playDir, "arena"), { recursive: true });
+    cpSync(join(arenaDir, "index.js"), join(playDir, "arena", "index.js"));
     if (arenaEntries.length > 0) {
-      writeFileSync(join(siteDir, "arena-entries.json"), JSON.stringify(arenaEntries, null, 2), "utf8");
+      writeFileSync(join(playDir, "arena-entries.json"), JSON.stringify(arenaEntries, null, 2), "utf8");
     }
   }
 
   const version = options.version || readVersion();
-  writeFileSync(join(siteDir, "version.json"), `${JSON.stringify(version)}\n`, "utf8");
+  writeFileSync(join(playDir, "version.json"), `${JSON.stringify(version)}\n`, "utf8");
   const licencePath = options.licencePath || resolve(ROOT, "LICENSE");
   const licence = existsSync(licencePath) ? readFileSync(licencePath, "utf8") : "";
-  if (licence) writeFileSync(join(siteDir, "LICENSE.txt"), licence, "utf8");
+  if (licence) writeFileSync(join(playDir, "LICENSE.txt"), licence, "utf8");
   const template = stampAi(stampVersion(readFileSync(join(webDir, "index.html"), "utf8"), version), aiModels);
-  writeFileSync(join(siteDir, "index.html"), stampLicence(template, licence), "utf8");
+  writeFileSync(join(playDir, "index.html"), stampLicence(template, licence), "utf8");
+  buildHome({ siteDir, root: ROOT, wasmBytes, commit: version.commit, licence });
   const htmlTemplate = stampLicence(template, licence, { inline: true });
   const cssText = readFileSync(join(webDir, "styles.css"), "utf8");
   const modules = [
