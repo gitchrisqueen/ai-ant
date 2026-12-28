@@ -181,16 +181,37 @@ Every step also meets its budget, opens from disk and makes no requests.
 
 ## Built: steps 1 and 2
 
-`./dev bench` writes `build/bench.html`. Open it from disk and press **Run full**. It times `web/` against a frozen copy of the renderer at `38495aa`. No frame time or GPU cost has been measured yet.
+`./dev bench` writes `build/bench.html`. Open it from disk and press **Run full**. It times `web/` against a frozen copy of the renderer at `38495aa`.
 
 Changes from the plan above:
 
 - **Sheets use 16 steps, not 32,** for surface direction, shade and coverage. With 32 the page passed 700 kB.
 - **Crowded ants** get a ground-coloured rim, drawn from a blurred mip level of their own shape.
 - **Resting ants** fade in from 3× to 4×, not 2.5× to 4×, until step 4 draws the roof.
-- **Home marks** stop halving at 4×. At 8× they made a dense screen tone. They use the trail fill colour and are faint at 1×.
+- **Home marks** stop halving at 4×. At 8× they made a dense screen tone. Dots are small and faint at 1×. Crosses are 16 units apart, not 12, keep one size and darken with strength, because at 1× they looked like dots.
 - **Predators** are baked (`assets/predators.webp`) but not carried by the page until step 6.
 - **Legs** have three parts with round joints (close sheet). The field sheet keeps two thick parts.
 - `?draw=webgl` in the address uses WebGL2 even where there is no GPU.
 
-Not built yet: food grains, walls, nest roof and cutaway, queen, brood, deaths, the level switching, the new Canvas 2D drawing and everything in step 6.
+Food grains (the food part of step 3) and the A and B nest labels are built too.
+
+Not built yet: walls, nest roof and cutaway, queen, brood, deaths, the level switching, the new Canvas 2D drawing and everything in step 6.
+
+## Measured: steps 1 and 2
+
+At `ab68a73`, AMD Radeon Pro 560X (Metal), WebGL2, 30 samples. Median milliseconds per frame, before / now. **The medians come from one run, and 24 of the 36 rows were marked unstable**, so treat differences under about 30% as noise. Food grains and nest labels were added after this run.
+
+| Ants | Density | 1× | 3× | 8× |
+|---|---|---|---|---|
+| 1,000 | 1 | 4.77 / 2.44 | 4.92 / 2.51 | 4.30 / 2.03 |
+| 5,000 | 1 | 4.13 / 2.20 | 4.50 / 2.29 | 4.45 / 4.05 |
+| 20,000 | 1 | 5.02 / 3.58 | 6.99 / 4.44 | 5.18 / 8.95 |
+| 1,000 | 2 | 18.14 / 8.10 | 15.52 / 9.07 | 12.20 / 11.27 |
+| 5,000 | 2 | 16.04 / 3.81 | 16.56 / 10.62 | 12.76 / 11.33 |
+| 20,000 | 2 | 17.26 / 12.80 | 23.54 / 25.34 | 22.84 / 30.34 |
+
+The table is the light theme. Dark was similar; at 20,000 ants and density 2 it measured 15.04 / 15.91, 19.14 / 25.12 and 24.47 / 30.98.
+
+- Up to 5,000 ants, the page's limit, the new drawing was faster in every case.
+- 1,000 ants at density 1 is under the 3 ms target of step 1.
+- It was slower only at 20,000 ants. No work on that is needed for the launch.
