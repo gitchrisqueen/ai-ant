@@ -119,7 +119,7 @@ priv fn step_one_tick(mut w: World) {
         let ny_nest = w.nest_y[cu]
 
         if state == STATE_NEST {
-            w.rng = rng_next(w.rng)
+            w.rng = world_rng_next(w.rng)
             let ang = rng_u01(w.rng) * std.f32.TAU
             let ti = trig_index(ang)
             let tx = w.ant_x[i] + w.cos_lut[ti] * 0.5f32 * temp_rate
@@ -224,7 +224,7 @@ priv fn step_one_tick(mut w: World) {
         let a_scent = if act[2].is_finite() { clamp_f32(act[2], 0.0f32, 1.0f32) } else { 0.0f32 }
 
         // Apply turn (gene 3) and wander (gene 4).
-        w.rng = rng_next(w.rng)
+        w.rng = world_rng_next(w.rng)
         let wander = (rng_u01(w.rng) - 0.5f32) * 2.0f32 * (0.04f32 + 0.24f32 * g_wander)
         let new_head = wrap_tau(head + a_turn * max_turn + wander)
         let nh_idx = trig_index(new_head)
@@ -441,7 +441,7 @@ priv fn step_lifecycle(
         // Inside-nest <-> foraging transitions based on key 5 (outside_share).
         if st == STATE_NEST {
             if e >= 0.75f32 && col_outside[cu] < target_out[cu] {
-                w.rng = rng_next(w.rng)
+                w.rng = world_rng_next(w.rng)
                 let head = rng_u01(w.rng) * std.f32.TAU
                 let hi = trig_index(head)
                 w.ant_state[i] = STATE_SEARCH
@@ -530,18 +530,18 @@ priv fn hatch_brood(mut w: World, b: u64) {
     let col = w.brood_colony[b]
     let cu = col.to_u64()
 
-    w.rng = rng_next(w.rng)
+    w.rng = world_rng_next(w.rng)
     let ang = rng_u01(w.rng) * std.f32.TAU
-    w.rng = rng_next(w.rng)
+    w.rng = world_rng_next(w.rng)
     let rad = rng_u01(w.rng) * (NEST_RADIUS * 0.65f32)
     let ti = trig_index(ang)
     let ax = clamp_f32(w.nest_x[cu] + w.cos_lut[ti] * rad, 2.0f32, w.w_f - 2.0f32)
     let ay = clamp_f32(w.nest_y[cu] + w.sin_lut[ti] * rad, 2.0f32, w.h_f - 2.0f32)
 
-    w.rng = rng_next(w.rng)
+    w.rng = world_rng_next(w.rng)
     let head = rng_u01(w.rng) * std.f32.TAU
     let hi = trig_index(head)
-    w.rng = rng_next(w.rng)
+    w.rng = world_rng_next(w.rng)
     let max_age = 5400.0f32 * (0.8f32 + 0.4f32 * rng_u01(w.rng))
 
     w.ant_x[idx] = ax
@@ -647,9 +647,9 @@ priv fn lay_egg(mut w: World, colony: u32) {
         }
     }
 
-    w.rng = rng_next(w.rng)
+    w.rng = world_rng_next(w.rng)
     let m_pick = (w.rng.to_u64() % pool_len)
-    w.rng = rng_next(w.rng)
+    w.rng = world_rng_next(w.rng)
     let f_pick = (w.rng.to_u64() % pool_len)
     let m_idx = w.top_idx[m_pick].to_u64()
     let f_idx = w.top_idx[f_pick].to_u64()
@@ -695,9 +695,9 @@ priv fn step_food_spawn(mut w: World) {
 
     // Try up to 6 candidate spots away from nests and walls.
     for _ in 0u32..6u32 {
-        w.rng = rng_next(w.rng)
+        w.rng = world_rng_next(w.rng)
         let fx = if span_x > 0.0f32 { margin + rng_u01(w.rng) * span_x } else { w.w_f * 0.5f32 }
-        w.rng = rng_next(w.rng)
+        w.rng = world_rng_next(w.rng)
         let fy = if span_y > 0.0f32 { margin + rng_u01(w.rng) * span_y } else { w.h_f * 0.5f32 }
 
         let ok = true
@@ -720,7 +720,7 @@ priv fn step_food_spawn(mut w: World) {
             }
         }
         if ok {
-            w.rng = rng_next(w.rng)
+            w.rng = world_rng_next(w.rng)
             let amt = 80.0f32 + rng_u01(w.rng) * 80.0f32
             let _ = add_thing(mut w, THING_FOOD, fx, fy, amt, -1i8)
             return

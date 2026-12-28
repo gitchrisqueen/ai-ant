@@ -30,7 +30,7 @@ priv const CROWD_SHIFT: u32 = 4
 priv const SPATIAL_SHIFT: u32 = 7
 
 @overflow(wrap)
-priv fn rng_next(r: u32) -> u32 {
+priv fn world_rng_next(r: u32) -> u32 {
     let x = if r == 0u32 { 0x6D2B_79F5u32 } else { r }
     let a = x ^ (x << 13u32)
     let b = a ^ (a >> 17u32)
@@ -415,12 +415,12 @@ priv fn init_things(mut w: World) {
     let min_y = if w.h_f > margin * 2.0f32 { margin } else { w.h_f * 0.5f32 }
 
     if w.colonies == 1u32 {
-        fr = rng_next(fr)
+        fr = world_rng_next(fr)
         let base_a = rng_u01(fr) * std.f32.TAU
         for h in 0u32..2u32 {
-            fr = rng_next(fr)
+            fr = world_rng_next(fr)
             let dist = 150.0f32 + rng_u01(fr) * 100.0f32
-            fr = rng_next(fr)
+            fr = world_rng_next(fr)
             let a = wrap_tau(base_a + h.to_f32() * std.f32.PI + (rng_u01(fr) - 0.5f32) * 0.7f32)
             let ti = trig_index(a)
             let fx = clamp_f32(w.nest_x[0] + w.cos_lut[ti] * dist, min_x, max_x)
@@ -428,12 +428,12 @@ priv fn init_things(mut w: World) {
             let _ = add_thing(mut w, THING_FOOD, fx, fy, 200.0f32, -1i8)
         }
     } else {
-        fr = rng_next(fr)
+        fr = world_rng_next(fr)
         let base_a = rng_u01(fr) * std.f32.TAU
         for h in 0u32..2u32 {
-            fr = rng_next(fr)
+            fr = world_rng_next(fr)
             let dist = 150.0f32 + rng_u01(fr) * 100.0f32
-            fr = rng_next(fr)
+            fr = world_rng_next(fr)
             let a = wrap_tau(base_a + h.to_f32() * std.f32.PI + (rng_u01(fr) - 0.5f32) * 0.6f32)
             let ti = trig_index(a)
             let dx = w.cos_lut[ti] * dist
@@ -475,22 +475,22 @@ priv fn rebuild_initial_ants(mut w: World) {
         for _ in 0u32..count {
             if w.alive >= w.max_ants { break }
             let idx = w.alive.to_u64()
-            pos_rng = rng_next(pos_rng)
+            pos_rng = world_rng_next(pos_rng)
             let ang = rng_u01(pos_rng) * std.f32.TAU
-            pos_rng = rng_next(pos_rng)
+            pos_rng = world_rng_next(pos_rng)
             let rad = rng_u01(pos_rng) * (NEST_RADIUS * 0.85f32)
             let ti = trig_index(ang)
             let ax = clamp_f32(nx + w.cos_lut[ti] * rad, 2.0f32, w.w_f - 2.0f32)
             let ay = clamp_f32(ny + w.sin_lut[ti] * rad, 2.0f32, w.h_f - 2.0f32)
 
-            pos_rng = rng_next(pos_rng)
+            pos_rng = world_rng_next(pos_rng)
             let head = rng_u01(pos_rng) * std.f32.TAU
             let hti = trig_index(head)
 
             // Lifespan: ~180s (5400 ticks) varied by +/- 20%.
-            pos_rng = rng_next(pos_rng)
+            pos_rng = world_rng_next(pos_rng)
             let max_age = 5400.0f32 * (0.8f32 + 0.4f32 * rng_u01(pos_rng))
-            pos_rng = rng_next(pos_rng)
+            pos_rng = world_rng_next(pos_rng)
             let start_age = rng_u01(pos_rng) * max_age * 0.25f32
 
             w.ant_x[idx] = ax
