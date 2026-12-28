@@ -306,6 +306,11 @@ export async function buildSite(options = {}) {
       exports: ["applyActions", "STRATEGIST_TOOLS"],
     },
     {
+      id: "./runlog.js",
+      src: readFileSync(join(webDir, "runlog.js"), "utf8"),
+      exports: ["createRunLog", "createReplay", "runCommand"],
+    },
+    {
       id: "./charts.js",
       src: readFileSync(join(webDir, "charts.js"), "utf8"),
       exports: ["GENE_LABELS", "drawPopulationChart", "drawGenesChart", "getGeneColor"],

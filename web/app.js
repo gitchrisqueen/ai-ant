@@ -14,6 +14,7 @@ import {
   MAX_THINGS,
 } from "./engine.js";
 import { applyActions } from "./strategist-apply.js";
+import { createRunLog, createReplay, runCommand } from "./runlog.js";
 import { createRenderer } from "./renderer.js";
 import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
 
@@ -143,6 +144,8 @@ async function boot() {
     keys: { 1: 0.04, 2: 0.4, 3: 0.1, 4: 0.65, 5: 0.35, 6: 1.0, 7: 0.5, 9: 0 },
     selectedAntId: -1,
     worldTick: 0, // as last returned by the engine
+    run: null, // start settings, accepted commands and strategist logs since the last restart
+    replay: null, // set while a recording plays back
     lastAntCount: 0,
     stale: true, // the world changed since it was last copied out
     version: 0, // counts copies, so the renderer uploads only new data
@@ -195,6 +198,16 @@ async function boot() {
       throw new Error("Engine failed to create world.");
     }
     const adults = customStartAdults ?? state.startAdults;
+    state.replay = null;
+    state.run = createRunLog({
+      seed: state.seed >>> 0,
+      colonies: state.colonies,
+      brain0: state.brain0,
+      brain1: state.brain1,
+      adults,
+      keys: { ...state.keys },
+    });
+    state.run.strategists = [];
     if (adults !== 100) {
       w.set(0, 8, adults);
       if (state.colonies === 2) w.set(1, 8, adults);
@@ -590,8 +603,7 @@ async function boot() {
     if (!kind) return;
     // For food, value is amount; for others, value is radius
     const val = kind === 1 ? state.brushValue * 4 : state.brushValue;
-    state.world.input(kind, wx, wy, val);
-    state.stale = true;
+    command({ type: "input", kind, x: wx, y: wy, value: val });
   }
 
   let pointerDown = false;
@@ -630,6 +642,85 @@ async function boot() {
     state.brush.visible = false;
   });
 
+  // --- Commands, recording and replay ---
+  const runStatus = document.getElementById("run-status");
+
+  // Every change the visitor or a strategist makes to the world goes through here.
+  function command(entry) {
+    if (state.replay) {
+      state.replay = null;
+      runStatus.textContent = "Replay stopped because the world was changed.";
+    }
+    const ok = state.run.apply(state.world, state.worldTick, entry);
+    state.stale = true;
+    return ok;
+  }
+
+  function showKey(key, value) {
+    state.keys[key] = value;
+    const slider = document.getElementById(`slider-key-${key}`);
+    const out = document.getElementById(`val-key-${key}`);
+    if (slider) slider.value = String(value);
+    if (out) out.textContent = value.toFixed(2);
+    if (key === 9) {
+      document.getElementById("select-key-9").value = String(value);
+      document.getElementById("val-key-9").textContent = value === 1 ? "Random control" : "Best carriers";
+    }
+  }
+
+  // Sets the commands a replay owes at this tick, and ends it with a hash check.
+  function advanceReplay() {
+    const replay = state.replay;
+    if (!replay) return;
+    for (const entry of replay.due(state.worldTick)) {
+      state.run.apply(state.world, entry.tick, entry);
+      if (entry.type === "set" && entry.colony === 0) showKey(entry.key, entry.value);
+      state.stale = true;
+    }
+    if (state.worldTick >= replay.endTick) {
+      const same = String(state.world.hash()) === replay.hash;
+      runStatus.textContent = same
+        ? `Replay finished at tick ${state.worldTick}: the world matches the recording.`
+        : `Replay finished at tick ${state.worldTick}: the world does NOT match the recording.`;
+      state.replay = null;
+      setPaused(true);
+    }
+  }
+
+  function snapshotRun() {
+    const current = stratSlots.map((slot) => slot.recorder?.exportLog()).filter(Boolean);
+    return {
+      format: 1,
+      start: state.run.start,
+      commands: state.run.commands.slice(),
+      endTick: state.worldTick,
+      hash: String(state.world.hash()),
+      strategists: [...state.run.strategists, ...current],
+    };
+  }
+
+  document.getElementById("btn-save-run").addEventListener("click", () => {
+    const saved = snapshotRun();
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(saved)], { type: "application/json" }));
+    link.download = `ai-ant-seed-${saved.start.seed}-tick-${saved.endTick}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    runStatus.textContent = `Saved ${saved.commands.length} commands up to tick ${saved.endTick}.`;
+  });
+
+  document.getElementById("btn-replay-run").addEventListener("click", () => {
+    const saved = state.replay ? state.replay.saved : snapshotRun();
+    for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
+    for (const [key, value] of Object.entries(saved.start.keys)) showKey(Number(key), value);
+    createFreshWorld(saved.start.adults);
+    state.run.strategists = saved.strategists;
+    state.replay = Object.assign(createReplay(saved.commands, saved.endTick), { hash: saved.hash, saved });
+    runStatus.textContent = `Replaying ${saved.commands.length} commands up to tick ${saved.endTick}.`;
+    setPaused(false);
+    advanceReplay();
+  });
+
   // --- Environment & Colony A sliders (keys 1-7 + key 9) ---
   for (const keyNum of [1, 2, 3, 4, 5, 6, 7]) {
     const sl = document.getElementById(`slider-key-${keyNum}`);
@@ -639,7 +730,7 @@ async function boot() {
       const v = Number(sl.value);
       state.keys[keyNum] = v;
       out.textContent = v.toFixed(2);
-      if (state.world) state.world.set(0, keyNum, v);
+      if (state.world) command({ type: "set", colony: 0, key: keyNum, value: v });
     });
   }
 
@@ -649,7 +740,7 @@ async function boot() {
     const v = Number(selectKey9.value);
     state.keys[9] = v;
     valKey9.textContent = v === 1 ? "Random control" : "Best carriers";
-    if (state.world) state.world.set(0, 9, v);
+    if (state.world) command({ type: "set", colony: 0, key: 9, value: v });
   });
 
   // --- Per-colony Strategists (Off / Scripted / AI model) ---
@@ -781,6 +872,7 @@ async function boot() {
       }
     }
     slot.instance = null;
+    if (slot.recorder) state.run?.strategists.push(slot.recorder.exportLog());
     slot.recorder = null;
     slot.appliedLog = [];
     slot.decisionCount = 0;
@@ -1076,7 +1168,7 @@ async function boot() {
           }
           const appliedTick = state.worldTick;
           const applied = applyActions({
-            world: state.world,
+            world: { set: (colony, key, value) => command({ type: "set", colony, key, value }) },
             colony: c,
             actions,
             tick: appliedTick,
@@ -1479,10 +1571,14 @@ async function boot() {
         let ticksDone = 0;
         const stepChunk = state.speed >= 16 ? 4 : 1;
         while (ticksDone < ticksBudget) {
-          const runN = Math.min(stepChunk, ticksBudget - ticksDone);
+          const room = state.replay ? state.replay.room(state.worldTick) : Infinity;
+          const runN = Math.min(stepChunk, ticksBudget - ticksDone, room);
+          if (runN <= 0) break;
           state.worldTick = Number(state.world.step(runN));
           state.stale = true;
           ticksDone += runN;
+          advanceReplay();
+          if (state.paused) break;
           if (performance.now() - simStart >= MAX_FRAME_SIM_MS) {
             // Machine is behind: drop remaining accumulated ticks rather than freezing
             accumulatorMs = 0;
