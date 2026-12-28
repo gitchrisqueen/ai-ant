@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One command for the Blood toolchain and site build: ./dev check | test | wasm | smoke | site | all
+# One command for the Blood toolchain and site build: ./dev check | test | wasm | smoke | site | bench | all
 # Runs blood inside the pinned docker image (see Dockerfile). Needs docker and node.
 set -euo pipefail
 
@@ -46,6 +46,9 @@ cmd_smoke() {
     node smoke/smoke.mjs "build/smoke.wasm"
   fi
 }
+cmd_bench() {
+  node bench/build.mjs
+}
 cmd_site() {
   if [[ -f "core/package.blood" ]]; then
     mkdir -p build
@@ -61,6 +64,7 @@ case "${1:-}" in
   wasm)  cmd_wasm ;;
   smoke) cmd_smoke ;;
   site)  cmd_site ;;
+  bench) cmd_bench ;;
   all)   cmd_check; cmd_test; cmd_wasm; cmd_smoke; cmd_site ;;
-  *) echo "usage: ./dev check|test|wasm|smoke|site|all" >&2; exit 2 ;;
+  *) echo "usage: ./dev check|test|wasm|smoke|site|bench|all" >&2; exit 2 ;;
 esac
