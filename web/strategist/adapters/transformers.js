@@ -3,11 +3,13 @@
 
 const DEFAULT_CDN = "https://cdn.jsdelivr.net/npm";
 
-function runtimeUrls(entry) {
+// The structured-output package imports transformers' +esm build, so the adapter must
+// import that same URL or the browser loads the library twice.
+export function runtimeUrls(entry) {
   const ver = entry.runtimeVersion;
   const soVer = entry.structuredOutputVersion || ver;
   const tfUrl =
-    entry.runtimeSource || `${DEFAULT_CDN}/@huggingface/transformers@${ver}/dist/transformers.min.js`;
+    entry.runtimeSource || `${DEFAULT_CDN}/@huggingface/transformers@${ver}/+esm`;
   const soUrl =
     (Array.isArray(entry.runtimeExtraSources) && entry.runtimeExtraSources[0]) ||
     `${DEFAULT_CDN}/@huggingface/transformers-structured-output@${soVer}/+esm`;
@@ -20,8 +22,19 @@ async function defaultImportRuntime(entry) {
   return {
     pipeline: tf.pipeline,
     env: tf.env,
+    ModelRegistry: tf.ModelRegistry,
     StructuredOutputProcessor: so.StructuredOutputProcessor,
   };
+}
+
+async function defaultIsCached(runtime, entry, { device, dtype }) {
+  const check = runtime.ModelRegistry?.is_pipeline_cached;
+  if (typeof check !== "function") return false;
+  return runtime.ModelRegistry.is_pipeline_cached("text-generation", entry.source, {
+    revision: entry.revision,
+    device,
+    dtype,
+  });
 }
 
 async function detectDevice(entry, preferredDevice) {
@@ -49,6 +62,9 @@ export async function load(entry, options = {}) {
   const {
     onStatus,
     onConfirmFallbackDownload,
+    onConfirmDownload,
+    requireDownloadConsent = false,
+    isCached = defaultIsCached,
     importRuntime = defaultImportRuntime,
     device: preferredDevice,
     detectDeviceFn = detectDevice,
@@ -68,7 +84,8 @@ export async function load(entry, options = {}) {
     message: `Loading ${entry.runtime}@${entry.runtimeVersion}`,
   });
 
-  const { pipeline, env, StructuredOutputProcessor } = await importRuntime(entry);
+  const runtime = await importRuntime(entry);
+  const { pipeline, env, StructuredOutputProcessor } = runtime;
   if (cacheDir && env) {
     env.cacheDir = cacheDir;
   }
@@ -91,6 +108,38 @@ export async function load(entry, options = {}) {
       message: info?.status || "Downloading model",
     });
   };
+
+  if (requireDownloadConsent) {
+    let cached = false;
+    try {
+      cached = (await isCached(runtime, entry, { device, dtype })) === true;
+    } catch {
+      cached = false; // a blocked or broken cache counts as not cached
+    }
+    if (!cached) {
+      const bytes = device === "webgpu" ? entry.downloadBytes : (entry.downloadBytesCpu ?? entry.downloadBytes);
+      let approved = false;
+      try {
+        approved =
+          (await onConfirmDownload?.({
+            reason: "The model is no longer in the browser cache",
+            device,
+            dtype,
+            downloadBytes: bytes,
+            source: entry.source,
+            revision: entry.revision,
+          })) === true;
+      } catch {
+        approved = false;
+      }
+      if (!approved) {
+        const err = new Error(`Model is not in the browser cache; downloading ${bytes} bytes again was not approved`);
+        err.code = "DOWNLOAD_DECLINED";
+        emit({ state: "error", phase: "download-declined", code: err.code, device, message: err.message });
+        throw err;
+      }
+    }
+  }
 
   let generator;
   try {
