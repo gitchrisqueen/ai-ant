@@ -12,6 +12,7 @@ import {
   QUICK_TOURNAMENT_SEEDS,
   REPORT_TOURNAMENT_SEEDS,
   checkEntry,
+  createMatch,
   playMatch,
   runTournament,
   verifyResults,
@@ -112,6 +113,7 @@ test("checkEntry refuses bad entries with clear messages", () => {
     ["empty string", "", /empty/i],
     ["invalid JSON", "{bad json", /invalid json/i],
     ["oversized payload", JSON.stringify(baseEntry({ notes: "a".repeat(MAX_ENTRY_BYTES) })), /maximum size/i],
+    ["oversized multibyte UTF-8 before JSON parse", "{" + "🐜".repeat(5000), /maximum size/i],
     ["NUL byte", JSON.stringify(baseEntry()) + "\0", /nul/i],
     ["non-object JSON", "[1,2,3]", /plain json object/i],
     ["null JSON", "null", /plain json object/i],
@@ -217,6 +219,61 @@ test("same match gives identical ant_hash and stats; different inputs change ant
   assert.deepEqual(r1.b.rawStats, r2.b.rawStats);
   assert.notEqual(r1.ant_hash, rDiffSeed.ant_hash);
   assert.notEqual(r1.ant_hash, rSwapped.ant_hash);
+});
+
+test("createMatch chunk sizes 1, 7, and 3600 match playMatch bit-for-bit, and cancel() frees world", async () => {
+  const engine = await loadFakeEngine();
+  const a = checkEntry(readFileSync(join(ENTRIES_DIR, "default-rules.json"), "utf8")).entry;
+  const b = checkEntry(readFileSync(join(ENTRIES_DIR, "trail-harvesters.json"), "utf8")).entry;
+
+  const opts = { seed: 314, ticks: 3600 };
+  const ref = playMatch(engine, a, b, opts);
+
+  for (const chunkSize of [1, 7, 3600]) {
+    const m = createMatch(engine, a, b, opts);
+    let progress;
+    do {
+      progress = m.step(chunkSize);
+      assert.equal(progress.ticksTotal, 3600);
+      assert.ok(progress.ticksDone <= 3600);
+    } while (!progress.done);
+    assert.equal(progress.ticksDone, 3600);
+
+    const res = m.result();
+    assert.equal(res.ant_hash, ref.ant_hash, `chunk size ${chunkSize} ant_hash mismatch`);
+    assert.equal(res.a.score, ref.a.score);
+    assert.equal(res.b.score, ref.b.score);
+    assert.deepEqual(res.a.rawStats, ref.a.rawStats);
+    assert.deepEqual(res.b.rawStats, ref.b.rawStats);
+  }
+
+  // cancel() frees the underlying world and rejects further step/result calls.
+  let freeCount = 0;
+  const trackedEngine = {
+    create(cOpts) {
+      const inner = engine.create(cOpts);
+      return {
+        ...inner,
+        free() {
+          freeCount += 1;
+          return inner.free();
+        },
+      };
+    },
+  };
+  const live = createMatch(trackedEngine, a, b, { seed: 99, ticks: 100 });
+  const p1 = live.step(10);
+  assert.equal(p1.done, false);
+  assert.equal(p1.ticksDone, 10);
+  assert.throws(() => live.result(), /not finished/i);
+  assert.equal(freeCount, 0);
+  assert.equal(live.cancel(), true);
+  assert.equal(freeCount, 1);
+  // Second cancel is idempotent and does not double-free.
+  assert.equal(live.cancel(), false);
+  assert.equal(freeCount, 1);
+  assert.throws(() => live.step(1), /cancelled/i);
+  assert.throws(() => live.result(), /cancelled/i);
 });
 
 test("playMatch always calls world.free() even if step throws", async () => {

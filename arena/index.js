@@ -308,10 +308,16 @@ export function checkEntry(json) {
   let raw = json;
 
   if (typeof json === "string") {
-    const byteLength = utf8Bytes(json).length;
-    if (byteLength === 0) {
+    if (json.length === 0) {
       return fail(["Entry JSON is empty."]);
     }
+    // Every UTF-16 code unit is at least 1 UTF-8 byte; reject huge strings before allocating.
+    if (json.length > MAX_ENTRY_BYTES) {
+      return fail([
+        `Entry exceeds maximum size of ${MAX_ENTRY_BYTES} bytes (string length ${json.length} > ${MAX_ENTRY_BYTES}).`,
+      ]);
+    }
+    const byteLength = utf8Bytes(json).length;
     if (byteLength > MAX_ENTRY_BYTES) {
       return fail([
         `Entry exceeds maximum size of ${MAX_ENTRY_BYTES} bytes (got ${byteLength} bytes).`,
@@ -665,10 +671,11 @@ function nowMs() {
 }
 
 /**
- * Play one two-colony match between entry `a` (colony 0) and entry `b` (colony 1).
+ * Create a steppable two-colony match between entry `a` (colony 0) and entry `b` (colony 1).
  * `module` is the engine object returned by loadEngine() from scenarios/host.mjs.
+ * Returns { step(maxTicks) -> { done, ticksDone, ticksTotal }, result(), cancel() }.
  */
-export function playMatch(module, a, b, options = {}) {
+export function createMatch(module, a, b, options = {}) {
   checkEngineModule(module);
 
   const checkA = checkEntry(a);
@@ -684,14 +691,14 @@ export function playMatch(module, a, b, options = {}) {
   const width = checkDimension("width", options.width ?? DEFAULT_MATCH_OPTIONS.width);
   const height = checkDimension("height", options.height ?? DEFAULT_MATCH_OPTIONS.height);
   const maxAnts = checkInt("maxAnts", options.maxAnts ?? DEFAULT_MATCH_OPTIONS.maxAnts, 1, MAX_ANTS_LIMIT);
-  const ticks = checkInt("ticks", options.ticks ?? DEFAULT_MATCH_OPTIONS.ticks, 1, 10000000);
+  const ticksTotal = checkInt("ticks", options.ticks ?? DEFAULT_MATCH_OPTIONS.ticks, 1, 10000000);
   const startingAdults =
     options.startingAdults === undefined || options.startingAdults === null
       ? null
       : checkInt("startingAdults", options.startingAdults, 1, 10000);
   const worldSettings = normalizeWorldSettings(options.worldSettings);
 
-  const startMs = nowMs();
+  const setupStartMs = nowMs();
   const world = module.create({
     seed,
     width,
@@ -707,10 +714,15 @@ export function playMatch(module, a, b, options = {}) {
     );
   }
 
-  let finalTicks = 0;
-  const statsA = new Float32Array(STATS_COUNT);
-  const statsB = new Float32Array(STATS_COUNT);
-  let antHash;
+  let freed = false;
+  function freeOnce() {
+    if (!freed) {
+      freed = true;
+      world.free();
+      return true;
+    }
+    return false;
+  }
 
   try {
     // 1. World settings (keys 1..4, 9) applied identically to the world.
@@ -765,62 +777,136 @@ export function playMatch(module, a, b, options = {}) {
         }
       }
     }
-
-    // 5. Run simulation.
-    finalTicks = Number(world.step(ticks));
-
-    // 6. Read final stats for both colonies (returns 1 for a full record, else 0).
-    const countA = Number(world.readStats(0, statsA));
-    const countB = Number(world.readStats(1, statsB));
-    if (countA <= 0) {
-      throw new Error("world.readStats returned 0 for colony 0.");
-    }
-    if (countB <= 0) {
-      throw new Error("world.readStats returned 0 for colony 1.");
-    }
-
-    // 7. Read deterministic world hash.
-    antHash = formatAntHash(world.hash());
-  } finally {
-    world.free();
+  } catch (err) {
+    freeOnce();
+    throw err;
   }
 
-  const durationMs = Math.max(0, nowMs() - startMs);
-  const rawA = Array.from(statsA);
-  const rawB = Array.from(statsB);
-  const scored = scoreColonies(rawA, rawB);
+  let elapsedMs = Math.max(0, nowMs() - setupStartMs);
+  let ticksDone = 0;
+  let finalTicks = 0;
+  let done = false;
+  let cancelled = false;
+  let cachedResult = null;
+
+  function finalize() {
+    const finalizeStart = nowMs();
+    const statsA = new Float32Array(STATS_COUNT);
+    const statsB = new Float32Array(STATS_COUNT);
+    let antHash;
+    try {
+      const countA = Number(world.readStats(0, statsA));
+      const countB = Number(world.readStats(1, statsB));
+      if (countA <= 0) {
+        throw new Error("world.readStats returned 0 for colony 0.");
+      }
+      if (countB <= 0) {
+        throw new Error("world.readStats returned 0 for colony 1.");
+      }
+      antHash = formatAntHash(world.hash());
+    } finally {
+      freeOnce();
+    }
+
+    elapsedMs += Math.max(0, nowMs() - finalizeStart);
+    const rawA = Array.from(statsA);
+    const rawB = Array.from(statsB);
+    const scored = scoreColonies(rawA, rawB);
+
+    cachedResult = {
+      seed,
+      ticks: finalTicks,
+      width,
+      height,
+      maxAnts,
+      startingAdults,
+      worldSettings,
+      a: {
+        name: checkA.entry.name,
+        hash: checkA.hash,
+        score: scored.scoreA,
+        alive: scored.aliveA,
+        foodDelivered: scored.foodA,
+        stats: statsToObject(rawA),
+        rawStats: rawA,
+      },
+      b: {
+        name: checkB.entry.name,
+        hash: checkB.hash,
+        score: scored.scoreB,
+        alive: scored.aliveB,
+        foodDelivered: scored.foodB,
+        stats: statsToObject(rawB),
+        rawStats: rawB,
+      },
+      winner: scored.winner,
+      reason: scored.reason,
+      ant_hash: antHash,
+      durationMs: elapsedMs,
+    };
+    done = true;
+  }
 
   return {
-    seed,
-    ticks: finalTicks,
-    width,
-    height,
-    maxAnts,
-    startingAdults,
-    worldSettings,
-    a: {
-      name: checkA.entry.name,
-      hash: checkA.hash,
-      score: scored.scoreA,
-      alive: scored.aliveA,
-      foodDelivered: scored.foodA,
-      stats: statsToObject(rawA),
-      rawStats: rawA,
+    step(maxTicks = ticksTotal - ticksDone) {
+      if (cancelled) {
+        throw new Error("Match was cancelled.");
+      }
+      if (done) {
+        return { done: true, ticksDone, ticksTotal };
+      }
+      const chunk = checkInt("maxTicks", maxTicks, 1, 10000000);
+      const remaining = ticksTotal - ticksDone;
+      const toRun = Math.min(chunk, remaining);
+
+      const stepStart = nowMs();
+      try {
+        finalTicks = Number(world.step(toRun));
+      } catch (err) {
+        freeOnce();
+        throw err;
+      }
+      elapsedMs += Math.max(0, nowMs() - stepStart);
+      ticksDone += toRun;
+
+      if (ticksDone >= ticksTotal) {
+        finalize();
+      }
+      return { done, ticksDone, ticksTotal };
     },
-    b: {
-      name: checkB.entry.name,
-      hash: checkB.hash,
-      score: scored.scoreB,
-      alive: scored.aliveB,
-      foodDelivered: scored.foodB,
-      stats: statsToObject(rawB),
-      rawStats: rawB,
+
+    result() {
+      if (cancelled) {
+        throw new Error("Cannot read result of a cancelled match.");
+      }
+      if (!done || !cachedResult) {
+        throw new Error(`Match is not finished yet (${ticksDone}/${ticksTotal} ticks).`);
+      }
+      return cachedResult;
     },
-    winner: scored.winner,
-    reason: scored.reason,
-    ant_hash: antHash,
-    durationMs,
+
+    cancel() {
+      cancelled = true;
+      return freeOnce();
+    },
   };
+}
+
+/**
+ * Play one two-colony match between entry `a` (colony 0) and entry `b` (colony 1).
+ * `module` is the engine object returned by loadEngine() from scenarios/host.mjs.
+ */
+export function playMatch(module, a, b, options = {}) {
+  const match = createMatch(module, a, b, options);
+  try {
+    while (!match.step().done) {
+      // Default step() executes all remaining ticks in one call.
+    }
+    return match.result();
+  } catch (err) {
+    match.cancel();
+    throw err;
+  }
 }
 
 // ---------- Bradley-Terry MLE (Elo scale) & Paired-Seed Cluster Bootstrap ----------
