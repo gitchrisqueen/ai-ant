@@ -1,144 +1,127 @@
 # Inheritance and lab
 
-2026-12-28. **Measured** means a throwaway engine with the survival rule. **Model** means a small calculation outside it. Other numbers are design choices.
+2026-12-28. **Measured**: run on the engine or a throwaway copy. **Model**: a calculation outside it. Other numbers are choices. New nests on one map have their own design, [`founding.md`](founding.md).
 
-# Part A. New colonies on the same map
+# A. Inheritance the visitor can choose
 
-## Decisions
-
-1. A colony raises new queens once it has **300 adults and 150 stored food**, and is 4 minutes old.
-2. Two ways to found: **with workers** and **alone**. The visitor chooses. The default is with workers first, and both once both are built.
-3. A queen settles away from nests, busy trails, walls and danger.
-4. **At most 8 nests.** Scent is refreshed every 4th tick, which makes 8 affordable.
-5. Each colony has one queen and her mate, and every egg comes from them. The best carriers no longer breed.
-6. **A strong colony replaces a dead queen.** Without this rule the map empties again.
-7. Parent and daughter start friendly and grow apart, as in `docs/defence.md`.
-
-## 1. When, how many, what it costs
-
-| Condition | Value | Real ants |
-|---|---|---|
-| Size | 300 adults | Real, but it varies widely. Harvester ants start at about 10,000 workers and 5 years ([Gordon 2013](https://doi.org/10.1007/s00442-013-2690-z)). In Florida harvester ants, a nest of 726 had young queens or males and one of 554 had none ([Smith & Tschinkel 2006](https://academic.oup.com/jinsectscience/article/6/1/32/870651)). In *Cardiocondyla*, age decided, not size ([Kramer 2015](https://doi.org/10.1371/journal.pone.0137969)) |
-| Store | 150 food | Our choice: raising queens must not starve the colony |
-| Age | 4 minutes, then 3 minutes between rounds | Harvester ants: 5 years, then once a year |
-| Season | None yet. Later, after the first rain of the warm season | Florida harvester ants fly in early summer, usually after heavy rain (same 2006 study) |
-
-A queen costs 10 food and a male 2. A Florida harvester queen holds 4.6 times the energy of a male; the price against a worker (1 food) is a guess.
-
-- **With workers:** 1 queen.
-- **Alone:** 4 queens and 8 males, 56 food.
-
-They grow for 40 s in the nest, where the visitor can see them.
-
-## 2. Two ways to found
-
-| | With workers | Alone |
-|---|---|---|
-| Real species | *Cataglyphis cursor*: a nest splits into about 4 very uneven nests ([Chéron 2011](https://doi.org/10.1890/10-2347.1), abstract) | *Lasius niger*: the queen seals herself in and raises her first brood from her wing muscles and fat ([Aron 2020](https://doi.org/10.1038/s41598-020-70497-x)) |
-| Steps | The queen walks out. A fifth of the adults, at least 40, follow her with 1 food each. They dig in and forage at once | Queens fly to random places, land, look for a spot and dig in. Sealed for 40 s, each raises 6 small workers from her own reserves and opens with 12 food |
-| Parent | Shrinks by exactly that number | Loses only the food |
-| Risk | Low | High: aim for 1 queen in 8. In nature about 1 in 100 survives the first year (Gordon 2013) |
-
-One species does both: *Myrmecina graminicola*. In the lab, 59% of its lone queens survived against 78% with two workers ([preprint, 2023](https://www.biorxiv.org/content/10.1101/2023.06.20.545674.full)). It is our model for "both", where each round is an even draw.
-
-**The danger must come before the first workers.** Measured: 5 workers with 10 food survived 8 minutes in 20 of 20 runs. Beside a colony of 1,000, 6 workers with 12 food survived in 10 of 10. So a lone queen dies in one of three ways: an ant of another colony or a predator catches her in the open, she finds no spot in 60 s, or she fails while sealed. The last is a seeded draw, tuned to reach 1 in 8 overall, and the page says so.
-
-**When a queen dies** (after 10 to 15 minutes, about 6 worker lives): a colony with 100 adults and 50 food raises a daughter from its brood, who takes over. A weaker colony lays no more and fades. *Aphaenogaster senilis* replaces lost queens this way ([Cronin & Monnin 2009](https://doi.org/10.1186/1742-9994-6-24)). Model, 60 minutes, both ways of founding, 100 runs: the map ended empty in **46** without replacement and in **0** with it.
-
-## 3. Choosing a place
-
-One queen, one test every 2 seconds as she walks away from home:
-
-```
-bad  = nest within 200, wall or edge within 40, any alarm scent,
-       or any colony's food or home scent above 0.05
-good = not bad
-dig if good and (food within 150, or this is her third good spot)
-```
-
-After 60 s she digs at her last good spot. If there was none, a lone queen dies, and a group walks home.
-
-Young *Messor* queens avoid ground visited by workers of their species ([Kawecki 1992](https://doi.org/10.1007/BF01240535), search extract only). I found no evidence that queens look for food; that rule is ours.
-
-## 4. Many nests
-
-**Scent.** Today every nest's scent fades and spreads every tick. Instead, each nest takes its turn every 4th tick, with `keep⁴` and a spread of 0.108 instead of 0.03.
-
-| Measured | Every tick | Every 4th tick |
-|---|---|---|
-| Each extra nest | 0.22 to 0.28 ms | **0.13 ms** |
-| One nest, 5,000 ants | 0.90 ms | 0.62 ms |
-| `trail`: ants on the path | 77.7% | 76.0%, passes |
-| `switch`: ants on the new path | 78.4% | 78.1%, passes |
-
-Eight nests with 5,000 ants should take about 1.5 ms here (calculated; not run with 8). Sixteen would add about 1 ms. I still choose 8: there is room to space them, 8 colours stay readable, and `docs/defence.md` uses one bit per colony.
-
-- **Statistics:** `ant_read_stats` works for slots 0 to 7. An empty slot returns 0.
-- **Colours:** 8 colours, each with a number on the nest. Never colour alone.
-- **Ant limit:** one shared limit, 5,000. Food decides the sizes: at default food about 1,600 ants in one nest (measured), and about the same shared between many (model).
-- **Map full:** colonies stop raising queens until a place is free.
-- **A nest dies** when it has no adults and no brood. Its store becomes a food heap, its scent is cleared, and the slot can be used again. Colony numbers are never reused.
-- **Arena:** founding stays off.
-
-## 5. Inheritance
-
-A colony stores two gene sets: its queen's and her mate's.
-
-- **Worker egg:** `inherit(queen, mate)`.
-- **New queen:** `inherit(queen, mate)`. Her mate is a son of another colony: that colony's queen genes, with mutation. The other colony is drawn by number of adults. If there is none, the mate is a stranger from beyond the map, with founder genes.
-
-This replaces *Parents* and key 9, and the three gene sets in `docs/design.md` stage 7. Real queens carry two sets of their own; one is a simplification.
-
-**Family tree:** time runs left to right. Each colony is a bar, as thick as its number of adults, branching where a daughter leaves. A ring marks a new queen, and a cross marks the end, with its cause.
-
-**No one picks winners, but don't promise visible evolution.** In the model, colonies with a better inherited foraging skill ended ahead of a control where the skill did nothing in 58 of 100 hours. Chance is 50. Winter would sharpen this.
-
-## 6. Relations
-
-As in `docs/defence.md`: an **odour gap** of 0 for a daughter founded with workers, 0.5 for a lone queen's, 1 for strangers, rising 0.2 a minute to 1. By default nobody fights. A replacement queen doesn't change her colony's odour.
-
-This fits *Aphaenogaster senilis*: after a split, hostility grew step by step until day 20, when the halves could no longer be reunited ([Ichinose 2009](https://doi.org/10.2108/zsj.26.681), abstract).
-
-## 7. First step: a nest splits
-
-Founding with workers, queen replacement, 8 slots, scent in turns. No flights, no tree, no fights. The visitor sees a queen walk out with a column behind her, and a second nest begin.
-
-Seeds 101 to 110, default settings, fixed now:
-
-| Test | Passes when |
+| Choice | What the page says |
 |---|---|
-| **Splits**, 12 minutes | In 9 of 10 a daughter digs in by minute 7 and has 50 adults 4 minutes later |
-| **Honest count** | At each split, the parent loses exactly the adults that left, and food adds up. 10 of 10 |
-| **Off means off** | With founding off, no split in 10 of 10 |
-| **Never empty**, 60 minutes | Someone is alive in 10 of 10, and at least one queen was replaced in each |
-| **Speed** | 8 nests and 5,000 ants under 4 ms per tick on a laptop |
+| **Queens** (default) | "One queen lays every egg, and workers never breed. Genes change only when a new queen takes over or starts a nest." |
+| **Valleys** | "We pick the best colonies, as a breeder would. This is where change shows within minutes." |
+| **Random parents** | "The same as Valleys, but winners are drawn by lot. If this changes as much, choosing did nothing." |
 
-**Then:** (2) lone queens: of at least 200, 5 to 20% raise workers. (3) Two gene sets and the family tree: with mutation 0, every ant's genes come from its queen or her mate.
+Today's rule, where the best carriers breed, stays only for old recordings.
 
-## Contract changes for the first step
+## Rules
 
-1. **Setting, key 14**, whole world: founding. 0 off, 1 alone, 2 with workers, 3 both. Engine default 0; the page sets 2. (`docs/defence.md` uses 10 to 13.)
-2. **Colonies:** `ant_new` still starts 1 or 2. The world has 8 slots.
-3. **One tick, step 4:** "Each colony's scent fades and spreads every 4th tick, when `(tick + slot) mod 4 = 0`: `keep⁴`, and 0.108 to each neighbour. New scent is added every tick." Hashes change.
-4. **Ant state 3:** moving to a new nest.
-5. **New exports:**
+1. **Gene sets.** A queen has two, A and B. A male has one. She stores her mate's set, M, for life. Workers keep only the 72 values they live by.
+2. **Egg cell:** `cell = inherit(A, B, key 3)`: each gene from A or B, with small changes.
+3. **Worker:** `(cell + M) / 2`, for every gene. She never breeds.
+4. **New queen:** her A is the cell, her B is M.
+5. **Male:** his one set is an egg cell of his mother.
+6. **Start:** A, B and M are three separate founder draws; the first ants are daughters. `ant_set_founder` fills all three with the given genes.
+7. **Winged brood, mating, founding, replacing a dead queen, choosing a place:** `founding.md`. The mate is a male from another colony, or a stranger with founder genes if there is none.
+8. **Winter** (off by default): every 5 warm minutes, 1 minute of winter. No new food, laying or brood growth; ants stay in. The nest pays `40 + 0.5 × adults` food, evenly over the minute. Once the store is empty, each unpaid second costs every adult 1/40 of full energy. Under 10 adults in spring, the nest dies.
 
-```
-ant_read_nests(handle: u64, mut out: [f32]) -> u32
-  // per used slot: slot, colony number, mother number (0 none), x, y,
-  // queen stage (0 none, 1 laying, 2 walking, 3 sealed), queen x, queen y, founded tick
-ant_read_family(handle: u64, mut out: [f32]) -> u32
-  // per colony ever, oldest first, at most 256: number, mother, mate's colony (0 stranger),
-  // founded tick, ended tick (-1 alive), way (0 start, 1 alone, 2 with workers),
-  // queens so far, most adults
-```
+Real females carry two sets and males one ([Wang 2023](https://doi.org/10.3390/insects14020195)). Averaging is a simplification: real genes can dominate.
 
-## Order of work
+## Settings
 
-Survival, then this first step, then defence steps 1 to 4, then lone queens and the family tree, then Fair Arena. **Valleys moves back but stays:** it is still the only thing I have measured that shows genes changing against a control within minutes. Stage 7 of `docs/design.md` shrinks to adding winter.
+| Setting | Values | Real ants |
+|---|---|---|
+| Queens per nest, key 15 | **1**, 2, 3 | One is common. A species of army ant has up to 19 ([Barth 2014](https://doi.org/10.1371/journal.pone.0105621)) |
+| Mates per queen, key 16 | **1**, 2, 4 | *Lasius niger* is near 1 (search extract, unverified). Most army ant queens mate with about 20 males (Barth 2014) |
+| How much genes change, key 3 | 0 to 1 | No match. Ours is far faster, so that people can see it |
+| Winter, key 17 | **off**, on | Mixed: colony size did not predict worker survival over a mild winter ([Honorio 2021](https://doi.org/10.3390/insects12050379)) |
 
-## Least sure
+With several queens or mates, each egg draws one of each, evenly. More mates make sisters differ more.
 
-- Whether nests that share trails and food stay apart. The model has no map.
-- 300 adults, the 1 in 8, and queen life are choices for watching, not biology.
-- That the 8-nest cost adds up as calculated.
+## Evidence
+
+- **One queen works.** Measured, 10 seeds, 6 minutes, rules and network: ants and food within 12% of today's rule. No average gene moved more than 0.003, against up to 0.022 today.
+- **So one colony does not evolve while its queen lives.** The page must say so.
+- **Correction.** `design.md` says winter makes selection visible. With nests sharing one map's food, it doesn't: better foragers ended ahead in 55 to 63% of modelled hours, with or without winter. Chance is 50%. Winter gives seasons and lost nests, not proof of evolution. Valleys stays the proof.
+
+# B. The lab
+
+## What exists already
+
+- `design.md` section 4: the brain interface, limits, recording, sandbox.
+- `arena-scoring.md` section 5: if-then rules, "format 2".
+- `arena-league.md`: who ranks best in fixed worlds.
+
+The Arena asks **"who is best?"**. The lab asks **"what does this change do, and are we sure?"**. It uses the same engine, entries and recordings.
+
+## Five ways to plug in
+
+| | Way | State |
+|---|---|---|
+| 1 | **Rules**: if-then sentences | Nest rules run today; the page has no editor |
+| 2 | **Network**: paste genes trained elsewhere | Works now, brain kind 1 |
+| 3 | **Program**: 64 steps, no loops | `design.md` stage 8 |
+| 4 | **Language model in the page** | Works on a graphics card, for the nest only |
+| 5 | **Your own program or model, on your computer** | New, below |
+
+**Models choose a letter; they don't write.** On a real graphics card, the default model gave 1 valid JSON answer in 5, at 4 to 23 seconds each. The page now offers six lettered choices instead. Whether it chooses sensibly is not measured. A late or wrong answer means "no change", and the count is shown beside the result.
+
+**Way 5, both directions:**
+
+- **The page asks your program.** You type an address and press Connect. Only `localhost` and `127.0.0.1` are accepted. The page sends `{ "v": 1, "tick", "words", "stats", "choices": [{ "id", "text" }] }` and expects `{ "choice": "C" }`. A small adapter does the same for [Ollama](https://docs.ollama.com/api/openai-compatibility) and llama.cpp (both MIT). Use the page from `./play`: it is served from 127.0.0.1, which [Ollama accepts by default](https://docs.ollama.com/faq) (untested). A public page would need extra settings, and [Chrome asks permission](https://developer.chrome.com/blog/local-network-access).
+- **Your tool runs the lab.** `node lab/run.mjs question.json` prints the result as JSON. Later the same three actions (list measures, run, read a result) are offered through the [Model Context Protocol](https://blog.modelcontextprotocol.io/posts/2026-07-28/), a common way for AI agents to use tools. An agent can then ask its own questions.
+
+## The experiment page
+
+1. **Ask:** one question, one main measure, chosen before the run.
+2. **Two versions, A and B.** The page lists every difference. More than one shows: "You won't know which change did it."
+3. **Run:** the same 20 seeds for both, two worlds side by side.
+4. **Answer:** the average difference with its 95% range, from resampling whole seeds. "Yes" if the range leaves out 0. Otherwise "We can't tell; if there is a difference, it is probably smaller than X."
+5. **Other measures** are listed as "also seen, not tested".
+
+**An AI is compared with three others:** no adviser, the scripted one, and **the same choices drawn at random**. Beating random is the least it must do. Outside models run each seed three times, because their answers vary.
+
+**Worked example (measured, 20 seeds, 2 minutes).** Does scent help ants choose the nearer of two equal heaps?
+
+> **No, the opposite.** With scent, 76% of the food came from the nearer heap; without it, 88%. Difference: -12 points, range -13 to -11, in 20 of 20 seeds. Also seen: with scent the colony brought home about half as much food again.
+
+A likely reason, not tested: scent also keeps the far trail alive.
+
+## Group behaviours
+
+| Behaviour | Measure |
+|---|---|
+| **Trail forming** | Share of outside ants on the path between nest and food |
+| **Choosing the nearer food** | Share of loads from the nearer of two equal heaps |
+| **Following moved food** | Seconds until half the loads come from the new place |
+| **Recovery** | Seconds until deliveries are back at 90%, after half the ants are removed |
+| **Division of work** | How much likelier an ant is to have the same job 30 s later than the mix of jobs predicts. 0 is none, 1 is fixed |
+
+Each is shown with a plain sentence and compared with the same colony with one rule switched off.
+
+## Save and share
+
+- **A question file:** both versions, seeds, measure.
+- **A result file:** also the engine's fingerprint, every seed's values and hashes. Anyone can run it again.
+- **A link** holding the question after `#`, so it needs no server.
+- For ways 4 and 5, the recorded commands. Never an address or a key.
+
+# Build order
+
+| # | Step | Passes when |
+|---|---|---|
+| 1 | **One queen**: key 9 = 2, the page's default | 10 seeds, 6 minutes: no average gene moves over 0.005; ants and food within 20% of today; `survive` passes |
+| 2 | **Lab on the command line** | The worked example repeats. A against A says "can't tell" in 18 of 20 seed sets |
+| 3 | **Lab page and link** | A newcomer repeats the example in 5 minutes. The link gives the same numbers |
+| 4 | **A nest splits**, dead queens replaced | Tests in `founding.md` |
+| 5 | **Your own program**, random-choice control | A 20-line sample steers a colony. Late, wrong or huge answers change nothing. No request before Connect |
+| 6 | **Lone queens, keys 15 and 16, family tree** | With key 3 at 0, every worker gene is the average of one queen set and one mate. Four mates spread sisters wider than one in 9 of 10 |
+| 7 | **Agent tools** | An agent repeats the example without reading the code |
+| 8 | **Valleys** as a lab question | `design.md` stage 1 test |
+| 9 | **Winter** | Nests that can't pay shrink or die; others live |
+
+Defence steps 1 to 4 fit after step 4; war after step 6.
+
+**Staged plan in `design.md`:** stage 1 becomes step 8. Stage 7 becomes steps 1, 4 and 6. Stage 6 loses its claim about selection. The lab is new.
+
+**Contract:** key 9 gains 2, "one queen", only before the first step. Eggs then follow rules 1 to 6. New export `ant_read_queen(handle: u64, colony: u32, mut out: [f32]) -> u32` gives A, B and M, 216 numbers. Network requests: add "and an address on the visitor's own computer, after they press Connect".
+
+**Least sure:** whether averaged network weights still work after many queens; whether any small model beats random choices.
