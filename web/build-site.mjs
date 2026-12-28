@@ -332,6 +332,11 @@ export async function buildSite(options = {}) {
       exports: ["createRunLog", "createReplay", "runCommand"],
     },
     {
+      id: "./recording.js",
+      src: readFileSync(join(webDir, "recording.js"), "utf8"),
+      exports: ["buildWorld", "createCheck", "parseSeed", "readRecording", "MAX_FILE_BYTES", "SEED_MESSAGE"],
+    },
+    {
       id: "./charts.js",
       src: readFileSync(join(webDir, "charts.js"), "utf8"),
       exports: ["GENE_LABELS", "drawPopulationChart", "drawGenesChart", "getGeneColor"],
