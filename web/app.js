@@ -1228,7 +1228,11 @@ async function boot() {
       arenaControls.classList.add("hidden");
       return;
     }
-    arenaStatus.textContent = `Arena ready (${loaded.isStandin ? "running on JS stand-in" : "running on WebAssembly engine"}). Pick two entries or paste JSON below.`;
+    // The stand-in does not match the engine's hashes, so its scores would mean nothing.
+    arenaStatus.textContent = loaded.isStandin
+      ? "Scored matches are off: the page is running its JavaScript stand-in, not the WebAssembly engine. You can still check entries below."
+      : "Arena ready (running on the WebAssembly engine). Pick two entries or paste JSON below.";
+    btnArenaRun.disabled = loaded.isStandin;
     arenaControls.classList.remove("hidden");
 
     if (!arenaSetupDone) {
@@ -1265,6 +1269,7 @@ async function boot() {
       });
 
       btnArenaRun.addEventListener("click", async () => {
+        if (loaded.isStandin) return;
         const entryA = validateArenaJson(arenaJsonA, arenaValidA);
         const entryB = validateArenaJson(arenaJsonB, arenaValidB);
         if (!entryA || !entryB) return;
@@ -1341,7 +1346,7 @@ async function boot() {
           arenaOutput.textContent = `Match failed: ${err && err.message ? err.message : String(err)}`;
         } finally {
           activeArenaCancel = null;
-          btnArenaRun.disabled = false;
+          btnArenaRun.disabled = loaded.isStandin;
           btnArenaCancel.classList.add("hidden");
         }
       });
