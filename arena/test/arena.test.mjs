@@ -551,6 +551,15 @@ test("CLI check, run, and verify work end-to-end and changed results fail verify
       { encoding: "utf8" },
     );
 
+    // A parallel run refuses duplicate seeds, as a serial run does.
+    assert.throws(
+      () =>
+        execFileSync(process.execPath, [CLI_PATH, "run", "--fake", "--jobs", "2", "--seeds", "11,11", "--ticks", "60"], {
+          stdio: "pipe",
+        }),
+      (err) => err.status === 1 && /Duplicate seed/.test(String(err.stderr)),
+    );
+
     // 4. cli verify passes on untouched results
     const verifyOk = execFileSync(
       process.execPath,
@@ -612,6 +621,17 @@ test("tuneEntry rejects overlapping train/test seeds and evaluates on held-out t
 
   const engine = await loadFakeEngine();
   const opp = checkEntry(readFileSync(join(ENTRIES_DIR, "default-rules.json"), "utf8")).entry;
+
+  for (const [train, held, pattern] of [
+    [[11, 11], [101, 202], /Duplicate train seeds: 11/],
+    [[11, 22], [101, 101], /Duplicate test seeds: 101/],
+    [[11, 22], [22, 101], /disjoint/],
+  ]) {
+    assert.throws(
+      () => tuneEntry(engine, { opponents: [opp], trainSeeds: train, testSeeds: held, steps: 1, ticks: 60 }),
+      pattern,
+    );
+  }
 
   const report = tuneEntry(engine, {
     brain: 0,

@@ -96,6 +96,13 @@ export function assertDisjointSeeds(trainSeeds, testSeeds) {
   if (trainSeeds.length === 0 || testSeeds.length === 0) {
     throw new Error("Both trainSeeds and testSeeds must be non-empty.");
   }
+  for (const [name, list] of [["train", trainSeeds], ["test", testSeeds]]) {
+    const repeated = list.filter((s, i) => list.indexOf(s) !== i);
+    if (repeated.length > 0) {
+      // A repeated seed replays one match and narrows the interval with no new evidence.
+      throw new Error(`Duplicate ${name} seeds: ${repeated.join(", ")}.`);
+    }
+  }
   const trainSet = new Set(trainSeeds);
   const overlap = testSeeds.filter((s) => trainSet.has(s));
   if (overlap.length > 0) {

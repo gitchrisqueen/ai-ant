@@ -1061,6 +1061,10 @@ export function computeRanking(validatedEntries, matches, seeds, options = {}) {
     throw new RangeError(`Option "priorDraws" must be a positive finite number (got ${String(priorDraws)}).`);
   }
 
+  if (new Set(seeds).size !== seeds.length) {
+    throw new Error("Duplicate seed in tournament seeds.");
+  }
+
   const n = validatedEntries.length;
   const s = seeds.length;
   const alpha = (1 - confidence) / 2;
