@@ -693,13 +693,30 @@ async function boot() {
   const pointers = new Map();
   let gesture = null;
   let tapStart = null;
+  let lastPaint = null;
   let lastPaintTime = 0;
   let spaceHeld = false;
   let spaceUsed = false;
 
   function paintAt(point) {
     applyCanvasTool(point.x, point.y);
+    lastPaint = point;
     lastPaintTime = performance.now();
+  }
+
+  // A drag places food by time, and the other tools every half brush. So a fast wall has no gaps
+  // and a slow one does not use up the pieces a world can hold.
+  function paintTo(point) {
+    if (state.tool === "food") {
+      if (performance.now() - lastPaintTime >= 45) paintAt(point);
+      return;
+    }
+    const from = lastPaint;
+    const length = Math.hypot(point.x - from.x, point.y - from.y);
+    const step = state.brushValue / 2;
+    for (let done = step; done <= length; done += step) {
+      paintAt({ x: from.x + ((point.x - from.x) * done) / length, y: from.y + ((point.y - from.y) * done) / length });
+    }
   }
 
   canvas.addEventListener("pointerdown", (ev) => {
@@ -752,8 +769,8 @@ async function boot() {
     } else if (gesture === "tap" && state.tool !== "inspect" && Math.hypot(ev.clientX - tapStart.x, ev.clientY - tapStart.y) > 8) {
       gesture = "paint";
       paintAt(tapStart.world);
-    } else if (gesture === "paint" && state.tool !== "inspect" && performance.now() - lastPaintTime >= 45) {
-      paintAt(canvasToWorld(ev));
+    } else if (gesture === "paint" && state.tool !== "inspect") {
+      paintTo(canvasToWorld(ev));
     }
   }
 
@@ -858,7 +875,7 @@ async function boot() {
       viewChanged();
       if (enterHeld && state.tool !== "inspect") {
         // A long step would leave gaps in a wall, so fill the way there. Food is placed once.
-        const parts = state.tool === "food" ? 1 : Math.ceil(step / state.brushValue);
+        const parts = state.tool === "food" ? 1 : Math.ceil((2 * step) / state.brushValue);
         for (let i = 1; i < parts; i++) {
           applyCanvasTool(from.x + ((cursor.x - from.x) * i) / parts, from.y + ((cursor.y - from.y) * i) / parts);
         }
