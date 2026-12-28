@@ -58,7 +58,7 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 | 4 | Wander |
 | 5 | Scent laid |
 | 6 | Pull toward scent |
-| 7 | Chance to leave a trail |
+| 7 | How much trail to leave |
 | 8 to 66 | Network weights and biases, from -4 to 4: 40 + 4, then 12 + 3 |
 | 67 to 71 | Unused, 0 |
 
@@ -138,7 +138,7 @@ ant_hash(handle: u64) -> u64
 | 8 | Adults at the start, per colony, default 100. Only before the first step | 1 to 10,000 |
 | 9 | How parents are picked, whole world: 0 best carriers, 1 at random. Default 0 | 0 or 1 |
 
-Keys 8 and `ant_set_founder` give the same world in either order. Key 9 set to 1 is the control for any claim about evolution.
+Key 8 and `ant_set_founder` give the same world in either order. Key 9 set to 1 is the control for any claim about evolution.
 
 ## One tick, in this order
 
