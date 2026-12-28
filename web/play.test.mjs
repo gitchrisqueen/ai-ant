@@ -10,6 +10,11 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const which = (name) => execFileSync("sh", ["-c", `command -v ${name}`], { encoding: "utf8" }).trim();
+// pyenv and the like put a shell wrapper on PATH, which cannot start on the short PATH below.
+const realProgram = (name) =>
+  name === "python3"
+    ? execFileSync(name, ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).trim()
+    : which(name);
 
 function site() {
   const dir = mkdtempSync(join(tmpdir(), "ai-ant-play-"));
@@ -47,7 +52,7 @@ async function answers(tools) {
   const dir = site();
   const bin = join(dir, "bin");
   mkdirSync(bin);
-  for (const tool of ["bash", "uname", "dirname", ...tools]) symlinkSync(which(tool), join(bin, tool));
+  for (const tool of ["bash", "uname", "dirname", ...tools]) symlinkSync(realProgram(tool), join(bin, tool));
   const child = spawn(join(dir, "play"), { env: { PATH: bin, AI_ANT_NO_OPEN: "1" } });
   try {
     const port = await new Promise((resolve, reject) => {
