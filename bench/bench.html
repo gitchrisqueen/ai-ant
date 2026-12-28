@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI_ANT drawing benchmark</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 16px; background: #fff; color: #111; }
+  button { font: inherit; padding: 6px 14px; margin: 0 8px 8px 0; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { border: 1px solid #bbb; padding: 3px 8px; text-align: right; }
+  textarea { width: 100%; box-sizing: border-box; height: 16em; font: 12px ui-monospace, monospace; }
+  #stage canvas { width: 432px; height: 270px; border: 1px solid #bbb; margin: 0 8px 8px 0; }
+  .warn { color: #a10; font-weight: 600; }
+  @media (max-width: 500px) { #stage canvas { width: 100%; height: auto; } }
+</style>
+</head>
+<body>
+<h1>AI_ANT drawing benchmark</h1>
+<p>Times one frame of the old drawing code ("before") and today's ("now") on the same scenes.
+Keep this tab in front and leave the computer alone while it runs. Full takes a few minutes.</p>
+<p><button id="run-full">Run full</button><button id="run-quick">Run quick</button><button id="copy" disabled>Copy results</button></p>
+<p id="status">Ready.</p>
+<p id="warning" class="warn"></p>
+<div id="stage"></div>
+<div style="overflow-x:auto"><table id="table"></table></div>
+<p><textarea id="text" readonly aria-label="Results as text"></textarea></p>
+<!--BUNDLE-->
+</body>
+</html>

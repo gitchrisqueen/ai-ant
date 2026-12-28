@@ -1969,6 +1969,10 @@ async function boot() {
       selectedAnt: selectedRec,
       brush: state.brush,
       view: camera.view,
+      tick: state.worldTick,
+      epoch: state.worldEpoch,
+      // At 1x the drawing runs one tick behind and glides between the last two
+      blend: state.speed === 1 && !state.paused ? accumulatorMs / TICK_MS : 1,
       reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
       timeSec: now * 0.001,
     });

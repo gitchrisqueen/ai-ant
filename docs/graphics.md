@@ -178,3 +178,19 @@ Every step also meets its budget, opens from disk and makes no requests.
 - WebP sizes: only PNG was measured.
 - Queen and brood were tried as single pictures. Grappling, crumbs, alarm marks and the 1.6 swing were not tried.
 - Blender, WebGPU and decoder figures are second-hand.
+
+## Built: steps 1 and 2
+
+`./dev bench` writes `build/bench.html`. Open it from disk and press **Run full**. It times `web/` against a frozen copy of the renderer at `38495aa`. No frame time or GPU cost has been measured yet.
+
+Changes from the plan above:
+
+- **Sheets use 16 steps, not 32,** for surface direction, shade and coverage. With 32 the page passed 700 kB.
+- **Crowded ants** get a ground-coloured rim, drawn from a blurred mip level of their own shape.
+- **Resting ants** fade in from 3× to 4×, not 2.5× to 4×, until step 4 draws the roof.
+- **Home marks** stop halving at 4×. At 8× they made a dense screen tone. They use the trail fill colour and are faint at 1×.
+- **Predators** are baked (`assets/predators.webp`) but not carried by the page until step 6.
+- **Legs** have three parts with round joints (close sheet). The field sheet keeps two thick parts.
+- `?draw=webgl` in the address uses WebGL2 even where there is no GPU.
+
+Not built yet: food grains, walls, nest roof and cutaway, queen, brood, deaths, the level switching, the new Canvas 2D drawing and everything in step 6.
