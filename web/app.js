@@ -1031,21 +1031,32 @@ async function boot() {
   const arenaJsonB = document.getElementById("arena-json-b");
   const arenaValidA = document.getElementById("arena-valid-a");
   const arenaValidB = document.getElementById("arena-valid-b");
+  const ARENA_MIN_TICKS = 300;
+  const ARENA_MAX_TICKS = 36000;
+  const ARENA_CHUNK_TICKS = 60;
   const arenaOutput = document.getElementById("arena-output");
   const btnArenaRun = document.getElementById("btn-arena-run");
+  const btnArenaCancel = document.getElementById("btn-arena-cancel");
+  const arenaProgress = document.getElementById("arena-progress");
   let arenaSetupDone = false;
+  let activeArenaCancel = null;
 
   function validateArenaJson(textarea, statusEl) {
-    try {
-      const parsed = JSON.parse(textarea.value);
-      if (arenaModule && typeof arenaModule.checkEntry === "function") {
-        const res = arenaModule.checkEntry(parsed);
-        if (res === false || (res && res.ok === false)) {
-          const msg = (res && (res.error || res.reason || res.message)) || "Entry rejected by checkEntry().";
-          statusEl.textContent = `Invalid: ${msg}`;
-          return null;
-        }
+    const rawText = textarea.value;
+    if (arenaModule && typeof arenaModule.checkEntry === "function") {
+      // Pass raw text directly to checkEntry so its 16 KiB limit runs BEFORE JSON.parse.
+      const res = arenaModule.checkEntry(rawText);
+      if (!res || res.ok === false) {
+        const msg = (res && (res.error || (Array.isArray(res.errors) && res.errors.join("; ")) || res.message)) || "Entry rejected by checkEntry().";
+        statusEl.textContent = `Invalid: ${msg}`;
+        return null;
       }
+      const entry = res.entry || JSON.parse(rawText);
+      statusEl.textContent = `Valid entry: ${entry.name || "Unnamed"} (brain ${entry.brain ?? 0})`;
+      return entry;
+    }
+    try {
+      const parsed = JSON.parse(rawText);
       statusEl.textContent = `Valid entry: ${parsed.name || "Unnamed"} (brain ${parsed.brain ?? 0})`;
       return parsed;
     } catch (err) {
@@ -1094,32 +1105,98 @@ async function boot() {
       validateArenaJson(arenaJsonA, arenaValidA);
       validateArenaJson(arenaJsonB, arenaValidB);
 
+      btnArenaCancel.addEventListener("click", () => {
+        if (typeof activeArenaCancel === "function") activeArenaCancel();
+      });
+
       btnArenaRun.addEventListener("click", async () => {
         const entryA = validateArenaJson(arenaJsonA, arenaValidA);
         const entryB = validateArenaJson(arenaJsonB, arenaValidB);
         if (!entryA || !entryB) return;
+
+        // Enforce browser tick limit in JavaScript (not only HTML min/max attributes)
+        const rawTicks = Number(document.getElementById("arena-ticks").value);
+        if (!Number.isFinite(rawTicks) || !Number.isInteger(rawTicks) || rawTicks < ARENA_MIN_TICKS || rawTicks > ARENA_MAX_TICKS) {
+          arenaProgress.textContent = `Ticks must be an integer between ${ARENA_MIN_TICKS} and ${ARENA_MAX_TICKS}.`;
+          return;
+        }
+        const seed = Number(document.getElementById("arena-seed").value) >>> 0 || 1155;
+        const ticks = rawTicks;
+
+        let cancelled = false;
+        let matchHandle = null;
+        activeArenaCancel = () => {
+          cancelled = true;
+          if (matchHandle && typeof matchHandle.cancel === "function") {
+            try {
+              matchHandle.cancel();
+            } catch {
+              // Ignore cancel errors
+            }
+          }
+        };
+
         btnArenaRun.disabled = true;
+        btnArenaCancel.classList.remove("hidden");
         arenaOutput.classList.remove("hidden");
         arenaOutput.textContent = "Running match…";
+        arenaProgress.textContent = `0 / ${ticks} ticks (0%)`;
+
         try {
-          const seed = Number(document.getElementById("arena-seed").value) >>> 0 || 1155;
-          const ticks = Number(document.getElementById("arena-ticks").value) | 0 || 3600;
-          const result = await mod.playMatch(engine, entryA, entryB, { seed, ticks });
+          let result;
+          if (typeof mod.createMatch === "function") {
+            matchHandle = mod.createMatch(engine, entryA, entryB, { seed, ticks });
+            while (!cancelled) {
+              const prog = matchHandle.step(ARENA_CHUNK_TICKS);
+              const doneTicks = prog?.ticksDone ?? 0;
+              const totalTicks = prog?.ticksTotal ?? ticks;
+              const pct = totalTicks > 0 ? Math.min(100, Math.round((doneTicks / totalTicks) * 100)) : 0;
+              arenaProgress.textContent = `${doneTicks} / ${totalTicks} ticks (${pct}%)`;
+              if (prog?.done) break;
+              await new Promise((r) => setTimeout(r, 0));
+            }
+            if (cancelled) {
+              arenaProgress.textContent = "Match cancelled.";
+              arenaOutput.textContent = "Match cancelled by user.";
+              return;
+            }
+            result = matchHandle.result();
+          } else {
+            // Synchronous fallback while arena/index.js createMatch is landing
+            await new Promise((r) => setTimeout(r, 0));
+            if (cancelled) {
+              arenaProgress.textContent = "Match cancelled.";
+              arenaOutput.textContent = "Match cancelled by user.";
+              return;
+            }
+            result = await mod.playMatch(engine, entryA, entryB, { seed, ticks });
+            arenaProgress.textContent = `${ticks} / ${ticks} ticks (100%)`;
+          }
+
           arenaOutput.textContent = JSON.stringify(
             result,
             (_k, v) => (typeof v === "bigint" ? `0x${v.toString(16)}` : v),
             2
           );
+          if (result && result.a && result.b) {
+            arenaProgress.textContent = `Done: ${result.a.name} (${result.a.score}) vs ${result.b.name} (${result.b.score}) — hash ${result.ant_hash}`;
+          }
         } catch (err) {
+          arenaProgress.textContent = "Match failed.";
           arenaOutput.textContent = `Match failed: ${err && err.message ? err.message : String(err)}`;
         } finally {
+          activeArenaCancel = null;
           btnArenaRun.disabled = false;
+          btnArenaCancel.classList.add("hidden");
         }
       });
     }
   }
 
   function switchMode(mode) {
+    if (mode !== "arena" && typeof activeArenaCancel === "function") {
+      activeArenaCancel();
+    }
     state.activeMode = mode;
     for (const b of modeBtns) {
       const active = b.dataset.mode === mode;
