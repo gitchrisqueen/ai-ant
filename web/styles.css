@@ -804,6 +804,17 @@ input[type="range"] {
   }
 }
 
+/* The page is taller than the screen once the charts sit under the world, so the instruments
+   stay in view while it scrolls. */
+@media (min-width: 1025px) {
+  .instruments {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-height: 100vh;
+  }
+}
+
 /* Charts under the world (app.js moves them there on wide screens) */
 .stage-col .inst-section {
   border: 1px solid var(--border);
