@@ -60,7 +60,7 @@ body {
   font-size: 14px;
   line-height: 1.45;
   min-height: 100%;
-  overflow-x: hidden;
+  overflow-x: clip; /* "hidden" would stop the instrument column from sticking */
 }
 
 :focus-visible {
@@ -86,7 +86,7 @@ button {
   transition: background-color 120ms ease, border-color 120ms ease;
 }
 
-button:hover:not(:disabled) {
+button:hover:not(:disabled):not([aria-pressed="true"]):not(.is-active) {
   background: var(--btn-hover);
 }
 
@@ -614,25 +614,73 @@ input[type="range"] {
 
 .strategist-meta {
   font-size: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.strat-card {
   background: var(--bg);
   border: 1px solid var(--border);
+  border-left-width: 3px;
   padding: 8px 10px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 7px;
 }
 
-.strategist-log {
+.strat-card.col-a {
+  border-left-color: var(--accent-a);
+}
+
+.strat-card.col-b {
+  border-left-color: var(--accent-b);
+}
+
+.strat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.strat-active {
   font-family: var(--font-mono);
   font-size: 11px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  padding: 6px 8px;
-  max-height: 120px;
-  overflow-y: auto;
+  color: var(--muted);
+}
+
+.strat-mode-group {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+}
+
+.strat-mode-group button {
+  flex: 1;
+  border-radius: 0;
+  margin-left: -1px;
+  font-size: 12px;
+  padding: 4px 6px;
+  min-height: 29px;
+}
+
+.strat-mode-group button:first-child {
+  border-radius: 3px 0 0 3px;
+  margin-left: 0;
+}
+
+.strat-mode-group button:last-child {
+  border-radius: 0 3px 3px 0;
+}
+
+.strat-answer {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+  word-break: break-word;
 }
 
 .btn-row {
@@ -754,6 +802,40 @@ input[type="range"] {
   .arena-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* The page is taller than the screen once the charts sit under the world, so the instruments
+   stay in view while it scrolls. */
+@media (min-width: 1025px) {
+  .instruments {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-height: 100vh;
+  }
+}
+
+/* Charts under the world (app.js moves them there on wide screens) */
+.stage-col .inst-section {
+  border: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.stage-col .chart-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+  align-items: start;
+}
+
+.stage-col .chart-canvas {
+  height: 150px;
+}
+
+.source-list {
+  margin: 2px 0 0;
+  padding-left: 16px;
+  overflow-wrap: anywhere;
 }
 
 /* Reduced motion */

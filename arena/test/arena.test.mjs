@@ -5,6 +5,7 @@ import { readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync } from "n
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 
 import {
   GENE_COUNT,
@@ -304,7 +305,7 @@ test("playMatch always calls world.free() even if step throws", async () => {
 
 // ---------- 5. Mirror fairness & uncertainty ----------
 
-test("an entry against itself comes out even and identical entries are reported as tied", async () => {
+test("an entry against itself comes out even and identical entries are reported as not separated", async () => {
   const engine = await loadFakeEngine();
   const cloneA = baseEntry({ name: "mirror-a" });
   const cloneB = baseEntry({ name: "mirror-b" });
@@ -316,9 +317,25 @@ test("an entry against itself comes out even and identical entries are reported 
   // With sides swapped on every seed, identical entries must tie exactly!
   assert.equal(results.ranking[0].points, results.ranking[1].points);
   assert.equal(results.ranking[0].scoreRate, 0.5);
-  assert.match(results.ranking[0].rankLabel, /tied/);
+  assert.match(results.ranking[0].rankLabel, /not separated/);
+  assert.equal(results.ranking[0].confidence, 0.95);
+  assert.equal(results.uncertainty.jointClaim, false);
   assert.ok(results.ranking[0].indistinguishableFrom.includes(results.ranking[1].name));
   assert.equal(results.pairwise[0].separable, false);
+  assert.equal(results.pairwise[0].confidence, 0.95);
+
+  // Custom confidence level is stored alongside eloCi/pointsCi/rateCi/eloDiffCi.
+  const results80 = runTournament(engine, [cloneA, cloneB], {
+    seeds,
+    ticks: 600,
+    confidence: 0.8,
+  });
+  assert.equal(results80.ranking[0].confidence, 0.8);
+  assert.equal(results80.pairwise[0].confidence, 0.8);
+  assert.ok(Array.isArray(results80.ranking[0].eloCi));
+  assert.ok(Array.isArray(results80.ranking[0].pointsCi));
+  assert.ok(Array.isArray(results80.ranking[0].rateCi));
+  assert.ok(Array.isArray(results80.pairwise[0].eloDiffCi));
 
   // Also check single-side mirror balance across 20 seeds (no systematic side bias).
   let side0Wins = 0;
@@ -332,6 +349,64 @@ test("an entry against itself comes out even and identical entries are reported 
     Math.abs(side0Wins - side1Wins) <= 8,
     `unexpected side bias in mirror matches: side0=${side0Wins}, side1=${side1Wins}`,
   );
+});
+
+// Wraps an engine and logs, per world in creation order, the seed it received and
+// the forager share (key 5) each side was given, which identifies the entry there.
+function recordingEngine(inner) {
+  const worlds = [];
+  return {
+    worlds,
+    sha256: inner.sha256,
+    create(options) {
+      const world = inner.create(options);
+      const seen = { seed: options.seed, sides: [null, null] };
+      worlds.push(seen);
+      return {
+        ...world,
+        set(colony, key, value) {
+          if (key === 5) seen.sides[colony] = value;
+          return world.set(colony, key, value);
+        },
+      };
+    },
+  };
+}
+
+test("the engine receives every ordered pair once per seed, in schedule order", async () => {
+  const engine = recordingEngine(await loadFakeEngine());
+  const entries = [0.2, 0.4, 0.6].map((share) =>
+    baseEntry({ name: `share-${share}`, settings: { 5: share } }),
+  );
+  runTournament(engine, entries, { seeds: [909, 7], ticks: 60 });
+
+  const expected = [];
+  for (const [x, y] of [[0.2, 0.4], [0.2, 0.6], [0.4, 0.6]]) {
+    for (const seed of [909, 7]) {
+      expected.push({ seed, sides: [x, y] }, { seed, sides: [y, x] });
+    }
+  }
+  assert.deepEqual(engine.worlds, expected);
+});
+
+test("swapping sides cancels a deliberate side advantage", async () => {
+  const engine = await loadFakeEngine(undefined, { sideBias: 0.3 });
+  const cloneA = baseEntry({ name: "mirror-a" });
+  const cloneB = baseEntry({ name: "mirror-b" });
+  const seeds = [101, 202, 303, 404, 505];
+
+  // The advantage is real: colony 0 wins every single-sided match.
+  for (const seed of seeds) {
+    assert.equal(playMatch(engine, cloneA, cloneB, { seed, ticks: 1800 }).winner, "a");
+  }
+
+  const results = runTournament(engine, [cloneA, cloneB], { seeds, ticks: 1800 });
+  assert.equal(results.sideSummary.side0Wins, seeds.length * 2);
+  assert.equal(results.sideSummary.side1Wins, 0);
+  assert.equal(results.ranking[0].points, seeds.length);
+  assert.equal(results.ranking[1].points, seeds.length);
+  assert.equal(results.ranking[0].elo, results.ranking[1].elo);
+  assert.equal(results.pairwise[0].separable, false);
 });
 
 test("runTournament separates a clearly stronger entry from a non-foraging entry", async () => {
@@ -390,7 +465,122 @@ test("fitBradleyTerry handles unbeaten entries finitely and recovers expected El
   assert.ok(Number.isFinite(sweep.elo[0]) && sweep.elo[0] > 1500 && sweep.elo[0] < 2000);
 });
 
-// ---------- 6. CLI check, run, and tamper-detection in verify ----------
+// ---------- 6. Strict verifyResults tamper detection & CLI ----------
+
+test("runTournament requires a module digest and verifyResults catches every tamper vector", async () => {
+  const engine = await loadFakeEngine();
+  const a = checkEntry(readFileSync(join(ENTRIES_DIR, "default-rules.json"), "utf8")).entry;
+  const b = checkEntry(readFileSync(join(ENTRIES_DIR, "trail-harvesters.json"), "utf8")).entry;
+
+  // Refuses to produce a verifiable result when digest cannot be determined.
+  const noDigestEngine = { create: engine.create };
+  assert.throws(
+    () => runTournament(noDigestEngine, [a, b], { seeds: [11, 22], ticks: 300 }),
+    /module SHA-256 digest/i,
+  );
+
+  // Accepts moduleBytes and computes moduleSha256 automatically.
+  const bytes = new Uint8Array([1, 2, 3, 4]);
+  const resWithBytes = runTournament(noDigestEngine, [a, b], {
+    seeds: [11, 22],
+    ticks: 300,
+    moduleBytes: bytes,
+  });
+  assert.equal(resWithBytes.moduleSha256, sha256Hex(bytes));
+
+  // Baseline valid results object.
+  const valid = runTournament(engine, [a, b], { seeds: [11, 22, 33], ticks: 300 });
+  const okReport = verifyResults(engine, valid);
+  assert.equal(okReport.ok, true, okReport.errors.join("; "));
+  assert.equal(okReport.checkedMatches, 6);
+
+  // 1. Duplicated match replacing its side swap -> refused BEFORE replaying.
+  const dupSwap = structuredClone(valid);
+  dupSwap.matches[1] = structuredClone(dupSwap.matches[0]);
+  const dupReport = verifyResults(engine, dupSwap);
+  assert.equal(dupReport.ok, false);
+  assert.equal(dupReport.checkedMatches, 0, "schedule error must fail before replaying");
+  assert.match(dupReport.errors.join(" "), /duplicate match/i);
+  assert.match(dupReport.errors.join(" "), /missing required match/i);
+
+  // 2. Undeclared seed in matches -> refused BEFORE replaying.
+  const badSeed = structuredClone(valid);
+  badSeed.matches[0].seed = 9999;
+  const badSeedReport = verifyResults(engine, badSeed);
+  assert.equal(badSeedReport.ok, false);
+  assert.equal(badSeedReport.checkedMatches, 0);
+  assert.match(badSeedReport.errors.join(" "), /not in declared/i);
+
+  // 3. Missing ranking -> refused.
+  const noRank = structuredClone(valid);
+  delete noRank.ranking;
+  const noRankReport = verifyResults(engine, noRank);
+  assert.equal(noRankReport.ok, false);
+  assert.match(noRankReport.errors.join(" "), /missing required ranking/i);
+
+  // 4. Missing moduleSha256 digest -> refused.
+  const noDigest = structuredClone(valid);
+  noDigest.moduleSha256 = null;
+  const noDigestReport = verifyResults(engine, noDigest);
+  assert.equal(noDigestReport.ok, false);
+  assert.match(noDigestReport.errors.join(" "), /missing a valid 64-character hex moduleSha256/i);
+
+  // 5. Edited confidence interval in ranking & pairwise -> refused.
+  const editedRankingCi = structuredClone(valid);
+  const nonAnchor = editedRankingCi.ranking.find((r) => !r.isAnchor);
+  nonAnchor.eloCi = [0, 9999];
+  const editedCiReport = verifyResults(engine, editedRankingCi);
+  assert.equal(editedCiReport.ok, false);
+  assert.match(editedCiReport.errors.join(" "), /ranking\[\d\]\.eloCi\[0\] mismatch/);
+
+  const editedPairCi = structuredClone(valid);
+  editedPairCi.pairwise[0].eloDiffCi = [-1, 1];
+  const editedPairReport = verifyResults(engine, editedPairCi);
+  assert.equal(editedPairReport.ok, false);
+  assert.match(editedPairReport.errors.join(" "), /pairwise\[0\]\.eloDiffCi\[0\] mismatch/);
+
+  // 6. Edited food total (per-match and summary) -> refused.
+  const editedMatchFood = structuredClone(valid);
+  editedMatchFood.matches[0].foodA += 50;
+  const editedMatchFoodReport = verifyResults(engine, editedMatchFood);
+  assert.equal(editedMatchFoodReport.ok, false);
+  assert.match(editedMatchFoodReport.errors.join(" "), /matches\[0\]\.foodA mismatch/);
+
+  const editedMeanFood = structuredClone(valid);
+  editedMeanFood.ranking[0].meanFoodDelivered += 10;
+  const editedMeanFoodReport = verifyResults(engine, editedMeanFood);
+  assert.equal(editedMeanFoodReport.ok, false);
+  assert.match(editedMeanFoodReport.errors.join(" "), /ranking\[0\]\.meanFoodDelivered mismatch/);
+
+  // 7. Edited sideSummary -> refused.
+  const editedSide = structuredClone(valid);
+  editedSide.sideSummary.side0Wins += 1;
+  const editedSideReport = verifyResults(engine, editedSide);
+  assert.equal(editedSideReport.ok, false);
+  assert.match(editedSideReport.errors.join(" "), /sideSummary\.side0Wins mismatch/);
+
+  // 8. Every other recorded summary field is checked too.
+  for (const [edit, pattern] of [
+    [(r) => (r.uncertainty.jointClaim = true), /uncertainty\.jointClaim mismatch/],
+    [(r) => delete r.uncertainty, /missing required uncertainty/],
+    [(r) => (r.uncertainty.samples = 1), /Cannot recompute the summary/],
+    [(r) => (r.entries[0].author = "someone-else"), /author .* does not match/],
+    [(r) => (r.ranking[0].extraClaim = "best"), /ranking\[0\]\.extraClaim mismatch/],
+    [(r) => (r.moduleSha256 = "0".repeat(64)), /Module SHA-256 mismatch/],
+  ]) {
+    const edited = structuredClone(valid);
+    edit(edited);
+    const report = verifyResults(engine, edited);
+    assert.equal(report.ok, false);
+    assert.match(report.errors.join(" "), pattern);
+  }
+
+  // A caller cannot label a result with a digest the loaded module contradicts.
+  assert.throws(
+    () => runTournament(engine, [a, b], { seeds: [11], ticks: 60, moduleSha256: "0".repeat(64) }),
+    /Conflicting SHA-256/,
+  );
+});
 
 test("CLI check, run, and verify work end-to-end and changed results fail verify", async () => {
   const tmp = mkdtempSync(join(tmpdir(), "ai-ant-arena-test-"));
@@ -420,6 +610,15 @@ test("CLI check, run, and verify work end-to-end and changed results fail verify
       { encoding: "utf8" },
     );
 
+    // A parallel run refuses duplicate seeds, as a serial run does.
+    assert.throws(
+      () =>
+        execFileSync(process.execPath, [CLI_PATH, "run", "--fake", "--jobs", "2", "--seeds", "11,11", "--ticks", "60"], {
+          stdio: "pipe",
+        }),
+      (err) => err.status === 1 && /Duplicate seed/.test(String(err.stderr)),
+    );
+
     // 4. cli verify passes on untouched results
     const verifyOk = execFileSync(
       process.execPath,
@@ -427,6 +626,14 @@ test("CLI check, run, and verify work end-to-end and changed results fail verify
       { encoding: "utf8" },
     );
     assert.match(verifyOk, /VERIFIED/);
+
+    // The parallel verify path passes on the same file.
+    const parallelOk = execFileSync(
+      process.execPath,
+      [CLI_PATH, "verify", resultsPath, "--fake", "--jobs", "2"],
+      { encoding: "utf8" },
+    );
+    assert.match(parallelOk, /VERIFIED/);
 
     // 5. Tampering with ant_hash fails verify
     const original = JSON.parse(readFileSync(resultsPath, "utf8"));
@@ -436,7 +643,7 @@ test("CLI check, run, and verify work end-to-end and changed results fail verify
     writeFileSync(tamperedHashPath, JSON.stringify(tamperedHash));
     assert.throws(
       () => execFileSync(process.execPath, [CLI_PATH, "verify", tamperedHashPath, "--fake"], { stdio: "pipe" }),
-      (err) => err.status === 1 && /ant_hash mismatch/i.test(String(err.stderr)),
+      (err) => err.status === 1 && /matches\[0\]\.ant_hash mismatch/.test(String(err.stderr)),
     );
 
     // 6. Tampering with score fails verify
@@ -447,7 +654,7 @@ test("CLI check, run, and verify work end-to-end and changed results fail verify
     writeFileSync(tamperedScorePath, JSON.stringify(tamperedScore));
     assert.throws(
       () => execFileSync(process.execPath, [CLI_PATH, "verify", tamperedScorePath, "--fake"], { stdio: "pipe" }),
-      (err) => err.status === 1 && /score mismatch/i.test(String(err.stderr)),
+      (err) => err.status === 1 && /matches\[0\]\.scoreA mismatch/.test(String(err.stderr)),
     );
 
     // 7. Tampering with ranking fails verify
@@ -457,7 +664,7 @@ test("CLI check, run, and verify work end-to-end and changed results fail verify
     writeFileSync(tamperedRankPath, JSON.stringify(tamperedRank));
     assert.throws(
       () => execFileSync(process.execPath, [CLI_PATH, "verify", tamperedRankPath, "--fake"], { stdio: "pipe" }),
-      (err) => err.status === 1 && /Ranking row 0 mismatch/i.test(String(err.stderr)),
+      (err) => err.status === 1 && /ranking\[0\]\.points mismatch/.test(String(err.stderr)),
     );
 
     // 8. Tampering with entry hash fails verify
@@ -474,6 +681,50 @@ test("CLI check, run, and verify work end-to-end and changed results fail verify
   }
 });
 
+test("CLI fairness no-brood arm changes setting key 7 and nothing else", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "ai-ant-arena-test-"));
+  try {
+    // An engine that records every setting and founder call the fairness audit makes.
+    const logPath = join(tmp, "calls.log");
+    const enginePath = join(tmp, "recording.mjs");
+    writeFileSync(
+      enginePath,
+      `import { appendFileSync } from "node:fs";
+import { loadEngine as load } from ${JSON.stringify(pathToFileURL(join(ARENA_DIR, "test", "fake_module.mjs")).href)};
+export async function loadEngine() {
+  const engine = await load();
+  return {
+    create(options) {
+      const world = engine.create(options);
+      return {
+        ...world,
+        set(colony, key, value) {
+          appendFileSync(${JSON.stringify(logPath)}, key + "=" + value + "\\n");
+          return world.set(colony, key, value);
+        },
+        setFounder(colony, genes) {
+          appendFileSync(${JSON.stringify(logPath)}, "founder=" + genes[0] + "\\n");
+          return world.setFounder(colony, genes);
+        },
+      };
+    },
+  };
+}
+`,
+    );
+    execFileSync(process.execPath, [CLI_PATH, "fairness", "--module", enginePath, "--seeds", "11", "--ticks", "60"]);
+    // The do-nothing arm sets 5=0, 6=0, 7=0 and zero genes in two tournaments
+    // of two matches. The no-brood arm adds only 7=0, in two more tournaments.
+    const counts = {};
+    for (const call of readFileSync(logPath, "utf8").trim().split("\n")) {
+      counts[call] = (counts[call] ?? 0) + 1;
+    }
+    assert.deepEqual(counts, { "2=0": 2, "5=0": 4, "6=0": 4, "7=0": 8, "founder=0": 4 });
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 // ---------- 7. tune.mjs train/test discipline ----------
 
 test("tuneEntry rejects overlapping train/test seeds and evaluates on held-out test seeds", async () => {
@@ -482,7 +733,19 @@ test("tuneEntry rejects overlapping train/test seeds and evaluates on held-out t
   const engine = await loadFakeEngine();
   const opp = checkEntry(readFileSync(join(ENTRIES_DIR, "default-rules.json"), "utf8")).entry;
 
-  const report = tuneEntry(engine, {
+  for (const [train, held, pattern] of [
+    [[11, 11], [101, 202], /Duplicate train seeds: 11/],
+    [[11, 22], [101, 101], /Duplicate test seeds: 101/],
+    [[11, 22], [22, 101], /disjoint/],
+  ]) {
+    assert.throws(
+      () => tuneEntry(engine, { opponents: [opp], trainSeeds: train, testSeeds: held, steps: 1, ticks: 60 }),
+      pattern,
+    );
+  }
+
+  const recorder = recordingEngine(engine);
+  const report = tuneEntry(recorder, {
     brain: 0,
     opponents: [opp],
     trainSeeds: [11, 22],
@@ -497,4 +760,16 @@ test("tuneEntry rejects overlapping train/test seeds and evaluates on held-out t
   assert.deepEqual(report.testSeeds, [101, 202, 303, 404]);
   assert.equal(report.testResult.tuned.games, 8);
   assert.equal(report.testResult.baseline.games, 8);
+  // Two games per seed. The start and 4 candidates see training seeds only; then
+  // the start and the tuned entry see the held-out seeds only.
+  const twice = (list) => list.flatMap((seed) => [seed, seed]);
+  assert.deepEqual(
+    recorder.worlds.map((w) => w.seed),
+    [
+      ...Array.from({ length: 5 }, () => twice([11, 22])).flat(),
+      ...Array.from({ length: 2 }, () => twice([101, 202, 303, 404])).flat(),
+    ],
+  );
+  assert.equal(report.testResult.confidence, 0.95);
+  assert.equal(report.testResult.rateDeltaCi.length, 2);
 });
