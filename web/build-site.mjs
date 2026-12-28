@@ -14,6 +14,7 @@ import {
 } from "node:fs";
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { execFileSync } from "node:child_process";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
@@ -30,23 +31,6 @@ export function safeJsonForScript(value) {
     .replace(/&/g, "\\u0026")
     .replace(/\u2028/g, "\\u2028")
     .replace(/\u2029/g, "\\u2029");
-}
-
-/**
- * Escape script source for safe placement inside an HTML <script> element.
- * Covers every HTML5 script-data end-tag spelling (`</script>` / `</script >` / `</script/` / `</script\t`),
- * `<script` inside HTML comment states, and `<!--` / `-->` comment delimiters.
- */
-export function escapeInlineScript(code) {
-  return code
-    .replace(/<(\/?script)(?=[\s/>]|$)/gi, "<\\/$1".replace("\\/", "\\u002f"))
-    // Actually escape the leading `<` cleanly inside string/comment contexts:
-    // Note: `<\/script` works in JS string literals and regexes; `<\!--` breaks `<!--` HTML state.
-    .replace(/<\\u002f(\/?script)/gi, (_m, tag) =>
-      tag.startsWith("/") ? `<\\/${tag.slice(1)}` : `<\\${tag}`
-    )
-    .replace(/<!--/g, "<\\!--")
-    .replace(/-->/g, "--\\>");
 }
 
 /**
@@ -184,10 +168,9 @@ export function assembleSingleHtml({ htmlTemplate, cssText, hostSource, wasmByte
   }
   bundle += "})();\n";
 
-  // Verify the bundled JS parses cleanly before writing
-  new Function(bundle);
-
   const safeBundle = sanitizeScriptForHtml(bundle);
+  // What goes into the page must still parse, so check it after escaping
+  new Function(safeBundle);
   const safeCss = escapeInlineStyle(cssText);
 
   // Use function callbacks so `$&`, `$'`, `` $` ``, and `$$` inside bundle/CSS are NEVER expanded!
@@ -196,17 +179,51 @@ export function assembleSingleHtml({ htmlTemplate, cssText, hostSource, wasmByte
     .replace(/<script\s+type="module"\s+src="\.\/app\.js"><\/script>/, () => `<script>\n${safeBundle}\n  </script>`);
 }
 
+/** Version and commit from the environment, else "dev" and the short git commit if git can say. */
+export function readVersion(env = process.env, root = ROOT) {
+  let commit = env.AI_ANT_COMMIT || "";
+  if (!commit) {
+    try {
+      commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], {
+        cwd: root,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+    } catch {
+      // No git, or not a checkout
+    }
+  }
+  return { version: env.AI_ANT_VERSION || "dev", commit };
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+export function stampVersion(html, { version, commit }) {
+  const title = commit ? ` title="commit ${escapeHtml(commit)}"` : "";
+  return html.replace(
+    /<span id="app-version" class="engine-badge">dev<\/span>/,
+    () => `<span id="app-version" class="engine-badge"${title}>${escapeHtml(version)}</span>`,
+  );
+}
+
+// Notes for developers and tests are not part of the published site.
+function isPublished(path) {
+  return !/(\.md|\.test\.m?js)$|[\\/]test$/.test(path);
+}
+
 function copyWebToSite(webDir, siteDir) {
   rmSync(siteDir, { recursive: true, force: true });
   mkdirSync(siteDir, { recursive: true });
 
   for (const entry of readdirSync(webDir)) {
-    if (entry === "build-site.mjs" || entry.endsWith(".test.mjs")) continue;
+    if (entry === "build-site.mjs" || !isPublished(entry)) continue;
     const src = join(webDir, entry);
     const dst = join(siteDir, entry);
     const st = statSync(src);
     if (st.isDirectory()) {
-      cpSync(src, dst, { recursive: true });
+      cpSync(src, dst, { recursive: true, filter: isPublished });
     } else {
       cpSync(src, dst);
     }
@@ -243,13 +260,16 @@ export async function buildSite(options = {}) {
 
   const { arenaSource, arenaEntries } = await loadValidatedArenaEntries(arenaDir);
   if (arenaSource) {
-    cpSync(arenaDir, join(siteDir, "arena"), { recursive: true });
+    cpSync(arenaDir, join(siteDir, "arena"), { recursive: true, filter: isPublished });
     if (arenaEntries.length > 0) {
       writeFileSync(join(siteDir, "arena-entries.json"), JSON.stringify(arenaEntries, null, 2), "utf8");
     }
   }
 
-  const htmlTemplate = readFileSync(join(webDir, "index.html"), "utf8");
+  const version = options.version || readVersion();
+  writeFileSync(join(siteDir, "version.json"), `${JSON.stringify(version)}\n`, "utf8");
+  const htmlTemplate = stampVersion(readFileSync(join(webDir, "index.html"), "utf8"), version);
+  writeFileSync(join(siteDir, "index.html"), htmlTemplate, "utf8");
   const cssText = readFileSync(join(webDir, "styles.css"), "utf8");
   const modules = [
     {

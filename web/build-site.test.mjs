@@ -13,6 +13,8 @@ import {
   sanitizeScriptForHtml,
   loadValidatedArenaEntries,
   buildSite,
+  readVersion,
+  stampVersion,
 } from "./build-site.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -128,4 +130,18 @@ test("loadValidatedArenaEntries rejects malformed and oversized (>16 KiB) preset
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("version comes from the environment, else dev, and is escaped into the header", () => {
+  assert.deepEqual(readVersion({ AI_ANT_VERSION: "0.2.0", AI_ANT_COMMIT: "abc1234" }), {
+    version: "0.2.0",
+    commit: "abc1234",
+  });
+  assert.equal(readVersion({}).version, "dev");
+  assert.equal(readVersion({}, tmpdir()).commit, "");
+  const html = stampVersion('<span id="app-version" class="engine-badge">dev</span>', {
+    version: "<b>$&",
+    commit: "",
+  });
+  assert.equal(html, '<span id="app-version" class="engine-badge">&#60;b&#62;$&#38;</span>');
 });
