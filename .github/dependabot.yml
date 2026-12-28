@@ -1,0 +1,21 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    # The second entry covers the local action.
+    directories: ["/", "/.github/actions/toolchain"]
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ["*"] }
+    commit-message: { prefix: ci }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      docker: { patterns: ["*"] }
+    commit-message: { prefix: build }
+  - package-ecosystem: npm
+    directory: /tools/release
+    schedule: { interval: monthly }
+    groups:
+      release-tools: { patterns: ["*"] }
+    commit-message: { prefix: build }
