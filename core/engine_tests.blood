@@ -329,12 +329,12 @@ test "item 1: fed larva finishes developing at low temp and without further food
         assert false
         return
     }
-    w.food_stored[0] = 0.0f32
+    w.food_stored[0] = 0.0f64
     w.brood_feed[0] = 0.0f32
     w.brood_count = 1u32
     w.brood_colony[0] = 0u8
     w.brood_stage[0] = BROOD_LARVA
-    w.brood_food[0] = 1.0f32
+    w.brood_food[0] = 1.0f64
     w.brood_timer[0] = 539.5f32
     step_one_tick(mut w)
     assert w.brood_stage[0] == BROOD_PUPA
@@ -446,8 +446,8 @@ test "queen laying rate scales with store / 100" {
     w_low.things_dirty = true
     w_high.thing_count = 1u32
     w_high.things_dirty = true
-    w_low.food_stored[0] = 100.0f32
-    w_high.food_stored[0] = 800.0f32
+    w_low.food_stored[0] = 100.0f64
+    w_high.food_stored[0] = 800.0f64
     for _ in 0u32..60u32 {
         step_one_tick(mut w_low)
         step_one_tick(mut w_high)
@@ -698,9 +698,9 @@ test "wall-following routes carrying ants around a barrier with unbiased left/ri
 
     for _ in 0u32..240u32 {
         step_one_tick(mut w)
-        if w.total_delivered[0] >= 1.0f32 { break }
+        if w.total_delivered[0] >= 1.0f64 { break }
     }
-    assert w.total_delivered[0] >= 1.0f32
+    assert w.total_delivered[0] >= 1.0f64
 
     // Verify head-on contact picks both +1 and -1 sides across seeds (unbiased).
     let pos_side: u32 = 0u32
@@ -1091,7 +1091,7 @@ priv fn test_eggs(store: f32, key4: f32, key7: f32, ticks: u32) -> u32 {
 }
 
 priv fn set_store(mut w: World, store: f32) {
-    w.food_stored[0] = store
+    w.food_stored[0] = store.to_f64()
 }
 
 test "laying: store / 100 eggs a second, whatever keys 4 and 7 say" {
@@ -1298,4 +1298,79 @@ test "hash: covers the founder genes" {
     assert hashes[0] == hashes[1]
     assert hashes[0] != hashes[2]
     assert hashes[3] != hashes[4]
+}
+
+// --- Food count: nothing is created or destroyed ---
+
+test "count: feeding one larva takes exactly 1 from the store" {
+    let .Some(w) = world_new(7u32, 64u32, 64u32, 2u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    w.food_rate = 0.0f32
+    kill_ant_at(mut w, 0u64)
+    kill_ant_at(mut w, 0u64)
+    w.brood_count = 1u32
+    w.brood_stage[0] = BROOD_LARVA
+    for _ in 0u32..540u32 { step_one_tick(mut w) }
+    assert w.brood_stage[0] == BROOD_PUPA
+    let paid = 200.0f64 - w.food_stored[0]
+    assert paid > 0.999999f64 && paid < 1.000001f64
+}
+
+test "count: a delivery to a very large store is not lost" {
+    let .Some(w) = world_new(7u32, 64u32, 64u32, 2u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    test_wall_setup(mut w)
+    w.food_stored[0] = 16_777_216.0f64
+    w.ant_state[0] = STATE_CARRY
+    step_one_tick(mut w)
+    assert w.food_stored[0] == 16_777_217.0f64
+}
+
+// Heaps + loads being carried + stores, against what came in less what was eaten or lost.
+priv fn test_assert_food_balances(w: World) {
+    let held: f64 = 0.0f64
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] == THING_FOOD { held += w.thing_size[t].to_f64() }
+    }
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_state[i] == STATE_CARRY { held += 1.0f64 }
+    }
+    for c in 0u64..w.colonies.to_u64() {
+        held += w.food_stored[c]
+    }
+    let gap = held - (w.food_added - w.food_eaten - w.food_lost)
+    assert gap > -0.000001f64 && gap < 0.000001f64
+}
+
+test "count: every unit is accounted for through births, deaths, erasing and removal" {
+    let .Some(w) = world_new(11u32, 512u32, 320u32, 400u32, 2u32, 0u32, 1u32) else {
+        assert false
+        return
+    }
+    test_assert_food_balances(w)
+    for t in 0u32..12_000u32 {
+        step_one_tick(mut w)
+        if t % 50u32 == 0u32 { test_assert_food_balances(w) }
+        if t % 900u32 == 450u32 {
+            assert apply_input(mut w, 1u32, 128.0f32, 100.0f32, 90.5f32)
+        }
+        // Remove ants on the way to that food, some of them carrying.
+        if t % 700u32 == 699u32 {
+            assert apply_input(mut w, 4u32, 128.0f32, 130.0f32, 30.0f32)
+            test_assert_food_balances(w)
+        }
+        if t % 2500u32 == 2499u32 {
+            assert apply_input(mut w, 3u32, 128.0f32, 100.0f32, 60.0f32)
+            test_assert_food_balances(w)
+        }
+        // Starve the second colony's brood for a while.
+        if t == 3000u32 { assert apply_set(mut w, 1u32, 7u32, 0.0f32) }
+        if t == 6000u32 { assert apply_set(mut w, 1u32, 7u32, 0.5f32) }
+    }
+    assert w.total_births[0] > 100u32 && w.total_deaths[0] > 100u32
+    assert w.food_eaten > 100.0f64 && w.food_lost > 10.0f64
 }

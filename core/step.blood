@@ -525,8 +525,8 @@ priv fn step_one_tick(mut w: World) {
             let dnx = nx - w.nest_x[cu]
             let dny = ny - w.nest_y[cu]
             if dnx * dnx + dny * dny <= NEST_RADIUS * NEST_RADIUS {
-                w.food_stored[cu] += 1.0f32
-                w.total_delivered[cu] += 1.0f32
+                w.food_stored[cu] += 1.0f64
+                w.total_delivered[cu] += 1.0f64
                 record_delivery(mut w, i)
                 w.ant_state[i] = STATE_SEARCH
                 w.ant_fresh[i] = 1.0f32
@@ -644,15 +644,18 @@ priv fn step_lifecycle(
         let in_nest = st == STATE_NEST || (dx * dx + dy * dy <= NEST_RADIUS * NEST_RADIUS)
 
         // Refill energy in nest for 0.25 food per full tank.
-        if in_nest && e < 0.7f32 && w.food_stored[cu] > 0.0f32 {
+        if in_nest && e < 0.7f32 && w.food_stored[cu] > 0.0f64 {
             let need = 1.0f32 - (if e < 0.0f32 { 0.0f32 } else { e })
-            let cost = need * 0.25f32
+            let cost = need.to_f64() * 0.25f64
             if w.food_stored[cu] >= cost {
                 w.food_stored[cu] -= cost
+                w.food_eaten += cost
                 e = 1.0f32
             } else {
-                e = clamp_f32((if e < 0.0f32 { 0.0f32 } else { e }) + w.food_stored[cu] * 4.0f32, 0.0f32, 1.0f32)
-                w.food_stored[cu] = 0.0f32
+                let rest = w.food_stored[cu]
+                e = clamp_f32((if e < 0.0f32 { 0.0f32 } else { e }) + rest.to_f32() * 4.0f32, 0.0f32, 1.0f32)
+                w.food_eaten += rest
+                w.food_stored[cu] = 0.0f64
             }
         }
 
@@ -700,22 +703,22 @@ priv fn step_lifecycle(
     // lay_timer adds the store each tick, so one egg is LAY_COST and no rounding creeps in.
     for c in 0u32..w.colonies {
         let cu = c.to_u64()
-        if w.food_stored[cu] >= 10.0f32
+        if w.food_stored[cu] >= 10.0f64
             && col_alive[cu] > 0u32
             && (w.alive + w.brood_count) < w.max_ants
         {
-            w.lay_timer[cu] += w.food_stored[cu].to_f64()
+            w.lay_timer[cu] += w.food_stored[cu]
         }
     }
 
     let ready: [bool; 2] = [false, false]
     while (w.alive + w.brood_count) < w.max_ants {
         let want0 = w.lay_timer[0] >= LAY_COST
-            && w.food_stored[0] >= 10.0f32
+            && w.food_stored[0] >= 10.0f64
             && col_alive[0] > 0u32
         let want1 = w.colonies == 2u32
             && w.lay_timer[1] >= LAY_COST
-            && w.food_stored[1] >= 10.0f32
+            && w.food_stored[1] >= 10.0f64
             && col_alive[1] > 0u32
         if !want0 && !want1 { break }
         let pick_c = if want0 && want1 {
@@ -753,38 +756,28 @@ priv fn step_lifecycle(
             if nt >= 300.0f32 {
                 w.brood_stage[b] = BROOD_LARVA
                 w.brood_timer[b] = 0.0f32
-                w.brood_food[b] = 0.0f32
+                w.brood_food[b] = 0.0f64
             } else {
                 w.brood_timer[b] = nt
             }
         } else if stage == BROOD_LARVA {
             let feed_scale = clamp_f32(w.brood_feed[cu] * 2.0f32, 0.0f32, 1.0f32)
-            if w.brood_food[b] >= 1.0f32 {
+            if w.brood_food[b] >= 1.0f64 {
                 // Once fed, keep developing without needing more food.
                 w.brood_timer[b] += brood_temp_rate
-            } else if feed_scale > 0.0f32 && w.food_stored[cu] > 0.0f32 {
+            } else if feed_scale > 0.0f32 && w.food_stored[cu] > 0.0f64 {
                 w.brood_hunger[b] = 0u16
-                let rem_food = 1.0f32 - w.brood_food[b]
-                let want = (1.0f32 / 540.0f32) * brood_temp_rate * feed_scale
-                if want >= rem_food {
-                    if w.food_stored[cu] >= rem_food {
-                        w.food_stored[cu] -= rem_food
-                        w.brood_food[b] = 1.0f32
-                        w.brood_timer[b] += brood_temp_rate
-                    } else {
-                        let eaten = w.food_stored[cu]
-                        w.food_stored[cu] = 0.0f32
-                        w.brood_food[b] += eaten
-                        let frac = if want > 1.0e-6f32 { clamp_f32(eaten / want, 0.0f32, 1.0f32) } else { 1.0f32 }
-                        w.brood_timer[b] += brood_temp_rate * frac
-                    }
-                } else {
-                    let eaten = if w.food_stored[cu] >= want { want } else { w.food_stored[cu] }
-                    w.food_stored[cu] -= eaten
-                    w.brood_food[b] += eaten
-                    let frac = if want > 1.0e-6f32 { clamp_f32(eaten / want, 0.0f32, 1.0f32) } else { 1.0f32 }
-                    w.brood_timer[b] += brood_temp_rate * frac
-                }
+                // The store pays exactly what the larva gets, 1 in total.
+                let want = ((1.0f32 / 540.0f32) * brood_temp_rate * feed_scale).to_f64()
+                let rem_food = 1.0f64 - w.brood_food[b]
+                // The last bite takes the rounding remainder, so 540 bites make a whole larva.
+                let ask = if want + 0.000001f64 < rem_food { want } else { rem_food }
+                let eaten = if w.food_stored[cu] < ask { w.food_stored[cu] } else { ask }
+                w.food_stored[cu] -= eaten
+                w.brood_food[b] += eaten
+                w.food_eaten += eaten
+                let frac = if eaten >= ask { 1.0f32 } else { clamp_f32((eaten / want).to_f32(), 0.0f32, 1.0f32) }
+                w.brood_timer[b] += brood_temp_rate * frac
             } else {
                 w.brood_hunger[b] += 1u16
                 if w.brood_hunger[b] >= HUNGER_LIMIT {
@@ -793,7 +786,7 @@ priv fn step_lifecycle(
                     continue
                 }
             }
-            if w.brood_food[b] >= 1.0f32 && w.brood_timer[b] >= 540.0f32 {
+            if w.brood_food[b] >= 1.0f64 && w.brood_timer[b] >= 540.0f32 {
                 w.brood_stage[b] = BROOD_PUPA
                 w.brood_timer[b] = 0.0f32
             }
@@ -1110,7 +1103,7 @@ priv fn lay_from_pool(mut w: World, colony: u32) {
     w.brood_colony[bidx] = col_u8
     w.brood_stage[bidx] = BROOD_EGG
     w.brood_timer[bidx] = 0.0f32
-    w.brood_food[bidx] = 0.0f32
+    w.brood_food[bidx] = 0.0f64
     w.brood_hunger[bidx] = 0u16
     w.brood_gen[bidx] = c_gen
     let dst = bidx * GENES

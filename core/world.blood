@@ -128,11 +128,16 @@ priv struct World {
 
     nest_x: [f32; 2]
     nest_y: [f32; 2]
-    food_stored: [f32; 2]
+    food_stored: [f64; 2]
     total_births: [u32; 2]
     total_deaths: [u32; 2]
     highest_gen: [u32; 2]
-    total_delivered: [f32; 2]
+    total_delivered: [f64; 2]
+    // Food count: what came into the world, what was eaten, what was erased or lost.
+    // heaps + carried loads + stores == added - eaten - lost.
+    food_added: f64
+    food_eaten: f64
+    food_lost: f64
     lay_timer: [f64; 2]
 
     // Ant SoA arrays (length = max_ants, active indices 0..alive)
@@ -186,7 +191,7 @@ priv struct World {
     brood_colony: Vec<u8>
     brood_stage: Vec<u8>
     brood_timer: Vec<f32>
-    brood_food: Vec<f32>
+    brood_food: Vec<f64>
     brood_hunger: Vec<u16>
     brood_gen: Vec<u32>
     brood_genes: Vec<f32>
@@ -332,11 +337,14 @@ priv fn world_new(
 
         nest_x: [nx0, nx1]
         nest_y: [ny0, ny1]
-        food_stored: [200.0f32, 200.0f32]
+        food_stored: [200.0f64, 200.0f64]
         total_births: [0u32, 0u32]
         total_deaths: [0u32, 0u32]
         highest_gen: [0u32, 0u32]
-        total_delivered: [0.0f32, 0.0f32]
+        total_delivered: [0.0f64, 0.0f64]
+        food_added: colonies.to_f64() * 200.0f64
+        food_eaten: 0.0f64
+        food_lost: 0.0f64
         lay_timer: [0.0f64, 0.0f64]
 
         ant_x: Vec.filled<f32>(cap, 0.0f32)
@@ -381,7 +389,7 @@ priv fn world_new(
         brood_colony: Vec.filled<u8>(cap, 0u8)
         brood_stage: Vec.filled<u8>(cap, 0u8)
         brood_timer: Vec.filled<f32>(cap, 0.0f32)
-        brood_food: Vec.filled<f32>(cap, 0.0f32)
+        brood_food: Vec.filled<f64>(cap, 0.0f64)
         brood_hunger: Vec.filled<u16>(cap, 0u16)
         brood_gen: Vec.filled<u32>(cap, 0u32)
         brood_genes: Vec.filled<f32>(cap * GENES, 0.0f32)
@@ -440,10 +448,13 @@ priv fn add_thing(mut w: World, kind: u8, x: f32, y: f32, size: f32, colony: i8)
     w.thing_colony[idx] = colony
     w.thing_count += 1u32
     w.things_dirty = true
+    if kind == THING_FOOD { w.food_added += size.to_f64() }
     true
 }
 
 priv fn remove_thing_at(mut w: World, idx: u64) {
+    // A crumb or an erased heap leaves the world.
+    if w.thing_kind[idx] == THING_FOOD { w.food_lost += w.thing_size[idx].to_f64() }
     let last = w.thing_count.to_u64() - 1u64
     if idx != last {
         w.thing_kind[idx] = w.thing_kind[last]
@@ -645,6 +656,7 @@ priv fn set_colony_start_adults(mut w: World, colony: u32, n: u32) -> bool {
 priv fn kill_ant_at(mut w: World, idx: u64) {
     let cu = w.ant_colony[idx].to_u64()
     w.total_deaths[cu] += 1u32
+    if w.ant_state[idx] == STATE_CARRY { w.food_lost += 1.0f64 }
     let last = w.alive.to_u64() - 1u64
     if idx != last {
         w.ant_x[idx] = w.ant_x[last]
