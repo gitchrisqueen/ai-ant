@@ -893,15 +893,15 @@ priv fn fade_and_spread_fields(mut w: World) {
 
     for p in 0u64..planes {
         let off = p * plen
-        // Borders: fade only.
-        for x in 0u64..fw {
-            let v0 = w.field[off + x] * keep
-            w.field_tmp[x] = if v0 < 1.0e-6f32 { 0.0f32 } else { v0 }
-            let bot = (fh - 1u64) * fw + x
-            let vb = w.field[off + bot] * keep
-            w.field_tmp[bot] = if vb < 1.0e-6f32 { 0.0f32 } else { vb }
-        }
-        if fh > 2u64 && fw > 2u64 {
+        if fh >= 3u64 && fw >= 3u64 {
+            // Borders: fade only.
+            for x in 0u64..fw {
+                let v0 = w.field[off + x] * keep
+                w.field_tmp[x] = if v0 < 1.0e-6f32 { 0.0f32 } else { v0 }
+                let bot = (fh - 1u64) * fw + x
+                let vb = w.field[off + bot] * keep
+                w.field_tmp[bot] = if vb < 1.0e-6f32 { 0.0f32 } else { vb }
+            }
             for y in 1u64..fh - 1u64 {
                 let row = y * fw
                 let vl = w.field[off + row] * keep
@@ -914,6 +914,22 @@ priv fn fade_and_spread_fields(mut w: World) {
                     let s = w.field[off + c] * center_w
                         + (w.field[off + c - 1u64] + w.field[off + c + 1u64]
                             + w.field[off + c - fw] + w.field[off + c + fw]) * neigh_w
+                    w.field_tmp[c] = if s < 1.0e-6f32 { 0.0f32 } else { s }
+                }
+            }
+        } else {
+            // Narrow or tiny worlds (fw <= 2 or fh <= 2): write every cell with clamped neighbors.
+            for y in 0u64..fh {
+                let row = y * fw
+                let up_row = if y > 0u64 { (y - 1u64) * fw } else { row }
+                let dn_row = if y + 1u64 < fh { (y + 1u64) * fw } else { row }
+                for x in 0u64..fw {
+                    let c = row + x
+                    let lx = if x > 0u64 { x - 1u64 } else { x }
+                    let rx = if x + 1u64 < fw { x + 1u64 } else { x }
+                    let s = w.field[off + c] * center_w
+                        + (w.field[off + row + lx] + w.field[off + row + rx]
+                            + w.field[off + up_row + x] + w.field[off + dn_row + x]) * neigh_w
                     w.field_tmp[c] = if s < 1.0e-6f32 { 0.0f32 } else { s }
                 }
             }

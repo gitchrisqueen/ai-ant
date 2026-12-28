@@ -226,6 +226,9 @@ priv fn world_new(
     if colonies != 1u32 && colonies != 2u32 {
         return .None
     }
+    if brain0 > 1u32 || brain1 > 1u32 {
+        return .None
+    }
 
     let cap = max_ants.to_u64()
     let fw = width / 4u32
@@ -457,10 +460,75 @@ priv fn init_things(mut w: World) {
     }
 }
 
+priv fn spawn_colony_ants(mut w: World, c: u32, count: u32) {
+    let cu = c.to_u64()
+    let bkind = if c == 0u32 { w.brain0 } else { w.brain1 }
+    let nx = w.nest_x[cu]
+    let ny = w.nest_y[cu]
+    let pos_rng = mix32(w.seed ^ (0x1357_9BDFu32.wrapping_add(c.wrapping_mul(0x9E37_79B9u32))))
+    let gene_rng = mix32(w.seed ^ (0x2468_ACE1u32.wrapping_add(c.wrapping_mul(0x9E37_79B9u32))))
+    let tmp_genes: [f32; 72] = [0.0f32; 72]
+    let cap_u = w.max_ants.to_u64()
+
+    for _ in 0u32..count {
+        if w.alive >= w.max_ants || w.next_ant_id >= MAX_ANT_ID { break }
+        let idx = w.alive.to_u64()
+        pos_rng = world_rng_next(pos_rng)
+        let ang = rng_u01(pos_rng) * std.f32.TAU
+        pos_rng = world_rng_next(pos_rng)
+        let rad = rng_u01(pos_rng) * (NEST_RADIUS * 0.85f32)
+        let ti = trig_index(ang)
+        let ax = clamp_f32(nx + w.cos_lut[ti] * rad, 2.0f32, w.w_f - 2.0f32)
+        let ay = clamp_f32(ny + w.sin_lut[ti] * rad, 2.0f32, w.h_f - 2.0f32)
+
+        pos_rng = world_rng_next(pos_rng)
+        let head = rng_u01(pos_rng) * std.f32.TAU
+        let hti = trig_index(head)
+
+        // Lifespan: 90 to 150s (mean 120s = 3600 ticks).
+        pos_rng = world_rng_next(pos_rng)
+        let max_age = 2700.0f32 + 1800.0f32 * rng_u01(pos_rng)
+        pos_rng = world_rng_next(pos_rng)
+        let start_age = rng_u01(pos_rng) * max_age * 0.25f32
+
+        w.ant_x[idx] = ax
+        w.ant_y[idx] = ay
+        w.ant_heading[idx] = head
+        w.ant_dir_x[idx] = w.cos_lut[hti]
+        w.ant_dir_y[idx] = w.sin_lut[hti]
+        w.ant_state[idx] = STATE_SEARCH
+        w.ant_colony[idx] = c.to_u8()
+        w.ant_age[idx] = start_age
+        w.ant_max_age[idx] = max_age
+        w.ant_energy[idx] = 1.0f32
+        w.ant_fresh[idx] = 1.0f32
+        w.ant_id[idx] = w.next_ant_id
+        w.ant_gen[idx] = 0u32
+        w.ant_deliv_recent[idx] = 0u16
+        for wd in 0u64..DELIV_WORDS {
+            w.ant_deliv_bits[wd * cap_u + idx] = 0u32
+        }
+
+        let gbase = idx * GENES
+        if w.has_founder[cu] {
+            let fbase = cu * GENES
+            for k in 0u64..GENES {
+                w.ant_genes[gbase + k] = w.founder_genes[fbase + k]
+            }
+        } else {
+            gene_rng = founder(bkind, mut tmp_genes, gene_rng)
+            for k in 0u64..GENES {
+                w.ant_genes[gbase + k] = tmp_genes[k]
+            }
+        }
+
+        w.next_ant_id += 1u32
+        w.alive += 1u32
+    }
+}
+
 priv fn rebuild_initial_ants(mut w: World) {
-    // Called only at tick 0 (from world_new, key 8, or ant_set_founder).
-    // Dedicated per-colony PRNG streams ensure key 8 and ant_set_founder produce
-    // the exact same world in either order.
+    // Called only from world_new.
     w.alive = 0u32
     w.next_ant_id = 1u32
     w.total_births[0] = 0u32
@@ -470,86 +538,61 @@ priv fn rebuild_initial_ants(mut w: World) {
     w.highest_gen[0] = 0u32
     w.highest_gen[1] = 0u32
 
-    let tmp_genes: [f32; 72] = [0.0f32; 72]
-
     for c in 0u32..w.colonies {
         let cu = c.to_u64()
-        let count = w.start_adults[cu]
-        let bkind = if c == 0u32 { w.brain0 } else { w.brain1 }
-        let nx = w.nest_x[cu]
-        let ny = w.nest_y[cu]
-        let pos_rng = mix32(w.seed ^ (0x1357_9BDFu32.wrapping_add(c.wrapping_mul(0x9E37_79B9u32))))
-        let gene_rng = mix32(w.seed ^ (0x2468_ACE1u32.wrapping_add(c.wrapping_mul(0x9E37_79B9u32))))
+        let before = w.alive
+        spawn_colony_ants(mut w, c, w.start_adults[cu])
+        w.total_births[cu] = w.alive - before
+    }
+}
 
-        for _ in 0u32..count {
-            if w.alive >= w.max_ants { break }
-            let idx = w.alive.to_u64()
-            pos_rng = world_rng_next(pos_rng)
-            let ang = rng_u01(pos_rng) * std.f32.TAU
-            pos_rng = world_rng_next(pos_rng)
-            let rad = rng_u01(pos_rng) * (NEST_RADIUS * 0.85f32)
-            let ti = trig_index(ang)
-            let ax = clamp_f32(nx + w.cos_lut[ti] * rad, 2.0f32, w.w_f - 2.0f32)
-            let ay = clamp_f32(ny + w.sin_lut[ti] * rad, 2.0f32, w.h_f - 2.0f32)
+priv fn set_colony_start_adults(mut w: World, colony: u32, n: u32) -> bool {
+    let col_u8 = colony.to_u8()
+    let cu = colony.to_u64()
+    let other_alive: u32 = 0u32
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_colony[i] != col_u8 { other_alive += 1u32 }
+    }
+    if n + other_alive > w.max_ants { return false }
+    if w.next_ant_id + n >= MAX_ANT_ID { return false }
 
-            pos_rng = world_rng_next(pos_rng)
-            let head = rng_u01(pos_rng) * std.f32.TAU
-            let hti = trig_index(head)
-
-            // Lifespan: 90 to 150s (mean 120s = 3600 ticks).
-            pos_rng = world_rng_next(pos_rng)
-            let max_age = 2700.0f32 + 1800.0f32 * rng_u01(pos_rng)
-            pos_rng = world_rng_next(pos_rng)
-            let start_age = rng_u01(pos_rng) * max_age * 0.25f32
-
-            w.ant_x[idx] = ax
-            w.ant_y[idx] = ay
-            w.ant_heading[idx] = head
-            w.ant_dir_x[idx] = w.cos_lut[hti]
-            w.ant_dir_y[idx] = w.sin_lut[hti]
-            w.ant_state[idx] = STATE_SEARCH
-            w.ant_colony[idx] = c.to_u8()
-            w.ant_age[idx] = start_age
-            w.ant_max_age[idx] = max_age
-            w.ant_energy[idx] = 1.0f32
-            w.ant_fresh[idx] = 1.0f32
-            w.ant_id[idx] = w.next_ant_id
-            w.ant_gen[idx] = 0u32
-            w.ant_deliv_recent[idx] = 0u16
-            let cap_u = w.max_ants.to_u64()
-            for wd in 0u64..DELIV_WORDS {
-                w.ant_deliv_bits[wd * cap_u + idx] = 0u32
-            }
-
-            let gbase = idx * GENES
-            if w.has_founder[cu] {
-                let fbase = cu * GENES
-                for k in 0u64..GENES {
-                    w.ant_genes[gbase + k] = w.founder_genes[fbase + k]
+    // Compact away only this colony's ants, keeping the other colony's order/ids/counts untouched.
+    let dst_i: u64 = 0u64
+    let cap_u = w.max_ants.to_u64()
+    for src_i in 0u64..w.alive.to_u64() {
+        if w.ant_colony[src_i] != col_u8 {
+            if dst_i != src_i {
+                w.ant_x[dst_i] = w.ant_x[src_i]
+                w.ant_y[dst_i] = w.ant_y[src_i]
+                w.ant_heading[dst_i] = w.ant_heading[src_i]
+                w.ant_dir_x[dst_i] = w.ant_dir_x[src_i]
+                w.ant_dir_y[dst_i] = w.ant_dir_y[src_i]
+                w.ant_state[dst_i] = w.ant_state[src_i]
+                w.ant_colony[dst_i] = w.ant_colony[src_i]
+                w.ant_age[dst_i] = w.ant_age[src_i]
+                w.ant_max_age[dst_i] = w.ant_max_age[src_i]
+                w.ant_energy[dst_i] = w.ant_energy[src_i]
+                w.ant_fresh[dst_i] = w.ant_fresh[src_i]
+                w.ant_id[dst_i] = w.ant_id[src_i]
+                w.ant_gen[dst_i] = w.ant_gen[src_i]
+                w.ant_deliv_recent[dst_i] = w.ant_deliv_recent[src_i]
+                for wd in 0u64..DELIV_WORDS {
+                    w.ant_deliv_bits[wd * cap_u + dst_i] = w.ant_deliv_bits[wd * cap_u + src_i]
                 }
-            } else {
-                gene_rng = founder(bkind, mut tmp_genes, gene_rng)
+                let dg = dst_i * GENES
+                let sg = src_i * GENES
                 for k in 0u64..GENES {
-                    w.ant_genes[gbase + k] = tmp_genes[k]
+                    w.ant_genes[dg + k] = w.ant_genes[sg + k]
                 }
             }
-
-            w.next_ant_id += 1u32
-            w.alive += 1u32
-            w.total_births[cu] += 1u32
+            dst_i += 1u64
         }
     }
-
-    for b in 0u64..w.brood_count.to_u64() {
-        let cu = w.brood_colony[b].to_u64()
-        if w.has_founder[cu] {
-            let fbase = cu * GENES
-            let bbase = b * GENES
-            for k in 0u64..GENES {
-                w.brood_genes[bbase + k] = w.founder_genes[fbase + k]
-            }
-        }
-    }
+    w.alive = dst_i.to_u32()
+    w.start_adults[cu] = n
+    spawn_colony_ants(mut w, colony, n)
+    w.total_births[cu] = w.total_deaths[cu] + n
+    true
 }
 
 priv fn kill_ant_at(mut w: World, idx: u64) {

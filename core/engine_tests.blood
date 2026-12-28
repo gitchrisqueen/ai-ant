@@ -455,3 +455,227 @@ test "queen laying rate scales with store / 100 capped at 10 eggs/s" {
     // At store=100: ~1 egg/s (~2 eggs in 2s). At store=800: ~8 eggs/s (~16 eggs in 2s).
     assert w_high.brood_count > w_low.brood_count * 4u32
 }
+
+// --- Regression tests for review items 4-10 and ant_new brain validation ---
+
+test "item 4: heaps under 1 give nothing and f32-uncountable food sizes are refused" {
+    let h = ant_new(7u32, 4u32, 4u32, 1u32, 1u32, 0u32, 0u32)
+    assert h != 0u64
+    assert ant_set(h, 0u32, 2u32, 0.0f32)
+    assert ant_input(h, 3u32, 0.0f32, 0.0f32, 10000.0f32)
+    assert ant_input(h, 1u32, 2.0f32, 2.0f32, 0.125f32)
+    let _ = ant_step(h, 4u32)
+    let s = Vec.filled<f32>(20u64, 0.0f32)
+    assert ant_read_stats(h, 0u32, mut s) == 1u32
+    assert s[10] == 0.0f32
+
+    // Refuse food amount that f32 cannot count down by 1 (16777216 + 4 = 16777220).
+    assert !ant_input(h, 1u32, 2.0f32, 2.0f32, 16_777_220.0f32)
+    // 16777216.0 CAN be counted down by 1 in f32 (16777216.0 - 1.0 == 16777215.0).
+    assert ant_input(h, 1u32, 2.0f32, 2.0f32, 16_777_216.0f32)
+    assert ant_free(h)
+}
+
+test "item 5: pupa that hatches cannot become a parent on the same tick" {
+    let .Some(w) = world_new(7u32, 4u32, 4u32, 2u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    kill_ant_at(mut w, 0u64)
+    kill_ant_at(mut w, 0u64)
+    w.brood_count = 1u32
+    w.brood_stage[0] = BROOD_PUPA
+    w.brood_colony[0] = 0u8
+    w.brood_timer[0] = 359.9f32
+    w.brood_gen[0] = 3u32
+    w.lay_timer[0] = 0.99f32
+    step_one_tick(mut w)
+    assert w.alive == 1u32
+    // No egg laid on the same tick the sole pupa hatched!
+    assert w.brood_count == 0u32
+}
+
+test "item 6: set_founder and key 8 touch only own colony, keep deaths/ids, refuse over max_ants" {
+    let h = ant_new(7u32, 32u32, 32u32, 2u32, 2u32, 0u32, 0u32)
+    assert h != 0u64
+    let ants = Vec.filled<f32>(2u64 * 8u64, 0.0f32)
+    assert ant_read_ants(h, mut ants) == 2u32
+    // Find colony 0 ant and kill it via input 4.
+    let c0_idx: u64 = if ants[4] == 0.0f32 { 0u64 } else { 1u64 }
+    let c0_x = ants[c0_idx * 8u64]
+    let c0_y = ants[c0_idx * 8u64 + 1u64]
+    let c0_id = ants[c0_idx * 8u64 + 7u64].to_u32()
+    assert ant_input(h, 4u32, c0_x, c0_y, 0.05f32)
+
+    let s0 = Vec.filled<f32>(20u64, 0.0f32)
+    assert ant_read_stats(h, 0u32, mut s0) == 1u32
+    assert s0[1] == 0.0f32 && s0[7] == 1.0f32
+
+    // Calling set_founder on colony 1 must NOT revive colony 0's dead ant or reset deaths.
+    let fg = Vec.filled<f32>(72u64, 0.5f32)
+    assert ant_set_founder(h, 1u32, fg)
+    assert ant_read_stats(h, 0u32, mut s0) == 1u32
+    assert s0[1] == 0.0f32 && s0[7] == 1.0f32
+    let gbuf = Vec.filled<f32>(72u64, 0.0f32)
+    assert ant_read_genes(h, c0_id, mut gbuf) == 0u32
+
+    // Key 8 on colony 1 must return false if sum with colony 0 would exceed max_ants (and never touch col 0).
+    let h2 = ant_new(7u32, 32u32, 32u32, 10u32, 2u32, 0u32, 0u32)
+    assert h2 != 0u64
+    assert !ant_set(h2, 1u32, 8u32, 6.0f32)
+    assert ant_set(h2, 0u32, 8u32, 3.0f32)
+    assert ant_set(h2, 1u32, 8u32, 7.0f32)
+    assert !ant_set(h2, 0u32, 8u32, 4.0f32)
+    assert ant_free(h2)
+
+    // Key 8 and set_founder still commute on a 2-colony world.
+    let ha = ant_new(9u32, 64u32, 64u32, 20u32, 2u32, 0u32, 0u32)
+    let hb = ant_new(9u32, 64u32, 64u32, 20u32, 2u32, 0u32, 0u32)
+    assert ant_set(ha, 0u32, 8u32, 6.0f32)
+    assert ant_set_founder(ha, 0u32, fg)
+    assert ant_set_founder(hb, 0u32, fg)
+    assert ant_set(hb, 0u32, 8u32, 6.0f32)
+    assert ant_hash(ha) == ant_hash(hb)
+    assert ant_free(ha)
+    assert ant_free(hb)
+    assert ant_free(h)
+}
+
+test "item 7: ant_hash covers width, height, max_ants, colonies, brain kinds, settings" {
+    let a = ant_new(7u32, 32u32, 32u32, 1u32, 1u32, 0u32, 0u32)
+    let b = ant_new(7u32, 32u32, 32u32, 2u32, 1u32, 0u32, 0u32)
+    assert ant_set(b, 0u32, 8u32, 1.0f32)
+    assert ant_hash(a) != ant_hash(b)
+    assert ant_free(a)
+    assert ant_free(b)
+
+    let c = ant_new(7u32, 32u32, 32u32, 10u32, 1u32, 0u32, 0u32)
+    let d = ant_new(7u32, 32u32, 32u32, 10u32, 1u32, 1u32, 0u32)
+    let fg = Vec.filled<f32>(72u64, 0.5f32)
+    assert ant_set(c, 0u32, 8u32, 1.0f32)
+    assert ant_set(d, 0u32, 8u32, 1.0f32)
+    assert ant_set_founder(c, 0u32, fg)
+    assert ant_set_founder(d, 0u32, fg)
+    assert ant_hash(c) != ant_hash(d)
+    assert ant_free(c)
+    assert ant_free(d)
+
+    // Unknown brain kinds make ant_new return 0.
+    assert ant_new(7u32, 32u32, 32u32, 10u32, 1u32, 2u32, 0u32) == 0u64
+    assert ant_new(7u32, 32u32, 32u32, 10u32, 2u32, 0u32, 2u32) == 0u64
+}
+
+test "item 8: freshness resets in nest with visible food and small deposits accumulate" {
+    let fg = Vec.filled<f32>(72u64, 0.0f32)
+    fg[5] = 1.0f32
+    fg[7] = 1.0f32
+
+    let h1 = ant_new(7u32, 128u32, 128u32, 1u32, 1u32, 0u32, 0u32)
+    let h2 = ant_new(7u32, 128u32, 128u32, 1u32, 1u32, 0u32, 0u32)
+    assert ant_set(h1, 0u32, 2u32, 0.0f32)
+    assert ant_set(h2, 0u32, 2u32, 0.0f32)
+    assert ant_input(h1, 3u32, 0.0f32, 0.0f32, 10000.0f32)
+    assert ant_input(h2, 3u32, 0.0f32, 0.0f32, 10000.0f32)
+    assert ant_set_founder(h1, 0u32, fg)
+    assert ant_set_founder(h2, 0u32, fg)
+    let a = Vec.filled<f32>(8u64, 0.0f32)
+    assert ant_read_ants(h2, mut a) == 1u32
+    assert ant_input(h2, 1u32, a[0] + 20.0f32, a[1], 1.0f32)
+    let _ = ant_step(h1, 1u32)
+    let _ = ant_step(h2, 1u32)
+    let f1 = Vec.filled<u8>(32u64 * 32u64, 0u8)
+    let f2 = Vec.filled<u8>(32u64 * 32u64, 0u8)
+    assert ant_read_field(h1, 0u32, 1u32, mut f1) == 1024u32
+    assert ant_read_field(h2, 0u32, 1u32, mut f2) == 1024u32
+    let m1: u8 = 0u8
+    let m2: u8 = 0u8
+    for i in 0u64..1024u64 {
+        if f1[i] > m1 { m1 = f1[i] }
+        if f2[i] > m2 { m2 = f2[i] }
+    }
+    assert m1 > 0u8 && m1 == m2
+    assert ant_free(h1)
+    assert ant_free(h2)
+
+    // 20 ants depositing ~0.00045 each should accumulate to ~0.009 (u8 = 2), not 0.
+    let hs = ant_new(7u32, 4u32, 4u32, 20u32, 1u32, 0u32, 0u32)
+    assert ant_set(hs, 0u32, 2u32, 0.0f32)
+    assert ant_input(hs, 3u32, 0.0f32, 0.0f32, 10000.0f32)
+    assert ant_set_founder(hs, 0u32, fg)
+    assert ant_set(hs, 0u32, 6u32, 0.001f32)
+    let _ = ant_step(hs, 1u32)
+    let fs = Vec.filled<u8>(1u64, 0u8)
+    assert ant_read_field(hs, 0u32, 1u32, mut fs) == 1u32
+    assert fs[0] >= 2u8
+    assert ant_free(hs)
+}
+
+test "item 9: narrow 1-cell and 2-cell worlds preserve scent across fade pass" {
+    let fg = Vec.filled<f32>(72u64, 0.0f32)
+    fg[5] = 1.0f32
+    fg[7] = 1.0f32
+    let h = ant_new(7u32, 4u32, 64u32, 1u32, 1u32, 0u32, 0u32)
+    assert h != 0u64
+    assert ant_set(h, 0u32, 2u32, 0.0f32)
+    assert ant_input(h, 3u32, 0.0f32, 0.0f32, 10000.0f32)
+    assert ant_set_founder(h, 0u32, fg)
+    assert ant_set(h, 0u32, 1u32, 0.0f32)
+    let _ = ant_step(h, 1u32)
+    let before = Vec.filled<u8>(16u64, 0u8)
+    assert ant_read_field(h, 0u32, 1u32, mut before) == 16u32
+    let sum_before: u32 = 0u32
+    for i in 0u64..16u64 { sum_before += before[i].to_u32() }
+    assert sum_before > 0u32
+
+    // Remove ant and step once with key 1 = 0 (no fade): total scent must remain > 0!
+    assert ant_input(h, 4u32, 0.0f32, 0.0f32, 10000.0f32)
+    let _ = ant_step(h, 1u32)
+    let after = Vec.filled<u8>(16u64, 0u8)
+    assert ant_read_field(h, 0u32, 1u32, mut after) == 16u32
+    let sum_after: u32 = 0u32
+    for i in 0u64..16u64 { sum_after += after[i].to_u32() }
+    assert sum_after > 0u32
+    assert ant_free(h)
+}
+
+test "item 10: erase removes food and wall, and key 9 mode 0 vs 1 selects differently" {
+    let h = ant_new(33u32, 128u32, 128u32, 40u32, 1u32, 0u32, 0u32)
+    assert ant_set(h, 0u32, 2u32, 0.0f32)
+    assert ant_input(h, 3u32, 64.0f32, 64.0f32, 500.0f32)
+    assert ant_input(h, 1u32, 20.0f32, 20.0f32, 50.0f32)
+    assert ant_input(h, 2u32, 25.0f32, 25.0f32, 10.0f32)
+    let things = Vec.filled<f32>(256u64 * 5u64, 0.0f32)
+    assert ant_read_things(h, mut things) == 3u32
+
+    assert ant_input(h, 3u32, 22.0f32, 22.0f32, 15.0f32)
+    let tn = ant_read_things(h, mut things)
+    assert tn == 1u32
+    assert things[0] == 3.0f32
+    assert ant_free(h)
+
+    // Test both parent modes (key 9 = 0 vs 1):
+    // Carrier (index 0) has gene[0] = 1.0; non-carriers (1..9) have gene[0] = 0.0.
+    let .Some(w0) = world_new(13u32, 16u32, 16u32, 10u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    w0.mutation_rate = 0.0f32
+    for i in 0u64..10u64 {
+        w0.ant_genes[i * GENES] = if i == 0u64 { 1.0f32 } else { 0.0f32 }
+    }
+    w0.ant_deliv_recent[0] = 5u16
+    w0.parent_mode = 0u32
+    lay_egg(mut w0, 0u32)
+    // Mode 0 picks solely from the carrier -> child gene[0] MUST be 1.0.
+    assert w0.brood_genes[0] == 1.0f32
+
+    // Mode 1 ignores delivery counts and picks randomly across all 10 adults.
+    w0.parent_mode = 1u32
+    let saw_zero = false
+    for _ in 0u32..8u32 {
+        let b = w0.brood_count.to_u64()
+        lay_egg(mut w0, 0u32)
+        if w0.brood_genes[b * GENES] == 0.0f32 { saw_zero = true }
+    }
+    assert saw_zero
+}
