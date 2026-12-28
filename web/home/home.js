@@ -43,7 +43,13 @@
   button.hidden = false;
 
   if (figure.dataset.autoplay !== "yes" || calm() || saving()) return;
-  // Wait until the still picture is on screen: decoded, then two frames later.
-  const painted = still.decode ? still.decode().catch(() => {}) : Promise.resolve();
-  painted.then(() => requestAnimationFrame(() => requestAnimationFrame(play)));
+  // Not before the still picture is on screen: the page has loaded, the picture is decoded, a frame
+  // has been drawn, and a moment has passed for the screen to show it.
+  const loadedPage = new Promise((resolve) => {
+    if (document.readyState === "complete") resolve();
+    else window.addEventListener("load", resolve, { once: true });
+  });
+  loadedPage
+    .then(() => still.decode?.().catch(() => {}))
+    .then(() => requestAnimationFrame(() => setTimeout(play, 300)));
 })();

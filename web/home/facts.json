@@ -10,7 +10,7 @@
     { "id": "inherit-genes", "question": "Do young get their parents' settings, changed only by chance?", "pass": true },
     { "id": "growth", "question": "Does a fed colony grow and a starved one shrink, by enough?", "pass": false },
     { "id": "shock", "question": "Does a colony recover after losing ants?", "pass": false },
-    { "id": "inherit-selection", "question": "Does picking the best carriers as parents change the colony?", "pass": false }
+    { "id": "inherit-selection", "question": "Does picking the best carriers as parents change the colony enough?", "pass": false }
   ],
   "engineStart": { "commit": "f39a224", "date": "2026-12-28" },
   "bloodRepositoryCreated": "2026-12-12",
