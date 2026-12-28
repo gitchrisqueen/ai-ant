@@ -46,8 +46,11 @@
   <main id="view-living" class="workspace">
     <section class="stage-col" aria-label="Colony field">
       <div class="stage-frame">
-        <canvas id="colony-canvas" width="1024" height="640" aria-label="Living ant colony simulation canvas. Click an ant to inspect it, or use tools to add food, walls, or clear scent."></canvas>
+        <canvas id="colony-canvas" width="1024" height="640" tabindex="0" role="application" aria-label="Colony field" aria-describedby="field-help"></canvas>
+        <div id="field-cursor" class="field-cursor hidden" aria-hidden="true"></div>
       </div>
+      <p id="field-help" class="status-line">The field shows both nests, their ants, food, walls and scent trails. Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 6 choose the tool.</p>
+      <p id="field-status" class="visually-hidden" role="status"></p>
       <div class="stage-strip">
         <div class="stage-metrics">
           <span id="metric-time">0:00 (tick 0)</span>

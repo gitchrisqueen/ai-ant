@@ -618,12 +618,78 @@ async function boot() {
     lastPaintTime = performance.now();
   });
 
-  canvas.addEventListener("pointermove", (ev) => {
-    const { x, y } = canvasToWorld(ev);
+  function placeBrush(x, y) {
     state.brush.x = x;
     state.brush.y = y;
     state.brush.radius = state.tool === "food" ? clamp(2 * Math.sqrt(state.brushValue * 4), 6, 40) : state.brushValue;
     state.brush.visible = state.tool !== "inspect";
+  }
+
+  // --- The field by keyboard ---
+  const fieldCursor = document.getElementById("field-cursor");
+  const fieldStatus = document.getElementById("field-status");
+  const cursor = { x: WORLD_W / 2, y: WORLD_H / 2 };
+  const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const TOOL_DONE = { food: "Food added", wall: "Wall added", erase: "Erased", "remove-ants": "Ants removed", "wipe-scent": "Scent wiped" };
+  let enterHeld = false;
+
+  function showCursor() {
+    fieldCursor.style.left = `${(cursor.x / WORLD_W) * 100}%`;
+    fieldCursor.style.top = `${(cursor.y / WORLD_H) * 100}%`;
+    fieldCursor.classList.remove("hidden");
+    placeBrush(cursor.x, cursor.y);
+  }
+
+  function hideCursor() {
+    enterHeld = false;
+    fieldCursor.classList.add("hidden");
+  }
+
+  function useToolAtCursor() {
+    applyCanvasTool(cursor.x, cursor.y);
+    const where = `at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}`;
+    if (state.tool !== "inspect") fieldStatus.textContent = `${TOOL_DONE[state.tool]} ${where}.`;
+    else if (state.selectedAntId > 0) fieldStatus.textContent = `Ant ${state.selectedAntId} selected. Its details are in the Ant Inspector.`;
+    else fieldStatus.textContent = `No ant ${where}.`;
+  }
+
+  canvas.addEventListener("keydown", (ev) => {
+    if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    const arrow = ARROWS[ev.key];
+    if (arrow) {
+      ev.preventDefault();
+      const step = ev.shiftKey ? 64 : 16;
+      const from = { ...cursor };
+      cursor.x = clamp(cursor.x + arrow[0] * step, 0, WORLD_W);
+      cursor.y = clamp(cursor.y + arrow[1] * step, 0, WORLD_H);
+      showCursor();
+      if (enterHeld && state.tool !== "inspect") {
+        // A long step would leave gaps in a wall, so fill the way there. Food is placed once.
+        const parts = state.tool === "food" ? 1 : Math.ceil(step / state.brushValue);
+        for (let i = 1; i < parts; i++) {
+          applyCanvasTool(from.x + ((cursor.x - from.x) * i) / parts, from.y + ((cursor.y - from.y) * i) / parts);
+        }
+        useToolAtCursor();
+      } else fieldStatus.textContent = `Cursor at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}.`;
+    } else if (ev.key === "Enter") {
+      ev.preventDefault();
+      showCursor();
+      if (!ev.repeat) useToolAtCursor();
+      enterHeld = true;
+    }
+  });
+  canvas.addEventListener("keyup", (ev) => {
+    if (ev.key === "Enter") enterHeld = false;
+  });
+  canvas.addEventListener("focus", () => {
+    if (canvas.matches(":focus-visible")) showCursor();
+  });
+  canvas.addEventListener("blur", hideCursor);
+  canvas.addEventListener("pointerdown", hideCursor);
+
+  canvas.addEventListener("pointermove", (ev) => {
+    const { x, y } = canvasToWorld(ev);
+    placeBrush(x, y);
 
     if (pointerDown && state.tool !== "inspect") {
       const now = performance.now();
@@ -1518,6 +1584,8 @@ async function boot() {
   window.addEventListener("keydown", (ev) => {
     const tag = ev.target && ev.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    // Space and Enter belong to the focused control, so that they press it
+    if ((ev.code === "Space" || ev.key === "Enter") && (tag === "BUTTON" || tag === "SUMMARY" || tag === "A")) return;
     if (state.activeMode !== "living") return;
 
     if (ev.code === "Space") {

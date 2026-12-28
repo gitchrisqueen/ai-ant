@@ -849,6 +849,28 @@ input[type="range"] {
   pointer-events: none;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Keyboard cursor on the field: a ring with a dot, above the drawing */
+.field-cursor {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border: 2px solid var(--focus);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--bg);
+  background: radial-gradient(circle, var(--focus) 0 2px, transparent 3px);
+  pointer-events: none;
+}
+
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   *,
