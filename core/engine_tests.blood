@@ -1374,3 +1374,35 @@ test "count: every unit is accounted for through births, deaths, erasing and rem
     assert w.total_births[0] > 100u32 && w.total_deaths[0] > 100u32
     assert w.food_eaten > 100.0f64 && w.food_lost > 10.0f64
 }
+
+// --- Ant ids run out ---
+
+test "ids: when ant ids run out queens stop laying and ready brood dies" {
+    let .Some(w) = world_new(7u32, 64u32, 64u32, 8u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    w.food_rate = 0.0f32
+    assert set_colony_start_adults(mut w, 0u32, 2u32)
+    // One id left, two pupae about to hatch.
+    w.next_ant_id = MAX_ANT_ID - 1u32
+    w.brood_count = 3u32
+    for b in 0u64..2u64 {
+        w.brood_stage[b] = BROOD_PUPA
+        w.brood_timer[b] = 359.5f32
+    }
+    w.brood_stage[2] = BROOD_EGG
+    step_one_tick(mut w)
+    assert w.alive == 3u32
+    assert w.next_ant_id == MAX_ANT_ID
+    // The other pupa is gone, not waiting for ever; the egg stays until it is ready.
+    assert w.brood_count == 1u32
+    assert w.brood_stage[0] == BROOD_EGG
+    w.brood_stage[0] = BROOD_PUPA
+    w.brood_timer[0] = 359.5f32
+    step_one_tick(mut w)
+    assert w.alive == 3u32 && w.brood_count == 0u32
+    // And no more eggs.
+    for _ in 0u32..300u32 { step_one_tick(mut w) }
+    assert w.brood_count == 0u32
+}

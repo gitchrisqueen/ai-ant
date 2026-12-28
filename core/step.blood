@@ -706,13 +706,14 @@ priv fn step_lifecycle(
         if w.food_stored[cu] >= 10.0f64
             && col_alive[cu] > 0u32
             && (w.alive + w.brood_count) < w.max_ants
+            && w.next_ant_id < MAX_ANT_ID
         {
             w.lay_timer[cu] += w.food_stored[cu]
         }
     }
 
     let ready: [bool; 2] = [false, false]
-    while (w.alive + w.brood_count) < w.max_ants {
+    while (w.alive + w.brood_count) < w.max_ants && w.next_ant_id < MAX_ANT_ID {
         let want0 = w.lay_timer[0] >= LAY_COST
             && w.food_stored[0] >= 10.0f64
             && col_alive[0] > 0u32
@@ -828,6 +829,16 @@ priv fn step_lifecycle(
             hatch_brood(mut w, b)
             w.brood_stage[b] = 0u8
             gone += 1u32
+        }
+    }
+    // With no ids left, ready brood can never hatch.
+    if w.next_ant_id >= MAX_ANT_ID {
+        for h in 0u64..ready_count {
+            let b = w.hatch_idx[h].to_u64()
+            if w.brood_stage[b] != 0u8 {
+                w.brood_stage[b] = 0u8
+                gone += 1u32
+            }
         }
     }
 
