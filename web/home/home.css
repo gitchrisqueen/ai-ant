@@ -26,7 +26,7 @@ h2 { font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem); margin: 0 0 0.75rem; }
 h3 { font-size: 1.25rem; margin: 2rem 0 0.5rem; }
 p { margin: 0 0 1rem; }
 .small { font-size: 0.875rem; color: var(--muted); }
-.lead { max-width: 38rem; }
+.lead { max-width: 56ch; }
 
 .skip { position: absolute; left: -999px; }
 .skip:focus { left: 8px; top: 8px; z-index: 2; background: var(--bg); padding: 8px 12px; }
@@ -107,7 +107,7 @@ section { padding: 40px 16px 0; max-width: 1072px; margin: 0 auto; }
 .key, .flow, .tests, .join { list-style: none; margin: 0; padding: 0; }
 
 /* Prose stays a comfortable width to read at every screen size. */
-p, li, dd, figcaption, summary { max-width: 65ch; }
+p, li, dd, figcaption, summary { max-width: 56ch; text-wrap: pretty; }
 
 /* The key draws things as the pictures do. */
 .key { display: flex; flex-wrap: wrap; gap: 10px 22px; }
@@ -136,8 +136,9 @@ p, li, dd, figcaption, summary { max-width: 65ch; }
 .decide { margin: 0 0 1rem; padding-left: 1.4rem; }
 .decide li { padding: 2px 0; }
 
-.tests { max-width: 65ch; border-top: 1px solid var(--border); margin-bottom: 0.5rem; }
+.tests { max-width: 56ch; border-top: 1px solid var(--border); margin-bottom: 0.5rem; }
 .tests li {
+  max-width: none;
   display: grid;
   grid-template-columns: 4.5rem 1fr;
   gap: 10px;
@@ -204,8 +205,7 @@ footer p { margin: 0 auto 0.25rem; }
   .card.wide { grid-column: 1 / -1; }
   /* The three smaller pictures share one shape, so their captions line up. */
   .card:not(.wide) picture img { aspect-ratio: 4 / 3; object-fit: cover; object-position: top; }
-  .card.whole picture img { object-fit: contain; object-position: center; }
-  .facts { max-width: 65ch; }
+  .facts { max-width: 56ch; }
   .shot figcaption { padding-left: 0; padding-right: 0; }
   .hero { max-width: 720px; margin: 0 auto; }
 }

@@ -51,34 +51,6 @@ function save(name, bytes) {
   report.push(`${name}  ${bytes.length} bytes`);
 }
 
-// Puts screenshots of equal width one under the other.
-async function stack(pngs) {
-  const data = await encoder.evaluate(async (sources) => {
-    const images = await Promise.all(
-      sources.map(async (src) => {
-        const img = new Image();
-        img.src = src;
-        await img.decode();
-        return img;
-      }),
-    );
-    const canvas = document.createElement("canvas");
-    const edge = 20;
-    canvas.width = Math.max(...images.map((i) => i.naturalWidth)) + 2 * edge;
-    canvas.height = images.reduce((sum, i) => sum + i.naturalHeight + edge, edge);
-    const ctx = canvas.getContext("2d");
-    // The margin takes the colour of the first picture's corner, which is the panel behind the rows.
-    ctx.drawImage(images[0], 0, 0, 1, 1, 0, 0, canvas.width, canvas.height);
-    let y = edge;
-    for (const img of images) {
-      ctx.drawImage(img, edge, y);
-      y += img.naturalHeight + edge;
-    }
-    return canvas.toDataURL("image/png");
-  }, pngs.map((png) => `data:image/png;base64,${png.toString("base64")}`));
-  return Buffer.from(data.split(",")[1], "base64");
-}
-
 // Chrome re-encodes its own screenshot, so no image library is needed. With `shape` (width over
 // height) the picture is centred on a background of its own corner colour, never cropped.
 const encoder = await browser.newPage();
@@ -197,14 +169,17 @@ async function stills(theme) {
   await zoom(page, 0.73, 0.66, 4.5);
   save(`close-${theme}.webp`, await encode(await shot(page, "#colony-canvas"), { width: 800, quality: 0.72 }));
 
-  // Each colony's name and brain, in a window narrow enough for the text to stay readable on a phone.
-  await page.setViewportSize({ width: 340, height: 1000 });
+  // Colony A's card down to colony B's first counts, in a window narrow enough for the text to stay
+  // readable on a phone. The page shows this picture in a 4:3 box, so it is taken in that shape.
+  await page.setViewportSize({ width: 315, height: 1000 });
   await page.clock.runFor(500);
-  const rows = [];
-  for (const colony of ["#select-brain-0", "#select-brain-1"]) {
-    rows.push(await page.locator(".colony-head", { has: page.locator(colony) }).screenshot());
-  }
-  save(`compare-${theme}.webp`, await encode(await stack(rows), { quality: 0.86 }));
+  const cards = page.locator(".colony-block");
+  await cards.first().scrollIntoViewIfNeeded();
+  const [a, b] = [await cards.nth(0).boundingBox(), await cards.nth(1).locator(".colony-head").boundingBox()];
+  const clip = { x: a.x, y: a.y, width: a.width, height: a.width * 0.75 };
+  report.push(`compare: card ${a.width}x${a.height}, colony B's row ends at ${b.y + b.height - a.y} of ${clip.height}`);
+  if (b.y + b.height > clip.y + clip.height) throw new Error("Colony B's brain is outside the compare picture.");
+  save(`compare-${theme}.webp`, await encode(await page.screenshot({ clip, animations: "disabled" }), { quality: 0.86 }));
 
   // The two entries and the button, without the JSON boxes between them.
   await page.click('[data-mode="arena"]');

@@ -170,6 +170,14 @@ Keep this order: a disabled workflow cannot be run. The older tag's commit needs
    gh run cancel RUN_ID   # for each one listed
    ```
 
+   Open an issue so the paused state is visible, and close it in step 5. While `release.yml` is
+   disabled, no release or deploy runs and no failure is reported:
+
+   ```bash
+   gh issue create --title "Rollback in progress: releases are paused" \
+     --body "release.yml is disabled, so nothing is released or deployed and no failure is reported. Finish with step 5 of 'Roll back the site' in .claude/skills/release/SKILL.md."
+   ```
+
 5. The repository owner resumes releases, once the fix is merged and `ci` is green on `main`:
 
    ```bash
@@ -189,6 +197,9 @@ changed the schedule line, or re-enabled the workflow, according to their notifi
 ```bash
 gh run list --workflow release.yml --limit 5
 ```
+
+No new runs at all can mean a rollback is still open: if `gh workflow list` does not list `release`,
+it is disabled. Finish step 5 of "Roll back the site".
 
 A green `precheck` with "No release: …" in the job summary is normal. A red one means:
 
