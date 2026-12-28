@@ -9,7 +9,8 @@
 </style>
 <h1>Strategist bench</h1>
 <p>Loads one model with WebGPU, asks it about a fixed set of colony situations and counts how many answers are
-  among those written down beforehand. Nothing is downloaded until you press the button.</p>
+  among those written down beforehand. It tries every way of asking in one go, which takes several minutes.
+  Nothing is downloaded until you press the button.</p>
 <p id="what">Checking…</p>
 <button id="go" type="button" disabled>Download and run</button>
 <pre id="summary" hidden></pre>
@@ -56,7 +57,15 @@ if (query.get("dtype") === "q4") {
 
 // Each run is one way of asking. `rows` are the summary rows read from its records.
 const RUNS = [
-  { method: null, rows: [["six letters, baseline removed", "letter"], ["six letters", "plainLetter"]] },
+  {
+    method: "six-letters-baseline",
+    rows: [
+      ["six letters, baseline removed", "letter"],
+      ["six letters", "plainLetter"],
+    ],
+  },
+  { method: "yes-no", rows: [["yes/no per action", "letter"]] },
+  { method: "two-way", rows: [["two-way, both orders", "letter"]] },
 ];
 
 const out = document.getElementById("out");
@@ -133,6 +142,7 @@ go.addEventListener("click", async () => {
       onDecision: (d) => (record = d),
       onStatus: (s) => {
         if (s.health) health = s.health;
+        if (s.state === "disposed") return; // keep the final message and its link
         if (s.state === "stopped" || s.state === "error" || s.state === "reloading") print(`status: ${s.message}`);
         else if (s.message) what.textContent = s.message;
       },
@@ -166,13 +176,14 @@ go.addEventListener("click", async () => {
         record = null;
         what.textContent = `${run.rows[0][0]}: situation ${i + 1} of ${SITUATIONS.length}`;
         const start = performance.now();
-        await strategist.decide(s.stats, s.history, run.method ? { method: run.method } : undefined);
+        await strategist.decide(s.stats, s.history, { method: run.method });
         const took = performance.now() - start;
         total += took;
         // After a timeout the worker reloads; wait for it so the next answer is real.
         if (record?.error === "decision timed out") await strategist.load();
 
-        print(`\n${run.rows[0][0]} | ${s.name} | ${seconds(took)}${record?.valid ? "" : ` | INVALID (${record?.error})`}`);
+        const invalid = record?.valid ? "" : ` | INVALID (${record?.error})`;
+        print(`\n${run.rows[0][0]} | ${s.name} | ${seconds(took)}${invalid}`);
         print(`  ${S.describeColony(s.stats, s.history)}`);
         print(`  accepted ${s.accept.join(" ")}, never ${s.never.join(" ")}`);
         run.rows.forEach(([label, key], r) => {
@@ -187,7 +198,8 @@ go.addEventListener("click", async () => {
       }
       run.rows.forEach(([label], r) => {
         const score = scoreAnswers(answers[r]);
-        rows.push({ label, ...score, answers: answers[r].map((a) => a[0] ?? "-").join(""), time: total / SITUATIONS.length });
+        const given = answers[r].map((a) => a[0] ?? "-").join("");
+        rows.push({ label, ...score, answers: given, time: total / SITUATIONS.length });
       });
     }
 
@@ -195,15 +207,22 @@ go.addEventListener("click", async () => {
     const rules = scoreAnswers(advisor);
     const oneLetter = Math.max(...S.LETTERS.map((l) => scoreAnswers(SITUATIONS.map(() => [l])).n));
     const lines = [["method", "sensible", "never-answers", "seconds each", "answers in order"]];
-    for (const r of rows) {
-      lines.push([r.label, `${r.n} of ${r.of}`.padEnd(8), String(r.never).padEnd(13), (r.time / 1000).toFixed(2).padEnd(12), r.answers]);
-    }
-    lines.push(["plain rule-based advisor", `${rules.n} of ${rules.of}`.padEnd(8), String(rules.never).padEnd(13), "0".padEnd(12), advisor.map((a) => a.join("")).join(" ")]);
+    const line = (label, score, time, answers) =>
+      lines.push([
+        label,
+        `${score.n} of ${score.of}`.padEnd(8),
+        String(score.never).padEnd(13),
+        time.padEnd(12),
+        answers,
+      ]);
+    for (const r of rows) line(r.label, r, (r.time / 1000).toFixed(2), r.answers);
+    line("plain rule-based advisor", rules, "0", advisor.map((a) => a.join("")).join(" "));
     const best = Math.max(...rows.map((r) => r.n));
     const verdict =
       best > rules.n
         ? `Best model method: ${best} of ${rules.of}, above the rule-based advisor (${rules.n}).`
-        : `No model method beats the plain rule-based advisor (${best} of ${rules.of} against ${rules.n}). Use Scripted.`;
+        : `No model method beats the plain rule-based advisor (${best} of ${rules.of} against ${rules.n}). ` +
+          "Use Scripted.";
     summary.textContent =
       `${table(lines)}\n\nBest score from always answering one letter: ${oneLetter} of ${rules.of}.\n` +
       "The advisor changes up to three settings at once; it counts if one is accepted and none is a never-answer.\n" +

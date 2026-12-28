@@ -5,7 +5,8 @@
 //   // decide resolves to [{ tool, value, reason }], with at most 3 entries
 
 import { requiresWebgpu, unavailableReason, notAvailableError } from "./availability.js";
-import { CHOICES, LETTERS, BASELINE_MESSAGES, buildChoiceMessages, describeColony, pickLetter, choiceFor } from "./choices.js";
+import { CHOICES, LETTERS, buildChoiceMessages, describeColony, pickLetter, choiceFor } from "./choices.js";
+import { METHODS } from "./methods.js";
 import { unhealthyError, judgeHealth, HEALTH_CASES, DECISION_CASES } from "./health.js";
 import manifestData from "./models.json" with { type: "json" };
 import {
@@ -548,7 +549,8 @@ export async function createStrategist(options = {}) {
       return startWorkerLoad({ isReload: false });
     },
 
-    async decide(stats, history = []) {
+    // `options.method` picks another way of asking (see methods.js); the bench uses it.
+    async decide(stats, history = [], options = {}) {
       if (state === "disposed") return [];
 
       if (state === "fallback" && fallbackStrategist) {
@@ -562,7 +564,10 @@ export async function createStrategist(options = {}) {
 
       const statsCopy = stats && typeof stats.length === "number" ? Array.from(stats) : [];
       const historyTicks = Array.isArray(history) ? history.map((h) => h?.tick ?? null) : [];
-      const messages = buildChoiceMessages(statsCopy, history);
+      const methodName = options.method ?? entry.promptFormat?.method ?? "six-letters-baseline";
+      const method = METHODS[methodName];
+      if (!method) throw new Error(`Unknown strategist method "${methodName}"`);
+      const jobs = method.jobs(statsCopy, history);
 
       decideInFlight = true;
       const t0 = performance.now();
@@ -570,9 +575,7 @@ export async function createStrategist(options = {}) {
         const res = await sendRequest(
           {
             type: "decide",
-            messages,
-            letters: LETTERS,
-            baselineMessages: entry.promptFormat?.calibrate ? BASELINE_MESSAGES : null,
+            jobs,
           },
           {
             timeout: timeoutMs,
@@ -639,7 +642,9 @@ export async function createStrategist(options = {}) {
           return [];
         }
 
-        const { nan = 0, inf = 0 } = res?.nonFinite ?? {};
+        const results = res?.results ?? [];
+        const count = (key) => results.reduce((sum, r) => sum + (r?.nonFinite?.[key] ?? 0), 0);
+        const [nan, inf] = [count("nan"), count("inf")];
         if (nan > 0 || inf > 0) {
           recordDecision({
             stats: statsCopy,
@@ -653,18 +658,21 @@ export async function createStrategist(options = {}) {
         }
 
         // Model output is untrusted: only an offered letter can become a command.
+        const [first] = results;
+        const { letter, plainLetter, values } = method.pick(results);
         const raw = {
-          text: res?.rawText ?? "",
-          scores: res?.scores ?? null,
-          baseline: res?.baseline ?? null,
-          top: res?.top ?? null,
-          prompt: res?.prompt ?? null,
-          readIndex: res?.readIndex ?? null,
-          inputTokens: res?.inputTokens ?? null,
-          nonFinite: res?.nonFinite ?? null,
+          method: methodName,
+          text: first?.rawText ?? "",
+          values,
+          scores: first?.scores ?? null,
+          baseline: methodName === "six-letters-baseline" ? (results[1]?.scores ?? null) : null,
+          top: first?.top ?? null,
+          prompt: first?.prompt ?? null,
+          readIndex: first?.readIndex ?? null,
+          inputTokens: first?.inputTokens ?? null,
+          nonFinite: first?.nonFinite ?? null,
           situation: describeColony(statsCopy, history),
         };
-        const { letter, plainLetter } = pickLetter(res);
         const picked = choiceFor(letter);
         const actions = picked?.actions ?? [];
         recordDecision({
@@ -733,8 +741,10 @@ export {
   commandsAt,
   checkReplayable,
   CHOICES,
+  LETTERS,
   HEALTH_CASES,
   DECISION_CASES,
+  METHODS,
   judgeHealth,
   describeColony,
   buildChoiceMessages,

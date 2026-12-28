@@ -34,7 +34,7 @@
         "chatTemplate": "qwen3",
         "enableThinking": false,
         "outputMode": "single_letter",
-        "calibrate": true,
+        "method": "six-letters-baseline",
         "maxNewTokens": 1,
         "dtypeWebgpu": "q4f16"
       }
@@ -69,7 +69,7 @@
         "chatTemplate": "chatml",
         "enableThinking": false,
         "outputMode": "single_letter",
-        "calibrate": true,
+        "method": "six-letters-baseline",
         "maxNewTokens": 1
       }
     },
@@ -103,7 +103,7 @@
         "chatTemplate": "chatml",
         "enableThinking": false,
         "outputMode": "single_letter",
-        "calibrate": true,
+        "method": "six-letters-baseline",
         "maxNewTokens": 1,
         "dtypeWebgpu": "q4f16",
         "dtypeCpu": "q4"

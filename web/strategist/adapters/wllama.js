@@ -74,18 +74,28 @@ export async function load(entry, options = {}) {
   };
 }
 
-export async function generate(handle, { messages, letters }) {
-  const response = await handle.wllama.createChatCompletion({
-    messages,
-    temperature: 0,
-    max_tokens: 4,
-    response_format: {
-      type: "json_schema",
-      json_schema: { name: "choice", strict: true, schema: { type: "string", enum: letters } },
-    },
-  });
-  const content = response?.choices?.[0]?.message?.content;
-  return { rawText: typeof content === "string" ? content : "" };
+// llama.cpp gives no letter scores here, so the chosen token scores 1 and the others 0.
+export async function generate(handle, { jobs }) {
+  const results = [];
+  for (const { messages, letters } of jobs) {
+    const response = await handle.wllama.createChatCompletion({
+      messages,
+      temperature: 0,
+      max_tokens: 4,
+      response_format: {
+        type: "json_schema",
+        json_schema: { name: "choice", strict: true, schema: { type: "string", enum: letters } },
+      },
+    });
+    const content = response?.choices?.[0]?.message?.content;
+    const rawText = typeof content === "string" ? content : "";
+    const answer = rawText.trim().replace(/^"|"$/g, "");
+    const scores = letters.includes(answer)
+      ? Object.fromEntries(letters.map((l) => [l, l === answer ? 1 : 0]))
+      : undefined;
+    results.push({ rawText, scores });
+  }
+  return { results };
 }
 
 export async function dispose(handle) {

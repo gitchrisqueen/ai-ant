@@ -10,9 +10,17 @@ const chat = (content) => Object.freeze([Object.freeze({ role: "user", content }
 export const HEALTH_CASES = Object.freeze(
   [
     { name: "capital, plain text", text: "The capital of France is", expect: "paris" },
-    { name: "capital, chat", messages: chat("What is the capital of France? Reply with only the city name."), expect: "paris" },
+    {
+      name: "capital, chat",
+      messages: chat("What is the capital of France? Reply with only the city name."),
+      expect: "paris",
+    },
     { name: "opposite, plain text", text: "The opposite of hot is", expect: "cold" },
-    { name: "opposite, chat", messages: chat("What is the opposite of hot? Reply with only one word."), expect: "cold" },
+    {
+      name: "opposite, chat",
+      messages: chat("What is the opposite of hot? Reply with only one word."),
+      expect: "cold",
+    },
     { name: "rhyme, plain text", text: "Roses are red, violets are", expect: "blue" },
     { name: "rhyme, chat", messages: chat("Complete with only one word: Roses are red, violets are"), expect: "blue" },
   ].map((c) => Object.freeze(c))

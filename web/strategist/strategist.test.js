@@ -8,6 +8,7 @@ import {
   describeDownload,
   checkAvailability,
   CHOICES,
+  METHODS,
   describeColony,
   buildChoiceMessages,
   pickLetter,
@@ -112,7 +113,7 @@ function createMockWorker({ onDecide, failLoad = false, delayMs = 0 } = {}) {
           if (out && typeof out === "object" && out.error) {
             reply({ id: msg.id, type: "error", message: out.error });
           } else {
-            reply({ id: msg.id, type: "result", rawText: out, durationMs: 12.5 });
+            reply({ id: msg.id, type: "result", results: [{ rawText: out }], durationMs: 12.5 });
           }
         });
       }
@@ -549,7 +550,7 @@ test("Finding A: decision timeout terminates wedged worker, prevents pile-up, an
                 reply({
                   id: msg.id,
                   type: "result",
-                  rawText: "B",
+                  results: [{ rawText: "B" }],
                   durationMs: 4,
                 })
               );
@@ -1204,11 +1205,12 @@ test("the recording keeps the letter, the choice, the command and the raw output
           const send = (data) => queueMicrotask(() => w.onmessage?.({ data }));
           if (msg.type === "load") send({ id: msg.id, type: "loaded", device: "webgpu" });
           else {
-            assert.equal(msg.letters.join(""), "ABCDEF");
-            assert.ok(msg.baselineMessages);
+            assert.equal(msg.jobs[0].letters.join(""), "ABCDEF");
+            assert.equal(msg.jobs[1].once, true);
             const scores = { A: 3, B: 0, C: 0, D: 0, E: 0, F: 0 };
             const flat = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0 };
-            send({ id: msg.id, type: "result", rawText: "The", scores, baseline: flat, top: [{ token: "The", score: 9 }], durationMs: 1 });
+            const results = [{ rawText: "The", scores, top: [{ token: "The", score: 9 }] }, { scores: flat }];
+            send({ id: msg.id, type: "result", results, durationMs: 1 });
           }
         },
         terminate() {},
@@ -1251,7 +1253,8 @@ test("the adapter removes every token except the allowed letters", async () => {
       }
     ),
   };
-  const out = await transformersAdapter.generate(handle, { messages: [], letters: ["A", "B", "C", "D"] });
+  const jobs = [{ messages: [], letters: ["A", "B", "C", "D"] }];
+  const [out] = (await transformersAdapter.generate(handle, { jobs })).results;
   assert.deepEqual(seen[0], [-Infinity, 1, 4, 2, -Infinity, 0]);
   assert.equal(out.rawText, "The");
   assert.deepEqual(out.scores, { A: 1, B: 4, C: 2, D: 0 });
@@ -1452,7 +1455,8 @@ test("a replacement worker must pass the health check, and non-finite logits rej
               send({ id: msg.id, type: "loaded", device: "webgpu", health });
             } else if (n > 0) {
               const nonFinite = { nan: 3, inf: 0 };
-              send({ id: msg.id, type: "result", rawText: "A", scores, nonFinite, durationMs: 1 });
+              const results = [{ rawText: "A", scores }, { scores, nonFinite }]; // any one job is enough
+              send({ id: msg.id, type: "result", results, durationMs: 1 });
             }
           },
           terminate() {},
@@ -1476,4 +1480,80 @@ test("a replacement worker must pass the health check, and non-finite logits rej
   assert.deepEqual(rejected.actions, [], "non-finite logits reject the decision");
   assert.equal(rejected.last.valid, false);
   assert.match(rejected.last.error, /non-finite/);
+});
+
+const scoresFor = (letters, favourite) => Object.fromEntries(letters.map((l) => [l, l === favourite ? 5 : 0]));
+
+test("yes/no asks one question per action and picks the one most favoured", () => {
+  const jobs = METHODS["yes-no"].jobs(makeStats({ food: 8 }), []);
+  assert.equal(jobs.length, CHOICES.length);
+  assert.ok(jobs[0].messages[1].content.includes("Should the colony send more ants out to find food?"));
+  const results = jobs.map((_, i) => ({ scores: { Yes: i === 2 ? 4 : 1, No: 1 } }));
+  assert.equal(METHODS["yes-no"].pick(results).letter, "C");
+  assert.equal(METHODS["yes-no"].pick([]).letter, null);
+});
+
+test("two-way comparisons use both orders, so favouring one position cancels out", () => {
+  const jobs = METHODS["two-way"].jobs(makeStats(), []);
+  assert.equal(jobs.length, 30);
+  // A model that always says "A" gives every action the same total.
+  const positional = METHODS["two-way"].pick(jobs.map((j) => ({ scores: scoresFor(j.letters, "A") })));
+  for (const v of Object.values(positional.values)) assert.ok(Math.abs(v - 5) < 1e-9);
+  // A model that wants stronger trails wins it wherever it is listed.
+  const wanted = "lay stronger trails to the food";
+  const trails = jobs.map((j) => {
+    const text = j.messages[1].content;
+    return { scores: scoresFor(j.letters, text.includes(`B: ${wanted}`) ? "B" : "A") };
+  });
+  assert.equal(METHODS["two-way"].pick(trails).letter, "E");
+});
+
+test("decide() sends the jobs of the asked method and applies the picked command", async () => {
+  const sent = [];
+  const recorder = createDecisionRecorder(info);
+  const strategist = await createStrategist({
+    onDecision: (d) => recorder.record(d),
+    workerFactory: () => {
+      const w = {
+        onmessage: null,
+        onerror: null,
+        postMessage(msg) {
+          const send = (data) => queueMicrotask(() => w.onmessage?.({ data }));
+          if (msg.type === "load") return send({ id: msg.id, type: "loaded", device: "webgpu" });
+          sent.push(msg.jobs.length);
+          const results = msg.jobs.map((j, i) => ({ scores: scoresFor(j.letters, i === 3 ? "Yes" : "No") }));
+          send({ id: msg.id, type: "result", results, durationMs: 1 });
+        },
+        terminate() {},
+      };
+      return w;
+    },
+  });
+  await strategist.load();
+  const actions = await strategist.decide(makeStats(), [], { method: "yes-no" });
+  assert.deepEqual(sent, [6]);
+  assert.deepEqual([actions[0].tool, actions[0].value], ["set_brood_feed", 0.85]);
+  assert.equal(recorder.exportLog().decisions[0].raw.method, "yes-no");
+  strategist.dispose();
+});
+
+test("the adapter scores a repeated question once", async () => {
+  let asked = 0;
+  const handle = {
+    entry: manifest.models[0],
+    generator: Object.assign(
+      async (_prompt, options) => {
+        asked++;
+        options.logits_processor[0]([[1n]], { data: Float32Array.from([1, 2]) });
+      },
+      { tokenizer: { encode: (t) => [t === "A" ? 0 : 1], decode: () => "A", apply_chat_template: () => "p" } }
+    ),
+  };
+  const jobs = [
+    { messages: [], letters: ["A", "B"] },
+    { messages: [], letters: ["A", "B"], once: true },
+  ];
+  await transformersAdapter.generate(handle, { jobs });
+  await transformersAdapter.generate(handle, { jobs });
+  assert.equal(asked, 3);
 });

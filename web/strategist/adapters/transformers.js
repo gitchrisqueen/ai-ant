@@ -326,22 +326,22 @@ export async function healthCheck(handle, { onCase } = {}) {
   return judgeHealth(results);
 }
 
-export async function generate(handle, { messages, letters, baselineMessages }) {
-  if (baselineMessages && !handle.baseline) {
-    handle.baseline = (await scoreLetters(handle, baselineMessages, letters)).scores;
+/** Scores each job's allowed tokens. A job marked `once` is asked once per loaded model. */
+export async function generate(handle, { jobs }) {
+  handle.cache ??= new Map();
+  const results = [];
+  for (const { messages, letters, once } of jobs) {
+    const key = once ? JSON.stringify([messages, letters]) : null;
+    let result = key ? handle.cache.get(key) : undefined;
+    if (!result) {
+      const { scores, top, prompt, readIndex, inputTokens, nonFinite } = await scoreLetters(handle, messages, letters);
+      // rawText is what the model would have said with no restriction: its top token.
+      result = { rawText: top[0]?.token ?? "", scores, top, prompt, readIndex, inputTokens, nonFinite };
+      if (key) handle.cache.set(key, result);
+    }
+    results.push(result);
   }
-  const { scores, top, prompt, readIndex, inputTokens, nonFinite } = await scoreLetters(handle, messages, letters);
-  // rawText is what the model would have said with no restriction: its top token.
-  return {
-    rawText: top[0]?.token ?? "",
-    scores,
-    top,
-    baseline: baselineMessages ? handle.baseline : null,
-    prompt,
-    readIndex,
-    inputTokens,
-    nonFinite,
-  };
+  return { results };
 }
 
 export async function dispose(handle) {
