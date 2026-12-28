@@ -840,6 +840,15 @@ input[type="range"] {
   overflow-wrap: anywhere;
 }
 
+/* The 2D drawing over a WebGL canvas that did not come back */
+.fallback-sheet {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   *,

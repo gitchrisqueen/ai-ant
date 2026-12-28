@@ -113,7 +113,7 @@ async function boot() {
 
   const renderer = createRenderer(document.getElementById("colony-canvas"), maxAntsCap, (event) => {
     if (event === "lost") metricRenderer.textContent = "WebGL2 lost, waiting to restore";
-    else if (event === "failed") metricRenderer.textContent = "WebGL2 could not restart. Reload the page.";
+    else if (event === "fallback") metricRenderer.textContent = "Canvas 2D (WebGL2 did not come back)";
     else showRenderer();
   });
   const canvas = renderer.canvas;
