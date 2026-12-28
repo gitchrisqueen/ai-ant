@@ -35,15 +35,15 @@ const TOOL_TO_KIND = {
 
 const COMING_MODES = {
   "one-brain": {
-    title: "One Brain — coming next",
+    title: "One Brain — planned",
     desc: "Watch a single ant’s sensors, weights, and steering decisions live as it follows trails and carries food home.",
   },
   "build-brain": {
-    title: "Build a Brain — coming next",
+    title: "Build a Brain — planned",
     desc: "Tune trait genes or edit neural network weights directly and test your colony against the baseline.",
   },
   "break-colony": {
-    title: "Break the Colony — coming next",
+    title: "Break the Colony — planned",
     desc: "Stress-test foraging resilience with mazes, sudden droughts, scent wipes, and cold snaps.",
   },
 };
@@ -103,6 +103,7 @@ async function boot() {
     engineBadge.textContent = `WebAssembly (${formatBytes(loaded.wasmBytes)})`;
     engineBadge.classList.remove("is-standin");
     engineBadge.title = "Running compiled Blood WebAssembly engine via scenarios/host.mjs.";
+    engineBadge.hidden = true; // only the stand-in is worth a badge
   }
 
   // Allocate read buffers ONCE (zero per-frame allocations)
@@ -586,9 +587,14 @@ async function boot() {
     return camera.screenToWorld(fx, fy);
   }
 
-  // At the whole field, one finger may still scroll the page with the inspect tool.
+  // With no tool that needs the drag, one finger scrolls the page. Two fingers belong to the field.
   function setTouchAction() {
-    canvas.style.touchAction = state.tool === "inspect" && camera.zoom === 1 ? "pan-y" : "none";
+    canvas.style.touchAction = state.tool === "inspect" ? "pan-y" : "none";
+  }
+  for (const type of ["touchstart", "touchmove"]) {
+    canvas.addEventListener(type, (ev) => {
+      if (ev.touches.length > 1 && ev.cancelable) ev.preventDefault();
+    }, { passive: false });
   }
 
   function drawOverview() {
@@ -1884,6 +1890,35 @@ async function boot() {
   window.addEventListener("blur", () => {
     spaceHeld = false;
   });
+
+  // --- Touch phones: the field first, common tools under it, the rest behind a menu ---
+  // styles.css uses the same query.
+  const phoneScreen = window.matchMedia(
+    "(pointer: coarse) and (max-width: 640px), (pointer: coarse) and (max-height: 500px)",
+  );
+  const topbar = document.querySelector(".topbar");
+  const btnMenu = document.getElementById("btn-menu");
+
+  function setMenu(open) {
+    topbar.classList.toggle("menu-open", open);
+    btnMenu.setAttribute("aria-expanded", String(open));
+  }
+  btnMenu.addEventListener("click", () => setMenu(!topbar.classList.contains("menu-open")));
+  for (const button of modeBtns) button.addEventListener("click", () => setMenu(false));
+  window.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") setMenu(false);
+  });
+
+  function placeZoom() {
+    const zoom = document.querySelector(".zoom-group");
+    if (phoneScreen.matches) document.getElementById("quickbar").append(zoom);
+    else document.querySelector(".scent-toggle").before(zoom);
+    btnZoomReset.textContent = phoneScreen.matches ? "Fit" : "Whole field";
+    btnZoomReset.setAttribute("aria-label", "Whole field");
+    if (!phoneScreen.matches) setMenu(false);
+  }
+  phoneScreen.addEventListener("change", placeZoom);
+  placeZoom();
 
   // --- Responsive Canvas Sizing ---
   function syncCanvasSize() {

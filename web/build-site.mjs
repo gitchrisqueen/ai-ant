@@ -203,8 +203,10 @@ function escapeHtml(text) {
 export function stampVersion(html, { version, commit }) {
   const title = commit ? ` title="commit ${escapeHtml(commit)}"` : "";
   return html.replace(
-    /<span id="app-version" class="engine-badge">dev<\/span>/,
-    () => `<span id="app-version" class="engine-badge"${title}>${escapeHtml(version)}</span>`,
+    /<span id="app-version" class="engine-badge" hidden>dev<\/span>/,
+    // An unreleased build shows no badge. A release shows its version.
+    (badge) =>
+      version === "dev" ? badge : `<span id="app-version" class="engine-badge"${title}>${escapeHtml(version)}</span>`,
   );
 }
 
