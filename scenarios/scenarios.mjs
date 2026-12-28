@@ -34,7 +34,7 @@ import {
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 3;
+export const RULES_VERSION = 4;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
@@ -292,7 +292,7 @@ export const trailScenario = {
 export const rerouteScenario = {
   name: "reroute",
   passRule:
-    "med preRate >= 15/30s; wall crosses active trail (med preBand >= 10%, >= 5% in >= 80% seeds); med wallIntrusion < 2%; clear drop vs paired no-wall control (med drop/ctrl <= 70%, drop < ctrl in >= 80% seeds); recovery (med post > drop, med post/pre >= 35%, post >= 10/30s in >= 70% seeds)",
+    "med preRate >= 15/30s; wall crosses active trail (med preBand >= 10%, >= 5% in >= 80% seeds); med wallIntrusion < 2%; clear drop vs paired no-wall control (med drop/ctrl <= 70%, drop < ctrl in >= 80% seeds); recovery (med post > drop, med post/pre >= 35%, post >= 10/30s in >= 70% seeds, and rebound in >= 80% seeds: post > drop with post/ctrlPost > drop/ctrlDrop); the whole wall must be placed and the control must match the treated world up to the wall",
   run(engine, { seeds = FULL_SEEDS, quick = false } = {}) {
     const { width, height, foodDist, margin, wallHalf } = worldDims(quick);
     const winTicks = 900; // 30 simulated seconds
@@ -377,12 +377,19 @@ export const rerouteScenario = {
       // Treatment arm: wall placed at preEnd
       const { w, nest, food } = setupWorld(seed);
       let preRate;
+      let deliveredAtWall;
       let preWallBandShare;
       let dropRate;
       let postRate;
       let wallIntrusion;
       try {
         const walls = buildWallSpecs(nest, food, w);
+        const expectedWalls = Math.floor((2 * wallHalf) / 16) + 1;
+        if (walls.length !== expectedWalls) {
+          throw new Error(
+            `Intervention failed: reroute wall is incomplete (${walls.length}/${expectedWalls} circles fit inside the world)`,
+          );
+        }
         const bandR2 = (wallRadius + 8) * (wallRadius + 8);
         const innerR2 = (wallRadius - 2) * (wallRadius - 2);
 
@@ -399,6 +406,7 @@ export const rerouteScenario = {
         }
         const dAtWall = getDelivered(w, 0, statsBuf);
         preRate = dAtWall - dPreStart; // per 30s
+        deliveredAtWall = dAtWall;
         preWallBandShare = preOut > 0 ? preBandHits / preOut : 0;
 
         assertAddWalls(w, walls, "reroute barrier wall");
@@ -436,6 +444,11 @@ export const rerouteScenario = {
       try {
         ctrl.step(preEnd);
         const cAtWall = getDelivered(ctrl, 0, statsBuf);
+        if (cAtWall !== deliveredAtWall) {
+          throw new Error(
+            `Control failed: seed ${seed} no-wall world delivered ${cAtWall} by the wall tick, treated world ${deliveredAtWall}`,
+          );
+        }
         ctrl.step(dropWinTicks);
         const cDropEnd = getDelivered(ctrl, 0, statsBuf);
         ctrlDropRate = ((cDropEnd - cAtWall) / dropWinTicks) * winTicks;
@@ -469,6 +482,7 @@ export const rerouteScenario = {
         crossedTrail: preWallBandShare >= 0.05,
         hurt: dropRate < ctrlDropRate,
         recovered: postRate >= 10,
+        rebounded: postRate > dropRate && recoveryVsCtrl > dropVsCtrl,
       });
     }
 
@@ -483,6 +497,7 @@ export const rerouteScenario = {
     const crossedSeeds = perSeed.filter((r) => r.crossedTrail).length;
     const hurtSeeds = perSeed.filter((r) => r.hurt).length;
     const recSeeds = perSeed.filter((r) => r.recovered).length;
+    const reboundSeeds = perSeed.filter((r) => r.rebounded).length;
     const min80 = Math.ceil(seeds.length * 0.8);
     const minRecSeeds = Math.ceil(seeds.length * 0.7);
 
@@ -495,14 +510,15 @@ export const rerouteScenario = {
       hurtSeeds >= min80 &&
       medPost > medDrop &&
       medRatio >= 0.35 &&
-      recSeeds >= minRecSeeds;
+      recSeeds >= minRecSeeds &&
+      reboundSeeds >= min80;
 
     const noteStr = medWallIntrusion >= 0.02 ? " [ants walk through walls]" : "";
 
     const summary =
       `pre ${fmt(medPre, 0)}/30s (band ${fmt(medPreBand * 100, 1)}%) -> ` +
       `drop ${fmt(medDrop, 0)} vs ctrl ${fmt(medCtrlDrop, 0)} (${fmt(medDropVsCtrl * 100, 1)}%, hurt ${hurtSeeds}/${seeds.length}) -> ` +
-      `post ${fmt(medPost, 1)}/30s (rec ${fmt(medRatio * 100, 1)}%, wallIn ${fmt(medWallIntrusion * 100, 1)}%, >=10 in ${recSeeds}/${seeds.length})${noteStr}`;
+      `post ${fmt(medPost, 1)}/30s (rec ${fmt(medRatio * 100, 1)}%, wallIn ${fmt(medWallIntrusion * 100, 1)}%, >=10 in ${recSeeds}/${seeds.length}, rebound ${reboundSeeds}/${seeds.length})${noteStr}`;
 
     return {
       name: this.name,
@@ -522,6 +538,7 @@ export const rerouteScenario = {
         medRatio,
         medWallIntrusion,
         recSeeds,
+        reboundSeeds,
       },
       perSeed,
     };
