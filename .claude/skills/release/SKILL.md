@@ -32,9 +32,29 @@ Without a tag the workflow stops, so it cannot release `1.0.0` by accident. Afte
 git fetch origin
 git tag v0.1.0 origin/main
 git push origin v0.1.0
+gh release create v0.1.0 --verify-tag --title v0.1.0 --notes "Baseline for version numbers."
 ```
 
+The release is required: the workflow fails while the newest tag has none.
+
 The first automatic release is then `v0.1.1` or `v0.2.0`.
+
+## A tag without a release
+
+If publishing fails after the tag is pushed, that run fails, and so does every later run until the release
+exists. Check the tag first, and create the release only if the last command lists a successful run:
+
+```bash
+git fetch origin --tags
+sha="$(git rev-parse 'vX.Y.Z^{commit}')"
+git merge-base --is-ancestor "$sha" origin/main && echo "on main"
+gh run list --workflow ci.yml --branch main --event push --commit "$sha" --status success
+```
+
+```bash
+gh release create vX.Y.Z --verify-tag --generate-notes
+gh workflow run release.yml --ref main -f tag=vX.Y.Z   # attaches the files
+```
 
 ## Pages
 
@@ -58,14 +78,18 @@ so expect this site to be public.
 
 ## Undo
 
-- **Roll back the site:** run the command above with the older tag. A later release deploys over it, so
-  disable the workflow first (`gh workflow disable release.yml`) if the rollback must stay.
+- **Roll back the site:** in this order, because a disabled workflow cannot be run.
+  1. With the workflow on: `gh workflow run release.yml --ref main -f tag=vOLDER`
+  2. Wait until that run has succeeded: `gh run list --workflow release.yml --limit 1`
+  3. To keep a later release from deploying over it: `gh workflow disable release.yml`
+
+  The older tag's commit needs a successful `ci` run on `main` that GitHub still lists.
 - **Withdraw a release:** disable the workflow, then `gh release delete vX.Y.Z --cleanup-tag`.
   Revert the bad change through a pull request, then `gh workflow enable release.yml`.
   The next release can reuse the deleted number.
 - **Turn Pages off:** set `PAGES_ENABLED` to anything else. That stops new deploys but leaves the site up.
   To take it down, unpublish it in Settings, Pages.
-- **Assets missing** (build failed after the tag): run the command above with that tag.
+- **Assets missing** (the build failed after the release): `gh workflow run release.yml --ref main -f tag=vX.Y.Z`.
 
 ## Notes
 

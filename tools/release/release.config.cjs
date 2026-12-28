@@ -5,8 +5,7 @@ const latest = execFileSync("git", ["tag", "--list", "v*", "--merged", "HEAD", "
   encoding: "utf8",
 }).split("\n")[0];
 
-// While the version is 0.x a breaking change bumps the minor number, so it cannot reach 1.0.0 by itself.
-const releaseRules = latest.startsWith("v0.") ? [{ breaking: true, release: "minor" }] : [];
+const releaseRules = require("./rules.cjs")(latest);
 const preset = "conventionalcommits";
 
 const plugins = [

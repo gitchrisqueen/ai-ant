@@ -9,7 +9,7 @@ repo="$(git -C "$tools" rev-parse --show-toplevel)"
 tmp="$(mktemp -d)"
 
 for base in v0.1.0 v1.0.0; do
-  for title in "fix: example" "feat: example" "feat!: example breaking change" "docs: example"; do
+  for title in "fix: example" "feat: example" "feat!: example breaking change" "revert: example" "revert!: example" "docs: example"; do
     dir="$(mktemp -d "$tmp/XXXXXX")"
     git init -q --bare -b main "$dir/origin.git"
     git -C "$repo" push -q "$dir/origin.git" HEAD:refs/heads/main
