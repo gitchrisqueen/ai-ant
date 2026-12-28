@@ -14,6 +14,7 @@ import {
   MAX_THINGS,
 } from "./engine.js";
 import { applyActions } from "./strategist-apply.js";
+import { createRunLog, createReplay, runCommand } from "./runlog.js";
 import { createRenderer } from "./renderer.js";
 import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
 
@@ -112,7 +113,7 @@ async function boot() {
 
   const renderer = createRenderer(document.getElementById("colony-canvas"), maxAntsCap, (event) => {
     if (event === "lost") metricRenderer.textContent = "WebGL2 lost, waiting to restore";
-    else if (event === "failed") metricRenderer.textContent = "WebGL2 could not restart. Reload the page.";
+    else if (event === "fallback") metricRenderer.textContent = "Canvas 2D (WebGL2 did not come back)";
     else showRenderer();
   });
   const canvas = renderer.canvas;
@@ -143,12 +144,14 @@ async function boot() {
     keys: { 1: 0.04, 2: 0.4, 3: 0.1, 4: 0.65, 5: 0.35, 6: 1.0, 7: 0.5, 9: 0 },
     selectedAntId: -1,
     worldTick: 0, // as last returned by the engine
+    run: null, // start settings, accepted commands and strategist logs since the last restart
+    replay: null, // set while a recording plays back
     lastAntCount: 0,
     stale: true, // the world changed since it was last copied out
     version: 0, // counts copies, so the renderer uploads only new data
     lastThingCount: 0,
     history: [],
-    stratHistory: [[], []],
+    stratHistory: [], // colony A, which is all a strategist sees
     lastSampleTick: -1,
     activeMode: "living",
     brush: { visible: false, x: 0, y: 0, radius: 24 },
@@ -195,6 +198,16 @@ async function boot() {
       throw new Error("Engine failed to create world.");
     }
     const adults = customStartAdults ?? state.startAdults;
+    state.replay = null;
+    state.run = createRunLog({
+      seed: state.seed >>> 0,
+      colonies: state.colonies,
+      brain0: state.brain0,
+      brain1: state.brain1,
+      adults,
+      keys: { ...state.keys },
+    });
+    state.run.strategists = [];
     if (adults !== 100) {
       w.set(0, 8, adults);
       if (state.colonies === 2) w.set(1, 8, adults);
@@ -204,7 +217,7 @@ async function boot() {
     state.worldTick = 0;
     state.selectedAntId = -1;
     state.history = [];
-    state.stratHistory = [[], []];
+    state.stratHistory = [];
     state.lastSampleTick = -1;
     if (typeof resetStrategistRecordings === "function") resetStrategistRecordings();
     field1Food.fill(0);
@@ -262,13 +275,9 @@ async function boot() {
     });
     if (state.history.length > HISTORY_LIMIT) state.history.shift();
 
-    // Maintain per-colony strategist history (up to 12 entries of { tick, stats } copies, oldest first)
-    state.stratHistory[0].push({ tick, stats: new Float32Array(stats0) });
-    if (state.stratHistory[0].length > 12) state.stratHistory[0].shift();
-    if (state.colonies === 2) {
-      state.stratHistory[1].push({ tick, stats: new Float32Array(stats1) });
-      if (state.stratHistory[1].length > 12) state.stratHistory[1].shift();
-    }
+    // The strategist's history: up to 12 copies of { tick, stats }, oldest first
+    state.stratHistory.push({ tick, stats: new Float32Array(stats0) });
+    if (state.stratHistory.length > 12) state.stratHistory.shift();
   }
 
   // --- UI bindings ---
@@ -507,9 +516,6 @@ async function boot() {
     btnCol1.setAttribute("aria-pressed", String(n === 1));
     btnCol2.setAttribute("aria-pressed", String(n === 2));
     elC1.block.classList.toggle("hidden", n === 1);
-    const stratBlock1 = document.getElementById("strat-block-1");
-    if (stratBlock1) stratBlock1.classList.toggle("hidden", n === 1);
-    if (n === 1) stopColonyStrategist(1);
     legendPopB.classList.toggle("hidden", n === 1);
     selectGeneColony.disabled = n === 1;
     if (n === 1) selectGeneColony.value = "0";
@@ -597,8 +603,7 @@ async function boot() {
     if (!kind) return;
     // For food, value is amount; for others, value is radius
     const val = kind === 1 ? state.brushValue * 4 : state.brushValue;
-    state.world.input(kind, wx, wy, val);
-    state.stale = true;
+    command({ type: "input", kind, x: wx, y: wy, value: val });
   }
 
   let pointerDown = false;
@@ -613,12 +618,78 @@ async function boot() {
     lastPaintTime = performance.now();
   });
 
-  canvas.addEventListener("pointermove", (ev) => {
-    const { x, y } = canvasToWorld(ev);
+  function placeBrush(x, y) {
     state.brush.x = x;
     state.brush.y = y;
     state.brush.radius = state.tool === "food" ? clamp(2 * Math.sqrt(state.brushValue * 4), 6, 40) : state.brushValue;
     state.brush.visible = state.tool !== "inspect";
+  }
+
+  // --- The field by keyboard ---
+  const fieldCursor = document.getElementById("field-cursor");
+  const fieldStatus = document.getElementById("field-status");
+  const cursor = { x: WORLD_W / 2, y: WORLD_H / 2 };
+  const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const TOOL_DONE = { food: "Food added", wall: "Wall added", erase: "Erased", "remove-ants": "Ants removed", "wipe-scent": "Scent wiped" };
+  let enterHeld = false;
+
+  function showCursor() {
+    fieldCursor.style.left = `${(cursor.x / WORLD_W) * 100}%`;
+    fieldCursor.style.top = `${(cursor.y / WORLD_H) * 100}%`;
+    fieldCursor.classList.remove("hidden");
+    placeBrush(cursor.x, cursor.y);
+  }
+
+  function hideCursor() {
+    enterHeld = false;
+    fieldCursor.classList.add("hidden");
+  }
+
+  function useToolAtCursor() {
+    applyCanvasTool(cursor.x, cursor.y);
+    const where = `at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}`;
+    if (state.tool !== "inspect") fieldStatus.textContent = `${TOOL_DONE[state.tool]} ${where}.`;
+    else if (state.selectedAntId > 0) fieldStatus.textContent = `Ant ${state.selectedAntId} selected. Its details are in the Ant Inspector.`;
+    else fieldStatus.textContent = `No ant ${where}.`;
+  }
+
+  canvas.addEventListener("keydown", (ev) => {
+    if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    const arrow = ARROWS[ev.key];
+    if (arrow) {
+      ev.preventDefault();
+      const step = ev.shiftKey ? 64 : 16;
+      const from = { ...cursor };
+      cursor.x = clamp(cursor.x + arrow[0] * step, 0, WORLD_W);
+      cursor.y = clamp(cursor.y + arrow[1] * step, 0, WORLD_H);
+      showCursor();
+      if (enterHeld && state.tool !== "inspect") {
+        // A long step would leave gaps in a wall, so fill the way there. Food is placed once.
+        const parts = state.tool === "food" ? 1 : Math.ceil(step / state.brushValue);
+        for (let i = 1; i < parts; i++) {
+          applyCanvasTool(from.x + ((cursor.x - from.x) * i) / parts, from.y + ((cursor.y - from.y) * i) / parts);
+        }
+        useToolAtCursor();
+      } else fieldStatus.textContent = `Cursor at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}.`;
+    } else if (ev.key === "Enter") {
+      ev.preventDefault();
+      showCursor();
+      if (!ev.repeat) useToolAtCursor();
+      enterHeld = true;
+    }
+  });
+  canvas.addEventListener("keyup", (ev) => {
+    if (ev.key === "Enter") enterHeld = false;
+  });
+  canvas.addEventListener("focus", () => {
+    if (canvas.matches(":focus-visible")) showCursor();
+  });
+  canvas.addEventListener("blur", hideCursor);
+  canvas.addEventListener("pointerdown", hideCursor);
+
+  canvas.addEventListener("pointermove", (ev) => {
+    const { x, y } = canvasToWorld(ev);
+    placeBrush(x, y);
 
     if (pointerDown && state.tool !== "inspect") {
       const now = performance.now();
@@ -637,6 +708,85 @@ async function boot() {
     state.brush.visible = false;
   });
 
+  // --- Commands, recording and replay ---
+  const runStatus = document.getElementById("run-status");
+
+  // Every change the visitor or a strategist makes to the world goes through here.
+  function command(entry) {
+    if (state.replay) {
+      state.replay = null;
+      runStatus.textContent = "Replay stopped because the world was changed.";
+    }
+    const ok = state.run.apply(state.world, state.worldTick, entry);
+    state.stale = true;
+    return ok;
+  }
+
+  function showKey(key, value) {
+    state.keys[key] = value;
+    const slider = document.getElementById(`slider-key-${key}`);
+    const out = document.getElementById(`val-key-${key}`);
+    if (slider) slider.value = String(value);
+    if (out) out.textContent = value.toFixed(2);
+    if (key === 9) {
+      document.getElementById("select-key-9").value = String(value);
+      document.getElementById("val-key-9").textContent = value === 1 ? "Random control" : "Best carriers";
+    }
+  }
+
+  // Sets the commands a replay owes at this tick, and ends it with a hash check.
+  function advanceReplay() {
+    const replay = state.replay;
+    if (!replay) return;
+    for (const entry of replay.due(state.worldTick)) {
+      state.run.apply(state.world, entry.tick, entry);
+      if (entry.type === "set" && entry.colony === 0) showKey(entry.key, entry.value);
+      state.stale = true;
+    }
+    if (state.worldTick >= replay.endTick) {
+      const same = String(state.world.hash()) === replay.hash;
+      runStatus.textContent = same
+        ? `Replay finished at tick ${state.worldTick}: the world matches the recording.`
+        : `Replay finished at tick ${state.worldTick}: the world does NOT match the recording.`;
+      state.replay = null;
+      setPaused(true);
+    }
+  }
+
+  function snapshotRun() {
+    const current = stratSlots.map((slot) => slot.recorder?.exportLog()).filter(Boolean);
+    return {
+      format: 1,
+      start: state.run.start,
+      commands: state.run.commands.slice(),
+      endTick: state.worldTick,
+      hash: String(state.world.hash()),
+      strategists: [...state.run.strategists, ...current],
+    };
+  }
+
+  document.getElementById("btn-save-run").addEventListener("click", () => {
+    const saved = snapshotRun();
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(saved)], { type: "application/json" }));
+    link.download = `ai-ant-seed-${saved.start.seed}-tick-${saved.endTick}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    runStatus.textContent = `Saved ${saved.commands.length} commands up to tick ${saved.endTick}.`;
+  });
+
+  document.getElementById("btn-replay-run").addEventListener("click", () => {
+    const saved = state.replay ? state.replay.saved : snapshotRun();
+    for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
+    for (const [key, value] of Object.entries(saved.start.keys)) showKey(Number(key), value);
+    createFreshWorld(saved.start.adults);
+    state.run.strategists = saved.strategists;
+    state.replay = Object.assign(createReplay(saved.commands, saved.endTick), { hash: saved.hash, saved });
+    runStatus.textContent = `Replaying ${saved.commands.length} commands up to tick ${saved.endTick}.`;
+    setPaused(false);
+    advanceReplay();
+  });
+
   // --- Environment & Colony A sliders (keys 1-7 + key 9) ---
   for (const keyNum of [1, 2, 3, 4, 5, 6, 7]) {
     const sl = document.getElementById(`slider-key-${keyNum}`);
@@ -646,7 +796,7 @@ async function boot() {
       const v = Number(sl.value);
       state.keys[keyNum] = v;
       out.textContent = v.toFixed(2);
-      if (state.world) state.world.set(0, keyNum, v);
+      if (state.world) command({ type: "set", colony: 0, key: keyNum, value: v });
     });
   }
 
@@ -656,7 +806,7 @@ async function boot() {
     const v = Number(selectKey9.value);
     state.keys[9] = v;
     valKey9.textContent = v === 1 ? "Random control" : "Best carriers";
-    if (state.world) state.world.set(0, 9, v);
+    if (state.world) command({ type: "set", colony: 0, key: 9, value: v });
   });
 
   // --- Per-colony Strategists (Off / Scripted / AI model) ---
@@ -688,8 +838,7 @@ async function boot() {
       source: `huggingface.co/${facts.source}`,
       revision: facts.revision,
       license: facts.license,
-      gpuMb: toMb(facts.downloadBytesWebgpu),
-      cpuMb: toMb(facts.downloadBytesCpu),
+      size: toMb(facts.downloadBytesWebgpu),
       runtime: `${facts.runtime} ${facts.runtimeVersion}`,
       runtimeSources: facts.runtimeSources,
     };
@@ -736,7 +885,8 @@ async function boot() {
     return `${(ms / 1000).toFixed(2)} s`;
   }
 
-  const stratSlots = [0, 1].map((colIdx) => ({
+  // The contract lets a strategist steer colony 0 only.
+  const stratSlots = [0].map((colIdx) => ({
     colIdx,
     mode: "off", // "off" | "scripted" | "ai-confirm" | "ai-loading" | "ai"
     instance: null,
@@ -787,6 +937,7 @@ async function boot() {
       }
     }
     slot.instance = null;
+    if (slot.recorder) state.run?.strategists.push(slot.recorder.exportLog());
     slot.recorder = null;
     slot.appliedLog = [];
     slot.decisionCount = 0;
@@ -852,6 +1003,13 @@ async function boot() {
     }
   }
 
+  // The model needs WebGPU. Asked once; it starts no download.
+  const webGpu = Promise.resolve()
+    .then(() => navigator.gpu?.requestAdapter())
+    .then(Boolean, () => false);
+  const NO_WEBGPU =
+    "The AI model is not offered because this browser has no WebGPU graphics support; Scripted works here.";
+
   async function promptAiStrategist(colIdx) {
     const slot = stratSlots[colIdx];
     stopColonyStrategist(colIdx, true);
@@ -868,7 +1026,7 @@ async function boot() {
       slot.confirmEl.innerHTML = "";
       fillFacts(slot.confirmEl, [
         ["Model", `${facts.name}${facts.version ? ` (${facts.version})` : ""}`],
-        ["Download size", `${facts.gpuMb} default (graphics card), ${facts.cpuMb} processor fallback`],
+        ["Download size", facts.size],
         ["Weights from", facts.source],
         ["Pinned revision", facts.revision],
         ["Runtime", facts.runtime],
@@ -911,7 +1069,8 @@ async function boot() {
 
   // Why a strategist is off when the visitor turned a download down. Not an error.
   const DECLINED = {
-    FALLBACK_DOWNLOAD_DECLINED: "Off. You chose not to download the processor version. The colony carries on.",
+    FALLBACK_DOWNLOAD_DECLINED:
+      "Off. Your graphics card could not start the model, and it does not run on the processor. Choose Scripted instead.",
     DOWNLOAD_DECLINED: "Off. You chose not to download the model again. The colony carries on.",
   };
 
@@ -934,27 +1093,13 @@ async function boot() {
       slot.lastDecisionIndex = -1;
       inst = await mod.createStrategist({
         mode: "ai",
-        onConfirmFallbackDownload(details) {
-          if (token !== slot.runToken) return false;
-          const facts = getDownloadFacts(mod);
-          return askDownload(
-            slot,
-            "AI · confirm second download",
-            [
-              ["Graphics card start failed", details?.reason || "no reason given"],
-              ["Second download", `${facts.cpuMb} for the processor`],
-              ["Weights from", `${facts.source} at ${facts.revision}`],
-              ["Runtime", facts.runtime],
-              ["Runtime files", facts.runtimeSources],
-            ],
-            `Download ${facts.cpuMb}`,
-          );
-        },
+        // The default model cannot run on the processor alone, so that download is never approved
+        onConfirmFallbackDownload: () => false,
         // The browser no longer has the files, for example after its cache was cleared
         onConfirmDownload(details) {
           if (token !== slot.runToken) return false;
           const facts = getDownloadFacts(mod);
-          const size = details?.downloadBytes ? `${(details.downloadBytes / 1e6).toFixed(1)} MB` : facts.cpuMb;
+          const size = details?.downloadBytes ? `${(details.downloadBytes / 1e6).toFixed(1)} MB` : facts.size;
           return askDownload(
             slot,
             "AI · confirm download",
@@ -980,9 +1125,10 @@ async function boot() {
             return;
           }
           if (st?.state === "stopped") {
-            stopColonyStrategist(colIdx, true);
-            slot.activeEl.textContent = "Off (too slow)";
-            slot.answerEl.textContent = `${st.message || "The AI strategist stopped after repeated timeouts."} The colony carries on.`;
+            const why = st.message?.split(";")[0] || "The AI model timed out repeatedly";
+            // The note above the buttons stays; the answer line is overwritten by the next decision
+            stratEnvNote.textContent = `${why}, so the page switched to Scripted. The colony carries on.`;
+            startScripted(colIdx);
             return;
           }
           const pct = typeof st?.progress === "number" ? ` (${Math.round(st.progress)}%)` : "";
@@ -1021,7 +1167,7 @@ async function boot() {
   // Wire strategist buttons; on file:// mark AI (and Scripted dynamic import) unavailable with plain reason
   if (isFileProtocol) {
     stratEnvNote.textContent =
-      "Opened from file:// — AI model (364.6 MB, or 412.5 MB for the processor fallback) and dynamic strategist modules are unavailable because browsers block module workers and dynamic imports from disk. Run ./play to serve over http://127.0.0.1.";
+      "Opened from file:// — AI model (364.6 MB) and dynamic strategist modules are unavailable because browsers block module workers and dynamic imports from disk. Run ./play to serve over http://127.0.0.1.";
     for (const slot of stratSlots) {
       for (const btn of slot.buttons) {
         if (btn.dataset.stratMode === "ai") {
@@ -1044,14 +1190,23 @@ async function boot() {
           else if (target === "scripted") startScripted(slot.colIdx);
           else if (target === "ai") promptAiStrategist(slot.colIdx);
         });
+        if (btn.dataset.stratMode !== "ai") continue;
+        btn.disabled = true; // until the browser says it has WebGPU
+        webGpu.then((available) => {
+          btn.disabled = !available;
+          if (!available) {
+            btn.title = NO_WEBGPU;
+            stratEnvNote.textContent = NO_WEBGPU;
+          }
+        });
       }
     }
   }
 
   function maybePollStrategist(now) {
     if (state.paused || !state.world) return;
-    for (let c = 0; c < state.colonies; c++) {
-      const slot = stratSlots[c];
+    for (const slot of stratSlots) {
+      const c = slot.colIdx;
       if (!slot.instance || (slot.mode !== "scripted" && slot.mode !== "ai")) continue;
       if (slot.inFlight || now - slot.lastCallMs < STRATEGIST_INTERVAL_MS) continue;
 
@@ -1061,9 +1216,9 @@ async function boot() {
       const callEpoch = state.worldEpoch;
       slot.callEpoch = callEpoch;
       const callToken = slot.runToken;
-      const srcStats = c === 0 ? stats0 : stats1;
+      const srcStats = stats0;
       const statsCopy = new Float32Array(srcStats);
-      const historyCopy = state.stratHistory[c].map((entry) => ({
+      const historyCopy = state.stratHistory.map((entry) => ({
         tick: entry.tick,
         stats: new Float32Array(entry.stats),
       }));
@@ -1082,7 +1237,7 @@ async function boot() {
           }
           const appliedTick = state.worldTick;
           const applied = applyActions({
-            world: state.world,
+            world: { set: (colony, key, value) => command({ type: "set", colony, key, value }) },
             colony: c,
             actions,
             tick: appliedTick,
@@ -1092,13 +1247,11 @@ async function boot() {
           // The full recording is kept; the panel shows only the latest answer
           for (const { label, reason, ...record } of applied) {
             slot.appliedLog.push(record);
-            if (c === 0) {
-              state.keys[record.key] = record.value;
-              const sl = document.getElementById(`slider-key-${record.key}`);
-              const out = document.getElementById(`val-key-${record.key}`);
-              if (sl) sl.value = String(record.value);
-              if (out) out.textContent = record.value.toFixed(2);
-            }
+            state.keys[record.key] = record.value;
+            const sl = document.getElementById(`slider-key-${record.key}`);
+            const out = document.getElementById(`val-key-${record.key}`);
+            if (sl) sl.value = String(record.value);
+            if (out) out.textContent = record.value.toFixed(2);
           }
           const appliedCount = applied.length;
           const parts = applied.map((a) => `${a.label} ${a.value.toFixed(2)}`);
@@ -1217,7 +1370,9 @@ async function boot() {
   const arenaValidB = document.getElementById("arena-valid-b");
   const ARENA_MIN_TICKS = 300;
   const ARENA_MAX_TICKS = 36000;
-  const ARENA_CHUNK_TICKS = 60;
+  const ARENA_CHUNK_TICKS = 4; // small enough that one call never fills a frame
+  const ARENA_BUDGET_MS = 8; // then give the browser its turn
+  const nextTurn = () => new Promise((resolve) => setTimeout(resolve, 0));
   const arenaOutput = document.getElementById("arena-output");
   const btnArenaRun = document.getElementById("btn-arena-run");
   const btnArenaCancel = document.getElementById("btn-arena-cancel");
@@ -1309,7 +1464,13 @@ async function boot() {
           arenaProgress.textContent = `Ticks must be an integer between ${ARENA_MIN_TICKS} and ${ARENA_MAX_TICKS}.`;
           return;
         }
-        const seed = Number(document.getElementById("arena-seed").value) >>> 0 || 1155;
+        // Refused, not wrapped: the match must be scored on the seed the visitor sees.
+        const seed = Number(document.getElementById("arena-seed").value);
+        if (!Number.isInteger(seed) || seed < 1 || seed > 4294967295) {
+          arenaProgress.textContent = "Seed must be a whole number from 1 to 4294967295.";
+          arenaOutput.classList.add("hidden");
+          return;
+        }
         const ticks = rawTicks;
 
         let cancelled = false;
@@ -1333,16 +1494,23 @@ async function boot() {
 
         try {
           let result;
-          if (typeof mod.createMatch === "function") {
+          // Show "Running" before the world is built
+          await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+          if (typeof mod.createMatch === "function" && !cancelled) {
             matchHandle = mod.createMatch(engine, entryA, entryB, { seed, ticks });
+            await nextTurn(); // building the world and running it are separate turns
             while (!cancelled) {
-              const prog = matchHandle.step(ARENA_CHUNK_TICKS);
+              const start = performance.now();
+              let prog;
+              do {
+                prog = matchHandle.step(ARENA_CHUNK_TICKS);
+              } while (!prog.done && performance.now() - start < ARENA_BUDGET_MS);
               const doneTicks = prog?.ticksDone ?? 0;
               const totalTicks = prog?.ticksTotal ?? ticks;
               const pct = totalTicks > 0 ? Math.min(100, Math.round((doneTicks / totalTicks) * 100)) : 0;
               arenaProgress.textContent = `${doneTicks} / ${totalTicks} ticks (${pct}%)`;
               if (prog?.done) break;
-              await new Promise((r) => setTimeout(r, 0));
+              await nextTurn();
             }
             if (cancelled) {
               arenaProgress.textContent = "Match cancelled.";
@@ -1416,6 +1584,8 @@ async function boot() {
   window.addEventListener("keydown", (ev) => {
     const tag = ev.target && ev.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    // Space and Enter belong to the focused control, so that they press it
+    if ((ev.code === "Space" || ev.key === "Enter") && (tag === "BUTTON" || tag === "SUMMARY" || tag === "A")) return;
     if (state.activeMode !== "living") return;
 
     if (ev.code === "Space") {
@@ -1481,10 +1651,14 @@ async function boot() {
         let ticksDone = 0;
         const stepChunk = state.speed >= 16 ? 4 : 1;
         while (ticksDone < ticksBudget) {
-          const runN = Math.min(stepChunk, ticksBudget - ticksDone);
+          const room = state.replay ? state.replay.room(state.worldTick) : Infinity;
+          const runN = Math.min(stepChunk, ticksBudget - ticksDone, room);
+          if (runN <= 0) break;
           state.worldTick = Number(state.world.step(runN));
           state.stale = true;
           ticksDone += runN;
+          advanceReplay();
+          if (state.paused) break;
           if (performance.now() - simStart >= MAX_FRAME_SIM_MS) {
             // Machine is behind: drop remaining accumulated ticks rather than freezing
             accumulatorMs = 0;

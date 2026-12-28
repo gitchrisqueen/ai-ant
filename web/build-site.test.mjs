@@ -3,7 +3,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, cpSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, cpSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -144,4 +144,17 @@ test("version comes from the environment, else dev, and is escaped into the head
     commit: "",
   });
   assert.equal(html, '<span id="app-version" class="engine-badge">&#60;b&#62;$&#38;</span>');
+});
+
+test("the published site holds no Node-only Arena files or package manifests", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), "ai-ant-site-"));
+  try {
+    const siteDir = join(tmp, "site");
+    await buildSite({ buildDir: tmp, siteDir, singleHtmlPath: join(tmp, "ai-ant.html") });
+    assert.deepEqual(readdirSync(join(siteDir, "arena")), ["index.js"]);
+    assert.equal(existsSync(join(siteDir, "strategist", "package.json")), false);
+    assert.equal(existsSync(join(siteDir, "strategist", "models.json")), true);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });
