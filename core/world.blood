@@ -36,6 +36,8 @@ priv const BROOD_PUPA: u8 = 3
 
 priv const CROWD_SHIFT: u32 = 4
 priv const SPATIAL_SHIFT: u32 = 7
+// One egg in lay_timer units: a store of 100 for 30 ticks.
+priv const LAY_COST: f64 = 3000.0
 priv const DELIV_WINDOW: u32 = 1800
 priv const DELIV_WORDS: u64 = 57
 
@@ -129,7 +131,7 @@ priv struct World {
     total_deaths: [u32; 2]
     highest_gen: [u32; 2]
     total_delivered: [f32; 2]
-    lay_timer: [f32; 2]
+    lay_timer: [f64; 2]
 
     // Ant SoA arrays (length = max_ants, active indices 0..alive)
     ant_x: Vec<f32>
@@ -325,7 +327,7 @@ priv fn world_new(
         total_deaths: [0u32, 0u32]
         highest_gen: [0u32, 0u32]
         total_delivered: [0.0f32, 0.0f32]
-        lay_timer: [0.0f32, 0.0f32]
+        lay_timer: [0.0f64, 0.0f64]
 
         ant_x: Vec.filled<f32>(cap, 0.0f32)
         ant_y: Vec.filled<f32>(cap, 0.0f32)

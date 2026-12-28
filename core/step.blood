@@ -712,30 +712,26 @@ priv fn step_lifecycle(
     // Snapshot existing brood count before laying so newly laid eggs wait until next tick to advance.
     let existing_brood = w.brood_count.to_u64()
 
-    // 5b. Queen laying BEFORE hatching: store/100 eggs/s (max 10), fractional carryover, seeded draw.
+    // 5b. Queen laying BEFORE hatching: store / 100 eggs a second, set by the store alone.
+    // lay_timer adds the store each tick, so one egg is LAY_COST and no rounding creeps in.
     for c in 0u32..w.colonies {
         let cu = c.to_u64()
-        let lay_scale = clamp_f32(w.brood_feed[cu] * 2.0f32, 0.0f32, 1.5f32)
         if w.food_stored[cu] >= 10.0f32
             && col_alive[cu] > 0u32
-            && lay_scale > 0.0f32
             && (w.alive + w.brood_count) < w.max_ants
         {
-            let eggs_per_sec = clamp_f32(w.food_stored[cu] * 0.01f32, 0.0f32, 10.0f32)
-            w.lay_timer[cu] += (eggs_per_sec / 30.0f32) * brood_temp_rate * lay_scale
+            w.lay_timer[cu] += w.food_stored[cu].to_f64()
         }
     }
 
     while (w.alive + w.brood_count) < w.max_ants {
-        let want0 = w.lay_timer[0] >= 1.0f32
+        let want0 = w.lay_timer[0] >= LAY_COST
             && w.food_stored[0] >= 10.0f32
             && col_alive[0] > 0u32
-            && w.brood_feed[0] > 0.0f32
         let want1 = w.colonies == 2u32
-            && w.lay_timer[1] >= 1.0f32
+            && w.lay_timer[1] >= LAY_COST
             && w.food_stored[1] >= 10.0f32
             && col_alive[1] > 0u32
-            && w.brood_feed[1] > 0.0f32
         if !want0 && !want1 { break }
         let pick_c = if want0 && want1 {
             w.rng = world_rng_next(w.rng)
@@ -745,8 +741,14 @@ priv fn step_lifecycle(
         } else {
             1u32
         }
-        w.lay_timer[pick_c.to_u64()] -= 1.0f32
+        w.lay_timer[pick_c.to_u64()] -= LAY_COST
         lay_egg(mut w, pick_c)
+    }
+    // Eggs there was no room for are not saved up.
+    for c in 0u64..w.colonies.to_u64() {
+        if w.lay_timer[c] >= LAY_COST {
+            w.lay_timer[c] = w.lay_timer[c].rem_euclid(LAY_COST)
+        }
     }
 
     // 5c. Existing brood development (egg -> larva -> pupa) and collect ready pupae.

@@ -433,7 +433,7 @@ priv fn compute_hash(w: World) -> u64 {
         h = hash_u64(h, w.total_deaths[c].to_u64())
         h = hash_f32(h, w.total_delivered[c])
         h = hash_u64(h, w.highest_gen[c].to_u64())
-        h = hash_f32(h, w.lay_timer[c])
+        h = hash_u64(h, w.lay_timer[c].to_bits())
     }
     for i in 0u64..w.alive.to_u64() {
         h = hash_f32(h, w.ant_x[i])
