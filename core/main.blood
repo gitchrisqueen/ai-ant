@@ -446,6 +446,8 @@ priv fn compute_hash(w: World) -> u64 {
         h = hash_f32(h, w.ant_fresh[i])
         h = hash_u64(h, w.ant_id[i].to_u64())
         h = hash_u64(h, w.ant_gen[i].to_u64())
+        h = hash_u64(h, w.ant_wall_side[i].to_u64())
+        h = hash_u64(h, w.ant_wall_timer[i].to_u64())
         h = hash_u64(h, w.ant_deliv_recent[i].to_u64())
         if w.ant_deliv_recent[i] > 0u16 {
             let cap_u = w.max_ants.to_u64()

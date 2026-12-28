@@ -679,3 +679,57 @@ test "item 10: erase removes food and wall, and key 9 mode 0 vs 1 selects differ
     }
     assert saw_zero
 }
+
+test "wall-following routes carrying ants around a barrier with unbiased left/right choice" {
+    // Carrying ant directly behind a perpendicular wall reaches the nest around it.
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    w.food_rate = 0.0f32
+    w.thing_count = 1u32
+    // Nest is at (128, 80). Place a 3-disc vertical wall at x=165, y=64..96.
+    let _ = add_thing(mut w, THING_WALL, 165.0f32, 64.0f32, 14.0f32, -1i8)
+    let _ = add_thing(mut w, THING_WALL, 165.0f32, 80.0f32, 14.0f32, -1i8)
+    let _ = add_thing(mut w, THING_WALL, 165.0f32, 96.0f32, 14.0f32, -1i8)
+    w.ant_x[0] = 195.0f32
+    w.ant_y[0] = 80.0f32
+    w.ant_heading[0] = std.f32.PI
+    w.ant_dir_x[0] = -1.0f32
+    w.ant_dir_y[0] = 0.0f32
+    w.ant_state[0] = STATE_CARRY
+    w.ant_energy[0] = 1.0f32
+
+    for _ in 0u32..240u32 {
+        step_one_tick(mut w)
+        if w.total_delivered[0] >= 1.0f32 { break }
+    }
+    assert w.total_delivered[0] >= 1.0f32
+
+    // Verify head-on contact picks both +1 and -1 sides across seeds (unbiased).
+    let pos_side: u32 = 0u32
+    let neg_side: u32 = 0u32
+    for s in 1u32..31u32 {
+        let .Some(wt) = world_new(s, 128u32, 128u32, 1u32, 1u32, 0u32, 0u32) else {
+            assert false
+            return
+        }
+        wt.food_rate = 0.0f32
+        wt.thing_count = 1u32
+        let _ = add_thing(mut wt, THING_WALL, 80.0f32, 64.0f32, 14.0f32, -1i8)
+        wt.ant_x[0] = 96.0f32
+        wt.ant_y[0] = 64.0f32
+        wt.ant_heading[0] = std.f32.PI
+        wt.ant_dir_x[0] = -1.0f32
+        wt.ant_dir_y[0] = 0.0f32
+        wt.ant_state[0] = STATE_CARRY
+        wt.ant_genes[4] = 0.0f32
+        for _ in 0u32..5u32 {
+            step_one_tick(mut wt)
+            if wt.ant_wall_side[0] != 0i8 { break }
+        }
+        if wt.ant_wall_side[0] > 0i8 { pos_side += 1u32 }
+        else if wt.ant_wall_side[0] < 0i8 { neg_side += 1u32 }
+    }
+    assert pos_side > 0u32 && neg_side > 0u32
+}
