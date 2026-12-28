@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { problems } from "./check-site.mjs";
+import { layoutProblems, problems } from "./check-site.mjs";
 import { releasable } from "./precheck.mjs";
 
 test("releasable commit messages", () => {
@@ -43,4 +43,27 @@ test("site check accepts plain files and refuses the rest", () => {
   const linked = dir();
   symlinkSync(good, join(linked, "link"));
   assert.equal(problems(linked).length, 1);
+});
+
+test("site layout: one page, or a home page without the engine and the simulation under play/", () => {
+  const site = (files) => {
+    const root = mkdtempSync(join(tmpdir(), "layout-"));
+    mkdirSync(join(root, "play"), { recursive: true });
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(root, name), text);
+    return root;
+  };
+  const home = '<a href="play/">Play</a> <a href="https://example.com/">elsewhere</a> <!-- ant.wasm -->';
+  const play = '<script src="app.js"></script>';
+  const good = { "index.html": home, "play/index.html": play, "play/app.js": 'fetch("ant.wasm")' };
+  assert.deepEqual(layoutProblems(site(good)), []);
+
+  const cases = [
+    [{ "index.html": home }, /page is missing/],
+    [{ "play/index.html": play, "play/app.js": "" }, /page is missing/],
+    [{ ...good, "index.html": '<link href="ant.wasm">', "ant.wasm": "" }, /home page refers to a \.wasm/],
+    [{ ...good, "index.html": '<script src="home.js"></script>', "home.js": 'fetch("play/ant.wasm")' }, /home page refers to a \.wasm/],
+    [{ ...good, "play/index.html": '<script src="gone.js"></script>' }, /gone\.js is not in the site/],
+    [{ ...good, "index.html": '<a href="/play/">Play</a>' }, /server root/],
+  ];
+  for (const [files, expected] of cases) assert.match(layoutProblems(site(files)).join("\n"), expected);
 });

@@ -1,5 +1,5 @@
 // Gets a built site ready to publish. Usage: node prepare-site.mjs <repository root that was built>
-import { copyFileSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const root = resolve(process.argv[2] ?? ".");
@@ -18,7 +18,8 @@ AI_ANT. ${licence}
 
 Optional AI models and runtimes are downloaded separately and keep their own licences.
 -->`;
-for (const file of [join(site, "index.html"), join(root, "build", "ai-ant.html")]) {
+const play = join(site, "play", "index.html");
+for (const file of [join(site, "index.html"), ...(existsSync(play) ? [play] : []), join(root, "build", "ai-ant.html")]) {
   const html = readFileSync(file, "utf8");
   const doctype = /^<!doctype html>/i;
   if (!doctype.test(html)) throw new Error(`${file} does not start with a doctype`);
