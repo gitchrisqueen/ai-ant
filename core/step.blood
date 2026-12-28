@@ -566,7 +566,7 @@ priv fn step_one_tick(mut w: World) {
         if w.thing_size[fi] >= 1.0f32 {
             w.thing_size[fi] -= 1.0f32
             w.thing_radius[fi] = food_radius(w.thing_size[fi])
-            if w.thing_size[fi] <= 0.0f32 {
+            if w.thing_size[fi] < 1.0f32 {
                 depleted = true
             }
             w.ant_state[ai] = STATE_CARRY
@@ -583,7 +583,7 @@ priv fn step_one_tick(mut w: World) {
     if depleted {
         let t: u64 = 0u64
         while t < w.thing_count.to_u64() {
-            if w.thing_kind[t] == THING_FOOD && w.thing_size[t] <= 0.0f32 {
+            if w.thing_kind[t] == THING_FOOD && w.thing_size[t] < 1.0f32 {
                 remove_thing_at(mut w, t)
                 continue
             }
