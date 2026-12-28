@@ -52,7 +52,7 @@
         <div class="frame">
           <picture>
             <source media="(prefers-color-scheme: dark)" srcset="./media/hero-dark-860.webp 860w, ./media/hero-dark.webp 1280w" sizes="(min-width: 960px) 640px, 100vw">
-            <img id="still" src="./media/hero-light.webp" srcset="./media/hero-light-860.webp 860w, ./media/hero-light.webp 1280w" sizes="(min-width: 960px) 640px, 100vw" width="1280" height="798" fetchpriority="high" alt="A round ant nest with scent trails leading away from it. Many small ants walk along the trails, some carrying yellow seeds. Green patches of food and a grey wall lie nearby.">
+            <img id="still" src="./media/hero-light.webp" srcset="./media/hero-light-860.webp 860w, ./media/hero-light.webp 1280w" sizes="(min-width: 960px) 640px, 100vw" width="1280" height="798" fetchpriority="high" alt="Ant nest B, a ring with scent trails leading away from it. Many small ants walk along the trails, some carrying seeds. Yellow heaps of seeds and a grey wall lie nearby.">
           </picture>
           <video id="demo" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" width="960" height="600"></video>
           <button id="demo-button" type="button" hidden>Play recording</button>
@@ -65,8 +65,8 @@
       <h2 id="what">What is it?</h2>
       <p class="lead">A small pretend world with ants in it. Nobody steers them: they look for food and carry it home on their own.</p>
       <ol class="steps">
-        <li><span class="icon nest" aria-hidden="true"></span><strong>Ants leave the nest</strong> The ring is their home.</li>
-        <li><span class="icon food" aria-hidden="true"></span><strong>They find food</strong> The green patches.</li>
+        <li><span class="icon nest" aria-hidden="true"></span><strong>Ants leave the nest</strong> A ring marked A or B is their home.</li>
+        <li><span class="icon food" aria-hidden="true"></span><strong>They find food</strong> Yellow heaps of seeds.</li>
         <li><span class="icon trail" aria-hidden="true"></span><strong>They leave a scent</strong> Others smell it and follow, so busy paths become trails.</li>
       </ol>
     </section>
@@ -77,7 +77,7 @@
         <figure class="card wide">
           <picture>
             <source media="(prefers-color-scheme: dark)" srcset="./media/field-dark-640.webp 640w, ./media/field-dark.webp 1280w" sizes="(min-width: 960px) 1040px, 100vw">
-            <img src="./media/field-light.webp" srcset="./media/field-light-640.webp 640w, ./media/field-light.webp 1280w" sizes="(min-width: 960px) 1040px, 100vw" width="1280" height="798" loading="lazy" alt="The whole world seen from above: two nests, each with its own colour of scent trails, many patches of food, and a grey wall drawn between them.">
+            <img src="./media/field-light.webp" srcset="./media/field-light-640.webp 640w, ./media/field-light.webp 1280w" sizes="(min-width: 960px) 1040px, 100vw" width="1280" height="798" loading="lazy" alt="The whole world seen from above: nests A and B, each with its own colour of scent trails, yellow heaps of seeds, and a grey wall drawn between them.">
           </picture>
           <figcaption><strong>Add food, draw walls, remove ants.</strong> Then watch the colony cope.</figcaption>
         </figure>
@@ -95,7 +95,7 @@
           </picture>
           <figcaption><strong>Zoom in.</strong> Pinch or scroll to see single ants and what they carry.</figcaption>
         </figure>
-        <figure class="card">
+        <figure class="card whole">
           <picture>
             <source media="(prefers-color-scheme: dark)" srcset="./media/arena-dark.webp">
             <img src="./media/arena-light.webp" width="{{ARENA_W}}" height="{{ARENA_H}}" loading="lazy" alt="The Arena: a choice of two colony setups, a seed number, a match length and a Run match button.">
@@ -116,11 +116,11 @@
       </dl>
 
       <h3>Tested, and what still fails</h3>
-      <p><strong>{{PASSED}} of {{TOTAL}} behaviour tests pass</strong> (<time datetime="{{STATUS_DATE}}">{{STATUS_DATE}}</time>). This is a prototype. It does not show that colonies evolve: that test fails.</p>
+      <p><strong>{{PASSED}} of {{TOTAL}} behaviour tests pass</strong> (<time datetime="{{STATUS_DATE}}">{{STATUS_DATE}}</time>). {{STATUS_NOTE}}</p>
       <ul class="tests">
 {{TESTS}}
       </ul>
-      <p class="small"><a href="{{BLOB}}/scenarios/scenarios.mjs">How each test decides pass or fail</a></p>
+      <p class="small"><a class="tap" href="{{BLOB}}/scenarios/scenarios.mjs">How each test decides pass or fail</a></p>
     </section>
 
     <section aria-labelledby="made">
@@ -138,14 +138,14 @@
       </dl>
 
       <figure class="code">
-        <figcaption>How an ant chooses where to turn (<a href="{{BLOB}}/core/brain.blood#L{{TURN_LINE}}">core/brain.blood</a>)</figcaption>
+        <figcaption>How an ant chooses where to turn <a class="tap" href="{{BLOB}}/core/brain.blood#L{{TURN_LINE}}">core/brain.blood</a></figcaption>
         <pre tabindex="0" aria-label="Blood code: how an ant chooses where to turn"><code>{{CODE_TURN}}</code></pre>
       </figure>
       <figure class="code">
-        <figcaption>How scent trails fade and spread (<a href="{{BLOB}}/core/step.blood#L{{FADE_LINE}}">core/step.blood</a>)</figcaption>
+        <figcaption>How scent trails fade and spread <a class="tap" href="{{BLOB}}/core/step.blood#L{{FADE_LINE}}">core/step.blood</a></figcaption>
         <pre tabindex="0" aria-label="Blood code: how scent trails fade and spread"><code>{{CODE_FADE}}</code></pre>
       </figure>
-      <p class="small">Colouring from Blood’s own <a href="https://github.com/anomalyco/blood/blob/{{GRAMMAR_COMMIT}}/editors/textmate/blood.tmLanguage.json">TextMate grammar</a> (MIT, © 2026 Anomaly).</p>
+      <p class="small">Code colours: MIT, © 2026 Anomaly. <a class="tap" href="https://github.com/anomalyco/blood/blob/{{GRAMMAR_COMMIT}}/editors/textmate/blood.tmLanguage.json">Blood’s own TextMate grammar</a></p>
     </section>
 
     <section aria-labelledby="join">
@@ -160,7 +160,7 @@
   </main>
 
   <footer>
-    <p>Made by <a href="https://christopherqueenconsulting.com">Christopher Queen</a></p>
+    <p>Made by <a class="tap" href="https://christopherqueenconsulting.com">Christopher Queen</a></p>
     <p>{{LICENCE}}No cookies, no tracking.</p>
   </footer>
 

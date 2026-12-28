@@ -7,7 +7,10 @@
 //
 // Needs Playwright with Chrome or Chromium, and ffmpeg for the recording. Neither is needed to build
 // the site: the results are committed in web/home/media/.
+// --out DIR writes everything to DIR instead, to try the script without replacing the committed files.
+// --seconds N sets the length of the recording (6).
 // PLAYWRIGHT names the Playwright package if Node cannot find it. CHROME_CHANNEL="" uses its Chromium.
+// HEADED=1 opens a visible window, if the first line of the report says it was drawn by SwiftShader.
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -18,12 +21,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..", "..");
-const MEDIA = join(HERE, "media");
-
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? process.argv[i + 1] : fallback;
 };
+const out = arg("out", "");
+const MEDIA = out ? resolve(out) : join(HERE, "media");
+const PREVIEW = out ? join(MEDIA, "social-preview.png") : join(ROOT, "docs", "images", "social-preview.png");
+const SECONDS = Number(arg("seconds", "6"));
 const source = arg("page", join(ROOT, "build", "ai-ant.html"));
 const only = arg("only", "stills,video,social").split(",");
 // ?draw=webgl asks for the sprite renderer even where the graphics are drawn in software.
@@ -33,7 +38,9 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || "p
 const channel = process.env.CHROME_CHANNEL ?? "chrome";
 const browser = await chromium.launch({
   ...(channel ? { channel } : {}),
-  args: ["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+  headless: !process.env.HEADED,
+  // Use the graphics card where there is one; fall back to drawing in software where there is none.
+  args: ["--enable-gpu", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
 });
 mkdirSync(MEDIA, { recursive: true });
 const work = mkdtempSync(join(tmpdir(), "ai-ant-capture-"));
@@ -44,23 +51,29 @@ function save(name, bytes) {
   report.push(`${name}  ${bytes.length} bytes`);
 }
 
-// Chrome re-encodes its own screenshot, so no image library is needed.
+// Chrome re-encodes its own screenshot, so no image library is needed. With `shape` (width over
+// height) the picture is centred on a background of its own corner colour, never cropped.
 const encoder = await browser.newPage();
-async function encode(png, { width, type = "image/webp", quality = 0.8 } = {}) {
+async function encode(png, { width, shape, type = "image/webp", quality = 0.8 } = {}) {
   const data = await encoder.evaluate(
-    async ([src, w, t, q]) => {
+    async ([src, w, s, t, q]) => {
       const img = new Image();
       img.src = src;
       await img.decode();
       const canvas = document.createElement("canvas");
-      canvas.width = w || img.naturalWidth;
-      canvas.height = Math.round((canvas.width * img.naturalHeight) / img.naturalWidth);
+      const scale = w ? w / img.naturalWidth : 1;
+      const [iw, ih] = [Math.round(img.naturalWidth * scale), Math.round(img.naturalHeight * scale)];
+      canvas.width = s ? Math.max(iw, Math.round(ih * s)) : iw;
+      canvas.height = s ? Math.max(ih, Math.round(iw / s)) : ih;
       const ctx = canvas.getContext("2d");
       ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      if (s) {
+        ctx.drawImage(img, 0, 0, 1, 1, 0, 0, canvas.width, canvas.height);
+      }
+      ctx.drawImage(img, (canvas.width - iw) / 2, (canvas.height - ih) / 2, iw, ih);
       return canvas.toDataURL(t, q);
     },
-    [`data:image/png;base64,${png.toString("base64")}`, width, type, quality],
+    [`data:image/png;base64,${png.toString("base64")}`, width, shape, type, quality],
   );
   return Buffer.from(data.split(",")[1], "base64");
 }
@@ -79,7 +92,8 @@ async function open(theme) {
   await page.clock.install();
   await page.goto(url);
   await page.waitForFunction(() => window.__AI_ANT__, null, { timeout: 120_000 });
-  const { backend, isStandin } = await info(page);
+  const { backend, isStandin, rendererInfo } = await info(page);
+  if (theme === "light") report.push(`drawn by: ${rendererInfo}`);
   if (isStandin) throw new Error("This page runs the stand-in, not the engine. Build it with ./dev site.");
   if (backend !== "webgl2") throw new Error(`Expected the WebGL2 renderer, got ${backend}.`);
   return { context, page };
@@ -95,14 +109,15 @@ async function at(page, fx, fy) {
 async function stage(page) {
   await page.click('[data-speed="16"]');
   await untilTick(page, 900);
-  await page.click('[data-tool="food"]');
+  // The side panel's buttons: the phone's quick bar has the same tools, hidden at this size.
+  await page.click('.tool-btn[data-tool="food"]');
   await page.mouse.click(...(await at(page, 0.6, 0.2)));
-  await page.click('[data-tool="wall"]');
+  await page.click('.tool-btn[data-tool="wall"]');
   await page.mouse.move(...(await at(page, 0.43, 0.74)));
   await page.mouse.down();
   await page.mouse.move(...(await at(page, 0.5, 0.56)), { steps: 12 });
   await page.mouse.up();
-  await page.click('[data-tool="inspect"]');
+  await page.click('.tool-btn[data-tool="inspect"]');
   await untilTick(page, 2400);
   await page.click("#btn-pause");
   await page.mouse.move(2, 2);
@@ -136,9 +151,6 @@ async function stills(theme) {
   save(`field-${theme}.webp`, await encode(field, { width: 1280, quality: 0.72 }));
   save(`field-${theme}-640.webp`, await encode(field, { width: 640, quality: 0.72 }));
 
-  const panel = page.locator("details.inst-section", { has: page.locator("#select-brain-0") });
-  save(`compare-${theme}.webp`, await encode(await panel.screenshot(), { quality: 0.82 }));
-
   await heroView(page);
   const hero = await shot(page, "#colony-canvas");
   save(`hero-${theme}.webp`, await encode(hero, { width: 1280, quality: 0.72 }));
@@ -149,13 +161,19 @@ async function stills(theme) {
   await zoom(page, 0.73, 0.66, 4.5);
   save(`close-${theme}.webp`, await encode(await shot(page, "#colony-canvas"), { width: 800, quality: 0.72 }));
 
+  // The comparison panel, in a window narrow enough to give it a shape close to 4 by 3.
+  await page.setViewportSize({ width: 480, height: 1000 });
+  await page.clock.runFor(500);
+  const panel = page.locator("details.inst-section", { has: page.locator("#select-brain-0") });
+  save(`compare-${theme}.webp`, await encode(await panel.screenshot(), { shape: 4 / 3, quality: 0.82 }));
+
   // The two entries and the button, without the JSON boxes between them.
   await page.click('[data-mode="arena"]');
   await page.locator("#arena-controls").waitFor({ state: "visible" });
-  await page.setViewportSize({ width: 620, height: 1000 });
+  await page.setViewportSize({ width: 420, height: 1000 });
   await page.addStyleTag({ content: "#arena-controls textarea, #arena-controls .arena-grid p { display: none; }" });
   await page.clock.runFor(500);
-  save(`arena-${theme}.webp`, await encode(await shot(page, "#arena-controls"), { quality: 0.82 }));
+  save(`arena-${theme}.webp`, await encode(await shot(page, "#arena-controls"), { shape: 4 / 3, quality: 0.82 }));
   await context.close();
 }
 
@@ -163,7 +181,6 @@ async function stills(theme) {
 // drawing at the right moment however slow this machine draws it.
 async function video(theme) {
   const fps = 20;
-  const seconds = 6;
   const { context, page } = await open(theme);
   await stage(page);
   await heroView(page);
@@ -173,7 +190,7 @@ async function video(theme) {
   await page.mouse.move(2, 2);
   const frames = join(work, theme);
   mkdirSync(frames, { recursive: true });
-  for (let i = 0; i < fps * seconds; i++) {
+  for (let i = 0; i < fps * SECONDS; i++) {
     await page.clock.runFor(1000 / fps);
     await page.locator("#colony-canvas").screenshot({ path: join(frames, `${String(i).padStart(4, "0")}.png`) });
   }
@@ -187,11 +204,11 @@ async function video(theme) {
     mp4: ["-c:v", "libx264", "-preset", "slow", "-crf", "31", "-movflags", "+faststart"],
   };
   for (const [ext, codec] of Object.entries(codecs)) {
-    const out = join(MEDIA, `demo-${theme}.${ext}`);
-    execFileSync("ffmpeg", [...input, ...scale, ...codec, out], { stdio: "inherit" });
-    const bytes = statSync(out).size;
+    const file = join(MEDIA, `demo-${theme}.${ext}`);
+    execFileSync("ffmpeg", [...input, ...scale, ...codec, file], { stdio: "inherit" });
+    const bytes = statSync(file).size;
     report.push(`demo-${theme}.${ext}  ${bytes} bytes`);
-    if (bytes >= 1_000_000) throw new Error(`${out} is ${bytes} bytes, over 1 MB`);
+    if (bytes >= 1_000_000) throw new Error(`${file} is ${bytes} bytes, over 1 MB`);
   }
 }
 
@@ -208,9 +225,9 @@ async function social() {
     p{margin:0;font-size:33px}
   </style><img src="data:image/webp;base64,${field}" alt="">
   <div><h1>AI_ANT</h1><p>Watch ant colonies live in your browser</p></div>`;
-  for (const [w, h, out, type, quality] of [
+  for (const [w, h, file, type, quality] of [
     [1200, 630, join(MEDIA, "share.jpg"), "image/jpeg", 0.84],
-    [1280, 640, join(ROOT, "docs", "images", "social-preview.png"), "image/png", 1],
+    [1280, 640, PREVIEW, "image/png", 1],
   ]) {
     const page = await browser.newPage({ viewport: { width: w, height: h } });
     await page.setContent(html(w, h));
@@ -218,9 +235,9 @@ async function social() {
     const png = await page.screenshot();
     await page.close();
     const bytes = type === "image/png" ? png : await encode(png, { type, quality });
-    mkdirSync(dirname(out), { recursive: true });
-    writeFileSync(out, bytes);
-    report.push(`${out.slice(ROOT.length + 1)}  ${bytes.length} bytes`);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, bytes);
+    report.push(`${file}  ${bytes.length} bytes`);
   }
 }
 

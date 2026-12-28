@@ -9,7 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { buildSite } from "../build-site.mjs";
-import { EXCERPTS, countBloodTests, extract, themeTokens, token } from "./build-home.mjs";
+import { EXCERPTS, countBloodTests, extract, statusNote, themeTokens, token } from "./build-home.mjs";
 import { createHighlighter } from "./highlight.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -69,6 +69,16 @@ test("the home page shows the code as it is in the source, and the status from o
     assert.ok(html.includes(`<dd>${countBloodTests(join(ROOT, "core"))} tests</dd>`));
     assert.match(html, /Blood is pre-alpha/);
   });
+});
+
+test("the sentence about the tests reads right for any number of failures", () => {
+  const tests = (failing) => Array.from({ length: 9 }, (_, i) => ({ pass: i >= failing }));
+  assert.equal(
+    statusNote("Prototype", tests(1)),
+    "This is a prototype. One test still fails, and nothing here shows that colonies evolve.",
+  );
+  assert.match(statusNote("Prototype", tests(3)), /3 tests still fail, and nothing here shows/);
+  assert.equal(statusNote("Prototype", tests(0)), "This is a prototype.");
 });
 
 test("the home page has no engine, no canvas and nothing from another server", async () => {
