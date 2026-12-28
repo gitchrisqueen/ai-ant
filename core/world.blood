@@ -10,8 +10,8 @@ priv const MAX_ANT_ID: u32 = 16_777_216
 priv const TRIG_SIZE: u64 = 1024
 priv const TRIG_MASK: u64 = 1023
 priv const NEST_RADIUS: f32 = 24.0
-// Ticks a full tank of energy lasts inside the nest. Outside it lasts 1,800 (60 s).
-priv const NEST_ENERGY_TICKS: f32 = 1800.0
+// Ticks a full tank of energy lasts inside the nest (120 s). Outside it lasts 1,800 (60 s).
+priv const NEST_ENERGY_TICKS: f32 = 3600.0
 // Largest food heap: taking one load from it is always exact in f32.
 priv const MAX_HEAP: f32 = 65_536.0
 // A gliding ant is held this far outside a wall.
