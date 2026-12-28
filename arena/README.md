@@ -97,12 +97,18 @@ node --test arena/test/arena.test.mjs
 
 ```js
 import { loadEngine } from "../scenarios/host.mjs";
-import { checkEntry, playMatch, runTournament } from "./index.js";
+import { checkEntry, createMatch, playMatch, runTournament } from "./index.js";
 
 const engine = await loadEngine(wasmBytes);
 const checked = checkEntry(jsonString);
 if (!checked.ok) throw new Error(checked.error);
 
-const match = playMatch(engine, entryA, entryB, { seed: 101, ticks: 5400 });
+// Steppable match for browser UIs (yield between chunks, cancel anytime):
+const live = createMatch(engine, entryA, entryB, { seed: 101, ticks: 5400 });
+while (!live.step(60).done) { /* yield to browser frame */ }
+const match = live.result();
+
+// Or run to completion synchronously:
+const direct = playMatch(engine, entryA, entryB, { seed: 101, ticks: 5400 });
 const tournament = runTournament(engine, [entryA, entryB], { seeds: [101, 202] });
 ```
