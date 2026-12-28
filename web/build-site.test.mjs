@@ -139,7 +139,9 @@ test("version comes from the environment, else dev, and is escaped into the head
   });
   assert.equal(readVersion({}).version, "dev");
   assert.equal(readVersion({}, tmpdir()).commit, "");
-  const html = stampVersion('<span id="app-version" class="engine-badge">dev</span>', {
+  const badge = '<span id="app-version" class="engine-badge" hidden>dev</span>';
+  assert.equal(stampVersion(badge, { version: "dev", commit: "abc" }), badge, "an unreleased build shows no badge");
+  const html = stampVersion(badge, {
     version: "<b>$&",
     commit: "",
   });
