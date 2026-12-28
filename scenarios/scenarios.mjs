@@ -34,7 +34,7 @@ import {
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 2;
+export const RULES_VERSION = 3;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
@@ -529,12 +529,12 @@ export const rerouteScenario = {
 };
 
 // ---------------------------------------------------------------------------
-// 3. switch: food moves from A to B, traffic moves with it
+// 3. switch: food moves from A to B, traffic moves with it AND scent beats scent=0
 // ---------------------------------------------------------------------------
 export const switchScenario = {
   name: "switch",
   passRule:
-    "before switch A>B in >= 80% seeds (med A-B >= 0.05); after switch B>A in >= 80% seeds (med B-A >= 0.05); med post deliveries >= 15",
+    "scent arm flips A->B (before A>B in >= 80% seeds, med A-B >= 5pp; after B>A in >= 80% seeds, med B-A >= 5pp; med post deliv >= 15) AND beats paired scent=0 control on B after switch (med B_scent - med B_ctrl >= +10pp, median paired gain >= +10pp, scent > ctrl in >= 80% seeds); the two claims 'responds to moved food' and 'scent adds' are printed separately and both are required",
   run(engine, { seeds = FULL_SEEDS, quick = false } = {}) {
     const { width, height, foodDist, margin } = worldDims(quick);
     const phase1End = quick ? 1800 : 2700;
@@ -548,7 +548,7 @@ export const switchScenario = {
     const statsBuf = new Float32Array(STATS_LEN);
     const perSeed = [];
 
-    for (const seed of seeds) {
+    const runArm = (seed, scentStrength) => {
       const w = createOrThrow(engine, {
         seed,
         width,
@@ -559,6 +559,7 @@ export const switchScenario = {
       try {
         assertSet(w, 0, SETTING.START_ADULTS, 200, "START_ADULTS", statsBuf);
         assertSet(w, 0, SETTING.FOOD_SPAWN, 0, "FOOD_SPAWN");
+        assertSet(w, 0, SETTING.SCENT_STRENGTH, scentStrength, "SCENT_STRENGTH");
         const nest = findNest(w, 0);
         assertEraseAllFood(w, "switch clear starting food");
         const [siteA, siteB] = pickTwoFoodSites(nest, w.width, w.height, foodDist, margin);
@@ -571,6 +572,7 @@ export const switchScenario = {
 
         // Phase 1: food at A
         w.step(phase1SampleStart);
+        if (scentStrength === 0) assertScentFieldZero(w, 0);
         let out1 = 0;
         let hitA1 = 0;
         let hitB1 = 0;
@@ -601,23 +603,35 @@ export const switchScenario = {
           hitB2 += s.hits[1];
           w.step(sampleEvery);
         }
+        if (scentStrength === 0) assertScentFieldZero(w, 0);
         const shareA2 = out2 > 0 ? hitA2 / out2 : 0;
         const shareB2 = out2 > 0 ? hitB2 / out2 : 0;
         const delivAfter = getDelivered(w, 0, statsBuf) - delivAtSwitch;
 
-        perSeed.push({
-          seed,
-          shareA1,
-          shareB1,
-          diffBefore: shareA1 - shareB1,
-          shareA2,
-          shareB2,
-          diffAfter: shareB2 - shareA2,
-          delivAfter,
-        });
+        return { shareA1, shareB1, shareA2, shareB2, delivAfter };
       } finally {
         w.free();
       }
+    };
+
+    for (const seed of seeds) {
+      const scent = runArm(seed, 1.0);
+      const ctrl = runArm(seed, 0.0);
+      perSeed.push({
+        seed,
+        shareA1: scent.shareA1,
+        shareB1: scent.shareB1,
+        diffBefore: scent.shareA1 - scent.shareB1,
+        shareA2: scent.shareA2,
+        shareB2: scent.shareB2,
+        diffAfter: scent.shareB2 - scent.shareA2,
+        delivAfter: scent.delivAfter,
+        ctrlShareA2: ctrl.shareA2,
+        ctrlShareB2: ctrl.shareB2,
+        ctrlDelivAfter: ctrl.delivAfter,
+        scentGainB: scent.shareB2 - ctrl.shareB2,
+        scentBeatCtrl: scent.shareB2 > ctrl.shareB2,
+      });
     }
 
     const medDiffBefore = median(perSeed.map((r) => r.diffBefore));
@@ -626,22 +640,31 @@ export const switchScenario = {
     const medB1 = median(perSeed.map((r) => r.shareB1));
     const medA2 = median(perSeed.map((r) => r.shareA2));
     const medB2 = median(perSeed.map((r) => r.shareB2));
+    const medCtrlB2 = median(perSeed.map((r) => r.ctrlShareB2));
+    const medScentGainB = median(perSeed.map((r) => r.scentGainB));
     const medDelivAfter = median(perSeed.map((r) => r.delivAfter));
+    const medCtrlDelivAfter = median(perSeed.map((r) => r.ctrlDelivAfter));
     const preferA = perSeed.filter((r) => r.shareA1 > r.shareB1).length;
     const preferB = perSeed.filter((r) => r.shareB2 > r.shareA2).length;
+    const scentWinsB = perSeed.filter((r) => r.scentBeatCtrl).length;
     const minWins = Math.ceil(seeds.length * 0.8);
 
-    const pass =
+    const movedFoodOk =
       preferA >= minWins &&
       medDiffBefore >= 0.05 &&
       preferB >= minWins &&
       medDiffAfter >= 0.05 &&
       medDelivAfter >= 15;
+    const scentAddedOk =
+      medB2 - medCtrlB2 >= 0.10 && medScentGainB >= 0.10 && scentWinsB >= minWins;
+    const pass = movedFoodOk && scentAddedOk;
 
     const summary =
       `before A=${fmt(medA1 * 100, 1)}% B=${fmt(medB1 * 100, 1)}% (${preferA}/${seeds.length}) -> ` +
-      `after A=${fmt(medA2 * 100, 1)}% B=${fmt(medB2 * 100, 1)}% (${preferB}/${seeds.length}), ` +
-      `post deliv med ${fmt(medDelivAfter, 0)}`;
+      `after A=${fmt(medA2 * 100, 1)}% B=${fmt(medB2 * 100, 1)}% vs noScent B=${fmt(medCtrlB2 * 100, 1)}% ` +
+      `(scent +${fmt((medB2 - medCtrlB2) * 100, 1)}pp, wins ${scentWinsB}/${seeds.length}), ` +
+      `deliv ${fmt(medDelivAfter, 0)} vs ${fmt(medCtrlDelivAfter, 0)}; ` +
+      `responds to moved food: ${movedFoodOk ? "yes" : "no"}, scent adds: ${scentAddedOk ? "yes" : "no"}`;
 
     return {
       name: this.name,
@@ -658,7 +681,13 @@ export const switchScenario = {
         medB2,
         medDiffAfter,
         preferB,
+        medCtrlB2,
+        medScentGainB,
+        scentWinsB,
+        movedFoodOk,
+        scentAddedOk,
         medDelivAfter,
+        medCtrlDelivAfter,
       },
       perSeed,
     };
