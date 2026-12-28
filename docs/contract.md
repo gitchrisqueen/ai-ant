@@ -24,6 +24,7 @@ It has to run fast, and it has to be good enough to react to. It doesn't have to
 
 - Blood is pinned to v0.0.25. The WebAssembly module has no imports and no `unsafe`.
 - Every random number comes from the seed. The same seed and inputs give the same `ant_hash`.
+- A replay is the same start settings plus the ordered list of accepted commands and the tick each was applied at. Commands take effect between ticks. `ant_step(h, N)` gives the same result as N calls of `ant_step(h, 1)`. Random state belongs to one world, and `ant_hash` covers it and the brood. The JavaScript stand-in doesn't have to match the hashes.
 - No memory allocation inside a step after start-up. Fixed-size arrays, one array per field.
 - No network requests from the page, except a model download the visitor asks for.
 - Numbers in text are measured or have a source. Speed numbers below are targets.
@@ -72,6 +73,12 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 | 8 | Energy, 0 to 1 |
 | 9 | Crowding, 0 to 1 |
 
+**Network layout:** hidden `h` reads input `i` through gene `8 + h*10 + i`, with bias `48 + h`. Output `o` reads hidden `h` through gene `52 + o*4 + h`, with bias `64 + o`. Tanh on both layers. Output 0 is the tanh value. Outputs 1 and 2 are `(tanh + 1) / 2`.
+
+**Angles:** heading 0 points along +x and grows toward +y, which is down the screen. A positive turn, and a positive sine in inputs 3 and 5, means to the ant's right.
+
+**Who applies which gene:** the engine applies 0 (top speed), 1 and 2 (sensing), 3 (largest turn per tick), 4 (wander) and 5 (scent strength). `decide` applies 6 and 7. The rules put gene 7 into output 2 as an amount. Nobody rolls dice for it. No gene is applied twice.
+
 **Outputs (`act`):** 0 is turn from -1 to 1, 1 is speed from 0 to 1, 2 is scent laid from 0 to 1.
 
 The network may start from weights that roughly copy the rules, so the first colony survives.
@@ -98,11 +105,18 @@ ant_hash(handle: u64) -> u64
 - `ant_new`: 0 means it failed. Default world is 1024 × 640 with 1 or 2 colonies.
 - `ant_step`: returns the total tick count. 30 ticks are one simulated second.
 - `ant_set_founder`: gives every ant and brood of one colony these 72 genes. It works only before the first step. It returns false and changes nothing if the count is not 72 or a value is not finite. Values are clamped to each gene's range.
-- Each `read` returns how many records it wrote, or 0 for a bad handle. It never writes past the slice.
+- Width and height must divide by 4, and `max_ants` is 1 to 20,000. Otherwise `ant_new` returns 0.
+- `ant_read_ants` and `ant_read_things` return how many whole records they wrote, and stop when the slice is full. A world holds at most 256 things.
+- `ant_read_stats` and `ant_read_genes` return 1 for a full record, else 0. `ant_read_field` returns the number of cells, or 0 if the slice is too short.
+- Every read returns 0 for a bad handle and never writes past the slice.
 
 **Ant record, 8 floats:** x, y, heading in radians, state, colony, age 0 to 1, energy 0 to 1, id. States: 0 searching, 1 carrying, 2 inside the nest.
 
 **Thing record, 5 floats:** kind, x, y, size, colony. Kinds: 1 food, 2 wall, 3 nest. Colony is -1 for none.
+
+**Sizes:** positions and radii are in world units. For walls and nests, size is the radius. For food, size is the amount left, and its radius is `2 * sqrt(amount)`, kept between 4 and 40.
+
+**Ant ids** start at 1, are never reused, and stay below 2^24. `ant_read_genes` returns 0 for an ant that has died.
 
 **Field:** one byte per 4 × 4 cell, row by row, so 256 × 160 by default. Channel 0 is food scent, 1 is home scent.
 
@@ -121,6 +135,35 @@ ant_hash(handle: u64) -> u64
 | 5 | Share of ants outside the nest, per colony | 0 to 1 |
 | 6 | Scent strength, per colony | 0 to 2 |
 | 7 | Share of food fed to brood, per colony | 0 to 1 |
+| 8 | Adults at the start, per colony, default 100. Only before the first step | 1 to 10,000 |
+| 9 | How parents are picked, whole world: 0 best carriers, 1 at random. Default 0 | 0 or 1 |
+
+Keys 8 and `ant_set_founder` give the same world in either order. Key 9 set to 1 is the control for any claim about evolution.
+
+## One tick, in this order
+
+1. Each ant senses the scent field as the last tick left it, then decides and moves.
+2. Pick-up and delivery. The ant turns around, its scent freshness goes back to 1, and it lays its new scent in this same tick.
+3. Searching ants lay **home scent**. Carrying ants lay **food scent**. Each goes only into its own colony's field. The amount is output 2 × gene 5 × key 6 × freshness. Freshness is 1 at the nest or food and fades as the ant walks away, so scent is strongest near its source.
+4. The old field fades and spreads. Then this tick's scent is added, so new scent is never faded in the tick it is laid.
+5. Eating, ageing, death, laying, hatching.
+
+Fading keeps `1 - 0.02 × key 1` of the scent each tick. The default for key 1 is 0.1.
+
+## Starting world and life cycle
+
+These are prototype numbers, not biology. Research will replace them. The engine worker may tune them so a default colony lives, and must list what changed.
+
+| What | Value |
+|---|---|
+| Food at the start | Two heaps of 200, 150 to 250 units from each nest, no wall between |
+| Store at the start | 200 per colony |
+| One load | 1 food |
+| Adult | Full energy lasts 60 s. Refills in the nest for 0.25 food. Dies at 0 energy, or at about 180 s, varied by 20% |
+| Queen | 1 egg per second while the store holds 10 or more, there is room, and an adult is alive |
+| Egg, larva, pupa | 10 s, 15 s, 10 s. A larva needs 1 food in total |
+
+**Parents:** two adults of the same colony, picked from the tenth that delivered most in the last 60 s. If nobody delivered, any adults at random. If only one can be picked, it is both parents. The child's genes and generation (highest parent + 1) are made when the egg is laid and stored with it, so a dead parent changes nothing. A colony has died out when it has no adults and no brood.
 
 ## Life cycle in the prototype
 
@@ -141,6 +184,8 @@ export async function createStrategist({ onStatus })
 // decide resolves to [{ tool, value, reason }], with at most 3 entries
 ```
 
+`stats` is a copied `Float32Array` of the 20 values for colony 0. `history` is up to 12 entries of `{ tick, stats }`, oldest first, also copies. The page drops an answer that comes back after the world was restarted, and logs the tick at which it applied each action.
+
 Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). The page checks every value, applies it to colony 0 only, and ignores anything else. It calls at most once every 5 seconds and never waits for the answer. With no model loaded, nothing else changes.
 
 ## Page
@@ -151,6 +196,20 @@ Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). Th
 - Mode menu: **Living Colony** opens by default. One Brain, Build a Brain, Break the Colony and Arena are listed as coming next. If `arena/index.js` is present, Arena opens a simple page: pick two entries or paste one, run the match, see the score.
 - `./dev site` builds `build/site/` and one self-contained file, `build/ai-ant.html`, with the module inside it. `./play` opens it.
 - Until the engine lands, build against a JavaScript stand-in with these same exports.
+
+## One JavaScript loader
+
+`scenarios/host.mjs` (owner: Scenarios) is the only code that touches WebAssembly memory. The page, arena and scenarios all use it, and it runs in Node and in a browser. The page's stand-in exports the same function.
+
+```js
+export async function loadEngine(bytes)  // throws if the module has imports or lacks an export
+// engine.create({ seed, width, height, maxAnts, colonies, brain0, brain1 }) returns a world or null
+// world: step(n), readAnts(f32), readThings(f32), readField(colony, channel, u8), readStats(colony, f32),
+//        readGenes(id, f32), input(kind, x, y, value), set(colony, key, value), setFounder(colony, f32),
+//        hash(), free()
+```
+
+Reads copy into the caller's typed array and return the count. `input`, `set` and `setFounder` return real booleans, and `hash` returns a BigInt. Inside, it calls `__wasm_call_ctors()` once if present, passes slice lengths in elements, and renews its views when memory grows. The arena's `module` argument is the object from `loadEngine`.
 
 ## Arena (JavaScript)
 
