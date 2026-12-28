@@ -15,6 +15,8 @@ import {
   parseStats,
   createDecisionRecorder,
   createReplayStrategist,
+  commandsAt,
+  checkReplayable,
   TOOLS,
   CONSTRAINED_JSON_SCHEMA,
 } from "./index.js";
@@ -398,18 +400,32 @@ test("AI strategist loads worker lazily only on load(), returns [] before load, 
     assert.deepEqual(out, []);
   }
 
-  // Verify decision recorder captured all decisions with model & revision
+  // Page applies actions at a later tick (e.g. decided at tick 600, applied at tick 645)
+  recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 5, value: 0.75, appliedTick: 645 });
+  recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 6, value: 1.4, appliedTick: 645 });
+
+  // Verify decision recorder captured all decisions + applied commands with model & revision
   const log = recorder.exportLog();
   assert.equal(log.format, 1);
   assert.equal(log.model.revision, info.revision);
   assert.equal(log.decisions.length, 6);
   assert.equal(log.decisions[0].valid, true);
   assert.equal(log.decisions[1].valid, false);
+  assert.equal(log.applied.length, 2);
 
-  // Replay strategist reproduces the valid recorded decision deterministically
+  // Replay strategist replays at appliedTick (645), NOT decision tick (600)
   const replay = await createReplayStrategist(log);
+  assert.equal(replay.replayable, true);
   await replay.load();
-  assert.deepEqual(await replay.decide(s1), actions1);
+  assert.deepEqual(await replay.decide(s1), [], "must not replay at decision tick 600");
+  const atApplied = await replay.decide(makeStats({ tick: 645 }));
+  assert.deepEqual(
+    atApplied.map(({ tool, value }) => ({ tool, value })),
+    [
+      { tool: "set_foragers", value: 0.75 },
+      { tool: "set_scent", value: 1.4 },
+    ]
+  );
   assert.deepEqual(await replay.decide(makeStats({ tick: 9999 })), []);
   replay.dispose();
 
@@ -673,4 +689,104 @@ test("Finding A: dispose() cancels an in-flight load and rejects load() instead 
   await assert.rejects(loadPromise, (err) => err?.code === "CANCELLED" || err?.name === "AbortError");
   assert.equal(statuses.some((s) => s.state === "ready"), false);
   assert.equal(statuses.at(-1)?.state, "disposed");
+});
+
+test("Finding B: recordApplied and commandsAt replay at appliedTick in original order, never guessing", async () => {
+  const recorder = createDecisionRecorder(info);
+  const strategist = await createStrategist({
+    onDecision: (d) => recorder.record(d),
+    workerFactory: () =>
+      createMockWorker({
+        onDecide: () =>
+          '{"set_foragers":{"value":0.8,"reason":"low food"},"set_scent":{"value":1.5,"reason":"strong trail"}}',
+      }),
+  });
+  await strategist.load();
+
+  // Decided at tick 30
+  const actions = await strategist.decide(makeStats({ tick: 30, food: 20 }), []);
+  assert.equal(actions.length, 2);
+
+  // Applied at tick 60, with multiple commands on the exact same appliedTick (including same key order)
+  recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 5, value: 0.8, appliedTick: 60 });
+  recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 6, value: 1.5, appliedTick: 60 });
+  recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 5, value: 0.9, appliedTick: 60 });
+  recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 7, value: 0.3, appliedTick: 90 });
+
+  const log = recorder.exportLog();
+  assert.equal(checkReplayable(log).replayable, true);
+
+  // Pure commandsAt(recording, tick): nothing at decision tick 30, all 3 in original order at appliedTick 60
+  assert.deepEqual(commandsAt(log, 30), []);
+  const at60 = commandsAt(log, 60);
+  assert.deepEqual(
+    at60.map(({ colony, key, value, appliedTick, order }) => ({ colony, key, value, appliedTick, order })),
+    [
+      { colony: 0, key: 5, value: 0.8, appliedTick: 60, order: 0 },
+      { colony: 0, key: 6, value: 1.5, appliedTick: 60, order: 1 },
+      { colony: 0, key: 5, value: 0.9, appliedTick: 60, order: 2 },
+    ]
+  );
+  assert.equal(commandsAt(log, 90).length, 1);
+
+  // Replay strategist also exposes pure commandsAt(tick) and replays by appliedTick
+  const replay = await createReplayStrategist(log);
+  assert.equal(replay.replayable, true);
+  await replay.load();
+  assert.deepEqual(replay.commandsAt(30), []);
+  assert.deepEqual(replay.commandsAt(60), at60);
+  assert.deepEqual(await replay.decide(makeStats({ tick: 30 })), []);
+  const decided60 = await replay.decide(makeStats({ tick: 60 }));
+  assert.deepEqual(
+    decided60.map(({ tool, value }) => ({ tool, value })),
+    [
+      { tool: "set_foragers", value: 0.9 },
+      { tool: "set_scent", value: 1.5 },
+    ]
+  );
+
+  // Validation rejects bad applied entries
+  assert.throws(() => recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 99, value: 0.5, appliedTick: 60 }));
+  assert.throws(() => recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 5, value: 1.5, appliedTick: 60 }));
+  assert.throws(() => recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 5, value: 0.5, appliedTick: -1 }));
+  assert.throws(() => recorder.recordApplied({ decisionIndex: 0, colony: -1, key: 5, value: 0.5, appliedTick: 60 }));
+
+  replay.dispose();
+  strategist.dispose();
+});
+
+test("Finding B: recordings without applied commands are reported as not replayable without guessing", async () => {
+  const recorder = createDecisionRecorder(info);
+  recorder.record({
+    stats: makeStats({ tick: 30 }),
+    actions: [{ tool: "set_foragers", value: 0.7, reason: "old recording" }],
+    valid: true,
+    durationMs: 10,
+  });
+
+  // Exported log has decisions at tick 30, but zero applied commands
+  const logNoApplied = recorder.exportLog();
+  assert.equal(logNoApplied.decisions.length, 1);
+  assert.equal(logNoApplied.applied.length, 0);
+
+  // Also test legacy shape with missing `applied` property altogether
+  const legacyLog = { format: 1, model: logNoApplied.model, decisions: logNoApplied.decisions };
+
+  for (const rec of [logNoApplied, legacyLog]) {
+    const check = checkReplayable(rec);
+    assert.equal(check.replayable, false);
+    assert.ok(check.reason && check.reason.length > 0);
+    assert.deepEqual(commandsAt(rec, 30), [], "must not guess from decision.tick");
+
+    const statuses = [];
+    const replay = await createReplayStrategist(rec, { onStatus: (s) => statuses.push(s) });
+    assert.equal(replay.replayable, false);
+    assert.ok(replay.replayError);
+    await replay.load();
+    assert.equal(statuses.at(-1)?.state, "not_replayable");
+    assert.equal(statuses.at(-1)?.replayable, false);
+    assert.deepEqual(replay.commandsAt(30), []);
+    assert.deepEqual(await replay.decide(makeStats({ tick: 30 })), []);
+    replay.dispose();
+  }
 });

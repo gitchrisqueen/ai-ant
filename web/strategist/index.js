@@ -16,7 +16,7 @@ import {
 } from "./schema.js";
 import { buildPromptMessages, parseStats, summarizeHistory, SYSTEM_PROMPT } from "./prompt.js";
 import { createScriptedStrategist, decideScripted, scriptedInfo } from "./scripted.js";
-import { createDecisionRecorder, createReplayStrategist } from "./record.js";
+import { createDecisionRecorder, createReplayStrategist, commandsAt, checkReplayable } from "./record.js";
 
 export const manifest = Object.freeze(manifestData);
 
@@ -524,4 +524,6 @@ export {
   scriptedInfo,
   createDecisionRecorder,
   createReplayStrategist,
+  commandsAt,
+  checkReplayable,
 };
