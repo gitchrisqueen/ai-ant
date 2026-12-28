@@ -1468,3 +1468,32 @@ test "stats: an ant that reaches its life span counts as old age, a removed one 
     assert apply_input(mut w, 4u32, 32.0f32, 32.0f32, 100.0f32)
     assert w.old_age_deaths[0] == 1u32 && w.total_deaths[0] == 3u32
 }
+
+test "walls: only walls joined to the new one are searched for a free place" {
+    let .Some(w) = world_new(7u32, 1024u32, 640u32, 4u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    // A dense block far off, a joined pair near (100, 100), and the new wall on the pair.
+    for k in 0u32..100u32 {
+        let x = 700.0f32 + (k % 10u32).to_f32() * 9.0f32
+        let y = 450.0f32 + (k / 10u32).to_f32() * 9.0f32
+        assert apply_input(mut w, 2u32, x, y, 12.0f32)
+    }
+    assert apply_input(mut w, 2u32, 130.0f32, 100.0f32, 20.0f32)
+    assert apply_input(mut w, 2u32, 165.0f32, 100.0f32, 20.0f32)
+    rebuild_thing_grids(mut w)
+    let p = Push {
+        ax: 0.0f32
+        ay: 0.0f32
+        nx: 100.0f32
+        ny: 100.0f32
+        nr: 20.0f32
+        found: false
+        best: 0.0f32
+        x: 0.0f32
+        y: 0.0f32
+    }
+    let c = find_cluster(w, p)
+    assert c.count == 2u64
+}
