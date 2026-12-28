@@ -772,8 +772,7 @@ async function boot() {
       source: `huggingface.co/${facts.source}`,
       revision: facts.revision,
       license: facts.license,
-      gpuMb: toMb(facts.downloadBytesWebgpu),
-      cpuMb: toMb(facts.downloadBytesCpu),
+      size: toMb(facts.downloadBytesWebgpu),
       runtime: `${facts.runtime} ${facts.runtimeVersion}`,
       runtimeSources: facts.runtimeSources,
     };
@@ -938,6 +937,13 @@ async function boot() {
     }
   }
 
+  // The model needs WebGPU. Asked once; it starts no download.
+  const webGpu = Promise.resolve()
+    .then(() => navigator.gpu?.requestAdapter())
+    .then(Boolean, () => false);
+  const NO_WEBGPU =
+    "The AI model is not offered because this browser has no WebGPU graphics support; Scripted works here.";
+
   async function promptAiStrategist(colIdx) {
     const slot = stratSlots[colIdx];
     stopColonyStrategist(colIdx, true);
@@ -954,7 +960,7 @@ async function boot() {
       slot.confirmEl.innerHTML = "";
       fillFacts(slot.confirmEl, [
         ["Model", `${facts.name}${facts.version ? ` (${facts.version})` : ""}`],
-        ["Download size", `${facts.gpuMb} default (graphics card), ${facts.cpuMb} processor fallback`],
+        ["Download size", facts.size],
         ["Weights from", facts.source],
         ["Pinned revision", facts.revision],
         ["Runtime", facts.runtime],
@@ -997,7 +1003,8 @@ async function boot() {
 
   // Why a strategist is off when the visitor turned a download down. Not an error.
   const DECLINED = {
-    FALLBACK_DOWNLOAD_DECLINED: "Off. You chose not to download the processor version. The colony carries on.",
+    FALLBACK_DOWNLOAD_DECLINED:
+      "Off. Your graphics card could not start the model, and it does not run on the processor. Choose Scripted instead.",
     DOWNLOAD_DECLINED: "Off. You chose not to download the model again. The colony carries on.",
   };
 
@@ -1020,27 +1027,13 @@ async function boot() {
       slot.lastDecisionIndex = -1;
       inst = await mod.createStrategist({
         mode: "ai",
-        onConfirmFallbackDownload(details) {
-          if (token !== slot.runToken) return false;
-          const facts = getDownloadFacts(mod);
-          return askDownload(
-            slot,
-            "AI · confirm second download",
-            [
-              ["Graphics card start failed", details?.reason || "no reason given"],
-              ["Second download", `${facts.cpuMb} for the processor`],
-              ["Weights from", `${facts.source} at ${facts.revision}`],
-              ["Runtime", facts.runtime],
-              ["Runtime files", facts.runtimeSources],
-            ],
-            `Download ${facts.cpuMb}`,
-          );
-        },
+        // The default model cannot run on the processor alone, so that download is never approved
+        onConfirmFallbackDownload: () => false,
         // The browser no longer has the files, for example after its cache was cleared
         onConfirmDownload(details) {
           if (token !== slot.runToken) return false;
           const facts = getDownloadFacts(mod);
-          const size = details?.downloadBytes ? `${(details.downloadBytes / 1e6).toFixed(1)} MB` : facts.cpuMb;
+          const size = details?.downloadBytes ? `${(details.downloadBytes / 1e6).toFixed(1)} MB` : facts.size;
           return askDownload(
             slot,
             "AI · confirm download",
@@ -1066,9 +1059,10 @@ async function boot() {
             return;
           }
           if (st?.state === "stopped") {
-            stopColonyStrategist(colIdx, true);
-            slot.activeEl.textContent = "Off (too slow)";
-            slot.answerEl.textContent = `${st.message || "The AI strategist stopped after repeated timeouts."} The colony carries on.`;
+            const why = st.message?.split(";")[0] || "The AI model timed out repeatedly";
+            // The note above the buttons stays; the answer line is overwritten by the next decision
+            stratEnvNote.textContent = `${why}, so the page switched to Scripted. The colony carries on.`;
+            startScripted(colIdx);
             return;
           }
           const pct = typeof st?.progress === "number" ? ` (${Math.round(st.progress)}%)` : "";
@@ -1107,7 +1101,7 @@ async function boot() {
   // Wire strategist buttons; on file:// mark AI (and Scripted dynamic import) unavailable with plain reason
   if (isFileProtocol) {
     stratEnvNote.textContent =
-      "Opened from file:// — AI model (364.6 MB, or 412.5 MB for the processor fallback) and dynamic strategist modules are unavailable because browsers block module workers and dynamic imports from disk. Run ./play to serve over http://127.0.0.1.";
+      "Opened from file:// — AI model (364.6 MB) and dynamic strategist modules are unavailable because browsers block module workers and dynamic imports from disk. Run ./play to serve over http://127.0.0.1.";
     for (const slot of stratSlots) {
       for (const btn of slot.buttons) {
         if (btn.dataset.stratMode === "ai") {
@@ -1129,6 +1123,15 @@ async function boot() {
           if (target === "off") stopColonyStrategist(slot.colIdx);
           else if (target === "scripted") startScripted(slot.colIdx);
           else if (target === "ai") promptAiStrategist(slot.colIdx);
+        });
+        if (btn.dataset.stratMode !== "ai") continue;
+        btn.disabled = true; // until the browser says it has WebGPU
+        webGpu.then((available) => {
+          btn.disabled = !available;
+          if (!available) {
+            btn.title = NO_WEBGPU;
+            stratEnvNote.textContent = NO_WEBGPU;
+          }
         });
       }
     }
