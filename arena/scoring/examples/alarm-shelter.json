@@ -1,0 +1,17 @@
+{
+  "format": 2,
+  "name": "alarm-shelter",
+  "author": "ai-ant",
+  "notes": "Two moods. After heavy losses it shelters and rebuilds, then goes out in force.",
+  "body": { "speed": 0.8, "sense_distance": 0.6, "sense_angle": 0.6, "turn": 0.6, "wander": 0.35, "scent_laid": 0.65, "scent_pull": 0.65, "trail": 0.7 },
+  "start": { "foragers": 0.75, "scent": 1, "brood": 0.55 },
+  "nest": [
+    { "if": ["loss > 0.2"], "do": { "foragers": 0.3 }, "remember": { "shelter": 40 }, "why": "Many ants gone at once: raise the alarm." },
+    { "if": ["shelter > 20"], "do": { "foragers": 0.4, "brood": 0.75 }, "why": "First half of the alarm: stay in and rebuild." },
+    { "if": ["shelter > 0"], "do": { "foragers": 1 }, "why": "Second half: everyone out." }
+  ],
+  "ant": [
+    { "if": ["carrying > 0.5"], "do": { "move": "go_home", "lay_food": 0.8 } },
+    { "if": ["crowding > 0.7"], "do": { "move": "search", "wander": 0.8 }, "for": 3, "why": "Leave a jam." }
+  ]
+}
