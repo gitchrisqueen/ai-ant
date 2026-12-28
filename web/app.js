@@ -266,7 +266,6 @@ async function boot() {
     state.stratHistory.push({ tick, stats: new Float32Array(stats0) });
     if (state.stratHistory.length > 12) state.stratHistory.shift();
   }
-  }
 
   // --- UI bindings ---
   const elC0 = {
