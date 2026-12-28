@@ -95,6 +95,9 @@ export function describeDownload(modelId = manifest.defaultModelId) {
     runtimeSource: entry.runtimeSource ?? runtimeSources[0] ?? null,
     runtimeSources: Object.freeze(runtimeSources),
     needs: Object.freeze({ ...entry.needs }),
+    // Offered only if the first weights fail the health check on this graphics card.
+    alternateDtype: entry.alternate?.dtype ?? null,
+    alternateDownloadBytes: entry.alternate?.downloadBytes ?? null,
   });
 }
 
@@ -129,6 +132,9 @@ function makeCancelledError(message = "Strategist load cancelled (disposed)") {
  *       consent for one download. After a model has loaded once, any later worker start (reload after
  *       a timeout, or load() again) checks the browser cache, and if the files are not all there this
  *       must return strictly `true` before they are fetched again. Default: do not download.
+ *   - onConfirmAlternateDownload(details): optional async/sync callback, asked when the weights fail
+ *       the health check and the model has other weights to try (q4). details has { reason, dtype,
+ *       downloadBytes, source, revision }. Only strictly `true` downloads them. Default: do not.
  *   - allowUnhealthy: keep a model that fails the health check after loading (bench only). By default
  *       load() rejects with code "MODEL_UNHEALTHY". The result arrives as status.health.
  *   - modelId: optional entry id from models.json (defaults to manifest.defaultModelId)
@@ -144,6 +150,7 @@ export async function createStrategist(options = {}) {
     onStatus,
     onConfirmFallbackDownload = null,
     onConfirmDownload = null,
+    onConfirmAlternateDownload = null,
     allowUnhealthy = false,
     modelId = manifest.defaultModelId,
     mode = "ai",
@@ -167,6 +174,8 @@ export async function createStrategist(options = {}) {
   let loadedDevice = null; // a reload must reuse this so it never needs different model files
   let hasLoaded = false; // the consent given by the first load() is used up once a model has loaded
   let healthPassed = false;
+  let activeEntry = entry; // becomes the alternate weights if the visitor accepts them
+  let cancelQuestion = null;
   let decideInFlight = false;
   let consecutiveTimeouts = 0;
   let nextReqId = 1;
@@ -197,6 +206,7 @@ export async function createStrategist(options = {}) {
           revision: modelInfo.revision,
           runtime: modelInfo.runtime,
           runtimeVersion: entry.runtimeVersion,
+          dtype: activeEntry.promptFormat?.dtypeWebgpu ?? null,
           ...rec,
         });
       } catch {
@@ -364,6 +374,29 @@ export async function createStrategist(options = {}) {
     });
   }
 
+  // Resolves true only for an explicit yes; dispose() answers no.
+  async function askForAlternate(health) {
+    const { dtype, downloadBytes } = entry.alternate;
+    const details = {
+      reason: unhealthyError(health).message,
+      dtype,
+      downloadBytes,
+      source: entry.source,
+      revision: entry.revision,
+    };
+    const approved = await new Promise((resolve) => {
+      cancelQuestion = () => resolve(false);
+      Promise.resolve()
+        .then(() => onConfirmAlternateDownload?.(details))
+        .then(
+          (answer) => resolve(answer === true),
+          () => resolve(false)
+        );
+    });
+    cancelQuestion = null;
+    return approved;
+  }
+
   function startWorkerLoad({ isReload = false } = {}) {
     const phaseState = isReload ? "reloading" : "loading";
     state = phaseState;
@@ -387,51 +420,75 @@ export async function createStrategist(options = {}) {
           if (state === "disposed") throw makeCancelledError();
           if (reason) throw notAvailableError(reason);
         }
-        const nextWorker = workerFactory();
-        if (state === "disposed") {
-          try {
-            nextWorker.terminate();
-          } catch {
-            // Ignore terminate errors
+        const loadInNewWorker = async (requireConsent) => {
+          terminateWorker();
+          const nextWorker = workerFactory();
+          if (state === "disposed") {
+            try {
+              nextWorker.terminate();
+            } catch {
+              // Ignore terminate errors
+            }
+            throw makeCancelledError();
           }
-          throw makeCancelledError();
-        }
-        worker = nextWorker;
-        attachWorker(worker);
+          worker = nextWorker;
+          attachWorker(worker);
 
-        const res = await sendRequest(
-          {
-            type: "load",
-            entry,
-            device: isReload ? loadedDevice : undefined,
-            requireConsent: hasLoaded,
-            healthCheck: !healthPassed,
-          },
-          { stallTimeout: loadStallTimeoutMs }
-        );
+          const loaded = await sendRequest(
+            {
+              type: "load",
+              entry: activeEntry,
+              device: isReload ? loadedDevice : undefined,
+              requireConsent,
+              healthCheck: !healthPassed,
+            },
+            { stallTimeout: loadStallTimeoutMs }
+          );
 
-        if (state === "disposed") {
-          throw makeCancelledError();
-        }
+          if (state === "disposed") {
+            throw makeCancelledError();
+          }
 
-        loadedDevice = res?.device ?? null;
-        hasLoaded = true;
-        if (res?.health) {
-          healthPassed = res.health.healthy;
-          emit({
-            state: "loading",
-            phase: "health-result",
-            health: res.health,
-            message: `Model check: ${res.health.passes} of ${res.health.total} simple questions right`,
-          });
-          if (!res.health.healthy && !allowUnhealthy) throw unhealthyError(res.health);
+          loadedDevice = loaded?.device ?? null;
+          hasLoaded = true;
+          if (loaded?.health) {
+            healthPassed = loaded.health.healthy;
+            emit({
+              state: "loading",
+              phase: "health-result",
+              health: loaded.health,
+              message: `Model check: ${loaded.health.healthy ? "passed" : "failed"} (${activeEntry.promptFormat?.dtypeWebgpu})`,
+            });
+          }
+          return loaded;
+        };
+
+        let res = await loadInNewWorker(hasLoaded);
+        if (res?.health && !res.health.healthy && !allowUnhealthy) {
+          if (entry.alternate && activeEntry === entry) {
+            terminateWorker();
+            const approved = await askForAlternate(res.health);
+            if (state === "disposed") throw makeCancelledError();
+            if (approved) {
+              const { dtype, downloadBytes } = entry.alternate;
+              activeEntry = {
+                ...entry,
+                version: dtype,
+                downloadBytes,
+                promptFormat: { ...entry.promptFormat, dtypeWebgpu: dtype },
+              };
+              // The yes just given is the consent for this download.
+              res = await loadInNewWorker(false);
+            }
+          }
+          if (!res.health.healthy) throw unhealthyError(res.health);
         }
         state = "ready";
         emit({
           state: "ready",
           reloaded: isReload,
           device: res?.device || "unknown",
-          dtype: res?.dtype || null,
+          dtype: res?.dtype || activeEntry.promptFormat?.dtypeWebgpu || null,
           message: isReload
             ? `${entry.name} reloaded from cache (${res?.device || "unknown"})`
             : `${entry.name} ready (${res?.device || "unknown"})`,
@@ -632,6 +689,7 @@ export async function createStrategist(options = {}) {
     dispose() {
       if (state === "disposed") return;
       state = "disposed";
+      cancelQuestion?.();
       decideInFlight = false;
       terminateWorker();
       settlePending(makeCancelledError());

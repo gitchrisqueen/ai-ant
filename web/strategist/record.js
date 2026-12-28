@@ -150,6 +150,7 @@ export function createDecisionRecorder(modelInfo = {}) {
         revision: entry?.revision ?? modelInfo.revision ?? "unknown",
         runtime: entry?.runtime ?? modelInfo.runtime ?? "unknown",
         runtimeVersion: entry?.runtimeVersion ?? modelInfo.runtimeVersion ?? null,
+        dtype: entry?.dtype ?? null,
         letter: entry?.letter ?? null,
         plainLetter: entry?.plainLetter ?? null,
         choice: entry?.choice ?? null,

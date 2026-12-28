@@ -19,6 +19,7 @@
       "license": "Apache-2.0",
       "licenseUrl": "https://huggingface.co/Qwen/Qwen3-0.6B/blob/main/LICENSE",
       "downloadBytes": 364630301,
+      "alternate": { "dtype": "q4", "downloadBytes": 412494159 },
       "needs": {
         "webgpu": "required",
         "webgpuFeatures": ["shader-f16"],

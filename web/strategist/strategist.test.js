@@ -1339,3 +1339,72 @@ test("the health check fails the recorded q4f16 output and passes the recorded q
   const q4 = run(["B", "F", "E", "A", "D"]);
   assert.deepEqual([q4.passes, q4.decisionPasses, q4.healthy], [5, 2, true]);
 });
+
+test("failed q4f16 weights are replaced by q4 only after an explicit yes", async () => {
+  const bad = judgeHealth(healthResults(() => ["noise"]));
+  const good = judgeHealth(healthResults((c) => [rightToken(c)]));
+  const run = async (onConfirmAlternateDownload, q4Health = good) => {
+    const loads = [];
+    const strategist = await createStrategist({
+      onConfirmAlternateDownload,
+      workerFactory: () => {
+        const w = {
+          onmessage: null,
+          onerror: null,
+          postMessage(msg) {
+            if (msg.type !== "load") return;
+            const dtype = msg.entry.promptFormat.dtypeWebgpu;
+            loads.push([dtype, msg.requireConsent]);
+            const health = dtype === "q4" ? q4Health : bad;
+            queueMicrotask(() => w.onmessage?.({ data: { id: msg.id, type: "loaded", device: "webgpu", health } }));
+          },
+          terminate() {},
+        };
+        return w;
+      },
+    });
+    const error = await strategist.load().then(() => null, (e) => e);
+    strategist.dispose();
+    return { loads, code: error?.code ?? null };
+  };
+
+  for (const no of [undefined, () => false, () => "yes", async () => Promise.reject(new Error("x"))]) {
+    assert.deepEqual(await run(no), { loads: [["q4f16", false]], code: "MODEL_UNHEALTHY" });
+  }
+  let asked = null;
+  const yes = (details) => ((asked = details), true);
+  assert.deepEqual(await run(yes), { loads: [["q4f16", false], ["q4", false]], code: null });
+  assert.deepEqual([asked.dtype, asked.downloadBytes], ["q4", 412494159]);
+  assert.equal(describeDownload().alternateDownloadBytes, 412494159);
+  // q4 can fail too: refused, and not asked a third time
+  assert.deepEqual(await run(yes, bad), { loads: [["q4f16", false], ["q4", false]], code: "MODEL_UNHEALTHY" });
+});
+
+test("dispose() while the q4 question is open cancels the load and downloads nothing more", async () => {
+  let workers = 0;
+  let asked;
+  const opened = new Promise((r) => (asked = r));
+  const bad = judgeHealth(healthResults(() => ["noise"]));
+  const strategist = await createStrategist({
+    onConfirmAlternateDownload: () => (asked(), new Promise(() => {})),
+    workerFactory: () => {
+      workers++;
+      const w = {
+        onmessage: null,
+        onerror: null,
+        postMessage(msg) {
+          if (msg.type === "load") {
+            queueMicrotask(() => w.onmessage?.({ data: { id: msg.id, type: "loaded", device: "webgpu", health: bad } }));
+          }
+        },
+        terminate() {},
+      };
+      return w;
+    },
+  });
+  const loading = strategist.load();
+  await opened;
+  strategist.dispose();
+  await assert.rejects(loading, (e) => e.code === "CANCELLED");
+  assert.equal(workers, 1);
+});
