@@ -1408,3 +1408,20 @@ test("dispose() while the q4 question is open cancels the load and downloads not
   await assert.rejects(loading, (e) => e.code === "CANCELLED");
   assert.equal(workers, 1);
 });
+
+test("the fixed set is scored against answers written beforehand, and the advisor sets the bar", async () => {
+  const { SITUATIONS, scoreAnswers, advisorLetters } = await import("./sensible.js");
+  for (const s of SITUATIONS) {
+    assert.ok(s.accept.length > 0 && s.accept.every((l) => !s.never.includes(l)), s.name);
+  }
+  const starving = SITUATIONS.find((s) => s.name === "starving");
+  assert.deepEqual([starving.accept, starving.never.includes("B")], [["A", "C"], true]);
+  const rich = SITUATIONS.find((s) => s.name === "rich, many young");
+  assert.deepEqual([rich.accept, rich.never], [["D", "B"], ["C"]]);
+  assert.equal(scoreAnswers(SITUATIONS.map((s) => [s.accept[0]])).n, SITUATIONS.length);
+  assert.deepEqual(scoreAnswers(SITUATIONS.map((s) => [s.accept[0], s.never[0]])), { n: 0, of: 10, never: 10 });
+  assert.equal(scoreAnswers(SITUATIONS.map((s) => advisorLetters(s.stats, s.history))).n, 7);
+  for (const letter of ["A", "B", "C", "D", "E", "F"]) {
+    assert.ok(scoreAnswers(SITUATIONS.map(() => [letter])).n <= 5, letter);
+  }
+});
