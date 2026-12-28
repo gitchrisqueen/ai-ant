@@ -322,6 +322,11 @@ export async function buildSite(options = {}) {
       exports: ["applyActions", "STRATEGIST_TOOLS"],
     },
     {
+      id: "./camera.js",
+      src: readFileSync(join(webDir, "camera.js"), "utf8"),
+      exports: ["createCamera", "MAX_ZOOM"],
+    },
+    {
       id: "./runlog.js",
       src: readFileSync(join(webDir, "runlog.js"), "utf8"),
       exports: ["createRunLog", "createReplay", "runCommand"],
