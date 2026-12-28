@@ -106,7 +106,7 @@ ant_hash(handle: u64) -> u64
 - `ant_step`: returns the total tick count. 30 ticks are one simulated second.
 - `ant_set_founder`: gives every ant and brood of one colony these 72 genes. It works only before the first step. It returns false and changes nothing if the count is not 72 or a value is not finite. Values are clamped to each gene's range.
 - Unknown brain kinds make `ant_new` return 0. The first ants are generation 0. `ant_set` with key 8 returns false if both colonies together would pass `max_ants`.
-- Width and height must divide by 4, and `max_ants` is 1 to 20,000. Otherwise `ant_new` returns 0.
+- Width and height must divide by 4, and `max_ants` is 1 to 20,000 and at least the number of colonies. Otherwise `ant_new` returns 0.
 - `ant_read_ants` and `ant_read_things` return how many whole records they wrote, and stop when the slice is full. A world holds at most 256 things.
 - `ant_read_stats` and `ant_read_genes` return 1 for a full record, else 0. `ant_read_field` returns the number of cells, or 0 if the slice is too short.
 - Every read returns 0 for a bad handle and never writes past the slice.

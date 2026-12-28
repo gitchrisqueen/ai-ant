@@ -1472,6 +1472,59 @@ test "stats: an ant that reaches its life span counts as old age, a removed one 
     assert w.old_age_deaths[0] == 1u32 && w.total_deaths[0] == 3u32
 }
 
+// Two ants of one colony alike in life span and place, on a heap with one load. Returns the
+// id of the one that got it.
+priv fn test_twins(seed: u32, swapped: bool) -> u32 {
+    let .Some(w) = world_new(seed, 4u32, 4u32, 2u32, 1u32, 0u32, 0u32) else {
+        return 0u32
+    }
+    test_wall_setup(mut w)
+    w.thing_count = 0u32
+    w.ant_max_age[1] = w.ant_max_age[0]
+    if swapped { test_swap_ants(mut w) }
+    let _ = apply_input(mut w, 1u32, 2.0f32, 2.0f32, 1.0f32)
+    step_one_tick(mut w)
+    for i in 0u64..2u64 {
+        if w.ant_state[i] == STATE_CARRY { return w.ant_id[i] }
+    }
+    0u32
+}
+
+test "order: two ants alike in colony, life span and place: the same one wins in either order" {
+    for seed in 1u32..41u32 {
+        let a = test_twins(seed, false)
+        assert a != 0u32
+        assert test_twins(seed, true) == a
+    }
+}
+
+test "capacity: at least one ant for every colony" {
+    assert ant_new(7u32, 128u32, 128u32, 1u32, 2u32, 0u32, 0u32) == 0u64
+    let .Some(one) = world_new(7u32, 128u32, 128u32, 1u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert one.alive == 1u32
+    let .Some(two) = world_new(7u32, 128u32, 128u32, 2u32, 2u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert two.alive == 2u32
+    assert two.ant_colony[0] != two.ant_colony[1]
+}
+
+test "ids: key 8 may take the last ant id" {
+    let .Some(w) = world_new(7u32, 64u32, 64u32, 4u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    w.next_ant_id = MAX_ANT_ID - 1u32
+    assert apply_set(mut w, 0u32, 8u32, 1.0f32)
+    assert w.alive == 1u32 && w.ant_id[0] == MAX_ANT_ID - 1u32
+    assert !apply_set(mut w, 0u32, 8u32, 1.0f32)
+    assert w.alive == 1u32 && w.ant_id[0] == MAX_ANT_ID - 1u32
+}
+
 test "walls: only walls joined to the new one are searched for a free place" {
     let .Some(w) = world_new(7u32, 1024u32, 640u32, 4u32, 1u32, 0u32, 0u32) else {
         assert false
@@ -1500,30 +1553,3 @@ test "walls: only walls joined to the new one are searched for a free place" {
     let c = find_cluster(w, p)
     assert c.count == 2u64
 }
-
-// Two ants of one colony alike in life span and place, on a heap with one load. Returns the
-// id of the one that got it.
-priv fn test_twins(seed: u32, swapped: bool) -> u32 {
-    let .Some(w) = world_new(seed, 4u32, 4u32, 2u32, 1u32, 0u32, 0u32) else {
-        return 0u32
-    }
-    test_wall_setup(mut w)
-    w.thing_count = 0u32
-    w.ant_max_age[1] = w.ant_max_age[0]
-    if swapped { test_swap_ants(mut w) }
-    let _ = apply_input(mut w, 1u32, 2.0f32, 2.0f32, 1.0f32)
-    step_one_tick(mut w)
-    for i in 0u64..2u64 {
-        if w.ant_state[i] == STATE_CARRY { return w.ant_id[i] }
-    }
-    0u32
-}
-
-test "order: two ants alike in colony, life span and place: the same one wins in either order" {
-    for seed in 1u32..41u32 {
-        let a = test_twins(seed, false)
-        assert a != 0u32
-        assert test_twins(seed, true) == a
-    }
-}
-

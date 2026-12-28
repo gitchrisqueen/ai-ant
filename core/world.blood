@@ -263,6 +263,10 @@ priv fn world_new(
     if colonies != 1u32 && colonies != 2u32 {
         return .None
     }
+    // Every colony needs room for an ant, or one side would start already beaten.
+    if max_ants < colonies {
+        return .None
+    }
     if brain0 > 1u32 || brain1 > 1u32 {
         return .None
     }
@@ -616,7 +620,8 @@ priv fn set_colony_start_adults(mut w: World, colony: u32, n: u32) -> bool {
         if w.ant_colony[i] != col_u8 { other_alive += 1u32 }
     }
     if n + other_alive > w.max_ants { return false }
-    if w.next_ant_id + n >= MAX_ANT_ID { return false }
+    // Ids next_ant_id .. next_ant_id + n - 1 must all stay below MAX_ANT_ID.
+    if w.next_ant_id + n > MAX_ANT_ID { return false }
 
     // Compact away only this colony's ants, keeping the other colony's order/ids/counts untouched.
     let dst_i: u64 = 0u64
