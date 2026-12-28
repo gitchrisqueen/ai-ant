@@ -20,7 +20,7 @@ function validateAppliedEntry(entry, idx = 0) {
   if (!Number.isInteger(colony) || colony < 0) {
     return { ok: false, error: `applied[${idx}].colony must be a non-negative integer` };
   }
-  const spec = Object.hasOwn(KEY_TO_TOOL, key) ? KEY_TO_TOOL[key] : null;
+  const spec = Number.isInteger(key) && Object.hasOwn(KEY_TO_TOOL, key) ? KEY_TO_TOOL[key] : null;
   if (!spec) {
     return { ok: false, error: `applied[${idx}].key (${String(key)}) is not a valid strategist key (5, 6, 7)` };
   }

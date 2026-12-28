@@ -748,6 +748,7 @@ test("Finding B: recordApplied and commandsAt replay at appliedTick in original 
   );
 
   // Validation rejects bad applied entries
+  assert.throws(() => recorder.recordApplied({ decisionIndex: 0, colony: 0, key: "5", value: 0.5, appliedTick: 60 }));
   assert.throws(() => recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 99, value: 0.5, appliedTick: 60 }));
   assert.throws(() => recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 5, value: 1.5, appliedTick: 60 }));
   assert.throws(() => recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 5, value: 0.5, appliedTick: -1 }));
