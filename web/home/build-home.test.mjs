@@ -9,7 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { buildSite } from "../build-site.mjs";
-import { EXCERPTS, countBloodTests, extract, statusNote, themeTokens, token } from "./build-home.mjs";
+import { EXCERPTS, countBloodTests, extract, statusNote, stepTime, themeTokens, token } from "./build-home.mjs";
 import { createHighlighter } from "./highlight.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -66,7 +66,15 @@ test("the home page shows the code as it is in the source, and the status from o
     assert.deepEqual(blocks, [EXCERPTS.TURN, EXCERPTS.FADE].map((e) => extract(read(ROOT, e.file), e).code));
     const passed = facts.behaviourTests.filter((t) => t.pass).length;
     assert.ok(html.includes(`${passed} of ${facts.behaviourTests.length} behaviour tests pass`));
-    assert.ok(html.includes(`<dd>${countBloodTests(join(ROOT, "core"))} tests</dd>`));
+    assert.ok(html.includes(`<dt>Blood tests</dt><dd>${countBloodTests(join(ROOT, "core"))}</dd>`));
+    const bench = JSON.parse(read(ROOT, "scenarios", "launch-bench.json"));
+    assert.ok(html.includes(`${stepTime(bench).ms} ms: benchmark results`));
+    assert.doesNotMatch(JSON.stringify(bench), /\/home\/|\/Users\//);
+    // The failing tests are in view; the passing ones wait in a closed block.
+    const closed = html.match(/<details>[\s\S]*?<\/details>/)[0];
+    assert.equal(closed.match(/class="pass"/g).length, passed);
+    assert.doesNotMatch(closed, /class="fail"/);
+    assert.doesNotMatch(html, /<details[^>]*\bopen\b/);
     assert.match(html, /Blood is pre-alpha/);
   });
 });
