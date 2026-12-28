@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# One command for the Blood toolchain: ./dev check | test | wasm | smoke | all
+# Runs blood inside the pinned docker image (see Dockerfile). Needs docker and node.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+IMAGE="${AI_ANT_IMAGE:-ai-ant-blood:0.0.25}"
+PKG_DIR="smoke/antcore"   # placeholder package; change when the real one exists
+OUT="build/ant.wasm"
+
+toolchain() {
+  if [[ -z "$(docker images -q "$IMAGE")" ]]; then
+    docker build -t "$IMAGE" .
+  fi
+}
+
+blood() {
+  toolchain
+  docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w "/work/$PKG_DIR" "$IMAGE" blood "$@"
+}
+
+cmd_check() { blood check; }
+cmd_test()  { blood test; }
+cmd_wasm()  {
+  mkdir -p build
+  blood build antcore.main --emit cdylib --target wasm32-unknown-unknown -o "/work/$OUT"
+  echo "wrote $OUT ($(wc -c < "$OUT") bytes)"
+}
+cmd_smoke() {
+  [[ -f "$OUT" ]] || cmd_wasm
+  node smoke/smoke.mjs "$OUT"
+}
+
+case "${1:-}" in
+  check) cmd_check ;;
+  test)  cmd_test ;;
+  wasm)  cmd_wasm ;;
+  smoke) cmd_smoke ;;
+  all)   cmd_check; cmd_test; cmd_wasm; cmd_smoke ;;
+  *) echo "usage: ./dev check|test|wasm|smoke|all" >&2; exit 2 ;;
+esac

@@ -1,0 +1,45 @@
+namespace antcore
+
+// PLACEHOLDER: toolchain smoke package only. Not the AI_ANT design.
+// It exists to prove check, test and wasm build work. Replace or delete it.
+
+pub const STRIDE: u64 = 4
+
+@overflow(wrap)
+fn next(r: u32) -> u32 {
+    let a = r ^ (r << 13)
+    let b = a ^ (a >> 17)
+    b ^ (b << 5)
+}
+
+/// Steps ants stored as x, y, vx, vy. Bounces at the walls. Returns the new random state.
+@export("ant_step")
+pub fn step(mut ants: [f32], w: f32, h: f32, seed: u32) -> u32 {
+    let r: u32 = seed
+    let i: u64 = 0
+    while i + STRIDE <= ants.len() {
+        r = next(r)
+        let turn: f32 = if r % 2 == 0 { 0.2 } else { -0.2 }
+        let vx = ants[i + 2] - turn * ants[i + 3]
+        let vy = ants[i + 3] + turn * ants[i + 2]
+        let x = ants[i] + vx
+        let y = ants[i + 1] + vy
+        ants[i + 2] = if x < 0.0 || x > w { -vx } else { vx }
+        ants[i + 3] = if y < 0.0 || y > h { -vy } else { vy }
+        if x >= 0.0 && x <= w { ants[i] = x }
+        if y >= 0.0 && y <= h { ants[i + 1] = y }
+        i += STRIDE
+    }
+    r
+}
+
+pub fn main() -> u8 { 0 }
+
+test "ants stay inside the world" (seed: u64, mut random: std.Tape) {
+    let start = random.pick(100).to_u32() + 1
+    let ants: Vec<f32> = [50.0, 50.0, 3.0, 1.0]
+    let r: u32 = start
+    for _ in 0..200 { r = step(mut ants, 100.0, 100.0, r) }
+    assert ants[0] >= 0.0 && ants[0] <= 100.0
+    assert ants[1] >= 0.0 && ants[1] <= 100.0
+}

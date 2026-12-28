@@ -1,0 +1,27 @@
+# DRAFT: cannot run until this repo exists on GitHub. Never executed yet.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  blood:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # actions/checkout v6.1.0
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      # docker and node ship on ubuntu-latest; ./dev builds the pinned image.
+      - name: check, test, wasm build, smoke
+        run: ./dev all
