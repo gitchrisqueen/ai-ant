@@ -407,3 +407,60 @@ export function l2Norm(vec) {
   for (let i = 0; i < vec.length; i++) s += vec[i] * vec[i];
   return Math.sqrt(s);
 }
+
+/**
+ * Follows every ant tick by tick. `onPair(prev, cur)` runs for each ant present
+ * before and after one tick; `prev.mark` is free for the caller and is carried
+ * to `cur`. Returns how many carriers vanished (died), so a caller can check
+ * its own delivery count against the engine's.
+ */
+export function makeTracker(world, maxAnts) {
+  const buf = new Float32Array(maxAnts * ANT_STRIDE);
+  let prev = new Map();
+  let lostCarriers = 0;
+  const read = () => {
+    const n = world.readAnts(buf);
+    const map = new Map();
+    for (let i = 0; i < n; i++) {
+      const o = i * ANT_STRIDE;
+      map.set(buf[o + 7], {
+        id: buf[o + 7],
+        x: buf[o],
+        y: buf[o + 1],
+        state: Math.round(buf[o + 3]),
+        colony: Math.round(buf[o + 4]),
+        mark: undefined,
+      });
+    }
+    return map;
+  };
+  prev = read();
+  return {
+    tick(onPair) {
+      world.step(1);
+      const cur = read();
+      for (const [id, p] of prev) {
+        const c = cur.get(id);
+        if (!c) {
+          if (p.state === ANT_STATE.CARRYING) lostCarriers++;
+          continue;
+        }
+        c.mark = p.mark;
+        onPair(p, c);
+      }
+      prev = cur;
+    },
+    get lostCarriers() {
+      return lostCarriers;
+    },
+  };
+}
+
+/** Fails unless tracked deliveries agree with the engine's own count. */
+export function assertTrackedDeliveries(tracked, counted, lostCarriers, label) {
+  if (tracked > counted || counted - tracked > lostCarriers) {
+    throw new Error(
+      `Measurement failed: ${label} tracked ${tracked} deliveries, engine counted ${counted} (${lostCarriers} carriers died)`,
+    );
+  }
+}
