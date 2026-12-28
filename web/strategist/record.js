@@ -48,25 +48,30 @@ function validateAppliedEntry(entry, idx = 0) {
 }
 
 /**
- * Pure check of whether a recording can be replayed.
- * Recordings without applied commands (and appliedTick) are readable but NOT replayable;
- * replay never guesses from decision.tick.
+ * Pure check of whether a recording can be replayed. `status` is one of:
+ *   "ready"           has applied commands
+ *   "empty"           valid: the run applied no command, so there is nothing to replay
+ *   "no-applied-data" older recording without an `applied` list: NOT replayable
+ *   "invalid"         not an object, or a bad applied entry: NOT replayable
+ * Replay never guesses from decision.tick.
  */
 export function checkReplayable(recording) {
   const decisionCount = Array.isArray(recording?.decisions) ? recording.decisions.length : 0;
   if (!recording || typeof recording !== "object") {
     return {
       replayable: false,
+      status: "invalid",
       reason: "Recording must be an object",
       appliedCount: 0,
       decisionCount: 0,
       ticks: [],
     };
   }
-  if (!Array.isArray(recording.applied) || recording.applied.length === 0) {
+  if (!Array.isArray(recording.applied)) {
     return {
       replayable: false,
-      reason: "Recording has no applied commands with appliedTick",
+      status: "no-applied-data",
+      reason: "Recording has no applied-command data (made before commands were recorded)",
       appliedCount: 0,
       decisionCount,
       ticks: [],
@@ -79,6 +84,7 @@ export function checkReplayable(recording) {
     if (!checked.ok) {
       return {
         replayable: false,
+        status: "invalid",
         reason: checked.error,
         appliedCount: 0,
         decisionCount,
@@ -90,6 +96,7 @@ export function checkReplayable(recording) {
 
   return {
     replayable: true,
+    status: recording.applied.length === 0 ? "empty" : "ready",
     reason: null,
     appliedCount: recording.applied.length,
     decisionCount,
@@ -207,7 +214,7 @@ export function createDecisionRecorder(modelInfo = {}) {
  * Deterministic replay strategist with the exact contract interface plus `commandsAt(tick)`
  * and `replayable` / `replayError` inspection.
  * Always replays by `appliedTick` (never guesses from `decision.tick`).
- * Recordings with no applied commands are reported as not replayable and emit no commands.
+ * An "empty" recording replays with no commands; one without applied data is not replayable.
  */
 export async function createReplayStrategist(recording, { onStatus } = {}) {
   const status = checkReplayable(recording);
@@ -244,6 +251,7 @@ export async function createReplayStrategist(recording, { onStatus } = {}) {
 
   return {
     replayable: status.replayable,
+    replayStatus: status.status,
     replayError: status.reason,
 
     commandsAt: pureCommandsAt,
@@ -254,6 +262,7 @@ export async function createReplayStrategist(recording, { onStatus } = {}) {
         emit({
           state: "not_replayable",
           replayable: false,
+          replayStatus: status.status,
           runtime: "replay",
           model: recording?.model?.model ?? "replay",
           revision: recording?.model?.revision ?? "unknown",
@@ -264,6 +273,7 @@ export async function createReplayStrategist(recording, { onStatus } = {}) {
       emit({
         state: "ready",
         replayable: true,
+        replayStatus: status.status,
         runtime: "replay",
         model: recording?.model?.model ?? "replay",
         revision: recording?.model?.revision ?? "unknown",

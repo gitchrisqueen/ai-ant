@@ -758,7 +758,7 @@ test("Finding B: recordApplied and commandsAt replay at appliedTick in original 
   strategist.dispose();
 });
 
-test("Finding B: recordings without applied commands are reported as not replayable without guessing", async () => {
+test("Finding B: recordings without applied-command data are not replayable; an empty run is", async () => {
   const recorder = createDecisionRecorder(info);
   recorder.record({
     stats: makeStats({ tick: 30 }),
@@ -775,7 +775,16 @@ test("Finding B: recordings without applied commands are reported as not replaya
   // Also test legacy shape with missing `applied` property altogether
   const legacyLog = { format: 1, model: logNoApplied.model, decisions: logNoApplied.decisions };
 
-  for (const rec of [logNoApplied, legacyLog]) {
+  const empty = checkReplayable(logNoApplied);
+  assert.deepEqual([empty.replayable, empty.status, empty.appliedCount], [true, "empty", 0]);
+  assert.deepEqual(commandsAt(logNoApplied, 30), [], "must not guess from decision.tick");
+  const emptyReplay = await createReplayStrategist(logNoApplied);
+  await emptyReplay.load();
+  assert.equal(emptyReplay.replayStatus, "empty");
+  assert.deepEqual(await emptyReplay.decide(makeStats({ tick: 30 })), []);
+
+  for (const rec of [legacyLog]) {
+    assert.equal(checkReplayable(rec).status, "no-applied-data");
     const check = checkReplayable(rec);
     assert.equal(check.replayable, false);
     assert.ok(check.reason && check.reason.length > 0);
