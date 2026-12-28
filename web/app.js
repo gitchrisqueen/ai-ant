@@ -87,7 +87,10 @@ async function boot() {
   }
 
   // State
-  let maxAntsCap = 5000;
+  // The engine's own limit, so that food sets the size of a colony and this never does.
+  const maxAntsCap = 20000;
+  // Room for both colonies of an Arena match, so that the limit does not decide it (docs/survival.md).
+  const ARENA_MAX_ANTS = 5000;
   const loaded = await initEngine();
   const engine = loaded.engine;
 
@@ -1692,7 +1695,7 @@ async function boot() {
           // Show "Running" before the world is built
           await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
           if (typeof mod.createMatch === "function" && !cancelled) {
-            matchHandle = mod.createMatch(engine, entryA, entryB, { seed, ticks });
+            matchHandle = mod.createMatch(engine, entryA, entryB, { seed, ticks, maxAnts: ARENA_MAX_ANTS });
             await nextTurn(); // building the world and running it are separate turns
             while (!cancelled) {
               const start = performance.now();
@@ -1721,7 +1724,7 @@ async function boot() {
               arenaOutput.textContent = "Match cancelled by user.";
               return;
             }
-            result = await mod.playMatch(engine, entryA, entryB, { seed, ticks });
+            result = await mod.playMatch(engine, entryA, entryB, { seed, ticks, maxAnts: ARENA_MAX_ANTS });
             arenaProgress.textContent = `${ticks} / ${ticks} ticks (100%)`;
           }
 
