@@ -888,9 +888,11 @@ function createCanvas2DRenderer(canvas) {
   };
 }
 
+const RESTORE_WAIT_MS = 3000;
+
 // Returns the renderer and the canvas it draws on. That canvas can differ from the one passed in,
 // so callers attach their listeners to `renderer.canvas`.
-// onContext("lost" | "restored" | "failed") reports what happens to the WebGL context.
+// onContext("lost" | "restored" | "fallback") reports what happens to the WebGL context.
 export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}) {
   let inner = null;
   try {
@@ -905,19 +907,39 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}) {
 
   const { backend, rendererInfo, isSoftware } = inner;
   let lost = false;
+  let size = null;
+  let timer = 0;
+  let sheet = null; // a 2D canvas laid over the dead one, which keeps the pointer and key listeners
+  let flat = null;
+
+  function useFlat() {
+    if (sheet) return;
+    sheet = document.createElement("canvas");
+    sheet.className = "fallback-sheet";
+    sheet.setAttribute("aria-hidden", "true");
+    canvas.after(sheet);
+    flat = createCanvas2DRenderer(sheet);
+    if (size) flat.resize(...size);
+    onContext("fallback");
+  }
+
   canvas.addEventListener("webglcontextlost", (ev) => {
     ev.preventDefault(); // without this the browser never restores the context
     lost = true;
     onContext("lost");
+    timer = setTimeout(useFlat, RESTORE_WAIT_MS);
   });
   canvas.addEventListener("webglcontextrestored", () => {
+    clearTimeout(timer);
     try {
       // Every program, buffer and texture died with the old context.
       inner = createWebGL2Renderer(canvas, maxAnts);
       lost = false;
+      sheet?.remove();
+      sheet = flat = null;
       onContext("restored");
     } catch {
-      onContext("failed");
+      useFlat();
     }
   });
 
@@ -927,10 +949,13 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}) {
     isSoftware,
     canvas,
     resize(cssW, cssH, dpr) {
+      size = [cssW, cssH, dpr];
       inner.resize(cssW, cssH, dpr);
+      flat?.resize(cssW, cssH, dpr);
     },
     render(frame) {
-      if (!lost) inner.render(frame);
+      if (flat) flat.render(frame);
+      else if (!lost) inner.render(frame);
     },
   };
 }

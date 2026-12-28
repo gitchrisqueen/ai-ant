@@ -1,0 +1,114 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategist bench</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 16px; }
+  pre { white-space: pre-wrap; background: #8881; padding: 1rem; }
+</style>
+<h1>Strategist bench</h1>
+<p>Loads one model with WebGPU, makes 5 decisions and prints the times. Nothing is downloaded until you press the button.</p>
+<p id="what">Checking…</p>
+<button id="go" type="button" disabled>Download and run</button>
+<pre id="out"></pre>
+<script type="module">
+import * as S from "./index.js";
+
+// Not in models.json on purpose: this page is how the candidate gets tried before any switch.
+const CANDIDATE = "qwen3.5-candidate";
+const id = new URLSearchParams(location.search).get("model") || S.manifest.defaultModelId;
+if (id === CANDIDATE) {
+  const base = S.getModelEntry();
+  S.manifest.models.push({
+    ...base,
+    id: CANDIDATE,
+    name: "Qwen3.5 0.8B (candidate)",
+    model: "Qwen3.5-0.8B",
+    source: "onnx-community/Qwen3.5-0.8B-ONNX-OPT",
+    revision: "9a4c21d8f724176b0a7edaaed36303044451886e",
+    downloadBytes: 602728905,
+  });
+}
+
+const out = document.getElementById("out");
+const go = document.getElementById("go");
+const what = document.getElementById("what");
+const print = (line) => {
+  out.textContent += line + "\n";
+  console.log(line);
+};
+const seconds = (ms) => `${(ms / 1000).toFixed(2)} s`;
+
+// Five different colony states, in the engine's 20-value order.
+const STATES = [
+  [300, 100, 10, 15, 8, 200, 30, 20, 1.4, 3, 15],
+  [450, 88, 8, 20, 6, 25, 34, 36, 1.6, 3, 22],
+  [600, 80, 4, 20, 5, 8, 35, 45, 1.7, 3, 24],
+  [1800, 140, 25, 35, 18, 260, 120, 60, 2.8, 5, 420],
+  [2100, 12, 2, 2, 1, 50, 130, 190, 3.1, 6, 450],
+].map((head) => {
+  const s = new Float32Array(20);
+  s.set(head);
+  s.fill(0.5, 11, 19);
+  s[19] = 10;
+  return s;
+});
+
+let entry;
+try {
+  entry = S.getModelEntry(id);
+  const availability = await S.checkAvailability(id);
+  if (!availability.available) throw new Error(availability.reason);
+  what.textContent = `${entry.name}: ${(entry.downloadBytes / 1e6).toFixed(1)} MB from huggingface.co/${entry.source} at ${entry.revision}, unless this browser already has it.`;
+  go.disabled = false;
+} catch (err) {
+  what.textContent = err.message;
+  print(err.message);
+}
+
+go.addEventListener("click", async () => {
+  go.disabled = true;
+  out.textContent = "";
+  let record = null;
+  let strategist;
+  try {
+    const adapter = await navigator.gpu.requestAdapter();
+    print(`Model: ${entry.name} @ ${entry.revision}`);
+    print(`Browser: ${navigator.userAgent}`);
+    print(`GPU: ${adapter.info?.vendor || "?"} ${adapter.info?.architecture || ""} ${adapter.info?.description || ""}`.trim());
+    strategist = await S.createStrategist({
+      modelId: id,
+      timeoutMs: 600000,
+      onDecision: (d) => (record = d),
+      onStatus: (s) => {
+        if (s.state === "stopped" || s.state === "error" || s.state === "reloading") print(`status: ${s.message}`);
+        else if (s.message) what.textContent = s.message;
+      },
+    });
+    let start = performance.now();
+    await strategist.load();
+    print(`Load time (includes any download): ${seconds(performance.now() - start)}`);
+
+    const history = [];
+    let valid = 0;
+    for (const [i, stats] of STATES.entries()) {
+      record = null;
+      start = performance.now();
+      const actions = await strategist.decide(stats, history);
+      const took = performance.now() - start;
+      history.push({ tick: stats[0], stats });
+      // After a timeout the worker reloads; wait for it so the next decision is real.
+      if (record?.error === "decision timed out") await strategist.load();
+      if (record?.valid) valid++;
+      print(`Decision ${i + 1}: ${seconds(took)}, ${record?.valid ? "valid" : `INVALID (${record?.error ?? "no answer"})`}, ${actions.map((a) => `${a.tool}=${a.value}`).join(" ") || "no actions"}`);
+    }
+    print(`Valid answers: ${valid} of ${STATES.length}`);
+    print("Done. Reload the page and run again for the load time from the browser cache.");
+  } catch (err) {
+    print(`FAILED: ${err.message}`);
+  } finally {
+    strategist?.dispose();
+    go.disabled = false;
+  }
+});
+</script>
