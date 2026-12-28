@@ -7,6 +7,11 @@ import {
   createStrategist,
   describeDownload,
   checkAvailability,
+  CHOICES,
+  describeColony,
+  buildChoiceMessages,
+  pickLetter,
+  choiceFor,
   createScriptedStrategist,
   decideScripted,
   scriptedInfo,
@@ -100,7 +105,7 @@ function createMockWorker({ onDecide, failLoad = false, delayMs = 0 } = {}) {
         });
       } else if (msg.type === "decide") {
         schedule(() => {
-          const out = onDecide ? onDecide(msg) : '{"set_foragers":{"value":0.7,"reason":"steady foraging"}}';
+          const out = onDecide ? onDecide(msg) : "A";
           if (out && typeof out === "object" && out.error) {
             reply({ id: msg.id, type: "error", message: out.error });
           } else {
@@ -367,7 +372,7 @@ test("scripted strategist gives valid actions across diverse sample colony stats
 
 test("AI strategist loads worker lazily only on load(), returns [] before load, and rejects bad worker output", async () => {
   let workerSpawns = 0;
-  let nextRaw = '{"set_foragers":{"value":0.75,"reason":"food dropping"},"set_scent":{"value":1.4,"reason":"active trail"}}';
+  let nextRaw = "E";
   let activeWorker = null;
   const statuses = [];
   const recorder = createDecisionRecorder(info);
@@ -398,17 +403,14 @@ test("AI strategist loads worker lazily only on load(), returns [] before load, 
   const s1 = makeStats({ tick: 600, food: 60 });
   const h1 = makeHistory([{ tick: 450, food: 90 }]);
   const actions1 = await strategist.decide(s1, h1);
-  assert.deepEqual(actions1, [
-    { tool: "set_foragers", value: 0.75, reason: "food dropping" },
-    { tool: "set_scent", value: 1.4, reason: "active trail" },
-  ]);
+  assert.deepEqual(actions1, [{ tool: "set_scent", value: 1.6, reason: "E: lay stronger trails to the food" }]);
 
   // Untrusted bad model outputs -> [] without crashing
   for (const bad of [
+    "Z",
+    "AB",
     '{"set_foragers":{"value":99,"reason":"invalid range"}}',
-    '{"hack_tool":{"value":0.5,"reason":"unknown"}}',
-    '{"set_foragers":{"value":0.5,"reason":"ok","extra":1}}',
-    "not json at all",
+    "",
     { error: "OOM inside worker" },
   ]) {
     nextRaw = bad;
@@ -544,7 +546,7 @@ test("Finding A: decision timeout terminates wedged worker, prevents pile-up, an
                 reply({
                   id: msg.id,
                   type: "result",
-                  rawText: '{"set_foragers":{"value":0.6,"reason":"fresh worker"}}',
+                  rawText: "B",
                   durationMs: 4,
                 })
               );
@@ -595,7 +597,7 @@ test("Finding A: decision timeout terminates wedged worker, prevents pile-up, an
   assert.equal(statuses.at(-1)?.reloaded, true);
 
   const nextRes = await strategist.decide(makeStats({ tick: 750 }), []);
-  assert.deepEqual(nextRes, [{ tool: "set_foragers", value: 0.6, reason: "fresh worker" }]);
+  assert.deepEqual(nextRes, [{ tool: "set_foragers", value: 0.45, reason: "B: keep more ants inside the nest" }]);
   strategist.dispose();
 });
 
@@ -713,15 +715,14 @@ test("Finding B: recordApplied and commandsAt replay at appliedTick in original 
     onDecision: (d) => recorder.record(d),
     workerFactory: () =>
       createMockWorker({
-        onDecide: () =>
-          '{"set_foragers":{"value":0.8,"reason":"low food"},"set_scent":{"value":1.5,"reason":"strong trail"}}',
+        onDecide: () => "A",
       }),
   });
   await strategist.load();
 
   // Decided at tick 30
   const actions = await strategist.decide(makeStats({ tick: 30, food: 20 }), []);
-  assert.equal(actions.length, 2);
+  assert.equal(actions.length, 1);
 
   // Applied at tick 60, with multiple commands on the exact same appliedTick (including same key order)
   recorder.recordApplied({ decisionIndex: 0, colony: 0, key: 5, value: 0.8, appliedTick: 60 });
@@ -1158,4 +1159,88 @@ test("restart limit: three timeouts mean three workers created and three stopped
   assert.deepEqual(seen, [[2, 1], [3, 2], [3, 3], [3, 3], [3, 3], [3, 3]]);
   strategist.dispose();
   assert.deepEqual([created, stopped], [3, 3]);
+});
+
+test("there are 4 to 8 lettered choices and each maps to a checked command", () => {
+  assert.ok(CHOICES.length >= 4 && CHOICES.length <= 8);
+  for (const c of CHOICES) {
+    const picked = choiceFor(c.letter);
+    assert.equal(validateActions(picked.actions).ok, true);
+    assert.deepEqual([picked.actions[0].tool, picked.actions[0].value], [c.tool, c.value]);
+  }
+  assert.equal(choiceFor("Z"), null);
+});
+
+test("a starving colony and a rich colony are described differently, in words", () => {
+  const starving = makeStats({ food: 8, carrying: 1, larvae: 40 });
+  const rich = makeStats({ food: 260, carrying: 32, larvae: 2, eggs: 1, pupae: 1 });
+  assert.match(describeColony(starving), /starving/);
+  assert.match(describeColony(rich), /rich/);
+  const user = buildChoiceMessages(starving)[1].content;
+  for (const c of CHOICES) assert.ok(user.includes(`${c.letter}: ${c.text}`));
+});
+
+test("the letter comes from the scores, with the model's standing preference removed", () => {
+  const baseline = { A: 9, B: 1, C: 1, D: 1, E: 1, F: 1 };
+  const scores = { A: 10, B: 2, C: 5, D: 2, E: 2, F: 2 };
+  assert.deepEqual(pickLetter({ scores, baseline }), { letter: "C", plainLetter: "A" });
+  assert.deepEqual(pickLetter({ scores }), { letter: "A", plainLetter: "A" });
+  assert.equal(pickLetter({ rawText: '"D"' }).letter, "D");
+  assert.equal(pickLetter({ rawText: "the answer is D" }).letter, null);
+});
+
+test("the recording keeps the letter, the choice, the command and the raw output", async () => {
+  const recorder = createDecisionRecorder(info);
+  const strategist = await createStrategist({
+    onDecision: (d) => recorder.record(d),
+    workerFactory: () => {
+      const w = {
+        onmessage: null,
+        onerror: null,
+        postMessage(msg) {
+          const send = (data) => queueMicrotask(() => w.onmessage?.({ data }));
+          if (msg.type === "load") send({ id: msg.id, type: "loaded", device: "webgpu" });
+          else {
+            assert.equal(msg.letters.join(""), "ABCDEF");
+            assert.ok(msg.baselineMessages);
+            const scores = { A: 3, B: 0, C: 0, D: 0, E: 0, F: 0 };
+            const flat = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0 };
+            send({ id: msg.id, type: "result", rawText: "The", scores, baseline: flat, top: [{ token: "The", score: 9 }], durationMs: 1 });
+          }
+        },
+        terminate() {},
+      };
+      return w;
+    },
+  });
+  await strategist.load();
+  await strategist.decide(makeStats({ tick: 300, food: 8 }), []);
+  const [d] = recorder.exportLog().decisions;
+  assert.equal(d.letter, "A");
+  assert.equal(d.choice, "send more ants out to find food");
+  assert.deepEqual(d.command, { tool: "set_foragers", value: 0.9 });
+  assert.equal(d.raw.text, "The");
+  assert.equal(d.raw.scores.A, 3);
+  strategist.dispose();
+});
+
+test("the adapter removes every token except the allowed letters", async () => {
+  const vocab = ["The", "A", "B", "C", "{", "D"];
+  const seen = [];
+  const handle = {
+    entry: manifest.models[0],
+    generator: Object.assign(
+      async (messages, options) => {
+        assert.equal(options.max_new_tokens, 1);
+        const logits = { data: Float32Array.from([9, 1, 4, 2, 8, 0]) };
+        options.logits_processor[0]([], logits);
+        seen.push(Array.from(logits.data));
+      },
+      { tokenizer: { encode: (t) => [vocab.indexOf(t)], decode: ([id]) => vocab[id] } }
+    ),
+  };
+  const out = await transformersAdapter.generate(handle, { messages: [], letters: ["A", "B", "C", "D"] });
+  assert.deepEqual(seen[0], [-Infinity, 1, 4, 2, -Infinity, 0]);
+  assert.equal(out.rawText, "The");
+  assert.deepEqual(out.scores, { A: 1, B: 4, C: 2, D: 0 });
 });
