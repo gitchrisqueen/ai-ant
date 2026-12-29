@@ -1900,6 +1900,9 @@ async function boot() {
     arenaViewer?.syncSliders(side, entry);
   }
 
+  // Sliders are open where there is room for them
+  for (const fold of document.querySelectorAll(".arena-tune")) fold.open = !window.matchMedia("(max-width: 640px)").matches;
+
   function validateArenaJson(textarea, statusEl) {
     const side = textarea === arenaJsonA ? "a" : "b";
     const rawText = textarea.value;
@@ -1926,7 +1929,10 @@ async function boot() {
       }
     }
     if (entry) showValidEntry(side, statusEl, entry);
-    else arenaViewer?.syncSliders(side, null);
+    else {
+      arenaViewer?.syncSliders(side, null);
+      textarea.closest("details").open = true; // where the error is named
+    }
     return entry;
   }
 
@@ -1934,18 +1940,26 @@ async function boot() {
   function readArenaSetup() {
     const a = validateArenaJson(arenaJsonA, arenaValidA);
     const b = validateArenaJson(arenaJsonB, arenaValidB);
-    if (!a || !b) return null;
+    if (!a || !b) {
+      arenaProgress.textContent = `Colony ${a ? "B" : "A"}’s setup is not valid. The reason is under its text.`;
+      (a ? arenaValidB : arenaValidA).scrollIntoView({ block: "nearest" });
+      return null;
+    }
+    arenaProgress.textContent = "";
+    const options = document.getElementById("arena-options");
 
     // Enforce browser tick limit in JavaScript (not only HTML min/max attributes)
     const ticks = Number(document.getElementById("arena-ticks").value);
     if (!Number.isFinite(ticks) || !Number.isInteger(ticks) || ticks < ARENA_MIN_TICKS || ticks > ARENA_MAX_TICKS) {
       arenaProgress.textContent = `Ticks must be an integer between ${ARENA_MIN_TICKS} and ${ARENA_MAX_TICKS}.`;
+      options.open = true;
       return null;
     }
     // Refused, not wrapped: the match must be scored on the seed the visitor sees.
     const seed = parseSeed(document.getElementById("arena-seed").value);
     if (seed === null) {
       arenaProgress.textContent = SEED_MESSAGE;
+      options.open = true;
       arenaOutput.classList.add("hidden");
       return null;
     }
@@ -1958,6 +1972,7 @@ async function boot() {
     if (!mod) {
       arenaStatus.textContent =
         "Arena is coming next — arena/index.js is not present in this build yet. Once present, you will be able to pick two entries or paste JSON, run a deterministic match, and see the score.";
+      arenaStatus.classList.remove("hidden");
       arenaControls.classList.add("hidden");
       return;
     }
@@ -2084,9 +2099,11 @@ async function boot() {
       await arenaSetupPromise;
     }
     // The stand-in does not match the engine's hashes, so its scores would mean nothing.
+    // Said only when something is wrong
     arenaStatus.textContent = loaded.isStandin
       ? "Scored matches are off: the page is running its JavaScript stand-in, not the WebAssembly engine. You can still check entries below."
-      : "Ready. Pick two colonies below, or paste your own setups.";
+      : "";
+    arenaStatus.classList.toggle("hidden", !loaded.isStandin);
     btnArenaRun.disabled = btnArenaWatch.disabled = loaded.isStandin;
     arenaControls.classList.remove("hidden");
   }
@@ -2103,6 +2120,8 @@ async function boot() {
     }
     const entry = id && document.getElementById(`term-${id}`);
     if (!entry) return window.scrollTo(0, 0);
+    const group = entry.closest("details");
+    if (group) group.open = true;
     entry.focus({ preventScroll: true });
     entry.scrollIntoView({ block: "center" });
   }
@@ -2144,6 +2163,7 @@ async function boot() {
     viewLiving.classList.toggle("hidden", mode !== "living");
     viewArena.classList.toggle("hidden", mode !== "arena");
     viewGlossary.classList.toggle("hidden", mode !== "glossary");
+    document.body.dataset.view = mode; // the header shows only what works here
 
     if (mode === "arena") {
       openArenaView();
@@ -2251,15 +2271,15 @@ async function boot() {
   // The order in the page is the order on the screen, so that Tab follows what the eye reads.
   // Desktop: field, nest, tools, colonies. Tablet: tools before the nest. Phone: the other tools come last.
   function placeStage() {
-    const [tools, nest, colonies, quickbar, frame] = ["#field-tools", "#nest-panel", "#colony-strip", "#quickbar", ".stage-frame"]
+    const [tools, nest, colonies, quickbar, matchFoot, frame] = ["#field-tools", "#nest-panel", "#colony-strip", "#quickbar", "#watch-foot", ".stage-frame"]
       .map((q) => document.querySelector(q));
     if (phoneScreen.matches) {
-      frame.after(quickbar, firstSteps, nest, colonies, tools);
+      frame.after(quickbar, matchFoot, firstSteps, nest, colonies, tools);
     } else if (wideScreen.matches) {
       frame.before(firstSteps);
-      frame.after(nest, tools, quickbar, colonies);
+      frame.after(nest, matchFoot, tools, quickbar, colonies);
     } else {
-      frame.after(firstSteps, tools, quickbar, nest, colonies);
+      frame.after(matchFoot, firstSteps, tools, quickbar, nest, colonies);
     }
     // Version and licence: the foot of Settings, or the menu on phones
     const about = document.getElementById("about");

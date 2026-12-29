@@ -109,6 +109,7 @@ export function applySliderChange(arena, rawText, key, rawValue) {
 export function mountArenaViewer(page) {
   const el = (id) => document.getElementById(id);
   const bar = el("watch-bar");
+  const foot = el("watch-foot"); // the link and the buttons, under the field
   const linkField = el("watch-link");
   const linkRow = el("watch-link-row");
   const status = el("watch-status");
@@ -183,7 +184,10 @@ export function mountArenaViewer(page) {
       names.forEach((name, i) => {
         const s = stats[i];
         el(`watch-name-${i}`).textContent = name;
-        el(`watch-score-${i}`).textContent = `${Math.round(s[10])} food brought home · ${Math.round(s[1])} ants`;
+        // The score large, then what it counts
+        const score = document.createElement("b");
+        score.textContent = String(Math.round(s[10]));
+        el(`watch-score-${i}`).replaceChildren(score, ` food · ${Math.round(s[1])} ants`);
       });
       const score = arena.scoreColonies(stats[0], stats[1]);
       let text = standing(score, names);
@@ -209,6 +213,7 @@ export function mountArenaViewer(page) {
     el("watch-details").classList.add("hidden");
     page.showMatch(watch.world, [a.brain, b.brain], () => show(current, arena));
     bar.classList.remove("hidden"); // first, so that the status is read aloud
+    foot.classList.remove("hidden");
     watch.report();
 
     const link = encodeLink(a, b, spec);
@@ -224,6 +229,7 @@ export function mountArenaViewer(page) {
     current.watch.cancel();
     current = null;
     bar.classList.add("hidden");
+    foot.classList.add("hidden");
     history.replaceState(null, "", location.pathname + location.search);
   }
 

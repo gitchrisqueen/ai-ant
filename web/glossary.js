@@ -5,14 +5,23 @@ const term = (id, label, text) => ({ id, label, text });
 
 export const GLOSSARY = [
   {
-    group: "Colony",
+    group: "Start here",
     terms: [
       term("colony", "Colony A / Colony B", "Two ant families in one world, each with its own nest and scent trails. They share the food."),
+      term("scent", "Scent trails", "Smells ants leave on the ground, like real pheromone. Searching ants lay home scent and carrying ants lay food scent. Ants follow only their own colony’s."),
+      term("queen", "Queen", "Each colony has one queen, and she lays every egg. Workers never breed. She is not one of the ants on the field."),
+      term("brood", "Brood (E/L/P)", "Young ants as eggs, larvae and pupae. At the starting temperature they last 10, 18 and 12 seconds. A larva needs 1 unit of food, and dies after 60 seconds with none."),
+      term("seed", "Seed", "A whole number from 1 to 4294967295 that sets all the world’s chance. The same seed, settings and actions give the same run."),
+      term("tick", "tick", "One step of the simulation. 30 ticks are one simulated second. The clock beside it shows minutes and seconds."),
+    ],
+  },
+  {
+    group: "Colony",
+    terms: [
       term("ants", "Ants", "Adult ants alive in the colony now, inside the nest or out. Eggs, larvae and pupae are not counted."),
       term("carrying", "Carrying", "Adult ants that have a load of food with them right now. One load is 1 unit of food. If the ant dies, the load drops where it died, or joins the food heap it is on. If the field has no room for another heap, the load is lost."),
       term("delivered", "Delivered", "Loads of food the colony’s ants have brought into the nest since this world started. It only goes up."),
       term("stored", "Stored", "Units of food in the nest now. Adults and larvae eat from it, and the queen lays faster when there is more."),
-      term("brood", "Brood (E/L/P)", "Young ants as eggs, larvae and pupae. At the starting temperature they last 10, 18 and 12 seconds. A larva needs 1 unit of food, and dies after 60 seconds with none."),
       term("gen", "Gen (avg/max)", "Generation: the average of living adults, then the highest ever hatched. With one queen every ant is 0, so the page hides it. The JavaScript stand-in has no queen and shows it."),
       term("tuning", "Colony A tuning (foragers, scent, brood)", "Three settings for colony A only: how many ants go out, how strong their scent is, and how much food the larvae get."),
       term("outside", "Share outside nest", "The share of living adults the colony tries to keep out looking for food, from 0 to 1. Tired ants still go home."),
@@ -42,10 +51,7 @@ export const GLOSSARY = [
   {
     group: "World",
     terms: [
-      term("tick", "tick", "One step of the simulation. 30 ticks are one simulated second. The clock beside it shows minutes and seconds."),
       term("speed", "1× / 4× / 16×", "Simulation speed: how many times faster than normal time. A slow device may not keep up."),
-      term("seed", "Seed", "A whole number from 1 to 4294967295 that sets all the world’s chance. The same seed, settings and actions give the same run."),
-      term("scent", "Scent trails", "Smells ants leave on the ground, like real pheromone. Searching ants lay home scent and carrying ants lay food scent. Ants follow only their own colony’s."),
       term("fading", "Scent fading", "How fast scent disappears, from 0 (never) to 1. At the starting 0.04 it halves in about 29 seconds."),
       term("new-food", "New food appearing", "How often a new heap appears, from 0 (never) to 1. No more appear while there are 16."),
       term("mutation", "Mutation rate", "How much chance changes the genes a daughter gets, from 0 (not at all) to 1."),
@@ -87,17 +93,25 @@ export const GLOSSARY = [
 
 export const GLOSSARY_IDS = GLOSSARY.flatMap((g) => g.terms.map((t) => t.id));
 
-/** Fill `root` with one heading and one <dl> per group. */
+/** Fill `root` with one <dl> per group: the first one open, the others folded under their names. */
 export function renderGlossary(root) {
   const doc = root.ownerDocument;
   const make = (tag, text, props = {}) => Object.assign(doc.createElement(tag), { textContent: text, ...props });
-  for (const { group, terms } of GLOSSARY) {
+  GLOSSARY.forEach(({ group, terms }, index) => {
     const list = make("dl", "", { className: "glossary" });
     for (const { id, label, text } of terms) {
       const entry = make("div", "", { id: `term-${id}`, tabIndex: -1 });
       entry.append(make("dt", label), make("dd", text));
       list.append(entry);
     }
-    root.append(make("h3", group), list);
-  }
+    if (index === 0) {
+      root.append(make("h3", group), list);
+      return;
+    }
+    const fold = make("details", "", { className: "gloss-group" });
+    const summary = make("summary", "");
+    summary.append(make("h3", group));
+    fold.append(summary, list);
+    root.append(fold);
+  });
 }

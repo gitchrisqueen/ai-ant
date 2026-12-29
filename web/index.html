@@ -42,13 +42,13 @@
     <section class="stage-col" aria-label="Colony field">
       <div id="watch-bar" class="watch-bar hidden" role="group" aria-label="Arena match">
         <div class="watch-head">
-          <strong>Arena match</strong>
+          <strong class="watch-title">Arena match</strong>
           <button type="button" class="term-link" data-term="tick" aria-describedby="term-hint"><span id="watch-clock"></span></button>
           <button type="button" class="term-link" data-term="seed" aria-describedby="term-hint"><span id="watch-seed"></span></button>
         </div>
         <div class="watch-sides">
-          <div><span class="swatch a"></span>A: <strong id="watch-name-0"></strong><span id="watch-score-0"></span></div>
-          <div><span class="swatch b"></span>B: <strong id="watch-name-1"></strong><span id="watch-score-1"></span></div>
+          <div class="watch-side"><span class="watch-who"><span class="swatch a"></span>A: <strong id="watch-name-0"></strong></span><span class="watch-score" id="watch-score-0"></span></div>
+          <div class="watch-side"><span class="watch-who"><span class="swatch b"></span>B: <strong id="watch-name-1"></strong></span><span class="watch-score" id="watch-score-1"></span></div>
         </div>
         <p id="watch-status" class="watch-text" role="status"></p>
         <p id="watch-verdict" class="watch-text watch-verdict" role="status"></p>
@@ -56,12 +56,6 @@
           <summary>Technical details</summary>
           <p>Final hash <code id="watch-hash"></code>. It is worked out from the whole world, so two runs with the same hash ended in exactly the same state.</p>
         </details>
-        <div class="watch-actions">
-          <label id="watch-link-row" class="watch-link">Link to this match <input type="text" id="watch-link" readonly></label>
-          <p id="watch-no-link" class="status-line hidden">These setups are too big for a link.</p>
-          <button type="button" id="btn-watch-restart">Restart match</button>
-          <button type="button" id="btn-watch-back">Back to Arena</button>
-        </div>
       </div>
       <section id="first-steps" class="first-steps edits-run" aria-label="First steps" hidden>
         <p id="tip-text" aria-live="polite"><strong id="tip-title"></strong> <span id="tip-body"></span></p>
@@ -73,6 +67,14 @@
         <canvas id="colony-canvas" width="1024" height="640" tabindex="0" role="application" aria-label="Colony field" aria-describedby="field-help"></canvas>
         <div id="field-cursor" class="field-cursor hidden" aria-hidden="true"></div>
         <canvas id="overview" class="overview hidden" width="160" height="100" aria-hidden="true"></canvas>
+      </div>
+      <div id="watch-foot" class="watch-bar hidden" role="group" aria-label="Match link and buttons">
+        <div class="watch-actions">
+          <label id="watch-link-row" class="watch-link">Link to this match <input type="text" id="watch-link" readonly></label>
+          <p id="watch-no-link" class="status-line hidden">These setups are too big for a link.</p>
+          <button type="button" id="btn-watch-restart">Restart match</button>
+          <button type="button" id="btn-watch-back">Back to Arena</button>
+        </div>
       </div>
       <section id="nest-panel" class="nest-panel" aria-label="Inside the nest"></section>
       <div id="field-tools" class="field-tools">
@@ -369,20 +371,25 @@
 
   <!-- Simple Arena view (active when arena/index.js is present) -->
   <section id="view-arena" class="panel-view hidden" aria-live="polite">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+    <div class="panel-head">
       <h2>Arena</h2>
       <button type="button" id="btn-back-living-arena">Return to Living Colony</button>
     </div>
-    <p>A match puts two ant colonies on one field, where they share the food. When the time is up, the colony that brought more food home wins. If only one colony is still alive, that one wins.</p>
-    <p>Two example colonies are already chosen, so you can press <strong>Watch match</strong> and see them play, with pause, speed and zoom. Use the sliders to change a colony, or edit its setup text below them.</p>
+    <p class="arena-lead">Two colonies share one field. The one that brings home more food wins. If only one is still alive, that one wins.</p>
     <p id="arena-status" class="note-box">Checking for Arena module…</p>
-    <div id="arena-controls" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
-      <p class="status-line arena-slider-note">Try it: move one slider on one side, then press <strong>Watch match</strong>. In our 40 test matches, the colony with faster ants, or with more ants out looking for food, brought home more. So for now higher is better.</p>
-      <p id="arena-genes-note" class="status-line arena-slider-note" role="status" aria-live="polite"></p>
+    <div id="arena-controls" class="arena-controls hidden">
+      <div class="arena-go">
+        <button type="button" id="btn-arena-watch" class="primary-btn">Watch match</button>
+        <p class="status-line">Two examples are ready. Pause, speed and zoom work while you watch.</p>
+        <span id="arena-progress" class="status-line" aria-live="polite"></span>
+      </div>
+      <div id="arena-output" class="arena-results hidden"></div>
       <div class="arena-grid">
         <div class="arena-box col-a">
-          <strong class="colony-name"><span class="swatch a"></span>Colony A Entry</strong>
+          <strong class="colony-name"><span class="swatch a"></span>Colony A</strong>
           <select id="arena-select-a" aria-label="Pick Colony A entry"></select>
+          <details class="arena-fold arena-tune">
+            <summary>Change this colony <span class="visually-hidden">(A)</span></summary>
           <fieldset class="arena-sliders" id="arena-sliders-a" aria-describedby="arena-sliders-status-a">
             <legend class="visually-hidden">Colony A sliders</legend>
             <p id="arena-sliders-status-a" class="status-line arena-sliders-status" role="status" aria-live="polite"></p>
@@ -399,13 +406,20 @@
               <input type="range" id="arena-slider-a-brood" aria-describedby="arena-hint-a-brood" min="0" max="1" step="0.01" value="0.50">
             </div>
           </fieldset>
-          <label class="arena-json-label" for="arena-json-a">Colony A setup (JSON)</label>
+          </details>
+          <details class="arena-fold" id="arena-text-a">
+            <summary>Setup as text (JSON) <span class="visually-hidden">for Colony A</span></summary>
+          <label class="visually-hidden" for="arena-json-a">Colony A setup (JSON)</label>
           <textarea id="arena-json-a" spellcheck="false"></textarea>
           <p id="arena-valid-a" class="status-line"></p>
+          </details>
         </div>
+        <span class="arena-vs" aria-hidden="true">vs</span>
         <div class="arena-box col-b">
-          <strong class="colony-name"><span class="swatch b"></span>Colony B Entry</strong>
+          <strong class="colony-name"><span class="swatch b"></span>Colony B</strong>
           <select id="arena-select-b" aria-label="Pick Colony B entry"></select>
+          <details class="arena-fold arena-tune">
+            <summary>Change this colony <span class="visually-hidden">(B)</span></summary>
           <fieldset class="arena-sliders" id="arena-sliders-b" aria-describedby="arena-sliders-status-b">
             <legend class="visually-hidden">Colony B sliders</legend>
             <p id="arena-sliders-status-b" class="status-line arena-sliders-status" role="status" aria-live="polite"></p>
@@ -422,26 +436,32 @@
               <input type="range" id="arena-slider-b-brood" aria-describedby="arena-hint-b-brood" min="0" max="1" step="0.01" value="0.50">
             </div>
           </fieldset>
-          <label class="arena-json-label" for="arena-json-b">Colony B setup (JSON)</label>
+          </details>
+          <details class="arena-fold" id="arena-text-b">
+            <summary>Setup as text (JSON) <span class="visually-hidden">for Colony B</span></summary>
+          <label class="visually-hidden" for="arena-json-b">Colony B setup (JSON)</label>
           <textarea id="arena-json-b" spellcheck="false"></textarea>
           <p id="arena-valid-b" class="status-line"></p>
+          </details>
         </div>
       </div>
-      <div class="btn-row" style="align-items:center;">
-        <label class="seed-control">
-          <span>Seed</span>
-          <input type="number" id="arena-seed" value="1155" min="1" max="4294967295">
-        </label>
-        <label class="seed-control">
-          <span>Ticks</span>
-          <input type="number" id="arena-ticks" value="3600" min="300" max="36000" step="300">
-        </label>
-        <button type="button" id="btn-arena-watch">Watch match</button>
-        <button type="button" id="btn-arena-run">Run match (score only)</button>
-        <button type="button" id="btn-arena-cancel" class="hidden">Cancel</button>
-        <span id="arena-progress" class="status-line" aria-live="polite"></span>
-      </div>
-      <div id="arena-output" class="arena-results hidden"></div>
+      <p class="status-line arena-slider-note">Try it: move one slider on one side, then press <strong>Watch match</strong>. In our 40 test matches, the colony with faster ants, or with more ants out looking for food, brought home more. So for now higher is better.</p>
+      <p id="arena-genes-note" class="status-line arena-slider-note" role="status" aria-live="polite"></p>
+      <details class="arena-fold" id="arena-options">
+        <summary>Match options: seed, length, score only</summary>
+        <div class="btn-row">
+          <label class="seed-control">
+            <span>Seed</span>
+            <input type="number" id="arena-seed" value="1155" min="1" max="4294967295">
+          </label>
+          <label class="seed-control">
+            <span>Ticks</span>
+            <input type="number" id="arena-ticks" value="3600" min="300" max="36000" step="300">
+          </label>
+          <button type="button" id="btn-arena-run">Run match (score only)</button>
+          <button type="button" id="btn-arena-cancel" class="hidden">Cancel</button>
+        </div>
+      </details>
       <details class="arena-box" id="arena-replay">
         <summary>Advanced: replay a recorded match</summary>
         <p>For people who ran a tournament with the command-line tool and saved its results file: <code>node arena/cli.mjs run --out results.json</code>. Pick one of its matches to watch it again and check that it ends the same way.</p>
