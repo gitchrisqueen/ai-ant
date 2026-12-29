@@ -27,7 +27,7 @@ export const GLOSSARY = [
       term("colony-brain", "Colony / Brain", "Which colony the ant belongs to, and whether it decides by rules or by a neural network."),
       term("activity", "Activity", "Searching (out, looking for food), Carrying food (taking a load home) or Inside nest (resting)."),
       term("age-energy", "Age / Energy", "Age is how much of its own life span the ant has used: each lives 90 to 150 seconds. Energy at 100% lasts 60 seconds outside or 120 inside at the starting temperature; at 0% the ant dies."),
-      term("genes", "Mean trait genes (0–7)", "Genes are numbers an ant inherits from its queen and from the male she mated with before the world started. He is not on the field. The first eight are traits from 0 to 1, listed below. The chart shows the colony’s average."),
+      term("genes", "Mean trait genes (0–7)", "Genes are numbers an ant is born with, set when the queen lays its egg. The first eight are traits from 0 to 1, listed below. The chart shows the colony’s average."),
       term("speed-gene", "Speed", "A gene: how fast the ant can walk."),
       term("sense-distance", "Sensing distance", "A gene: how far ahead the ant senses."),
       term("sense-angle", "Sensing angle", "A gene: how widely to each side the ant senses."),
