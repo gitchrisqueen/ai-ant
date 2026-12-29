@@ -254,7 +254,7 @@ function createWorldInstance(opts) {
     antFreshness: new Float32Array(maxAnts),
     antRecentDeliveries: new Float32Array(maxAnts),
     antGenes: new Float32Array(maxAnts * GENES),
-    // Things arrays (at most 256 per contract)
+    // Things arrays (at most MAX_THINGS)
     thingCount: 0,
     thingKind: new Uint8Array(MAX_THINGS),
     thingX: new Float32Array(MAX_THINGS),

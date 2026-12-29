@@ -366,24 +366,20 @@ export function stampLicence(html, licence, { inline = false } = {}) {
   });
 }
 
-// Notes for developers, tests, package manifests and the strategist's test bench are not part
-// of the published site. The bench is for local runs against web/ itself.
+// Notes for developers, tests and package manifests are not part of the published site.
 function isPublished(path) {
   return !/(\.md|\.test\.m?js|(^|[\\/])package\.json|[\\/]strategist[\\/]bench\.html)$|[\\/]test$/.test(path);
 }
 
-export const AI_OFF_NOTE = "The AI adviser is being tested and can be tried from a local copy.";
+// Removes model-only files if a tree still has them.
+const UNPUBLISHED_STRATEGIST_FILES = ["strategist/worker.js", "strategist/adapters", "strategist/sensible.js"];
 
-/** With AI models off: no button to start one, and one line that says why. */
-export function stampAi(html, aiModels) {
-  if (aiModels) return html;
+function stripModelButton(html) {
+  if (!/data-strat-mode="ai"/.test(html)) return html;
   return html
     .replace(/\s*<button[^>]*data-strat-mode="ai"[^>]*>[^<]*<\/button>/g, "")
-    .replace(/(<p[^>]*id="strat-env-note"[^>]*>)[^<]*(<\/p>)/, `$1${AI_OFF_NOTE}$2`);
+    .replace(/(<p[^>]*id="strat-env-note"[^>]*>)[^<]*(<\/p>)/, "$1Off by default. Scripted adjusts colony A locally.$2");
 }
-
-// Without these the published files hold nothing that can fetch a model or its runtime.
-const AI_ONLY_FILES = ["strategist/worker.js", "strategist/adapters", "strategist/sensible.js"];
 
 function copyWebToSite(webDir, siteDir) {
   rmSync(siteDir, { recursive: true, force: true });
@@ -416,18 +412,16 @@ export async function buildSite(options = {}) {
   const arenaDir =
     options.arenaDir || (process.env.AI_ANT_ARENA_DIR ? resolve(process.env.AI_ANT_ARENA_DIR) : resolve(ROOT, "arena"));
 
-  // Off unless asked for, so a plain build is safe to publish.
-  const aiModels = options.aiModels ?? process.env.AI_ANT_AI_MODELS === "1";
-  const flagsSource = `export const AI_MODELS = ${aiModels};\n`;
-
   mkdirSync(buildDir, { recursive: true });
   rmSync(siteDir, { recursive: true, force: true });
   const simulationDir = join(siteDir, "simulation");
   copyWebToSite(webDir, simulationDir);
-  writeFileSync(join(simulationDir, "flags.js"), flagsSource, "utf8");
-  if (!aiModels) {
-    for (const path of AI_ONLY_FILES) rmSync(join(simulationDir, path), { recursive: true, force: true });
+  const flagsFile = join(simulationDir, "flags.js");
+  if (existsSync(flagsFile)) {
+    const line = readFileSync(flagsFile, "utf8").trimEnd().split("\n").at(-1).replace(/= true\b/, "= false");
+    writeFileSync(flagsFile, `${line}\n`, "utf8");
   }
+  for (const path of UNPUBLISHED_STRATEGIST_FILES) rmSync(join(simulationDir, path), { recursive: true, force: true });
 
   let hostSource = null;
   if (existsSync(hostPath)) {
@@ -456,7 +450,7 @@ export async function buildSite(options = {}) {
   const licencePath = options.licencePath || resolve(ROOT, "LICENSE");
   const licence = existsSync(licencePath) ? readFileSync(licencePath, "utf8") : "";
   if (licence) writeFileSync(join(simulationDir, "LICENSE.txt"), licence, "utf8");
-  const template = stampAi(stampVersion(readFileSync(join(webDir, "index.html"), "utf8"), version), aiModels);
+  const template = stripModelButton(stampVersion(readFileSync(join(webDir, "index.html"), "utf8"), version));
   writeFileSync(join(simulationDir, "index.html"), stampLicence(template, licence), "utf8");
   buildHome({ siteDir, root: ROOT, wasmBytes, commit: version.commit, licence });
   const htmlTemplate = stampLicence(template, licence, { inline: true });
@@ -474,7 +468,7 @@ export async function buildSite(options = {}) {
   });
 
   writeFileSync(singleHtmlPath, singleHtml, "utf8");
-  return { aiModels, siteDir, singleHtmlPath, singleHtmlBytes: Buffer.byteLength(singleHtml), hostSource, wasmBytes, arenaEntries };
+  return { siteDir, singleHtmlPath, singleHtmlBytes: Buffer.byteLength(singleHtml), hostSource, wasmBytes, arenaEntries };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -484,7 +478,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         res.hostSource && res.wasmBytes
           ? `real WebAssembly engine (${res.wasmBytes.byteLength} bytes) + host.mjs`
           : "JavaScript stand-in (core/ or scenarios/host.mjs not present)";
-      console.log(`AI models: ${res.aiModels ? "ON (do not publish this build)" : "off"}`);
       console.log(`wrote ${res.siteDir}`);
       console.log(`wrote ${res.singleHtmlPath} (${res.singleHtmlBytes} bytes) [${modeLabel}]`);
     })
