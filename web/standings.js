@@ -11,10 +11,10 @@ const number = (value) => {
   return Math.round(value);
 };
 
-// "4 to 5" or "3". Anything but two ordered positive whole numbers is a dash.
-function places(range) {
+// "4 to 5" or "3". Anything but two ordered places in a table of `count` rows is a dash.
+function places(range, count) {
   const [best, worst] = Array.isArray(range) && range.length === 2 ? range : [];
-  if (!Number.isInteger(best) || !Number.isInteger(worst) || best < 1 || worst < best) return "—";
+  if (!Number.isInteger(best) || !Number.isInteger(worst) || best < 1 || worst < best || worst > count) return "—";
   return best === worst ? `${best}` : `${best} to ${worst}`;
 }
 
@@ -24,7 +24,7 @@ export function readStandings(data) {
     const { date, engine, rows } = data;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^[0-9a-f]{64}$/.test(engine.moduleSha256) || !rows.length) return null;
     const texts = rows.map((row) => [
-      places(row.rankRange),
+      places(row.rankRange, rows.length),
       String(row.entry),
       row.entry === FIXED
         ? `${number(row.elo)} (fixed)`
