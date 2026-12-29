@@ -1057,6 +1057,39 @@ input[type="range"]:disabled {
   resize: vertical;
 }
 
+.arena-ai {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.arena-ai[hidden] {
+  display: none;
+}
+
+.arena-box textarea.arena-ai-answer {
+  min-height: 72px;
+}
+
+.arena-ai textarea {
+  width: 100%;
+}
+
+/* The message can hold a long name without a space. */
+.arena-ai-out {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.arena-ai-out:empty {
+  display: none;
+}
+
+.arena-ai-out[data-kind="bad"] {
+  color: var(--accent-a);
+}
+
 .arena-results {
   background: var(--panel);
   border: 1px solid var(--border);

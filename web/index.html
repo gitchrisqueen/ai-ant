@@ -408,7 +408,15 @@
           </fieldset>
           </details>
           <details class="arena-fold">
-            <summary>Setup as text (JSON) <span class="visually-hidden">for Colony A</span></summary>
+            <summary>Setup as text (JSON), or from your AI <span class="visually-hidden">for Colony A</span></summary>
+          <div id="arena-ai-a" class="arena-ai" hidden>
+            <button type="button" id="arena-ai-copy-a">Copy the rules for your AI <span class="visually-hidden">(Colony A)</span></button>
+            <textarea id="arena-ai-rules-a" class="arena-ai-rules" aria-label="Rules to copy, for Colony A" readonly hidden></textarea>
+            <label for="arena-ai-answer-a">Paste your AI’s answer here <span class="visually-hidden">for Colony A</span></label>
+            <textarea id="arena-ai-answer-a" class="arena-ai-answer" spellcheck="false"></textarea>
+            <button type="button" id="arena-ai-use-a">Use this answer <span class="visually-hidden">for Colony A</span></button>
+            <p id="arena-ai-out-a" class="status-line arena-ai-out" role="status"></p>
+          </div>
           <label class="visually-hidden" for="arena-json-a">Colony A setup (JSON)</label>
           <textarea id="arena-json-a" spellcheck="false"></textarea>
           <p id="arena-valid-a" class="status-line"></p>
@@ -438,7 +446,15 @@
           </fieldset>
           </details>
           <details class="arena-fold">
-            <summary>Setup as text (JSON) <span class="visually-hidden">for Colony B</span></summary>
+            <summary>Setup as text (JSON), or from your AI <span class="visually-hidden">for Colony B</span></summary>
+          <div id="arena-ai-b" class="arena-ai" hidden>
+            <button type="button" id="arena-ai-copy-b">Copy the rules for your AI <span class="visually-hidden">(Colony B)</span></button>
+            <textarea id="arena-ai-rules-b" class="arena-ai-rules" aria-label="Rules to copy, for Colony B" readonly hidden></textarea>
+            <label for="arena-ai-answer-b">Paste your AI’s answer here <span class="visually-hidden">for Colony B</span></label>
+            <textarea id="arena-ai-answer-b" class="arena-ai-answer" spellcheck="false"></textarea>
+            <button type="button" id="arena-ai-use-b">Use this answer <span class="visually-hidden">for Colony B</span></button>
+            <p id="arena-ai-out-b" class="status-line arena-ai-out" role="status"></p>
+          </div>
           <label class="visually-hidden" for="arena-json-b">Colony B setup (JSON)</label>
           <textarea id="arena-json-b" spellcheck="false"></textarea>
           <p id="arena-valid-b" class="status-line"></p>
