@@ -81,8 +81,8 @@ machine with the toolchain image already built. The first run also builds the im
   yet halt releases.
 - A pull request from a fork is never merged directly. It is read, then a maintainer makes it again on a
   branch of this repository and credits the author.
-- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: the live-site
-  check, restoring the last good site, finishing a half-done release, `stop` halting deploys and an outside watcher.
+- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: restoring the
+  last good site, finishing a half-done release, `stop` halting deploys and an outside watcher.
 
 ## Before you say it is done
 

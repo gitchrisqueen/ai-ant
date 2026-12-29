@@ -274,3 +274,29 @@ jobs:
       # actions/deploy-pages v5.0.1
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+
+  # Looks at the live site after a deploy. It only reads, so a red run changes nothing that was released.
+  live:
+    needs: [precheck, release, pages]
+    if: ${{ !cancelled() && needs.pages.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ needs.release.outputs.tag || needs.precheck.outputs.tag }}
+      SHA: ${{ needs.precheck.outputs.sha }}
+      LIVE_URL: https://gitchrisqueen.github.io/ai-ant/
+      LIVE_WAIT_SECONDS: "600"
+    steps:
+      # actions/checkout v7.0.1. The check comes from main, also when an older tag was deployed.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # actions/setup-node v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "22.23.4"
+          package-manager-cache: false
+      - name: Check the live site
+        run: node tools/release/live-check.mjs "$LIVE_URL"
