@@ -58,7 +58,7 @@
         </details>
       </div>
       <section id="first-steps" class="first-steps edits-run" aria-label="First steps" hidden>
-        <p id="tip-text" aria-live="polite"><strong id="tip-title"></strong> <span id="tip-body"></span></p>
+        <p aria-live="polite"><strong id="tip-title"></strong> <span id="tip-body"></span></p>
         <span id="tip-count" class="tip-count"></span>
         <button type="button" id="btn-tip" class="primary-btn"></button>
         <button type="button" id="btn-tips-hide">Hide tips</button>
@@ -370,18 +370,18 @@
   </section>
 
   <!-- Simple Arena view (active when arena/index.js is present) -->
-  <section id="view-arena" class="panel-view hidden" aria-live="polite">
+  <section id="view-arena" class="panel-view hidden">
     <div class="panel-head">
       <h2>Arena</h2>
       <button type="button" id="btn-back-living-arena">Return to Living Colony</button>
     </div>
-    <p class="arena-lead">Two colonies share one field. The one that brings home more food wins. If only one is still alive, that one wins.</p>
+    <p class="arena-lead">Two colonies share one field. The one that brings home more food wins. If only one is still alive, that one wins. If both die, it is a draw.</p>
     <p id="arena-status" class="note-box">Checking for Arena module…</p>
     <div id="arena-controls" class="arena-controls hidden">
       <div class="arena-go">
         <button type="button" id="btn-arena-watch" class="primary-btn">Watch match</button>
         <p class="status-line">Two examples are ready. Pause, speed and zoom work while you watch.</p>
-        <span id="arena-progress" class="status-line" aria-live="polite"></span>
+        <span id="arena-progress" class="status-line" role="status"></span>
       </div>
       <div id="arena-output" class="arena-results hidden"></div>
       <div class="arena-grid">
@@ -407,7 +407,7 @@
             </div>
           </fieldset>
           </details>
-          <details class="arena-fold" id="arena-text-a">
+          <details class="arena-fold">
             <summary>Setup as text (JSON) <span class="visually-hidden">for Colony A</span></summary>
           <label class="visually-hidden" for="arena-json-a">Colony A setup (JSON)</label>
           <textarea id="arena-json-a" spellcheck="false"></textarea>
@@ -437,7 +437,7 @@
             </div>
           </fieldset>
           </details>
-          <details class="arena-fold" id="arena-text-b">
+          <details class="arena-fold">
             <summary>Setup as text (JSON) <span class="visually-hidden">for Colony B</span></summary>
           <label class="visually-hidden" for="arena-json-b">Colony B setup (JSON)</label>
           <textarea id="arena-json-b" spellcheck="false"></textarea>

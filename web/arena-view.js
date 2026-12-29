@@ -178,19 +178,33 @@ export function mountArenaViewer(page) {
     const names = [a.name, b.name];
     if (recorded) moduleSha256 ??= arena.sha256Hex(page.moduleBytes);
     let shown = "";
+    // The score large, then what it counts: made once a match
+    const cells = names.map((name, i) => {
+      el(`watch-name-${i}`).textContent = name;
+      const food = document.createElement("b");
+      const ants = document.createTextNode("");
+      el(`watch-score-${i}`).replaceChildren(food, ants);
+      return { food, ants };
+    });
+    const put = (node, text) => {
+      if (node.textContent !== text) node.textContent = text;
+    };
+    let drawn = -Infinity;
     const onStep = ({ tick, stats, result }) => {
-      el("watch-clock").textContent = `${clock(tick)} of ${clock(spec.ticks)} (tick ${tick} of ${spec.ticks})`;
-      el("watch-seed").textContent = `Seed ${spec.seed}`;
-      names.forEach((name, i) => {
-        const s = stats[i];
-        el(`watch-name-${i}`).textContent = name;
-        // The score large, then what it counts
-        const score = document.createElement("b");
-        score.textContent = String(Math.round(s[10]));
-        el(`watch-score-${i}`).replaceChildren(score, ` food · ${Math.round(s[1])} ants`);
-      });
+      // At the pace of the other numbers on the page; the end is always shown
+      if (result || performance.now() - drawn >= 160) {
+        drawn = performance.now();
+        put(el("watch-clock"), `${clock(tick)} of ${clock(spec.ticks)} (tick ${tick} of ${spec.ticks})`);
+        put(el("watch-seed"), `Seed ${spec.seed}`);
+        cells.forEach(({ food, ants }, i) => {
+          put(food, String(Math.round(stats[i][10])));
+          put(ants, ` food · ${Math.round(stats[i][1])} ants`);
+        });
+      }
       const score = arena.scoreColonies(stats[0], stats[1]);
-      let text = standing(score, names);
+      // Nothing to say before either colony has brought food home
+      const level = score.foodA || score.foodB ? "Level so far." : "";
+      let text = score.winner === "draw" ? level : standing(score, names);
       if (result) {
         text = outcome(score, names);
         el("watch-hash").textContent = result.ant_hash;

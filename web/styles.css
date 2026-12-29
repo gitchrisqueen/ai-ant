@@ -722,12 +722,6 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
 }
 
 /* Tool palette */
-.tool-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
-}
-
 .tool-btn {
   display: flex;
   align-items: center;
@@ -1110,7 +1104,6 @@ body:not(.is-watching) .watch-only {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px 40px;
-  max-width: 820px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1364,7 +1357,7 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
     padding: 7px 9px;
   }
 
-  .colony-line:only-of-type {
+  .colony-strip:has(.colony-line.hidden) > .colony-line {
     grid-column: 1 / -1;
   }
 
