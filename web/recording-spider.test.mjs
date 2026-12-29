@@ -44,8 +44,20 @@ test("a run with a spider loads and ends on the same hash", { skip }, () => {
   }
 });
 
+// Recorded with the engine and page of commit 429d368, before the spider (module b09320f8b6cf).
+// The hash is that engine's: a change to default behaviour or to what ant_hash covers ends it.
+const BEFORE_THE_SPIDER = {"format": 1, "start": {"seed": 1155, "colonies": 2, "brain0": 0, "brain1": 1, "adults": 100, "keys": {"1": 0.04, "2": 0.4, "3": 0.1, "4": 0.65, "5": 0.35, "6": 1, "7": 0.5, "9": 2}}, "commands": [{"type": "set", "colony": 0, "key": 5, "value": 0.9, "tick": 50}, {"type": "input", "kind": 2, "x": 250, "y": 220, "value": 16, "tick": 120}], "endTick": 600, "hash": "18084697951268095624", "strategists": []};
+
 test("a recording from before the spider still loads", { skip }, () => {
-  assert.equal(load(record([[50, { type: "set", colony: 0, key: 5, value: 0.9 }]])), true);
+  assert.equal(load(BEFORE_THE_SPIDER), true);
+});
+
+test("a spider release needs a value above 0 as a 32-bit float", { skip }, () => {
+  const good = record([]);
+  for (const value of [0, 1e-50]) {
+    const commands = [{ ...release, value, tick: 0 }];
+    assert.match(readRecording(JSON.stringify({ ...good, commands }), size).error, /value out of range/);
+  }
 });
 
 test("key 13 is taken only as 0 or 1 at tick zero", { skip }, () => {

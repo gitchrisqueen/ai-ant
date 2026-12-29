@@ -134,10 +134,7 @@ priv fn path_squeezes(w: World, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
 
 priv fn step_one_tick(mut w: World) {
     // Spiders first: they may kill ants and leave a body, before anything reads the ants or the things.
-    if w.spider.used {
-        if w.things_dirty { rebuild_thing_grids(mut w) }
-        spider_tick(mut w)
-    }
+    if w.spider.used { spider_tick(mut w) }
 
     if w.things_dirty {
         rebuild_thing_grids(mut w)
