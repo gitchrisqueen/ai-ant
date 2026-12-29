@@ -38,13 +38,6 @@ const TOOL_TO_KIND = {
   "wipe-scent": 5,
 };
 
-const COMING_MODES = {
-  "break-colony": {
-    title: "Break the Colony — planned",
-    desc: "Stress-test foraging resilience with mazes, sudden droughts, scent wipes, and cold snaps.",
-  },
-};
-
 function formatBytes(n) {
   if (!Number.isFinite(n) || n <= 0) return "unknown size";
   if (n < 1024) return `${n} B`;
@@ -183,6 +176,7 @@ async function boot() {
   let parked = null; // the living colony, kept as it was while a match is on the field
 
   function createFreshWorld(customStartAdults) {
+    endFastStart();
     if (state.watch) return state.watch.restart(); // R restarts the match on the field
     if (state.world) {
       state.world.free();
@@ -203,6 +197,9 @@ async function boot() {
       throw new Error("Engine failed to create world.");
     }
     state.replay = null;
+    showTips(); // a restart during a replay brings the first steps back
+    // What was said about the last world goes with it. The stand-in's line says why loading is off, and stays.
+    if (!loaded.isStandin) runStatus.textContent = "";
     state.run = createRunLog(start);
     state.run.strategists = [];
     state.world = w;
@@ -293,7 +290,24 @@ async function boot() {
     gen: document.getElementById("c1-gen"),
   };
 
+  // One line of numbers per colony under the field
+  const lines = [0, 1].map((c) => ({
+    stats: c === 0 ? stats0 : stats1,
+    row: document.getElementById(`line-${c}`),
+    alive: document.getElementById(`line-${c}-alive`),
+    delivered: document.getElementById(`line-${c}-delivered`),
+    stored: document.getElementById(`line-${c}-stored`),
+  }));
+  function updateColonyLines() {
+    for (const { stats, alive, delivered, stored } of lines) {
+      alive.textContent = Math.round(stats[1]);
+      delivered.textContent = Math.round(stats[10]);
+      stored.textContent = Math.round(stats[5]);
+    }
+  }
+
   function updateStatsUI() {
+    updateColonyLines();
     const tick = Math.round(stats0[0]);
     metricTime.textContent = `${formatSimTime(tick)} (tick ${tick})`;
     const totalAnts = Math.round(stats0[1]) + (state.colonies === 2 ? Math.round(stats1[1]) : 0);
@@ -346,17 +360,15 @@ async function boot() {
     drawGenesChart(chartGenesCanvas, state.history, colIdx, isDark);
   }
 
-  // Wide screens have room under the world, so the charts go there. Narrow screens keep them
-  // with the other instruments.
+  // The charts are under the field, open where there is room beside each other
   const chartsSection = document.getElementById("section-charts");
   const wideScreen = window.matchMedia("(min-width: 1025px)");
-  function placeCharts() {
-    if (wideScreen.matches) document.querySelector(".stage-col").append(chartsSection);
-    else document.getElementById("section-inspector").before(chartsSection);
+  function openCharts() {
     chartsSection.open = wideScreen.matches;
     updateCharts();
   }
-  wideScreen.addEventListener("change", placeCharts);
+  wideScreen.addEventListener("change", openCharts);
+  chartsSection.addEventListener("toggle", () => updateCharts());
 
   // Side-view nest cutaway beside the field
   const nestView = createNestView({
@@ -379,9 +391,182 @@ async function boot() {
       antCount: state.lastAntCount,
       hasColony1: state.colonies === 2,
       isDark: theme === "dark",
+      version: state.version,
       force,
     });
   }
+
+  // --- The Settings panel: closed at first, and remembered ---
+  const SETTINGS_KEY = "ai-ant:settings-open";
+  const settings = document.getElementById("settings");
+  const settingsTitle = document.getElementById("settings-title");
+  const btnSettings = document.getElementById("btn-settings");
+  const workspace = document.getElementById("view-living");
+
+  let openedByAnt = false; // then Escape on the field closes it again
+  let giveBack = null; // where focus was before it moved into the sheet
+  const sheetScreen = window.matchMedia("(max-width: 1024px)"); // styles.css makes Settings a sheet here
+
+  let sheetWants = false; // an ant opened it, and focus has yet to follow
+
+  // A sheet covers the lower page, so focus goes into it and Tab stays there (see the key handlers below)
+  // While the sheet is open over the living view it is a dialog: the field and the top bar, all but the Settings
+  // button, take no input. `inert` changes nothing that is seen, and the field goes on being drawn.
+  let inerted = [];
+  function syncSheet() {
+    const modal = !settings.hidden && sheetScreen.matches && state.activeMode === "living";
+    for (const el of inerted) el.inert = false;
+    inerted = modal
+      ? [...document.querySelectorAll(".stage-col, .brand, .mode-nav, .transport > :not(#btn-settings)")]
+      : [];
+    for (const el of inerted) el.inert = true;
+    for (const [name, value] of [["role", "dialog"], ["aria-modal", "true"]]) {
+      if (modal) settings.setAttribute(name, value);
+      else settings.removeAttribute(name);
+    }
+  }
+  sheetScreen.addEventListener("change", syncSheet);
+
+  function focusSheet() {
+    sheetWants = false;
+    if (!sheetScreen.matches || settings.hidden) return;
+    if (!settings.contains(document.activeElement)) giveBack = document.activeElement;
+    syncSheet();
+    settingsTitle.focus({ preventScroll: true });
+  }
+
+  // `modal: false` waits for focusSheet: a field made inert during a press would never get its click
+  function setSettings(open, { remember = true, modal = true } = {}) {
+    openedByAnt = false;
+    const hadFocus = settings.contains(document.activeElement);
+    settings.hidden = !open;
+    workspace.classList.toggle("has-settings", open);
+    btnSettings.setAttribute("aria-expanded", String(open));
+    btnSettings.setAttribute("aria-pressed", String(open));
+    if (remember) {
+      try { window.localStorage.setItem(SETTINGS_KEY, open ? "1" : "0"); } catch {}
+    }
+    if (modal) syncSheet(); // before focus goes back: nothing inert can take it
+    // On a phone the button that opened it is inside the closed menu
+    if (!open && hadFocus) {
+      const back = [giveBack, btnSettings, document.getElementById("btn-menu")].find((el) => el?.getClientRects().length);
+      back?.focus({ preventScroll: true });
+    }
+    if (!open) giveBack = null;
+  }
+  btnSettings.addEventListener("click", () => {
+    setSettings(settings.hidden);
+    setMenu(false);
+    if (settings.hidden) return;
+    if (state.activeMode !== "living") switchMode("living");
+    giveBack = btnSettings;
+    settingsTitle.focus({ preventScroll: true });
+  });
+  document.getElementById("btn-settings-close").addEventListener("click", () => setSettings(false));
+  window.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Tab" || settings.hidden || !sheetScreen.matches || state.activeMode !== "living") return;
+    const stops = [...settings.querySelectorAll("button, input, select, summary, a[href], textarea")]
+      .filter((el) => !el.disabled && el.getClientRects().length);
+    const at = stops.indexOf(document.activeElement);
+    // From the title or from outside, Tab goes to the first stop; past either end it goes round
+    const next = at < 0 ? (ev.shiftKey ? stops.length - 1 : 0) : (at + (ev.shiftKey ? -1 : 1) + stops.length) % stops.length;
+    ev.preventDefault();
+    stops[next]?.focus();
+  });
+
+  // An ant was picked: its details come into view without the page scrolling
+  function showInspector() {
+    if (settings.hidden) {
+      setSettings(true, { remember: false, modal: false });
+      openedByAnt = true;
+    }
+    // Not yet: a click or a tap on the field would take focus straight back
+    sheetWants = true;
+    const section = document.getElementById("section-inspector");
+    section.open = true;
+    settings.scrollTop += section.getBoundingClientRect().top - settings.getBoundingClientRect().top - settingsTitle.parentElement.offsetHeight;
+  }
+
+  // --- The fast start and the three first steps ---
+  // Plain data: what a step says, the tool its button picks, and the use of a tool that completes it.
+  const STEPS = [
+    { title: "Try this:", text: "add a wall across a line of ants and watch them.", button: "Add wall", tool: "wall", doneBy: "wall" },
+    { title: "Watch:", text: "do the ants go round it, or turn to other food? Then add food somewhere new.", button: "Add food", tool: "food", doneBy: "food" },
+    { title: "Watch:", text: "which colony finds the new food? Then remove some ants.", button: "Remove ants", tool: "remove-ants", doneBy: "remove-ants" },
+  ];
+  const LAST_TIP = { title: "Watch:", text: "does the colony still bring food home? Those were the three steps." };
+  const FAST_START = { title: "Fast start:", text: "the first minute runs at 16×. Look for lines of ants between nest and food.", count: "Then 1×", button: "Go to 1× now" };
+  const FAST_SPEED = 16;
+  const FAST_TICKS = 1800; // one simulated minute
+  const FAST_MOST_MS = 8000; // a slow device does not wait for the whole minute
+  const TIPS_KEY = "ai-ant:tips-hidden";
+
+  const firstSteps = document.getElementById("first-steps");
+  const tipTitle = document.getElementById("tip-title");
+  const tipBody = document.getElementById("tip-body");
+  const tipCount = document.getElementById("tip-count");
+  const btnTip = document.getElementById("btn-tip");
+  const btnTipsHide = document.getElementById("btn-tips-hide");
+  let step = 0;
+  let fastSince = null; // when the fast start began, while it runs
+  let tipsHidden = false;
+  try { tipsHidden = window.localStorage.getItem(TIPS_KEY) === "1"; } catch {}
+
+  function showTips() {
+    const fast = fastSince !== null;
+    firstSteps.classList.toggle("is-fast", fast);
+    firstSteps.hidden = !fast && (tipsHidden || Boolean(state.replay));
+    const tip = fast ? FAST_START : STEPS[step] ?? LAST_TIP;
+    // Written only when it changes, so that it is announced once
+    if (tipBody.textContent !== tip.text) {
+      tipTitle.textContent = tip.title;
+      tipBody.textContent = tip.text;
+    }
+    tipCount.textContent = fast ? tip.count : STEPS[step] ? `Step ${step + 1} of ${STEPS.length}` : "";
+    btnTip.hidden = !tip.button;
+    btnTip.textContent = tip.button ?? "";
+    if (!fast && tip.tool) btnTip.setAttribute("aria-pressed", String(state.tool === tip.tool));
+    else btnTip.removeAttribute("aria-pressed");
+    btnTipsHide.hidden = fast;
+  }
+
+  function toolUsed(tool) {
+    if (STEPS[step]?.doneBy !== tool || tipsHidden) return;
+    step++;
+    showTips();
+  }
+
+  // Stops the fast start at once and goes to 1×. Does nothing when none is running.
+  // Any pointer or key action stops it here, before the action itself, so that a chosen speed stays.
+  function endFastStart() {
+    if (fastSince !== null) setSpeed(1);
+  }
+
+  // Only a plain first visit in a tab that is looked at: no link to something shared, and nobody who asked for less motion
+  function startFastStart() {
+    if (location.hash || location.search || document.hidden || prefersReducedMotion?.matches) return;
+    setSpeed(FAST_SPEED);
+    fastSince = performance.now();
+    showTips();
+  }
+
+  btnTip.addEventListener("click", () => {
+    if (fastSince !== null) endFastStart();
+    else setTool(STEPS[step].tool);
+    // To the field, so that Enter uses the tool; the arrows move the cursor
+    canvas.focus({ preventScroll: true });
+  });
+  for (const type of ["pointerdown", "keydown", "click"]) {
+    // The button that ends it has its own handler: ended here first, it would act as the next step's button
+    window.addEventListener(type, (ev) => { if (!btnTip.contains(ev.target)) endFastStart(); }, true);
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) endFastStart(); });
+  btnTipsHide.addEventListener("click", () => {
+    tipsHidden = true;
+    try { window.localStorage.setItem(TIPS_KEY, "1"); } catch {}
+    showTips();
+    canvas.focus({ preventScroll: true });
+  });
 
   // --- Ant Inspector ---
   const inspEmpty = document.getElementById("inspector-empty");
@@ -501,7 +686,12 @@ async function boot() {
   btnPause.addEventListener("click", () => setPaused(!state.paused));
 
   const speedBtns = Array.from(document.querySelectorAll("[data-speed]"));
+  // Any choice of speed also ends the fast start
   function setSpeed(sp) {
+    if (fastSince !== null) {
+      fastSince = null;
+      showTips();
+    }
     state.speed = sp;
     for (const b of speedBtns) {
       b.setAttribute("aria-pressed", String(Number(b.dataset.speed) === sp));
@@ -552,6 +742,7 @@ async function boot() {
     btnCol1.setAttribute("aria-pressed", String(n === 1));
     btnCol2.setAttribute("aria-pressed", String(n === 2));
     elC1.block.classList.toggle("hidden", n === 1);
+    lines[1].row.classList.toggle("hidden", n === 1);
     legendPopB.classList.toggle("hidden", n === 1);
     selectGeneColony.disabled = n === 1;
     if (n === 1) selectGeneColony.value = "0";
@@ -594,6 +785,7 @@ async function boot() {
     }
     canvas.classList.toggle("tool-inspect", t === "inspect");
     canvas.classList.toggle("tool-pan", t === "pan");
+    showTips();
     if (t === "pan") state.brush.visible = false;
     setTouchAction();
   }
@@ -674,10 +866,19 @@ async function boot() {
     if (!fieldCursor.classList.contains("hidden")) showCursor();
   }
 
-  // Buttons and keys zoom about the keyboard cursor when it shows, else about the middle.
+  // Buttons and keys zoom about the keyboard cursor when it shows. Without it, zooming in goes to the
+  // selected ant, else to the nest nearest the middle, so that it never ends on empty ground.
   function zoomBy(factor) {
-    const at = fieldCursor.classList.contains("hidden") ? { x: 0.5, y: 0.5 } : camera.worldToScreen(cursor.x, cursor.y);
+    const cursorShown = !fieldCursor.classList.contains("hidden");
+    const at = cursorShown ? camera.worldToScreen(cursor.x, cursor.y) : { x: 0.5, y: 0.5 };
+    let target = null;
+    if (!cursorShown && factor > 1) {
+      const { x, y, w, h } = camera.view;
+      const far = (p) => Math.hypot(p.x - (x + w / 2), p.y - (y + h / 2));
+      target = findSelectedAntRecord() ?? nests().sort((a, b) => far(a) - far(b))[0];
+    }
     camera.zoomAt(clamp(at.x, 0, 1), clamp(at.y, 0, 1), factor);
+    if (target) centreOn(target.x, target.y);
     viewChanged();
   }
   btnZoomIn.addEventListener("click", () => zoomBy(1.5));
@@ -704,14 +905,44 @@ async function boot() {
     return bestId;
   }
 
+  function nests() {
+    const found = [];
+    for (let o = 0; o < state.lastThingCount * THING_STRIDE; o += THING_STRIDE) {
+      if (thingsBuf[o] === 3) found.push({ x: thingsBuf[o + 1], y: thingsBuf[o + 2], r: thingsBuf[o + 3] });
+    }
+    return found;
+  }
+
+  // The "A" or "B" that stands just above a nest (labels.js), with room around it for a finger
+  function nestLabelAt(wx, wy) {
+    const scale = canvas.getBoundingClientRect().width / camera.view.w; // screen pixels per world unit
+    return nests().find((n) => {
+      const up = (n.y - n.r - 2 - wy) * scale;
+      return Math.abs(wx - n.x) * scale <= 16 && up >= -4 && up <= 28;
+    });
+  }
+
+  // Put a point of the world in the middle, as far as the edges allow
+  function centreOn(x, y) {
+    const { view } = camera;
+    camera.pan((view.x + view.w / 2 - x) / view.w, (view.y + view.h / 2 - y) / view.h);
+  }
+
   function applyCanvasTool(wx, wy) {
     if (!state.world) return;
     if (state.tool === "inspect") {
+      const nest = nestLabelAt(wx, wy);
+      if (nest) {
+        camera.zoomAt(0.5, 0.5, 4 / camera.zoom);
+        centreOn(nest.x, nest.y);
+        viewChanged();
+        return "nest";
+      }
       const id = pickAntAt(wx, wy);
       state.selectedAntId = id;
       if (id > 0) {
-        document.getElementById("section-inspector").open = true;
         updateInspectorUI(findSelectedAntRecord());
+        showInspector();
       } else {
         inspEmpty.textContent = "No ant right there. Click closer to a moving ant.";
         updateInspectorUI(null);
@@ -722,9 +953,14 @@ async function boot() {
     if (!kind) return;
     // For food, value is amount; for others, value is radius
     const val = kind === 1 ? state.brushValue * 4 : state.brushValue;
+    const removes = state.tool === "remove-ants";
+    const ants = removes ? state.world.readAnts(antsBuf) : 0;
     const ok = command({ type: "input", kind, x: wx, y: wy, value: val });
     fieldFull.textContent = !ok && fieldIsFull() ? FIELD_FULL : "";
-    return ok;
+    // Removing counts only when there were ants to remove
+    const missed = ok && removes && state.world.readAnts(antsBuf) >= ants;
+    if (ok && !missed) toolUsed(state.tool);
+    return missed ? "missed" : ok;
   }
 
   // Dropped loads do not count: they give up their place to anything else.
@@ -837,6 +1073,7 @@ async function boot() {
   }, { passive: true });
   canvas.addEventListener("wheel", (ev) => {
     if (!ev.deltaY) return;
+    endFastStart();
     const modified = ev.ctrlKey || ev.metaKey;
     if (!modified) {
       const spent = ev.deltaY > 0 ? camera.zoom === 1 : camera.zoom >= MAX_ZOOM;
@@ -900,8 +1137,11 @@ async function boot() {
       return;
     }
     const accepted = applyCanvasTool(cursor.x, cursor.y);
+    if (sheetWants) focusSheet(); // by keyboard there is no click to wait for
     const where = `at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}`;
-    if (accepted === false && fieldFull.textContent) fieldStatus.textContent = FIELD_FULL;
+    if (accepted === "nest") fieldStatus.textContent = "Zoomed in on the nest. Press 0 for the whole field.";
+    else if (accepted === "missed") fieldStatus.textContent = `No ants ${where}: none were removed.`;
+    else if (accepted === false && fieldFull.textContent) fieldStatus.textContent = FIELD_FULL;
     else if (accepted === false && state.tool === "wall") fieldStatus.textContent = `No wall ${where}: it was refused. A wall cannot cover a nest.`;
     else if (accepted === false && state.tool === "food") fieldStatus.textContent = `No food added ${where}: it was refused.`;
     else if (state.tool !== "inspect") fieldStatus.textContent = `${TOOL_DONE[state.tool]} ${where}.`;
@@ -941,6 +1181,9 @@ async function boot() {
   canvas.addEventListener("keyup", (ev) => {
     if (ev.key === "Enter") enterHeld = false;
   });
+  canvas.addEventListener("click", () => {
+    if (sheetWants) focusSheet();
+  });
   canvas.addEventListener("focus", () => {
     if (canvas.matches(":focus-visible")) showCursor();
   });
@@ -958,14 +1201,23 @@ async function boot() {
     state.brush.visible = false;
   });
 
+  // The long keyboard text stays for screen readers, and shows on request
+  const btnKeyHelp = document.getElementById("btn-key-help");
+  function setKeyHelp(open) {
+    document.getElementById("field-help").classList.toggle("is-shown", open);
+    btnKeyHelp.setAttribute("aria-expanded", String(open));
+  }
+  btnKeyHelp.addEventListener("click", () => setKeyHelp(btnKeyHelp.getAttribute("aria-expanded") !== "true"));
   // --- Commands, recording and replay ---
   const runStatus = document.getElementById("run-status");
 
   // Every change the visitor or a strategist makes to the world goes through here.
   function command(entry) {
+    endFastStart();
     const ok = state.run.apply(state.world, state.worldTick, entry);
     if (ok && state.replay) {
       state.replay = null;
+      showTips();
       runStatus.textContent = "Replay stopped because the world was changed.";
     }
     state.stale = true;
@@ -997,6 +1249,7 @@ async function boot() {
         ? `Replay finished at tick ${state.worldTick}: the world matches the recording.`
         : `Replay finished at tick ${state.worldTick}: the world does NOT match the recording.`;
       state.replay = null;
+      showTips();
       setPaused(true);
     }
   }
@@ -1043,6 +1296,7 @@ async function boot() {
     state.run.strategists = saved.strategists;
     state.replay = Object.assign(createReplay(saved.commands, saved.endTick), { hash: saved.hash, saved });
     runStatus.textContent = `Replaying ${saved.commands.length} commands up to tick ${saved.endTick}.`;
+    showTips();
     setPaused(false);
     advanceReplay();
   }
@@ -1603,10 +1857,7 @@ async function boot() {
   // --- Mode Menu & Optional Arena ---
   const modeBtns = Array.from(document.querySelectorAll("[data-mode]"));
   const viewLiving = document.getElementById("view-living");
-  const viewComing = document.getElementById("view-coming");
   const viewArena = document.getElementById("view-arena");
-  const comingTitle = document.getElementById("coming-title");
-  const comingDesc = document.getElementById("coming-desc");
 
   let arenaModule = null;
   let arenaLoadPromise = null;
@@ -1640,8 +1891,6 @@ async function boot() {
         typeof globalThis.__AI_ANT_ARENA_MODULE__.playMatch === "function"
       ) {
         arenaModule = globalThis.__AI_ANT_ARENA_MODULE__;
-        const arenaBtn = document.querySelector('[data-mode="arena"]');
-        if (arenaBtn) arenaBtn.classList.remove("is-coming");
         return arenaModule;
       }
       if (location.protocol === "file:") {
@@ -1653,8 +1902,6 @@ async function boot() {
           const mod = await import(url);
           if (mod && typeof mod.checkEntry === "function" && typeof mod.playMatch === "function") {
             arenaModule = mod;
-            const arenaBtn = document.querySelector('[data-mode="arena"]');
-            if (arenaBtn) arenaBtn.classList.remove("is-coming");
             return mod;
           }
         } catch {
@@ -1716,6 +1963,9 @@ async function boot() {
     arenaViewer?.syncSliders(side, entry);
   }
 
+  // Sliders are open where there is room for them
+  for (const fold of document.querySelectorAll(".arena-tune")) fold.open = !window.matchMedia("(max-width: 640px)").matches;
+
   function validateArenaJson(textarea, statusEl) {
     const side = textarea === arenaJsonA ? "a" : "b";
     const rawText = textarea.value;
@@ -1742,7 +1992,10 @@ async function boot() {
       }
     }
     if (entry) showValidEntry(side, statusEl, entry);
-    else arenaViewer?.syncSliders(side, null);
+    else {
+      arenaViewer?.syncSliders(side, null);
+      textarea.closest("details").open = true; // where the error is named
+    }
     return entry;
   }
 
@@ -1750,18 +2003,26 @@ async function boot() {
   function readArenaSetup() {
     const a = validateArenaJson(arenaJsonA, arenaValidA);
     const b = validateArenaJson(arenaJsonB, arenaValidB);
-    if (!a || !b) return null;
+    if (!a || !b) {
+      arenaProgress.textContent = `Colony ${a ? "B" : "A"}’s setup is not valid. The reason is under its text.`;
+      (a ? arenaValidB : arenaValidA).scrollIntoView({ block: "nearest" });
+      return null;
+    }
+    arenaProgress.textContent = "";
+    const options = document.getElementById("arena-options");
 
     // Enforce browser tick limit in JavaScript (not only HTML min/max attributes)
     const ticks = Number(document.getElementById("arena-ticks").value);
     if (!Number.isFinite(ticks) || !Number.isInteger(ticks) || ticks < ARENA_MIN_TICKS || ticks > ARENA_MAX_TICKS) {
       arenaProgress.textContent = `Ticks must be an integer between ${ARENA_MIN_TICKS} and ${ARENA_MAX_TICKS}.`;
+      options.open = true;
       return null;
     }
     // Refused, not wrapped: the match must be scored on the seed the visitor sees.
     const seed = parseSeed(document.getElementById("arena-seed").value);
     if (seed === null) {
       arenaProgress.textContent = SEED_MESSAGE;
+      options.open = true;
       arenaOutput.classList.add("hidden");
       return null;
     }
@@ -1774,6 +2035,7 @@ async function boot() {
     if (!mod) {
       arenaStatus.textContent =
         "Arena is coming next — arena/index.js is not present in this build yet. Once present, you will be able to pick two entries or paste JSON, run a deterministic match, and see the score.";
+      arenaStatus.classList.remove("hidden");
       arenaControls.classList.add("hidden");
       return;
     }
@@ -1838,7 +2100,7 @@ async function boot() {
           btnArenaCancel.classList.remove("hidden");
           arenaOutput.classList.remove("hidden");
           arenaOutput.textContent = "Running match…";
-          arenaProgress.textContent = `0 / ${ticks} ticks (0%)`;
+          arenaProgress.textContent = `Running: 0% of ${ticks} ticks`;
 
           try {
             let result;
@@ -1856,7 +2118,9 @@ async function boot() {
                 const doneTicks = prog?.ticksDone ?? 0;
                 const totalTicks = prog?.ticksTotal ?? ticks;
                 const pct = totalTicks > 0 ? Math.min(100, Math.round((doneTicks / totalTicks) * 100)) : 0;
-                arenaProgress.textContent = `${doneTicks} / ${totalTicks} ticks (${pct}%)`;
+                // Read aloud, so it speaks only at each quarter
+                const quarter = `Running: ${Math.floor(pct / 25) * 25}% of ${totalTicks} ticks`;
+                if (arenaProgress.textContent !== quarter) arenaProgress.textContent = quarter;
                 if (prog?.done) break;
                 await nextTurn();
               }
@@ -1892,7 +2156,9 @@ async function boot() {
           } finally {
             activeArenaCancel = null;
             btnArenaRun.disabled = btnArenaWatch.disabled = loaded.isStandin;
+            const onCancel = document.activeElement === btnArenaCancel;
             btnArenaCancel.classList.add("hidden");
+            if (onCancel) btnArenaRun.focus();
           }
         });
         arenaSetupDone = true;
@@ -1900,9 +2166,11 @@ async function boot() {
       await arenaSetupPromise;
     }
     // The stand-in does not match the engine's hashes, so its scores would mean nothing.
+    // Said only when something is wrong
     arenaStatus.textContent = loaded.isStandin
       ? "Scored matches are off: the page is running its JavaScript stand-in, not the WebAssembly engine. You can still check entries below."
-      : "Ready. Pick two colonies below, or paste your own setups.";
+      : "";
+    arenaStatus.classList.toggle("hidden", !loaded.isStandin);
     btnArenaRun.disabled = btnArenaWatch.disabled = loaded.isStandin;
     arenaControls.classList.remove("hidden");
   }
@@ -1919,6 +2187,8 @@ async function boot() {
     }
     const entry = id && document.getElementById(`term-${id}`);
     if (!entry) return window.scrollTo(0, 0);
+    const group = entry.closest("details");
+    if (group) group.open = true;
     entry.focus({ preventScroll: true });
     entry.scrollIntoView({ block: "center" });
   }
@@ -1954,17 +2224,16 @@ async function boot() {
     if (mode !== "arena" && mode !== "glossary" && typeof activeArenaCancel === "function") {
       activeArenaCancel();
     }
+    if (mode !== "living") endFastStart();
     state.activeMode = mode;
     markMode();
     viewLiving.classList.toggle("hidden", mode !== "living");
-    viewComing.classList.toggle("hidden", !(mode in COMING_MODES));
     viewArena.classList.toggle("hidden", mode !== "arena");
     viewGlossary.classList.toggle("hidden", mode !== "glossary");
+    document.body.dataset.view = mode; // the header shows only what works here
+    syncSheet();
 
-    if (mode in COMING_MODES) {
-      comingTitle.textContent = COMING_MODES[mode].title;
-      comingDesc.textContent = COMING_MODES[mode].desc;
-    } else if (mode === "arena") {
+    if (mode === "arena") {
       openArenaView();
     }
   }
@@ -1977,8 +2246,10 @@ async function boot() {
       else switchMode(mode);
     });
   }
-  document.getElementById("btn-back-living-coming").addEventListener("click", () => switchMode("living"));
-  document.getElementById("btn-back-living-arena").addEventListener("click", () => switchMode("living"));
+  document.getElementById("btn-back-living-arena").addEventListener("click", () => {
+    switchMode("living");
+    canvas.focus({ preventScroll: true }); // the pressed button is hidden now
+  });
 
   // Do NOT probe Arena on page load — only load lazily when the visitor opens Arena.
 
@@ -2012,12 +2283,7 @@ async function boot() {
     else if (ev.key === "n" || ev.key === "N") {
       if (!ev.repeat) nestView.toggle();
     }
-    else if (ev.key === "Escape") {
-      if (!ev.repeat) {
-        state.selectedAntId = -1;
-        updateInspectorUI(null);
-      }
-    } else if (ev.key === "[") {
+    else if (ev.key === "[") {
       setSpeed(state.speed === 16 ? 4 : 1);
     } else if (ev.key === "]") {
       setSpeed(state.speed === 1 ? 4 : 16);
@@ -2055,20 +2321,66 @@ async function boot() {
       else btnMenu.focus({ preventScroll: true });
     });
   }
+  // Escape closes one thing per press, the one on top first. The nest view handles its own.
   window.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape") setMenu(false);
+    if (ev.key !== "Escape" || ev.repeat || ev.defaultPrevented) return;
+    const at = document.activeElement;
+    // As a dialog the sheet is what Escape closes, wherever focus is
+    const inSheet = !settings.hidden && (settings.hasAttribute("aria-modal") || settings.contains(at) || at === btnSettings);
+    if (topbar.classList.contains("menu-open")) {
+      setMenu(false);
+      if (!at?.getClientRects().length) btnMenu.focus({ preventScroll: true });
+    } else if (btnKeyHelp.getAttribute("aria-expanded") === "true") setKeyHelp(false);
+    else if (inSheet) setSettings(false);
+    else if (openedByAnt && at === canvas) setSettings(false, { remember: false });
+    else if (state.activeMode === "living" && !["INPUT", "TEXTAREA", "SELECT"].includes(at?.tagName)) {
+      state.selectedAntId = -1;
+      updateInspectorUI(null);
+    }
   });
 
   function placeZoom() {
     const zoom = document.querySelector(".zoom-group");
     if (phoneScreen.matches) document.getElementById("quickbar").append(zoom);
-    else document.querySelector(".scent-toggle").before(zoom);
+    else document.getElementById("field-tools").append(zoom);
     btnZoomReset.textContent = phoneScreen.matches ? "Fit" : "Whole field";
     btnZoomReset.setAttribute("aria-label", "Whole field");
     if (!phoneScreen.matches) setMenu(false);
   }
-  phoneScreen.addEventListener("change", placeZoom);
-  placeZoom();
+
+  // The order in the page is the order on the screen, so that Tab follows what the eye reads.
+  // Desktop: field, nest, tools, colonies. Tablet: tools before the nest. Phone: the other tools come last.
+  // app.js moves parts of the top bar between widths, so the sheet's inert parts are set again afterwards
+  function placeStage() {
+    const [tools, nest, colonies, quickbar, matchFoot, frame] = ["#field-tools", "#nest-panel", "#colony-strip", "#quickbar", "#watch-foot", ".stage-frame"]
+      .map((q) => document.querySelector(q));
+    if (phoneScreen.matches) {
+      frame.after(quickbar, matchFoot, firstSteps, nest, colonies, tools);
+    } else if (wideScreen.matches) {
+      frame.before(firstSteps);
+      frame.after(nest, matchFoot, tools, quickbar, colonies);
+    } else {
+      frame.after(matchFoot, firstSteps, tools, quickbar, nest, colonies);
+    }
+    // On a phone the modes show under Menu, so they come after it in the page too
+    const modes = document.querySelector(".mode-nav");
+    if (phoneScreen.matches) btnMenu.after(modes);
+    else document.querySelector(".topbar-left").append(modes);
+    // Version and licence: the foot of Settings, or the menu on phones
+    const about = document.getElementById("about");
+    (phoneScreen.matches ? document.querySelector(".transport") : document.querySelector(".settings-foot")).append(about);
+    syncSheet();
+  }
+  function place() {
+    placeZoom();
+    placeStage();
+  }
+  phoneScreen.addEventListener("change", place);
+  wideScreen.addEventListener("change", placeStage);
+  place();
+  let savedSettings = null;
+  try { savedSettings = window.localStorage.getItem(SETTINGS_KEY); } catch {}
+  if (savedSettings === "1") setSettings(true);
 
   // --- Responsive Canvas Sizing ---
   function syncCanvasSize() {
@@ -2118,12 +2430,15 @@ async function boot() {
     lastFrameMs = now;
 
     // Fixed 30 ticks/s simulation; drop excess ticks if machine falls behind rather than freezing
+    // Reduced motion is read here: the page reads it every frame, and a change event did not reach a listener then
+    if (fastSince !== null && (state.worldTick >= FAST_TICKS || performance.now() - fastSince >= FAST_MOST_MS || prefersReducedMotion?.matches)) endFastStart();
     const simStart = performance.now();
     if (!state.paused && !state.frozen) {
       const maxAccum = TICK_MS * state.speed * 2;
       accumulatorMs = Math.min(accumulatorMs + dtMs * state.speed, maxAccum);
 
       let ticksBudget = Math.floor(accumulatorMs / TICK_MS);
+      if (fastSince !== null) ticksBudget = Math.min(ticksBudget, FAST_TICKS - state.worldTick); // not past its end
       if (ticksBudget > 0) {
         let ticksDone = 0;
         const stepChunk = state.speed >= 16 ? 4 : 1;
@@ -2263,6 +2578,14 @@ async function boot() {
     ready() {
       return Promise.resolve(renderer.ready);
     },
+    // For checks: stop the clock at exactly this tick and name the world's state
+    hashAt(tick) {
+      endFastStart();
+      state.frozen = true;
+      while (state.worldTick < tick) state.worldTick = Number(state.world.step(Math.min(30, tick - state.worldTick)));
+      readAllBuffers();
+      return { tick: state.worldTick, hash: String(state.world.hash()) };
+    },
     getInfo() {
       const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
       const p95 = (arr) => {
@@ -2375,7 +2698,9 @@ async function boot() {
   viewChanged();
   syncCanvasSize();
   createFreshWorld();
-  placeCharts();
+  openCharts();
+  showTips();
+  startFastStart();
   arenaViewer = mountArenaViewer({
     engine,
     moduleBytes: loaded.moduleBytes,
