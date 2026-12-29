@@ -180,7 +180,7 @@ async function boot() {
 
   const worldSize = () => ({ width: WORLD_W, height: WORLD_H, maxAnts: maxAntsCap });
   let loadToken = 0; // a restart or another file abandons a recording still being checked
-  let checking = false; // a saved run or a link is being replayed out of sight
+  let checking = null; // the status line of a run that is being replayed out of sight
   let parked = null; // the living colony, kept as it was while a match is on the field
 
   function createFreshWorld(customStartAdults) {
@@ -191,7 +191,7 @@ async function boot() {
     }
     state.worldEpoch++;
     loadToken++;
-    checking = false;
+    checking = null;
     const start = {
       seed: state.seed >>> 0,
       colonies: state.colonies,
@@ -1054,26 +1054,26 @@ async function boot() {
   });
 
   // A run is replayed in a world of its own first. Only one that ends on its hash replaces this one.
-  // Resolves to true when the replay has started.
-  async function checkAndReplay(saved, token, what, refusal) {
+  // `status` says how it goes. Resolves to true when the replay has started.
+  async function checkAndReplay(saved, token, status, what, refusal) {
     const check = createCheck(engine, saved, worldSize());
     let result = { done: false, tick: 0 };
-    checking = true;
+    checking = status;
     while (!result.done) {
       const began = performance.now();
       do result = check.step(4);
       while (!result.done && performance.now() - began < 12);
       if (result.done) break;
-      runStatus.textContent = `Checking the ${what}: tick ${result.tick} of ${saved.endTick}.`;
+      status.textContent = `Checking the ${what}: tick ${result.tick} of ${saved.endTick}.`;
       await new Promise((resolve) => setTimeout(resolve, 0));
       if (token !== loadToken) {
         check.cancel();
         return false;
       }
     }
-    checking = false;
+    checking = null;
     if (!result.ok) {
-      runStatus.textContent = refusal;
+      status.textContent = refusal;
       return false;
     }
     // The button, not switchMode: it also ends a match on the field, which arena-view.js listens for
@@ -1084,7 +1084,7 @@ async function boot() {
 
   async function loadRecording(file) {
     const token = ++loadToken;
-    checking = false;
+    checking = null;
     if (file.size > MAX_FILE_BYTES) {
       runStatus.textContent = "This recording cannot be loaded: the file is larger than 8 MB. Nothing was changed.";
       return;
@@ -1097,45 +1097,58 @@ async function boot() {
     }
     const refusal =
       "This recording cannot be loaded: replaying it does not end on its saved hash. It was altered, or made by another version. Nothing was changed.";
-    await checkAndReplay(read.saved, token, "recording", refusal);
+    await checkAndReplay(read.saved, token, runStatus, "recording", refusal);
   }
 
-  const btnSaveRun = document.getElementById("btn-save-run");
+  // --- A living colony as a link ---
   const btnCopyLink = document.getElementById("btn-copy-link");
-  const SAME_VERSION = "It works only with the same engine version.";
-  btnCopyLink.addEventListener("click", async () => {
+  const linkStatus = document.getElementById("link-status");
+
+  async function copyColonyLink() {
     const link = readRecording.toLink(snapshotRun());
     if (!link) {
-      runStatus.textContent = "This run is too long for a link. Use Save recording and share the file.";
-      btnSaveRun.focus();
+      linkStatus.textContent = "This run is too long for a link. Use Save recording and share the file.";
+      document.getElementById("btn-save-run").focus();
       return;
     }
     history.replaceState(null, "", link);
+    const version = "It works only with the same engine version.";
     try {
       await navigator.clipboard.writeText(location.href);
-      runStatus.textContent = `Link copied. ${SAME_VERSION}`;
+      linkStatus.textContent = `Link copied. ${version}`;
     } catch {
-      runStatus.textContent = `The link is in the address bar now: copy it from there. ${SAME_VERSION}`;
+      linkStatus.textContent = `The link is in the address bar now: copy it from there. ${version}`;
     }
-  });
+  }
+  btnCopyLink.addEventListener("click", copyColonyLink);
 
   async function openColonyLink() {
     const { hash } = location;
     if (!hash.startsWith("#colony=")) return;
     const token = ++loadToken;
-    checking = false;
-    document.getElementById("section-recording").open = true;
+    checking = null;
+    linkStatus.closest("details").open = true;
     const read = loaded.isStandin
       ? { error: "This colony link cannot be checked: the page is running its JavaScript stand-in. Nothing was changed." }
       : readRecording.fromLink(hash, worldSize());
-    if (read.error) runStatus.textContent = read.error;
+    if (read.error) linkStatus.textContent = read.error;
     else {
       const refusal = "This colony link does not end on the same world: it was altered, or made by another engine version. Nothing was changed.";
-      if (await checkAndReplay(read.saved, token, "link", refusal)) {
-        if (state.replay) runStatus.textContent = `This link ends on the same world. Replaying it up to tick ${read.saved.endTick}.`;
+      if (await checkAndReplay(read.saved, token, linkStatus, "link", refusal)) {
+        linkStatus.textContent = `This link ends on the same world. Replaying it up to tick ${read.saved.endTick}.`;
       }
     }
-    runStatus.scrollIntoView({ block: "nearest" });
+    linkStatus.scrollIntoView({ block: "nearest" });
+  }
+
+  function followColonyLinks() {
+    const follow = () =>
+      openColonyLink().catch((err) => {
+        console.error(err);
+        linkStatus.textContent = "This colony link cannot be used: replaying it failed. Nothing was changed.";
+      });
+    window.addEventListener("hashchange", follow);
+    follow();
   }
 
   const inputRun = document.getElementById("input-load-run");
@@ -2394,8 +2407,8 @@ async function boot() {
     switchMode("living");
     setTool("inspect");
     // redrawAll, below, abandons a check, so say so
-    if (checking) runStatus.textContent = "A match was opened, so the check stopped. Nothing was changed.";
-    checking = false;
+    if (checking) checking.textContent = "A match was opened, so the check stopped. Nothing was changed.";
+    checking = null;
     Object.assign(state, { watch: { restart }, world, worldTick: 0, run: createRunLog({}), replay: null, history: [], stratHistory: [], brain0, brain1, selectedAntId: -1 });
     document.body.classList.add("is-watching");
     markMode();
@@ -2442,13 +2455,7 @@ async function boot() {
     openArena: () => switchMode("arena"),
     finish: finishMatch,
   });
-  const followLink = () =>
-    openColonyLink().catch((err) => {
-      console.error(err);
-      runStatus.textContent = "This colony link cannot be used: replaying it failed. Nothing was changed.";
-    });
-  window.addEventListener("hashchange", followLink);
-  followLink();
+  followColonyLinks();
   requestAnimationFrame(tickLoop);
 }
 
