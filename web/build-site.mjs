@@ -401,7 +401,7 @@ export async function buildSite(options = {}) {
     {
       id: "./arena-match.js",
       src: readFileSync(join(webDir, "arena-match.js"), "utf8"),
-      exports: ["createWatch", "compareResult", "engineProblem", "readResults", "encodeLink", "decodeLink", "MAX_RESULTS_BYTES"],
+      exports: ["createWatch", "replayVerdict", "readResults", "encodeLink", "decodeLink", "MAX_RESULTS_BYTES"],
     },
     { id: "./arena-view.js", src: readFileSync(join(webDir, "arena-view.js"), "utf8"), exports: ["mountArenaViewer"] },
     {
