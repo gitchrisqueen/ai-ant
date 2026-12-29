@@ -8,6 +8,7 @@ Developer tooling. Today it is all in `release/`: release tooling and checks of 
 | `release.config.cjs`, `rules.cjs` | Release settings and version rules |
 | `prepare-site.mjs` | Gets a built site ready to publish |
 | `check-site.mjs`, `published.txt` | Refuse a site that differs from the list of files |
+| `live-check.mjs` | Opens the live site after a deploy |
 | `dry-run.sh` | Shows which version a change would get. See [AGENTS.md](../AGENTS.md#commands) |
 | `*.test.mjs` | Tests |
 

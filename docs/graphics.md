@@ -34,7 +34,7 @@ Ground is a map sheet, scent its ink, ants small lit specimens. The grid goes.
 
 - **Castes:** only workers and queens exist. The script takes head and body scale, so soldiers can follow.
 - **Food:** grain `i` sits at distance `2 * sqrt(i + 0.5)`, angle `i * 2.39996`. That fills the engine's radius with one grain per unit, up to 400. Each load removes the outermost grain. A 1.5-unit gap in ground colour separates neighbours.
-- **Walls:** all shadows, then all outlines (radius + 1.2), then all fills. Overlaps merge. Cracks use world position.
+- **Walls:** all shadows, then all fills at the real radius, then an outline inside the edge, only on the arcs that no other wall covers. Overlaps merge. Cracks use world position.
 - **Cutaway:** the engine counts brood but gives no places. Draw up to 40 marks per stage in fixed places and 60 resting ants, captioned "Diagram: 60 of 325 resting ants shown".
 - **Ground:** a 512 × 512 noise tile made at load, contrast under 4%.
 
@@ -198,7 +198,7 @@ Food grains (the food part of step 3) and the A and B nest labels are built too.
 
 `node bench/capture.mjs` takes the launch pictures. It needs Node 22 and Google Chrome, and refuses to run without a graphics card.
 
-Not built yet: walls, nest roof and cutaway, queen, brood, deaths, the level switching, the new Canvas 2D drawing and everything in step 6.
+Not built yet: nest roof and cutaway, queen, brood, deaths, the level switching, the new Canvas 2D drawing and everything in step 6.
 
 ## Measured: steps 1 and 2
 

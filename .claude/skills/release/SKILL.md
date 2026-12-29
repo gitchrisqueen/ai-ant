@@ -152,8 +152,56 @@ only missing files are added, and nothing attached is ever replaced.
     nothing, although `pages` can still deploy.
 - A run for a named tag does not ask the label, so a rollback works while a `stop` issue is open.
   It also deploys a release that was held. So while the issue is open, name only a tag that was live before.
-- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: the live-site
-  check, restoring the last good site, finishing a half-done release and an outside watcher.
+- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: restoring the
+  last good site, finishing a half-done release and an outside watcher.
+
+## When the live check is red
+
+After a successful `pages` job, the job `live` opens the live site (`tools/release/live-check.mjs`). It waits up
+to 10 minutes for `simulation/version.json` to name the deployed version and commit, then runs
+`tools/gate/browser-check.mjs` there, up to three times. It only reads. A red `live` job leaves the tag, the
+GitHub Release, its files and the site as they are, and nothing is put back by itself.
+
+**It proves**, at that moment and from a GitHub runner, that the site served that version and commit at its own
+addresses, that both pages carry that build's stamp, that the home page said it was ready, and that the simulation ran the WebAssembly engine, drew the colony,
+paused and resumed, with no page error or failed request.
+
+**It does not prove** that the site still works later, or that every browser, screen or visitor sees the same.
+It does not check the Arena, the AI models, the downloaded `ai-ant.html` or the look of a page. When the same
+tag is deployed again, it cannot tell the new deploy from the old one. It does not run when `pages` was skipped
+or failed. The check comes from `main`, so an older tag is held to today's check. One exception: the home page
+of `v0.1.0` has no "ready" mark, so the mark is not required there. That page is still opened, and errors and
+failed requests count.
+
+### What to do
+
+This check alone is never a reason to roll back or to deploy something. It runs in one browser on one machine.
+
+1. If a newer release run has deployed since, stop: only the `live` job of the newest deploy counts.
+2. Read the `::error::` line of the red job and the lines above it.
+3. Wait at least 10 minutes and run the check again. Run only the `live` job. Do not use `--failed`: it can also run
+   `assets` again, which may write to the release. Set `run` to the number of the red run:
+
+   ```bash
+   job="$(gh run view "${run:?}" --json jobs --jq '.jobs[] | select(.name == "live") | .databaseId')"
+   gh run rerun --job "${job:?}"
+   ```
+
+4. If it is red again, open the live site in a browser on another machine and use the simulation.
+
+| The job says | Meaning | If it is red again |
+|---|---|---|
+| `NOT UPDATED` | The browser or `version.json` had another build, often a cached copy | Open an issue with the lines of both runs |
+| `CHECK DID NOT RUN` | No browser started on the runner | Open an issue about the check |
+| `BROKEN` | The browser check found problems | Open an issue with the lines of both runs. If the site is broken in your browser too, read the two rules below, then follow "Roll back the site" |
+
+Two rules for a rollback after a red check:
+
+- Roll back only to a tag that was live before and worked. An older release may never have been deployed. If you
+  cannot tell which tag that is, open an issue and leave the site as it is.
+- After step 2 of "Roll back the site", when no run can deploy any more, open the site once more. Go on only if
+  `version.json` still names the build that failed and the site is still broken. If not, stop there, and set
+  `RELEASES_PAUSED` back to what it was before.
 
 ## Pages
 
@@ -246,6 +294,8 @@ until that issue is closed. "Releases are paused" means a rollback is still open
 | No `stop` label, or it cannot be read | "Merges and the `stop` label": create the label if it is missing, else run again |
 | The given tag is not a version tag, or a `git` command failed | Check the tag name with `git ls-remote --tags origin` |
 | Anything else, such as an API error | Run it again. If it stays, read the step's log |
+
+A red `live` job means the deploy went through, but the live site failed its check: "When the live check is red".
 
 ## Notes
 
