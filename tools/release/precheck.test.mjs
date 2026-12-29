@@ -19,6 +19,9 @@ const fakeGit = (tags, log = "fix: a\0") => (args) => {
   return "";
 };
 
+const FILES = ["ai-ant.html", "ai-ant.html.sha256", "ai-ant-site.tar.gz"];
+const complete = (draft) => JSON.stringify({ draft, assets: FILES.map((name) => ({ name, state: "uploaded" })) });
+
 const httpError = (status) => Object.assign(new Error("failed"), { stderr: `gh: failed (HTTP ${status})` });
 
 // `label`, `stops` and `list` stand in for GitHub's answers about "stop"; a number is an HTTP error.
@@ -28,13 +31,13 @@ function fakeApi({ runs = "1", release = "false", label = "stop", stops = "[[]]"
     if (typeof value === "number") throw httpError(value);
     return value;
   };
-  const api = (path) => {
+  const api = (path, jq) => {
     asked.push(path);
     if (path.endsWith("/labels/stop")) return answer(label);
     if (path.includes("/issues?labels=stop&state=open")) return answer(stops);
     if (path.includes("/releases/tags/")) {
       if (release === null) throw Object.assign(new Error("failed"), { stderr: "gh: Not Found (HTTP 404)" });
-      return release;
+      return jq === ".draft" ? release : complete(release === "true");
     }
     return runs;
   };
