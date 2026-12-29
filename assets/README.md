@@ -17,4 +17,7 @@ node assets/bake.mjs              # draws the sheets again
 node --test assets/bake.test.mjs
 ```
 
+`bake.mjs` overwrites the tracked `.webp` files and `web/sheets.js`. If `git status` shows no change after a run, the
+sheets were already current. To undo a bad run: `git checkout -- assets/*.webp web/sheets.js`.
+
 The sheet layout is described in [`docs/graphics.md`](../docs/graphics.md), section 3.
