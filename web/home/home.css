@@ -137,6 +137,8 @@ p, li, dd, figcaption, summary { max-width: 56ch; text-wrap: pretty; }
 .try li:nth-child(3) { border-color: var(--accent-b); }
 .try strong { display: block; font: 600 1.25rem/1.25 var(--font-serif); margin-bottom: 4px; }
 
+.try + p { margin: 14px 0 0; }
+
 .cards { display: grid; gap: 24px; }
 .card picture img { width: 100%; border: 1px solid var(--border); background: var(--panel); }
 .card figcaption strong { display: block; color: var(--ink); font-size: 1.0625rem; }
