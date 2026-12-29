@@ -83,6 +83,16 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 
 The network may start from weights that roughly copy the rules, so the first colony survives.
 
+## Checked helper ranges
+
+Three internal helpers in `core/` state their output ranges as Blood `ensures` contracts (checked at runtime, including in WebAssembly):
+
+| Function | File | Result range |
+|---|---|---|
+| `fast_tanh(x: f32) -> f32` | `core/brain.blood` | `[-1, 1]` (finite; NaN gives `0`, `±∞` give `±1`) |
+| `rng_u01(r: u32) -> f32` | `core/world.blood` | `[0, 1)` (finite, `>= 0` and `< 1`) |
+| `wrap_tau(a: f32) -> f32` | `core/world.blood` | `[0, 2π]` (finite, `>= 0` and `<= std.f32.TAU`, for finite `a`; inclusive because `a + 2π` rounds to `2π` for tiny negative `a`) |
+
 ## Engine exports
 
 All in `core/main.blood`. A Blood `u64` is a `BigInt` in JavaScript. A `mut [f32]` is a pointer and an element count.

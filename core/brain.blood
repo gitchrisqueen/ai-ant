@@ -75,7 +75,9 @@ priv fn clamp_or(x: f32, lo: f32, hi: f32, fallback: f32) -> f32 {
 /// Measured max absolute error against exact `tanh` over all reals: 9.64e-5
 /// (0.00009641 at |x| ~= 4.97).
 @inline
-priv fn fast_tanh(x: f32) -> f32 {
+priv fn fast_tanh(x: f32) -> f32
+    ensures { out => out >= -1.0 && out <= 1.0 }
+{
     if x.is_nan() { return 0.0 }
     if x >= 4.97 { return 1.0 }
     if x <= -4.97 { return -1.0 }
