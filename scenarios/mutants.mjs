@@ -18,6 +18,7 @@ function mutant(hooks) {
       };
       for (const name of [
         "step", "readAnts", "readThings", "readField", "readStats", "readGenes",
+        "readQueen",
         "input", "set", "setFounder", "hash", "free",
       ]) {
         base[name] = (...args) => w[name](...args);
@@ -160,16 +161,6 @@ export const MUTANTS = {
     },
   })),
 
-  // Parents are random in both arms, and the arms differ only by a hair of
-  // mutation, so any shift between them is chance.
-  noSelection: mutant((w) => ({
-    set: (c, key, v) => {
-      if (key !== SETTING.RANDOM_PARENTS) return w.set(c, key, v);
-      if (v === 0) w.set(c, SETTING.MUTATION_RATE, 0.1501);
-      return w.set(c, key, 1);
-    },
-  })),
-
   // Nobody seems to die once the run is under way.
   nobodyDies: mutant((w) => ({
     readStats: (c, out) => {
@@ -198,8 +189,54 @@ export const MUTANTS = {
     set: (c, key, v) => (key === SETTING.MUTATION_RATE && v === 0 ? true : w.set(c, key, v)),
   })),
 
-  // Parents are random in both arms.
-  alwaysRandomParents: mutant((w) => ({
-    set: (c, key, v) => w.set(c, key, key === SETTING.RANDOM_PARENTS ? 1 : v),
+  // Key 9 = 2 is reported as set, but workers breed as with key 9 = 0.
+  workersBreed: mutant((w) => ({
+    set: (c, key, v) => w.set(c, key, key === SETTING.RANDOM_PARENTS ? 0 : v),
+    readQueen: (c, out) => (out.fill(0), 1),
   })),
+
+  // Every young ant gets the same half of the queen's genes, never a mix.
+  noCrossover: mutant((w) => ({
+    readGenes: (id, out) => {
+      const q = new Float32Array(216);
+      w.readQueen(0, q);
+      for (let k = 0; k < 72; k++) out[k] = Math.fround(q[k] + q[144 + k]) * 0.5;
+      return 1;
+    },
+  })),
+
+  // One gene is not a number.
+  badGene: mutant((w) => ({
+    readGenes: (id, out) => {
+      const ok = w.readGenes(id, out);
+      out[10] = NaN;
+      return ok;
+    },
+  })),
+
+  // The queen's first number is different once the run is under way.
+  queenChanges: mutant((w) => {
+    let stepped = false;
+    return {
+      step: (n) => ((stepped = true), w.step(n)),
+      readQueen: (c, out) => {
+        const ok = w.readQueen(c, out);
+        if (ok && stepped) out[0] += 1 / 1024;
+        return ok;
+      },
+    };
+  }),
+
+  // Every ant's speed gene reads higher once the run is under way.
+  genesDrift: mutant((w) => {
+    let stepped = false;
+    return {
+      step: (n) => ((stepped = true), w.step(n)),
+      readGenes: (id, out) => {
+        const ok = w.readGenes(id, out);
+        if (ok && stepped) out[0] += 1 / 64;
+        return ok;
+      },
+    };
+  }),
 };

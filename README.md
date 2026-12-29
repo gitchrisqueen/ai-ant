@@ -130,10 +130,10 @@ module SHA-256 `fc69f94cf694802e0029ba1b64447bfc41d318aad884c69f6674eb2caca07bc9
 | growth | Does a fed colony grow and a starved one shrink? | pass |
 | shock | Does a colony recover after losing ants? | pass |
 | inherit-genes | Do children get their parents' genes, changed only by mutation? | pass |
-| inherit-selection | Do genes shift when the best carriers breed? | **fail** (shift 0.018 with selection, 0.003 without) |
 | survive | Does a colony live for 30 minutes, and die without food? | pass |
 
-Inherit-selection failed, so do not claim that colonies evolve.
+The ninth test of that run, `inherit-selection`, failed. It has since been removed, because one queen replaces that
+rule. The `queen` test is newer than that run. Do not claim that colonies evolve.
 
 <!-- /behaviour-results -->
 
