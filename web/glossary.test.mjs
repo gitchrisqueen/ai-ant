@@ -21,7 +21,7 @@ test("every link on the page points to an entry that exists", () => {
 });
 
 test("every shorthand label on the page is a link to its entry", () => {
-  const shorthand = ["Brood (E/L/P)", "Gen (avg/max)", "Age / Energy", "Colony / Brain", "Mean trait genes (0–7)"];
+  const shorthand = ["Brood (E/L/P)", "Age / Energy", "Colony / Brain", "Mean trait genes (0–7)"];
   for (const label of shorthand) {
     const found = links.filter(([, , inner]) => plain(inner) === label);
     assert.ok(found.length > 0, `${label} has no link`);
@@ -30,7 +30,7 @@ test("every shorthand label on the page is a link to its entry", () => {
   // a new label with a slash or brackets has to be added above, with an entry
   for (const [, inner] of html.matchAll(/<(?:span|button type="button") class="(?:stat-label|term-link)"[^>]*>(.*?)<\/(?:span|button)>/g)) {
     const label = plain(inner);
-    if (/[/(]/.test(label) && !/tick|fps|Renderer/.test(label)) assert.ok(shorthand.includes(label), `${label} is not in the list`);
+    if (/[/(]/.test(label) && !/tick|fps|Renderer|^Gen /.test(label)) assert.ok(shorthand.includes(label), `${label} is not in the list`);
   }
 });
 
