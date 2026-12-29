@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import * as F from "./farm.js";
 import { CELL, NEST_CELLS, NEST_COLS, NEST_ROWS, SURFACE, measureNest, planCrop, createNestMotion } from "./farm.js";
-import { createNestView, FARM_NOTE, NOTE, formatFarmCounts } from "./nest.js";
+import { createNestView, FARM_NOTE, NOTE, formatFarmCounts, formatFarmSize } from "./nest.js";
 
 // A slab as the engine starts it: air above, soil below, and a shaft 3 wide and 5 deep.
 function slab() {
@@ -28,8 +29,9 @@ test("the crop has the frame's shape, stays in the slab and holds the dug part",
     for (const aspect of [0.8, 1, 1.63, 2.4]) {
       const c = planCrop(size, aspect);
       assert.ok(Math.abs(c.w / c.h - aspect) < 1e-9, "a cell is never stretched");
-      // Never past the sides or the floor of the slab. Above it is sky.
-      assert.ok(c.x >= 0 && c.x + c.w <= NEST_COLS + 1e-9 && c.y + c.h <= NEST_ROWS + 1e-9);
+      // Inside the sides of the slab, or wider than it with the same space at both. Never past its floor.
+      assert.ok(c.w > NEST_COLS ? Math.abs(c.x + c.w / 2 - NEST_COLS / 2) < 1e-9 : c.x >= 0 && c.x + c.w <= NEST_COLS + 1e-9);
+      assert.ok(c.y + c.h <= NEST_ROWS + 1e-9);
       assert.ok(c.x <= size.x0 && c.x + c.w >= size.x1 + 1, `sideways at ${aspect}`);
       assert.ok(c.y < SURFACE && c.y + c.h >= size.bottom + 1, `depth at ${aspect}`);
     }
@@ -105,10 +107,165 @@ test("the panel shows the farm when the world digs, and the diagram when it does
   assert.equal(byClass("nest-note").textContent, FARM_NOTE);
   assert.ok(FARM_NOTE.split(/\s+/).length <= 20);
   assert.equal(byClass("nest-counts").textContent, formatFarmCounts({ stored: 200, eggs: 4, larvae: 3 }));
-  assert.match(byClass("nest-canvas").getAttribute("aria-label"), /Dug: 15 cells, 3 wide and 5 deep\./);
+  assert.match(byClass("nest-canvas").getAttribute("aria-label"), /Dug: 0 cells\. With the starter shaft/);
   world.digs = false;
   view.update({ ...frame, now: 2000, force: true });
   assert.equal(drawn.at(-1), undefined);
   assert.equal(byClass("nest-note").textContent, NOTE);
   assert.equal(byClass("nest-counts").hidden, true);
+});
+
+// A canvas, its context and a document that record what the farm does, for the tests below.
+function stage() {
+  const context = (log) => new Proxy({}, {
+    get: (_, name) => name === "canvas" ? log.canvas : name === "createLinearGradient" ? () => ({ addColorStop() {} })
+      : name === "createImageData" ? undefined : (...args) => { log.calls.push([name, ...args]); },
+    set: () => true,
+  });
+  const element = () => {
+    const listeners = new Map(), attrs = new Map();
+    const node = {
+      children: [], textContent: "", className: "", hidden: false, disabled: false, width: 0, height: 0, style: {}, calls: [],
+      classList: { toggle() {} },
+      append(...nodes) { node.children.push(...nodes); },
+      contains: () => false,
+      addEventListener(type, fn) { listeners.set(type, [...(listeners.get(type) ?? []), fn]); },
+      fire(type, ev = {}) { for (const fn of listeners.get(type) ?? []) fn({ preventDefault() {}, stopPropagation() {}, ...ev }); },
+      setAttribute: (k, v) => attrs.set(k, String(v)),
+      getAttribute: (k) => attrs.get(k) ?? null,
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 500 }),
+    };
+    let ctx = null;
+    node.getContext = () => (ctx ??= context({ calls: node.calls, canvas: node }));
+    node.ownerDocument = doc;
+    made.push(node);
+    return node;
+  };
+  const made = [];
+  const doc = { createElement: element };
+  const label = (name) => made.find((n) => n.getAttribute("aria-label") === name);
+  return { doc, element, made, label, byClass: (name) => made.find((n) => n.className.split(" ").includes(name)) };
+}
+
+const farmNest = (over = {}) => ({ key: 1, soil: slab(), soilVersion: 1, ants: new Float32Array(0), antCount: 0, now: 0, reducedMotion: false, selectedId: -1, ...over });
+const size = { width: 400, height: 500, dpr: 1 };
+
+test("another world resets the zoom buttons and touch scrolling with the camera", () => {
+  const { doc, element, label } = stage();
+  const canvas = element(), frame = element();
+  F.attachFarmControls(doc, canvas, frame, () => {}).set(true);
+  F.drawFarm(canvas, size, { nest: farmNest(), index: 0, dark: false });
+  for (let i = 0; i < 8; i++) label("Zoom into the nest").fire("click");
+  assert.equal(label("Zoom into the nest").disabled, true);
+  assert.equal(canvas.style.touchAction, "none");
+  F.drawFarm(canvas, size, { nest: farmNest({ key: 2, now: 500 }), index: 0, dark: false });
+  assert.equal(label("Zoom into the nest").disabled, false);
+  assert.equal(label("Whole nest").disabled, true);
+  assert.equal(canvas.style.touchAction, "pan-y");
+});
+
+test("a wide frame shows the entrance and the floor of a full-depth nest, with space at the sides", () => {
+  const c = planCrop({ x0: 60, x1: 130, bottom: 127, heapHalf: 50, heapHigh: 12 }, 2.4);
+  assert.ok(c.y < SURFACE, `the entrance is in view, top ${c.y}`);
+  assert.ok(c.y + c.h >= 128, "and the deepest row");
+  assert.ok(Math.abs(c.w / c.h - 2.4) < 1e-9);
+  assert.ok(Math.abs(c.x + c.w / 2 - NEST_COLS / 2) < 1, "space is the same on both sides");
+});
+
+test("a quick drag past the kept margin paints the soil at once", () => {
+  const { doc, element, made, label } = stage();
+  const canvas = element(), frame = element();
+  F.attachFarmControls(doc, canvas, frame, () => {}).set(true);
+  const draw = (now) => F.drawFarm(canvas, size, { nest: farmNest({ now }), index: 0, dark: false });
+  draw(0); // the first picture of a world starts from the whole view
+  const cache = made.at(-1);
+  for (let i = 0; i < 3; i++) label("Zoom into the nest").fire("click");
+  draw(200);
+  const paints = () => cache.calls.filter((c) => c[0] === "setTransform").length;
+  const before = paints();
+  canvas.fire("pointerdown", { pointerId: 1, pointerType: "mouse", button: 0, clientX: 300, clientY: 300 });
+  canvas.fire("pointermove", { pointerId: 1, clientX: 100, clientY: 100 });
+  draw(220);
+  assert.equal(paints(), before + 1);
+});
+
+test("a pointer whose capture is lost no longer counts as a finger", () => {
+  const { doc, element, label } = stage();
+  const canvas = element(), frame = element();
+  F.attachFarmControls(doc, canvas, frame, () => {}).set(true);
+  label("Zoom into the nest").fire("click");
+  const { camera } = F.farmOf(canvas);
+  const zoom = camera.zoom;
+  canvas.fire("pointerdown", { pointerId: 1, pointerType: "touch", button: 0, clientX: 50, clientY: 50 });
+  canvas.fire("lostpointercapture", { pointerId: 1 });
+  canvas.fire("pointerdown", { pointerId: 2, pointerType: "touch", button: 0, clientX: 200, clientY: 200 });
+  canvas.fire("pointermove", { pointerId: 2, clientX: 240, clientY: 240 });
+  assert.equal(camera.zoom, zoom, "one finger moves, it does not pinch");
+});
+
+// The panel on a fake page with a world that digs.
+function panelWith(draw) {
+  const s = stage();
+  const panel = s.element();
+  const view = createNestView({ panel, toggleBtn: null, storage: null, ...(draw && { draw }) });
+  const stats = new Float32Array(20);
+  stats.set([0, 10, 4, 3, 0, 200]);
+  const world = {
+    soilReads: 0, antReads: 0,
+    readNest(colony, out) { this.soilReads++; out.set(slab()); return NEST_CELLS; },
+    readNestAnts() { this.antReads++; return 0; },
+  };
+  const frame = { world, stats0: stats, stats1: stats, antsBuf: new Float32Array(0), antCount: 0, hasColony1: true, isDark: false, version: 1, selectedId: -1 };
+  return { ...s, view, world, frame };
+}
+
+test("a colony that stands still is not read or drawn again, until something changes", () => {
+  let draws = 0;
+  const { view, world, frame, byClass } = panelWith(() => { draws++; });
+  const at = (now, more) => view.update({ ...frame, ...more, now });
+  at(1000);
+  at(1016);
+  for (let now = 1500; now < 3000; now += 16) at(now);
+  const [d, r] = [draws, world.antReads];
+  for (let now = 3000; now < 4000; now += 16) assert.equal(at(now), false);
+  assert.deepEqual([draws, world.antReads], [d, r]);
+  assert.equal(at(4000, { version: 2 }), true, "the world moved on");
+  for (let now = 4016; now < 5000; now += 16) at(now, { version: 2 });
+  assert.equal(at(5000, { version: 2, selectedId: 7 }), true, "selection");
+  assert.equal(at(5016, { version: 2, selectedId: 7, isDark: true }), true, "theme");
+  for (let now = 5032; now < 6000; now += 16) at(now, { version: 2, selectedId: 7, isDark: true });
+  view.invalidate();
+  assert.equal(at(6000, { version: 2, selectedId: 7, isDark: true }), true, "resize");
+  for (let now = 6016; now < 7000; now += 16) at(now, { version: 2, selectedId: 7, isDark: true });
+  const before = draws;
+  byClass("nest-zoom").children[1].fire("click");
+  assert.equal(draws, before + 1, "a zoom control");
+});
+
+test("after an engine fault the panel reads nothing more, and its controls are off", () => {
+  const { view, world, frame, byClass } = panelWith(() => {});
+  view.update({ ...frame, now: 1000 });
+  view.halt();
+  const reads = [world.soilReads, world.antReads];
+  byClass("nest-zoom").children[1].fire("click");
+  assert.equal(view.update({ ...frame, now: 9000, version: 5, force: true }), false);
+  assert.deepEqual([world.soilReads, world.antReads], reads);
+  assert.equal(byClass("nest-zoom").hidden, true);
+});
+
+test("the spoken description follows the colony at once", () => {
+  const { view, frame, byClass } = panelWith(() => {});
+  view.update({ ...frame, now: 1000 });
+  assert.match(byClass("nest-canvas").getAttribute("aria-label"), /^Colony A nest/);
+  byClass("col-b").fire("click");
+  view.update({ ...frame, now: 1100 });
+  assert.match(byClass("nest-canvas").getAttribute("aria-label"), /^Colony B nest/);
+});
+
+test("the starter shaft is named and not counted as dug", () => {
+  assert.match(FARM_NOTE, /starter shaft/);
+  assert.equal(formatFarmSize(measureNest(slab())), "Dug: 0 cells. With the starter shaft the nest is 3 wide and 5 deep.");
+  const soil = slab();
+  soil[(SURFACE + 5) * NEST_COLS + 96] = CELL.OPEN;
+  assert.match(formatFarmSize(measureNest(soil)), /^Dug: 1 cell\./);
 });

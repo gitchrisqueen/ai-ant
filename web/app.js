@@ -388,13 +388,13 @@ async function boot() {
       world: state.world,
       selectedId: state.selectedAntId,
       reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
+      version: state.version,
       stats0,
       stats1,
       antsBuf,
       antCount: state.lastAntCount,
       hasColony1: state.colonies === 2,
       isDark: theme === "dark",
-      version: state.version,
       force,
     });
   }
@@ -2427,6 +2427,7 @@ async function boot() {
     engineBadge.textContent = "Engine stopped. Reload the page.";
     engineBadge.classList.add("is-standin");
     engineBadge.hidden = false;
+    nestView.halt();
     console.error(err);
   }
 

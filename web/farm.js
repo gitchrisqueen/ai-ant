@@ -12,6 +12,7 @@ export const NEST_CELLS = NEST_COLS * NEST_ROWS;
 export const NEST_ANT_STRIDE = 5;
 export const NEST_ANTS_MAX = 2000;
 export const SURFACE = 44;
+export const STARTER_CELLS = 15; // the shaft a new nest has before any ant digs
 const ENTRANCE = 96.5; // the middle of the shaft
 export const CELL = Object.freeze({ SOIL: 0, OPEN: 1, AIR: 2, LOOSE: 3 });
 
@@ -94,18 +95,17 @@ export function planCrop(size, aspect, out = { x: 0, y: 0, w: 0, h: 0 }) {
   // A wide, low frame cuts the tops of high heaps rather than make the tunnels small.
   const low = aspect > 1.2;
   const top = SURFACE - Math.max(5, Math.min(size.heapHigh + 4, low ? 11 : NEST_ROWS));
-  const bottom = Math.max(SURFACE + 10, size.bottom + 5);
+  const bottom = Math.min(NEST_ROWS, Math.max(SURFACE + 10, size.bottom + 5));
   let w = Math.max(22, half * 2, (bottom - top) * aspect);
   // Room for more of the heaps, if that does not make everything else small.
-  if (!low) w = Math.max(w, Math.min((size.heapHalf + 3) * 2, w * 1.2));
-  w = Math.min(w, NEST_COLS);
+  if (!low) w = Math.max(w, Math.min((size.heapHalf + 3) * 2, w * 1.2, NEST_COLS));
   const h = w / aspect;
-  // Spare height goes mostly to the soil, so that the ground stays in the upper part. With too little, the
-  // sky gives way, not the deepest tunnel.
+  // Spare height goes mostly to the soil, so that the ground stays in the upper part.
   const spare = h - (bottom - top);
-  out.x = clamp(ENTRANCE - w / 2, 0, NEST_COLS - w);
-  // An upright frame on a wide nest is taller than the slab: the rest is sky.
-  out.y = h > NEST_ROWS ? NEST_ROWS - h : clamp(spare < 0 ? bottom - h : top - spare * 0.28, 0, NEST_ROWS - h);
+  // A wide frame on a deep nest is wider than the slab: the glass frame shows at both sides. An upright frame
+  // on a wide nest is taller than the slab: the rest is sky.
+  out.x = w > NEST_COLS ? (NEST_COLS - w) / 2 : clamp(ENTRANCE - w / 2, 0, NEST_COLS - w);
+  out.y = h > NEST_ROWS ? NEST_ROWS - h : clamp(top - spare * 0.28, 0, NEST_ROWS - h);
   out.w = w;
   out.h = h;
   return out;
@@ -295,6 +295,10 @@ export function drawSoil(ctx, doc, soil, heights, theme, x, y, w, h, ppc) {
   drawGrass(ctx, T, heights, x, w);
   drawHeaps(ctx, T, heights);
   drawTunnels(ctx, T, soil, x, y, w, h, ppc);
+  // Past the sides of the slab there is only the frame of the glass.
+  ctx.fillStyle = T.line;
+  if (x < 0) ctx.fillRect(x, y, -x, h);
+  if (x + w > NEST_COLS) ctx.fillRect(NEST_COLS, y, x + w - NEST_COLS, h);
 }
 
 // --- The ants: the field's close sprite, painted in the colony's colour, once per colour ---
@@ -303,11 +307,12 @@ const SPRITE_SMALL = 40;
 const FRAMES = 9; // eight steps of the walk; the other eight are their mirror
 let closeSheet = null; // Uint8ClampedArray of the close sheet at half size, or null while it loads
 let closeAsked = false;
+let closeDue = false; // the sprites are on their way
 const antSheets = new Map();
 
 function loadCloseSheet(doc) {
   if (closeAsked || typeof createImageBitmap !== "function" || typeof atob !== "function") return;
-  closeAsked = true;
+  closeAsked = closeDue = true;
   const bytes = Uint8Array.from(atob(SHEETS.close.data), (c) => c.charCodeAt(0));
   createImageBitmap(new Blob([bytes], { type: "image/webp" }), { premultiplyAlpha: "none", colorSpaceConversion: "none" })
     .then((bitmap) => {
@@ -319,7 +324,8 @@ function loadCloseSheet(doc) {
       bitmap.close();
       closeSheet = ctx.getImageData(0, 0, canvas.width, canvas.height);
     })
-    .catch((err) => console.error("The ant sprites did not load:", err));
+    .catch((err) => console.error("The ant sprites did not load:", err))
+    .finally(() => { closeDue = false; });
 }
 
 const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
@@ -522,13 +528,15 @@ function stale(farm, theme, ppc, now) {
   if (cached.theme !== theme || cached.soil !== farm.soilVersion) return true;
   const out = view.x < cached.x - 0.01 || view.y < cached.y - 0.01 || view.x + view.w > cached.x + cached.w + 0.01 || view.y + view.h > cached.y + cached.h + 0.01;
   const scale = ppc / cached.ppc;
-  if (now - cached.at < 120) return out && scale < 0.8;
-  return out || scale > 1.04 || scale < 0.96;
+  // Blank soil shows at once; only a repaint for sharpness waits its turn.
+  if (out) return true;
+  return now - cached.at >= 120 && (scale > 1.04 || scale < 0.96);
 }
 
 /**
  * Draw the farm. `colony` is what drawCutaway gets, with `nest`: { key, soil, soilVersion, ants, antCount, now,
- * reducedMotion, selectedId }. Nothing is allocated per ant.
+ * reducedMotion, selectedId }. Nothing is allocated per ant. Returns true while the picture still has to change
+ * by itself: the crop is growing, the soil is waiting to be painted sharp, or the sprites are loading.
  */
 export function drawFarm(canvas, { width, height, dpr }, colony) {
   const { nest, index, dark } = colony;
@@ -549,6 +557,7 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
     farm.key = nest.key;
     farm.soilVersion = -1;
     farm.camera.reset();
+    farm.onReset?.(); // the buttons and touch scrolling follow the camera
     farm.motion.reset();
     Object.assign(farm.grown, { x0: 95, x1: 97, bottom: SURFACE + 4, heapHalf: 0, heapHigh: 0 });
     farm.cached.theme = "";
@@ -583,6 +592,8 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(farm.cache, (view.x - cached.x) * cached.ppc, (view.y - cached.y) * cached.ppc, view.w * cached.ppc, view.h * cached.ppc, 0, 0, pw, ph);
   drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr, dt);
+  const growing = camera.zoom === 1 && !nest.reducedMotion && Math.abs(farm.target.w - base.w) + Math.abs(farm.target.y - base.y) > 0.05;
+  return growing || closeDue || Math.abs(ppc / cached.ppc - 1) > 0.04;
 }
 
 function drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr, dt) {
@@ -680,6 +691,8 @@ export function attachFarmControls(doc, canvas, frame, changed) {
     if (canvas.style) canvas.style.touchAction = !on ? "" : camera.zoom === 1 ? "pan-y" : "none";
   }
 
+  farm.onReset = show;
+
   function moved() {
     show();
     changed();
@@ -746,7 +759,7 @@ export function attachFarmControls(doc, canvas, frame, changed) {
     }
     moved();
   });
-  for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type, (ev) => pointers.delete(ev.pointerId));
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(type, (ev) => pointers.delete(ev.pointerId));
   for (const type of ["touchstart", "touchmove"]) {
     canvas.addEventListener(type, (ev) => {
       if (on && ev.touches.length > 1 && ev.cancelable) ev.preventDefault();

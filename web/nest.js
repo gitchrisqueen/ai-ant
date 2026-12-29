@@ -3,7 +3,7 @@
 // it shows a side-view illustration, drawn from numbers the engine counts: stored food, eggs, larvae, pupae
 // and ants at home.
 
-import { drawFarm, attachFarmControls, measureNest, NEST_CELLS, NEST_ANTS_MAX, NEST_ANT_STRIDE } from "./farm.js";
+import { drawFarm, attachFarmControls, measureNest, NEST_CELLS, NEST_ANTS_MAX, NEST_ANT_STRIDE, STARTER_CELLS } from "./farm.js";
 
 import { ANT_STRIDE } from "./engine.js";
 
@@ -11,9 +11,10 @@ export const MAX_MARKS = 40;
 export const REDRAW_INTERVAL_MS = 250; // at most 4 redraws per second
 export const STORAGE_KEY = "ai-ant:nest-view-open";
 export const NOTE = "A picture drawn from the live counts. Ants here do not dig.";
-export const FARM_NOTE = "The ants dug these tunnels. Food, eggs and the queen are only counted.";
+export const FARM_NOTE = "The ants dug these tunnels from a short starter shaft. Food, eggs and the queen are only counted.";
 export const SOIL_INTERVAL_MS = 250; // the soil is read at most 4 times a second
 export const SPOKEN_INTERVAL_MS = 4000;
+const SETTLE_MS = 300; // the longest an ant takes to reach its cell and turn
 
 const TAU = Math.PI * 2;
 const TOP_PAD = 16;
@@ -154,7 +155,8 @@ export function formatFarmCounts(colony) {
 }
 
 export function formatFarmSize(size) {
-  return `Dug: ${size.cells} cells, ${size.wide} wide and ${size.deep} deep.`;
+  const dug = Math.max(0, size.cells - STARTER_CELLS);
+  return `Dug: ${dug} ${plural(dug, "cell", "cells")}. With the starter shaft the nest is ${size.wide} wide and ${size.deep} deep.`;
 }
 
 export function formatNestSummary(label, colony) {
@@ -507,7 +509,7 @@ export function drawCutaway(canvas, size, colony) {
 
 export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, draw = drawCutaway }) {
   // An old cached page without the panel still runs; it only has no nest view.
-  if (!panel) return { isOpen: () => false, toggle() {}, show() {}, invalidate() {}, update: () => false };
+  if (!panel) return { isOpen: () => false, toggle() {}, show() {}, invalidate() {}, halt() {}, update: () => false };
   const doc = panel.ownerDocument;
   let store = storage;
   if (store === undefined) {
@@ -542,6 +544,9 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   let soilMs = -Infinity;
   let spokenMs = -Infinity;
   let lastFrame = null;
+  let halted = false; // the engine faulted: nothing more is read
+  // What the last farm picture was drawn from, to leave a colony that stands still alone.
+  const seen = { version: undefined, soil: -1, selected: -1, dark: false, reduced: false, moving: false, changedMs: -Infinity };
   const size = { width: 0, height: 0, dpr: 1 };
   const shown = { index: 0, dark: false, alive: 0, eggs: 0, larvae: 0, pupae: 0, stored: 0, atHome: 0, nest: null };
 
@@ -585,6 +590,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     panel.append(header, frame, counts, note);
     controls = attachFarmControls(doc, canvas, frame, () => {
       // A move of the view shows at once, also while the simulation is paused.
+      dirty = true;
       if (lastFrame) update({ ...lastFrame, now: performance.now() });
     });
     pick(selected);
@@ -669,7 +675,12 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     let changed = other || nest === null;
     for (let i = 0; i < NEST_CELLS && !changed; i++) changed = soil[i] !== soilRead[i];
     nest ??= { key: 0, soil, soilVersion: 0, ants: new Float32Array(NEST_ANTS_MAX * NEST_ANT_STRIDE), antCount: 0, now: 0, reducedMotion: false, selectedId: -1 };
-    if (other) nest.key = ++soilKey;
+    if (other) {
+      nest.key = ++soilKey;
+      // Counts and words are the new colony's at once, never the last one's.
+      spokenMs = -Infinity;
+      dirty = true;
+    }
     if (changed) {
       soil.set(soilRead);
       nest.soilVersion++;
@@ -677,7 +688,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     return true;
   }
 
-  function drawFarmFrame({ now, world, stats0, stats1, antsBuf, antCount, isDark, reducedMotion, selectedId, force }) {
+  function drawFarmFrame({ now, world, stats0, stats1, antsBuf, antCount, isDark, reducedMotion, selectedId, version, force }) {
     const due = force || dirty || now - lastDrawMs >= REDRAW_INTERVAL_MS;
     if (due) {
       // Layout, counts and words: a few times a second is enough.
@@ -691,11 +702,13 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       const line = formatFarmCounts(shown);
       if (counts.textContent !== line) counts.textContent = line;
     }
+    const reduced = Boolean(reducedMotion);
+    const chosen = selectedId > 0 ? selectedId : -1;
+    // `version` counts the page's copies of the world. A caller without one is drawn every time.
+    const changed = force || dirty || version === undefined || version !== seen.version || nest.soilVersion !== seen.soil
+      || chosen !== seen.selected || isDark !== seen.dark || reduced !== seen.reduced;
     dirty = false;
-    nest.antCount = Math.min(NEST_ANTS_MAX, world.readNestAnts(selected, nest.ants));
-    nest.now = now;
-    nest.reducedMotion = Boolean(reducedMotion);
-    nest.selectedId = selectedId > 0 ? selectedId : -1;
+    if (changed) seen.changedMs = now;
     shown.index = selected;
     shown.dark = isDark;
     shown.nest = nest;
@@ -707,7 +720,18 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
         canvas.setAttribute("aria-label", summary);
       }
     }
-    draw(canvas, size, shown);
+    // Paused or frozen, once the ants have arrived and the crop has grown: keep the picture as it is.
+    if (!changed && !seen.moving && now - seen.changedMs >= SETTLE_MS) return false;
+    seen.version = version;
+    seen.soil = nest.soilVersion;
+    seen.selected = chosen;
+    seen.dark = isDark;
+    seen.reduced = reduced;
+    nest.antCount = Math.min(NEST_ANTS_MAX, world.readNestAnts(selected, nest.ants));
+    nest.now = now;
+    nest.reducedMotion = reduced;
+    nest.selectedId = chosen;
+    seen.moving = draw(canvas, size, shown) === true;
     return true;
   }
 
@@ -752,7 +776,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     return true;
   }
   function update(state) {
-    if (!open) return false;
+    if (!open || halted) return false;
     try {
       return drawFrame(state);
     } catch (err) {
@@ -770,6 +794,12 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       if (open) pick(index === 1 && lastHasColony1 !== false ? 1 : 0);
     },
     invalidate: () => { dirty = true; },
+    /** After an engine fault: read nothing more from the world, and turn the close view off. */
+    halt() {
+      halted = true;
+      lastFrame = null;
+      controls?.set(false);
+    },
     update,
   };
 }
