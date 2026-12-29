@@ -52,8 +52,12 @@ const CANVAS_AREA = `(() => {
   if (!canvas?.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })) return null;
   const box = canvas.getBoundingClientRect();
   const css = getComputedStyle(canvas);
+  // Border and padding are in CSS pixels, the box is on screen: a transform can scale it.
+  const scale = { Left: box.width / canvas.offsetWidth, Top: box.height / canvas.offsetHeight };
+  scale.Right = scale.Left;
+  scale.Bottom = scale.Top;
   // Two pixels more, so that no blended edge is in the picture.
-  const edge = (side) => 2 + parseFloat(css["border" + side + "Width"]) + parseFloat(css["padding" + side]);
+  const edge = (side) => 2 + scale[side] * (parseFloat(css["border" + side + "Width"]) + parseFloat(css["padding" + side]));
   const x = Math.max(box.left + edge("Left"), 0);
   const y = Math.max(box.top + edge("Top"), 0);
   const width = Math.min(box.right - edge("Right"), innerWidth) - x;

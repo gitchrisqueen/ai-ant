@@ -197,6 +197,9 @@ test("browser check: a colony that nobody can see", { skip }, async () => {
   const framed = "#colony-canvas { border: 10px solid #000; padding: 5px; background: #fff; }";
   assert.match(await problemsOf("framed", page({ paint: false, style: framed })), /colony canvas is one flat colour/);
   assert.equal(await problemsOf("framed-good", page({ style: framed })), "");
+  const scaled = (by) => framed.replace("}", `transform: scale(${by}); transform-origin: 0 0; }`);
+  assert.equal(await problemsOf("small", page({ style: scaled(0.3) })), "");
+  assert.match(await problemsOf("large", page({ paint: false, style: scaled(2) })), /colony canvas is one flat colour/);
   const covered = page({ style: "body::after { content: ''; position: fixed; inset: 0; background: #fff; }" });
   assert.match(await problemsOf("covered", covered), /colony canvas is one flat colour/);
 });
