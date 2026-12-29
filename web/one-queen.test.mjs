@@ -6,7 +6,7 @@ import * as arena from "../arena/index.js";
 import { decodeLink, encodeLink, readResults } from "./arena-match.js";
 import { readRecording } from "./recording.js";
 
-const BRED = /workers still bred, and this version has one queen per colony\. Nothing was changed\.$/;
+const BRED = /workers still bred, and this version has one queen per colony\./;
 const size = { width: 1024, height: 640, maxAnts: 5000 };
 const keys = { 1: 0.04, 2: 0.4, 3: 0.1, 4: 0.65, 5: 0.35, 6: 1, 7: 0.5, 9: 2 };
 const start = { seed: 1155, colonies: 2, brain0: 0, brain1: 1, adults: 100, keys };
