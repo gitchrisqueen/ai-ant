@@ -819,6 +819,10 @@ body:not(.is-watching) .watch-only {
   min-width: 0;
 }
 
+#view-arena > p {
+  margin: 0;
+}
+
 #watch-details p {
   margin: 4px 0 0;
 }
