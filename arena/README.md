@@ -8,7 +8,7 @@ Compare ant colony setups head-to-head across many seeds, rate them with uncerta
 
 ### 1. Make an entry
 
-An entry is a single JSON file (at most 16 KB, plain data only — no code runs):
+An entry is a single JSON file (at most 16 KB, valid UTF-8 without NUL bytes or repeated keys, plain data only — no code runs). The machine-readable schema is published in [entry.schema.json](entry.schema.json):
 
 ```json
 {
@@ -44,9 +44,19 @@ Shipped baselines live in `arena/entries/`:
 
 ```bash
 node arena/cli.mjs check arena/entries/my-colony.json
+node arena/cli.mjs check --json arena/entries/my-colony.json
 ```
 
-Refuses unknown fields, wrong lengths, out-of-range numbers, control characters, and oversized files with clear error messages.
+Refuses unknown fields, repeated keys, wrong lengths, out-of-range numbers, control characters, and oversized files.
+
+With `--json`, `check` prints one JSON object per file on its own line to stdout and exits `0` when all files pass or `1` when any file fails (exits `2` if no files are given):
+
+```json
+{"ok":true,"hash":"...","errors":[]}
+{"ok":false,"hash":null,"errors":[{"code":"invalid_value","field":"brain"}]}
+```
+
+`--json` output never repeats text from the entry (names, authors, notes, keys, or values). Every error has a fixed `code` from `file_not_found`, `read_error`, `empty_input`, `too_large`, `invalid_utf8`, `nul_byte`, `invalid_json`, `duplicate_key`, `not_object`, `unknown_field`, `missing_field`, `invalid_type`, `invalid_value`, `empty_string`, `too_long`, `invalid_chars`, `wrong_length`, `out_of_range`, or `invalid_entry`, and a fixed `field` name (`format`, `name`, `author`, `brain`, `genes`, `genes[0]`..`genes[71]`, `settings`, `settings.5`, `settings.6`, `settings.7`, `notes`, or `null` for file/root errors).
 
 ### 3. Play a tournament and verify the results
 

@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/gitchrisqueen/ai-ant/main/arena/entry.schema.json",
+  "title": "AI_ANT Arena Entry (format 1)",
+  "description": "Data-only colony setup for the AI_ANT Arena. Files must also be valid UTF-8 JSON without NUL bytes or repeated keys, and at most 16384 UTF-8 bytes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "name", "author", "brain"],
+  "properties": {
+    "format": {
+      "description": "Entry format version. Must be 1.",
+      "type": "integer",
+      "const": 1
+    },
+    "name": {
+      "description": "Entry name: 1 to 64 single-line plain characters with at least one non-whitespace character and no control or bidirectional override characters.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[^\\S\\u0000-\\u001f]*[^\\s\\u0000-\\u001f\\u007f\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069][^\\u0000-\\u001f\\u007f\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]*$"
+    },
+    "author": {
+      "description": "Entry author: 1 to 64 single-line plain characters with at least one non-whitespace character and no control or bidirectional override characters.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[^\\S\\u0000-\\u001f]*[^\\s\\u0000-\\u001f\\u007f\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069][^\\u0000-\\u001f\\u007f\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]*$"
+    },
+    "brain": {
+      "description": "Brain kind: 0 (hand-written rules) or 1 (10-4-3 tanh neural network).",
+      "type": "integer",
+      "enum": [0, 1]
+    },
+    "genes": {
+      "description": "Optional founder gene vector of 72 finite numbers: 0..7 in [0, 1], 8..66 in [-4, 4], 67..71 unused and must be 0.",
+      "type": "array",
+      "minItems": 72,
+      "maxItems": 72,
+      "items": false,
+      "prefixItems": [
+        { "$ref": "#/$defs/bodyGene" },
+        { "$ref": "#/$defs/bodyGene" },
+        { "$ref": "#/$defs/bodyGene" },
+        { "$ref": "#/$defs/bodyGene" },
+        { "$ref": "#/$defs/bodyGene" },
+        { "$ref": "#/$defs/bodyGene" },
+        { "$ref": "#/$defs/bodyGene" },
+        { "$ref": "#/$defs/bodyGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/weightGene" },
+        { "$ref": "#/$defs/unusedGene" },
+        { "$ref": "#/$defs/unusedGene" },
+        { "$ref": "#/$defs/unusedGene" },
+        { "$ref": "#/$defs/unusedGene" },
+        { "$ref": "#/$defs/unusedGene" }
+      ]
+    },
+    "settings": {
+      "description": "Optional per-colony settings. Only keys \"5\" (forager share), \"6\" (scent strength), and \"7\" (brood feed share) are allowed.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "5": {
+          "description": "Forager share in [0, 1].",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "6": {
+          "description": "Scent strength in [0, 2].",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "7": {
+          "description": "Brood feed share in [0, 1].",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "notes": {
+      "description": "Optional plain-text notes up to 500 characters. Newlines (LF) are allowed; other control and bidirectional override characters are refused.",
+      "type": "string",
+      "maxLength": 500,
+      "pattern": "^[^\\u0000-\\u0009\\u000b-\\u001f\\u007f\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]*$"
+    }
+  },
+  "$defs": {
+    "bodyGene": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "weightGene": {
+      "type": "number",
+      "minimum": -4,
+      "maximum": 4
+    },
+    "unusedGene": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 0
+    }
+  }
+}
