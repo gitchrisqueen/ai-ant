@@ -149,7 +149,7 @@ Key 8 and `ant_set_founder` give the same world in either order, and each change
 
 **Helper ranges:** `rng_u01` maps any 32-bit unsigned word to a float from 0 up to, not including, 1 (`0 <= v < 1`). `wrap_tau` maps any finite angle in radians to a float from 0 to 2π inclusive (`0 <= v <= 2π`; a tiny negative angle plus 2π rounds to 2π in 32-bit float).
 
-**A broken range is a fault.** The engine stops in the middle of a tick and `ant_step` throws, so the memory of that world is half changed and nothing more may be read from it. The page stops drawing and asks for a reload. The browser console names the error. An angle that is not finite would also stop `wrap_tau`, but no caller can produce one: genes and settings that are not finite are refused, and headings and turns are bounded.
+**A broken range is a fault.** The engine stops in the middle of a tick and `ant_step` throws, so the memory of that world is half changed and nothing more may be read from it. The page stops drawing and asks for a reload. The browser console shows `RuntimeError: unreachable` with the calls that led to it, but not the helper's name; `./dev test` prints that, as `ensures_violation`. An angle that is not finite would also stop `wrap_tau`, but no caller can produce one: genes and settings that are not finite are refused, and headings and turns are bounded.
 
 **One queen (key 9 = 2)**, not yet the default. Each colony has one queen with two gene sets, A and B, and her mate's set, M, which she keeps for life. The queen is not an ant on the field.
 
