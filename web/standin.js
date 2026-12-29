@@ -1035,11 +1035,6 @@ function createWorldInstance(opts) {
       return 0;
     },
 
-    // The stand-in has no queen (docs/contract.md: 0 when key 9 is not 2).
-    readQueen() {
-      return 0;
-    },
-
     input(kind, x, y, value) {
       if (world.freed || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(value)) return false;
       const cx = clamp(x, 6, world.width - 6);
