@@ -760,6 +760,35 @@ test("a built-in property name is not a command, and fairness refuses file names
   }
 });
 
+test("text check never prints control characters or long names from an entry or a file name", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ai-ant-hostile-text-"));
+  try {
+    const entry = { format: 1, name: "a", author: "b", brain: 0 };
+    const bad = {
+      "key.json": JSON.stringify({ ...entry, "\u001b[2J\rOK": 1, "\u202eevil": 1, ["k".repeat(10000)]: 1 }),
+      "setting.json": JSON.stringify({ ...entry, settings: { "\u009b31m": 1 } }),
+      "syntax.json": '{"name": \u001b[2J',
+      "brain.json": JSON.stringify({ ...entry, brain: "\u009b2J\u202e" }),
+      "\u001b[2Jname.json": "{}",
+    };
+    for (const [name, text] of Object.entries(bad)) {
+      writeFileSync(join(dir, name), text);
+      const res = runCli(["check", join(dir, name)]);
+      assert.equal(res.status, 1);
+      assert.doesNotMatch(res.stdout + res.stderr, /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/);
+      assert.ok(res.stderr.length < 1500, `${res.stderr.length} characters`);
+    }
+    const run = runCli(["run", "--fake", ...Object.keys(bad).map((name) => join(dir, name)).reverse()]);
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /Invalid entry .*\\u001b\[2Jname\.json/);
+    assert.doesNotMatch(run.stdout + run.stderr, /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e]/);
+    assert.match(checkEntry({ ...entry, extra: 1 }).error, /Unexpected field "extra"/);
+    assert.equal(checkEntry("{]").error, "Invalid JSON at position 1.");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("checkEntry counts Unicode code points to match entry.schema.json, and schema description states its limits", () => {
   const tmp = mkdtempSync(join(tmpdir(), "ai-ant-codepoints-"));
   try {

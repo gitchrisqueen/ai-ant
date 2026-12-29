@@ -52,7 +52,7 @@ Refuses unknown fields, duplicate keys, wrong lengths, out-of-range numbers, con
 
 Pass `--` before file names that start with `-` or `--`; unknown options before `--` exit with code `2` and print usage.
 
-With `--json`, `check` prints one JSON object per file on its own line to stdout and exits `0` when all files pass or `1` when any file fails (exits `2` on usage errors or if no files are given):
+With `--json`, `check` prints one JSON object per file on its own line to stdout and exits `0` when all files pass or `1` when any file fails (exits `2` on usage errors or if no files are given). The lines come in the order the files were given; they do not name the file:
 
 ```json
 {"ok":true,"hash":"...","errors":[]}

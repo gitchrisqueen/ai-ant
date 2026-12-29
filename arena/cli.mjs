@@ -382,18 +382,18 @@ async function cmdCheck(opts, files) {
       res = readEntryFileSafe(file);
     } catch (err) {
       allOk = false;
-      console.error(`FAIL ${file}: ${err instanceof Error ? err.message : String(err)}`);
+      console.error(`FAIL ${printable(file)}: ${printable(err instanceof Error ? err.message : err)}`);
       continue;
     }
     if (res.ok) {
       console.log(
-        `OK   ${file}  name=${JSON.stringify(res.entry.name)}  brain=${res.entry.brain}  sha256=${res.hash.slice(0, 12)}`,
+        `OK   ${printable(file)}  name=${JSON.stringify(res.entry.name)}  brain=${res.entry.brain}  sha256=${res.hash.slice(0, 12)}`,
       );
     } else {
       allOk = false;
-      console.error(`FAIL ${file}`);
+      console.error(`FAIL ${printable(file)}`);
       for (const e of res.errors) {
-        console.error(`  - ${e}`);
+        console.error(`  - ${printable(e)}`);
       }
     }
   }
@@ -655,9 +655,9 @@ async function cmdVerify(opts, files) {
       `VERIFIED ${abs}: ${report.checkedMatches} matches replayed, all ant_hashes, scores, entry hashes, and rankings match (module sha256=${loaded.sha256.slice(0, 12)}).`,
     );
   } else {
-    console.error(`FAILED verification for ${abs} (${report.errors.length} error(s)):`);
+    console.error(`FAILED verification for ${printable(abs)} (${report.errors.length} error(s)):`);
     for (const err of report.errors) {
-      console.error(`  - ${err}`);
+      console.error(`  - ${printable(err)}`);
     }
     process.exitCode = 1;
   }
@@ -809,6 +809,14 @@ async function cmdFairness(opts) {
   }
 }
 
+/** Text from a file or a file name, made safe to print: control and direction characters become escapes. */
+function printable(text) {
+  return String(text).replace(
+    /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g,
+    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+}
+
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   if (!cmd || cmd === "--help" || cmd === "-h") {
@@ -861,7 +869,7 @@ function isCliEntrypoint() {
 
 if (isCliEntrypoint()) {
   main().catch((err) => {
-    console.error(err instanceof Error ? err.message : String(err));
+    console.error(printable(err instanceof Error ? err.message : err));
     process.exitCode = 1;
   });
 }

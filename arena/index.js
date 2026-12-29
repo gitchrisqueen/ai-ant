@@ -267,6 +267,11 @@ function safeValueLabel(val, quoteStrings) {
   return Array.isArray(val) ? "array" : typeof val;
 }
 
+/** An unknown key for a message. It is a stranger's text, so a long or unprintable one is not repeated. */
+function keyLabel(key) {
+  return key.length <= 40 && !hasDisallowedControlChars(key, false) ? `"${key}"` : "(name too long or not plain text)";
+}
+
 function dedupeIssues(issues) {
   const seen = new Set();
   return issues.filter((e) => {
@@ -372,7 +377,9 @@ export function checkEntry(json) {
     try {
       raw = JSON.parse(json);
     } catch (err) {
-      return failOne("invalid_json", `Invalid JSON: ${err instanceof Error ? err.message : String(err)}`);
+      // Some engines quote the text in their message. Keep only the place.
+      const place = /position \d+/.exec(String(err?.message));
+      return failOne("invalid_json", `Invalid JSON${place ? ` at ${place[0]}` : ""}.`);
     }
   } else if (json instanceof Uint8Array) {
     if (json.length === 0) return failOne("empty_input", "Entry bytes are empty.");
@@ -395,7 +402,7 @@ export function checkEntry(json) {
   const allowedTop = new Set(ALLOWED_ENTRY_KEYS);
   for (const key of Object.keys(raw)) {
     if (!allowedTop.has(key)) {
-      addError("unknown_field", null, `Unexpected field "${key}". Allowed fields are: ${ALLOWED_ENTRY_KEYS.join(", ")}.`);
+      addError("unknown_field", null, `Unexpected field ${keyLabel(key)}. Allowed fields are: ${ALLOWED_ENTRY_KEYS.join(", ")}.`);
     }
   }
 
@@ -466,7 +473,7 @@ export function checkEntry(json) {
       cleanSettings = {};
       for (const key of Object.keys(raw.settings)) {
         if (!allowedSettings.has(key)) {
-          addError("unknown_field", "settings", `Setting "${key}" is not allowed in an entry. Only per-colony keys ${ALLOWED_ENTRY_SETTING_KEYS.join(", ")} are allowed.`);
+          addError("unknown_field", "settings", `Setting ${keyLabel(key)} is not allowed in an entry. Only per-colony keys ${ALLOWED_ENTRY_SETTING_KEYS.join(", ")} are allowed.`);
           continue;
         }
         const val = raw.settings[key];
