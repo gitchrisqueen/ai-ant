@@ -2,7 +2,7 @@
 // Zero external assets: sprite ants (ants.js), ground and scent (ground.js), shapes for food, walls and nests.
 
 import { WORLD_W, WORLD_H, FIELD_W, FIELD_H, ANT_STRIDE, THING_STRIDE } from "./engine.js";
-import { createProgram } from "./gl.js";
+import { createProgram, uniforms } from "./gl.js";
 import { createAntPass } from "./ants.js";
 import { createGroundPass } from "./ground.js";
 import { createFoodPass, heapRadius, MAX_GRAINS } from "./food.js";
@@ -10,6 +10,41 @@ import { createLabels } from "./labels.js";
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
+}
+
+export const WALL_STRIDE = 3; // x, y, radius
+export const WALL_OUTLINE = 1.2; // world units (docs/graphics.md)
+export const WALL_SHADOW = [1.8, 2.4]; // world units, down-right from top-left light
+
+/** Thickness of a wall's inset outline in world units; the outer edge stays at `radius`. */
+export function wallOutlineWidth(radius, pxPerUnit, dpr = 1) {
+  if (!(radius > 0)) return 0;
+  const minUnits = pxPerUnit > 0 ? (1.2 * dpr) / pxPerUnit : WALL_OUTLINE;
+  return Math.min(radius * 0.35, Math.max(WALL_OUTLINE, minUnits));
+}
+
+/** Weights (0 to 1) for world-space cracks and fine stone grit at this zoom level. */
+export function wallDetail(zoom) {
+  return {
+    crack: clamp((zoom - 1.4) / 1.4, 0, 1),
+    grit: clamp((zoom - 3.5) / 3.5, 0, 1),
+  };
+}
+
+/** Write every wall's (x, y, radius) into `out` and return how many walls were packed. */
+export function packWalls(things, thingCount, out) {
+  let n = 0;
+  for (let i = 0; i < thingCount; i++) {
+    const o = i * THING_STRIDE;
+    const radius = things[o + 3];
+    if (things[o] !== 2 || !(radius > 0)) continue;
+    const w = n * WALL_STRIDE;
+    out[w] = things[o + 1];
+    out[w + 1] = things[o + 2];
+    out[w + 2] = radius;
+    n++;
+  }
+  return n;
 }
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -30,8 +65,9 @@ const PALETTES = {
     food: hex("#C9B24A"),
     foodEdge: hex("#6B5E12"),
     foodHi: hex("#E0CB6A"),
-    wall: [0.39, 0.37, 0.34],
-    wallHi: [0.52, 0.49, 0.45],
+    wall: hex("#6E6A66"),
+    wallOutline: hex("#3E3B38"),
+    wallShadow: 0.16,
     nestFill: [0.86, 0.82, 0.74],
     nestCore: [0.32, 0.26, 0.21],
     morsel: hex("#C9B24A"),
@@ -51,8 +87,9 @@ const PALETTES = {
     food: hex("#D8C65A"),
     foodEdge: hex("#4A4210"),
     foodHi: hex("#EBDD86"),
-    wall: [0.28, 0.29, 0.27],
-    wallHi: [0.39, 0.40, 0.37],
+    wall: hex("#85827C"),
+    wallOutline: hex("#54524D"),
+    wallShadow: 0.34,
     nestFill: [0.17, 0.18, 0.16],
     nestCore: [0.06, 0.07, 0.06],
     morsel: hex("#D8C65A"),
@@ -91,6 +128,174 @@ function rgbCss(c, a = 1) {
   return `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`;
 }
 
+// Walls are drawn in three passes: all shadows, then all outlines at real radius, then all fills.
+// Shading uses world position only, so overlapping walls merge into one stone slab without seams.
+const WALL_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 a_corner;
+layout(location = 1) in vec3 a_wall; // x, y, radius
+
+uniform vec4 u_view;
+uniform float u_pass;       // 0 shadow, 1 outline, 2 fill
+uniform float u_outlineMin; // minimum inset outline width, world units
+uniform float u_aa;         // anti-aliasing half-width, world units
+
+out vec2 v_local;
+out vec2 v_world;
+flat out float v_radius;
+
+void main() {
+  vec2 center = a_wall.xy;
+  float radius = a_wall.z;
+  float r;
+  float pad;
+  if (u_pass < 0.5) {
+    center += vec2(${WALL_SHADOW[0]}, ${WALL_SHADOW[1]});
+    r = radius;
+    pad = r + 2.5;
+  } else if (u_pass < 1.5) {
+    r = radius;
+    pad = r + u_aa + 1.0;
+  } else {
+    float outline = min(radius * 0.35, u_outlineMin);
+    r = max(0.0, radius - outline);
+    pad = r + u_aa + 1.0;
+  }
+  if (center.x + pad < u_view.x || center.x - pad > u_view.x + u_view.z ||
+      center.y + pad < u_view.y || center.y - pad > u_view.y + u_view.w) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
+  vec2 local = a_corner * pad;
+  vec2 worldPos = center + local;
+  v_local = local;
+  v_world = worldPos;
+  v_radius = r;
+  gl_Position = vec4(
+    (worldPos.x - u_view.x) / u_view.z * 2.0 - 1.0,
+    1.0 - (worldPos.y - u_view.y) / u_view.w * 2.0,
+    0.0, 1.0
+  );
+}`;
+
+const WALL_FS = `#version 300 es
+precision highp float;
+in vec2 v_local;
+in vec2 v_world;
+flat in float v_radius;
+
+uniform float u_pass;
+uniform float u_aa;
+uniform float u_px;          // device pixels per world unit
+uniform vec3 u_wall;
+uniform vec3 u_wallOutline;
+uniform float u_shadowAlpha;
+uniform float u_crack;
+uniform float u_grit;
+out vec4 outColor;
+
+float hash1(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+vec2 hash2(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash1(i);
+  float b = hash1(i + vec2(1.0, 0.0));
+  float c = hash1(i + vec2(0.0, 1.0));
+  float d = hash1(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+void main() {
+  float d = length(v_local);
+  if (u_pass < 0.5) {
+    float a = 1.0 - smoothstep(v_radius - 2.2, v_radius + 1.6, d);
+    if (a < 0.004) discard;
+    outColor = vec4(0.0, 0.0, 0.0, u_shadowAlpha * a);
+    return;
+  }
+  float a = 1.0 - smoothstep(v_radius - u_aa, v_radius + u_aa, d);
+  if (a < 0.004) discard;
+  if (u_pass < 1.5) {
+    outColor = vec4(u_wallOutline, a);
+    return;
+  }
+
+  // Broad mineral tone variation, continuous across overlapping walls
+  float broad = vnoise(v_world / 24.0) - 0.5;
+  vec3 col = u_wall * (1.0 + broad * 0.08);
+
+  if (u_crack > 0.01) {
+    vec2 warp = vec2(vnoise(v_world / 12.0 + 3.1), vnoise(v_world / 12.0 + 17.7)) - 0.5;
+    vec2 p = v_world / 20.0 + warp * 0.45;
+    vec2 cell = floor(p);
+    vec2 f = p - cell;
+
+    float d1 = 8.0;
+    float d2 = 8.0;
+    vec2 r1 = vec2(0.0);
+    vec2 r2 = vec2(0.0);
+    float id1 = 0.0;
+
+    for (int j = -1; j <= 1; j++) {
+      for (int i = -1; i <= 1; i++) {
+        vec2 g = vec2(float(i), float(j));
+        vec2 o = 0.15 + 0.7 * hash2(cell + g);
+        vec2 r = g + o - f;
+        float dd = dot(r, r);
+        if (dd < d1) {
+          d2 = d1; r2 = r1;
+          d1 = dd; r1 = r;
+          id1 = hash1(cell + g + 19.3);
+        } else if (dd < d2) {
+          d2 = dd; r2 = r;
+        }
+      }
+    }
+
+    col *= 1.0 + (id1 - 0.5) * 0.06 * u_crack;
+    vec2 diff = r2 - r1;
+    float len = length(diff);
+    vec2 dir = len > 1e-5 ? diff / len : vec2(1.0, 0.0);
+    float edge = dot(0.5 * (r1 + r2), dir) * 20.0;
+
+    float mask = smoothstep(0.28, 0.62, vnoise(v_world / 26.0 + 9.4));
+    float width = max(0.32, 0.65 / u_px);
+    float feather = max(0.22, 0.85 / u_px);
+    float crack = (1.0 - smoothstep(width, width + feather, edge)) * mask * u_crack;
+    float lit = smoothstep(0.0, 0.8, dot(dir, vec2(-0.6, -0.75)));
+    float lip = (1.0 - smoothstep(width + feather, width + feather + max(0.5, 1.2 / u_px), edge)) * (1.0 - crack) * lit * mask * u_crack;
+
+    col = mix(col, u_wallOutline * 0.85, crack * 0.72);
+    col += vec3(0.06) * lip;
+  }
+
+  if (u_grit > 0.01) {
+    float g1 = vnoise(v_world * 0.45) - 0.5;
+    float g2 = vnoise(v_world * 1.35 + 41.2);
+    float speck = smoothstep(0.75, 0.93, g2) * 0.08 - smoothstep(0.77, 0.94, 1.0 - g2) * 0.07;
+    col *= 1.0 + (g1 * 0.08 + speck) * u_grit;
+  }
+
+  outColor = vec4(col, a);
+}`;
+
+const WALL_UNIFORMS = [
+  "u_view", "u_pass", "u_outlineMin", "u_aa", "u_px",
+  "u_wall", "u_wallOutline", "u_shadowAlpha", "u_crack", "u_grit",
+];
+
 const THING_VS = `#version 300 es
 precision highp float;
 layout(location = 0) in vec2 a_corner;
@@ -99,14 +304,12 @@ layout(location = 2) in float a_colony;
 
 uniform vec4 u_view;
 out vec2 v_local;
-out float v_kind;
 out float v_radius;
 out float v_colony;
 
 void main() {
   float kind = a_thing0.x;
-  float size = a_thing0.w;
-  float radius = size;
+  float radius = a_thing0.w;
   float pad = radius + 2.0;
   vec2 worldPos = a_thing0.yz + a_corner * pad;
   vec2 clip = vec2(
@@ -114,22 +317,18 @@ void main() {
     1.0 - (worldPos.y - u_view.y) / u_view.w * 2.0
   );
   v_local = a_corner * pad;
-  v_kind = kind;
   v_radius = radius;
   v_colony = a_colony;
-  // Food is drawn as grains, in food.js
-  gl_Position = kind < 1.5 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(clip, 0.0, 1.0);
+  // Food is drawn in food.js, walls in wallProg; only nests stay here
+  gl_Position = kind < 2.5 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(clip, 0.0, 1.0);
 }`;
 
 const THING_FS = `#version 300 es
 precision highp float;
 in vec2 v_local;
-in float v_kind;
 in float v_radius;
 in float v_colony;
 
-uniform vec3 u_wall;
-uniform vec3 u_wallHi;
 uniform vec3 u_nestFill;
 uniform vec3 u_nestCore;
 uniform vec3 u_col0;
@@ -142,29 +341,20 @@ void main() {
   float d = length(v_local);
   float aa = 1.2 * u_px;
 
-  if (v_kind < 2.5) {
-    // Wall: natural mineral stone
-    float alpha = 1.0 - smoothstep(v_radius - aa, v_radius + aa, d);
-    if (alpha < 0.01) discard;
-    float bevel = clamp((v_local.x * -0.5 + v_local.y * -0.5) / max(v_radius, 1.0) * 0.5 + 0.5, 0.0, 1.0);
-    vec3 col = mix(u_wall, u_wallHi, bevel * 0.45);
-    outColor = vec4(col, alpha);
-  } else {
-    // Nest: concentric earthen mound with colony-coded ring
-    vec3 rimCol = v_colony < 0.5 ? u_col0 : u_col1;
-    float outerAlpha = 1.0 - smoothstep(v_radius - aa, v_radius + aa, d);
-    if (outerAlpha < 0.01) discard;
-    vec3 col = u_nestFill;
-    // Rim ring
-    float ring = smoothstep(v_radius * 0.68, v_radius * 0.80, d) * (1.0 - smoothstep(v_radius * 0.90, v_radius, d));
-    // Colony B's ring is broken, so the nests differ without colour
-    if (v_colony > 0.5) ring *= step(fract(atan(v_local.y, v_local.x) * 8.0 / 6.2831853), 0.68);
-    col = mix(col, rimCol, ring * (0.72 + 0.12 * u_pulse));
-    // Inner dark chamber entrance
-    float core = 1.0 - smoothstep(v_radius * 0.24, v_radius * 0.42, d);
-    col = mix(col, u_nestCore, core * 0.85);
-    outColor = vec4(col, outerAlpha * 0.96);
-  }
+  // Nest: concentric earthen mound with colony-coded ring
+  vec3 rimCol = v_colony < 0.5 ? u_col0 : u_col1;
+  float outerAlpha = 1.0 - smoothstep(v_radius - aa, v_radius + aa, d);
+  if (outerAlpha < 0.01) discard;
+  vec3 col = u_nestFill;
+  // Rim ring
+  float ring = smoothstep(v_radius * 0.68, v_radius * 0.80, d) * (1.0 - smoothstep(v_radius * 0.90, v_radius, d));
+  // Colony B's ring is broken, so the nests differ without colour
+  if (v_colony > 0.5) ring *= step(fract(atan(v_local.y, v_local.x) * 8.0 / 6.2831853), 0.68);
+  col = mix(col, rimCol, ring * (0.72 + 0.12 * u_pulse));
+  // Inner dark chamber entrance
+  float core = 1.0 - smoothstep(v_radius * 0.24, v_radius * 0.42, d);
+  col = mix(col, u_nestCore, core * 0.85);
+  outColor = vec4(col, outerAlpha * 0.96);
 }`;
 
 const OVERLAY_VS = `#version 300 es
@@ -223,6 +413,7 @@ function createWebGL2Renderer(canvas, maxAnts) {
   const isSoftware = SOFTWARE.test(rendererInfo);
 
   // Programs
+  const wallProg = createProgram(gl, WALL_VS, WALL_FS);
   const thingProg = createProgram(gl, THING_VS, THING_FS);
   const overlayProg = createProgram(gl, OVERLAY_VS, OVERLAY_FS);
 
@@ -231,6 +422,24 @@ function createWebGL2Renderer(canvas, maxAnts) {
   const quadBuf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
   gl.bufferData(gl.ARRAY_BUFFER, quadCorners, gl.STATIC_DRAW);
+
+  // Walls VAO (packed x, y, radius per wall)
+  let wallBuf = new Float32Array(256 * WALL_STRIDE);
+  let wallPrev = new Float32Array(256 * WALL_STRIDE);
+  let wallCount = 0;
+  let wallUploaded = -1;
+  const wallVao = gl.createVertexArray();
+  gl.bindVertexArray(wallVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  const wallInstBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, wallInstBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, wallBuf.byteLength, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, WALL_STRIDE, gl.FLOAT, false, WALL_STRIDE * 4, 0);
+  gl.vertexAttribDivisor(1, 1);
 
   // Things VAO (up to 256 things, 5 floats each)
   const thingVao = gl.createVertexArray();
@@ -264,11 +473,10 @@ function createWebGL2Renderer(canvas, maxAnts) {
   let dpr = 1;
 
   // Cache uniform locations
+  const uWall = uniforms(gl, wallProg, WALL_UNIFORMS);
   const uThing = {
     view: gl.getUniformLocation(thingProg, "u_view"),
     px: gl.getUniformLocation(thingProg, "u_px"),
-    wall: gl.getUniformLocation(thingProg, "u_wall"),
-    wallHi: gl.getUniformLocation(thingProg, "u_wallHi"),
     nestFill: gl.getUniformLocation(thingProg, "u_nestFill"),
     nestCore: gl.getUniformLocation(thingProg, "u_nestCore"),
     col0: gl.getUniformLocation(thingProg, "u_col0"),
@@ -331,13 +539,63 @@ function createWebGL2Renderer(canvas, maxAnts) {
 
       // 1. Ground and scent, over the whole field
       const colors = SPRITE_COLORS[theme === "dark" ? "dark" : "light"];
+      const pxPerUnit = canvas.width / view.w;
       const zoom = WORLD_W / view.w;
       gl.disable(gl.BLEND);
-      ground.draw(frame, colors, canvas.width / view.w, zoom, dpr);
+      ground.draw(frame, colors, pxPerUnit, zoom, dpr);
 
       gl.enable(gl.BLEND);
 
-      // 2. Things pass (nests, walls, food)
+      // 2. Walls pass (all shadows, then all outlines at real radius, then all stone fills)
+      if (changed) {
+        if (thingCount * WALL_STRIDE > wallBuf.length) {
+          wallBuf = new Float32Array(thingCount * WALL_STRIDE);
+          wallPrev = new Float32Array(thingCount * WALL_STRIDE);
+          wallUploaded = -1;
+          gl.bindBuffer(gl.ARRAY_BUFFER, wallInstBuf);
+          gl.bufferData(gl.ARRAY_BUFFER, wallBuf.byteLength, gl.DYNAMIC_DRAW);
+        }
+        const nextCount = packWalls(things, thingCount, wallBuf);
+        let wallsChanged = nextCount !== wallUploaded;
+        if (!wallsChanged) {
+          for (let i = 0; i < nextCount * WALL_STRIDE; i++) {
+            if (wallBuf[i] !== wallPrev[i]) {
+              wallsChanged = true;
+              break;
+            }
+          }
+        }
+        wallCount = nextCount;
+        if (wallsChanged) {
+          wallUploaded = nextCount;
+          wallPrev.set(wallBuf.subarray(0, nextCount * WALL_STRIDE));
+          if (nextCount > 0) {
+            gl.bindBuffer(gl.ARRAY_BUFFER, wallInstBuf);
+            gl.bufferSubData(gl.ARRAY_BUFFER, 0, wallBuf, 0, nextCount * WALL_STRIDE);
+          }
+        }
+      }
+      if (wallCount > 0) {
+        const safePx = Math.max(pxPerUnit, 1e-4);
+        const { crack, grit } = wallDetail(zoom);
+        gl.useProgram(wallProg);
+        gl.bindVertexArray(wallVao);
+        gl.uniform4f(uWall.u_view, view.x, view.y, view.w, view.h);
+        gl.uniform1f(uWall.u_outlineMin, Math.max(WALL_OUTLINE, (1.2 * dpr) / safePx));
+        gl.uniform1f(uWall.u_aa, 0.6 / safePx);
+        gl.uniform1f(uWall.u_px, safePx);
+        gl.uniform3fv(uWall.u_wall, pal.wall);
+        gl.uniform3fv(uWall.u_wallOutline, pal.wallOutline);
+        gl.uniform1f(uWall.u_shadowAlpha, pal.wallShadow);
+        gl.uniform1f(uWall.u_crack, crack);
+        gl.uniform1f(uWall.u_grit, grit);
+        for (let pass = 0; pass < 3; pass++) {
+          gl.uniform1f(uWall.u_pass, pass);
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, wallCount);
+        }
+      }
+
+      // 3. Nests pass
       if (thingCount > 0) {
         gl.useProgram(thingProg);
         gl.bindVertexArray(thingVao);
@@ -347,8 +605,6 @@ function createWebGL2Renderer(canvas, maxAnts) {
         }
         gl.uniform4f(uThing.view, view.x, view.y, view.w, view.h);
         gl.uniform1f(uThing.px, px);
-        gl.uniform3fv(uThing.wall, pal.wall);
-        gl.uniform3fv(uThing.wallHi, pal.wallHi);
         gl.uniform3fv(uThing.nestFill, pal.nestFill);
         gl.uniform3fv(uThing.nestCore, pal.nestCore);
         gl.uniform3fv(uThing.col0, pal.col0);
@@ -357,10 +613,10 @@ function createWebGL2Renderer(canvas, maxAnts) {
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, thingCount);
       }
 
-      food.draw(frame, colors, canvas.width / view.w);
+      food.draw(frame, colors, pxPerUnit);
 
-      // 3. Ants
-      antPass.draw(frame, colors, canvas.width / view.w, zoom);
+      // 4. Ants
+      antPass.draw(frame, colors, pxPerUnit, zoom);
 
       // 4. Overlay rings (selected ant reticle & interactive tool brush cursor)
       if (selectedAnt || brush) {
@@ -397,7 +653,113 @@ function createCanvas2DRenderer(canvas) {
   const imgData = offCtx.createImageData(FIELD_W, FIELD_H);
   const px = imgData.data;
   let composed = ""; // what the offscreen image currently shows
+  let dpr = 1;
+  let wallBuf = new Float32Array(256 * WALL_STRIDE);
   const heaps = new Map();
+  const stoneTiles = new Map();
+
+  // Repeatable world-space stone tile for the 2D fallback: plain mineral mottling at 1x, cracks and
+  // grit when zoomed in. Wrapped across tile edges so overlapping walls never show a seam.
+  function stonePattern(theme, pal, cracked) {
+    const key = `${theme} ${cracked ? 1 : 0}`;
+    let pat = stoneTiles.get(key);
+    if (pat) return pat;
+    const size = cracked ? 256 : 128;
+    const tile = document.createElement("canvas");
+    tile.width = tile.height = size;
+    const g = tile.getContext("2d");
+    g.fillStyle = rgbCss(pal.wall, 1);
+    g.fillRect(0, 0, size, size);
+
+    let seed = 21155;
+    const rand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    // Subtle broad mineral mottling
+    for (let i = 0; i < 36; i++) {
+      const cx = rand() * size;
+      const cy = rand() * size;
+      const rx = (0.1 + rand() * 0.16) * size;
+      const ry = (0.08 + rand() * 0.14) * size;
+      const ang = rand() * Math.PI;
+      g.fillStyle = rand() < 0.5 ? "rgba(255,255,255,0.018)" : "rgba(0,0,0,0.022)";
+      for (const ox of [-size, 0, size]) {
+        for (const oy of [-size, 0, size]) {
+          g.beginPath();
+          g.ellipse(cx + ox, cy + oy, rx, ry, ang, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    }
+
+    if (cracked) {
+      // Seamless periodic fracture network
+      const cells = 5;
+      const step = size / cells;
+      const pts = [];
+      for (let j = 0; j < cells; j++) {
+        for (let i = 0; i < cells; i++) {
+          pts.push([(i + 0.15 + rand() * 0.7) * step, (j + 0.15 + rand() * 0.7) * step]);
+        }
+      }
+      const edges = [];
+      for (let j = 0; j < cells; j++) {
+        for (let i = 0; i < cells; i++) {
+          const a = pts[j * cells + i];
+          for (const [di, dj] of [[1, 0], [0, 1]]) {
+            if (rand() < 0.32) continue;
+            const ni = (i + di) % cells;
+            const nj = (j + dj) % cells;
+            const b0 = pts[nj * cells + ni];
+            const bx = b0[0] + (i + di >= cells ? size : 0);
+            const by = b0[1] + (j + dj >= cells ? size : 0);
+            const mx1 = a[0] + (bx - a[0]) * 0.35 + (rand() - 0.5) * 10;
+            const my1 = a[1] + (by - a[1]) * 0.35 + (rand() - 0.5) * 10;
+            const mx2 = a[0] + (bx - a[0]) * 0.68 + (rand() - 0.5) * 10;
+            const my2 = a[1] + (by - a[1]) * 0.68 + (rand() - 0.5) * 10;
+            edges.push([a[0], a[1], mx1, my1, mx2, my2, bx, by]);
+          }
+        }
+      }
+      const strokeEdges = (dx, dy, color, width) => {
+        g.strokeStyle = color;
+        g.lineWidth = width;
+        g.lineCap = "round";
+        g.lineJoin = "round";
+        g.beginPath();
+        for (const [x0, y0, mx1, my1, mx2, my2, x1, y1] of edges) {
+          for (const ox of [-size, 0, size]) {
+            for (const oy of [-size, 0, size]) {
+              g.moveTo(x0 + ox + dx, y0 + oy + dy);
+              g.lineTo(mx1 + ox + dx, my1 + oy + dy);
+              g.lineTo(mx2 + ox + dx, my2 + oy + dy);
+              g.lineTo(x1 + ox + dx, y1 + oy + dy);
+            }
+          }
+        }
+        g.stroke();
+      };
+      strokeEdges(1.1, 1.1, "rgba(255,255,255,0.08)", 1.2);
+      strokeEdges(0, 0, rgbCss(pal.wallOutline, 0.72), 1.3);
+
+      // Fine mineral grit
+      for (let i = 0; i < 320; i++) {
+        const x = rand() * size;
+        const y = rand() * size;
+        const s = 1 + rand() * 1.4;
+        g.fillStyle = rand() < 0.5 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.06)";
+        g.fillRect(x, y, s, s);
+      }
+    }
+
+    pat = ctx.createPattern(tile, "repeat") || rgbCss(pal.wall, 1);
+    if (cracked && pat && typeof pat.setTransform === "function" && typeof DOMMatrix !== "undefined") {
+      pat.setTransform(new DOMMatrix().scale(0.5));
+    }
+    stoneTiles.set(key, pat);
+    return pat;
+  }
 
   function heapSprite(grains, scale, theme, pal) {
     const key = `${grains} ${scale.toFixed(2)} ${theme}`;
@@ -428,7 +790,8 @@ function createCanvas2DRenderer(canvas) {
     rendererInfo: "Canvas 2D software fallback",
     isSoftware: true,
 
-    resize(cssW, cssH, dpr) {
+    resize(cssW, cssH, density) {
+      dpr = density;
       const pw = Math.max(1, Math.round(cssW * dpr));
       const ph = Math.max(1, Math.round(cssH * dpr));
       if (canvas.width !== pw || canvas.height !== ph) {
@@ -523,7 +886,48 @@ function createCanvas2DRenderer(canvas) {
       ctx.scale(sx, sy);
       ctx.translate(-view.x, -view.y);
 
-      // 2. Things
+      // 2. Walls (all shadows, then all outlines at real radius, then all fills)
+      if (thingCount * WALL_STRIDE > wallBuf.length) wallBuf = new Float32Array(thingCount * WALL_STRIDE);
+      const wallCount = packWalls(things, thingCount, wallBuf);
+      if (wallCount > 0) {
+        const zoom = WORLD_W / view.w;
+        ctx.fillStyle = `rgba(0,0,0,${pal.wallShadow})`;
+        ctx.beginPath();
+        for (let i = 0; i < wallCount; i++) {
+          const x = wallBuf[i * WALL_STRIDE] + WALL_SHADOW[0];
+          const y = wallBuf[i * WALL_STRIDE + 1] + WALL_SHADOW[1];
+          const r = wallBuf[i * WALL_STRIDE + 2];
+          ctx.moveTo(x + r, y);
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+
+        ctx.fillStyle = rgbCss(pal.wallOutline, 1);
+        ctx.beginPath();
+        for (let i = 0; i < wallCount; i++) {
+          const x = wallBuf[i * WALL_STRIDE];
+          const y = wallBuf[i * WALL_STRIDE + 1];
+          const r = wallBuf[i * WALL_STRIDE + 2];
+          ctx.moveTo(x + r, y);
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+
+        ctx.fillStyle = stonePattern(theme, pal, zoom >= 1.8);
+        ctx.beginPath();
+        for (let i = 0; i < wallCount; i++) {
+          const x = wallBuf[i * WALL_STRIDE];
+          const y = wallBuf[i * WALL_STRIDE + 1];
+          const r = wallBuf[i * WALL_STRIDE + 2];
+          const inner = r - wallOutlineWidth(r, sx, dpr);
+          if (inner <= 0) continue;
+          ctx.moveTo(x + inner, y);
+          ctx.arc(x, y, inner, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
+
+      // 3. Nests and food
       for (let i = 0; i < thingCount; i++) {
         const o = i * THING_STRIDE;
         const kind = things[o];
@@ -535,11 +939,6 @@ function createCanvas2DRenderer(canvas) {
           const heap = heapSprite(Math.min(MAX_GRAINS, Math.floor(size)), sx, theme, pal);
           const half = heapRadius(size) + 3;
           ctx.drawImage(heap, x - half, y - half, half * 2, half * 2);
-        } else if (kind === 2) {
-          ctx.fillStyle = rgbCss(pal.wall, 1);
-          ctx.beginPath();
-          ctx.arc(x, y, size, 0, Math.PI * 2);
-          ctx.fill();
         } else if (kind === 3) {
           ctx.fillStyle = rgbCss(pal.nestFill, 0.96);
           ctx.beginPath();
