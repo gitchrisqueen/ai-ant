@@ -106,7 +106,7 @@ async function boot() {
   if (loaded.isStandin) {
     engineBadge.textContent = "Stand-in engine (JS)";
     engineBadge.classList.add("is-standin");
-    engineBadge.title = "Running JavaScript stand-in while the compiled WebAssembly engine is absent.";
+    engineBadge.title = "Running JavaScript stand-in while the compiled WebAssembly engine is absent. It has no queen: its workers breed.";
   } else {
     engineBadge.textContent = `WebAssembly (${formatBytes(loaded.wasmBytes)})`;
     engineBadge.classList.remove("is-standin");
@@ -986,7 +986,8 @@ async function boot() {
     if (slider) slider.value = String(value);
     if (out) out.textContent = value.toFixed(2);
     if (key === 9) {
-      const who = value === 2 ? "One queen" : value === 1 ? "Workers, at random (old)" : "Workers (old recording)";
+      const queen = loaded.isStandin ? "Workers (stand-in engine)" : "One queen";
+      const who = value === 2 ? queen : value === 1 ? "Workers, at random (old)" : "Workers (old recording)";
       document.getElementById("val-key-9").textContent = who;
     }
   }
