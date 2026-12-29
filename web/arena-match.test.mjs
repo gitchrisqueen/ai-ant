@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as arena from "../arena/index.js";
 import { loadArenaEngine } from "../arena/loader.mjs";
-import { createWatch, compareResult, engineProblem, readResults, encodeLink, decodeLink, MATCH_MAX_ANTS, MAX_LINK_CHARS, MAX_ROWS, MAX_RESULTS_BYTES } from "./arena-match.js";
+import { createWatch, compareResult, engineProblem, replayVerdict, readResults, encodeLink, decodeLink, MATCH_MAX_ANTS, MAX_LINK_CHARS, MAX_ROWS, MAX_RESULTS_BYTES } from "./arena-match.js";
 
 const entry = (name) => arena.checkEntry(readFileSync(new URL(`../arena/entries/${name}.json`, import.meta.url), "utf8")).entry;
 const A = entry("trail-harvesters");
@@ -164,4 +164,14 @@ test("a recording from another or an unnamed engine build cannot be checked", ()
   assert.equal(engineProblem("a".repeat(64), "a".repeat(64)), "");
   assert.match(engineProblem("b".repeat(64), "a".repeat(64)), /different engine build/);
   assert.match(engineProblem(null, "a".repeat(64)), /does not say/);
+  const side = { score: 1, foodDelivered: 2 };
+  const result = { ant_hash: "1", a: side, b: side, winner: "draw" };
+  const recorded = { hash: "1", scoreA: 1, scoreB: 1, foodA: 2, foodB: 2, winner: "draw", moduleSha256: null };
+  assert.match(replayVerdict(result, recorded, "x").text, /^\? Not checked: .*world, score and winner here are the same/);
+  assert.deepEqual(replayVerdict(result, { ...recorded, winner: "a" }, "x"), {
+    same: "unknown",
+    text: "? Not checked: the file does not say which engine build recorded it. Here the world is the same, but the file's winner is different.",
+  });
+  assert.match(replayVerdict(result, { ...recorded, moduleSha256: "x" }, "x").text, /^✓ Match/);
+  assert.match(replayVerdict(result, { ...recorded, hash: "2", moduleSha256: "x" }, "x").text, /^✗ No match: the final world differs/);
 });

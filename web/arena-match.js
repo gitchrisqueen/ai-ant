@@ -99,6 +99,17 @@ export function engineProblem(recorded, loaded) {
   return recorded === loaded ? "" : "the file was recorded with a different engine build";
 }
 
+/** What the page says at the end of a replay. `same` is "true", "false" or "unknown". */
+export function replayVerdict(result, recorded, loaded) {
+  const { same, why } = compareResult(result, recorded);
+  const problem = engineProblem(recorded.moduleSha256, loaded);
+  if (problem) {
+    const here = same ? "The final world, score and winner here are the same as the file's." : `Here ${why}.`;
+    return { same: "unknown", text: `? Not checked: ${problem}. ${here}` };
+  }
+  return { same: String(same), text: same ? "✓ Match: same as the recording." : `✗ No match: ${why}. Recorded hash ${recorded.hash}.` };
+}
+
 /** Read the text of an Arena results file. Returns { rows, moduleSha256 } or { error }. */
 export function readResults(arena, text) {
   const refuse = (why) => ({ error: `This file cannot be used: ${why}.` });

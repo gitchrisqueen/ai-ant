@@ -3,8 +3,7 @@
 
 import {
   createWatch,
-  compareResult,
-  engineProblem,
+  replayVerdict,
   readResults,
   encodeLink,
   decodeLink,
@@ -52,14 +51,9 @@ export function mountArenaViewer(page) {
         text = who ? `Finished: ${who} wins.` : "Finished: a draw.";
         text += ` Final hash ${result.ant_hash}.`;
         if (recorded) {
-          const { same, why } = compareResult(result, recorded);
-          const problem = engineProblem(recorded.moduleSha256, moduleSha256);
-          let verdict = same ? "✓ Match: same as the recording." : `✗ No match: ${why}. Recorded hash ${recorded.hash}.`;
-          if (problem) {
-            verdict = `? Not checked: ${problem}. The final world and score here are ${same ? "the same as" : "different from"} the file's.`;
-          }
-          el("watch-verdict").textContent = verdict;
-          el("watch-verdict").dataset.same = problem ? "unknown" : String(same);
+          const verdict = replayVerdict(result, recorded, moduleSha256);
+          el("watch-verdict").textContent = verdict.text;
+          el("watch-verdict").dataset.same = verdict.same;
         }
         page.finish();
       }
