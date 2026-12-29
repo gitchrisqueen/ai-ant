@@ -104,29 +104,37 @@ figcaption { font-size: 0.875rem; color: var(--muted); padding-top: 0.5rem; }
 
 section { padding: 40px 16px 0; max-width: 1072px; margin: 0 auto; }
 
-.key, .flow, .tests, .join { list-style: none; margin: 0; padding: 0; }
+.try ol, .flow, .tests, .join { list-style: none; margin: 0; padding: 0; }
 
 /* Prose stays a comfortable width to read at every screen size. */
 p, li, dd, figcaption, summary { max-width: 56ch; text-wrap: pretty; }
 
-/* The key draws things as the pictures do. */
-.key { display: flex; flex-wrap: wrap; gap: 10px 22px; }
-.key li { display: flex; align-items: center; gap: 8px; }
-.icon { flex: none; width: 28px; height: 28px; }
-.icon.nest { border: 5px solid; border-color: var(--nest-a) var(--nest-b) var(--nest-b) var(--nest-a); border-radius: 50%; background: radial-gradient(circle, var(--muted) 0 4px, transparent 5px); }
-.icon.food {
-  --grain: var(--accent-food) 0 2.5px, var(--food-edge) 3px 4px, transparent 4.5px;
-  background:
-    radial-gradient(circle at 50% 50%, var(--grain)), radial-gradient(circle at 22% 40%, var(--grain)),
-    radial-gradient(circle at 78% 42%, var(--grain)), radial-gradient(circle at 34% 78%, var(--grain)),
-    radial-gradient(circle at 68% 76%, var(--grain)), radial-gradient(circle at 50% 18%, var(--grain));
+/* The field picture carries HTML labels anchored by percentage so they stay sharp at every width. */
+.labelled-frame { position: relative; }
+.labelled picture img { width: 100%; border: 1px solid var(--border); background: var(--panel); }
+.labelled-label {
+  position: absolute;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--border-input);
+  padding: 2px 8px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
 }
-.icon.scent { border-radius: 14px; transform: rotate(-35deg) scaleY(0.62); background: linear-gradient(var(--scent-a) 0 50%, var(--scent-b) 50% 100%); }
-.icon.wall { height: 11px; border-radius: 6px; transform: rotate(-35deg); background: var(--wall); }
-:root { --food-edge: #6b5e12; --nest-a: #7a2508; --nest-b: #0a3a5e; --scent-a: #e8853f; --scent-b: #4e9bd1; --wall: #6e6a66; }
-@media (prefers-color-scheme: dark) {
-  :root { --food-edge: #4a4210; --nest-a: #ffb27a; --nest-b: #8fd3ff; --scent-a: #b4501a; --scent-b: #1f6a9e; --wall: #85827c; }
+.labelled-label.at-nest { left: 23%; top: 50%; transform: translate(-100%, -50%); }
+.labelled-label.at-wall { left: 22.9%; top: 75%; transform: translate(0, -50%); }
+.labelled-label.at-scent { left: 69.5%; top: 70.5%; transform: translate(-100%, -50%); }
+.labelled-label.at-food { left: 69.2%; top: 85.5%; transform: translate(-100%, -50%); }
+@media (max-width: 639px) {
+  .labelled-label { font-size: 0.75rem; padding: 1px 5px; }
 }
+
+.try li { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.try li:first-child { padding-top: 0; }
+.try strong { display: block; font: 600 1.25rem/1.25 var(--font-serif); margin-bottom: 4px; }
+.try p { margin: 8px 0 0; }
 
 .cards { display: grid; gap: 24px; }
 .card picture img { width: 100%; border: 1px solid var(--border); background: var(--panel); }
@@ -201,20 +209,25 @@ footer {
 footer p { margin: 0 auto 0.25rem; }
 
 @media (min-width: 640px) {
-  .cards { grid-template-columns: repeat(2, 1fr); align-items: start; }
-  .card.wide { grid-column: 1 / -1; }
-  /* The three smaller pictures share one shape, so their captions line up. */
-  .card:not(.wide) picture img { aspect-ratio: 4 / 3; object-fit: cover; object-position: top; }
+  .cards { grid-template-columns: repeat(3, 1fr); align-items: start; }
+  /* The three pictures share one shape, so their captions line up. */
+  .card picture img { aspect-ratio: 4 / 3; object-fit: cover; object-position: top; }
   .facts { max-width: 56ch; }
   .shot figcaption { padding-left: 0; padding-right: 0; }
-  .hero { max-width: 720px; margin: 0 auto; }
+  .hero { max-width: 1072px; margin: 0 auto; }
+  .hero .shot { margin: 0 16px; }
 }
 
 @media (min-width: 960px) {
   section { padding-top: 64px; }
-  .cards { grid-template-columns: repeat(3, 1fr); }
+  .what-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 32px; align-items: center; }
   .hero { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 32px; align-items: center; max-width: 1072px; padding: 48px 16px 0; }
   .hero-words { display: block; }
+  .hero .shot { margin: 0; }
+  /* The heading stands beside its list, as the words stand beside the picture above. */
+  .try { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 32px; }
+  .try ol, .try p { grid-column: 2; }
+  .try h2 { grid-row: 1; }
   .hero h1 { font-size: 2.375rem; }
   .hero h1, .hero .actions, .hero .small { padding: 0; }
 }
