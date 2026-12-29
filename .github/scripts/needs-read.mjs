@@ -1,21 +1,25 @@
-// Names the changed files that decide what is checked, built or published, so that a person reads them.
+// Names the changed files that decide what is checked, built or published, so that someone reads them.
 // Usage: git diff --no-renames --name-only -z BASE...HEAD | node .github/scripts/needs-read.mjs
 // Product source (the engine, the page) is not listed: it is what gets checked, not what does the checking.
 import { appendFileSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
+// Letter case is ignored: on a disk that ignores it, `.GitHub/x` is `.github/x`.
 const RULES = [
-  /^\.github\//, // workflows, actions, check scripts, this list, lint settings
-  /^tools\/release\//, // release config, pre-check, site checks, their lockfile
-  /^(dev|LICENSE|THIRD-PARTY-NOTICES\.md)$/, // the build command, and the notices published with the site
-  /(^|\/)[^/]*Dockerfile[^/]*$|(^|\/)\.dockerignore$/,
-  /(^|\/)(package(-lock)?\.json|package\.blood|\.npmrc|[^/]*\.lockb?|[^/]*-lock\.(json|yaml))$/,
-  /(^|\/)(build|bake)[^/]*\.(mjs|cjs|js|py|sh)$/, // web/build-site.mjs and other builders
-  /^arena\/(index\.js|loader\.mjs)$/, // run by the site build, and by the real-engine test
-  /^(smoke\/|scenarios\/[^/]*\.mjs$)/, // smoke test, scenario runner, rules and loader
-  /(^|\/)test\/|\.test\.(mjs|cjs|js)$/,
-  /(^|\/)[^/]*\.config\.(mjs|cjs|js|json)$/,
-  /(^|\/)\.(gitignore|gitattributes|gitmodules|gitleaksignore|gitleaks\.toml|markdownlint[^/]*)$/,
+  /^\.github\//i, // workflows, actions, check scripts, this list, lint settings
+  /^tools\/(release|gate)\//i, // release config, pre-check, site checks, their lockfile, the merge gate
+  /^scenarios\/baseline\.json$/i, // which scenarios must pass
+  /^web\/home\/highlight\.mjs$/i, // run by the site build
+  /^(dev|LICENSE|THIRD-PARTY-NOTICES\.md)$/i, // the build command, and the notices published with the site
+  /(^|\/)[^/]*Dockerfile[^/]*$|(^|\/)\.dockerignore$/i,
+  /(^|\/)(package(-lock)?\.json|package\.blood|\.npmrc|[^/]*\.lockb?|[^/]*-lock\.(json|yaml))$/i,
+  /(^|\/)(build|bake)[^/]*\.(mjs|cjs|js|py|sh)$/i, // web/build-site.mjs and other builders
+  /^arena\/(index\.js|loader\.mjs)$/i, // run by the site build, and by the real-engine test
+  /^(smoke\/|scenarios\/[^/]*\.mjs$)/i, // smoke test, scenario runner, rules and loader
+  /(^|\/)test\/|\.test\.(mjs|cjs|js)$|_tests?\.blood$/i,
+  /(^|\/)[^/]*\.config\.(mjs|cjs|js|json)$/i,
+  /(^|\/)\.(gitignore|gitattributes|gitmodules|gitleaksignore|gitleaks\.toml|markdownlint[^/]*)$/i,
+  /^\.claude\/|(^|\/)(AGENTS|CLAUDE)\.md$/i, // what agents that merge and release are told to do
 ];
 
 export const needsRead = (path) => RULES.some((rule) => rule.test(path));
@@ -27,7 +31,7 @@ function main() {
     .filter((path) => path && needsRead(path))
     .map((path) => path.replace(/[\x00-\x1f\x7f`]/g, "?"));
   if (files.length === 0) return;
-  console.log("::warning title=Read before merging::This pull request changes the checks or the build. A person has to read those changes.");
+  console.log("::warning title=Read before merging::This pull request changes the checks, the build, or what agents are told. An independent reviewer, a person or an agent, has to read those changes.");
   const summary = [
     "### Read before merging",
     "This pull request changes files that decide what gets checked, built or published. A green check does not vouch for them.",

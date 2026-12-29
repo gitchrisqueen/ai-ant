@@ -17,6 +17,7 @@ WebAssembly, a plain JavaScript page, an Arena where setups compete, and behavio
 | `bench/` | Frame-time benchmark of the drawing code (`./dev bench`) | developers |
 | `docs/` | `contract.md` (specification), `research/` (sources) | everyone |
 | `tools/release/` | Release tooling and site checks | `.github/workflows/release.yml` |
+| `tools/gate/` | Merge gate, defaults check, browser check | CI, the merging agent |
 | `.github/` | CI, releases, Dependabot | GitHub |
 
 ## Commands
@@ -36,6 +37,8 @@ machine with the toolchain image already built. The first run also builds the im
 | `node .github/scripts/run-tests.mjs` | Every JavaScript test. Needs `./dev wasm` first | a few s |
 | `node scenarios/run.mjs --quick --no-bench` | Smoke run of behaviour tests | 20 s |
 | `node scenarios/run.mjs --no-bench` | Behaviour tests, 10 seeds | 5 min |
+| `node tools/gate/browser-check.mjs --serve build/site --expect-commit "$(git rev-parse --short HEAD)"` | The built pages in an installed Chrome. After `./dev site` | under 1 min |
+| `tools/gate/verify-pr.sh <number>` | The merge gate, from a clean `main`. `--help` has its needs (`CHROME`, `CHROME_FLAGS`) and the clean-up after a kill | about 10 min |
 | `node .github/scripts/check-docs.mjs` | Relative links, and `CLAUDE.md` beside each `AGENTS.md` | 1 s |
 | `npm ci --ignore-scripts --prefix tools/release && bash tools/release/dry-run.sh` | Which version a fix, feature or breaking change gets. Needs Node 26.13 or later | under 1 min |
 
@@ -54,15 +57,31 @@ machine with the toolchain image already built. The first run also builds the im
 ## The `main` branch
 
 - Changes arrive only through a pull request. No force-push and no deletion.
-- The check named `blood` must pass. Keep that job id and name in `ci.yml`.
+- The required checks are `blood` and, from when the repository setting is on, `behaviour`. Keep those job ids
+  and names in `ci.yml`.
+- The repository rule "require branches to be up to date" is to be switched on after the gate merges. Until
+  then the gate alone checks that the branch holds the head of `main`.
 - Review threads must be resolved before merge.
 - Squash merge and keep the pull request title as the commit title: CI checks it.
 - Releases create tags and GitHub Releases. They never push to `main`.
-- `blood` runs the workflow and tests of the pull request itself. A change to what checks, builds or
-  publishes (the list is `.github/scripts/needs-read.mjs`) needs a human read before merging, however
-  green it is. CI names such files in the job summary, but the same change could remove that notice.
-- A pull request from a fork is never merged on green CI alone, because the fork can change the checks
-  themselves. A person or a reviewing agent first reads the diff of the workflows, scripts, `dev` and `Dockerfile`.
+- The check `behaviour` runs all behaviour scenarios when `core/`, `scenarios/`, `arena/`, `dev` or a
+  `Dockerfile` changed, and compares them with `scenarios/baseline.json`.
+- A change to the engine's default behaviour raises `defaultsVersion` in `core/defaults.json` and gives a new reason.
+- Both checks run the workflow and tests of the pull request itself. So the merging agent also runs
+  `tools/gate/verify-pr.sh <number>` from a clean checkout of `main`, and merges only the head it passed.
+- A change to what checks, builds or publishes, or to what agents are told (`AGENTS.md`, `CLAUDE.md`, `.claude/`), is
+  read by an independent reviewing agent before merging, however green it is. The list is
+  `.github/scripts/needs-read.mjs`. The gate does not judge those files.
+- The gate refuses to mix them with product code. New tests outside `tools/`, `scenarios/` and `.github/` may go with
+  their code. Changing, deleting or
+  renaming an existing test or fixture needs its own pull request, merged first.
+- `tools/release/published.txt` changes with the product change that adds or removes the published file.
+- While an issue labelled `stop` is open, nothing merges but a proven pure revert (`--recovery`). It does not
+  yet halt releases.
+- A pull request from a fork is never merged directly. It is read, then a maintainer makes it again on a
+  branch of this repository and credits the author.
+- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: the live-site
+  check, restoring the last good site, finishing a half-done release, `stop` halting deploys and an outside watcher.
 
 ## Before you say it is done
 
