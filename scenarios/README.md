@@ -84,8 +84,12 @@ To repeat it, from the repository root:
 node scenarios/valleys.mjs --jobs 3
 ```
 
-It writes `build/valleys-results.json`. The seeds and settings are fixed in the script, so the numbers should match the saved file; the time stamp and run
-time will differ. The saved run used module `b09320f8b6cf...` and took 1151 seconds on a shared 8-core machine.
+It writes `build/valleys-results.json`. The saved file is a copy of that output. The seeds and settings are fixed in
+the script, so on the same engine the numbers should match; the time stamp and run time will differ. The saved run
+used the engine of commit
+[`d8fd415`](https://github.com/gitchrisqueen/ai-ant/commit/d8fd415e997bed3a7669ad1d9e8cae26941a505a), module `b09320f8b6cf...`, and took 1151 seconds
+on a shared 8-core machine. `--jobs` changes only the time. A later engine builds another module and may give other
+numbers.
 
 A first start of this run was cut off when the session running it ended. It had printed its header line and no
 line results. The numbers above are from one complete rerun of the same commit, module and seeds.

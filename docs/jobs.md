@@ -4,11 +4,11 @@ This is a proposal for [issue 22](https://github.com/gitchrisqueen/ai-ant/issues
 
 > **What happened.** The test asked for two things: after half of the outside ants are removed, resting ants replace them within 20 seconds with the mechanism on, and not with it off. With it on they did, in 10 of 10 seeds. With it off they did too, in 10 of 10, because the engine already sends ants out whenever fewer than a set share are outside. So the test shows no gain. With it on, a colony without food also behaved wrongly: it never emptied its store, and the `growth` test failed.
 >
-> Numbers for each seed: [`jobs-results.json`](../scenarios/jobs-results.json). Code: [`9ff3efc`](https://github.com/gitchrisqueen/ai-ant/commit/9ff3efc56637350828658b4f765dcd82e60e03d1). A second try needs a new "off" case that does not refill the outside ants, fixed before it runs.
+> Numbers for each seed: [`jobs-results.json`](../scenarios/jobs-results.json). Code: commit [`9ff3efc`](https://github.com/gitchrisqueen/ai-ant/commit/9ff3efc56637350828658b4f765dcd82e60e03d1), kept on the branch `feat/job-switching`; its test is on `test/resting-ants`. A second try needs a new "off" case that does not refill the outside ants, fixed before it runs.
 
 **Model** means a small throwaway simulation outside the engine, not kept in the repo. Other numbers are design choices.
 
-**Answer: jobs yes, born bodies not yet.** Each ant should pick its job from its age, its senses and its own threshold. Big ants, at a fair price, did not pay for themselves against the planned spider. In the model the best colony had none.
+**Answer from 2026-12-28, before the test: jobs yes, born bodies not yet.** Each ant should pick its job from its age, its senses and its own threshold. Big ants, at a fair price, did not pay for themselves against the planned spider. In the model the best colony had none.
 
 ## 1. Evidence
 
@@ -31,6 +31,8 @@ This is a proposal for [issue 22](https://github.com/gitchrisqueen/ai-ant/issues
 | Build size together with the first predator | No. The spider doesn't make size matter. Wait for attacks on the nest |
 
 ## 2. Picking a job
+
+**Built, tested and not added; see "What happened" above.** The text below is the design as it was tested.
 
 Two jobs at first: **nest** and **outside**. Nursing joins with brood care, guarding with alarm. Once a second, each resting ant with enough energy leaves with this chance:
 
@@ -96,7 +98,7 @@ Two forms, so a visitor can tell them apart. These are the numbers I tested and 
 
 | Test | Passes when |
 |---|---|
-| **Recovery** | 1,000 ants, laying off, remove half the outside ants. Back to 70% of the old number within 20 s with key 18 on; not with it off |
+| **Recovery** | 1,000 ants, laying off, remove half the outside ants. Back to 70% of the old number within 20 s with key 18 on; not with it off. **Failed:** with it off the number also comes back, because the engine refills the outside ants itself. This rule needs a new "off" case |
 | **Age** | Outside ants are older than resting ants by at least 0.08 of a life span; under 0.04 with key 18 off |
 | **No harm** | 10 minutes, page defaults: food delivered with key 18 on is at least 90% of off |
 | **Off** | Keys 18 and 19 at 0: positions match the old engine for 9,000 ticks, 10 of 10 |
@@ -108,7 +110,7 @@ Two forms, so a visitor can tell them apart. These are the numbers I tested and 
 
 ## 6. Build order
 
-1. **Job switching, key 18**: section 2, two counters per nest, gene 71. This is the smallest first step. It comes **before the first predator**, because it needs no enemy and gives defence its resting reserve.
+1. **Job switching, key 18**: tried on 2026-12-29 and failed. Do not build it again from section 2. First write a new "off" case and a new pass rule, and explain why the colony without food kept its store.
 2. **Spider, alarm, beetle**, as in `docs/defence.md`, with identical bodies.
 3. **Repeat the size model** with the beetle and raids as built. Go on only if big ants pay.
 4. **Body sizes, key 19**, then drawing them, then the size mix as an Arena setting.

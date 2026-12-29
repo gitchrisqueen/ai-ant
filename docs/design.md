@@ -50,14 +50,14 @@ Generations per minute are at 16× speed, or 960 simulated seconds.
 | Option | Engine needs | Per minute | Verdict |
 |---|---|---|---|
 | Best workers breed (today) | Nothing | 7 (measured) | Reject: it selects age |
-| Valleys | Nothing: small worlds and `ant_set_founder` | 16 | **Stage 1** |
+| Valleys | Nothing: small worlds and `ant_set_founder` | 16 | **Stage 1.** Run on 2026-12-29 with one queen: [failed its rule](../scenarios/README.md#valleys-valleysmjs) |
 | Queens and males, daughters in proportion to food | Queen genes, winged brood, new nests | 6 (model) | Reject alone: near and far lines came out in the right order in only 52 to 63% of runs, where 50% is chance |
 | The same, plus a winter food bill | Also winter | 1.4 (model) | **Stage 7**: 81 to 88% after 8 winters (1 minute), 94 to 99% after 24 (3 minutes) |
 
 The third row matters most. Correct genetics alone would show a visitor nothing, because 20% more food gives only 20% more daughters. The page must say Valleys works like animal breeding: we pick the winners. In stage 7 the world does.
 
 - **Control:** random parents, with the same number of parents, mutation and worlds, always drawn beside the selected line.
-- **What would prove it false:** random parents move just as far. If only the swap test fails, the page may say "evolved" but not "adapted to this place".
+- **What would prove it false:** random parents move just as far. If only the swap test fails, the page may say "evolved" but not "adapted to this place". On 2026-12-29 both failed, so the page may say neither.
 - **Genetics for stage 7:** females carry two gene sets, males one ([Wang 2023](https://doi.org/10.3390/insects14020195)). A queen stores three: two of her own and her mate's. A worker gets a mix of the queen's two, plus the male's.
 
 ## 2. Memory and inheritance
@@ -146,7 +146,7 @@ Classes never share a table. The table of pairs is published too, because A can 
 
 | Stage | Build | Visible result | Passes when |
 |---|---|---|---|
-| **1. Valleys** | Page and scenario only, no engine change | Lines evolve side by side with their control, a generation every 4 s at 16× | 20 new lines, 8 generations: selected and random differ in the same direction in at least 16. The swap result is shown either way |
+| **1. Valleys** | Page and scenario only, no engine change | Lines evolve side by side with their control, a generation every 4 s at 16× | 20 new lines, 8 generations: selected and random differ in the same direction in at least 16. The swap result is shown either way. **Failed on 2026-12-29:** [result](../scenarios/README.md#valleys-valleysmjs) |
 | **2. Fair Arena** | "Do nothing" and scent-off as ranked entries, five world families, public seeds | The Arena shows where its seeds came from | "Do nothing" is last in every family; two people compute the same seeds |
 | **3. Job switching** | Section 3 | Resting ants replace lost ones | Test 1 |
 | **4. No-entry** | One scent layer | Closed trails in their own colour | Test 2 |
