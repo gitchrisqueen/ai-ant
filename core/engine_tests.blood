@@ -1572,3 +1572,203 @@ test "energy: a resting ant with an empty store starves after NEST_ENERGY_TICKS"
     for _ in 0u32..20u32 { step_one_tick(mut w) }
     assert w.alive == 0u32
 }
+
+// --- A dead carrier drops its load ---
+
+// Food in heaps centred exactly at (x, y).
+priv fn test_food_at(w: World, x: f32, y: f32) -> f32 {
+    let total: f32 = 0.0f32
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] == THING_FOOD && w.thing_x[t] == x && w.thing_y[t] == y {
+            total += w.thing_size[t]
+        }
+    }
+    total
+}
+
+// Adds `ants` adults to a one-colony world with no food on the ground, all resting.
+priv fn test_drop_setup(mut w: World, ants: u32) -> bool {
+    test_wall_setup(mut w)
+    w.outside_share[0] = 0.0f32
+    w.food_added = w.food_stored[0]
+    set_colony_start_adults(mut w, 0u32, ants)
+}
+
+// A load made by hand is food like any other, so the count has to hear of it.
+priv fn test_give_load(mut w: World, i: u64) {
+    w.ant_state[i] = STATE_CARRY
+    w.food_added += 1.0f64
+}
+
+// Kills the single ant by old age (0), starvation (1) or the remove-ants tool (2) while it
+// is at (400, 80).
+priv fn test_kill_one(mut w: World, cause: u32) {
+    w.ant_x[0] = 400.25f32
+    w.ant_y[0] = 80.5f32
+    if cause == 2u32 {
+        assert apply_input(mut w, 4u32, 400.0f32, 80.0f32, 5.0f32)
+        return
+    }
+    w.ant_max_age[0] = if cause == 0u32 { 1.0f32 } else { 100_000.0f32 }
+    if cause == 1u32 {
+        w.ant_energy[0] = 0.0001f32
+        w.food_added -= w.food_stored[0]
+        w.food_stored[0] = 0.0f64
+    }
+    let alive: [u32; 2] = [1u32, 0u32]
+    let outside: [u32; 2] = [1u32, 0u32]
+    step_lifecycle(mut w, 1.0f32, 1.0f32, alive, outside)
+}
+
+test "drop: a carrier that dies of age, hunger or removal leaves 1 food where it died" {
+    let causes: [u32; 3] = [0u32, 1u32, 2u32]
+    for cause in causes {
+        let .Some(w) = world_new(7u32, 512u32, 320u32, 8u32, 1u32, 0u32, 0u32) else {
+            assert false
+            return
+        }
+        assert test_drop_setup(mut w, 1u32)
+        test_give_load(mut w, 0u64)
+        test_kill_one(mut w, cause)
+        assert w.alive == 0u32
+        assert test_food_at(w, 400.25f32, 80.5f32) == 1.0f32
+        assert w.food_lost == 0.0f64
+        test_assert_food_balances(w)
+    }
+}
+
+test "drop: an ant that was not carrying leaves nothing" {
+    let causes: [u32; 3] = [0u32, 1u32, 2u32]
+    for cause in causes {
+        let .Some(w) = world_new(7u32, 512u32, 320u32, 8u32, 1u32, 0u32, 0u32) else {
+            assert false
+            return
+        }
+        assert test_drop_setup(mut w, 1u32)
+        w.ant_state[0] = STATE_SEARCH
+        test_kill_one(mut w, cause)
+        assert w.alive == 0u32 && w.thing_count == 1u32 && w.food_lost == 0.0f64
+    }
+}
+
+test "drop: another ant picks the food up and delivers it" {
+    let .Some(w) = world_new(7u32, 512u32, 320u32, 8u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert test_drop_setup(mut w, 2u32)
+    test_give_load(mut w, 0u64)
+    test_pose(mut w, 1u64, 394.0f32, 80.0f32, 0.0f32)
+    w.ant_x[0] = 400.0f32
+    w.ant_y[0] = 80.0f32
+    assert apply_input(mut w, 4u32, 400.0f32, 80.0f32, 3.0f32)
+    assert w.alive == 1u32 && test_food_at(w, 400.0f32, 80.0f32) == 1.0f32
+    step_one_tick(mut w)
+    assert w.ant_state[0] == STATE_CARRY
+    assert w.thing_count == 1u32 && w.drop_count == 0u32 && w.food_lost == 0.0f64
+    // Carried home, it counts as delivered.
+    w.ant_x[0] = 256.0f32
+    w.ant_y[0] = 160.0f32
+    step_one_tick(mut w)
+    assert w.total_delivered[0] == 1.0f64
+    test_assert_food_balances(w)
+}
+
+test "drop: onto a heap, the heap grows by 1" {
+    let .Some(w) = world_new(7u32, 512u32, 320u32, 8u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert test_drop_setup(mut w, 1u32)
+    assert apply_input(mut w, 1u32, 402.0f32, 80.0f32, 200.0f32)
+    test_give_load(mut w, 0u64)
+    test_kill_one(mut w, 2u32)
+    assert w.thing_count == 2u32 && w.drop_count == 0u32
+    assert test_food_at(w, 402.0f32, 80.0f32) == 201.0f32
+    assert w.thing_radius[1] == food_radius(201.0f32)
+    assert w.food_lost == 0.0f64
+    test_assert_food_balances(w)
+}
+
+// Kills `n` carriers far apart, one drop each.
+priv fn test_drop_many(mut w: World, n: u32) {
+    for i in 0u64..n.to_u64() {
+        test_give_load(mut w, i)
+        w.ant_x[i] = 20.0f32 + (i.to_u32() % 40u32).to_f32() * 24.0f32
+        w.ant_y[i] = 20.0f32 + (i.to_u32() / 40u32).to_f32() * 24.0f32
+    }
+    assert apply_input(mut w, 4u32, 512.0f32, 320.0f32, 2000.0f32)
+    assert w.alive == 0u32
+}
+
+priv fn test_count_kind(w: World, kind: u8) -> u32 {
+    let n: u32 = 0u32
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] == kind { n += 1u32 }
+    }
+    n
+}
+
+test "drop: past the cap the food is lost, and walls and food can still be added" {
+    let .Some(w) = world_new(7u32, 1024u32, 640u32, 100u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert test_drop_setup(mut w, 70u32)
+    test_drop_many(mut w, 70u32)
+    assert w.drop_count == DROP_CAP && w.thing_count == DROP_CAP + 1u32
+    assert w.food_lost == 6.0f64
+    test_assert_food_balances(w)
+    // Fill every other place with walls, then food: the visitor gets all 255, as before.
+    for k in 0u32..200u32 {
+        let x = 20.0f32 + (k % 40u32).to_f32() * 24.0f32
+        assert apply_input(mut w, 2u32, x, 520.0f32 + (k / 40u32).to_f32() * 24.0f32, 4.0f32)
+    }
+    for k in 0u32..55u32 {
+        assert apply_input(mut w, 1u32, 20.0f32 + k.to_f32() * 18.0f32, 480.0f32, 2.0f32)
+    }
+    assert w.thing_count.to_u64() == MAX_THINGS && w.drop_count == 0u32
+    assert test_count_kind(w, THING_WALL) == 200u32
+    assert !apply_input(mut w, 1u32, 500.0f32, 300.0f32, 2.0f32)
+    assert !apply_input(mut w, 2u32, 500.0f32, 300.0f32, 4.0f32)
+    test_assert_food_balances(w)
+    // With no place free, a dead carrier's food is lost, and counted.
+    assert set_colony_start_adults(mut w, 0u32, 1u32)
+    test_give_load(mut w, 0u64)
+    let lost = w.food_lost
+    w.ant_x[0] = 700.0f32
+    w.ant_y[0] = 200.0f32
+    assert apply_input(mut w, 4u32, 700.0f32, 200.0f32, 3.0f32)
+    assert w.food_lost == lost + 1.0f64 && w.thing_count.to_u64() == MAX_THINGS
+}
+
+test "drop: dropped food does not stop new heaps" {
+    let .Some(w) = world_new(7u32, 1024u32, 640u32, 100u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert test_drop_setup(mut w, 40u32)
+    test_drop_many(mut w, 40u32)
+    assert w.drop_count == 40u32
+    w.food_rate = 1.0f32
+    for _ in 0u32..300u32 { step_one_tick(mut w) }
+    assert test_count_kind(w, THING_FOOD) > 40u32
+    test_assert_food_balances(w)
+}
+
+test "drop: reads as food marked -2, and the hash covers the mark" {
+    let .Some(w) = world_new(7u32, 512u32, 320u32, 8u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert test_drop_setup(mut w, 1u32)
+    test_give_load(mut w, 0u64)
+    test_kill_one(mut w, 2u32)
+    let out = Vec.filled<f32>(10u64, 0.0f32)
+    assert read_things_into(w, mut out[0u64..10u64]) == 2u32
+    assert out[5] == 1.0f32 && out[6] == 400.25f32 && out[7] == 80.5f32
+    assert out[8] == 1.0f32 && out[9] == -2.0f32
+    let before = compute_hash(w)
+    w.thing_colony[1] = -1i8
+    assert compute_hash(w) != before
+}

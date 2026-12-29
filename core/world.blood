@@ -12,6 +12,10 @@ priv const TRIG_MASK: u64 = 1023
 priv const NEST_RADIUS: f32 = 24.0
 // Ticks a full tank of energy lasts inside the nest (120 s). Outside it lasts 1,800 (60 s).
 priv const NEST_ENERGY_TICKS: f32 = 3600.0
+// The colony field of a food heap that began as the load of an ant that died. Such a heap
+// does not count against the limits on new heaps and things.
+priv const FOOD_DROPPED: i8 = -2
+priv const DROP_CAP: u32 = 64
 // Largest food heap: taking one load from it is always exact in f32.
 priv const MAX_HEAP: f32 = 65_536.0
 // A gliding ant is held this far outside a wall.
@@ -204,6 +208,8 @@ priv struct World {
 
     // Things SoA (fixed capacity = MAX_THINGS = 256)
     thing_count: u32
+    // Things that are dropped loads.
+    drop_count: u32
     thing_kind: Vec<u8>
     thing_x: Vec<f32>
     thing_y: Vec<f32>
@@ -407,6 +413,7 @@ priv fn world_new(
         brood_genes: Vec.filled<f32>(cap * GENES, 0.0f32)
 
         thing_count: 0u32
+        drop_count: 0u32
         thing_kind: Vec.filled<u8>(MAX_THINGS, 0u8)
         thing_x: Vec.filled<f32>(MAX_THINGS, 0.0f32)
         thing_y: Vec.filled<f32>(MAX_THINGS, 0.0f32)
@@ -450,6 +457,15 @@ priv fn world_new(
 }
 
 priv fn add_thing(mut w: World, kind: u8, x: f32, y: f32, size: f32, colony: i8) -> bool {
+    // A dropped load gives up its place to anything else; its food is lost.
+    if w.thing_count.to_u64() >= MAX_THINGS && colony != FOOD_DROPPED && w.drop_count > 0u32 {
+        for t in 0u64..MAX_THINGS {
+            if w.thing_colony[t] == FOOD_DROPPED {
+                remove_thing_at(mut w, t)
+                break
+            }
+        }
+    }
     let idx = w.thing_count.to_u64()
     if idx >= MAX_THINGS { return false }
     w.thing_kind[idx] = kind
@@ -460,13 +476,19 @@ priv fn add_thing(mut w: World, kind: u8, x: f32, y: f32, size: f32, colony: i8)
     w.thing_colony[idx] = colony
     w.thing_count += 1u32
     w.things_dirty = true
-    if kind == THING_FOOD { w.food_added += size.to_f64() }
+    if colony == FOOD_DROPPED {
+        // The same food as before, not new food.
+        w.drop_count += 1u32
+    } else if kind == THING_FOOD {
+        w.food_added += size.to_f64()
+    }
     true
 }
 
 priv fn remove_thing_at(mut w: World, idx: u64) {
     // A crumb or an erased heap leaves the world.
     if w.thing_kind[idx] == THING_FOOD { w.food_lost += w.thing_size[idx].to_f64() }
+    if w.thing_colony[idx] == FOOD_DROPPED { w.drop_count -= 1u32 }
     let last = w.thing_count.to_u64() - 1u64
     if idx != last {
         w.thing_kind[idx] = w.thing_kind[last]
@@ -666,10 +688,36 @@ priv fn set_colony_start_adults(mut w: World, colony: u32, n: u32) -> bool {
     true
 }
 
+// The load of an ant that died at (x, y): onto the heap there, or a new heap of 1.
+priv fn drop_load(mut w: World, x: f32, y: f32) {
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] != THING_FOOD { continue }
+        let dx = x - w.thing_x[t]
+        let dy = y - w.thing_y[t]
+        let r = w.thing_radius[t]
+        if dx * dx + dy * dy > r * r { continue }
+        // Only where f32 adds exactly 1, so the food count stays exact.
+        let size = w.thing_size[t]
+        let more = size + 1.0f32
+        if more <= MAX_HEAP && more.to_f64() - size.to_f64() == 1.0f64 {
+            w.thing_size[t] = more
+            w.thing_radius[t] = food_radius(more)
+            w.things_dirty = true
+            return
+        }
+    }
+    if w.drop_count >= DROP_CAP || w.thing_count.to_u64() >= MAX_THINGS {
+        w.food_lost += 1.0f64
+        return
+    }
+    let _ = add_thing(mut w, THING_FOOD, x, y, 1.0f32, FOOD_DROPPED)
+}
+
 priv fn kill_ant_at(mut w: World, idx: u64) {
     let cu = w.ant_colony[idx].to_u64()
     w.total_deaths[cu] += 1u32
-    if w.ant_state[idx] == STATE_CARRY { w.food_lost += 1.0f64 }
+    // Before the last ant moves into this slot.
+    if w.ant_state[idx] == STATE_CARRY { drop_load(mut w, w.ant_x[idx], w.ant_y[idx]) }
     let last = w.alive.to_u64() - 1u64
     if idx != last {
         w.ant_x[idx] = w.ant_x[last]
@@ -761,7 +809,8 @@ priv fn rebuild_thing_grids(mut w: World) {
                 if fy - r < w.food_min_y[cell] { w.food_min_y[cell] = fy - r }
                 if fy + r > w.food_max_y[cell] { w.food_max_y[cell] = fy + r }
             }
-            w.food_count += 1u32
+            // Only other heaps count against the limit on new ones.
+            if w.thing_colony[i] != FOOD_DROPPED { w.food_count += 1u32 }
         } else if kind == THING_WALL {
             let wc = w.wall_count.to_u64()
             w.wall_indices[wc] = i.to_u16()
