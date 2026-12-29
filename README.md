@@ -114,8 +114,6 @@ requests are handled.
 - The nest view is a drawing made from the live counts. Ants do not dig.
 - Some modes in the page are marked as planned.
 - The phone layout was checked in browser emulation, not on a real phone.
-- The AI model for the strategist is off in the published page. A local build turns it on with
-  `AI_ANT_AI_MODELS=1 ./play --rebuild`. It needs WebGPU.
 - This grew from a Java program of 2009. The simulation does not repeat [what that program did](docs/2009-behaviour.md).
 
 ## Built with Blood
