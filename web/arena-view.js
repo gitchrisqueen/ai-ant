@@ -4,6 +4,8 @@
 import {
   createWatch,
   replayVerdict,
+  standing,
+  outcome,
   readResults,
   encodeLink,
   decodeLink,
@@ -25,7 +27,8 @@ export function mountArenaViewer(page) {
   const btnRow = el("btn-arena-replay");
   const replayStatus = el("arena-replay-status");
   const btnWatch = el("btn-arena-watch");
-  const NO_STANDIN = "Watching is off: the page is running its JavaScript stand-in, not the WebAssembly engine.";
+  const NO_STANDIN = "A match cannot be watched: the ant engine did not load, so the page runs a simpler stand-in. Reload the page or try a recent browser.";
+  const clock = (tick) => `${Math.floor(tick / 1800)}:${String(Math.floor(tick / 30) % 60).padStart(2, "0")}`; // 30 ticks a second
 
   let current = null; // { watch, a, b, spec, recorded }
   let moduleSha256 = null; // of the loaded engine, worked out for the first recorded match
@@ -38,18 +41,19 @@ export function mountArenaViewer(page) {
     if (recorded) moduleSha256 ??= arena.sha256Hex(page.moduleBytes);
     let shown = "";
     const onStep = ({ tick, stats, result }) => {
-      el("watch-clock").textContent = `seed ${spec.seed} · tick ${tick} of ${spec.ticks}`;
+      el("watch-clock").textContent = `${clock(tick)} of ${clock(spec.ticks)} (tick ${tick} of ${spec.ticks})`;
+      el("watch-seed").textContent = `Seed ${spec.seed}`;
       names.forEach((name, i) => {
         const s = stats[i];
         el(`watch-name-${i}`).textContent = name;
-        el(`watch-score-${i}`).textContent = `${Math.round(s[10])} delivered · ${Math.round(s[1])} ants`;
+        el(`watch-score-${i}`).textContent = `${Math.round(s[10])} food brought home · ${Math.round(s[1])} ants`;
       });
-      const { winner } = arena.scoreColonies(stats[0], stats[1]);
-      const who = winner === "draw" ? null : names[winner === "a" ? 0 : 1];
-      let text = who ? `${who} leads.` : "Level.";
+      const score = arena.scoreColonies(stats[0], stats[1]);
+      let text = standing(score, names);
       if (result) {
-        text = who ? `Finished: ${who} wins.` : "Finished: a draw.";
-        text += ` Final hash ${result.ant_hash}.`;
+        text = outcome(score, names);
+        el("watch-hash").textContent = result.ant_hash;
+        el("watch-details").classList.remove("hidden");
         if (recorded) {
           const verdict = replayVerdict(result, recorded, moduleSha256);
           el("watch-verdict").textContent = verdict.text;
@@ -63,11 +67,12 @@ export function mountArenaViewer(page) {
     const watch = createWatch(arena, page.engine, a, b, spec, onStep);
     current?.watch.cancel();
     current = { watch, a, b, spec, recorded };
-    el("watch-verdict").textContent = recorded ? "Replaying a recorded match; the hash is compared at the end." : "";
+    el("watch-verdict").textContent = recorded ? "Replaying a recorded match. At the end the page says whether it went the same way." : "";
     delete el("watch-verdict").dataset.same;
+    el("watch-details").classList.add("hidden");
     page.showMatch(watch.world, [a.brain, b.brain], () => show(current, arena));
+    bar.classList.remove("hidden"); // first, so that the status is read aloud
     watch.report();
-    bar.classList.remove("hidden");
 
     const link = encodeLink(a, b, spec);
     linkRow.classList.toggle("hidden", !link);
@@ -171,8 +176,8 @@ export function mountArenaViewer(page) {
     const arena = await page.loadArena();
     if (!arena) return; // the Arena view says why
     const match = decodeLink(arena, hash);
-    if (match.error) replayStatus.textContent = match.error;
-    else tryShow(match, arena, replayStatus);
+    if (match.error) el("arena-progress").textContent = match.error;
+    else tryShow(match, arena, el("arena-progress"));
   }
   window.addEventListener("hashchange", openLink);
   openLink();

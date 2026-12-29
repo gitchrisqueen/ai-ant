@@ -819,6 +819,10 @@ body:not(.is-watching) .watch-only {
   min-width: 0;
 }
 
+#watch-details p {
+  margin: 4px 0 0;
+}
+
 .arena-rows {
   width: 100%;
 }
@@ -1218,7 +1222,8 @@ button.term-link:hover:not(:disabled) {
 }
 
 .chart-head button.term-link,
-.stage-metrics button.term-link {
+.stage-metrics button.term-link,
+.watch-head button.term-link {
   font-size: inherit;
   font-family: inherit;
 }

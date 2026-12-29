@@ -83,6 +83,22 @@ export function createWatch(arena, engine, a, b, spec, onStep = () => {}) {
   return { world, report, result: () => result, cancel: () => match.cancel() };
 }
 
+const side = (winner, names) => `colony ${winner.toUpperCase()} (${names[winner === "a" ? 0 : 1]})`;
+
+/** Who is ahead now. `score` comes from scoreColonies in arena/index.js. */
+export function standing({ winner }, names) {
+  return winner === "draw" ? "Level." : `Ahead: ${side(winner, names)}.`;
+}
+
+/** Who won and why, by the same rule that scored it. */
+export function outcome({ winner, reason, foodA, foodB }, names) {
+  const [a, b] = [Math.round(foodA), Math.round(foodB)];
+  if (reason === "both_died") return "Finished: a draw. Both colonies died out.";
+  if (winner === "draw") return `Finished: a draw. Both colonies brought home ${a} food.`;
+  const why = reason === "both_alive_food" ? `with ${Math.max(a, b)} food brought home to ${Math.min(a, b)}` : "because the other colony died out";
+  return `Finished: ${side(winner, names)} wins, ${why}.`;
+}
+
 /** Whether a finished match is the recorded one: the hash decides, and the recorded scores must agree. */
 export function compareResult(result, recorded) {
   if (result.ant_hash !== recorded.hash) return { same: false, why: "the final world differs" };
@@ -105,9 +121,9 @@ export function replayVerdict(result, recorded, loaded) {
   const problem = engineProblem(recorded.moduleSha256, loaded);
   if (problem) {
     const here = same ? "The final world, score and winner here are the same as the file's." : `Here ${why}.`;
-    return { same: "unknown", text: `? Not checked: ${problem}. ${here}` };
+    return { same: "unknown", text: `? Could not check: ${problem}. ${here}` };
   }
-  return { same: String(same), text: same ? "✓ Match: same as the recording." : `✗ No match: ${why}. Recorded hash ${recorded.hash}.` };
+  return { same: String(same), text: same ? "✓ Same as the recording." : `✗ Different from the recording: ${why}. Recorded hash ${recorded.hash}.` };
 }
 
 /** Read the text of an Arena results file. Returns { rows, moduleSha256 } or { error }. */

@@ -1781,7 +1781,7 @@ async function boot() {
     // The stand-in does not match the engine's hashes, so its scores would mean nothing.
     arenaStatus.textContent = loaded.isStandin
       ? "Scored matches are off: the page is running its JavaScript stand-in, not the WebAssembly engine. You can still check entries below."
-      : "Arena ready (running on the WebAssembly engine). Pick two entries or paste JSON below.";
+      : "Ready. Pick two colonies below, or paste your own setups.";
     btnArenaRun.disabled = btnArenaWatch.disabled = loaded.isStandin;
     arenaControls.classList.remove("hidden");
 

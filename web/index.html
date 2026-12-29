@@ -52,13 +52,21 @@
     <section class="stage-col" aria-label="Colony field">
       <div class="stage-main">
       <div id="watch-bar" class="watch-bar hidden" role="group" aria-label="Arena match">
-        <div class="watch-head"><strong>Arena match</strong><span id="watch-clock"></span></div>
+        <div class="watch-head">
+          <strong>Arena match</strong>
+          <button type="button" class="term-link" data-term="tick" aria-describedby="term-hint"><span id="watch-clock"></span></button>
+          <button type="button" class="term-link" data-term="seed" aria-describedby="term-hint"><span id="watch-seed"></span></button>
+        </div>
         <div class="watch-sides">
           <div><span class="swatch a"></span>A: <strong id="watch-name-0"></strong><span id="watch-score-0"></span></div>
           <div><span class="swatch b"></span>B: <strong id="watch-name-1"></strong><span id="watch-score-1"></span></div>
         </div>
         <p id="watch-status" class="watch-text" role="status"></p>
         <p id="watch-verdict" class="watch-text watch-verdict" role="status"></p>
+        <details id="watch-details" class="hidden">
+          <summary>Technical details</summary>
+          <p>Final hash <code id="watch-hash"></code>. It is worked out from the whole world, so two runs with the same hash ended in exactly the same state.</p>
+        </details>
         <div class="watch-actions">
           <label id="watch-link-row" class="watch-link">Link to this match <input type="text" id="watch-link" readonly></label>
           <p id="watch-no-link" class="status-line hidden">These setups are too big for a link.</p>
@@ -351,6 +359,8 @@
       <h2>Arena</h2>
       <button type="button" id="btn-back-living-arena">Return to Living Colony</button>
     </div>
+    <p>A match puts two ant colonies on one field, where they share the food. When the time is up, the colony that brought more food home wins. If only one colony is still alive, that one wins.</p>
+    <p>Two example colonies are already chosen, so you can press <strong>Watch match</strong> and see them play, with pause, speed and zoom. The boxes of code are the colonies’ setups; change them only if you want to try your own.</p>
     <p id="arena-status" class="note-box">Checking for Arena module…</p>
     <div id="arena-controls" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
       <div class="arena-grid">
@@ -382,8 +392,9 @@
         <span id="arena-progress" class="status-line" aria-live="polite"></span>
       </div>
       <div id="arena-output" class="arena-results hidden"></div>
-      <div class="arena-box">
-        <strong>Replay a recorded match</strong>
+      <details class="arena-box" id="arena-replay">
+        <summary>Advanced: replay a recorded match</summary>
+        <p>For people who ran a tournament with the command-line tool and saved its results file: <code>node arena/cli.mjs run --out results.json</code>. Pick one of its matches to watch it again and check that it ends the same way.</p>
         <div class="btn-row">
           <button type="button" id="btn-arena-open-results">Open results file</button>
           <input type="file" id="arena-results-file" class="hidden" accept=".json,application/json">
@@ -392,7 +403,7 @@
         <p id="arena-row-detail" class="status-line"></p>
         <div class="btn-row"><button type="button" id="btn-arena-replay" class="hidden">Watch this match</button></div>
         <p id="arena-replay-status" class="status-line" role="status"></p>
-      </div>
+      </details>
     </div>
   </section>
   </main>

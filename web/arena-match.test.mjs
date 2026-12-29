@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as arena from "../arena/index.js";
 import { loadArenaEngine } from "../arena/loader.mjs";
-import { createWatch, compareResult, engineProblem, replayVerdict, readResults, encodeLink, decodeLink, MATCH_MAX_ANTS, MAX_LINK_CHARS, MAX_ROWS, MAX_RESULTS_BYTES } from "./arena-match.js";
+import { createWatch, compareResult, engineProblem, replayVerdict, standing, outcome, readResults, encodeLink, decodeLink, MATCH_MAX_ANTS, MAX_LINK_CHARS, MAX_ROWS, MAX_RESULTS_BYTES } from "./arena-match.js";
 
 const entry = (name) => arena.checkEntry(readFileSync(new URL(`../arena/entries/${name}.json`, import.meta.url), "utf8")).entry;
 const A = entry("trail-harvesters");
@@ -167,11 +167,24 @@ test("a recording from another or an unnamed engine build cannot be checked", ()
   const side = { score: 1, foodDelivered: 2 };
   const result = { ant_hash: "1", a: side, b: side, winner: "draw" };
   const recorded = { hash: "1", scoreA: 1, scoreB: 1, foodA: 2, foodB: 2, winner: "draw", moduleSha256: null };
-  assert.match(replayVerdict(result, recorded, "x").text, /^\? Not checked: .*world, score and winner here are the same/);
+  assert.match(replayVerdict(result, recorded, "x").text, /^\? Could not check: .*world, score and winner here are the same/);
   assert.deepEqual(replayVerdict(result, { ...recorded, winner: "a" }, "x"), {
     same: "unknown",
-    text: "? Not checked: the file does not say which engine build recorded it. Here the world is the same, but the file's winner is different.",
+    text: "? Could not check: the file does not say which engine build recorded it. Here the world is the same, but the file's winner is different.",
   });
-  assert.match(replayVerdict(result, { ...recorded, moduleSha256: "x" }, "x").text, /^✓ Match/);
-  assert.match(replayVerdict(result, { ...recorded, hash: "2", moduleSha256: "x" }, "x").text, /^✗ No match: the final world differs/);
+  assert.match(replayVerdict(result, { ...recorded, moduleSha256: "x" }, "x").text, /^✓ Same as the recording/);
+  assert.match(replayVerdict(result, { ...recorded, hash: "2", moduleSha256: "x" }, "x").text, /^✗ Different from the recording: the final world differs/);
+});
+
+test("the end of a match says who won and why, by the scoring rule", () => {
+  const names = ["Trail", "Default"];
+  const stats = (ants, food) => Object.assign(new Float32Array(20), { 1: ants, 10: food });
+  const score = (a, b) => arena.scoreColonies(stats(...a), stats(...b));
+  assert.equal(outcome(score([5, 42], [5, 37]), names), "Finished: colony A (Trail) wins, with 42 food brought home to 37.");
+  assert.equal(outcome(score([5, 3], [5, 37]), names), "Finished: colony B (Default) wins, with 37 food brought home to 3.");
+  assert.equal(outcome(score([0, 42], [5, 3]), names), "Finished: colony B (Default) wins, because the other colony died out.");
+  assert.equal(outcome(score([0, 1], [0, 2]), names), "Finished: a draw. Both colonies died out.");
+  assert.equal(outcome(score([5, 7], [5, 7]), names), "Finished: a draw. Both colonies brought home 7 food.");
+  assert.equal(standing(score([5, 7], [5, 7]), names), "Level.");
+  assert.equal(standing(score([5, 8], [5, 7]), names), "Ahead: colony A (Trail).");
 });
