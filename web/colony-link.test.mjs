@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { loadEngine } from "../scenarios/host.mjs";
 import { createPending } from "./pending.js";
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, readRecording, SETTINGS } from "./recording.js";
-import { createRunLog } from "./runlog.js";
+import { createReplay, createRunLog, runCommand, stepFrame } from "./runlog.js";
 
 const engine = await loadEngine(readFileSync(new URL("../build/ant.wasm", import.meta.url)));
 const size = { width: 1024, height: 640, maxAnts: 20000 };
@@ -158,4 +158,38 @@ test("only known fields pass, so an extra text cannot break Copy link", () => {
   assert.deepEqual(Object.keys(read.commands[0]), ["type", "kind", "x", "y", "value", "tick"]);
   assert.equal(read.start.note, undefined);
   assert.ok(encodeColonyLink(read).startsWith("#colony="));
+});
+
+test("many commands on the last tick end the replay on that tick and its hash, not a step later", () => {
+  const endTick = 40;
+  const source = buildWorld(engine, startWith(3), size);
+  const log = createRunLog(startWith(3));
+  source.step(endTick);
+  for (let i = 0; i < 30; i++) assert.ok(log.apply(source, endTick, { type: "set", colony: 0, key: 5, value: (i % 10) / 10 }));
+  const hash = String(source.hash());
+  source.free();
+
+  const world = buildWorld(engine, startWith(3), size);
+  let replay = createReplay(log.commands, endTick);
+  let tick = 0;
+  let frames = 0;
+  // One command a turn, as when each takes longer than the page's 12 ms
+  const advance = () => {
+    if (!replay?.settle(tick, (command) => assert.ok(runCommand(world, command)), () => true)) return;
+    replay = null;
+  };
+  const paused = () => replay === null;
+  const room = () => (replay ? replay.room(tick) : Infinity);
+  const step = (ticks) => {
+    world.step(ticks);
+    tick += ticks;
+  };
+  while (replay) {
+    stepFrame(4, { advance, paused, room, step });
+    assert.ok(++frames < 200, "the replay ends");
+  }
+  assert.ok(frames > 20, "the last tick was spread over frames");
+  assert.equal(tick, endTick);
+  assert.equal(String(world.hash()), hash);
+  world.free();
 });
