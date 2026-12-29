@@ -53,9 +53,28 @@ test("text from the file stays text", () => {
   const cells = body.children[0].children;
   assert.equal(cells[1].textContent, hostile);
   assert.equal(cells[1].children.length, 0);
-  assert.equal(cells[5].textContent, "not said");
+  assert.equal(cells.length, 5);
   assert.equal(cells[1].attributes["data-label"], "Setup");
   assert.equal(target.hidden, false);
+});
+
+test("a rank range that is not two ordered places is a dash", () => {
+  const shownFor = (rankRange) => readStandings({ ...real, rows: [{ ...real.rows[0], rankRange }] }).rows[0][0];
+  assert.equal(shownFor([4, 5]), "4 to 5");
+  assert.equal(shownFor([3, 3]), "3");
+  for (const bad of [[], [1], [1, 2, 3], [0, 1], [5, 4], [1.5, 2], ["1", "2"], null, undefined, 7]) {
+    assert.equal(shownFor(bad), "—", JSON.stringify(bad));
+  }
+});
+
+test("the Made with column appears only when a row says something", () => {
+  const rows = (madeWith) => [real.rows[0], { ...real.rows[1], madeWith }];
+  const quiet = readStandings({ ...real, rows: rows("not said") });
+  assert.equal(quiet.columns.includes("Made with"), false);
+  assert.ok(quiet.rows.every((row) => row.length === 5));
+  const said = readStandings({ ...real, rows: rows("ai") });
+  assert.equal(said.columns.at(-1), "Made with");
+  assert.deepEqual(said.rows.map((row) => row.at(-1)), ["not said", "ai"]);
 });
 
 test("a missing file leaves the section hidden, and it is asked for once", async () => {
