@@ -108,8 +108,10 @@ starter shaft. An engine that refuses key 21 fails both.
 - **Control, always digging (key 21 = 2).** The same test passes in fewer than 8 seeds.
 - **The population is held.** Every run ends with the ants it started with.
 
-`dig-branches` needs both. A nest is branched if it has at least 2 side arms. An arm is a dead end that you
-walk back at least 10 cells from before you meet the way to a deeper dead end.
+`dig-branches` needs all three. A nest is branched if it has at least 2 side arms. An arm is a dead end that you
+walk back at least 10 cells from before you meet the way to a deeper dead end. Of equally deep dead ends,
+one counts as the deeper, so the deepest dead end of a nest is never counted.
 
 - At least 8 of 10 nests with 400 ants are branched.
 - At most 3 of 10 nests with 50 ants are branched.
+- Every run ends with the ants it started with.

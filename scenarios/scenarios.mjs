@@ -1457,7 +1457,7 @@ const DIG_TICKS = 24000;
 const QUICK_DIG_TICKS = 2400;
 
 /** One nest of `ants` ants. Null if the engine refuses to dig. */
-function digNest(engine, seed, quick, mode, ants) {
+function digNest(engine, seed, quick, mode, ants, withArms = false) {
   const w = createOrThrow(engine, { seed: seed + DIG_SEED_OFFSET, width: 256, height: 160, maxAnts: ants, colonies: 1 });
   try {
     if (!w.set(0, 21, mode)) return null;
@@ -1474,7 +1474,9 @@ function digNest(engine, seed, quick, mode, ants) {
     const before = size();
     w.step(ticks / 4);
     const end = size();
-    return { size: end, growth: end / before - 1, arms: nestSideArms(cells), alive: getAlive(w) };
+    const nest = { size: end, growth: end / before - 1, alive: getAlive(w) };
+    if (withArms) nest.arms = nestSideArms(cells);
+    return nest;
   } finally {
     w.free();
   }
@@ -1551,18 +1553,19 @@ export const digBranchesScenario = scenario({
   passRule:
     "one colony, population held, 24000 ticks, seeds 1001 to 1010: a nest is branched if it has at least 2 side arms of 10 cells or more; branched in >= 80% seeds with 400 ants and in <= 30% seeds with 50 ants",
   runSeed(engine, seed, quick) {
-    const small = digNest(engine, seed, quick, DIG, 50);
-    const large = small && digNest(engine, seed, quick, DIG, 400);
+    const small = digNest(engine, seed, quick, DIG, 50, true);
+    const large = small && digNest(engine, seed, quick, DIG, 400, true);
     return large ? { seed, small, large } : { seed, refused: true };
   },
   aggregate(perSeed) {
-    if (perSeed.some((r) => r.refused)) return refused(perSeed, ["largeNestsBranch", "smallNestsDoNot"]);
+    if (perSeed.some((r) => r.refused)) return refused(perSeed, ["largeNestsBranch", "smallNestsDoNot", "populationHeld"]);
     const branched = (key) => perSeed.filter((r) => r[key].arms >= 2).length;
     const n = perSeed.length;
     return {
       clauses: {
         largeNestsBranch: branched("large") >= Math.ceil(n * 0.8),
         smallNestsDoNot: branched("small") <= Math.floor(n * 0.3),
+        populationHeld: perSeed.every((r) => r.small.alive === 50 && r.large.alive === 400),
       },
       summary:
         `branched: ${branched("large")}/${n} with 400 ants (side arms ${span(perSeed.map((r) => r.large.arms), 0)}), ` +
