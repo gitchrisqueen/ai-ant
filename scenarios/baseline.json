@@ -8,6 +8,7 @@
     "shock": "pass",
     "inherit-genes": "pass",
     "survive": "pass",
-    "queen": "pass"
+    "queen": "pass",
+    "spider-group": "known-failure"
   }
 }

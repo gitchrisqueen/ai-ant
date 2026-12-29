@@ -43,3 +43,17 @@ The test sets key 9 = 2 itself, before the first step. One colony per world, bot
 
 `inherit-selection` was removed: it never passed, and one queen replaces that rule. The engine no longer has the
 rule in which workers bred.
+
+## spider-group
+
+One colony of rules ants, `maxAnts` equal to the start count, key 5 = 1, and one spider released with input 6
+40 units from the nest. The run lasts until the spider is gone, at most 2,700 ticks. A spider counts as killed
+if a food heap of more than 20 lies where it last stood.
+
+- 40 ants kill it in at least 9 of 10 seeds, and 6 ants in at most 1.
+- With key 13 = 0 (ants may not fight), 40 ants kill it in none.
+- Only ants that can sense the spider fight it. After every tick, every ant whose mood byte
+  (`ant_read_moods`) is coming or biting must be within 24 units of a spider (`ant_read_creatures`), and every
+  40-ant run must have such an ant. This rests on the moods the engine reports.
+
+An engine without a spider refuses input 6, and every clause fails.
