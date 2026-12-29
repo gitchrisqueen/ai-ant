@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { layoutProblems, problems } from "./check-site.mjs";
+import { layoutProblems, listProblems, problems } from "./check-site.mjs";
 import { releasable } from "./precheck.mjs";
 
 test("releasable commit messages", () => {
@@ -111,4 +111,27 @@ test("video is allowed, and a page with the AI models switched on is refused", (
   assert.deepEqual(problems(root), []);
   writeFileSync(join(root, "ai-ant.html"), "<script>const AI_MODELS = true;</script>");
   assert.equal(problems(root).length, 1);
+});
+
+test("the published site is exactly the listed files", () => {
+  const root = mkdtempSync(join(tmpdir(), "list-"));
+  const site = join(root, "build", "site");
+  mkdirSync(join(site, "play"), { recursive: true });
+  mkdirSync(join(root, "tools", "release"), { recursive: true });
+  // The tree that built the site brings its own list.
+  writeFileSync(join(root, "tools", "release", "published.txt"), "# comment\nindex.html\nplay/app.js\nTHIRD-PARTY-NOTICES.txt\n");
+  writeFileSync(join(site, "index.html"), "<p>x</p>");
+  writeFileSync(join(site, "play", "app.js"), "");
+  assert.deepEqual(listProblems(site), []);
+
+  for (const extra of ["play/notes.json", "play/extra.js"]) {
+    writeFileSync(join(site, extra), "{}");
+    assert.deepEqual(listProblems(site), [`${join(site, extra)}: not on the list of published files`]);
+    unlinkSync(join(site, extra));
+  }
+  // Once the licence notes are in the page, the notices file has to be there too.
+  writeFileSync(join(site, "index.html"), "<!-- Copyright (c) 2026 Anomaly -->");
+  assert.match(listProblems(site).join("\n"), /THIRD-PARTY-NOTICES\.txt: listed as published, but missing/);
+  unlinkSync(join(site, "play", "app.js"));
+  assert.match(listProblems(site).join("\n"), /play\/app\.js: listed as published, but missing/);
 });
