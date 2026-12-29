@@ -6,15 +6,9 @@ import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import {
-  ENTRY_FORMAT,
-  GENE_COUNT,
   MAX_ENTRY_BYTES,
-  MAX_NAME_LENGTH,
-  MAX_AUTHOR_LENGTH,
-  MAX_NOTES_LENGTH,
   ALLOWED_ENTRY_KEYS,
   ALLOWED_ENTRY_SETTING_KEYS,
-  SETTING_RANGES,
   RESULTS_FORMAT,
   DEFAULT_MATCH_OPTIONS,
   QUICK_TOURNAMENT_SEEDS,
@@ -23,7 +17,6 @@ import {
   DEFAULT_BOOTSTRAP_CONFIDENCE,
   DEFAULT_BOOTSTRAP_SEED,
   DEFAULT_BT_PRIOR_DRAWS,
-  geneRange,
   checkEntry,
   playMatch,
   runTournament,
@@ -58,10 +51,26 @@ export const CHECK_ERROR_CODES = Object.freeze([
 
 const ALLOWED_TOP_SET = new Set(ALLOWED_ENTRY_KEYS);
 const ALLOWED_SETTING_SET = new Set(ALLOWED_ENTRY_SETTING_KEYS);
+const PRE_PARSE_ERROR_CODES = new Set([
+  "file_not_found", "read_error", "empty_input", "too_large", "invalid_utf8", "nul_byte", "invalid_json",
+]);
+
+const COMMAND_OPTIONS = {
+  check: { flags: new Set(["json", "help"]), values: new Set() },
+  run: {
+    flags: new Set(["fake", "json", "report", "help"]),
+    values: new Set([
+      "module", "host", "out", "seeds", "ticks", "max-ants",
+      "width", "height", "starting-adults", "world", "bootstrap", "jobs",
+    ]),
+  },
+  verify: { flags: new Set(["fake", "help"]), values: new Set(["module", "host", "jobs"]) },
+  fairness: { flags: new Set(["fake", "json", "report", "help"]), values: new Set(["module", "host", "seeds", "ticks", "max-ants"]) },
+};
 
 const USAGE = `Usage:
-  node arena/cli.mjs check [--json] <FILE> [FILE2 ...]
-  node arena/cli.mjs run [options] [ENTRY_FILES...]
+  node arena/cli.mjs check [--json] [--] <FILE> [FILE2 ...]
+  node arena/cli.mjs run [options] [--] [ENTRY_FILES...]
   node arena/cli.mjs verify <RESULTS_FILE> [options]
   node arena/cli.mjs fairness [options]
 
@@ -81,23 +90,36 @@ Options for check / run / verify / fairness:
   --bootstrap <n>          Bootstrap resample count (default: ${DEFAULT_BOOTSTRAP_SAMPLES})
   --jobs <n>               Parallel worker threads for run/verify (default: 1)
   --json                   Output raw JSON instead of text/tables (check / run / fairness)
+  --                       End of options; treat all following arguments as file names
 `;
 
-function parseArgs(argv) {
+function parseArgs(argv, spec) {
   const opts = {};
   const positional = [];
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === "--fake" || arg === "--json" || arg === "--report" || arg === "--help" || arg === "-h") {
-      opts[arg.replace(/^--?/, "")] = true;
+    if (arg === "--") {
+      positional.push(...argv.slice(i + 1));
+      break;
+    }
+    if (arg === "-h" || arg === "--help") {
+      opts.help = true;
     } else if (arg.startsWith("--")) {
       const key = arg.slice(2);
-      const next = argv[i + 1];
-      if (next === undefined || next.startsWith("--")) {
-        throw new Error(`Missing value for option --${key}`);
+      if (spec.flags.has(key)) {
+        opts[key] = true;
+      } else if (spec.values.has(key)) {
+        const next = argv[i + 1];
+        if (next === undefined || next.startsWith("--")) {
+          throw new Error(`Missing value for option --${key}`);
+        }
+        opts[key] = next;
+        i++;
+      } else {
+        throw new Error(`Unknown option "${arg}".`);
       }
-      opts[key] = next;
-      i++;
+    } else if (arg.startsWith("-") && arg.length > 1) {
+      throw new Error(`Unknown option "${arg}".`);
     } else {
       positional.push(arg);
     }
@@ -133,34 +155,6 @@ function parseWorldSettings(str) {
     out[k] = num;
   }
   return out;
-}
-
-function isPlainObject(value) {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
-  const proto = Object.getPrototypeOf(value);
-  return proto === Object.prototype || proto === null;
-}
-
-function hasDisallowedControlChars(str, allowNewlines) {
-  for (let i = 0; i < str.length; i++) {
-    const code = str.charCodeAt(i);
-    if (code === 0x7f) return true;
-    if (code < 0x20) {
-      if (allowNewlines && code === 0x0a) continue;
-      return true;
-    }
-    if (
-      (code >= 0x202a && code <= 0x202e) ||
-      (code >= 0x2066 && code <= 0x2069) ||
-      code === 0x200e ||
-      code === 0x200f
-    ) {
-      return true;
-    }
-  }
-  return false;
 }
 
 /**
@@ -235,121 +229,54 @@ export function findDuplicateJsonKeys(text) {
   return errors;
 }
 
-function classifyParsedEntryErrors(raw) {
-  if (!isPlainObject(raw)) {
-    return [{ code: "not_object", field: null }];
+function readAndCheckEntryFile(filePath) {
+  const abs = resolve(filePath);
+  const failFile = (code, msg, ioError) => ({
+    ok: false, entry: null, hash: null, errors: [msg], issues: [{ code, field: null }], error: msg, ioError,
+  });
+
+  let st;
+  try {
+    st = statSync(abs);
+  } catch (err) {
+    const code = err && typeof err === "object" && err.code === "ENOENT" ? "file_not_found" : "read_error";
+    return failFile(code, err instanceof Error ? err.message : String(err), err);
+  }
+  if (!st.isFile()) {
+    const msg = `EISDIR: illegal operation on a directory, read '${abs}'`;
+    return failFile("read_error", msg, new Error(msg));
+  }
+  if (st.size > MAX_ENTRY_BYTES) return failFile("too_large", `File exceeds maximum size of ${MAX_ENTRY_BYTES} bytes (got ${st.size} bytes).`);
+  if (st.size === 0) return failFile("empty_input", "Entry bytes are empty.");
+
+  let bytes;
+  try {
+    bytes = readFileSync(abs);
+  } catch (err) {
+    return failFile("read_error", err instanceof Error ? err.message : String(err), err);
+  }
+  if (bytes.length > MAX_ENTRY_BYTES) return failFile("too_large", `File exceeds maximum size of ${MAX_ENTRY_BYTES} bytes (got ${bytes.length} bytes).`);
+  if (bytes.length === 0) return failFile("empty_input", "Entry bytes are empty.");
+
+  let text;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return failFile("invalid_utf8", "Entry bytes are not valid UTF-8.");
   }
 
-  const errors = [];
+  const res = checkEntry(text);
+  const parsedJson = res.ok || !res.issues.some((e) => PRE_PARSE_ERROR_CODES.has(e.code));
+  const dupIssues = parsedJson ? findDuplicateJsonKeys(text) : [];
+  if (dupIssues.length === 0) return res;
 
-  for (const key of Object.keys(raw)) {
-    if (!ALLOWED_TOP_SET.has(key)) {
-      errors.push({ code: "unknown_field", field: null });
-    }
-  }
-
-  if (!Object.hasOwn(raw, "format")) {
-    errors.push({ code: "missing_field", field: "format" });
-  } else if (typeof raw.format !== "number") {
-    errors.push({ code: "invalid_type", field: "format" });
-  } else if (raw.format !== ENTRY_FORMAT) {
-    errors.push({ code: "invalid_value", field: "format" });
-  }
-
-  if (!Object.hasOwn(raw, "name")) {
-    errors.push({ code: "missing_field", field: "name" });
-  } else if (typeof raw.name !== "string") {
-    errors.push({ code: "invalid_type", field: "name" });
-  } else if (raw.name.trim().length === 0) {
-    errors.push({ code: "empty_string", field: "name" });
-  } else if (raw.name.length > MAX_NAME_LENGTH) {
-    errors.push({ code: "too_long", field: "name" });
-  } else if (hasDisallowedControlChars(raw.name, false)) {
-    errors.push({ code: "invalid_chars", field: "name" });
-  }
-
-  if (!Object.hasOwn(raw, "author")) {
-    errors.push({ code: "missing_field", field: "author" });
-  } else if (typeof raw.author !== "string") {
-    errors.push({ code: "invalid_type", field: "author" });
-  } else if (raw.author.trim().length === 0) {
-    errors.push({ code: "empty_string", field: "author" });
-  } else if (raw.author.length > MAX_AUTHOR_LENGTH) {
-    errors.push({ code: "too_long", field: "author" });
-  } else if (hasDisallowedControlChars(raw.author, false)) {
-    errors.push({ code: "invalid_chars", field: "author" });
-  }
-
-  if (!Object.hasOwn(raw, "brain")) {
-    errors.push({ code: "missing_field", field: "brain" });
-  } else if (typeof raw.brain !== "number") {
-    errors.push({ code: "invalid_type", field: "brain" });
-  } else if (raw.brain !== 0 && raw.brain !== 1) {
-    errors.push({ code: "invalid_value", field: "brain" });
-  }
-
-  if (Object.hasOwn(raw, "genes") && raw.genes !== undefined) {
-    if (!Array.isArray(raw.genes)) {
-      errors.push({ code: "invalid_type", field: "genes" });
-    } else if (raw.genes.length !== GENE_COUNT) {
-      errors.push({ code: "wrong_length", field: "genes" });
-    } else {
-      for (let i = 0; i < GENE_COUNT; i++) {
-        const val = raw.genes[i];
-        const [min, max] = geneRange(i);
-        if (typeof val !== "number" || !Number.isFinite(val)) {
-          errors.push({ code: "invalid_type", field: `genes[${i}]` });
-        } else if (val < min || val > max) {
-          errors.push({ code: "out_of_range", field: `genes[${i}]` });
-        }
-      }
-    }
-  }
-
-  if (Object.hasOwn(raw, "settings") && raw.settings !== undefined) {
-    if (!isPlainObject(raw.settings)) {
-      errors.push({ code: "invalid_type", field: "settings" });
-    } else {
-      for (const key of Object.keys(raw.settings)) {
-        if (!ALLOWED_SETTING_SET.has(key)) {
-          errors.push({ code: "unknown_field", field: "settings" });
-          continue;
-        }
-        const val = raw.settings[key];
-        const [min, max] = SETTING_RANGES[key];
-        if (typeof val !== "number" || !Number.isFinite(val)) {
-          errors.push({ code: "invalid_type", field: `settings.${key}` });
-        } else if (val < min || val > max) {
-          errors.push({ code: "out_of_range", field: `settings.${key}` });
-        }
-      }
-    }
-  }
-
-  if (Object.hasOwn(raw, "notes") && raw.notes !== undefined) {
-    if (typeof raw.notes !== "string") {
-      errors.push({ code: "invalid_type", field: "notes" });
-    } else if (raw.notes.length > MAX_NOTES_LENGTH) {
-      errors.push({ code: "too_long", field: "notes" });
-    } else if (hasDisallowedControlChars(raw.notes, true)) {
-      errors.push({ code: "invalid_chars", field: "notes" });
-    }
-  }
-
-  return errors;
-}
-
-function dedupeStructuredErrors(errors) {
   const seen = new Set();
-  const out = [];
-  for (const err of errors) {
-    const k = `${err.code}\0${err.field ?? ""}`;
-    if (!seen.has(k)) {
-      seen.add(k);
-      out.push(err);
-    }
-  }
-  return out;
+  const issues = [...dupIssues, ...res.issues].filter((e) => {
+    const k = `${e.code}\0${e.field ?? ""}`;
+    return seen.has(k) ? false : (seen.add(k), true);
+  });
+  const errors = [...res.errors, "Entry JSON contains a duplicate key."];
+  return { ok: false, entry: null, hash: null, errors, issues, error: errors.join(" ") };
 }
 
 /**
@@ -357,94 +284,18 @@ function dedupeStructuredErrors(errors) {
  * Never echoes any untrusted text from the file or path.
  */
 export function checkEntryFileJson(filePath) {
-  const abs = resolve(filePath);
-  let st;
   try {
-    st = statSync(abs);
-  } catch (err) {
-    const code = err && typeof err === "object" && err.code === "ENOENT" ? "file_not_found" : "read_error";
-    return { ok: false, hash: null, errors: [{ code, field: null }] };
-  }
-  if (!st.isFile()) {
-    return { ok: false, hash: null, errors: [{ code: "read_error", field: null }] };
-  }
-  if (st.size === 0) {
-    return { ok: false, hash: null, errors: [{ code: "empty_input", field: null }] };
-  }
-  if (st.size > MAX_ENTRY_BYTES) {
-    return { ok: false, hash: null, errors: [{ code: "too_large", field: null }] };
-  }
-
-  let bytes;
-  try {
-    bytes = readFileSync(abs);
+    const res = readAndCheckEntryFile(filePath);
+    if (res.ok) return { ok: true, hash: res.hash, errors: [] };
+    return { ok: false, hash: null, errors: res.issues.length > 0 ? res.issues : [{ code: "invalid_entry", field: null }] };
   } catch {
-    return { ok: false, hash: null, errors: [{ code: "read_error", field: null }] };
+    return { ok: false, hash: null, errors: [{ code: "invalid_entry", field: null }] };
   }
-  if (bytes.length === 0) {
-    return { ok: false, hash: null, errors: [{ code: "empty_input", field: null }] };
-  }
-  if (bytes.length > MAX_ENTRY_BYTES) {
-    return { ok: false, hash: null, errors: [{ code: "too_large", field: null }] };
-  }
-
-  let text;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    return { ok: false, hash: null, errors: [{ code: "invalid_utf8", field: null }] };
-  }
-  if (text.includes("\0")) {
-    return { ok: false, hash: null, errors: [{ code: "nul_byte", field: null }] };
-  }
-
-  let parsed;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return { ok: false, hash: null, errors: [{ code: "invalid_json", field: null }] };
-  }
-
-  const dupErrors = findDuplicateJsonKeys(text);
-  const res = checkEntry(bytes);
-  if (dupErrors.length === 0 && res.ok) {
-    return { ok: true, hash: res.hash, errors: [] };
-  }
-
-  const combined = dedupeStructuredErrors([...dupErrors, ...classifyParsedEntryErrors(parsed)]);
-  if (combined.length === 0) {
-    combined.push({ code: "invalid_entry", field: null });
-  }
-  return { ok: false, hash: null, errors: combined };
 }
 
 function readEntryFileSafe(filePath) {
-  const abs = resolve(filePath);
-  const st = statSync(abs);
-  if (st.size > MAX_ENTRY_BYTES) {
-    return {
-      ok: false,
-      entry: null,
-      hash: null,
-      errors: [`File exceeds maximum size of ${MAX_ENTRY_BYTES} bytes (got ${st.size} bytes).`],
-      error: `File exceeds maximum size of ${MAX_ENTRY_BYTES} bytes (got ${st.size} bytes).`,
-    };
-  }
-  const bytes = readFileSync(abs);
-  const res = checkEntry(bytes);
-  if (!res.ok) {
-    return res;
-  }
-  const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  if (findDuplicateJsonKeys(text).length > 0) {
-    return {
-      ok: false,
-      entry: null,
-      hash: null,
-      errors: ["Entry JSON contains a duplicate key."],
-      error: "Entry JSON contains a duplicate key.",
-    };
-  }
+  const res = readAndCheckEntryFile(filePath);
+  if (res.ioError) throw res.ioError;
   return res;
 }
 
@@ -511,7 +362,7 @@ function printTournamentSummary(results, engineMeta) {
 
 async function cmdCheck(opts, files) {
   if (files.length === 0) {
-    console.error("Usage: node arena/cli.mjs check [--json] <FILE> [FILE2 ...]");
+    console.error("Usage: node arena/cli.mjs check [--json] [--] <FILE> [FILE2 ...]");
     process.exitCode = 2;
     return;
   }
@@ -964,8 +815,22 @@ async function main() {
     console.log(USAGE);
     return;
   }
-  const { opts, positional } = parseArgs(rest);
-  if (opts.help || opts.h) {
+  const spec = COMMAND_OPTIONS[cmd];
+  if (!spec) {
+    console.error(`Unknown command "${cmd}".\n\n${USAGE}`);
+    process.exitCode = 2;
+    return;
+  }
+  let parsed;
+  try {
+    parsed = parseArgs(rest, spec);
+  } catch (err) {
+    console.error(`${err instanceof Error ? err.message : String(err)}\n\n${USAGE}`);
+    process.exitCode = 2;
+    return;
+  }
+  const { opts, positional } = parsed;
+  if (opts.help) {
     console.log(USAGE);
     return;
   }
@@ -977,9 +842,6 @@ async function main() {
     await cmdVerify(opts, positional);
   } else if (cmd === "fairness") {
     await cmdFairness(opts);
-  } else {
-    console.error(`Unknown command "${cmd}".\n\n${USAGE}`);
-    process.exitCode = 2;
   }
 }
 

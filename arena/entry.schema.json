@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/gitchrisqueen/ai-ant/main/arena/entry.schema.json",
   "title": "AI_ANT Arena Entry (format 1)",
-  "description": "Data-only colony setup for the AI_ANT Arena. Files must also be valid UTF-8 JSON without NUL bytes or repeated keys, and at most 16384 UTF-8 bytes.",
+  "description": "Data-only colony setup for the AI_ANT Arena. JSON Schema cannot express the 16384-byte file size limit, valid UTF-8 without NUL bytes, or the ban on duplicate JSON keys; passing this schema alone does not mean a file is accepted — run `node arena/cli.mjs check` to verify a file.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "name", "author", "brain"],

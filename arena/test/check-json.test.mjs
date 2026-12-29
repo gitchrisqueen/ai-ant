@@ -170,8 +170,8 @@ function validateAgainstSchema(value, schema = SCHEMA, root = SCHEMA) {
   return true;
 }
 
-function runCli(args) {
-  return spawnSync(process.execPath, [CLI_PATH, ...args], { encoding: "utf8" });
+function runCli(args, options = {}) {
+  return spawnSync(process.execPath, [CLI_PATH, ...args], { encoding: "utf8", ...options });
 }
 
 function assertValidJsonResult(obj) {
@@ -646,6 +646,153 @@ test("check --json handles file errors, binary/oversized/nested inputs, flag ord
     assert.equal(textOk.status, 0);
     assert.equal(textOk.stderr, "");
     assert.match(textOk.stdout, /^OK\s+.*name="default-rules"\s+brain=0\s+sha256=[0-9a-f]{12}\n$/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("check --json never aborts a batch on deeply nested values or objects without toString", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "ai-ant-no-crash-"));
+  try {
+    const deep = "[".repeat(7500) + "]".repeat(7500);
+    const zeroTail = new Array(GENE_COUNT - 1).fill(0).join(",");
+    const cases = [
+      ["deep-format.json", `{"format":${deep},"name":"a","author":"b","brain":0}`, "format"],
+      ["deep-brain.json", `{"format":1,"name":"a","author":"b","brain":${deep}}`, "brain"],
+      ["setting-no-tostring.json", '{"format":1,"name":"a","author":"b","brain":0,"settings":{"5":{"toString":null}}}', "settings.5"],
+      ["gene-no-tostring.json", `{"format":1,"name":"a","author":"b","brain":0,"genes":[{"toString":null},${zeroTail}]}`, "genes[0]"],
+    ];
+    const paths = cases.map(([name, text]) => {
+      const p = join(tmp, name);
+      writeFileSync(p, text, "utf8");
+      return p;
+    });
+    const good = join(ENTRIES_DIR, "default-rules.json");
+    const goodHash = checkEntry(readFileSync(good, "utf8")).hash;
+
+    for (const [, text, field] of cases) {
+      const direct = checkEntry(text);
+      assert.equal(direct.ok, false);
+      assert.ok(direct.issues.some((e) => e.code === "invalid_type" && e.field === field));
+    }
+
+    const cli = runCli(["check", "--json", ...paths, good]);
+    assert.equal(cli.status, 1);
+    assert.equal(cli.stderr, "");
+    const lines = cli.stdout.trimEnd().split("\n");
+    assert.equal(lines.length, cases.length + 1);
+    for (let i = 0; i < cases.length; i++) {
+      const parsed = JSON.parse(lines[i]);
+      assertValidJsonResult(parsed);
+      assert.equal(parsed.ok, false);
+      assert.ok(parsed.errors.some((e) => e.code === "invalid_type" && e.field === cases[i][2]));
+    }
+    const goodLine = JSON.parse(lines[cases.length]);
+    assertValidJsonResult(goodLine);
+    assert.equal(goodLine.ok, true);
+    assert.equal(goodLine.hash, goodHash);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("CLI supports -- separator for filenames starting with -- and rejects unknown options with exit 2", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "ai-ant-dash-files-"));
+  try {
+    const entryText = JSON.stringify(baseEntry({ name: "dash-file-entry" }));
+    writeFileSync(join(tmp, "--dash-entry.json"), entryText, "utf8");
+    writeFileSync(join(tmp, "good.json"), entryText, "utf8");
+
+    const jsonWithSep = runCli(["check", "--json", "--", "--dash-entry.json", "good.json"], { cwd: tmp });
+    assert.equal(jsonWithSep.status, 0, jsonWithSep.stderr);
+    assert.equal(jsonWithSep.stderr, "");
+    const lines = jsonWithSep.stdout.trimEnd().split("\n");
+    assert.equal(lines.length, 2);
+    for (const line of lines) {
+      const parsed = JSON.parse(line);
+      assertValidJsonResult(parsed);
+      assert.equal(parsed.ok, true);
+    }
+
+    const textWithSep = runCli(["check", "--", "--dash-entry.json"], { cwd: tmp });
+    assert.equal(textWithSep.status, 0, textWithSep.stderr);
+    assert.match(textWithSep.stdout, /^OK\s+--dash-entry\.json/);
+
+    // "--json" after "--" is treated as a file name, not an option.
+    const literalFlag = runCli(["check", "--json", "--", "--json"], { cwd: tmp });
+    assert.equal(literalFlag.status, 1);
+    assert.equal(literalFlag.stderr, "");
+    const flagRes = JSON.parse(literalFlag.stdout.trim());
+    assertValidJsonResult(flagRes);
+    assert.equal(flagRes.ok, false);
+    assert.equal(flagRes.errors[0].code, "file_not_found");
+
+    // Unknown options before "--" exit 2 with no silent skipping.
+    const unknownJson = runCli(["check", "--json", "--dash-entry.json", "good.json"], { cwd: tmp });
+    assert.equal(unknownJson.status, 2);
+    assert.equal(unknownJson.stdout, "");
+    assert.match(unknownJson.stderr, /unknown option/i);
+    assert.match(unknownJson.stderr, /\[--\]/);
+
+    const unknownText = runCli(["check", "--bogus", "good.json"], { cwd: tmp });
+    assert.equal(unknownText.status, 2);
+    assert.equal(unknownText.stdout, "");
+    assert.match(unknownText.stderr, /unknown option/i);
+
+    const help = runCli(["--help"]);
+    assert.equal(help.status, 0);
+    assert.match(help.stdout, /\[--\]/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("checkEntry counts Unicode code points to match entry.schema.json, and schema description states its limits", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "ai-ant-codepoints-"));
+  try {
+    // Each ant emoji is 1 Unicode code point (2 UTF-16 code units, 4 UTF-8 bytes).
+    for (const [label, value, expectOk, field] of [
+      ["64-cp name", baseEntry({ name: "🐜".repeat(64) }), true, null],
+      ["64-cp author", baseEntry({ author: "🐜".repeat(64) }), true, null],
+      ["500-cp notes", baseEntry({ notes: "🐜".repeat(500) }), true, null],
+      ["65-cp name", baseEntry({ name: "🐜".repeat(65) }), false, "name"],
+      ["65-cp author", baseEntry({ author: "🐜".repeat(65) }), false, "author"],
+      ["501-cp notes", baseEntry({ notes: "🐜".repeat(501) }), false, "notes"],
+    ]) {
+      const text = JSON.stringify(value);
+      const file = join(tmp, `${label.replace(/\s+/g, "-")}.json`);
+      writeFileSync(file, text, "utf8");
+      assert.equal(validateAgainstSchema(value), expectOk, `schema mismatch for ${label}`);
+      const checked = checkEntry(text);
+      assert.equal(checked.ok, expectOk, `checkEntry mismatch for ${label}`);
+      const cliJson = checkEntryFileJson(file);
+      assertValidJsonResult(cliJson);
+      assert.equal(cliJson.ok, expectOk, `checkEntryFileJson mismatch for ${label}`);
+      if (expectOk) assert.equal(cliJson.hash, checked.hash);
+      else assert.ok(cliJson.errors.some((e) => e.code === "too_long" && e.field === field));
+    }
+
+    assert.match(SCHEMA.description, /cannot/i);
+    assert.match(SCHEMA.description, /16384|size/i);
+    assert.match(SCHEMA.description, /duplicate|repeated/i);
+    assert.match(SCHEMA.description, /not.*accepted|check/i);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("duplicate keys are refused by run as well as text check, and documented in arena/README.md", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "ai-ant-dup-run-"));
+  try {
+    const dupFile = join(tmp, "dup.json");
+    writeFileSync(dupFile, '{"format":1,"name":"dup-entry","author":"b","brain":0,"brain":1}', "utf8");
+    const runRes = runCli(["run", "--fake", "--seeds", "11", "--ticks", "60", dupFile, join(ENTRIES_DIR, "default-rules.json")]);
+    assert.equal(runRes.status, 1);
+    assert.match(runRes.stderr, /duplicate key/i);
+
+    const readme = readFileSync(join(ARENA_DIR, "README.md"), "utf8");
+    assert.match(readme, /schema.*cannot|cannot.*(size|duplicate)/i);
+    assert.match(readme, /run.*duplicate|duplicate.*run/i);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

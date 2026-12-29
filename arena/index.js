@@ -252,6 +252,53 @@ function normalizeZero(n) {
   return Object.is(n, -0) ? 0 : n;
 }
 
+function codePointLength(str) {
+  let count = 0;
+  for (const _ of str) count++;
+  return count;
+}
+
+function safeValueLabel(val, quoteStrings) {
+  if (val === null) return "null";
+  if (typeof val === "string") return quoteStrings ? JSON.stringify(val) : val;
+  if (typeof val === "number" || typeof val === "boolean" || typeof val === "undefined") {
+    return String(val);
+  }
+  return Array.isArray(val) ? "array" : typeof val;
+}
+
+function dedupeIssues(issues) {
+  const seen = new Set();
+  return issues.filter((e) => {
+    const k = `${e.code}\0${e.field ?? ""}`;
+    return seen.has(k) ? false : (seen.add(k), true);
+  });
+}
+
+function checkShortText(raw, field, maxLen, addError) {
+  if (!Object.prototype.hasOwnProperty.call(raw, field)) {
+    addError("missing_field", field, `Missing required field "${field}".`);
+    return "";
+  }
+  const val = raw[field];
+  if (typeof val !== "string") {
+    addError("invalid_type", field, `Field "${field}" must be a string.`);
+    return "";
+  }
+  const trimmed = val.trim();
+  const len = codePointLength(val);
+  if (trimmed.length === 0) {
+    addError("empty_string", field, `Field "${field}" must be a non-empty string.`);
+  } else if (len > maxLen) {
+    addError("too_long", field, `Field "${field}" must be at most ${maxLen} characters (got ${len}).`);
+  } else if (hasDisallowedControlChars(val, false)) {
+    addError("invalid_chars", field, `Field "${field}" must be single-line plain text without control characters.`);
+  } else {
+    return trimmed;
+  }
+  return "";
+}
+
 export function geneRange(index) {
   if (index >= 0 && index <= 7) return [0, 1];
   if (index >= 8 && index <= 66) return [-4, 4];
@@ -288,145 +335,102 @@ export function hashEntry(entry) {
   return sha256Hex(canonicalEntryJson(entry));
 }
 
-function fail(errors) {
-  return {
-    ok: false,
-    entry: null,
-    hash: null,
-    errors,
-    error: errors.join(" "),
-  };
+function fail(errors, issues = []) {
+  return { ok: false, entry: null, hash: null, errors, issues: dedupeIssues(issues), error: errors.join(" ") };
+}
+
+function failOne(code, message) {
+  return fail([message], [{ code, field: null }]);
 }
 
 /**
  * Validate an untrusted arena entry (JSON string, Uint8Array, or plain object).
- * Returns { ok: true, entry, hash, errors: [], error: null }
- *      or { ok: false, entry: null, hash: null, errors: [...], error: "..." }
+ * Returns { ok: true, entry, hash, errors: [], issues: [], error: null }
+ *      or { ok: false, entry: null, hash: null, errors: [...], issues: [{ code, field }, ...], error: "..." }
  */
 export function checkEntry(json) {
   const errors = [];
+  const issues = [];
+  const addError = (code, field, message) => {
+    issues.push({ code, field });
+    if (message !== null) errors.push(message);
+  };
+  const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
   let raw = json;
 
   if (typeof json === "string") {
-    if (json.length === 0) {
-      return fail(["Entry JSON is empty."]);
-    }
+    if (json.length === 0) return failOne("empty_input", "Entry JSON is empty.");
     // Every UTF-16 code unit is at least 1 UTF-8 byte; reject huge strings before allocating.
     if (json.length > MAX_ENTRY_BYTES) {
-      return fail([
-        `Entry exceeds maximum size of ${MAX_ENTRY_BYTES} bytes (string length ${json.length} > ${MAX_ENTRY_BYTES}).`,
-      ]);
+      return failOne("too_large", `Entry exceeds maximum size of ${MAX_ENTRY_BYTES} bytes (string length ${json.length} > ${MAX_ENTRY_BYTES}).`);
     }
     const byteLength = utf8Bytes(json).length;
     if (byteLength > MAX_ENTRY_BYTES) {
-      return fail([
-        `Entry exceeds maximum size of ${MAX_ENTRY_BYTES} bytes (got ${byteLength} bytes).`,
-      ]);
+      return failOne("too_large", `Entry exceeds maximum size of ${MAX_ENTRY_BYTES} bytes (got ${byteLength} bytes).`);
     }
-    if (json.includes("\0")) {
-      return fail(["Entry JSON must not contain NUL bytes."]);
-    }
+    if (json.includes("\0")) return failOne("nul_byte", "Entry JSON must not contain NUL bytes.");
     try {
       raw = JSON.parse(json);
     } catch (err) {
-      return fail([`Invalid JSON: ${err instanceof Error ? err.message : String(err)}`]);
+      return failOne("invalid_json", `Invalid JSON: ${err instanceof Error ? err.message : String(err)}`);
     }
   } else if (json instanceof Uint8Array) {
-    if (json.length === 0) {
-      return fail(["Entry bytes are empty."]);
-    }
+    if (json.length === 0) return failOne("empty_input", "Entry bytes are empty.");
     if (json.length > MAX_ENTRY_BYTES) {
-      return fail([
-        `Entry exceeds maximum size of ${MAX_ENTRY_BYTES} bytes (got ${json.length} bytes).`,
-      ]);
+      return failOne("too_large", `Entry exceeds maximum size of ${MAX_ENTRY_BYTES} bytes (got ${json.length} bytes).`);
     }
-    if (typeof TextDecoder === "undefined") {
-      return fail(["Binary entry input requires TextDecoder."]);
-    }
+    if (typeof TextDecoder === "undefined") return failOne("read_error", "Binary entry input requires TextDecoder.");
     let text;
     try {
       text = new TextDecoder("utf-8", { fatal: true }).decode(json);
     } catch {
-      return fail(["Entry bytes are not valid UTF-8."]);
+      return failOne("invalid_utf8", "Entry bytes are not valid UTF-8.");
     }
     return checkEntry(text);
   }
 
-  if (!isPlainObject(raw)) {
-    return fail(["Entry must be a plain JSON object."]);
-  }
+  if (!isPlainObject(raw)) return failOne("not_object", "Entry must be a plain JSON object.");
 
   // Reject any unexpected keys (including __proto__, constructor, etc.).
   const allowedTop = new Set(ALLOWED_ENTRY_KEYS);
   for (const key of Object.keys(raw)) {
     if (!allowedTop.has(key)) {
-      errors.push(
-        `Unexpected field "${key}". Allowed fields are: ${ALLOWED_ENTRY_KEYS.join(", ")}.`,
-      );
+      addError("unknown_field", null, `Unexpected field "${key}". Allowed fields are: ${ALLOWED_ENTRY_KEYS.join(", ")}.`);
     }
   }
 
   // format
-  if (!Object.prototype.hasOwnProperty.call(raw, "format")) {
-    errors.push('Missing required field "format" (must be 1).');
-  } else if (raw.format !== ENTRY_FORMAT) {
-    errors.push(`Unsupported "format": expected ${ENTRY_FORMAT}, got ${JSON.stringify(raw.format)}.`);
+  if (!hasOwn(raw, "format")) {
+    addError("missing_field", "format", 'Missing required field "format" (must be 1).');
+  } else if (typeof raw.format !== "number" || raw.format !== ENTRY_FORMAT) {
+    addError(
+      typeof raw.format !== "number" ? "invalid_type" : "invalid_value",
+      "format",
+      `Unsupported "format": expected ${ENTRY_FORMAT}, got ${safeValueLabel(raw.format, true)}.`,
+    );
   }
 
-  // name
-  let cleanName = "";
-  if (!Object.prototype.hasOwnProperty.call(raw, "name")) {
-    errors.push('Missing required field "name".');
-  } else if (typeof raw.name !== "string") {
-    errors.push('Field "name" must be a string.');
-  } else {
-    const trimmed = raw.name.trim();
-    if (trimmed.length === 0) {
-      errors.push('Field "name" must be a non-empty string.');
-    } else if (raw.name.length > MAX_NAME_LENGTH) {
-      errors.push(`Field "name" must be at most ${MAX_NAME_LENGTH} characters (got ${raw.name.length}).`);
-    } else if (hasDisallowedControlChars(raw.name, false)) {
-      errors.push('Field "name" must be single-line plain text without control characters.');
-    } else {
-      cleanName = trimmed;
-    }
-  }
-
-  // author
-  let cleanAuthor = "";
-  if (!Object.prototype.hasOwnProperty.call(raw, "author")) {
-    errors.push('Missing required field "author".');
-  } else if (typeof raw.author !== "string") {
-    errors.push('Field "author" must be a string.');
-  } else {
-    const trimmed = raw.author.trim();
-    if (trimmed.length === 0) {
-      errors.push('Field "author" must be a non-empty string.');
-    } else if (raw.author.length > MAX_AUTHOR_LENGTH) {
-      errors.push(
-        `Field "author" must be at most ${MAX_AUTHOR_LENGTH} characters (got ${raw.author.length}).`,
-      );
-    } else if (hasDisallowedControlChars(raw.author, false)) {
-      errors.push('Field "author" must be single-line plain text without control characters.');
-    } else {
-      cleanAuthor = trimmed;
-    }
-  }
+  const cleanName = checkShortText(raw, "name", MAX_NAME_LENGTH, addError);
+  const cleanAuthor = checkShortText(raw, "author", MAX_AUTHOR_LENGTH, addError);
 
   // brain
-  if (!Object.prototype.hasOwnProperty.call(raw, "brain")) {
-    errors.push('Missing required field "brain" (must be 0 or 1).');
-  } else if (raw.brain !== 0 && raw.brain !== 1) {
-    errors.push(`Field "brain" must be 0 (rules) or 1 (network), got ${JSON.stringify(raw.brain)}.`);
+  if (!hasOwn(raw, "brain")) {
+    addError("missing_field", "brain", 'Missing required field "brain" (must be 0 or 1).');
+  } else if (typeof raw.brain !== "number" || (raw.brain !== 0 && raw.brain !== 1)) {
+    addError(
+      typeof raw.brain !== "number" ? "invalid_type" : "invalid_value",
+      "brain",
+      `Field "brain" must be 0 (rules) or 1 (network), got ${safeValueLabel(raw.brain, true)}.`,
+    );
   }
 
   // genes (optional)
   let cleanGenes;
-  if (Object.prototype.hasOwnProperty.call(raw, "genes") && raw.genes !== undefined) {
+  if (hasOwn(raw, "genes") && raw.genes !== undefined) {
     if (!Array.isArray(raw.genes)) {
-      errors.push(`Field "genes" must be an array of ${GENE_COUNT} numbers when provided.`);
+      addError("invalid_type", "genes", `Field "genes" must be an array of ${GENE_COUNT} numbers when provided.`);
     } else if (raw.genes.length !== GENE_COUNT) {
-      errors.push(`Field "genes" must contain exactly ${GENE_COUNT} numbers (got ${raw.genes.length}).`);
+      addError("wrong_length", "genes", `Field "genes" must contain exactly ${GENE_COUNT} numbers (got ${raw.genes.length}).`);
     } else {
       cleanGenes = new Array(GENE_COUNT);
       let geneErrorCount = 0;
@@ -434,50 +438,43 @@ export function checkEntry(json) {
         const val = raw.genes[i];
         const [min, max] = geneRange(i);
         if (typeof val !== "number" || !Number.isFinite(val)) {
-          if (geneErrorCount < 8) {
-            errors.push(`Gene [${i}] must be a finite number (got ${String(val)}).`);
-          }
+          addError("invalid_type", `genes[${i}]`, geneErrorCount < 8 ? `Gene [${i}] must be a finite number (got ${safeValueLabel(val, false)}).` : null);
           geneErrorCount++;
         } else if (val < min || val > max) {
-          if (geneErrorCount < 8) {
-            if (min === 0 && max === 0) {
-              errors.push(`Gene [${i}] is unused and must be 0 (got ${val}).`);
-            } else {
-              errors.push(`Gene [${i}] must be between ${min} and ${max} (got ${val}).`);
-            }
-          }
+          const msg = geneErrorCount < 8
+            ? min === 0 && max === 0
+              ? `Gene [${i}] is unused and must be 0 (got ${val}).`
+              : `Gene [${i}] must be between ${min} and ${max} (got ${val}).`
+            : null;
+          addError("out_of_range", `genes[${i}]`, msg);
           geneErrorCount++;
         } else {
           cleanGenes[i] = normalizeZero(val);
         }
       }
-      if (geneErrorCount > 8) {
-        errors.push(`...and ${geneErrorCount - 8} more invalid gene values.`);
-      }
+      if (geneErrorCount > 8) errors.push(`...and ${geneErrorCount - 8} more invalid gene values.`);
     }
   }
 
   // settings (optional)
   let cleanSettings;
-  if (Object.prototype.hasOwnProperty.call(raw, "settings") && raw.settings !== undefined) {
+  if (hasOwn(raw, "settings") && raw.settings !== undefined) {
     if (!isPlainObject(raw.settings)) {
-      errors.push('Field "settings" must be a plain object with optional keys "5", "6", "7".');
+      addError("invalid_type", "settings", 'Field "settings" must be a plain object with optional keys "5", "6", "7".');
     } else {
       const allowedSettings = new Set(ALLOWED_ENTRY_SETTING_KEYS);
       cleanSettings = {};
       for (const key of Object.keys(raw.settings)) {
         if (!allowedSettings.has(key)) {
-          errors.push(
-            `Setting "${key}" is not allowed in an entry. Only per-colony keys ${ALLOWED_ENTRY_SETTING_KEYS.join(", ")} are allowed.`,
-          );
+          addError("unknown_field", "settings", `Setting "${key}" is not allowed in an entry. Only per-colony keys ${ALLOWED_ENTRY_SETTING_KEYS.join(", ")} are allowed.`);
           continue;
         }
         const val = raw.settings[key];
         const [min, max] = SETTING_RANGES[key];
         if (typeof val !== "number" || !Number.isFinite(val)) {
-          errors.push(`Setting "${key}" must be a finite number (got ${String(val)}).`);
+          addError("invalid_type", `settings.${key}`, `Setting "${key}" must be a finite number (got ${safeValueLabel(val, false)}).`);
         } else if (val < min || val > max) {
-          errors.push(`Setting "${key}" must be between ${min} and ${max} (got ${val}).`);
+          addError("out_of_range", `settings.${key}`, `Setting "${key}" must be between ${min} and ${max} (got ${val}).`);
         } else {
           cleanSettings[key] = normalizeZero(val);
         }
@@ -487,55 +484,35 @@ export function checkEntry(json) {
 
   // notes (optional)
   let cleanNotes;
-  if (Object.prototype.hasOwnProperty.call(raw, "notes") && raw.notes !== undefined) {
+  if (hasOwn(raw, "notes") && raw.notes !== undefined) {
     if (typeof raw.notes !== "string") {
-      errors.push('Field "notes" must be a string when provided.');
-    } else if (raw.notes.length > MAX_NOTES_LENGTH) {
-      errors.push(
-        `Field "notes" must be at most ${MAX_NOTES_LENGTH} characters (got ${raw.notes.length}).`,
-      );
-    } else if (hasDisallowedControlChars(raw.notes, true)) {
-      errors.push('Field "notes" must be plain text without control characters.');
+      addError("invalid_type", "notes", 'Field "notes" must be a string when provided.');
     } else {
-      cleanNotes = raw.notes;
+      const notesLen = codePointLength(raw.notes);
+      if (notesLen > MAX_NOTES_LENGTH) {
+        addError("too_long", "notes", `Field "notes" must be at most ${MAX_NOTES_LENGTH} characters (got ${notesLen}).`);
+      } else if (hasDisallowedControlChars(raw.notes, true)) {
+        addError("invalid_chars", "notes", 'Field "notes" must be plain text without control characters.');
+      } else {
+        cleanNotes = raw.notes;
+      }
     }
   }
 
-  if (errors.length > 0) {
-    return fail(errors);
-  }
+  if (errors.length > 0) return fail(errors, issues);
 
-  const normalized = {
-    format: ENTRY_FORMAT,
-    name: cleanName,
-    author: cleanAuthor,
-    brain: raw.brain,
-  };
-  if (cleanGenes !== undefined) {
-    normalized.genes = cleanGenes;
-  }
-  if (cleanSettings !== undefined && Object.keys(cleanSettings).length > 0) {
-    normalized.settings = cleanSettings;
-  }
-  if (cleanNotes !== undefined) {
-    normalized.notes = cleanNotes;
-  }
+  const normalized = { format: ENTRY_FORMAT, name: cleanName, author: cleanAuthor, brain: raw.brain };
+  if (cleanGenes !== undefined) normalized.genes = cleanGenes;
+  if (cleanSettings !== undefined && Object.keys(cleanSettings).length > 0) normalized.settings = cleanSettings;
+  if (cleanNotes !== undefined) normalized.notes = cleanNotes;
 
   const canonical = canonicalEntryJson(normalized);
   const canonicalBytes = utf8Bytes(canonical).length;
   if (canonicalBytes > MAX_ENTRY_BYTES) {
-    return fail([
-      `Normalized entry exceeds maximum size of ${MAX_ENTRY_BYTES} bytes (got ${canonicalBytes} bytes).`,
-    ]);
+    return failOne("too_large", `Normalized entry exceeds maximum size of ${MAX_ENTRY_BYTES} bytes (got ${canonicalBytes} bytes).`);
   }
 
-  return {
-    ok: true,
-    entry: normalized,
-    hash: sha256Hex(canonical),
-    errors: [],
-    error: null,
-  };
+  return { ok: true, entry: normalized, hash: sha256Hex(canonical), errors: [], issues: [], error: null };
 }
 
 // ---------- Engine Validation (loadEngine contract) ----------
