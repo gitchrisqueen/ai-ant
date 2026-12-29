@@ -107,6 +107,7 @@
           <span id="zoom-level">1×</span>
           <button type="button" id="btn-zoom-in" aria-label="Zoom in">+</button>
           <button type="button" id="btn-zoom-reset">Whole field</button>
+          <button type="button" id="btn-follow" class="hidden">Stop following</button>
         </div>
       </div>
       <div id="quickbar" class="quickbar" role="group" aria-label="Field tools">
@@ -131,9 +132,10 @@
       </div>
       <div class="field-notes">
       <p id="touch-help" class="status-line touch-help">Tap to use the tool. Pinch to zoom, two fingers to move.</p>
-      <p id="field-help" class="status-line field-help">The field shows both nests, their ants, food, walls and scent trails. <span class="edits-run">Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 7 choose the tool.</span><span class="watch-only">Click an ant to inspect it. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Key 1 chooses Inspect and key 7 Move.</span> Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool.</p>
+      <p id="field-help" class="status-line field-help">The field shows both nests, their ants, food, walls and scent trails. <span class="edits-run">Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 7 choose the tool.</span><span class="watch-only">Click an ant to inspect it. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Key 1 chooses Inspect and key 7 Move.</span> Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool. Zoomed in, the view follows an inspected ant until you move it.</p>
       <p id="field-status" class="visually-hidden" role="status"></p>
       <p id="field-full" class="status-line"></p>
+      <p id="follow-note" class="status-line"></p>
       <span id="term-hint" class="visually-hidden">Opens the glossary</span>
       </div>
       <div class="stage-strip">
@@ -147,7 +149,7 @@
       </div>
       <!-- Charts -->
       <details class="inst-section" id="section-charts">
-        <summary>Population &amp; Genes Over Time</summary>
+        <summary>Population &amp; Traits</summary>
         <div class="inst-body chart-body">
           <div class="chart-wrap">
             <div class="chart-head">
@@ -163,14 +165,16 @@
 
           <div class="chart-wrap">
             <div class="chart-head">
-              <button type="button" class="term-link" data-term="genes">Mean trait genes (0–7)</button>
-              <select id="select-gene-colony" aria-label="Colony shown on genes chart">
-                <option value="0" selected>Colony A</option>
-                <option value="1">Colony B</option>
-              </select>
+              <button type="button" class="term-link" data-term="genes">What kind of ants are these?</button>
             </div>
-            <canvas id="chart-genes" class="chart-canvas" aria-label="Mean trait genes over time"></canvas>
-            <div id="gene-legend" class="legend-row"></div>
+            <div class="legend-row">
+              <span class="legend-item"><span class="kind-key a"></span>Colony A</span>
+              <span class="legend-item" id="legend-kind-b"><span class="kind-key b"></span>Colony B</span>
+              <span class="legend-item" id="legend-kind-queen"><span class="kind-key queen"></span>What the queen and her mate pass on, before mutation</span>
+            </div>
+            <ul id="kind-rows" class="kind-rows"></ul>
+            <div class="kind-axis" aria-hidden="true"><span>0</span><span>0.5</span><span>1</span></div>
+            <p class="kind-note" id="kind-note">Each bar holds about 9 in 10 of a colony’s ants. One queen lays every egg, so the bars stay close to where they are. Raise the mutation rate and they tend to widen as new ants hatch.</p>
           </div>
         </div>
       </details>
@@ -181,6 +185,7 @@
         <h2 id="settings-title" tabindex="-1">Settings</h2>
         <button type="button" id="btn-settings-close" aria-label="Close settings">Close</button>
       </div>
+      <p id="sheet-status" class="visually-hidden" role="status"></p>
       <div class="inst-section seed-section edits-run">
         <div class="btn-row">
           <div class="seed-control">
@@ -297,7 +302,7 @@
             </div>
             <div id="insp-genes" class="gene-bars"></div>
             <div id="insp-net-summary" class="status-line"></div>
-            <button type="button" id="btn-clear-inspector">Stop following ant</button>
+            <button type="button" id="btn-clear-inspector">Deselect ant</button>
           </div>
         </div>
       </details>
