@@ -188,7 +188,10 @@ priv fn spider_walk(mut w: World, s: u64, heading: f32, step: f32) -> bool {
     let ti = trig_index(heading)
     let nx = clamp_f32(w.spider.x[s] + w.cos_lut[ti] * step, 2.0f32, w.w_f - 2.0f32)
     let ny = clamp_f32(w.spider.y[s] + w.sin_lut[ti] * step, 2.0f32, w.h_f - 2.0f32)
-    if point_hits_wall(w, nx, ny, 0.0f32) >= 0i32 && point_hits_wall(w, w.spider.x[s], w.spider.y[s], 0.0f32) < 0i32 {
+    // The whole step is checked, as for the ants. One that is already inside a wall may walk out.
+    let sx = w.spider.x[s]
+    let sy = w.spider.y[s]
+    if path_blocked(w, sx, sy, nx, ny) && point_hits_wall(w, sx, sy, WALL_SKIN) < 0i32 {
         return false
     }
     w.spider.heading[s] = heading
@@ -288,6 +291,8 @@ priv fn spider_tick(mut w: World) {
     }
     let s = 0u64
     while s < w.spider.count {
+        // The wall grid may be out of date: a new wall, or a thing the last spider's kill or body moved.
+        if w.things_dirty { rebuild_thing_grids(mut w) }
         if spider_live(mut w, s) {
             s += 1u64
         } else {
