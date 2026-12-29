@@ -97,10 +97,6 @@ export function summarizeHistory(current, history) {
   const dBirths = current.births - oldest.births;
   const deliveryPerSec = dtSec > 0 ? round(dDelivered / dtSec, 2) : 0;
 
-  const recentTail = valid.slice(-3).map((h) =>
-    `t${h.tick}:a${h.ants}/c${h.carrying}/b${h.brood}/f${Math.round(h.food)}`
-  );
-
   return {
     windowSec: round(dtSec, 1),
     dAnts,
@@ -110,6 +106,5 @@ export function summarizeHistory(current, history) {
     dBirths,
     dDeaths,
     deliveryPerSec,
-    recentTail,
   };
 }

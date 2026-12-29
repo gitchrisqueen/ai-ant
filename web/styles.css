@@ -1001,10 +1001,6 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   border-left-color: var(--accent-a);
 }
 
-.strat-card.col-b {
-  border-left-color: var(--accent-b);
-}
-
 .strat-head {
   display: flex;
   align-items: center;

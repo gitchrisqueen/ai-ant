@@ -12,7 +12,10 @@ import { createDecisionRecorder, createReplayStrategist, commandsAt, checkReplay
 export const info = scriptedInfo;
 
 export async function createStrategist(options = {}) {
-  const { onStatus, onDecision } = options || {};
+  const { mode = "scripted", onStatus, onDecision } = options || {};
+  if (mode !== "scripted") {
+    throw new Error(`Unsupported strategist mode "${String(mode)}"; only "scripted" is available`);
+  }
   return createScriptedStrategist({ onStatus, onDecision });
 }
 

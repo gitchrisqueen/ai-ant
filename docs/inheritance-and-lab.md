@@ -62,13 +62,13 @@ The Arena asks **"who is best?"**. The lab asks **"what does this change do, and
 | 2 | **Network**: paste genes trained elsewhere | Works now, brain kind 1 |
 | 3 | **Program**: 64 steps, no loops | `design.md` stage 8 |
 | 4 | **Language model in the page** | Removed (history below; see `research/browser-ai.md`) |
-| 5 | **Your own program or model, on your computer** | New, below |
+| 5 | **Your own program or model, on your computer** | Idea, not built |
 
 **History: in-page models chose a letter, not JSON.** On a real graphics card, the former default model gave 1 valid JSON answer in 5, at 4 to 23 seconds each, so the page was changed to offer six lettered choices instead. The in-page model was later removed (see `research/browser-ai.md`).
 
-**Way 5, both directions:**
+**Way 5 (idea, not built), both directions:**
 
-- **The page asks your program.** You type an address and press Connect. Only `localhost` and `127.0.0.1` are accepted. The page sends `{ "v": 1, "tick", "words", "stats", "choices": [{ "id", "text" }] }` and expects `{ "choice": "C" }`. A small adapter does the same for [Ollama](https://docs.ollama.com/api/openai-compatibility) and llama.cpp (both MIT). Use the page from `./play`: it is served from 127.0.0.1, which [Ollama accepts by default](https://docs.ollama.com/faq) (untested). A public page would need extra settings, and [Chrome asks permission](https://developer.chrome.com/blog/local-network-access).
+- **The page asks your program (not built).** You would type an address and press Connect. Only `localhost` and `127.0.0.1` would be accepted. The page would send `{ "v": 1, "tick", "words", "stats", "choices": [{ "id", "text" }] }` and expect `{ "choice": "C" }`. A small adapter could do the same for [Ollama](https://docs.ollama.com/api/openai-compatibility) and llama.cpp (both MIT). You would use the page from `./play`: it is served from 127.0.0.1, which [Ollama accepts by default](https://docs.ollama.com/faq) (untested). A public page would need extra settings, and [Chrome asks permission](https://developer.chrome.com/blog/local-network-access).
 - **Your tool runs the lab.** `node lab/run.mjs question.json` prints the result as JSON. Later the same three actions (list measures, run, read a result) are offered through the [Model Context Protocol](https://blog.modelcontextprotocol.io/posts/2026-07-28/), a common way for AI agents to use tools. An agent can then ask its own questions.
 
 ## The experiment page
