@@ -48,6 +48,10 @@ simulation/nest.js
 simulation/recording.js
 simulation/renderer.js
 simulation/runlog.js
+simulation/settings-guide.js
+simulation/settings-measured.js
+simulation/settings.mjs
+simulation/settings.json
 simulation/sheets.js
 simulation/standin.js
 simulation/strategist-apply.js

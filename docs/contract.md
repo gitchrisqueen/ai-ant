@@ -300,6 +300,13 @@ An AI assistant gets the rules once, answers once, and the engine runs the match
 - The page and the documents do not say that an AI plays well unless it brings home at least 5% more food than
   `everything-at-maximum`, with a 95% range above zero, paired by seed, on at least 10 seeds.
 
+## Settings guide
+
+- `web/settings.mjs` holds one entry for every setting, trait, brain, tool and link value, as plain data.
+- `arena/options.js`, the Glossary, `docs/settings.md` and the site's `settings.json` read it.
+- An effect sentence comes only from `web/settings-measured.js`, which `arena/measure-settings.mjs` writes.
+- A difference counts when it is at least twice its standard error over seeds 1 to 10.
+
 ## Speed targets
 
 | What | Target |

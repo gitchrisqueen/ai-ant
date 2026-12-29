@@ -5,6 +5,7 @@ import { OPTIONS } from "./options.js";
 export const MAX_ANSWER_BYTES = 16 * 1024;
 export const ANSWER_AUTHOR = "ai-assistant";
 export const ANSWER_NAME = "ai-setup";
+const GUIDE_URL = "https://gitchrisqueen.github.io/ai-ant/simulation/settings.json";
 const GROUPS = Object.freeze(["body", "start"]);
 const TOP = Object.freeze(["name", "why", ...GROUPS]);
 
@@ -37,6 +38,9 @@ ${lines("body")}
 
 start
 ${lines("start")}
+
+MORE
+Every setting is explained in ${GUIDE_URL}
 
 FACTS THAT MAY SURPRISE YOU
 - scent_laid, trail and scent are multiplied together. They act as one choice.

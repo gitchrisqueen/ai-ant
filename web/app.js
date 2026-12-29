@@ -2217,6 +2217,8 @@ async function boot() {
     if (!entry) return window.scrollTo(0, 0);
     const group = entry.closest("details");
     if (group) group.open = true;
+    const fold = entry.querySelector(".gloss-effects");
+    if (fold) fold.open = true;
     entry.focus({ preventScroll: true });
     entry.scrollIntoView({ block: "center" });
   }

@@ -736,6 +736,35 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   font-size: 11px;
 }
 
+/* The "?" beside an Arena slider: a full-size target, on the line of its label. */
+button.term-link[data-help] {
+  display: inline-block;
+  width: 24px;
+  margin-block: 0;
+  text-align: center;
+  font-size: 12.5px;
+  vertical-align: middle;
+}
+
+/* What a setting does when it is changed. Folded, so that the glossary stays short to scan. */
+.gloss-effects summary {
+  min-height: 24px;
+  cursor: pointer;
+  font-size: 12.5px;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.gloss-effects p {
+  margin: 6px 0;
+  max-width: 65ch;
+}
+
+.gloss-effects strong {
+  display: block;
+  font-size: 11.5px;
+}
+
 /* Sliders */
 .slider-row {
   display: flex;

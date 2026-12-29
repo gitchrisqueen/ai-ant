@@ -1,0 +1,1939 @@
+{
+ "about": "Every setting of AI_ANT, an ant simulator. Each entry says what a setting means, its range and what a run showed.",
+ "simulation": "https://gitchrisqueen.github.io/ai-ant/simulation/",
+ "engineSha256": "bf188c0a57fb8046d40850ce06f1145ac3bdbe33c843442aaea666d9d4c14b27",
+ "howMeasured": "Each effect compares one end of a range with the start value. It uses 10 seeds, one colony, a small field and 10 simulated minutes. Everything else stays at its start value. A difference counts only when it is at least twice its standard error. Pairs of settings were not measured.",
+ "tryThisFirst": [
+  "New food appearing",
+  "Share outside nest",
+  "Temperature",
+  "Speed",
+  "Food fed to brood"
+ ],
+ "words": {
+  "Colony A / Colony B": "Two ant families in one world, each with its own nest and scent trails. They share the food.",
+  "Scent trails": "Smells ants leave on the ground, like real pheromone. Searching ants lay home scent and carrying ants lay food scent. Ants follow only their own colony’s.",
+  "Queen": "Each colony has one queen, and she lays every egg. The ants are her daughters. Workers never breed. She is not one of the ants on the field.",
+  "Brood (E/L/P)": "Young ants as eggs, larvae and pupae. At the starting temperature they last 10, 18 and 12 seconds. A larva needs 1 unit of food, and dies after 60 seconds with none.",
+  "Seed": "A whole number that sets all the chance in the world. The same seed, settings and actions give the same run.",
+  "Number of colonies": "One colony or two in the same world. Two colonies share the food.",
+  "Ants at the start": "How many adult ants each colony has at the start. The most ants allowed also limits it.",
+  "tick": "One step of the simulation. 30 ticks are one simulated second. The clock beside it shows minutes and seconds.",
+  "Ants": "Adult ants alive in the colony now, inside the nest or out. Eggs, larvae and pupae are not counted.",
+  "Carrying": "Adult ants that have a load of food with them right now. One load is 1 unit of food. If the ant dies, the load drops where it died, or joins the food heap it is on. If the field has no room for another heap, the load is lost.",
+  "Delivered": "Loads of food the colony’s ants have brought into the nest since this world started. It only goes up.",
+  "Stored": "Units of food in the nest now. Adults and larvae eat from it, and the queen lays faster when there is more.",
+  "Gen (avg/max)": "Generation: the average of living adults, then the highest ever hatched. With one queen every ant is 0, so the page hides it. In the JavaScript stand-in workers breed, and it is shown once it is above 0.",
+  "Colony A tuning (foragers, scent, brood)": "Three settings for colony A only: how many ants go out, how strong their scent is, and how much food the larvae get.",
+  "Share outside nest": "The share of living adults the colony tries to keep out looking for food, from 0 to 1. Tired ants still go home.",
+  "Scent strength": "Multiplies how much scent the ants of a colony lay, from 0 (none) to 2 (double).",
+  "Food fed to brood": "From 0 to 1. At 0.5 or more larvae eat at full speed, below that more slowly, and at 0 they starve.",
+  "Ant ID": "A number that tells one ant from another in this world.",
+  "Colony / Brain": "Which colony the ant belongs to, and whether it decides by rules or by a neural network.",
+  "Activity": "Searching (out, looking for food), Carrying food (taking a load home) or Inside nest (resting).",
+  "Age / Energy": "Age is how much of its own life span the ant has used: each lives 90 to 150 seconds. Energy at 100% lasts 60 seconds outside or 120 inside at the starting temperature; at 0% the ant dies.",
+  "Gene": "A number an ant is born with. It shapes what the ant can do.",
+  "Mean trait genes (0–7)": "Genes are numbers an ant is born with, set when the queen lays its egg. The first eight are traits from 0 to 1, listed below. The chart shows the colony’s average.",
+  "Speed": "A gene for how fast the ant can walk. Walking faster costs no energy.",
+  "Sensing distance": "A gene for how far ahead the ant smells scent. It also changes how far it sees food.",
+  "Sensing angle": "A gene for how widely to each side the ant smells scent.",
+  "Turn rate": "A gene for how sharply the ant can turn.",
+  "Wander": "A gene for how much the direction of the ant drifts at random.",
+  "Scent laid": "A gene for how strong a trail the ant can leave. At 0 it leaves none.",
+  "Pull toward scent": "A gene for how strongly a rules ant steers along a trail. Neural network ants do not use it.",
+  "Trail amount": "A gene for how much of its trail a rules ant chooses to leave. Neural network ants do not use it.",
+  "Network weights (59 genes)": "The numbers inside a neural network brain, each from -4 to 4. Each has its own starting value.",
+  "1× / 4× / 16×": "Simulation speed: how many times faster than normal time. A slow device may not keep up.",
+  "Scent fading": "How fast scent disappears, from 0 (never) to 1. At the starting 0.04 it halves in about 29 seconds.",
+  "New food appearing": "How often a new heap appears, from 0 (never) to 1. No more appear while there are 16.",
+  "Mutation rate": "How much chance changes the genes a daughter gets, from 0 (not at all) to 1.",
+  "Temperature": "From 0 to 1, starting at 0.65. Cold slows ants and young. Heat speeds ants a little and slows young. Egg laying does not change.",
+  "Who breeds": "One queen in each colony lays every egg, and workers never breed. It is always 2, which means one queen.",
+  "Brush size / food amount": "How far the wall and erase tools reach on the field. A food click adds four times this number.",
+  "Digging": "Whether ants dig their own nest. 0 is off and 1 is on. 2 and 3 are only for tests.",
+  "Hold the crew": "Only for tests. At 1, no ant ages or eats, and no egg is laid or hatches.",
+  "Recording": "The starting settings and every change you or the strategist made, each with its tick. Replay runs them again; a saved file can be loaded back.",
+  "Saved hash": "A number worked out from the whole state of the world. If a replay ends on the same one, it matches the recording.",
+  "Strategist (Colony A)": "An optional helper that changes colony A’s three settings about every 5 seconds. Off does nothing, Scripted follows fixed rules, AI model runs a language model in your browser.",
+  "Rules": "A brain of written instructions, adjusted by the trait genes of the ant. Colony A starts with it.",
+  "Neural network": "A brain of 10 inputs, 4 middle units and 3 outputs. Its numbers are genes. Colony B starts with it.",
+  "Add food": "Puts a heap of food where you click. The value is the number of food units.",
+  "Add wall": "Puts a round piece of wall where you click. The value is its reach from the middle. A wall over a nest is refused.",
+  "Erase": "Removes walls and food near your click. Nests stay. The value is how far it reaches.",
+  "Remove ants": "Removes the ants near your click. They count as deaths. The value is how far it reaches.",
+  "Wipe scent": "Removes scent near your click, for both colonies. The value is how far it reaches.",
+  "Entry": "A link carries one setup for each colony. A setup holds a name, a brain, genes and colony settings.",
+  "Match": "Two entries’ colonies in one world, sharing the food, for a set number of ticks.",
+  "Score": "A colony that is alive beats one that has died out. If both live, the one that delivered more food wins. A win is 1 point, a draw 0.5.",
+  "Ticks": "How long a match lasts. 3600 ticks are two simulated minutes. The Arena box takes 300 to 36000.",
+  "Most ants": "The most adult ants a match can hold, both colonies together. The colony tab uses 20000.",
+  "World settings in a link": "A link can carry scent fading, new food, mutation rate, temperature and who breeds.",
+  "Link to a match": "A web address that opens one match with its seed, length and setups.",
+  "WebGL2": "The browser’s way of drawing with the graphics chip. “software” means the processor is doing that work. “Canvas 2D” is the simpler fallback drawing.",
+  "fps": "Frames per second: how often the picture is redrawn. It is not the simulation speed.",
+  "WebAssembly": "The compact program format in which the simulation engine runs inside your browser.",
+  "WebGPU": "A newer browser graphics feature. The AI model strategist needs it.",
+  "Blood": "The young programming language the engine and ant brains are written in."
+ },
+ "settings": [
+  {
+   "id": "scent-fade",
+   "name": "Scent fading",
+   "term": "fading",
+   "kind": "world",
+   "engine": "key 1",
+   "linkValues": [],
+   "means": "How fast scent disappears, from 0 (never) to 1. At the starting 0.04 it halves in about 29 seconds.",
+   "range": [
+    0,
+    1
+   ],
+   "start": 0.04,
+   "rangeText": "0 to 1. It starts at 0.04.",
+   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "appliesTo": "The whole world",
+   "when": "At any time",
+   "up": "At 1: no clear effect.",
+   "down": "At 0: no clear effect.",
+   "compared": null,
+   "costs": "No trade-off showed in these runs.",
+   "watch": "Look at how long the trails stay on the field.",
+   "worksWith": [
+    "Scent strength",
+    "New food appearing"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Real ant trails also fade, over about half an hour. Source: https://doi.org/10.1371/journal.pone.0044501",
+   "lowAgainstHigh": "no clear effect",
+   "measured": {
+    "low": {
+     "value": 0,
+     "ants": {
+      "average": 1570.9,
+      "spread": 63.9
+     },
+     "food": {
+      "average": 10377.9,
+      "spread": 286
+     },
+     "deaths": {
+      "average": 5752,
+      "spread": 188.1
+     }
+    },
+    "start": {
+     "value": 0.04,
+     "ants": {
+      "average": 1581.7,
+      "spread": 56.2
+     },
+     "food": {
+      "average": 10329.1,
+      "spread": 309.3
+     },
+     "deaths": {
+      "average": 5741.1,
+      "spread": 188.9
+     }
+    },
+    "high": {
+     "value": 1,
+     "ants": {
+      "average": 1565,
+      "spread": 65.6
+     },
+     "food": {
+      "average": 10449.9,
+      "spread": 166.5
+     },
+     "deaths": {
+      "average": 5848.8,
+      "spread": 167
+     }
+    }
+   }
+  },
+  {
+   "id": "new-food",
+   "name": "New food appearing",
+   "term": "new-food",
+   "kind": "world",
+   "engine": "key 2",
+   "linkValues": [],
+   "means": "How often a new heap appears, from 0 (never) to 1. No more appear while there are 16.",
+   "range": [
+    0,
+    1
+   ],
+   "start": 0.4,
+   "rangeText": "0 to 1. It starts at 0.4.",
+   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "appliesTo": "The whole world",
+   "when": "At any time",
+   "up": "At 1: more ants alive, more food brought home and more deaths.",
+   "down": "At 0: fewer ants alive, less food brought home and fewer deaths. Every colony died out.",
+   "compared": null,
+   "costs": "At 0: fewer deaths, but fewer ants alive and less food brought home. At 1: more ants alive and more food brought home, but more deaths.",
+   "watch": "Look at the heaps on the field and the stored food.",
+   "worksWith": [
+    "Scent fading"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes.",
+   "lowAgainstHigh": "a clear difference",
+   "measured": {
+    "low": {
+     "value": 0,
+     "ants": {
+      "average": 0,
+      "spread": 0
+     },
+     "food": {
+      "average": 400,
+      "spread": 0
+     },
+     "deaths": {
+      "average": 599.7,
+      "spread": 1.8
+     }
+    },
+    "start": {
+     "value": 0.4,
+     "ants": {
+      "average": 1581.7,
+      "spread": 56.2
+     },
+     "food": {
+      "average": 10329.1,
+      "spread": 309.3
+     },
+     "deaths": {
+      "average": 5741.1,
+      "spread": 188.9
+     }
+    },
+    "high": {
+     "value": 1,
+     "ants": {
+      "average": 4246.9,
+      "spread": 192.5
+     },
+     "food": {
+      "average": 19810.7,
+      "spread": 829.6
+     },
+     "deaths": {
+      "average": 8932.1,
+      "spread": 797.7
+     }
+    }
+   }
+  },
+  {
+   "id": "mutation",
+   "name": "Mutation rate",
+   "term": "mutation",
+   "kind": "world",
+   "engine": "key 3",
+   "linkValues": [],
+   "means": "How much chance changes the genes a daughter gets, from 0 (not at all) to 1.",
+   "range": [
+    0,
+    1
+   ],
+   "start": 0.1,
+   "rangeText": "0 to 1. It starts at 0.1.",
+   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "appliesTo": "The whole world",
+   "when": "At any time",
+   "up": "At 1: no clear effect.",
+   "down": "At 0: no clear effect.",
+   "compared": null,
+   "costs": "No trade-off showed in these runs.",
+   "watch": "Look at the gene chart. It shows the average of the colony.",
+   "worksWith": [
+    "Who breeds"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes.",
+   "lowAgainstHigh": "no clear effect",
+   "measured": {
+    "low": {
+     "value": 0,
+     "ants": {
+      "average": 1590.4,
+      "spread": 34.8
+     },
+     "food": {
+      "average": 10369.5,
+      "spread": 148.2
+     },
+     "deaths": {
+      "average": 5737.3,
+      "spread": 126.2
+     }
+    },
+    "start": {
+     "value": 0.1,
+     "ants": {
+      "average": 1581.7,
+      "spread": 56.2
+     },
+     "food": {
+      "average": 10329.1,
+      "spread": 309.3
+     },
+     "deaths": {
+      "average": 5741.1,
+      "spread": 188.9
+     }
+    },
+    "high": {
+     "value": 1,
+     "ants": {
+      "average": 1599,
+      "spread": 96
+     },
+     "food": {
+      "average": 10401,
+      "spread": 188
+     },
+     "deaths": {
+      "average": 5750.4,
+      "spread": 199.8
+     }
+    }
+   }
+  },
+  {
+   "id": "temperature",
+   "name": "Temperature",
+   "term": "temperature",
+   "kind": "world",
+   "engine": "key 4",
+   "linkValues": [],
+   "means": "From 0 to 1, starting at 0.65. Cold slows ants and young. Heat speeds ants a little and slows young. Egg laying does not change.",
+   "range": [
+    0,
+    1
+   ],
+   "start": 0.65,
+   "rangeText": "0 to 1. It starts at 0.65.",
+   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "appliesTo": "The whole world",
+   "when": "At any time",
+   "up": "At 1: fewer deaths.",
+   "down": "At 0: fewer ants alive, less food brought home and fewer deaths.",
+   "compared": null,
+   "costs": "At 0: fewer deaths, but fewer ants alive and less food brought home.",
+   "watch": "Look at how fast the ants walk and how many young there are.",
+   "worksWith": [
+    "Speed"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Young of real ants also grow faster when it is warmer. Source: https://doi.org/10.1673/031.010.9701",
+   "lowAgainstHigh": "a clear difference",
+   "measured": {
+    "low": {
+     "value": 0,
+     "ants": {
+      "average": 7.3,
+      "spread": 4.7
+     },
+     "food": {
+      "average": 793.9,
+      "spread": 91.5
+     },
+     "deaths": {
+      "average": 467.5,
+      "spread": 13
+     }
+    },
+    "start": {
+     "value": 0.65,
+     "ants": {
+      "average": 1581.7,
+      "spread": 56.2
+     },
+     "food": {
+      "average": 10329.1,
+      "spread": 309.3
+     },
+     "deaths": {
+      "average": 5741.1,
+      "spread": 188.9
+     }
+    },
+    "high": {
+     "value": 1,
+     "ants": {
+      "average": 1573.4,
+      "spread": 139.3
+     },
+     "food": {
+      "average": 10233.6,
+      "spread": 351.3
+     },
+     "deaths": {
+      "average": 5371.1,
+      "spread": 311.6
+     }
+    }
+   }
+  },
+  {
+   "id": "who-breeds",
+   "name": "Who breeds",
+   "term": "parents",
+   "kind": "world",
+   "engine": "key 9",
+   "linkValues": [],
+   "means": "One queen in each colony lays every egg, and workers never breed. It is always 2, which means one queen.",
+   "range": [
+    2,
+    2
+   ],
+   "start": 2,
+   "rangeText": "Only 2. It starts at 2.",
+   "outside": "A value outside is refused.",
+   "appliesTo": "The whole world",
+   "when": "Only before the first step",
+   "up": null,
+   "down": null,
+   "compared": null,
+   "costs": null,
+   "watch": "There is nothing to change.",
+   "worksWith": [
+    "Mutation rate"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "digging",
+   "name": "Digging",
+   "term": "digging",
+   "kind": "world",
+   "engine": "key 21",
+   "linkValues": [],
+   "means": "Whether ants dig their own nest. 0 is off and 1 is on. 2 and 3 are only for tests.",
+   "range": [
+    0,
+    3
+   ],
+   "start": 0,
+   "rangeText": "0 to 3. It starts at 0.",
+   "outside": "A value outside is refused.",
+   "appliesTo": "The whole world",
+   "when": "Only before the first step",
+   "up": "At 1: no clear effect.",
+   "down": "It already starts at its lowest measured value.",
+   "compared": null,
+   "costs": "No trade-off showed in these runs.",
+   "watch": "Look at the nest view. New tunnels show there.",
+   "worksWith": [
+    "Hold the crew"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes.",
+   "lowAgainstHigh": "no clear effect",
+   "measured": {
+    "low": {
+     "value": 0,
+     "ants": {
+      "average": 1581.7,
+      "spread": 56.2
+     },
+     "food": {
+      "average": 10329.1,
+      "spread": 309.3
+     },
+     "deaths": {
+      "average": 5741.1,
+      "spread": 188.9
+     }
+    },
+    "start": {
+     "value": 0,
+     "ants": {
+      "average": 1581.7,
+      "spread": 56.2
+     },
+     "food": {
+      "average": 10329.1,
+      "spread": 309.3
+     },
+     "deaths": {
+      "average": 5741.1,
+      "spread": 188.9
+     }
+    },
+    "high": {
+     "value": 1,
+     "ants": {
+      "average": 1581.7,
+      "spread": 56.2
+     },
+     "food": {
+      "average": 10329.1,
+      "spread": 309.3
+     },
+     "deaths": {
+      "average": 5741.1,
+      "spread": 188.9
+     }
+    }
+   }
+  },
+  {
+   "id": "crew-hold",
+   "name": "Hold the crew",
+   "term": "crew-hold",
+   "kind": "world",
+   "engine": "key 22",
+   "linkValues": [],
+   "means": "Only for tests. At 1, no ant ages or eats, and no egg is laid or hatches.",
+   "range": [
+    0,
+    1
+   ],
+   "start": 0,
+   "rangeText": "0 to 1. It starts at 0.",
+   "outside": "A value outside is refused.",
+   "appliesTo": "The whole world",
+   "when": "Only before the first step",
+   "up": "At 1: fewer ants alive, less food brought home and fewer deaths.",
+   "down": "It already starts at its lowest measured value.",
+   "compared": null,
+   "costs": "At 1: fewer deaths, but fewer ants alive and less food brought home.",
+   "watch": "The number of ants stays the same.",
+   "worksWith": [
+    "Digging"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes.",
+   "lowAgainstHigh": "a clear difference",
+   "measured": {
+    "low": {
+     "value": 0,
+     "ants": {
+      "average": 1581.7,
+      "spread": 56.2
+     },
+     "food": {
+      "average": 10329.1,
+      "spread": 309.3
+     },
+     "deaths": {
+      "average": 5741.1,
+      "spread": 188.9
+     }
+    },
+    "start": {
+     "value": 0,
+     "ants": {
+      "average": 1581.7,
+      "spread": 56.2
+     },
+     "food": {
+      "average": 10329.1,
+      "spread": 309.3
+     },
+     "deaths": {
+      "average": 5741.1,
+      "spread": 188.9
+     }
+    },
+    "high": {
+     "value": 1,
+     "ants": {
+      "average": 100,
+      "spread": 0
+     },
+     "food": {
+      "average": 2791.9,
+      "spread": 243.2
+     },
+     "deaths": {
+      "average": 0,
+      "spread": 0
+     }
+    }
+   }
+  },
+  {
+   "id": "outside",
+   "name": "Share outside nest",
+   "term": "outside",
+   "kind": "colony",
+   "engine": "key 5",
+   "linkValues": [],
+   "means": "The share of living adults the colony tries to keep out looking for food, from 0 to 1. Tired ants still go home.",
+   "range": [
+    0,
+    1
+   ],
+   "start": 0.35,
+   "rangeText": "0 to 1. It starts at 0.35.",
+   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "appliesTo": "Each colony, on its own",
+   "when": "At any time",
+   "up": "At 1: fewer ants alive.",
+   "down": "At 0: fewer ants alive, less food brought home and fewer deaths. Every colony died out.",
+   "compared": null,
+   "costs": "At 0: fewer deaths, but fewer ants alive and less food brought home.",
+   "watch": "Count the ants on the field and the food brought home.",
+   "worksWith": [
+    "Scent fading",
+    "Ants at the start"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. In one real ant species, many ants in the nest do nothing. Source: https://doi.org/10.1371/journal.pone.0184074",
+   "lowAgainstHigh": "a clear difference",
+   "measured": {
+    "low": {
+     "value": 0,
+     "ants": {
+      "average": 0,
+      "spread": 0
+     },
+     "food": {
+      "average": 0,
+      "spread": 0
+     },
+     "deaths": {
+      "average": 255.9,
+      "spread": 0.3
+     }
+    },
+    "start": {
+     "value": 0.35,
+     "ants": {
+      "average": 1581.7,
+      "spread": 56.2
+     },
+     "food": {
+      "average": 10329.1,
+      "spread": 309.3
+     },
+     "deaths": {
+      "average": 5741.1,
+      "spread": 188.9
+     }
+    },
+    "high": {
+     "value": 1,
+     "ants": {
+      "average": 1381.3,
+      "spread": 121.4
+     },
+     "food": {
+      "average": 10530.7,
+      "spread": 237.4
+     },
+     "deaths": {
+      "average": 5682.5,
+      "spread": 202
+     }
+    }
+   }
+  },
+  {
+   "id": "scent-strength",
+   "name": "Scent strength",
+   "term": "scent-strength",
+   "kind": "colony",
+   "engine": "key 6",
+   "linkValues": [],
+   "means": "Multiplies how much scent the ants of a colony lay, from 0 (none) to 2 (double).",
+   "range": [
+    0,
+    2
+   ],
+   "start": 1,
+   "rangeText": "0 to 2. It starts at 1.",
+   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "appliesTo": "Each colony, on its own",
+   "when": "At any time",
+   "up": "At 2: no clear effect.",
+   "down": "At 0: less food brought home.",
+   "compared": null,
+   "costs": "No trade-off showed in these runs.",
+   "watch": "Look at how bright the trails are.",
+   "worksWith": [
+    "Scent fading",
+    "Scent laid",
+    "Trail amount"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes.",
+   "lowAgainstHigh": "a clear difference",
+   "measured": {
+    "low": {
+     "value": 0,
+     "ants": {
+      "average": 1551.5,
+      "spread": 52.6
+     },
+     "food": {
+      "average": 10021.7,
+      "spread": 237.6
+     },
+     "deaths": {
+      "average": 5669.4,
+      "spread": 132.3
+     }
+    },
+    "start": {
+     "value": 1,
+     "ants": {
+      "average": 1581.7,
+      "spread": 56.2
+     },
+     "food": {
+      "average": 10329.1,
+      "spread": 309.3
+     },
+     "deaths": {
+      "average": 5741.1,
+      "spread": 188.9
+     }
+    },
+    "high": {
+     "value": 2,
+     "ants": {
+      "average": 1558.7,
+      "spread": 138.5
+     },
+     "food": {
+      "average": 10264.1,
+      "spread": 198.9
+     },
+     "deaths": {
+      "average": 5687,
+      "spread": 206
+     }
+    }
+   }
+  },
+  {
+   "id": "brood-food",
+   "name": "Food fed to brood",
+   "term": "brood-food",
+   "kind": "colony",
+   "engine": "key 7",
+   "linkValues": [],
+   "means": "From 0 to 1. At 0.5 or more larvae eat at full speed, below that more slowly, and at 0 they starve.",
+   "range": [
+    0,
+    1
+   ],
+   "start": 0.5,
+   "rangeText": "0 to 1. It starts at 0.5.",
+   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "appliesTo": "Each colony, on its own",
+   "when": "At any time",
+   "up": "At 1: no clear effect.",
+   "down": "At 0: fewer ants alive, less food brought home and fewer deaths. Every colony died out.",
+   "compared": null,
+   "costs": "At 0: fewer deaths, but fewer ants alive and less food brought home.",
+   "watch": "Look at the brood numbers and the number of ants.",
+   "worksWith": [
+    "New food appearing"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes.",
+   "lowAgainstHigh": "a clear difference",
+   "measured": {
+    "low": {
+     "value": 0,
+     "ants": {
+      "average": 0,
+      "spread": 0
+     },
+     "food": {
+      "average": 592.2,
+      "spread": 86.2
+     },
+     "deaths": {
+      "average": 100,
+      "spread": 0
+     }
+    },
+    "start": {
+     "value": 0.5,
+     "ants": {
+      "average": 1581.7,
+      "spread": 56.2
+     },
+     "food": {
+      "average": 10329.1,
+      "spread": 309.3
+     },
+     "deaths": {
+      "average": 5741.1,
+      "spread": 188.9
+     }
+    },
+    "high": {
+     "value": 1,
+     "ants": {
+      "average": 1581.7,
+      "spread": 56.2
+     },
+     "food": {
+      "average": 10329.1,
+      "spread": 309.3
+     },
+     "deaths": {
+      "average": 5741.1,
+      "spread": 188.9
+     }
+    }
+   }
+  },
+  {
+   "id": "start-ants",
+   "name": "Ants at the start",
+   "term": "start-ants",
+   "kind": "start",
+   "engine": "key 8",
+   "linkValues": [
+    "startingAdults"
+   ],
+   "means": "How many adult ants each colony has at the start. The most ants allowed also limits it.",
+   "range": [
+    1,
+    10000
+   ],
+   "start": 100,
+   "rangeText": "1 to 10000. It starts at 100.",
+   "outside": "A value outside is refused.",
+   "appliesTo": "Each colony, on its own",
+   "when": "Only before the first step",
+   "up": "At 1000: more deaths.",
+   "down": "At 10: more ants alive, less food brought home and fewer deaths.",
+   "compared": null,
+   "costs": "At 10: more ants alive and fewer deaths, but less food brought home.",
+   "watch": "Look at the number of ants in the first minute.",
+   "worksWith": [
+    "Most ants",
+    "Share outside nest"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes.",
+   "lowAgainstHigh": "a clear difference",
+   "measured": {
+    "low": {
+     "value": 10,
+     "ants": {
+      "average": 1731.2,
+      "spread": 150.1
+     },
+     "food": {
+      "average": 9671.8,
+      "spread": 346.2
+     },
+     "deaths": {
+      "average": 5035.5,
+      "spread": 351.3
+     }
+    },
+    "start": {
+     "value": 100,
+     "ants": {
+      "average": 1581.7,
+      "spread": 56.2
+     },
+     "food": {
+      "average": 10329.1,
+      "spread": 309.3
+     },
+     "deaths": {
+      "average": 5741.1,
+      "spread": 188.9
+     }
+    },
+    "high": {
+     "value": 1000,
+     "ants": {
+      "average": 1563.3,
+      "spread": 70.5
+     },
+     "food": {
+      "average": 10380.4,
+      "spread": 161.7
+     },
+     "deaths": {
+      "average": 6508.9,
+      "spread": 140.7
+     }
+    }
+   }
+  },
+  {
+   "id": "seed",
+   "name": "Seed",
+   "term": "seed",
+   "kind": "start",
+   "engine": null,
+   "linkValues": [
+    "seed"
+   ],
+   "means": "A whole number that sets all the chance in the world. The same seed, settings and actions give the same run.",
+   "range": [
+    1,
+    4294967295
+   ],
+   "start": 1155,
+   "rangeText": "1 to 4294967295. It starts at 1155.",
+   "outside": "A value outside is refused.",
+   "appliesTo": "The whole world",
+   "when": "Only before the first step",
+   "up": "Not measured.",
+   "down": "Not measured.",
+   "compared": null,
+   "costs": "Not measured.",
+   "watch": "Change the seed to see if a result happens again.",
+   "worksWith": [],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "colonies",
+   "name": "Number of colonies",
+   "term": "colonies",
+   "kind": "start",
+   "engine": null,
+   "linkValues": [],
+   "means": "One colony or two in the same world. Two colonies share the food.",
+   "range": [
+    1,
+    2
+   ],
+   "start": 2,
+   "rangeText": "1 to 2. It starts at 2.",
+   "outside": "A value outside is refused.",
+   "appliesTo": "The whole world",
+   "when": "Only before the first step",
+   "up": "Not measured.",
+   "down": "Not measured.",
+   "compared": null,
+   "costs": "Not measured.",
+   "watch": "With two, compare the food each colony brings home.",
+   "worksWith": [
+    "New food appearing"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "speed-gene",
+   "name": "Speed",
+   "term": "speed-gene",
+   "kind": "trait",
+   "engine": "gene 0",
+   "linkValues": [],
+   "means": "A gene for how fast the ant can walk. Walking faster costs no energy.",
+   "range": [
+    0,
+    1
+   ],
+   "start": 0.6,
+   "rangeText": "0 to 1. It starts at 0.6.",
+   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "appliesTo": "Each ant of a colony",
+   "when": "Only before the first step",
+   "up": "At 1: fewer ants alive.",
+   "down": "At 0: fewer ants alive, less food brought home and fewer deaths.",
+   "compared": null,
+   "costs": "At 0: fewer deaths, but fewer ants alive and less food brought home.",
+   "watch": "Look at how fast ants cross the field.",
+   "worksWith": [
+    "Temperature"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. All runs of this trait started from the same genes.",
+   "lowAgainstHigh": "a clear difference",
+   "measured": {
+    "low": {
+     "value": 0,
+     "ants": {
+      "average": 624.1,
+      "spread": 134.2
+     },
+     "food": {
+      "average": 3207.3,
+      "spread": 466.5
+     },
+     "deaths": {
+      "average": 1653.8,
+      "spread": 194.4
+     }
+    },
+    "start": {
+     "value": 0.6,
+     "ants": {
+      "average": 1594.5,
+      "spread": 67.2
+     },
+     "food": {
+      "average": 10317,
+      "spread": 264.6
+     },
+     "deaths": {
+      "average": 5737.9,
+      "spread": 206.4
+     }
+    },
+    "high": {
+     "value": 1,
+     "ants": {
+      "average": 1554.5,
+      "spread": 52.2
+     },
+     "food": {
+      "average": 10499.8,
+      "spread": 176.4
+     },
+     "deaths": {
+      "average": 5882.2,
+      "spread": 134.5
+     }
+    }
+   }
+  },
+  {
+   "id": "sense-distance",
+   "name": "Sensing distance",
+   "term": "sense-distance",
+   "kind": "trait",
+   "engine": "gene 1",
+   "linkValues": [],
+   "means": "A gene for how far ahead the ant smells scent. It also changes how far it sees food.",
+   "range": [
+    0,
+    1
+   ],
+   "start": 0.55,
+   "rangeText": "0 to 1. It starts at 0.55.",
+   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "appliesTo": "Each ant of a colony",
+   "when": "Only before the first step",
+   "up": "At 1: no clear effect.",
+   "down": "At 0: fewer ants alive.",
+   "compared": null,
+   "costs": "No trade-off showed in these runs.",
+   "watch": "Look at how soon ants turn toward a heap.",
+   "worksWith": [
+    "Sensing angle"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. All runs of this trait started from the same genes.",
+   "lowAgainstHigh": "a clear difference",
+   "measured": {
+    "low": {
+     "value": 0,
+     "ants": {
+      "average": 1539.7,
+      "spread": 36.3
+     },
+     "food": {
+      "average": 10256,
+      "spread": 269.9
+     },
+     "deaths": {
+      "average": 5746.6,
+      "spread": 233.5
+     }
+    },
+    "start": {
+     "value": 0.55,
+     "ants": {
+      "average": 1594.5,
+      "spread": 67.2
+     },
+     "food": {
+      "average": 10317,
+      "spread": 264.6
+     },
+     "deaths": {
+      "average": 5737.9,
+      "spread": 206.4
+     }
+    },
+    "high": {
+     "value": 1,
+     "ants": {
+      "average": 1597.6,
+      "spread": 62.7
+     },
+     "food": {
+      "average": 10354.1,
+      "spread": 346.7
+     },
+     "deaths": {
+      "average": 5736.2,
+      "spread": 205.5
+     }
+    }
+   }
+  },
+  {
+   "id": "sense-angle",
+   "name": "Sensing angle",
+   "term": "sense-angle",
+   "kind": "trait",
+   "engine": "gene 2",
+   "linkValues": [],
+   "means": "A gene for how widely to each side the ant smells scent.",
+   "range": [
+    0,
+    1
+   ],
+   "start": 0.5,
+   "rangeText": "0 to 1. It starts at 0.5.",
+   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "appliesTo": "Each ant of a colony",
+   "when": "Only before the first step",
+   "up": "At 1: no clear effect.",
+   "down": "At 0: no clear effect.",
+   "compared": null,
+   "costs": "No trade-off showed in these runs.",
+   "watch": "Look at how well ants stay on a bend in a trail.",
+   "worksWith": [
+    "Sensing distance",
+    "Turn rate"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. All runs of this trait started from the same genes.",
+   "lowAgainstHigh": "no clear effect",
+   "measured": {
+    "low": {
+     "value": 0,
+     "ants": {
+      "average": 1560.9,
+      "spread": 69.5
+     },
+     "food": {
+      "average": 10376.7,
+      "spread": 212
+     },
+     "deaths": {
+      "average": 5775.8,
+      "spread": 66.4
+     }
+    },
+    "start": {
+     "value": 0.5,
+     "ants": {
+      "average": 1594.5,
+      "spread": 67.2
+     },
+     "food": {
+      "average": 10317,
+      "spread": 264.6
+     },
+     "deaths": {
+      "average": 5737.9,
+      "spread": 206.4
+     }
+    },
+    "high": {
+     "value": 1,
+     "ants": {
+      "average": 1623,
+      "spread": 95.4
+     },
+     "food": {
+      "average": 10317.8,
+      "spread": 142.2
+     },
+     "deaths": {
+      "average": 5703.6,
+      "spread": 156.4
+     }
+    }
+   }
+  },
+  {
+   "id": "turn-rate",
+   "name": "Turn rate",
+   "term": "turn-rate",
+   "kind": "trait",
+   "engine": "gene 3",
+   "linkValues": [],
+   "means": "A gene for how sharply the ant can turn.",
+   "range": [
+    0,
+    1
+   ],
+   "start": 0.55,
+   "rangeText": "0 to 1. It starts at 0.55.",
+   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "appliesTo": "Each ant of a colony",
+   "when": "Only before the first step",
+   "up": "At 1: no clear effect.",
+   "down": "At 0: no clear effect.",
+   "compared": null,
+   "costs": "No trade-off showed in these runs.",
+   "watch": "Look for ants that walk in wide loops or circles.",
+   "worksWith": [
+    "Speed"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. All runs of this trait started from the same genes.",
+   "lowAgainstHigh": "no clear effect",
+   "measured": {
+    "low": {
+     "value": 0,
+     "ants": {
+      "average": 1629.9,
+      "spread": 73.6
+     },
+     "food": {
+      "average": 10319.3,
+      "spread": 331.5
+     },
+     "deaths": {
+      "average": 5742,
+      "spread": 200.2
+     }
+    },
+    "start": {
+     "value": 0.55,
+     "ants": {
+      "average": 1594.5,
+      "spread": 67.2
+     },
+     "food": {
+      "average": 10317,
+      "spread": 264.6
+     },
+     "deaths": {
+      "average": 5737.9,
+      "spread": 206.4
+     }
+    },
+    "high": {
+     "value": 1,
+     "ants": {
+      "average": 1607.1,
+      "spread": 76.2
+     },
+     "food": {
+      "average": 10278.7,
+      "spread": 259
+     },
+     "deaths": {
+      "average": 5644.6,
+      "spread": 160.4
+     }
+    }
+   }
+  },
+  {
+   "id": "wander",
+   "name": "Wander",
+   "term": "wander",
+   "kind": "trait",
+   "engine": "gene 4",
+   "linkValues": [],
+   "means": "A gene for how much the direction of the ant drifts at random.",
+   "range": [
+    0,
+    1
+   ],
+   "start": 0.25,
+   "rangeText": "0 to 1. It starts at 0.25.",
+   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "appliesTo": "Each ant of a colony",
+   "when": "Only before the first step",
+   "up": "At 1: no clear effect.",
+   "down": "At 0: no clear effect.",
+   "compared": null,
+   "costs": "No trade-off showed in these runs.",
+   "watch": "Look at how straight the ants walk.",
+   "worksWith": [
+    "Pull toward scent"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. All runs of this trait started from the same genes.",
+   "lowAgainstHigh": "no clear effect",
+   "measured": {
+    "low": {
+     "value": 0,
+     "ants": {
+      "average": 1582.7,
+      "spread": 75.7
+     },
+     "food": {
+      "average": 10258.4,
+      "spread": 231
+     },
+     "deaths": {
+      "average": 5664.9,
+      "spread": 170.8
+     }
+    },
+    "start": {
+     "value": 0.25,
+     "ants": {
+      "average": 1594.5,
+      "spread": 67.2
+     },
+     "food": {
+      "average": 10317,
+      "spread": 264.6
+     },
+     "deaths": {
+      "average": 5737.9,
+      "spread": 206.4
+     }
+    },
+    "high": {
+     "value": 1,
+     "ants": {
+      "average": 1604.8,
+      "spread": 69.9
+     },
+     "food": {
+      "average": 10380.9,
+      "spread": 311.7
+     },
+     "deaths": {
+      "average": 5708.5,
+      "spread": 201.7
+     }
+    }
+   }
+  },
+  {
+   "id": "scent-laid",
+   "name": "Scent laid",
+   "term": "scent-laid",
+   "kind": "trait",
+   "engine": "gene 5",
+   "linkValues": [],
+   "means": "A gene for how strong a trail the ant can leave. At 0 it leaves none.",
+   "range": [
+    0,
+    1
+   ],
+   "start": 0.65,
+   "rangeText": "0 to 1. It starts at 0.65.",
+   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "appliesTo": "Each ant of a colony",
+   "when": "Only before the first step",
+   "up": "At 1: no clear effect.",
+   "down": "At 0: no clear effect.",
+   "compared": null,
+   "costs": "No trade-off showed in these runs.",
+   "watch": "Look at how bright the trails are.",
+   "worksWith": [
+    "Scent strength",
+    "Trail amount"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. All runs of this trait started from the same genes.",
+   "lowAgainstHigh": "no clear effect",
+   "measured": {
+    "low": {
+     "value": 0,
+     "ants": {
+      "average": 1613.7,
+      "spread": 58.2
+     },
+     "food": {
+      "average": 10365.7,
+      "spread": 433
+     },
+     "deaths": {
+      "average": 5785.4,
+      "spread": 324.2
+     }
+    },
+    "start": {
+     "value": 0.65,
+     "ants": {
+      "average": 1594.5,
+      "spread": 67.2
+     },
+     "food": {
+      "average": 10317,
+      "spread": 264.6
+     },
+     "deaths": {
+      "average": 5737.9,
+      "spread": 206.4
+     }
+    },
+    "high": {
+     "value": 1,
+     "ants": {
+      "average": 1592.8,
+      "spread": 67.1
+     },
+     "food": {
+      "average": 10274,
+      "spread": 260.2
+     },
+     "deaths": {
+      "average": 5692,
+      "spread": 157.8
+     }
+    }
+   }
+  },
+  {
+   "id": "scent-pull",
+   "name": "Pull toward scent",
+   "term": "scent-pull",
+   "kind": "trait",
+   "engine": "gene 6",
+   "linkValues": [],
+   "means": "A gene for how strongly a rules ant steers along a trail. Neural network ants do not use it.",
+   "range": [
+    0,
+    1
+   ],
+   "start": 0.7,
+   "rangeText": "0 to 1. It starts at 0.7.",
+   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "appliesTo": "Each ant of a colony",
+   "when": "Only before the first step",
+   "up": "At 1: more ants alive and fewer deaths.",
+   "down": "At 0: no clear effect.",
+   "compared": null,
+   "costs": "No trade-off showed in these runs.",
+   "watch": "Look at how closely ants follow a trail.",
+   "worksWith": [
+    "Wander"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. All runs of this trait started from the same genes.",
+   "lowAgainstHigh": "a clear difference",
+   "measured": {
+    "low": {
+     "value": 0,
+     "ants": {
+      "average": 1588.5,
+      "spread": 31
+     },
+     "food": {
+      "average": 10275.6,
+      "spread": 234.2
+     },
+     "deaths": {
+      "average": 5774.8,
+      "spread": 193.2
+     }
+    },
+    "start": {
+     "value": 0.7,
+     "ants": {
+      "average": 1594.5,
+      "spread": 67.2
+     },
+     "food": {
+      "average": 10317,
+      "spread": 264.6
+     },
+     "deaths": {
+      "average": 5737.9,
+      "spread": 206.4
+     }
+    },
+    "high": {
+     "value": 1,
+     "ants": {
+      "average": 1705.2,
+      "spread": 147.7
+     },
+     "food": {
+      "average": 10321.7,
+      "spread": 273.9
+     },
+     "deaths": {
+      "average": 5552.6,
+      "spread": 281.9
+     }
+    }
+   }
+  },
+  {
+   "id": "trail-amount",
+   "name": "Trail amount",
+   "term": "trail-amount",
+   "kind": "trait",
+   "engine": "gene 7",
+   "linkValues": [],
+   "means": "A gene for how much of its trail a rules ant chooses to leave. Neural network ants do not use it.",
+   "range": [
+    0,
+    1
+   ],
+   "start": 0.75,
+   "rangeText": "0 to 1. It starts at 0.75.",
+   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "appliesTo": "Each ant of a colony",
+   "when": "Only before the first step",
+   "up": "At 1: no clear effect.",
+   "down": "At 0: less food brought home.",
+   "compared": null,
+   "costs": "No trade-off showed in these runs.",
+   "watch": "Look at how bright the trails are.",
+   "worksWith": [
+    "Scent laid",
+    "Scent strength"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. All runs of this trait started from the same genes.",
+   "lowAgainstHigh": "a clear difference",
+   "measured": {
+    "low": {
+     "value": 0,
+     "ants": {
+      "average": 1562.8,
+      "spread": 54.9
+     },
+     "food": {
+      "average": 10043,
+      "spread": 341
+     },
+     "deaths": {
+      "average": 5667.6,
+      "spread": 252.3
+     }
+    },
+    "start": {
+     "value": 0.75,
+     "ants": {
+      "average": 1594.5,
+      "spread": 67.2
+     },
+     "food": {
+      "average": 10317,
+      "spread": 264.6
+     },
+     "deaths": {
+      "average": 5737.9,
+      "spread": 206.4
+     }
+    },
+    "high": {
+     "value": 1,
+     "ants": {
+      "average": 1634.6,
+      "spread": 73.5
+     },
+     "food": {
+      "average": 10503.3,
+      "spread": 223.1
+     },
+     "deaths": {
+      "average": 5812,
+      "spread": 183.6
+     }
+    }
+   }
+  },
+  {
+   "id": "weights",
+   "name": "Network weights (59 genes)",
+   "term": "weights",
+   "kind": "trait",
+   "engine": "genes 8 to 66",
+   "linkValues": [],
+   "means": "The numbers inside a neural network brain, each from -4 to 4. Each has its own starting value.",
+   "range": [
+    -4,
+    4
+   ],
+   "start": null,
+   "rangeText": "-4 to 4.",
+   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "appliesTo": "Each ant of a colony",
+   "when": "Only before the first step",
+   "up": "Not measured.",
+   "down": "Not measured.",
+   "compared": null,
+   "costs": "Not measured.",
+   "watch": "Click an ant to see the average and largest size.",
+   "worksWith": [
+    "Neural network"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "rules",
+   "name": "Rules",
+   "term": "rules",
+   "kind": "brain",
+   "engine": "brain 0",
+   "linkValues": [],
+   "means": "A brain of written instructions, adjusted by the trait genes of the ant. Colony A starts with it.",
+   "range": null,
+   "start": null,
+   "rangeText": null,
+   "outside": null,
+   "appliesTo": "Each colony, on its own",
+   "when": "Only before the first step",
+   "up": null,
+   "down": null,
+   "compared": null,
+   "costs": null,
+   "watch": "Look at how the ants follow trails.",
+   "worksWith": [
+    "Pull toward scent",
+    "Trail amount"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "network",
+   "name": "Neural network",
+   "term": "network",
+   "kind": "brain",
+   "engine": "brain 1",
+   "linkValues": [],
+   "means": "A brain of 10 inputs, 4 middle units and 3 outputs. Its numbers are genes. Colony B starts with it.",
+   "range": null,
+   "start": null,
+   "rangeText": null,
+   "outside": null,
+   "appliesTo": "Each colony, on its own",
+   "when": "Only before the first step",
+   "up": null,
+   "down": null,
+   "compared": "Compared with Rules: no clear effect.",
+   "costs": null,
+   "watch": "Compare its food brought home with a rules colony.",
+   "worksWith": [
+    "Network weights (59 genes)"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes.",
+   "lowAgainstHigh": null,
+   "measured": {
+    "rules": {
+     "value": 0,
+     "ants": {
+      "average": 1581.7,
+      "spread": 56.2
+     },
+     "food": {
+      "average": 10329.1,
+      "spread": 309.3
+     },
+     "deaths": {
+      "average": 5741.1,
+      "spread": 188.9
+     }
+    },
+    "network": {
+     "value": 1,
+     "ants": {
+      "average": 1618.2,
+      "spread": 81.5
+     },
+     "food": {
+      "average": 10360.1,
+      "spread": 176.4
+     },
+     "deaths": {
+      "average": 5742.2,
+      "spread": 109.4
+     }
+    }
+   }
+  },
+  {
+   "id": "food-tool",
+   "name": "Add food",
+   "term": "food-tool",
+   "kind": "tool",
+   "engine": "tool 1",
+   "linkValues": [],
+   "means": "Puts a heap of food where you click. The value is the number of food units.",
+   "range": [
+    1,
+    65536
+   ],
+   "start": 96,
+   "rangeText": "1 to 65536. It starts at 96.",
+   "outside": "Below 1 is refused. Above 65536 is cut to 65536.",
+   "appliesTo": "The whole world",
+   "when": "At any time",
+   "up": "Not measured.",
+   "down": "Not measured.",
+   "compared": null,
+   "costs": "Not measured.",
+   "watch": "Look for ants that find the new heap.",
+   "worksWith": [
+    "Brush size / food amount"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "wall-tool",
+   "name": "Add wall",
+   "term": "wall-tool",
+   "kind": "tool",
+   "engine": "tool 2",
+   "linkValues": [],
+   "means": "Puts a round piece of wall where you click. The value is its reach from the middle. A wall over a nest is refused.",
+   "range": [
+    4,
+    200
+   ],
+   "start": 24,
+   "rangeText": "4 to 200. It starts at 24.",
+   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "appliesTo": "The whole world",
+   "when": "At any time",
+   "up": "Not measured.",
+   "down": "Not measured.",
+   "compared": null,
+   "costs": "Not measured.",
+   "watch": "Look for ants that go round it.",
+   "worksWith": [
+    "Brush size / food amount"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "erase-tool",
+   "name": "Erase",
+   "term": "erase-tool",
+   "kind": "tool",
+   "engine": "tool 3",
+   "linkValues": [],
+   "means": "Removes walls and food near your click. Nests stay. The value is how far it reaches.",
+   "range": null,
+   "start": 24,
+   "rangeText": "Any number above 0. It starts at 24.",
+   "outside": "Any size above 0 works. A size of 0 or less is refused.",
+   "appliesTo": "The whole world",
+   "when": "At any time",
+   "up": null,
+   "down": null,
+   "compared": null,
+   "costs": null,
+   "watch": "Look at what is gone.",
+   "worksWith": [
+    "Brush size / food amount"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "remove-ants-tool",
+   "name": "Remove ants",
+   "term": "remove-ants-tool",
+   "kind": "tool",
+   "engine": "tool 4",
+   "linkValues": [],
+   "means": "Removes the ants near your click. They count as deaths. The value is how far it reaches.",
+   "range": null,
+   "start": 24,
+   "rangeText": "Any number above 0. It starts at 24.",
+   "outside": "Any size above 0 works. A size of 0 or less is refused.",
+   "appliesTo": "The whole world",
+   "when": "At any time",
+   "up": null,
+   "down": null,
+   "compared": null,
+   "costs": null,
+   "watch": "Look at the number of ants.",
+   "worksWith": [
+    "Brush size / food amount"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "wipe-scent-tool",
+   "name": "Wipe scent",
+   "term": "wipe-scent-tool",
+   "kind": "tool",
+   "engine": "tool 5",
+   "linkValues": [],
+   "means": "Removes scent near your click, for both colonies. The value is how far it reaches.",
+   "range": null,
+   "start": 24,
+   "rangeText": "Any number above 0. It starts at 24.",
+   "outside": "Any size above 0 works. A size of 0 or less is refused.",
+   "appliesTo": "The whole world",
+   "when": "At any time",
+   "up": null,
+   "down": null,
+   "compared": null,
+   "costs": null,
+   "watch": "Look for ants that lose their trail.",
+   "worksWith": [
+    "Brush size / food amount",
+    "Scent fading"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "brush",
+   "name": "Brush size / food amount",
+   "term": "brush",
+   "kind": "tool",
+   "engine": null,
+   "linkValues": [],
+   "means": "How far the wall and erase tools reach on the field. A food click adds four times this number.",
+   "range": [
+    8,
+    80
+   ],
+   "start": 24,
+   "rangeText": "8 to 80. It starts at 24.",
+   "outside": "The slider stops at both ends.",
+   "appliesTo": "Your tools",
+   "when": "At any time",
+   "up": "Not measured.",
+   "down": "Not measured.",
+   "compared": null,
+   "costs": "Not measured.",
+   "watch": "Look at the circle under your pointer.",
+   "worksWith": [
+    "Add food",
+    "Add wall",
+    "Erase"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "match-length",
+   "name": "Ticks",
+   "term": "ticks",
+   "kind": "link",
+   "engine": null,
+   "linkValues": [
+    "ticks"
+   ],
+   "means": "How long a match lasts. 3600 ticks are two simulated minutes. The Arena box takes 300 to 36000.",
+   "range": [
+    1,
+    108000
+   ],
+   "start": 3600,
+   "rangeText": "1 to 108000. It starts at 3600.",
+   "outside": "A value outside is refused.",
+   "appliesTo": "One Arena match",
+   "when": "Only before the first step",
+   "up": "Not measured.",
+   "down": "Not measured.",
+   "compared": null,
+   "costs": "Not measured.",
+   "watch": "A longer match can end with another winner.",
+   "worksWith": [
+    "Seed"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "ant-limit",
+   "name": "Most ants",
+   "term": "ant-limit",
+   "kind": "link",
+   "engine": null,
+   "linkValues": [
+    "maxAnts"
+   ],
+   "means": "The most adult ants a match can hold, both colonies together. The colony tab uses 20000.",
+   "range": [
+    2,
+    20000
+   ],
+   "start": 5000,
+   "rangeText": "2 to 20000. It starts at 5000.",
+   "outside": "A value outside is refused.",
+   "appliesTo": "One Arena match",
+   "when": "Only before the first step",
+   "up": "Not measured.",
+   "down": "Not measured.",
+   "compared": null,
+   "costs": "Not measured.",
+   "watch": "A colony stops growing when the world is full.",
+   "worksWith": [
+    "Ants at the start"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "world-settings",
+   "name": "World settings in a link",
+   "term": "world-settings",
+   "kind": "link",
+   "engine": null,
+   "linkValues": [
+    "worldSettings"
+   ],
+   "means": "A link can carry scent fading, new food, mutation rate, temperature and who breeds.",
+   "range": null,
+   "start": null,
+   "rangeText": null,
+   "outside": null,
+   "appliesTo": "The whole world",
+   "when": "Only before the first step",
+   "up": null,
+   "down": null,
+   "compared": null,
+   "costs": null,
+   "watch": "Both colonies of a match get the same world settings.",
+   "worksWith": [
+    "Scent fading",
+    "New food appearing",
+    "Mutation rate",
+    "Temperature",
+    "Who breeds"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "setup",
+   "name": "Entry",
+   "term": "entry",
+   "kind": "link",
+   "engine": null,
+   "linkValues": [
+    "a",
+    "b",
+    "format",
+    "name",
+    "author",
+    "brain",
+    "genes",
+    "settings",
+    "notes"
+   ],
+   "means": "A link carries one setup for each colony. A setup holds a name, a brain, genes and colony settings.",
+   "range": null,
+   "start": null,
+   "rangeText": null,
+   "outside": null,
+   "appliesTo": "Each colony, on its own",
+   "when": "Only before the first step",
+   "up": null,
+   "down": null,
+   "compared": null,
+   "costs": null,
+   "watch": "Read the setup text of each colony before a match.",
+   "worksWith": [
+    "Rules",
+    "Neural network"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  }
+ ]
+}
