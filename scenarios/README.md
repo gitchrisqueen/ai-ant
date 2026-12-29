@@ -11,6 +11,7 @@ The behaviour tests, the speed benchmark, and the one WebAssembly loader.
 | `launch-results-v9.json` | The full run behind the root README's table: rules version 9, 10 seeds |
 | `launch-bench.json` | The step-time run the home page quotes |
 | `valleys.mjs` | The Valleys experiment: choosing whole colonies, with a random-parent control. CI does not run it |
+| `valleys-results.json` | The full Valleys run on the one-queen engine: the rule failed |
 | `valleys.test.mjs` | Repeatability and control tests for `valleys.mjs` |
 | `bench.mjs` | Tick time at several colony sizes |
 | `fit/fit_founder.py` | Recreates the starting network weights in `core/brain.blood` |
@@ -19,6 +20,7 @@ From the repository root, after `./dev wasm`:
 
 ```bash
 node scenarios/run.mjs --no-bench                 # all tests, 10 seeds (minutes)
+node scenarios/valleys.mjs --jobs 3               # Valleys, 20 lines, 20 minutes, writes build/valleys-results.json
 node scenarios/run.mjs --only trail --no-bench    # one test
 node scenarios/run.mjs --quick                    # smoke run, 3 seeds and a small world
 ```
@@ -45,6 +47,54 @@ The test sets key 9 = 2 itself, before the first step. One colony per world, bot
 
 `inherit-selection` was removed: it never passed, and one queen replaces that rule. The engine no longer has the
 rule in which workers bred.
+
+## Valleys (`valleys.mjs`)
+
+Ten small colonies live one season. The three with the most stored food found the next ten. The control uses the
+same worlds, seeds and breeding draws, with the three parents drawn by lot. Each colony gets the same food to raise
+its first ants, so faster ants mean fewer ants. The settings come from [`docs/design.md`](../docs/design.md); the
+rest are listed as `CHOICES` in [`valleys.mjs`](valleys.mjs). The pass rule is `PASS_RULE` there: in both near and
+far worlds, the speed gene differs from the control in the same direction in at least 16 of 20 lines. "Adapted to
+this place" also needs each line to do best at home, in at least 16 of 20 lines in each world.
+
+A colony has one queen. All three of her gene sets are the colony's genes, so every worker carries them too.
+Choosing colonies chooses queens. An earlier run, on the engine where workers bred, used line seeds 2001 to 2020.
+It passed the main rule and failed the "best at home" check
+([issue 20](https://github.com/gitchrisqueen/ai-ant/issues/20)). This run uses seeds 3001 to 3020 and the same rule.
+
+### Result: failed
+
+Run on 2026-12-29, 20 lines, 8 generations. The rule was committed and pushed before the run (`d8fd415`). Every
+line's numbers are in [`valleys-results.json`](valleys-results.json).
+
+| Check | Result | Needed | Verdict |
+|---|---|---|---|
+| Near food: speed gene, selected against random parents | lower in 20 of 20 lines (means 0.665 and 0.801) | 16 the same way | pass |
+| Far food: the same | lower in 15 of 20, higher in 5 (means 0.703 and 0.784) | 16 the same way | **fail** |
+| Near line beats far line on near food | 13 of 20 | 16 | **fail** |
+| Far line beats near line on far food | 13 of 20 | 16 | **fail** |
+
+The main rule needs both near and far food to pass, so it **failed**. We do not claim that the colonies evolved or
+adapted to their place: this run gives no evidence that colonies adapt to their valley.
+
+To repeat it, from the repository root:
+
+```
+./dev wasm
+node scenarios/valleys.mjs --jobs 3
+```
+
+It writes `build/valleys-results.json`. The saved file is a copy of that output, with the engine commit and the
+number of jobs added afterwards. The seeds and settings are fixed in the script, so on the same engine the numbers
+should match; the time stamp and run time will differ.
+
+- **Engine:** commit [`d8fd415`](https://github.com/gitchrisqueen/ai-ant/commit/d8fd415e997bed3a7669ad1d9e8cae26941a505a),
+  which holds the rule and the engine of the run. The run used a module with SHA-256
+  `b09320f8b6cff1e919ce96fe2a3e91028f40ca4f8a36659ff738556fb8c9d220` (`wasmSha256` in the results file). A later engine
+  builds another module and may give other numbers.
+- **Time:** 1151 seconds with `--jobs 3`. The number of jobs changes only the time.
+
+Even a pass would not be natural selection: we pick the winners, as a breeder does.
 
 ## `dig-size` and `dig-branches`: ants dig a nest
 
