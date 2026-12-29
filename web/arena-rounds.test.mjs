@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 import * as arena from "../arena/index.js";
 import { loadArenaEngine } from "../arena/loader.mjs";
-import { ROUNDS, createRound, roundValue, tally } from "./arena-rounds.js";
+import { ROUNDS, createRound, renderRounds, roundValue, tally } from "./arena-rounds.js";
 import { createWatch, decodeLink, outcome } from "./arena-match.js";
 
 const entry = (name) => arena.checkEntry(readFileSync(new URL(`../arena/entries/${name}.json`, import.meta.url), "utf8")).entry;
@@ -83,4 +83,27 @@ test("an old match link still opens, with the same four fields", () => {
   const link = `#match=${Buffer.from(JSON.stringify({ seed: 7, ticks: 300, a: A, b: B, empty: 1, letters: ["B", "A"] })).toString("base64url")}`;
   const match = decodeLink(arena, link);
   assert.deepEqual(Object.keys(match.spec).sort(), ["maxAnts", "seed", "startingAdults", "ticks", "worldSettings"]);
+});
+
+test("the visitor is told beside the rounds that the side of the field matters", () => {
+  const element = () => {
+    const self = {
+      children: [],
+      append: (...items) => self.children.push(...items),
+      replaceChildren: (...items) => (self.children = items),
+      addEventListener() {},
+    };
+    return self;
+  };
+  const before = globalThis.document;
+  globalThis.document = { createElement: element };
+  const box = element();
+  const side = { food: 1, size: 1, lives: 1, ants: 1 };
+  const result = { sides: [side, side], score: { winner: "draw", reason: "both_alive_food", foodA: 1, foodB: 1 } };
+  renderRounds(box, { names: { a: "a", b: "b" }, seed: 1, ticks: 1, results: [result, result, result, result], reference: result });
+  globalThis.document = before;
+  const text = (node) => (typeof node === "string" ? node : node.children.map(text).join("") + (node.textContent ?? ""));
+  const parts = box.children.map(text);
+  const at = parts.indexOf("The side of the field can change a result by this much, so look at both sides before you pick a winner.");
+  assert.equal(at, parts.length - 2, "right above the four rounds");
 });

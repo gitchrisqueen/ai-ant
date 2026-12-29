@@ -177,6 +177,8 @@ export function renderRounds(box, { names, seed, ticks, results, reference, watc
     node("p", "status-line", `1,000 is what the default colony scores alone here if none of its ants dies early. ` +
       "Scores count food, colony size and the share of ants that reach old age. " +
       "Within 2% against each other is level. There is no overall winner: the rule for one is not decided."),
+    node("p", "rounds-sides-note", "The side of the field can change a result by this much, " +
+      "so look at both sides before you pick a winner."),
     node("ol", "rounds-list", ...cards),
   );
 }
