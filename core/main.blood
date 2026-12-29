@@ -553,7 +553,7 @@ priv fn compute_hash(w: World) -> u64 {
     }
     // With keys 21 and 22 at 0 the hash is that of an engine without digging.
     if w.dig.mode != DIG_OFF || w.dig.held { h = dig_hash(w, h) }
-    // With no spider ever and key 13 as it starts, the hash is that of an engine without predators.
-    if w.spider.hashed { h = spider_hash(w, h) }
+    // With no spider ever and key 13 at 1, the hash is that of an engine without predators.
+    if w.spider.used || !w.spider.may_fight { h = spider_hash(w, h) }
     h
 }

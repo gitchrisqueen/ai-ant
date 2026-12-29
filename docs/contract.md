@@ -110,7 +110,7 @@ ant_hash(handle: u64) -> u64
 - `ant_set_founder`: gives one colony's queen these 72 genes as all three of her sets, and makes the colony's starting ants her daughters. It works only before the first step. It returns false and changes nothing if the count is not 72 or a value is not finite. Values are clamped to each gene's range.
 - Unknown brain kinds make `ant_new` return 0. The first ants are generation 0. `ant_set` with key 8 returns false if both colonies together would pass `max_ants`.
 - Width and height must divide by 4, and `max_ants` is 1 to 20,000 and at least the number of colonies. Otherwise `ant_new` returns 0.
-- `ant_read_ants` and `ant_read_things` return how many whole records they wrote, and stop when the slice is full. A world holds at most 256 things.
+- `ant_read_ants` and `ant_read_things` return how many whole records they wrote, and stop when the slice is full. A world holds at most 578 things: 256 walls, 256 food heaps, 64 dropped loads and one nest per colony. Each kind has its own limit, so a full kind never stops another.
 - `ant_read_stats` and `ant_read_genes` return 1 for a full record, else 0.
 - `ant_read_queen` writes one colony's queen: set A, set B, then her mate's set M, 72 genes each, 216 floats. It returns 1 for a full record. The slice must hold at least 216 floats; a longer one gets the 216 and nothing past them. It returns 0 and writes nothing if the handle or colony is wrong, or the slice is shorter. `ant_read_field` returns the number of cells, or 0 if the slice is too short.
 - Every read returns 0 for a bad handle and never writes past the slice.
@@ -131,7 +131,7 @@ ant_hash(handle: u64) -> u64
 
 **Spiders killed:** if the slice holds 24 floats or more, stat 23 is the number of spiders the ants have killed in the world, the same for each colony.
 
-**Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). Food below 1 is refused.
+**Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). Food below 1 is refused. A wall is refused while there are 256 walls, and food while there are 256 heaps.
 
 **Walls:** an ant's path never enters or crosses a wall, whatever order ants or walls were added in, also between two walls and at the edge of the world. A wall that would overlap a nest is refused. A new wall pushes ants under it to the nearest free place. If there is none, the wall is refused.
 
@@ -215,9 +215,11 @@ These are prototype numbers, not biology. Research will replace them. The engine
 | Queen | Lays `store / 100` eggs per second while the store holds 10 or more, there is room, and an adult is alive. There is no other limit, so the colony grows and shrinks with the food it brings home. Keys 4 and 7 never change laying: they change how fast brood is fed and develops. At exactly 10 the first egg comes after 10 seconds |
 | Egg, larva, pupa | 10 s, 18 s, 12 s. A larva needs 1 food in total, and the store pays exactly that much. Once fed, it keeps developing without more food. A larva that is not yet fed and gets no food for 60 s dies |
 
-**Dropped loads:** an ant that dies while carrying, from any cause including the remove-ants tool, drops its 1 food exactly where it died. It joins the heap that covers that point, or becomes a new heap of 1 that reads with colony -2. Ants pick it up like any food. Such heaps do not count against the limits on new food appearing (16 heaps, 240 things), and one gives up its place if a wall or food needs it. At most 64 exist at a time.
+**Dropped loads:** an ant that dies while carrying, from any cause including the remove-ants tool, drops its 1 food exactly where it died. It joins the heap that covers that point, or becomes a new heap of 1 that reads with colony -2. Ants pick it up like any food. Such heaps do not count against the limit of 256 heaps or the 16 at which new food stops appearing, and nothing else takes their place. At most 64 exist at a time.
 
-**Food count:** food leaves the world only by being eaten, erased (also when a dropped load gives up its place), lost with a dead ant when its load cannot be dropped (64 dropped loads or 256 things already), or as the last part of a heap below 1. Nothing else creates or destroys it.
+**New food:** key 2 adds a heap while there are fewer than 16. It tries six places. If none is free and the world has walls in the way, it tries again on the next tick.
+
+**Food count:** food leaves the world only by being eaten, erased, lost with a dead ant when its load cannot be dropped (64 dropped loads already), or as the last part of a heap below 1. Nothing else creates or destroys it.
 
 **Colony extinction:** a colony has died out when it has no adults and no brood.
 
@@ -248,16 +250,16 @@ Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). Th
 
 Step 1 of [defence.md](defence.md), made smaller. It lives in `core/spider.blood`.
 
-- Visitor input `kind` 6 releases a spider at x, y (the value only has to be above 0). At most 8 at once; a ninth is refused.
+- Visitor input `kind` 6 releases a spider at x, y (the value only has to be above 0). At most 8 at once; a ninth is refused, and so is a place inside a wall.
 - Key 13, whole world: ants may fight, 0 or 1, default 1, only before the first step. At 0 an ant that senses a spider flees.
 - `ant_read_creatures(handle: u64, mut out: [f32]) -> u32`: 8 floats a spider: kind 1, x, y, heading, health 0 to 1, state (0 wandering, 1 hunting, 2 held), holders, ants it has killed. It returns how many whole records it wrote.
 - `ant_read_moods(handle: u64, mut out: [u8]) -> u32`: one byte per ant, in the order of `ant_read_ants`: 0 calm, 1 coming, 2 biting, 3 fleeing. It returns how many it wrote. It describes the last tick.
 - An ant senses a spider within 24 units. Courage is 0.5, plus or minus up to 0.2 fixed by its id, plus 0.5 × (own minus other ants outside the nest in its 48 × 48 patch) / 20 (held to -1 to 1), plus 0.3 near home (all within 60 units of the nest, none beyond 180). With courage of 0.9 or more it charges at 1.3 × its full step and holds on within 6 units. Otherwise it runs away, and for 5 s after it last sensed the spider it heads home. Ants resting in the nest take no part and cannot be taken.
-- The spider has 50 health, and each of at most 24 holders takes 1 a second. While held it stands and, every 2 s, strikes one holder, with a 90% chance of a kill. Not held, it goes for the nearest ant outside within 70 units at 2.4 units a tick and takes one within 6 units every 2 s; with no ant in range it wanders at 1.0. It does not walk into walls. If it is inside one (a release there, or a wall drawn over it), it only steps away from that wall's centre and into no other wall.
+- The spider has 50 health, and each of at most 24 holders takes 1 a second. While held it stands and, every 2 s, strikes one holder, with a 90% chance of a kill. Not held, it goes for the nearest ant outside (of two equally near, the lower id) within 70 units at 2.4 units a tick and takes one within 6 units every 2 s; with no ant in range it wanders at 1.0. It does not walk into walls. If it is inside one (a release there, or a wall drawn over it), it only steps away from that wall's centre and into no other wall.
 - Each ant has one target, the nearest spider it sensed last: it steers by it and can bite only it.
 - A hunting spider whose direct step would enter a wall takes one step to the left or the right instead, drawn from its stream. There is no path search.
-- Killed, it leaves a food heap of 40. Exception: if all 256 thing slots are used and none of them is a dropped load, there is no body. It vanishes after 8 ants, after 90 s, or when under 35% health with under 6 holders.
-- A spider draws its random numbers from its own stream. `ant_hash` covers the spiders, key 13, each ant's fright and mood once a spider has been released or key 13 was changed; before that the hash is that of an engine without spiders.
+- Killed, it leaves a food heap of 40. Exception: with 256 food heaps already, there is no body. It vanishes after 8 ants, after 90 s, or when under 35% health with under 6 holders.
+- A spider draws its random numbers from its own stream. `ant_hash` covers the spiders, key 13, and each ant's target, fright and mood once a spider has been released, or while key 13 is 0. Otherwise the hash is that of an engine without spiders: setting key 13 to 0 and back before the first step changes nothing.
 
 ## Page
 

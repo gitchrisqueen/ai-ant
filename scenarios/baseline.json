@@ -11,6 +11,7 @@
     "queen": "pass",
     "dig-size": "pass",
     "dig-branches": "pass",
-    "spider-group": "pass"
+    "spider-group": "pass",
+    "full-map": "known-failure"
   }
 }

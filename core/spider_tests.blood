@@ -180,26 +180,24 @@ test "spider: a step that cuts the edge of a wall is not taken" {
     assert w.spider.y[0] == 30.0f32
 }
 
-test "spider: a wall moved by one spider's body is still seen by the next" {
+test "spider: with 256 heaps a killed spider leaves no body, and the next still sees the wall" {
     let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
         assert false
         return
     }
     w.ant_x[0] = 150.0f32
     w.ant_y[0] = 30.0f32
-    // Every thing slot is used: one dropped load, then food, and the wall in the last slot.
-    assert add_thing(mut w, THING_FOOD, 20.0f32, 150.0f32, 1.0f32, FOOD_DROPPED)
-    while w.thing_count.to_u64() < MAX_THINGS - 1u64 {
+    while count_placed(w, THING_FOOD) < MAX_HEAPS {
         assert add_thing(mut w, THING_FOOD, 20.0f32, 150.0f32, 1.0f32, -1i8)
     }
     assert apply_input(mut w, 2u32, 112.0f32, 30.0f32, 11.0f32)
-    assert w.thing_kind[MAX_THINGS - 1u64] == THING_WALL
-    // The first spider dies in this tick and its body takes the dropped load's place.
     assert spider_release(mut w, 220.0f32, 130.0f32)
     assert spider_release(mut w, 100.0f32, 30.0f32)
     w.spider.health[0] = 0.0f32
+    let things = w.thing_count
     spider_tick(mut w)
-    assert w.spider.count == 1u64
+    assert w.spider.count == 1u64 && w.spider.killed == 1u32
+    assert w.thing_count == things
     let dx = w.spider.x[0] - 112.0f32
     let dy = w.spider.y[0] - 30.0f32
     assert dx * dx + dy * dy >= 121.0f32
@@ -247,8 +245,14 @@ test "spider: inside a wall it only moves out, and into no other wall" {
     assert !spider_walk(mut w, 0u64, 0.0f32, 2.4f32)
     // Out of the first wall, but into the second.
     assert !spider_walk(mut w, 0u64, std.f32.PI, 2.4f32)
-    // Out of the first wall and clear of the second.
+    // Away from the first wall's centre, still inside it, and clear of the second.
+    let dx = w.spider.x[0] - 112.0f32
+    let dy = w.spider.y[0] - 30.0f32
+    let before = dx * dx + dy * dy
     assert spider_walk(mut w, 0u64, std.f32.TAU * 0.25f32, 2.4f32)
+    let ex = w.spider.x[0] - 112.0f32
+    let ey = w.spider.y[0] - 30.0f32
+    assert ex * ex + ey * ey > before
 }
 
 test "spider: resting ants do not change an outside ant's courage" {
@@ -270,4 +274,66 @@ test "spider: resting ants do not change an outside ant's courage" {
     }
     spider_tick(mut w)
     assert courage(w, 0u64) == among
+}
+
+test "spider: no release inside a wall, even one added since the last step" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert apply_input(mut w, 2u32, 100.0f32, 130.0f32, 8.0f32)
+    let before = compute_hash(w)
+    assert !apply_input(mut w, 6u32, 100.0f32, 130.0f32, 1.0f32)
+    assert !apply_input(mut w, 6u32, 106.0f32, 130.0f32, 1.0f32)
+    assert w.spider.count == 0u64 && compute_hash(w) == before
+    assert apply_input(mut w, 6u32, 120.0f32, 130.0f32, 1.0f32)
+}
+
+test "spider: of two equally near ants it takes the lower id, whatever their order" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 2u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert apply_set(mut w, 0u32, 13u32, 0.0f32)
+    for i in 0u64..2u64 {
+        w.ant_state[i] = STATE_SEARCH
+        w.ant_y[i] = 30.0f32
+    }
+    w.ant_x[0] = 96.0f32
+    w.ant_x[1] = 104.0f32
+    w.ant_id[0] = 3u32
+    w.ant_id[1] = 9u32
+    assert spider_release(mut w, 100.0f32, 30.0f32)
+    w.spider.wait[0] = 0u32
+    spider_tick(mut w)
+    assert w.alive == 1u32 && w.ant_id[0] == 9u32
+}
+
+test "spider: key 13 set to 0 and back leaves the hash as it was" {
+    let h = ant_new(5u32, 256u32, 160u32, 400u32, 1u32, 0u32, 0u32)
+    let start = ant_hash(h)
+    assert ant_set(h, 0u32, 13u32, 0.0f32)
+    assert ant_hash(h) != start
+    assert ant_set(h, 0u32, 13u32, 1.0f32)
+    assert ant_hash(h) == start
+    assert ant_free(h)
+}
+
+test "spider: nothing runs for it once it is gone and no ant is frightened" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 2u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert !spider_active(w)
+    assert spider_release(mut w, 200.0f32, 130.0f32)
+    assert spider_active(w)
+    // It has just left, and one ant is still running from it.
+    spider_remove(mut w, 0u64)
+    w.spider.fright[0] = 3u8
+    w.spider.frightened = true
+    spider_tick(mut w)
+    spider_tick(mut w)
+    assert spider_active(w)
+    spider_tick(mut w)
+    assert !spider_active(w) && w.spider.fright[0] == 0u8
 }
