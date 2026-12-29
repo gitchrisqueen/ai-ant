@@ -9,7 +9,7 @@ export const GLOSSARY = [
     terms: [
       term("colony", "Colony A / Colony B", "Two ant families in one world, each with its own nest and scent trails. They share the food."),
       term("ants", "Ants", "Adult ants alive in the colony now, inside the nest or out. Eggs, larvae and pupae are not counted."),
-      term("carrying", "Carrying", "Adult ants that have a load of food with them right now. One load is 1 unit of food."),
+      term("carrying", "Carrying", "Adult ants that have a load of food with them right now. One load is 1 unit of food. If the ant dies, the load drops where it died."),
       term("delivered", "Delivered", "Loads of food the colony’s ants have brought into the nest since this world started. It only goes up."),
       term("stored", "Stored", "Units of food in the nest now. Adults and larvae eat from it, and the queen lays faster when there is more."),
       term("brood", "Brood (E/L/P)", "Young ants as eggs, larvae and pupae. At the starting temperature they last 10, 18 and 12 seconds. A larva needs 1 unit of food, and dies after 60 seconds with none."),
