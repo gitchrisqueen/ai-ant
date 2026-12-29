@@ -527,7 +527,6 @@ priv fn step_one_tick(mut w: World) {
             if dnx * dnx + dny * dny <= NEST_RADIUS * NEST_RADIUS {
                 w.food_stored[cu] += 1.0f64
                 w.total_delivered[cu] += 1.0f64
-                record_delivery(mut w, i)
                 w.ant_state[i] = STATE_SEARCH
                 w.ant_fresh[i] = 1.0f32
                 w.ant_wall_timer[i] = 0u8
@@ -613,7 +612,6 @@ priv fn step_one_tick(mut w: World) {
     }
 
     w.tick += 1u32
-    expire_delivery_slot(mut w, w.tick % DELIV_WINDOW)
 }
 
 priv fn step_lifecycle(
@@ -716,7 +714,6 @@ priv fn step_lifecycle(
         }
     }
 
-    let ready: [bool; 2] = [false, false]
     while (w.alive + w.brood_count) < w.max_ants && w.next_ant_id < MAX_ANT_ID {
         let want0 = w.lay_timer[0] >= LAY_COST
             && w.food_stored[0] >= 10.0f64
@@ -735,15 +732,7 @@ priv fn step_lifecycle(
             1u32
         }
         w.lay_timer[pick_c.to_u64()] -= LAY_COST
-        if w.parent_mode == PARENTS_QUEEN {
-            lay_queen_egg(mut w, pick_c)
-            continue
-        }
-        if !ready[pick_c.to_u64()] {
-            prepare_parents(mut w, pick_c)
-            ready[pick_c.to_u64()] = true
-        }
-        lay_from_pool(mut w, pick_c)
+        lay_egg(mut w, pick_c)
     }
     // Eggs there was no room for are not saved up.
     for c in 0u64..w.colonies.to_u64() {
@@ -895,13 +884,8 @@ priv fn hatch_brood(mut w: World, b: u64) {
     w.ant_id[idx] = w.next_ant_id
     let gen = w.brood_gen[b]
     w.ant_gen[idx] = gen
-    w.ant_deliv_recent[idx] = 0u16
     w.ant_wall_side[idx] = 0i8
     w.ant_wall_timer[idx] = 0u8
-    let cap_u = w.max_ants.to_u64()
-    for wd in 0u64..DELIV_WORDS {
-        w.ant_deliv_bits[wd * cap_u + idx] = 0u32
-    }
 
     let dst = idx * GENES
     let src = b * GENES
@@ -989,147 +973,8 @@ priv fn sift_claim(mut w: World, root: u64, len: u64) {
     }
 }
 
-// The parent group: the tenth of adults that delivered most in the last 1,800 ticks, rounded
-// up and never fewer than two. With fewer than two deliverers, other adults make up two.
-priv fn prepare_parents(mut w: World, colony: u32) {
-    let cu = colony.to_u64()
-    let col_u8 = colony.to_u8()
-    let base = cu * w.max_ants.to_u64()
-
-    let n_all: u64 = 0u64
-    let n_pos: u64 = 0u64
-    let max_score: u32 = 0u32
-    for i in 0u64..w.alive.to_u64() {
-        if w.ant_colony[i] == col_u8 {
-            let d = w.ant_deliv_recent[i].to_u32()
-            w.cand_idx[n_all] = i.to_u32()
-            w.cand_score[n_all] = d
-            n_all += 1u64
-            if d > 0u32 {
-                n_pos += 1u64
-                if d > max_score { max_score = d }
-            }
-        }
-    }
-
-    let tenth = (n_all + 9u64) / 10u64
-    let places = if tenth < 2u64 { 2u64 } else { tenth }
-
-    // Sure members score above `thresh`; those scoring exactly `thresh` draw for the rest.
-    let thresh: u32 = 0u32
-    let k: u64 = if n_all < 2u64 { n_all } else { 2u64 }
-    if w.parent_mode == 0u32 && n_pos >= 2u64 {
-        k = if places > n_pos { n_pos } else { places }
-        let lo: u32 = 1u32
-        let hi: u32 = max_score
-        while lo < hi {
-            let mid = lo + (hi - lo + 1u32) / 2u32
-            let cnt: u64 = 0u64
-            for j in 0u64..n_all {
-                if w.cand_score[j] >= mid { cnt += 1u64 }
-            }
-            if cnt >= k {
-                lo = mid
-            } else {
-                hi = mid - 1u32
-            }
-        }
-        thresh = lo
-    }
-    // At random (key 9) every adult ties. A lone deliverer is sure and the rest tie at 0.
-    let everyone = w.parent_mode == 1u32 || n_pos == 0u64
-
-    let above: u64 = 0u64
-    if !everyone {
-        for j in 0u64..n_all {
-            if w.cand_score[j] > thresh {
-                w.top_idx[base + above] = w.cand_idx[j]
-                above += 1u64
-            }
-        }
-    }
-    let ties: u64 = 0u64
-    for j in 0u64..n_all {
-        if everyone || w.cand_score[j] == thresh {
-            w.top_idx[base + above + ties] = w.cand_idx[j]
-            ties += 1u64
-        }
-    }
-    let take = if k > above { k - above } else { 0u64 }
-    w.pool_above[cu] = above.to_u32()
-    w.pool_ties[cu] = ties.to_u32()
-    w.pool_take[cu] = (if take > ties { ties } else { take }).to_u32()
-}
-
-priv fn draw_below(mut w: World, n: u64) -> u64 {
-    w.rng = world_rng_next(w.rng)
-    w.rng.to_u64() % n
-}
-
-priv fn lay_egg(mut w: World, colony: u32) {
-    if w.parent_mode == PARENTS_QUEEN {
-        lay_queen_egg(mut w, colony)
-        return
-    }
-    prepare_parents(mut w, colony)
-    lay_from_pool(mut w, colony)
-}
-
-// Lays one egg from the parent group prepare_parents made this tick.
-priv fn lay_from_pool(mut w: World, colony: u32) {
-    let bidx = w.brood_count.to_u64()
-    if bidx >= w.max_ants.to_u64() { return }
-    let col_u8 = colony.to_u8()
-    let cu = colony.to_u64()
-    let base = cu * w.max_ants.to_u64()
-    let above = w.pool_above[cu].to_u64()
-    let ties = w.pool_ties[cu].to_u64()
-    let size = above + w.pool_take[cu].to_u64()
-    if size == 0u64 { return }
-
-    // Two different places in the group. A place past the sure members goes to a tie drawn now.
-    let m_place = draw_below(mut w, size)
-    let f_place = if size > 1u64 {
-        let off = 1u64 + draw_below(mut w, size - 1u64)
-        (m_place + off) % size
-    } else {
-        m_place
-    }
-    let m_slot = if m_place < above { m_place } else { above + draw_below(mut w, ties) }
-    let f_slot = if size == 1u64 {
-        m_slot
-    } else if f_place < above {
-        f_place
-    } else if m_slot < above {
-        above + draw_below(mut w, ties)
-    } else {
-        // Both from the ties: draw among the others.
-        let off = 1u64 + draw_below(mut w, ties - 1u64)
-        above + (m_slot - above + off) % ties
-    }
-    let m_idx = w.top_idx[base + m_slot].to_u64()
-    let f_idx = w.top_idx[base + f_slot].to_u64()
-
-    let m_base = m_idx * GENES
-    let f_base = f_idx * GENES
-    let child_buf: [f32; 72] = [0.0f32; 72]
-    w.rng = inherit(
-        w.ant_genes.view_of()[m_base..m_base + GENES],
-        w.ant_genes.view_of()[f_base..f_base + GENES],
-        w.mutation_rate,
-        mut child_buf,
-        w.rng,
-    )
-
-    let m_gen = w.ant_gen[m_idx]
-    let f_gen = w.ant_gen[f_idx]
-    let c_gen = (if m_gen >= f_gen { m_gen } else { f_gen }) + 1u32
-
-    add_egg(mut w, col_u8, c_gen, child_buf)
-}
-
 // The queen's eggs are all sisters of the first ants, so they stay generation 0.
-priv fn lay_queen_egg(mut w: World, colony: u32) {
+priv fn lay_egg(mut w: World, colony: u32) {
     if w.brood_count >= w.max_ants { return }
     let child: [f32; 72] = [0.0f32; 72]
     w.rng = queen_child(w, colony, mut child, w.rng)
@@ -1193,33 +1038,6 @@ priv fn step_food_spawn(mut w: World) {
             let amt = 80.0f32 + rng_u01(w.rng) * 80.0f32
             let _ = add_thing(mut w, THING_FOOD, fx, fy, amt, -1i8)
             return
-        }
-    }
-}
-
-priv fn record_delivery(mut w: World, idx: u64) {
-    let slot = w.tick % DELIV_WINDOW
-    let wd = (slot >> 5u32).to_u64()
-    let mask = 1u32 << (slot & 31u32)
-    let pos = wd * w.max_ants.to_u64() + idx
-    if (w.ant_deliv_bits[pos] & mask) == 0u32 {
-        w.ant_deliv_bits[pos] |= mask
-        w.ant_deliv_recent[idx] += 1u16
-    }
-}
-
-priv fn expire_delivery_slot(mut w: World, slot: u32) {
-    let wd = (slot >> 5u32).to_u64()
-    let mask = 1u32 << (slot & 31u32)
-    let base = wd * w.max_ants.to_u64()
-    let alive = w.alive.to_u64()
-    for i in 0u64..alive {
-        if w.ant_deliv_recent[i] > 0u16 {
-            let cur = w.ant_deliv_bits[base + i]
-            if (cur & mask) != 0u32 {
-                w.ant_deliv_bits[base + i] = cur ^ mask
-                w.ant_deliv_recent[i] -= 1u16
-            }
         }
     }
 }

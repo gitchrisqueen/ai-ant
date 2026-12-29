@@ -1,5 +1,7 @@
 # Inheritance and lab
 
+**Status:** partly built. One queen is built and is the default. Valleys, Random parents and the experiment page are not.
+
 2026-12-28. **Measured**: run on the engine or a throwaway copy. **Model**: a calculation outside it. Other numbers are choices. New nests on one map have their own design, [`founding.md`](founding.md).
 
 # A. Inheritance the visitor can choose
@@ -10,7 +12,7 @@
 | **Valleys** | "We pick the best colonies, as a breeder would. This is where change shows within minutes." |
 | **Random parents** | "The same as Valleys, but winners are drawn by lot. If this changes as much, choosing did nothing." |
 
-The earlier rule, where the best carriers breed, is kept for old recordings and tests. It is no longer offered on the page. Valleys and Random parents are not built.
+The earlier rule, where the best carriers breed, has been removed from the engine. Valleys and Random parents are not built.
 
 ## Rules
 
