@@ -1,0 +1,177 @@
+// "Break the colony": when the food is noted, when the world is copied and the cut made, when the copy
+// steps, and when it is freed. No DOM here, so the page and the tests use the same steps.
+
+import { COMPARE_SECONDS, createFoodMeter, ENOUGH_FOOD, planCut, SECOND } from "./recovery.js";
+
+export const IDLE = "See what it costs in food, against a copy left alone.";
+export const CHANGED = "You changed the colony, so the comparison stopped.";
+export const MATCH = "A match was opened, so the comparison stopped.";
+export const TOO_FEW = "Too few ants are outside for a fair cut. Nothing was removed.";
+export const REFUSED = "The engine refused a removal, so there is no comparison.";
+export const NO_COPY = "The colony could not be copied, so nothing was removed.";
+const DRIFT = "Two copies drift apart after any change, even one ant, so one run proves little: try other seeds.";
+const RESTING = 2;
+
+/** What the two food totals of the 3 minutes say: this colony's and the untouched copy's. */
+export function verdict(mine, left) {
+  if (!mine && !left) return "Neither brought home any food, so this run says nothing about the cost.";
+  if (!left) return "The untouched copy brought home no food, so there is no share to work out.";
+  if (mine > left) return "This colony brought home more than the untouched copy.";
+  if (mine === left) return "This colony brought home exactly as much as the untouched copy.";
+  const lost = "Losing about half its outside ants cost this colony";
+  if (mine * 10 > left * 9) return `${lost} less than 10% of its food.`;
+  if (mine * 10 === left * 9) return `${lost} 10% of its food.`;
+  return `This colony brought home ${Math.floor((100 * mine) / left)}% of what the untouched copy did.`;
+}
+
+/**
+ * `apply(command)` puts one command into the living world and returns whether the engine took it.
+ * `say(text)` gets every change of the one line that says how it goes.
+ */
+export function createComparison({ apply, say = () => {} }) {
+  const meters = new WeakMap(); // by world, so that a match on the field does not lose the colony's history
+  const ants = new Float32Array(20000 * 8);
+  const stats = new Float32Array(20);
+  let world = null;
+  let colonies = 2;
+  let tick = 0;
+  let twin = null; // the same colony, left alone
+  let asked = false; // the cut waits for the next whole second
+  let cutting = false; // the cut's own commands, which do not end the comparison
+  let removed = "";
+
+  const meter = () => meters.get(world) ?? meters.set(world, createFoodMeter()).get(world);
+  const delivered = (of) => {
+    let total = 0;
+    for (let colony = 0; colony < colonies; colony++) {
+      of.readStats(colony, stats);
+      total += stats[10];
+    }
+    return total;
+  };
+  const outside = () => {
+    const count = world.readAnts(ants);
+    let n = 0;
+    for (let o = 0; o < count * 8; o += 8) if (ants[o + 3] !== RESTING) n++;
+    return n;
+  };
+
+  function free() {
+    const copy = twin;
+    twin = null;
+    copy?.free();
+  }
+
+  /** End what is under way and free the copy. `why` is said only if there was something to end. */
+  function stop(why) {
+    const was = asked || twin !== null;
+    asked = false;
+    if (world) meters.get(world)?.drop();
+    free();
+    if (why && was) say(why);
+  }
+
+  // False, with the reason said, when too little food comes in to measure
+  function enoughFood() {
+    const food = meter().before();
+    if (food === null) say("It needs 30 seconds of food coming in first. Nothing was removed.");
+    else if (food < ENOUGH_FOOD) {
+      say(`Too little food is coming in to measure: ${food} in the last 30 seconds, and it needs ${ENOUGH_FOOD}. Nothing was removed.`);
+    } else return true;
+    return false;
+  }
+
+  // The copy is taken at the tick of the cut, before it
+  function cut() {
+    asked = false;
+    if (!enoughFood()) return;
+    const plan = planCut(ants, world.readAnts(ants));
+    if (!plan) return say(TOO_FEW);
+    try {
+      twin = world.copy();
+    } catch {
+      return say(NO_COPY);
+    }
+    const before = outside();
+    let taken = true;
+    let done = false;
+    cutting = true;
+    try {
+      for (const command of plan.commands) taken = apply(command) && taken;
+      done = true;
+    } finally {
+      cutting = false;
+      if (!done) free();
+    }
+    const gone = before - outside();
+    removed = `${gone} of ${before} ants outside removed.`;
+    if (!taken || !gone) {
+      free();
+      return say(gone ? `${removed} ${REFUSED}` : `${REFUSED} Nothing was removed.`);
+    }
+    meter().cutNow();
+    say(`${removed} Comparing for ${COMPARE_SECONDS / 60} minutes with a copy left alone…`);
+  }
+
+  // At every whole second: note the food, make a cut that waits, and end a comparison that has its answer
+  function note() {
+    if (tick % SECOND !== 0) return;
+    const mine = delivered(world);
+    meter().sample(tick, mine, twin ? delivered(twin) : mine);
+    if (asked) return cut();
+    const answer = twin && meter().result();
+    if (!answer) return;
+    free();
+    const totals = `In ${COMPARE_SECONDS / 60} minutes this colony brought home ${answer.mine} food, the untouched copy ${answer.left}.`;
+    say(`${removed} ${totals} ${verdict(answer.mine, answer.left)} ${DRIFT}`);
+  }
+
+  return {
+    /** The living colony is now `next`, at tick `at`. Another world ends a comparison and frees its copy. */
+    watch(next, colonyCount, at = 0) {
+      if (next !== world) stop();
+      world = next;
+      colonies = colonyCount;
+      tick = at;
+      say(IDLE);
+      note();
+    },
+    /** Step the living world, and the copy with it. Returns the tick. A fault in either frees the copy. */
+    step(ticks) {
+      let done = false;
+      try {
+        tick = Number(world.step(ticks));
+        twin?.step(ticks);
+        note();
+        done = true;
+        return tick;
+      } finally {
+        if (!done) {
+          cutting = false;
+          stop();
+        }
+      }
+    },
+    /** How many ticks may run before the next whole second. */
+    room: () => SECOND - (tick % SECOND),
+    /** The press. Returns whether a cut was made or is about to be. A second press does nothing. */
+    ask() {
+      if (asked || twin || !enoughFood()) return false;
+      if (!world.copy) {
+        say("This needs the ant engine, which did not load. Nothing was removed.");
+        return false;
+      }
+      asked = true;
+      say("The cut comes at the next whole second.");
+      if (tick % SECOND === 0) cut();
+      return asked || twin !== null;
+    },
+    /** The visitor changed the colony: the copy would no longer be the same one left alone. */
+    changed() {
+      if (!cutting) stop(CHANGED);
+    },
+    stop,
+    /** For the page to draw: whether a press must wait, and the two lines of food around the cut. */
+    view: () => ({ busy: asked || twin !== null, series: meters.get(world)?.series() ?? [] }),
+  };
+}

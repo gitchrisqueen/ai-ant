@@ -20,7 +20,7 @@ import { strokePoints } from "./stroke.js";
 import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay, stepFrame } from "./runlog.js";
 import { createPending } from "./pending.js";
-import { createFoodMeter, planCut, COMPARE_SECONDS, ENOUGH_FOOD, SECOND, SMALL_COST } from "./recovery.js";
+import { createComparison, MATCH } from "./comparison.js";
 import { howFar, leaveLink, linkGood, sayCopied, clockTime, tabStops } from "./link-notice.js";
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
 import { createRenderer } from "./renderer.js";
@@ -192,12 +192,9 @@ async function boot() {
   const breakResult = document.getElementById("break-result");
   const breakChart = document.getElementById("break-chart");
   const breakLegend = document.getElementById("break-legend");
-  const meterStats = new Float32Array(STATS_LEN);
   const breakMode = new URLSearchParams(location.search).get("mode") === "break-the-colony";
-  const BREAK_IDLE = "See what it costs in food, against a copy left alone.";
-  let twin = null; // the same colony, left alone, while the comparison runs
-  let cutAsked = false; // the cut waits for the next whole second
-  let cutting = false; // the cut's own commands, which do not end the comparison
+  // comparison.js keeps the copy and the food; this page presses, steps it and draws
+  const comparison = createComparison({ apply: (entry) => command(entry), say: sayBreak });
   let parked = null; // the living colony, kept as it was while a match is on the field
 
   function createFreshWorld(customStartAdults) {
@@ -231,8 +228,7 @@ async function boot() {
     state.world = w;
     state.worldTick = 0;
     state.selectedAntId = -1;
-    endComparison();
-    noteSecond();
+    comparison.watch(w, state.colonies); // a new world frees an earlier one's copy
     showRecovery();
     fieldFull.textContent = "";
     state.history = [];
@@ -255,123 +251,26 @@ async function boot() {
     if (breakResult.textContent !== text) breakResult.textContent = text;
   }
 
-  const foodMeter = () => (state.run.food ??= createFoodMeter());
-
-  const delivered = (world) => {
-    let total = 0;
-    for (let colony = 0; colony < state.colonies; colony++) {
-      world.readStats(colony, meterStats);
-      total += meterStats[10];
-    }
-    return total;
-  };
-
-  /** Free the copy, and say why if the visitor ended the comparison. */
-  function endComparison(why) {
-    twin?.free();
-    twin = null;
-    cutAsked = false;
-    state.run?.food?.drop();
-    showRecovery();
-    if (why) sayBreak(why);
-  }
-
-  // At every whole simulated second of the living colony: note the food, and make a cut that waits
-  function noteSecond() {
-    if (state.watch || state.worldTick % SECOND !== 0) return;
-    const mine = delivered(state.world);
-    foodMeter().sample(state.worldTick, mine, twin ? delivered(twin) : mine);
-    if (cutAsked) makeCut();
-    else if (twin && foodMeter().result()) {
-      twin.free();
-      twin = null;
-      showRecovery();
-    }
-  }
-
-  // False, with the reason shown, when there is not enough food coming in to measure
-  function canMeasure() {
-    const food = foodMeter().before();
-    if (food === null) sayBreak("It needs 30 seconds of food coming in first. Nothing was removed.");
-    else if (food < ENOUGH_FOOD) {
-      sayBreak(`Too little food is coming in to measure: ${food} in the last 30 seconds, and it needs ${ENOUGH_FOOD}. Nothing was removed.`);
-    } else return true;
-    return false;
-  }
-
-  // The copy is taken at the tick of the cut, before it: the engine's memory, byte for byte
-  function makeCut() {
-    cutAsked = false;
-    if (!canMeasure()) return endComparison();
-    const plan = planCut(antsBuf, state.world.readAnts(antsBuf));
-    if (!plan.removed) {
-      endComparison();
-      return sayBreak("No ants are outside to remove. Nothing was removed.");
-    }
-    try {
-      twin = state.world.copy();
-    } catch (err) {
-      console.error(err);
-      endComparison();
-      return sayBreak("The colony could not be copied, so nothing was removed.");
-    }
-    foodMeter().cutNow();
-    cutting = true;
-    for (const entry of plan.commands) command(entry);
-    cutting = false;
-    sayBreak(`${plan.removed} of ${plan.outside} ants outside removed. Comparing for ${COMPARE_SECONDS / 60} minutes with a copy left alone…`);
-    showRecovery();
-  }
-
   function askCut() {
-    if (state.watch || btnBreak.getAttribute("aria-disabled") === "true" || !canMeasure()) return;
-    if (!state.world.copy) return sayBreak("This needs the ant engine, which did not load. Nothing was removed.");
+    if (state.watch || btnBreak.getAttribute("aria-disabled") === "true") return;
     if (stratSlots.some((slot) => slot.mode !== "off")) {
       return sayBreak("Turn the strategist off first: it would change this colony and not the copy. Nothing was removed.");
     }
-    state.replay = null; // the cut is a change, and a change ends a replay
-    cutAsked = true;
-    sayBreak("The cut comes at the next whole second.");
-    setPaused(false);
-    noteSecond();
+    if (comparison.ask()) {
+      state.replay = null; // the cut is a change, and a change ends a replay
+      setPaused(false);
+    }
     showRecovery();
   }
   btnBreak.addEventListener("click", askCut);
 
-  const isComparing = () => cutAsked || twin !== null;
-
-  // The visitor started something else: a match
-  function leaveComparison() {
-    const comparing = isComparing();
-    pending.cancel();
-    endComparison(comparing ? "A match was opened, so the comparison stopped." : undefined);
-  }
-
-  // Both totals, what they come to, and how little one run shows
-  function verdict({ mine, left }) {
-    const share = left > 0 ? mine / left : 1;
-    const totals = `In ${COMPARE_SECONDS / 60} minutes this colony brought home ${mine} food, the untouched copy ${left}.`;
-    const cost =
-      share >= SMALL_COST
-        ? "Losing half its outside ants cost this colony less than 10% of its food."
-        : `This colony brought home ${Math.floor(share * 100)}% of what the untouched copy did.`;
-    return `${totals} ${cost} Two copies drift apart after any change, even one ant, so one run proves little: try other seeds.`;
-  }
-
   function showRecovery() {
     if (state.watch) return;
-    const meter = state.run?.food;
-    const cut = meter?.cut;
-    const answer = cut ? meter.result() : null;
-    btnBreak.setAttribute("aria-disabled", String(cutAsked || Boolean(twin && !answer)));
-    breakChart.classList.toggle("hidden", !cut);
-    breakLegend.classList.toggle("hidden", !cut);
-    if (!cut) {
-      if (!meter || meter.latest === 0) sayBreak(BREAK_IDLE);
-      return;
-    }
-    if (answer && !cutAsked) sayBreak(verdict(answer));
-    drawRecoveryChart(breakChart, meter.series(), theme === "dark");
+    const { busy, series } = comparison.view();
+    btnBreak.setAttribute("aria-disabled", String(busy));
+    breakChart.classList.toggle("hidden", !series.length);
+    breakLegend.classList.toggle("hidden", !series.length);
+    if (series.length) drawRecoveryChart(breakChart, series, theme === "dark");
   }
 
   function readAllBuffers() {
@@ -509,7 +408,7 @@ async function boot() {
 
   function updateCharts() {
     const isDark = theme === "dark";
-    if (state.run?.food?.cut) showRecovery();
+    if (comparison.view().series.length) showRecovery();
     drawPopulationChart(chartPopCanvas, state.history, state.colonies === 2, isDark);
     const colIdx = state.colonies === 2 ? Number(selectGeneColony.value) : 0;
     drawGenesChart(chartGenesCanvas, state.history, colIdx, isDark);
@@ -1370,10 +1269,8 @@ async function boot() {
   function command(entry, byVisitor = true) {
     endFastStart();
     const ok = state.run.apply(state.world, state.worldTick, entry);
-    const comparing = isComparing();
     if (byVisitor) pending.edit(ok);
-    // The copy would no longer be the same colony left alone
-    if (ok && !cutting && comparing) endComparison("You changed the colony, so the comparison stopped.");
+    if (ok) comparison.changed();
     if (ok && state.replay) {
       state.replay = null;
       showTips();
@@ -2320,7 +2217,8 @@ async function boot() {
           const setup = readArenaSetup();
           if (!setup) return;
           const { a: entryA, b: entryB, seed, ticks } = setup;
-          leaveComparison();
+          pending.cancel();
+          comparison.stop(MATCH);
 
           let cancelled = false;
           let matchHandle = null;
@@ -2647,6 +2545,7 @@ async function boot() {
   let engineFault = false;
   function stopOnFault(err) {
     engineFault = true;
+    comparison.stop(); // frees the copy, if the fault left one
     engineBadge.textContent = "Engine stopped. Reload the page.";
     engineBadge.classList.add("is-standin");
     engineBadge.hidden = false;
@@ -2684,13 +2583,11 @@ async function boot() {
         ticksDone = stepFrame(ticksBudget, {
           advance: advanceReplay,
           paused: () => state.paused,
-          // Never past a whole second, where the food is noted
-          room: () => Math.min(stepChunk, SECOND - (state.worldTick % SECOND), state.replay ? state.replay.room(state.worldTick) : Infinity),
+          // Never past a whole second of the living colony, where the food is noted
+          room: () => Math.min(stepChunk, state.watch ? Infinity : comparison.room(), state.replay ? state.replay.room(state.worldTick) : Infinity),
           step(ticks) {
-            state.worldTick = Number(state.world.step(ticks));
-            twin?.step(ticks);
+            state.worldTick = state.watch ? Number(state.world.step(ticks)) : comparison.step(ticks);
             state.stale = true;
-            noteSecond();
             if (performance.now() - simStart < MAX_FRAME_SIM_MS) return true;
             // Machine is behind: drop remaining accumulated ticks rather than freezing
             accumulatorMs = 0;
@@ -2790,10 +2687,9 @@ async function boot() {
       document.getElementById("input-seed").value = String(state.seed);
       createFreshWorld();
       while (state.worldTick < ticks) {
-        state.worldTick = Number(state.world.step(Math.min(30, ticks - state.worldTick)));
+        state.worldTick = comparison.step(Math.min(comparison.room(), ticks - state.worldTick));
         readAllBuffers();
         sampleHistoryIfNeeded(false);
-        noteSecond();
       }
       showRecovery();
       updateStatsUI();
@@ -2901,7 +2797,8 @@ async function boot() {
   }
 
   function showMatch(world, [brain0, brain1], restart) {
-    leaveComparison();
+    pending.cancel();
+    comparison.stop(MATCH);
     const { world: living, worldTick, run, replay, history, stratHistory, lastSampleTick, colonies, paused, speed, tool } = state;
     parked ??= { world: living, worldTick, run, replay, history, stratHistory, lastSampleTick, colonies, paused, speed, tool, brain0: state.brain0, brain1: state.brain1 };
     switchMode("living");

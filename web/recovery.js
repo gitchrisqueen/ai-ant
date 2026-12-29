@@ -10,51 +10,62 @@ export const SMALL_COST = 0.9; // at this share of the untouched total or more, 
 export const ENOUGH_FOOD = 30; // in 30 seconds: below this a few loads decide the answer
 const ANT = 8; // floats in an ant record
 const RESTING = 2; // the state of an ant inside its nest
-
-const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const CIRCLES = 4; // per colony, so a cut is at most 8 remove commands
+export const ENOUGH_OUTSIDE = 10; // fewer ants outside than this make no fair cut
 
 /**
- * The fewest circles found, greedily, that together hold half of each colony's ants outside and no other ant.
- * A circle is the engine's own "remove ants" input, so a recording holds the cut like any other change.
+ * At most `CIRCLES` circles for each colony that together hold about half of the ants outside, or null if
+ * that cannot be done fairly. The engine's remove command takes every ant in its circle, of either colony
+ * and resting or not, so each circle stops short of the nearest resting ant and counts whoever is outside
+ * in it. A circle is round the colony's ant outside that is farthest from its nest. One pass, no search.
  * `ants` and `count` are what readAnts filled in.
  */
 export function planCut(ants, count) {
-  const all = [];
-  for (let i = 0; i < count; i++) {
-    const o = i * ANT;
-    all.push({ x: ants[o], y: ants[o + 1], colony: ants[o + 4], out: ants[o + 3] !== RESTING });
-  }
-  const commands = [];
-  let outside = 0;
-  let removed = 0;
-  for (const colony of [0, 1]) {
-    let left = all.filter((a) => a.out && a.colony === colony);
-    const kept = all.filter((a) => !a.out || a.colony !== colony); // no circle may hold one of these
-    let need = Math.floor(left.length / 2);
-    outside += left.length;
-    while (need > 0) {
-      let best = null;
-      for (const ant of left) {
-        const centre = { x: Math.round(ant.x), y: Math.round(ant.y) };
-        let limit = 1000; // the largest circle a recording may hold
-        for (const other of kept) limit = Math.min(limit, far(centre, other));
-        const near = left.map((a) => far(centre, a)).sort((a, b) => a - b);
-        let held = 0;
-        while (held < near.length && held < need && near[held] < limit - 0.02) held++;
-        if (!held || (best && held <= best.held)) continue;
-        // Between the last ant held and the next one, so that rounding in the engine changes nothing
-        const edge = held < near.length ? (near[held - 1] + near[held]) / 2 : near[held - 1] + 0.5;
-        best = { ...centre, held, value: Math.round(100 * Math.min(edge, limit - 0.01)) / 100 };
-      }
-      if (!best) break;
-      commands.push({ type: "input", kind: 4, x: best.x, y: best.y, value: best.value });
-      const after = left.filter((a) => far(a, best) > best.value);
-      need -= left.length - after.length;
-      removed += left.length - after.length;
-      left = after;
+  const resting = [];
+  let left = [];
+  const nests = [{ x: 0, y: 0, n: 0 }, { x: 0, y: 0, n: 0 }];
+  for (let o = 0; o < count * ANT; o += ANT) {
+    const ant = { x: ants[o], y: ants[o + 1], colony: ants[o + 4] < 0.5 ? 0 : 1 };
+    if (ants[o + 3] !== RESTING) left.push(ant);
+    else {
+      resting.push(ant);
+      const nest = nests[ant.colony];
+      nest.x += ant.x;
+      nest.y += ant.y;
+      nest.n++;
     }
   }
-  return { commands, outside, removed };
+  const outside = left.length;
+  if (outside < ENOUGH_OUTSIDE) return null;
+  const targets = [Math.floor(left.filter((a) => a.colony === 0).length / 2), Math.floor(outside / 2)];
+  const commands = [];
+  for (const colony of [0, 1]) {
+    const nest = nests[colony].n ? { x: nests[colony].x / nests[colony].n, y: nests[colony].y / nests[colony].n } : null;
+    for (let circle = 0; circle < CIRCLES && outside - left.length < targets[colony]; circle++) {
+      let farthest = null;
+      let most = -1;
+      for (const ant of left) {
+        const d = ant.colony === colony ? Math.hypot(ant.x - (nest?.x ?? ant.x), ant.y - (nest?.y ?? ant.y)) : -1;
+        if (d > most) [farthest, most] = [ant, d];
+      }
+      if (!farthest) break;
+      // Two decimals keep a shared link short
+      const x = Math.round(farthest.x * 100) / 100;
+      const y = Math.round(farthest.y * 100) / 100;
+      let limit = 1000; // the largest circle a recording may hold
+      for (const ant of resting) limit = Math.min(limit, Math.hypot(ant.x - x, ant.y - y) - 0.01);
+      const near = Float64Array.from(left, (a) => Math.hypot(a.x - x, a.y - y)).sort();
+      const need = targets[colony] - (outside - left.length);
+      let held = 0;
+      while (held < near.length && held < need && near[held] <= limit) held++;
+      if (!held) break;
+      const value = Math.max(0.01, Math.min(limit, Math.ceil(near[held - 1] * 100) / 100));
+      commands.push({ type: "input", kind: 4, x, y, value });
+      left = left.filter((a) => Math.hypot(a.x - x, a.y - y) > value);
+    }
+  }
+  const share = (outside - left.length) / outside;
+  return share >= 0.4 && share <= 0.6 ? { commands, outside, removed: outside - left.length } : null;
 }
 
 /**
@@ -85,6 +96,9 @@ export function createFoodMeter() {
     },
     /** Note a cut made now, at a whole second. */
     cutNow() {
+      // The copy is this colony as it is now: an older copy's food has no part in this comparison
+      left.length = 0;
+      mine.forEach((total, second) => (left[second] = total));
       cut = { second: latest, answer: null };
     },
     /** The comparison was ended before its answer. */

@@ -1,7 +1,7 @@
 // How much of the "break the colony" answer is drift. For seeds 1 to 10, cut at 60 and at 150 seconds:
 // the food brought home in the 3 minutes after the cut, as a share of an untouched copy's, when half of the
 // ants outside are removed and when one ant is. Needs build/ant.wasm (./dev wasm).
-// Usage: node docs/research/break-the-colony-drift.mjs [60|150]   (both cuts take over 10 minutes on a busy machine)
+// Usage: node docs/research/break-the-colony-drift.mjs [60|150] [half|one]   (all of it takes many minutes)
 import { readFileSync } from "node:fs";
 import { loadEngine } from "../../scenarios/host.mjs";
 import { COMPARE_SECONDS, planCut, SECOND, SMALL_COST } from "../../web/recovery.js";
@@ -24,23 +24,38 @@ function share(seed, cut, remove) {
   world.step(cut * SECOND);
   const twin = world.copy();
   const before = total(world);
+  const outside = () => {
+    const count = world.readAnts(ants);
+    let n = 0;
+    for (let o = 0; o < count * 8; o += 8) if (ants[o + 3] !== 2) n++;
+    return n;
+  };
+  const were = outside();
   for (const c of remove(world.readAnts(ants))) world.input(c.kind, c.x, c.y, c.value);
+  const gone = Math.round((100 * (were - outside())) / were);
   world.step(COMPARE_SECONDS * SECOND);
   twin.step(COMPARE_SECONDS * SECOND);
-  const result = (total(world) - before) / (total(twin) - before);
+  const result = [(total(world) - before) / (total(twin) - before), gone];
   world.free();
   twin.free();
   return result;
 }
 
-const removals = { "half of the ants outside": (count) => planCut(ants, count).commands, "one ant": oneAnt };
+// The page's own cut. If it refuses a world as unfair, the script stops: no run is left out of the count.
+function half(count) {
+  const plan = planCut(ants, count);
+  if (!plan) throw new Error("no fair cut in this world");
+  return plan.commands;
+}
+const removals = { half: ["about half of the ants outside", half], one: ["one ant", oneAnt] };
 const cuts = process.argv[2] ? [Number(process.argv[2])] : [60, 150];
-for (const [name, remove] of Object.entries(removals)) {
+for (const [name, remove] of Object.entries(removals).filter(([key]) => !process.argv[3] || key === process.argv[3]).map(([, v]) => v)) {
   let kept = 0;
   for (const cut of cuts) {
     const shares = Array.from({ length: 10 }, (_, i) => share(i + 1, cut, remove));
-    kept += shares.filter((s) => s >= SMALL_COST).length;
-    console.log(`${name}, cut at ${cut} s: ${shares.map((s) => `${Math.floor(s * 100)}%`).join(" ")}`);
+    kept += shares.filter(([s]) => s >= SMALL_COST).length;
+    console.log(`${name}, cut at ${cut} s: ${shares.map(([s]) => `${Math.floor(s * 100)}%`).join(" ")}`);
+    console.log(`  share of the ants outside removed: ${shares.map(([, gone]) => `${gone}%`).join(" ")}`);
   }
   console.log(`${name}: ${kept} of ${10 * cuts.length} runs at 90% or more`);
 }
