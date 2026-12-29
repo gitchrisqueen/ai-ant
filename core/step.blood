@@ -96,8 +96,9 @@ priv fn wall_cell_at(w: World, x: f32, y: f32) -> bool {
     w.wall_cell_flag[sy.to_u64() * w.sw.to_u64() + sx.to_u64()] != 0u8
 }
 
-// The wall nearest to a, of those within WALL_SKIN of the straight path a-b, or -1.
-priv fn blocking_wall(w: World, ax: f32, ay: f32, bx: f32, by: f32) -> i32 {
+// The wall nearest to a, of those within WALL_SKIN of the straight path a-b, or -1. With any, the
+// first such wall will do.
+priv fn blocking_wall(w: World, ax: f32, ay: f32, bx: f32, by: f32, any: bool) -> i32 {
     let dx = bx - ax
     let dy = by - ay
     let len2 = dx * dx + dy * dy
@@ -113,6 +114,7 @@ priv fn blocking_wall(w: World, ax: f32, ay: f32, bx: f32, by: f32) -> i32 {
         let px = t * dx - ex
         let py = t * dy - ey
         if px * px + py * py < rr * rr {
+            if any { return ti.to_i32() }
             let gap = (ex * ex + ey * ey).sqrt() - rr
             if found < 0i32 || gap < best {
                 found = ti.to_i32()
@@ -125,7 +127,7 @@ priv fn blocking_wall(w: World, ax: f32, ay: f32, bx: f32, by: f32) -> i32 {
 
 // True if the straight path a-b comes within WALL_SKIN of any wall.
 priv fn path_blocked(w: World, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
-    blocking_wall(w, ax, ay, bx, by) >= 0i32
+    blocking_wall(w, ax, ay, bx, by, true) >= 0i32
 }
 
 // The most ant i can turn in one tick, before its wander.
@@ -301,8 +303,8 @@ priv fn step_one_tick(mut w: World) {
         let w_timer = w.ant_wall_timer[i]
         let ax = x + hx * 10.0f32
         let ay = y + hy * 10.0f32
-        let off_map = ax < 5.0f32 || ay < 5.0f32 || ax > w.w_f - 5.0f32 || ay > w.h_f - 5.0f32
-        let turning = w_timer >= BLOCKED || (w_timer > 0u8 && off_map)
+        let turning = w_timer >= BLOCKED || (w_timer > 0u8
+            && (ax < 5.0f32 || ay < 5.0f32 || ax > w.w_f - 5.0f32 || ay > w.h_f - 5.0f32))
         if turning {
             a_turn = -w.ant_wall_side[i].to_f32()
             // One above BLOCKED: the ant faces back now. At 1, only the edge of the world keeps it turning.
@@ -311,18 +313,17 @@ priv fn step_one_tick(mut w: World) {
         } else if has_walls && w_timer > 0u8 {
             let side = w.ant_wall_side[i]
             let side_f = side.to_f32()
-            let wall_ahead = point_hits_wall(w, x + hx * 10.0f32, y + hy * 10.0f32, 3.0f32)
             let wdx = if side > 0i8 { -hy } else { hy }
             let wdy = if side > 0i8 { hx } else { -hx }
-            let wall_beside = point_hits_wall(w, x + wdx * 10.0f32, y + wdy * 10.0f32, 3.5f32)
-            let wall_diag = point_hits_wall(w, x + (hx + wdx) * 8.0f32, y + (hy + wdy) * 8.0f32, 3.5f32)
 
-            if wall_ahead >= 0i32 {
+            if point_hits_wall(w, ax, ay, 3.0f32) >= 0i32 {
                 // Wall directly ahead: steer cleanly away along chosen tangent side.
                 a_turn = -side_f
                 w.ant_wall_timer[i] = 35u8
                 wall_hugging = true
-            } else if wall_beside >= 0i32 || wall_diag >= 0i32 {
+            } else if point_hits_wall(w, x + wdx * 10.0f32, y + wdy * 10.0f32, 3.5f32) >= 0i32
+                || point_hits_wall(w, x + (hx + wdx) * 8.0f32, y + (hy + wdy) * 8.0f32, 3.5f32) >= 0i32
+            {
                 // Wall is beside us: do not let nest/scent pull turn us back into the wall.
                 if a_turn * side_f > 0.0f32 {
                     a_turn = 0.0f32
@@ -374,7 +375,7 @@ priv fn step_one_tick(mut w: World) {
         // A wall: stay. A step is shorter than the flag margin, so both ends unflagged means
         // no wall is near.
         if has_walls && (wall_cell_at(w, x, y) || wall_cell_at(w, nx, ny)) {
-            let wi = blocking_wall(w, x, y, nx, ny)
+            let wi = blocking_wall(w, x, y, nx, ny, turning)
             if wi >= 0i32 {
                 let ti = wi.to_u64()
                 nx = x
