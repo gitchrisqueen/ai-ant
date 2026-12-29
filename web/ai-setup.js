@@ -25,10 +25,11 @@ export function mountAiSetup({ setup, checkEntry, useEntry, isStandin = false })
       try {
         await navigator.clipboard.writeText(text);
         rules.hidden = true;
-        say("good", "Copied. Paste it into any AI assistant, then paste its answer below.");
+        say("", "Copied. Paste it into any AI assistant, then paste its answer below.");
       } catch {
         rules.value = text;
         rules.hidden = false;
+        rules.focus();
         rules.select();
         say("", "This browser did not let the page copy. Copy the text in the box by hand.");
       }
@@ -42,6 +43,7 @@ export function mountAiSetup({ setup, checkEntry, useEntry, isStandin = false })
       }
       const { entry, defaulted } = result;
       useEntry(side, entry);
+      rules.hidden = true;
       own?.remove();
       own = document.createElement("option");
       own.value = "ai";
@@ -54,14 +56,23 @@ export function mountAiSetup({ setup, checkEntry, useEntry, isStandin = false })
       const lines = [loaded, `Numbers: ${setup.numbersOf(entry).join(", ")}.`];
       if (defaulted.length) lines.push(`Left out, so the default is used: ${defaulted.join(", ")}.`);
       if (entry.notes) lines.push(`The AI’s reason: ${entry.notes}`);
-      say("good", lines.join("\n"));
+      say("", lines.join("\n"));
     });
 
     picker.addEventListener("change", () => {
       own?.remove();
       own = null;
+      rules.hidden = true;
       say("", "");
     });
+    // After a change by hand the setup is no longer what the AI sent, and the message no longer lists its numbers.
+    const sliders = ["speed", "outside", "brood"].map((key) => el(`arena-slider-${side}-${key}`));
+    for (const control of [el(`arena-json-${side}`), ...sliders]) {
+      control.addEventListener("input", () => {
+        if (own) own.textContent = "Edited by hand";
+        say("", "");
+      });
+    }
     block.hidden = false;
   }
 }

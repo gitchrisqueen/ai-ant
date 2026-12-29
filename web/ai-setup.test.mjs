@@ -19,7 +19,9 @@ function stage({ clipboard, isStandin } = {}) {
       addEventListener: (type, run) => (listeners[type] = run),
       append: (child) => element.children.push(child),
       remove: () => {},
-      select: () => {},
+      calls: [],
+      focus: () => element.calls.push("focus"),
+      select: () => element.calls.push("select"),
       fire: (type) => listeners[type]?.(),
       set innerHTML(_) {
         assert.fail("innerHTML must not be used");
@@ -72,6 +74,26 @@ test("with the stand-in, an answer is only checked: no one is told to press Watc
   assert.doesNotMatch(out, /Watch match/);
 });
 
+test("a slider or a hand edit clears the AI mark and the message of that side only", () => {
+  for (const id of ["arena-json-a", "arena-slider-a-speed", "arena-slider-a-outside", "arena-slider-a-brood"]) {
+    const { get } = stage();
+    for (const side of ["a", "b"]) {
+      get(`arena-ai-answer-${side}`).value = '{ "name": "keen" }';
+      get(`arena-ai-use-${side}`).fire("click");
+    }
+    get(id).fire("input");
+    assert.equal(get("arena-select-a").children[0].textContent, "Edited by hand", id);
+    assert.equal(get("arena-ai-out-a").textContent, "", id);
+    assert.equal(get("arena-select-b").children[0].textContent, "keen (from your AI)", id);
+    assert.match(get("arena-ai-out-b").textContent, /Numbers/, id);
+  }
+});
+
+test("the status line stays in the accessibility tree while it is empty", () => {
+  const styles = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
+  assert.doesNotMatch(styles, /\.arena-ai-out:empty/);
+});
+
 test("a refused answer changes nothing and says what to send back", () => {
   const { get, used } = stage();
   get("arena-ai-answer-a").value = '{ "body": { "speed": 3 } }';
@@ -90,4 +112,11 @@ test("the rules are copied, or shown to copy by hand when the browser does not a
   await no.get("arena-ai-copy-a").fire("click");
   assert.equal(no.get("arena-ai-rules-a").value, setup.rulesText());
   assert.equal(no.get("arena-ai-rules-a").hidden, false);
+  assert.deepEqual(no.get("arena-ai-rules-a").calls, ["focus", "select"]);
+  no.get("arena-ai-answer-a").value = "{}";
+  no.get("arena-ai-use-a").fire("click");
+  assert.equal(no.get("arena-ai-rules-a").hidden, true, "hidden again once an answer is used");
+  await no.get("arena-ai-copy-a").fire("click");
+  no.get("arena-select-a").fire("change");
+  assert.equal(no.get("arena-ai-rules-a").hidden, true, "and once another setup is picked");
 });
