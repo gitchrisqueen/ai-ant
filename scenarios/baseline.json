@@ -10,6 +10,7 @@
     "survive": "pass",
     "queen": "pass",
     "dig-size": "pass",
-    "dig-branches": "pass"
+    "dig-branches": "pass",
+    "spider-group": "known-failure"
   }
 }
