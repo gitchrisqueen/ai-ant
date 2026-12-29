@@ -220,7 +220,7 @@ Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). Th
 - Shows population, food, and mean genes over time, and who breeds. Generation is shown only when it is above 0, as in old recordings. Click an ant to see its genes.
 - Mode menu: **Living Colony** opens by default. One Brain, Build a Brain, Break the Colony and Arena are listed as coming next. If `arena/index.js` is present, Arena opens a simple page: pick two entries or paste one, then run the match for the score, or watch it on the field with both names and live scores. A watched match takes no changes, so it ends on the same `ant_hash` as a run one. A row of a results file can be watched, and the page says whether its final hash and score match the record. A match whose seed and setups fit a short address can be opened by that link.
 - `./dev site` builds `build/site/` and one self-contained file, `build/ai-ant.html`, with the module inside it. `./play` opens it.
-- Until the engine lands, build against a JavaScript stand-in with these same exports.
+- Where WebAssembly does not run, the page uses a JavaScript stand-in with these same exports. It has no queen: its workers breed, key 9 also takes 0 and 1 there, and `readQueen` returns 0. The page says so.
 
 ## One JavaScript loader
 

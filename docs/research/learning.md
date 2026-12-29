@@ -57,7 +57,7 @@ All timings below are `[measured]` in single-threaded Node.js v22 `Float32Array`
 
 One queen lays every egg and workers do not breed. This section is about the earlier worker-breeding rule, which has been removed from the engine.
 
-In `docs/contract.md`, each egg's parents are chosen from the workers that brought home the most food lately (`[contract]`). That is **individual (ant-level) selection inside a genetically heterogeneous colony**.
+Under that rule, each egg's parents were chosen from the workers that had brought home the most food lately ([the contract at v0.1.0](https://github.com/gitchrisqueen/ai-ant/blob/v0.1.0/docs/contract.md)). That was **individual (ant-level) selection inside a genetically heterogeneous colony**.
 
 Waibel, Keller & Floreano (2009, DOI `10.1109/tevc.2008.2011741`; full text paywalled, verified via metadata and their open-access 2011 follow-up) and Waibel, Floreano & Keller (2011, PLOS Biology `10.1371/journal.pbio.1000615`) proved in simulated foraging robots that **selection level and genetic relatedness dictate whether cooperation evolves** `[quoted]`:
 
