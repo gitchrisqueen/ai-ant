@@ -2,11 +2,13 @@
 
 The page, in plain JavaScript with no framework.
 
+A new world has one queen in each colony: she lays every egg and workers never breed. The page has no control for this. An old recording in which workers bred still replays as it was. The stand-in has no queen.
+
 | File | What it holds |
 |---|---|
 | `index.html`, `styles.css` | Layout and look |
 | `app.js` | Simulation loop, controls, inspector, Arena view |
-| `arena-match.js`, `arena-view.js` | Watching an Arena match, replaying a results file and match links |
+| `arena-match.js`, `arena-view.js` | Arena sliders, watching a match, replaying a results file and match links |
 | `renderer.js` | Draws the world with WebGL2 |
 | `charts.js` | Population, food and gene charts |
 | `engine.js` | Loads the engine, or the stand-in when there is no module |

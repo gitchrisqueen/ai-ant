@@ -41,10 +41,13 @@ test("the baseline blocks a failed, missing, broken or unlisted scenario", () =>
   assert.match(compare(one("trail", { pass: false }), baseline, "abc").problems[0], /trail: failed/);
   assert.match(compare(report((all) => all.filter((r) => r.name !== "shock")), baseline, "abc").problems[0], /shock: no result/);
   assert.match(compare(one("growth", { pass: false, error: "boom" }), baseline, "abc").problems[0], /growth: error: boom/);
-  assert.match(compare(one("inherit-selection", { error: "boom" }), baseline, "abc").problems[0], /error/);
+  // No scenario is a known failure now, so one is marked as such here.
+  const known = { scenarios: { ...baseline.scenarios, shock: "known-failure" } };
+  assert.deepEqual(compare(one("shock", { pass: false }), known, "abc"), { problems: [], notices: [] });
+  assert.match(compare(one("shock", { error: "boom" }), known, "abc").problems[0], /error/);
   assert.match(compare(report((all) => [...all, { name: "new", pass: true }]), baseline, "abc").problems[0], /not in the baseline/);
   assert.match(compare({ ...report(), verdict: "smoke test, not a verdict" }, baseline, "abc").problems[0], /not a full run/);
-  assert.match(compare(one("inherit-selection", { pass: true }), baseline, "abc").notices[0], /Raise it/);
+  assert.match(compare(one("shock", { pass: true }), known, "abc").notices[0], /Raise it/);
   assert.match(compare(report(), baseline, "def").problems[0], /another engine module/);
   assert.match(compare({ ...report(), seeds: [101] }, baseline, "abc").problems[0], /not a full run/);
 });

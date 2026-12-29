@@ -90,7 +90,7 @@ Docker on an Apple Silicon Mac has to run it by emulation, which is slower. Nobo
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
   core["core/ (Blood)<br>engine and brains"] --> wasm["ant.wasm<br>no imports"]
   wasm --> host["scenarios/host.mjs<br>the only loader"]
   host --> page["web/<br>page"]
@@ -100,6 +100,7 @@ flowchart LR
 ```
 
 - The engine holds the world, the ants, two scent fields and the life cycle. Each ant decides with hand-written rules or a small neural network.
+- Each colony has one queen. She lays every egg, and workers never breed.
 - The same seed and the same inputs give the same world hash.
 - The page draws the colony and lets you add food and walls, remove ants and change the environment.
 - The [Arena](arena/README.md) runs two setups against each other over many seeds and writes a results file that anyone can replay.
@@ -130,10 +131,12 @@ module SHA-256 `fc69f94cf694802e0029ba1b64447bfc41d318aad884c69f6674eb2caca07bc9
 | growth | Does a fed colony grow and a starved one shrink? | pass |
 | shock | Does a colony recover after losing ants? | pass |
 | inherit-genes | Do children get their parents' genes, changed only by mutation? | pass |
-| inherit-selection | Do genes shift when the best carriers breed? | **fail** (shift 0.018 with selection, 0.003 without) |
 | survive | Does a colony live for 30 minutes, and die without food? | pass |
 
-Inherit-selection failed, so do not claim that colonies evolve.
+That engine still let workers breed by default, so these results are not for the present default.
+
+The ninth test of that run, `inherit-selection`, failed. It has since been removed, because one queen replaces that
+rule. The `queen` test is newer than that run. Do not claim that colonies evolve.
 
 <!-- /behaviour-results -->
 
@@ -146,7 +149,7 @@ not yet halted by it.
 
 - It is a prototype. Blood is a pre-alpha language, pinned to v0.0.25.
 - A failing behaviour test marks something not shown yet. The [results](#tests-and-checks) say which.
-- The parents of each egg are picked from the workers that carried the most food. That is a shortcut, not how ant colonies breed.
+- One queen's daughters differ from each other, but they do not change over generations. Nothing evolves inside one colony. New queens, new nests and males are not built.
 - Some modes in the page are listed as coming next.
 - The AI model for the strategist is off everywhere unless you build with `AI_ANT_AI_MODELS=1`, as in
   `AI_ANT_AI_MODELS=1 ./play --rebuild`. It needs WebGPU.

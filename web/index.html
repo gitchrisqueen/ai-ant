@@ -18,8 +18,6 @@
       </div>
       <nav class="mode-nav" aria-label="Prototype modes">
         <button type="button" class="mode-btn is-active" data-mode="living" data-title="Living Colony" aria-current="page">Living Colony</button>
-        <button type="button" class="mode-btn is-coming" data-mode="one-brain" data-title="One Brain" title="Planned, not built yet">One Brain <span class="planned">planned</span></button>
-        <button type="button" class="mode-btn is-coming" data-mode="build-brain" data-title="Build a Brain" title="Planned, not built yet">Build a Brain <span class="planned">planned</span></button>
         <button type="button" class="mode-btn is-coming" data-mode="break-colony" data-title="Break the Colony" title="Planned, not built yet">Break the Colony <span class="planned">planned</span></button>
         <button type="button" class="mode-btn" data-mode="arena" data-title="Arena" title="Arena">Arena</button>
         <button type="button" class="mode-btn" data-mode="glossary" data-title="Glossary" title="What the words on this page mean">Glossary</button>
@@ -162,7 +160,7 @@
                 <div class="stat-item"><span class="stat-label">Delivered</span><span class="stat-val" id="c0-delivered">0</span></div>
                 <div class="stat-item"><span class="stat-label">Stored</span><span class="stat-val" id="c0-stored">0</span></div>
                 <div class="stat-item"><button type="button" class="term-link" data-term="brood">Brood (E/L/P)</button><span class="stat-val" id="c0-brood">0/0/0</span></div>
-                <div class="stat-item"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c0-gen">1.0/1</span></div>
+                <div class="stat-item hidden"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c0-gen">0.0/0</span></div>
               </div>
             </div>
 
@@ -180,14 +178,14 @@
                 <div class="stat-item"><span class="stat-label">Delivered</span><span class="stat-val" id="c1-delivered">0</span></div>
                 <div class="stat-item"><span class="stat-label">Stored</span><span class="stat-val" id="c1-stored">0</span></div>
                 <div class="stat-item"><button type="button" class="term-link" data-term="brood">Brood (E/L/P)</button><span class="stat-val" id="c1-brood">0/0/0</span></div>
-                <div class="stat-item"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c1-gen">1.0/1</span></div>
+                <div class="stat-item hidden"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c1-gen">0.0/0</span></div>
               </div>
             </div>
           </div>
         </div>
       </details>
 
-      <!-- Environment sliders (keys 1-4 + key 9 control) -->
+      <!-- Environment sliders (keys 1-4) and who breeds -->
       <details class="inst-section edits-run">
         <summary>Environment</summary>
         <div class="inst-body">
@@ -207,13 +205,9 @@
             <span class="slider-head"><span>Temperature</span><span class="slider-val" id="val-key-4">0.65</span></span>
             <input type="range" id="slider-key-4" min="0" max="1" step="0.01" value="0.65">
           </label>
-          <label class="slider-row">
-            <span class="slider-head"><span>Parent selection</span><span class="slider-val" id="val-key-9">Best carriers</span></span>
-            <select id="select-key-9" aria-label="How parents are picked">
-              <option value="0" selected>Best food carriers (shortcut)</option>
-              <option value="1">Random adults (control)</option>
-            </select>
-          </label>
+          <div class="slider-row">
+            <span class="slider-head"><button type="button" class="term-link" data-term="parents">Who breeds</button><span class="slider-val" id="val-key-9">One queen (fixed)</span></span>
+          </div>
           <details class="sub-details">
             <summary>Colony A tuning (foragers, scent, brood)</summary>
             <div class="inst-body">
@@ -326,8 +320,8 @@
       <details class="inst-section">
         <summary>Note on Inheritance</summary>
         <div class="inst-body">
-          <p class="note-box">
-            <strong>Prototype shortcut:</strong> In this prototype, each egg’s parents are picked from the ants that brought home the most food recently. Real worker ants rarely breed; real colonies evolve through new queens and males, which comes after this prototype. Ants inherit genes, not memories. Nothing here shows evolution yet: the engine’s test for inherited change still fails. Switch <em>Parent selection</em> to <strong>Random adults</strong> to compare against a control.
+          <p class="note-box" id="inheritance-note">
+            <strong>One queen:</strong> each colony has one queen, and she lays every egg. Workers never breed. Her daughters differ from each other, but they do not change over generations, so nothing evolves inside a colony. Real colonies evolve through new queens and males, which are not built. Ants inherit genes, not memories.
           </p>
         </div>
       </details>
@@ -360,20 +354,56 @@
       <button type="button" id="btn-back-living-arena">Return to Living Colony</button>
     </div>
     <p>A match puts two ant colonies on one field, where they share the food. When the time is up, the colony that brought more food home wins. If only one colony is still alive, that one wins.</p>
-    <p>Two example colonies are already chosen, so you can press <strong>Watch match</strong> and see them play, with pause, speed and zoom. The boxes of code are the colonies’ setups; change them only if you want to try your own.</p>
+    <p>Two example colonies are already chosen, so you can press <strong>Watch match</strong> and see them play, with pause, speed and zoom. Use the sliders to change a colony, or edit its setup text below them.</p>
     <p id="arena-status" class="note-box">Checking for Arena module…</p>
     <div id="arena-controls" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+      <p class="status-line arena-slider-note">Try it: move one slider on one side, then press <strong>Watch match</strong>. In our 40 test matches, the colony with faster ants, or with more ants out looking for food, brought home more. So for now higher is better.</p>
+      <p id="arena-genes-note" class="status-line arena-slider-note" role="status" aria-live="polite"></p>
       <div class="arena-grid">
-        <div class="arena-box">
-          <strong>Colony A Entry</strong>
+        <div class="arena-box col-a">
+          <strong class="colony-name"><span class="swatch a"></span>Colony A Entry</strong>
           <select id="arena-select-a" aria-label="Pick Colony A entry"></select>
-          <textarea id="arena-json-a" aria-label="Colony A JSON entry" spellcheck="false"></textarea>
+          <fieldset class="arena-sliders" id="arena-sliders-a" aria-describedby="arena-sliders-status-a">
+            <legend class="visually-hidden">Colony A sliders</legend>
+            <p id="arena-sliders-status-a" class="status-line arena-sliders-status" role="status" aria-live="polite"></p>
+            <div class="slider-row">
+              <span class="slider-head"><label for="arena-slider-a-speed">Ant walking speed</label><output class="slider-val" for="arena-slider-a-speed" id="arena-val-a-speed">0.60</output></span>
+              <input type="range" id="arena-slider-a-speed" min="0" max="1" step="0.01" value="0.60">
+            </div>
+            <div class="slider-row">
+              <span class="slider-head"><label for="arena-slider-a-outside">Share of ants out looking for food</label><output class="slider-val" for="arena-slider-a-outside" id="arena-val-a-outside">0.35</output></span>
+              <input type="range" id="arena-slider-a-outside" min="0" max="1" step="0.01" value="0.35">
+            </div>
+            <div class="slider-row">
+              <span class="slider-head"><span><label for="arena-slider-a-brood">Food given to the young</label> <span class="slider-hint" id="arena-hint-a-brood">(no change above 0.50)</span></span><output class="slider-val" for="arena-slider-a-brood" id="arena-val-a-brood">0.50</output></span>
+              <input type="range" id="arena-slider-a-brood" aria-describedby="arena-hint-a-brood" min="0" max="1" step="0.01" value="0.50">
+            </div>
+          </fieldset>
+          <label class="arena-json-label" for="arena-json-a">Colony A setup (JSON)</label>
+          <textarea id="arena-json-a" spellcheck="false"></textarea>
           <p id="arena-valid-a" class="status-line"></p>
         </div>
-        <div class="arena-box">
-          <strong>Colony B Entry</strong>
+        <div class="arena-box col-b">
+          <strong class="colony-name"><span class="swatch b"></span>Colony B Entry</strong>
           <select id="arena-select-b" aria-label="Pick Colony B entry"></select>
-          <textarea id="arena-json-b" aria-label="Colony B JSON entry" spellcheck="false"></textarea>
+          <fieldset class="arena-sliders" id="arena-sliders-b" aria-describedby="arena-sliders-status-b">
+            <legend class="visually-hidden">Colony B sliders</legend>
+            <p id="arena-sliders-status-b" class="status-line arena-sliders-status" role="status" aria-live="polite"></p>
+            <div class="slider-row">
+              <span class="slider-head"><label for="arena-slider-b-speed">Ant walking speed</label><output class="slider-val" for="arena-slider-b-speed" id="arena-val-b-speed">0.60</output></span>
+              <input type="range" id="arena-slider-b-speed" min="0" max="1" step="0.01" value="0.60">
+            </div>
+            <div class="slider-row">
+              <span class="slider-head"><label for="arena-slider-b-outside">Share of ants out looking for food</label><output class="slider-val" for="arena-slider-b-outside" id="arena-val-b-outside">0.35</output></span>
+              <input type="range" id="arena-slider-b-outside" min="0" max="1" step="0.01" value="0.35">
+            </div>
+            <div class="slider-row">
+              <span class="slider-head"><span><label for="arena-slider-b-brood">Food given to the young</label> <span class="slider-hint" id="arena-hint-b-brood">(no change above 0.50)</span></span><output class="slider-val" for="arena-slider-b-brood" id="arena-val-b-brood">0.50</output></span>
+              <input type="range" id="arena-slider-b-brood" aria-describedby="arena-hint-b-brood" min="0" max="1" step="0.01" value="0.50">
+            </div>
+          </fieldset>
+          <label class="arena-json-label" for="arena-json-b">Colony B setup (JSON)</label>
+          <textarea id="arena-json-b" spellcheck="false"></textarea>
           <p id="arena-valid-b" class="status-line"></p>
         </div>
       </div>

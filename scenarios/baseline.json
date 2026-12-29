@@ -7,7 +7,7 @@
     "growth": "pass",
     "shock": "pass",
     "inherit-genes": "pass",
-    "inherit-selection": "known-failure",
-    "survive": "pass"
+    "survive": "pass",
+    "queen": "pass"
   }
 }

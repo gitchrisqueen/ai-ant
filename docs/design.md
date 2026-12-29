@@ -3,6 +3,8 @@
 Written 2026-12-28 against engine `93035fa`; the engine is the same in `9169076`. **Measured** means I ran the engine. **Model** means a small calculation outside it. Thresholds and limits are proposals.
 
 > **Later corrections:** [`inheritance-and-lab.md`](inheritance-and-lab.md) replaces stages 1, 6 and 7 below. Its model also withdraws the claim that a winter makes selection between nests visible.
+>
+> **Since `defaultsVersion` 2:** one queen is the engine's default and workers do not breed. Measurements below in which the best carriers breed were taken on earlier engines.
 
 ## The five decisions
 
@@ -15,6 +17,8 @@ Written 2026-12-28 against engine `93035fa`; the engine is the same in `9169076`
 ## 1. Evolution
 
 ### Why `inherit` fails, and why its shift got smaller
+
+The test (`inherit-selection`) has since been removed: it never passed, and one queen replaces that rule.
 
 The rule asks for a shift of 0.05 against random parents. It was 0.027 on `b1559d1` and is 0.016 now. I traced 3 seeds in both arms (measured).
 

@@ -23,3 +23,23 @@ node scenarios/run.mjs --quick                    # smoke run, 3 seeds and a sma
 
 Results go to `build/scenarios.json` and `build/bench.json`. The command exits 1 if a test fails.
 The page, the Arena and CI depend on `host.mjs`.
+
+## `queen`: one queen, workers never breed
+
+The test sets key 9 = 2 itself, before the first step. One colony per world, both brains (rules and network),
+10 seeds, 10,800 ticks, default settings unless said. A smoke run uses 2,700 ticks. Each brain must pass all five:
+
+- **Workers come from the queen.** With key 3 = 0, every gene of every sampled worker is exactly (A + M) / 2 or
+  (B + M) / 2 in 32-bit floats, for all 72 genes. Living ants are sampled every 600 ticks. Every seed must
+  sample at least 20 different ants born after the start, and at least one of them has genes from both.
+- **Workers never breed.** The highest generation is 0 at every sample, with key 3 = 0 and at its default. The
+  queen's daughters are generation 0; a worker's young would be 1.
+- **The queen never changes.** Her 216 numbers are the same at every sample as at the start, in every seed,
+  with key 3 = 0 and at its default.
+- **Genes stay still.** At the default key 3, take each gene's average over the living ants at the end minus
+  the start. The mean of that over the 10 seeds is at most 0.005 either way, for each of the 72 genes. A seed
+  with no living ant fails this.
+- **The colony lives.** At the default key 3, at least 50 ants are alive at the end in at least 90% of seeds.
+
+`inherit-selection` was removed: it never passed, and one queen replaces that rule. Key 9 = 0 and 1 (workers
+breed) still work in the engine, but no scenario now checks that they give different results.

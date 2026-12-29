@@ -35,6 +35,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      issues: read # the "stop" label
     outputs:
       should_release: ${{ steps.check.outputs.should_release }}
       sha: ${{ steps.check.outputs.sha }}
@@ -66,6 +67,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      issues: read # the "stop" label
     outputs:
       tag: ${{ steps.release.outputs.tag }}
     steps:
@@ -86,6 +88,11 @@ jobs:
           node-version: "26.15.1"
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit --no-fund --prefix tools/release
+      # A "stop" issue may have been opened since the pre-check. Keep this right before the release.
+      - name: Ask again about the stop label
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release/precheck.mjs --before-release
       - name: Tag and GitHub Release
         id: release
         env:
@@ -159,11 +166,39 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      issues: read # the "stop" label
     steps:
       # actions/download-artifact v8.0.2
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: release-files
+      # This job can write a release, so it runs no repository code: the question is asked here, as precheck.mjs
+      # asks it. A test keeps this step the same as the one in `pages`. Keep it right before the upload.
+      - name: Ask again about the stop label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIVEN_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -n "$GIVEN_TAG" ]; then
+            echo "Named tag: a stop issue does not hold a rebuild."
+            exit 0
+          fi
+          unread() { echo "::error::Held in $GITHUB_JOB: cannot read the stop label or its issues."; exit 1; }
+          label="$(gh api "repos/$GITHUB_REPOSITORY/labels/stop" --jq .name)" || unread
+          [ "$label" = stop ] || unread
+          pages="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues?labels=stop&state=open&per_page=100")" || unread
+          # -s, so that an empty answer is an error and not an empty list.
+          stops="$(jq -rs '
+            if length == 1 and (.[0] | type == "array" and length > 0 and all(.[];
+              type == "array" and all(.[]; type == "object" and (.number | type == "number" and . == floor))))
+            then [.[0][][] | select(.pull_request | type != "object") | "#\(.number)"] | join(", ")
+            else error("odd") end' <<<"$pages")" || unread
+          if [ -n "$stops" ]; then
+            echo "::error::Held in $GITHUB_JOB: stopped by open issue $stops."
+            exit 1
+          fi
+          echo 'No open "stop" issue: going on.'
       - name: Attach the files to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -202,12 +237,67 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      issues: read # the "stop" label
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      # This job can deploy, so it runs no repository code: the question is asked here, as precheck.mjs asks it.
+      # A "stop" issue may have been opened since the pre-check. Keep this right before the deploy.
+      - name: Ask again about the stop label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIVEN_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -n "$GIVEN_TAG" ]; then
+            echo "Named tag: a stop issue does not hold a rebuild."
+            exit 0
+          fi
+          unread() { echo "::error::Held in $GITHUB_JOB: cannot read the stop label or its issues."; exit 1; }
+          label="$(gh api "repos/$GITHUB_REPOSITORY/labels/stop" --jq .name)" || unread
+          [ "$label" = stop ] || unread
+          pages="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues?labels=stop&state=open&per_page=100")" || unread
+          # -s, so that an empty answer is an error and not an empty list.
+          stops="$(jq -rs '
+            if length == 1 and (.[0] | type == "array" and length > 0 and all(.[];
+              type == "array" and all(.[]; type == "object" and (.number | type == "number" and . == floor))))
+            then [.[0][][] | select(.pull_request | type != "object") | "#\(.number)"] | join(", ")
+            else error("odd") end' <<<"$pages")" || unread
+          if [ -n "$stops" ]; then
+            echo "::error::Held in $GITHUB_JOB: stopped by open issue $stops."
+            exit 1
+          fi
+          echo 'No open "stop" issue: going on.'
       # actions/deploy-pages v5.0.1
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+
+  # Looks at the live site after a deploy. It only reads, so a red run changes nothing that was released.
+  live:
+    needs: [precheck, release, pages]
+    if: ${{ !cancelled() && needs.pages.result == 'success' }}
+    runs-on: ubuntu-24.04
+    # 601 s wait + 3 checks of 124.5 s (120 limit, 0.5 pause, 1 exit, 3 cleanup) + 2 x 60 s + 240 s setup = 1335 s < 23 min.
+    timeout-minutes: 23
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ needs.release.outputs.tag || needs.precheck.outputs.tag }}
+      SHA: ${{ needs.precheck.outputs.sha }}
+      LIVE_URL: https://gitchrisqueen.github.io/ai-ant/
+      LIVE_WAIT_SECONDS: "600"
+    steps:
+      # actions/checkout v7.0.1. The check comes from main, also when an older tag was deployed.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # actions/setup-node v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "22.23.4"
+          package-manager-cache: false
+      - name: Check the live site
+        run: node tools/release/live-check.mjs "$LIVE_URL"
