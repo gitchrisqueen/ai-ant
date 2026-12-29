@@ -138,7 +138,7 @@ priv fn turn_limit(w: World, i: u64) -> f32 {
 // At food and in the nest, ant i starts to turn round: enough ticks for half a circle, to a seeded side.
 priv fn turn_round(mut w: World, i: u64) {
     let ticks = (std.f32.PI / turn_limit(w, i) + 0.5f32).to_u32()
-    w.ant_wall_timer[i] = BLOCKED + ticks.to_u8()
+    w.ant_wall_timer[i] = BLOCKED + 1u8 + ticks.to_u8()
     w.rng = world_rng_next(w.rng)
     w.ant_wall_side[i] = if (w.rng & 1u32) == 0u32 { 1i8 } else { -1i8 }
 }
@@ -300,15 +300,16 @@ priv fn step_one_tick(mut w: World) {
         // An ant that turns round, or could not walk on, keeps turning to its chosen side: until it
         // faces back, or until the way ahead is free. Beside a wall, it follows the wall.
         let wall_hugging = false
-        let w_timer = w.ant_wall_timer[i]
+        // One above BLOCKED: the ant faces back now and walks again.
+        let w_timer = if w.ant_wall_timer[i] == BLOCKED + 1u8 { 1u8 } else { w.ant_wall_timer[i] }
         let ax = x + hx * 10.0f32
         let ay = y + hy * 10.0f32
         let turning = w_timer >= BLOCKED || (w_timer > 0u8
             && (ax < 5.0f32 || ay < 5.0f32 || ax > w.w_f - 5.0f32 || ay > w.h_f - 5.0f32))
         if turning {
             a_turn = -w.ant_wall_side[i].to_f32()
-            // One above BLOCKED: the ant faces back now. At 1, only the edge of the world keeps it turning.
-            w.ant_wall_timer[i] = if w_timer == BLOCKED + 1u8 || w_timer == 1u8 { 1u8 } else { w_timer - 1u8 }
+            // At 1, only the edge of the world keeps it turning.
+            w.ant_wall_timer[i] = if w_timer == 1u8 { 1u8 } else { w_timer - 1u8 }
             wall_hugging = true
         } else if has_walls && w_timer > 0u8 {
             let side = w.ant_wall_side[i]
@@ -358,6 +359,7 @@ priv fn step_one_tick(mut w: World) {
 
         // The edge of the world: slide along it. (ux, uy) points away from what is in the way.
         let blocked = false
+        let stuck = false
         let ux: f32 = 0.0f32
         let uy: f32 = 0.0f32
         let ex = clamp_f32(nx, 2.0f32, w.w_f - 2.0f32)
@@ -371,15 +373,27 @@ priv fn step_one_tick(mut w: World) {
         }
         nx = ex
         ny = ey
+        stuck = blocked
 
-        // A wall: stay. A step is shorter than the flag margin, so both ends unflagged means
+        // A wall: take a shorter step the same way, or stay. A step is shorter than the flag margin, so both ends unflagged means
         // no wall is near.
         if has_walls && (wall_cell_at(w, x, y) || wall_cell_at(w, nx, ny)) {
             let wi = blocking_wall(w, x, y, nx, ny, turning)
             if wi >= 0i32 {
                 let ti = wi.to_u64()
-                nx = x
-                ny = y
+                let sx = clamp_f32(x + nhx * step_d * 0.2f32, 2.0f32, w.w_f - 2.0f32)
+                let sy = clamp_f32(y + nhy * step_d * 0.2f32, 2.0f32, w.h_f - 2.0f32)
+                if path_blocked(w, x, y, sx, sy) {
+                    sx = clamp_f32(x + nhx * step_d * 0.04f32, 2.0f32, w.w_f - 2.0f32)
+                    sy = clamp_f32(y + nhy * step_d * 0.04f32, 2.0f32, w.h_f - 2.0f32)
+                    if path_blocked(w, x, y, sx, sy) {
+                        sx = x
+                        sy = y
+                        stuck = true
+                    }
+                }
+                nx = sx
+                ny = sy
                 ux = x - w.thing_x[ti]
                 uy = y - w.thing_y[ti]
                 let inv = 1.0f32 / (ux * ux + uy * uy).sqrt()
@@ -403,7 +417,12 @@ priv fn step_one_tick(mut w: World) {
                     w.ant_wall_side[i] = if (w.rng & 1u32) == 0u32 { 1i8 } else { -1i8 }
                 }
             }
-            w.ant_wall_timer[i] = BLOCKED
+            // After a shorter step it walks on and follows the wall, or it could turn for ever in a gap.
+            if stuck {
+                w.ant_wall_timer[i] = BLOCKED
+            } else if w.ant_wall_timer[i] == 0u8 {
+                w.ant_wall_timer[i] = 35u8
+            }
         }
 
         w.ant_x[i] = nx
@@ -424,10 +443,12 @@ priv fn step_one_tick(mut w: World) {
         let cu = w.ant_colony[i].to_u64()
         let nx = w.ant_x[i]
         let ny = w.ant_y[i]
+        // An ant that still turns round takes and gives nothing.
+        let ready = w.ant_wall_timer[i] <= BLOCKED
 
         if state == STATE_SEARCH {
             let nf = w.ant_near_food[i]
-            if nf >= 0i16 {
+            if ready && nf >= 0i16 {
                 let fi = nf.to_u64()
                 if w.thing_size[fi] >= 1.0f32 {
                     let fdx = w.thing_x[fi] - nx
@@ -446,7 +467,7 @@ priv fn step_one_tick(mut w: World) {
             if dnx * dnx + dny * dny <= NEST_RADIUS * NEST_RADIUS {
                 w.ant_fresh[i] = 1.0f32
             }
-        } else if state == STATE_CARRY {
+        } else if state == STATE_CARRY && ready {
             let dnx = nx - w.nest_x[cu]
             let dny = ny - w.nest_y[cu]
             if dnx * dnx + dny * dny <= NEST_RADIUS * NEST_RADIUS {
@@ -608,6 +629,8 @@ priv fn step_lifecycle(
         } else if st == STATE_SEARCH && in_nest {
             if e < 0.35f32 || col_outside[cu] > target_out[cu] {
                 w.ant_state[i] = STATE_NEST
+                w.ant_wall_timer[i] = 0u8
+                w.ant_wall_side[i] = 0i8
                 if col_outside[cu] > 0u32 { col_outside[cu] -= 1u32 }
             }
         }
