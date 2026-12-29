@@ -1772,3 +1772,24 @@ test "drop: reads as food marked -2, and the hash covers the mark" {
     w.thing_colony[1] = -1i8
     assert compute_hash(w) != before
 }
+
+test "rng_u01 and wrap_tau stay in contract range at boundary inputs" {
+    let lo = rng_u01(0u32)
+    let hi = rng_u01(0xFFFF_FFFFu32)
+    assert lo == 0.0f32
+    assert hi >= 0.0f32 && hi < 1.0f32
+
+    let angles: [f32; 7] = [
+        -100.0f32,
+        -std.f32.TAU,
+        -1.0e-10f32,
+        0.0f32,
+        std.f32.PI,
+        std.f32.TAU,
+        100.0f32,
+    ]
+    for a in angles {
+        let w = wrap_tau(a)
+        assert w >= 0.0f32 && w <= std.f32.TAU
+    }
+}
