@@ -1982,6 +1982,17 @@ button.term-link:hover:not(:disabled) {
   white-space: nowrap;
 }
 
+/* Four buttons must fit over the soil beside the rooms on a phone. */
+@media (max-width: 480px) {
+  .nest-zoom {
+    gap: 2px;
+  }
+
+  .nest-zoom button {
+    padding-inline: 4px;
+  }
+}
+
 .nest-zoom[hidden],
 .nest-zoom button.hidden {
   display: none;
