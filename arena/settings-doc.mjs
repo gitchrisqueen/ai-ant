@@ -20,9 +20,18 @@ const GROUPS = [
 const ABOUT =
   "Every setting of AI_ANT, an ant simulator. Each entry says what a setting means, its range and what a run showed.";
 
-const HOW = `Each effect compares one end of a range with the start value. It uses ${MEASURED.seeds.length} seeds, `
+const HOW = `Each effect compares a tested low or high value with the start value. It uses ${MEASURED.seeds.length} seeds, `
   + "one colony, a small field and 10 simulated minutes. Everything else stays at its start value. "
-  + "A difference counts only when it is at least twice its standard error. Pairs of settings were not measured.";
+  + "A difference counts only when its average is larger than the spread of the ten paired differences. "
+  + "Trait runs use founders with fixed genes.";
+
+// Rules have no row of their own: they are what the neural network is compared with.
+const NOT_MEASURED = [
+  "Pairs of settings.",
+  "Values between the tested ones.",
+  "Two colonies, other field sizes and longer runs.",
+  `These entries: ${GUIDE.filter((e) => !e.measured && e.id !== "rules").map((e) => e.name).join(", ")}.`,
+];
 
 export function guideJson() {
   return `${JSON.stringify(
@@ -31,6 +40,7 @@ export function guideJson() {
       simulation: "https://gitchrisqueen.github.io/ai-ant/simulation/",
       engineSha256: MEASURED.engine,
       howMeasured: HOW,
+      notMeasured: NOT_MEASURED,
       tryThisFirst: TRY_THIS_FIRST.map((e) => e.name),
       words: Object.fromEntries(GLOSSARY.flatMap((g) => g.terms.map((t) => [t.label, t.text]))),
       settings: GUIDE,
@@ -82,6 +92,10 @@ ${first}
 ${HOW}
 Each table gives the average and the spread between seeds.
 Engine file (SHA-256): \`${MEASURED.engine}\`.
+
+## Not measured
+
+${NOT_MEASURED.map((line) => `- ${line}`).join("\n")}
 
 ${groups}`;
 }

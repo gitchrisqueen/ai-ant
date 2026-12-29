@@ -2,7 +2,13 @@
  "about": "Every setting of AI_ANT, an ant simulator. Each entry says what a setting means, its range and what a run showed.",
  "simulation": "https://gitchrisqueen.github.io/ai-ant/simulation/",
  "engineSha256": "bf188c0a57fb8046d40850ce06f1145ac3bdbe33c843442aaea666d9d4c14b27",
- "howMeasured": "Each effect compares one end of a range with the start value. It uses 10 seeds, one colony, a small field and 10 simulated minutes. Everything else stays at its start value. A difference counts only when it is at least twice its standard error. Pairs of settings were not measured.",
+ "howMeasured": "Each effect compares a tested low or high value with the start value. It uses 10 seeds, one colony, a small field and 10 simulated minutes. Everything else stays at its start value. A difference counts only when its average is larger than the spread of the ten paired differences. Trait runs use founders with fixed genes.",
+ "notMeasured": [
+  "Pairs of settings.",
+  "Values between the tested ones.",
+  "Two colonies, other field sizes and longer runs.",
+  "These entries: Who breeds, Seed, Number of colonies, Network weights (59 genes), Add food, Add wall, Erase, Remove ants, Wipe scent, Brush size / food amount, Ticks, Most ants, World settings in a link, Entry."
+ ],
  "tryThisFirst": [
   "New food appearing",
   "Share outside nest",
@@ -25,7 +31,7 @@
   "Stored": "Units of food in the nest now. Adults and larvae eat from it, and the queen lays faster when there is more.",
   "Gen (avg/max)": "Generation: the average of living adults, then the highest ever hatched. With one queen every ant is 0, so the page hides it. In the JavaScript stand-in workers breed, and it is shown once it is above 0.",
   "Colony A tuning (foragers, scent, brood)": "Three settings for colony A only: how many ants go out, how strong their scent is, and how much food the larvae get.",
-  "Share outside nest": "The share of living adults the colony tries to keep out looking for food, from 0 to 1. Tired ants still go home.",
+  "Share outside nest": "The share of living adults the colony tries to keep out looking for food, from 0 to 1. A tired ant rests only when it happens to reach the nest.",
   "Scent strength": "Multiplies how much scent the ants of a colony lay, from 0 (none) to 2 (double).",
   "Food fed to brood": "From 0 to 1. At 0.5 or more larvae eat at full speed, below that more slowly, and at 0 they starve.",
   "Ant ID": "A number that tells one ant from another in this world.",
@@ -61,7 +67,7 @@
   "Add wall": "Puts a round piece of wall where you click. The value is its reach from the middle. A wall over a nest is refused.",
   "Erase": "Removes walls and food near your click. Nests stay. The value is how far it reaches.",
   "Remove ants": "Removes the ants near your click. They count as deaths. The value is how far it reaches.",
-  "Wipe scent": "Removes scent near your click, for both colonies. The value is how far it reaches. The trail comes back within seconds, because ants that carry food lay it again on the way home. Ants also know the way home without scent.",
+  "Wipe scent": "Removes scent near your click, for both colonies. The value is how far it reaches. A trail comes back within seconds, because ants that carry food lay it again on the way home. With scent strength 0 they lay none, so nothing comes back. Ants also know the way home without scent.",
   "Entry": "A link carries one setup for each colony. A setup holds a name, a brain, genes and colony settings.",
   "Match": "Two entries’ colonies in one world, sharing the food, for a set number of ticks.",
   "Score": "A colony that is alive beats one that has died out. If both live, the one that delivered more food wins. A win is 1 point, a draw 0.5.",
@@ -90,7 +96,7 @@
    ],
    "start": 0.04,
    "rangeText": "0 to 1. It starts at 0.04.",
-   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "outside": "The engine cuts a value outside to the nearest end. A link or recording with it is refused.",
    "appliesTo": "The whole world",
    "when": "At any time",
    "up": "At 1: no clear effect.",
@@ -166,13 +172,13 @@
    ],
    "start": 0.4,
    "rangeText": "0 to 1. It starts at 0.4.",
-   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "outside": "The engine cuts a value outside to the nearest end. A link or recording with it is refused.",
    "appliesTo": "The whole world",
    "when": "At any time",
    "up": "At 1: more ants alive, more food brought home and more deaths.",
-   "down": "At 0: fewer ants alive, less food brought home and fewer deaths. Every colony died out.",
+   "down": "At 0: every colony died out.",
    "compared": null,
-   "costs": "At 0: fewer deaths, but fewer ants alive and less food brought home. At 1: more ants alive and more food brought home, but more deaths.",
+   "costs": "At 1: more ants alive and more food brought home, but more deaths.",
    "watch": "Look at the heaps on the field and the stored food.",
    "worksWith": [
     "Scent fading"
@@ -241,7 +247,7 @@
    ],
    "start": 0.1,
    "rangeText": "0 to 1. It starts at 0.1.",
-   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "outside": "The engine cuts a value outside to the nearest end. A link or recording with it is refused.",
    "appliesTo": "The whole world",
    "when": "At any time",
    "up": "At 1: no clear effect.",
@@ -316,7 +322,7 @@
    ],
    "start": 0.65,
    "rangeText": "0 to 1. It starts at 0.65.",
-   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "outside": "The engine cuts a value outside to the nearest end. A link or recording with it is refused.",
    "appliesTo": "The whole world",
    "when": "At any time",
    "up": "At 1: fewer deaths.",
@@ -424,7 +430,7 @@
    "appliesTo": "The whole world",
    "when": "Only before the first step",
    "up": "At 1: no clear effect.",
-   "down": "It already starts at its lowest measured value.",
+   "down": "It already starts at its lowest tested value.",
    "compared": null,
    "costs": "No trade-off showed in these runs.",
    "watch": "Look at the nest view. New tunnels show there.",
@@ -499,7 +505,7 @@
    "appliesTo": "The whole world",
    "when": "Only before the first step",
    "up": "At 1: fewer ants alive, less food brought home and fewer deaths.",
-   "down": "It already starts at its lowest measured value.",
+   "down": "It already starts at its lowest tested value.",
    "compared": null,
    "costs": "At 1: fewer deaths, but fewer ants alive and less food brought home.",
    "watch": "The number of ants stays the same.",
@@ -563,20 +569,20 @@
    "kind": "colony",
    "engine": "key 5",
    "linkValues": [],
-   "means": "The share of living adults the colony tries to keep out looking for food, from 0 to 1. Tired ants still go home.",
+   "means": "The share of living adults the colony tries to keep out looking for food, from 0 to 1. A tired ant rests only when it happens to reach the nest.",
    "range": [
     0,
     1
    ],
    "start": 0.35,
    "rangeText": "0 to 1. It starts at 0.35.",
-   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "outside": "The engine cuts a value outside to the nearest end. A setup file, link or recording with it is refused.",
    "appliesTo": "Each colony, on its own",
    "when": "At any time",
    "up": "At 1: fewer ants alive.",
-   "down": "At 0: fewer ants alive, less food brought home and fewer deaths. Every colony died out.",
+   "down": "At 0: every colony died out.",
    "compared": null,
-   "costs": "At 0: fewer deaths, but fewer ants alive and less food brought home.",
+   "costs": "No trade-off showed in these runs.",
    "watch": "Count the ants on the field and the food brought home.",
    "worksWith": [
     "Scent fading",
@@ -646,11 +652,11 @@
    ],
    "start": 1,
    "rangeText": "0 to 2. It starts at 1.",
-   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "outside": "The engine cuts a value outside to the nearest end. A setup file, link or recording with it is refused.",
    "appliesTo": "Each colony, on its own",
    "when": "At any time",
    "up": "At 2: no clear effect.",
-   "down": "At 0: less food brought home.",
+   "down": "At 0: no clear effect.",
    "compared": null,
    "costs": "No trade-off showed in these runs.",
    "watch": "Look at how bright the trails are.",
@@ -660,7 +666,7 @@
     "Trail amount"
    ],
    "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes.",
-   "lowAgainstHigh": "a clear difference",
+   "lowAgainstHigh": "no clear effect",
    "measured": {
     "low": {
      "value": 0,
@@ -723,13 +729,13 @@
    ],
    "start": 0.5,
    "rangeText": "0 to 1. It starts at 0.5.",
-   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "outside": "The engine cuts a value outside to the nearest end. A setup file, link or recording with it is refused.",
    "appliesTo": "Each colony, on its own",
    "when": "At any time",
    "up": "At 1: no clear effect.",
-   "down": "At 0: fewer ants alive, less food brought home and fewer deaths. Every colony died out.",
+   "down": "At 0: every colony died out.",
    "compared": null,
-   "costs": "At 0: fewer deaths, but fewer ants alive and less food brought home.",
+   "costs": "No trade-off showed in these runs.",
    "watch": "Look at the brood numbers and the number of ants.",
    "worksWith": [
     "New food appearing"
@@ -804,9 +810,9 @@
    "appliesTo": "Each colony, on its own",
    "when": "Only before the first step",
    "up": "At 1000: more deaths.",
-   "down": "At 10: more ants alive, less food brought home and fewer deaths.",
+   "down": "At 10: less food brought home and fewer deaths.",
    "compared": null,
-   "costs": "At 10: more ants alive and fewer deaths, but less food brought home.",
+   "costs": "At 10: fewer deaths, but less food brought home.",
    "watch": "Look at the number of ants in the first minute.",
    "worksWith": [
     "Most ants",
@@ -878,7 +884,7 @@
    ],
    "start": 1155,
    "rangeText": "1 to 4294967295. It starts at 1155.",
-   "outside": "A value outside is refused.",
+   "outside": "A typed seed or a recording refuses 0. A match link accepts 0.",
    "appliesTo": "The whole world",
    "when": "Only before the first step",
    "up": "Not measured.",
@@ -934,10 +940,10 @@
    ],
    "start": 0.6,
    "rangeText": "0 to 1. It starts at 0.6.",
-   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "outside": "The engine cuts a value outside to the nearest end. A setup file or a link with it is refused.",
    "appliesTo": "Each ant of a colony",
    "when": "Only before the first step",
-   "up": "At 1: fewer ants alive.",
+   "up": "At 1: no clear effect.",
    "down": "At 0: fewer ants alive, less food brought home and fewer deaths.",
    "compared": null,
    "costs": "At 0: fewer deaths, but fewer ants alive and less food brought home.",
@@ -945,7 +951,7 @@
    "worksWith": [
     "Temperature"
    ],
-   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. All runs of this trait started from the same genes.",
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Trait runs use founders with fixed genes.",
    "lowAgainstHigh": "a clear difference",
    "measured": {
     "low": {
@@ -1009,19 +1015,19 @@
    ],
    "start": 0.55,
    "rangeText": "0 to 1. It starts at 0.55.",
-   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "outside": "The engine cuts a value outside to the nearest end. A setup file or a link with it is refused.",
    "appliesTo": "Each ant of a colony",
    "when": "Only before the first step",
    "up": "At 1: no clear effect.",
-   "down": "At 0: fewer ants alive.",
+   "down": "At 0: no clear effect.",
    "compared": null,
    "costs": "No trade-off showed in these runs.",
    "watch": "Look at how soon ants turn toward a heap.",
    "worksWith": [
     "Sensing angle"
    ],
-   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. All runs of this trait started from the same genes.",
-   "lowAgainstHigh": "a clear difference",
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Trait runs use founders with fixed genes.",
+   "lowAgainstHigh": "no clear effect",
    "measured": {
     "low": {
      "value": 0,
@@ -1084,7 +1090,7 @@
    ],
    "start": 0.5,
    "rangeText": "0 to 1. It starts at 0.5.",
-   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "outside": "The engine cuts a value outside to the nearest end. A setup file or a link with it is refused.",
    "appliesTo": "Each ant of a colony",
    "when": "Only before the first step",
    "up": "At 1: no clear effect.",
@@ -1096,7 +1102,7 @@
     "Sensing distance",
     "Turn rate"
    ],
-   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. All runs of this trait started from the same genes.",
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Trait runs use founders with fixed genes.",
    "lowAgainstHigh": "no clear effect",
    "measured": {
     "low": {
@@ -1160,7 +1166,7 @@
    ],
    "start": 0.55,
    "rangeText": "0 to 1. It starts at 0.55.",
-   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "outside": "The engine cuts a value outside to the nearest end. A setup file or a link with it is refused.",
    "appliesTo": "Each ant of a colony",
    "when": "Only before the first step",
    "up": "At 1: no clear effect.",
@@ -1171,7 +1177,7 @@
    "worksWith": [
     "Speed"
    ],
-   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. All runs of this trait started from the same genes.",
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Trait runs use founders with fixed genes.",
    "lowAgainstHigh": "no clear effect",
    "measured": {
     "low": {
@@ -1235,7 +1241,7 @@
    ],
    "start": 0.25,
    "rangeText": "0 to 1. It starts at 0.25.",
-   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "outside": "The engine cuts a value outside to the nearest end. A setup file or a link with it is refused.",
    "appliesTo": "Each ant of a colony",
    "when": "Only before the first step",
    "up": "At 1: no clear effect.",
@@ -1246,7 +1252,7 @@
    "worksWith": [
     "Pull toward scent"
    ],
-   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. All runs of this trait started from the same genes.",
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Trait runs use founders with fixed genes.",
    "lowAgainstHigh": "no clear effect",
    "measured": {
     "low": {
@@ -1310,7 +1316,7 @@
    ],
    "start": 0.65,
    "rangeText": "0 to 1. It starts at 0.65.",
-   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "outside": "The engine cuts a value outside to the nearest end. A setup file or a link with it is refused.",
    "appliesTo": "Each ant of a colony",
    "when": "Only before the first step",
    "up": "At 1: no clear effect.",
@@ -1322,7 +1328,7 @@
     "Scent strength",
     "Trail amount"
    ],
-   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. All runs of this trait started from the same genes.",
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Trait runs use founders with fixed genes.",
    "lowAgainstHigh": "no clear effect",
    "measured": {
     "low": {
@@ -1386,10 +1392,10 @@
    ],
    "start": 0.7,
    "rangeText": "0 to 1. It starts at 0.7.",
-   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "outside": "The engine cuts a value outside to the nearest end. A setup file or a link with it is refused.",
    "appliesTo": "Each ant of a colony",
    "when": "Only before the first step",
-   "up": "At 1: more ants alive and fewer deaths.",
+   "up": "At 1: no clear effect.",
    "down": "At 0: no clear effect.",
    "compared": null,
    "costs": "No trade-off showed in these runs.",
@@ -1397,7 +1403,7 @@
    "worksWith": [
     "Wander"
    ],
-   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. All runs of this trait started from the same genes.",
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Trait runs use founders with fixed genes.",
    "lowAgainstHigh": "a clear difference",
    "measured": {
     "low": {
@@ -1461,11 +1467,11 @@
    ],
    "start": 0.75,
    "rangeText": "0 to 1. It starts at 0.75.",
-   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "outside": "The engine cuts a value outside to the nearest end. A setup file or a link with it is refused.",
    "appliesTo": "Each ant of a colony",
    "when": "Only before the first step",
    "up": "At 1: no clear effect.",
-   "down": "At 0: less food brought home.",
+   "down": "At 0: no clear effect.",
    "compared": null,
    "costs": "No trade-off showed in these runs.",
    "watch": "Look at how bright the trails are.",
@@ -1473,7 +1479,7 @@
     "Scent laid",
     "Scent strength"
    ],
-   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. All runs of this trait started from the same genes.",
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Trait runs use founders with fixed genes.",
    "lowAgainstHigh": "a clear difference",
    "measured": {
     "low": {
@@ -1537,7 +1543,7 @@
    ],
    "start": null,
    "rangeText": "-4 to 4.",
-   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "outside": "The engine cuts a value outside to the nearest end. A setup file or a link with it is refused.",
    "appliesTo": "Each ant of a colony",
    "when": "Only before the first step",
    "up": "Not measured.",
@@ -1679,7 +1685,7 @@
    ],
    "start": 24,
    "rangeText": "4 to 200. It starts at 24.",
-   "outside": "The engine cuts a value outside to the nearest end. Links and setup files refuse it.",
+   "outside": "A size of 0 or less is refused. Below 4 is raised to 4. Above 200 is cut.",
    "appliesTo": "The whole world",
    "when": "At any time",
    "up": "Not measured.",
@@ -1753,7 +1759,7 @@
    "kind": "tool",
    "engine": "tool 5",
    "linkValues": [],
-   "means": "Removes scent near your click, for both colonies. The value is how far it reaches. The trail comes back within seconds, because ants that carry food lay it again on the way home. Ants also know the way home without scent.",
+   "means": "Removes scent near your click, for both colonies. The value is how far it reaches. A trail comes back within seconds, because ants that carry food lay it again on the way home. With scent strength 0 they lay none, so nothing comes back. Ants also know the way home without scent.",
    "range": null,
    "start": 24,
    "rangeText": "Any number above 0. It starts at 24.",

@@ -18,6 +18,7 @@ import { AI_MODELS } from "./flags.js";
 import { createCamera, MAX_ZOOM } from "./camera.js";
 import { strokePoints } from "./stroke.js";
 import { renderGlossary } from "./glossary.js";
+import { wipeNote } from "./settings-guide.js";
 import { createRunLog, createReplay } from "./runlog.js";
 import { buildWorld, createCheck, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
 import { createRenderer } from "./renderer.js";
@@ -958,7 +959,7 @@ async function boot() {
     const ants = removes ? state.world.readAnts(antsBuf) : 0;
     const ok = command({ type: "input", kind, x: wx, y: wy, value: val });
     // A drag calls this many times. The same text again changes nothing on the screen.
-    fieldFull.textContent = !ok && fieldIsFull() ? FIELD_FULL : ok && state.tool === "wipe-scent" ? SCENT_WIPED : "";
+    fieldFull.textContent = !ok && fieldIsFull() ? FIELD_FULL : ok && state.tool === "wipe-scent" ? scentWiped() : "";
     // Removing counts only when there were ants to remove
     const missed = ok && removes && state.world.readAnts(antsBuf) >= ants;
     if (ok && !missed) toolUsed(state.tool);
@@ -1115,8 +1116,8 @@ async function boot() {
   const fieldStatus = document.getElementById("field-status");
   const fieldFull = document.getElementById("field-full");
   const FIELD_FULL = `The field is full: it holds ${MAX_THINGS} walls, food heaps and nests. Erase something first.`;
-  const WIPED_WHY = "Ants that carry food lay it again on the way home.";
-  const SCENT_WIPED = `Scent wiped. ${WIPED_WHY}`;
+  // Key 6 is colony A's scent strength.
+  const scentWiped = () => `Scent wiped. ${wipeNote(state.keys[6])}`.trim();
   const cursor = { x: WORLD_W / 2, y: WORLD_H / 2 };
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const TOOL_DONE = { food: "Food added", wall: "Wall added", erase: "Erased", "remove-ants": "Ants removed", "wipe-scent": "Scent wiped" };
@@ -1148,7 +1149,7 @@ async function boot() {
     else if (accepted === false && fieldFull.textContent) fieldStatus.textContent = FIELD_FULL;
     else if (accepted === false && state.tool === "wall") fieldStatus.textContent = `No wall ${where}: it was refused. A wall cannot cover a nest.`;
     else if (accepted === false && state.tool === "food") fieldStatus.textContent = `No food added ${where}: it was refused.`;
-    else if (state.tool === "wipe-scent") fieldStatus.textContent = `Scent wiped ${where}. ${WIPED_WHY}`;
+    else if (state.tool === "wipe-scent") fieldStatus.textContent = `Scent wiped ${where}. ${wipeNote(state.keys[6])}`.trim();
     else if (state.tool !== "inspect") fieldStatus.textContent = `${TOOL_DONE[state.tool]} ${where}.`;
     else if (state.selectedAntId > 0) fieldStatus.textContent = `Ant ${state.selectedAntId} selected. Its details are in the Ant Inspector.`;
     else fieldStatus.textContent = `No ant ${where}.`;

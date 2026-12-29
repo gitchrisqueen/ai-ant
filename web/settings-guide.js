@@ -1,6 +1,6 @@
 // Turns the list in settings.mjs and the numbers in settings-measured.js into the guide that the page,
 // docs/settings.md and settings.json show. No sentence about an effect is written by hand: each one comes
-// from a difference that is at least twice its standard error.
+// from a difference that is larger than the spread of the paired differences.
 import { SETTINGS, TRY_FIRST } from "./settings.mjs";
 import { MEASURED } from "./settings-measured.js";
 
@@ -18,12 +18,12 @@ export function spread(list) {
   return Math.sqrt(list.reduce((sum, v) => sum + (v - m) ** 2, 0) / (list.length - 1));
 }
 
-/** The difference `to - from`, paired by seed. It is clear when it is at least twice its standard error. */
+/** The difference `to - from`, paired by seed. It is clear when it is larger than the spread of those differences. */
 export function paired(from, to) {
   const diffs = to.map((v, i) => v - from[i]);
   const difference = mean(diffs);
-  const standardError = spread(diffs) / Math.sqrt(diffs.length);
-  return { difference, standardError, clear: difference !== 0 && Math.abs(difference) >= 2 * standardError };
+  const deviation = spread(diffs);
+  return { difference, deviation, clear: Math.abs(difference) > deviation };
 }
 
 const changes = (from, to) =>
@@ -32,22 +32,24 @@ const changes = (from, to) =>
     .map((c) => ({ text: c.difference > 0 ? c.m.more : c.m.less, good: Math.sign(c.difference) === c.m.good }));
 
 const list = (parts) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
-const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const NONE = "no clear effect";
+// With no ant left, fewer deaths only means that fewer ants were born. So nothing else is said.
+const diedOut = (level) => level.ants.every((n) => n === 0);
 
 function side(row, level) {
   const to = row[level];
   if (to.value === row.start.value) {
-    return `It already starts at its ${level === "low" ? "lowest" : "highest"} measured value.`;
+    return `It already starts at its ${level === "low" ? "lowest" : "highest"} tested value.`;
   }
+  if (diedOut(to)) return `At ${to.value}: every colony died out.`;
   const found = changes(row.start, to).map((c) => c.text);
-  const gone = to.ants.every((n) => n === 0) ? " Every colony died out." : "";
-  return `At ${to.value}: ${found.length ? list(found) : NONE}.${gone}`;
+  return `At ${to.value}: ${found.length ? list(found) : NONE}.`;
 }
 
 function costs(row) {
   const found = [];
   for (const level of ["low", "high"]) {
+    if (diedOut(row[level])) continue;
     const all = changes(row.start, row[level]);
     const good = all.filter((c) => c.good).map((c) => c.text);
     const bad = all.filter((c) => !c.good).map((c) => c.text);
@@ -66,7 +68,7 @@ const NOT_MEASURED = "Not measured.";
 
 function howWeKnow(s, row) {
   const lines = [row ? RUNS : s.known ?? NOT_MEASURED];
-  if (row && s.gene !== undefined) lines.push("All runs of this trait started from the same genes.");
+  if (row && s.gene !== undefined) lines.push("Trait runs use founders with fixed genes.");
   if (s.paper) lines.push(`${s.paper.says} Source: https://doi.org/${s.paper.doi}`);
   return lines.join(" ");
 }
@@ -83,10 +85,14 @@ function engineName(s) {
 /** What the engine or the page does with a value outside the range. */
 function outsideText(s) {
   if (s.above !== undefined) return "Any size above 0 works. A size of 0 or less is refused.";
+  if (s.id === "seed") return "A typed seed or a recording refuses 0. A match link accepts 0.";
+  if (s.id === "wall-tool") {
+    return `A size of 0 or less is refused. Below ${s.range[0]} is raised to ${s.range[0]}. Above ${s.range[1]} is cut.`;
+  }
+  if (s.id === "brush") return "The slider stops at both ends.";
   if (s.outside === "cut") {
-    return s.id === "brush"
-      ? "The slider stops at both ends."
-      : "The engine cuts a value outside to the nearest end. Links and setup files refuse it.";
+    const files = s.gene !== undefined || s.genes ? "A setup file or a link" : s.ai ? "A setup file, link or recording" : "A link or recording";
+    return `The engine cuts a value outside to the nearest end. ${files} with it is refused.`;
   }
   if (s.outside === "refused-below-cut-above") return `Below ${s.range[0]} is refused. Above ${s.range[1]} is cut to ${s.range[1]}.`;
   return s.outside === "refused" ? "A value outside is refused." : null;
@@ -141,6 +147,16 @@ function entry(s) {
 }
 
 export const GUIDE = SETTINGS.map(entry);
+
+/** The short line of the page's fold: range, start value and when it can change. */
+export function factLine(e) {
+  return [e.rangeText, `Change it: ${e.when.toLowerCase()}.`].filter(Boolean).join(" ");
+}
+
+/** Why the trail comes back after a wipe. With no scent strength no ant lays any, so there is nothing to promise. */
+export function wipeNote(scentStrength) {
+  return scentStrength > 0 ? "Ants that carry food lay it again on the way home." : "";
+}
 
 /** The labelled lines the page shows under an entry. */
 export function effectLines(e) {

@@ -307,7 +307,7 @@ An AI assistant gets the rules once, answers once, and the engine runs the match
 - `web/settings.mjs` holds one entry for every setting, trait, brain, tool and link value, as plain data.
 - `arena/options.js`, the Glossary, `docs/settings.md` and the site's `settings.json` read it.
 - An effect sentence comes only from `web/settings-measured.js`, which `arena/measure-settings.mjs` writes.
-- A difference counts when it is at least twice its standard error over seeds 1 to 10.
+- A difference counts when its average over seeds 1 to 10 is larger than the spread of the paired differences.
 
 ## Speed targets
 

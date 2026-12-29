@@ -18,7 +18,6 @@ const COLONY = "Each colony, on its own";
 const BODY = "Each ant of a colony";
 const ANY = "At any time";
 const START = "Only before the first step";
-const NEVER = "It cannot change";
 
 export const SETTINGS = Object.freeze([
   {
@@ -75,7 +74,7 @@ export const SETTINGS = Object.freeze([
   {
     id: "outside", term: "outside", name: "Share outside nest", kind: "colony", key: 5,
     range: [0, 1], start: 0.35, step: 0.01, outside: "cut", scope: COLONY, when: ANY, low: 0, high: 1,
-    means: "The share of living adults the colony tries to keep out looking for food, from 0 to 1. Tired ants still go home.",
+    means: "The share of living adults the colony tries to keep out looking for food, from 0 to 1. A tired ant rests only when it happens to reach the nest.",
     watch: "Count the ants on the field and the food brought home.",
     works: ["scent-fade", "start-ants"],
     paper: { says: "In one real ant species, many ants in the nest do nothing.", doi: "10.1371/journal.pone.0184074" },
@@ -235,7 +234,8 @@ export const SETTINGS = Object.freeze([
     id: "wipe-scent-tool", term: "wipe-scent-tool", name: "Wipe scent", kind: "tool", input: 5,
     range: null, above: 0, start: 24, scope: WORLD, when: ANY,
     means: "Removes scent near your click, for both colonies. The value is how far it reaches. "
-      + "The trail comes back within seconds, because ants that carry food lay it again on the way home. "
+      + "A trail comes back within seconds, because ants that carry food lay it again on the way home. "
+      + "With scent strength 0 they lay none, so nothing comes back. "
       + "Ants also know the way home without scent.",
     watch: "Look for the trail coming back as ants walk home.",
     known: "In a separate test, one full wipe cost 4 to 5 in 100 of the food of the next minute. "

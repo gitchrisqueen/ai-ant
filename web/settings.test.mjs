@@ -11,8 +11,8 @@ import { measureRun, plan, RUN } from "../arena/measure-settings.mjs";
 import { loadEngine } from "../scenarios/host.mjs";
 import { decodeLink, encodeLink } from "./arena-match.js";
 import { renderGlossary, GLOSSARY } from "./glossary.js";
-import { parseSeed } from "./recording.js";
-import { GUIDE, effectLines, paired } from "./settings-guide.js";
+import { parseSeed, readRecording } from "./recording.js";
+import { GUIDE, effectLines, factLine, paired, wipeNote } from "./settings-guide.js";
 import { MEASURED } from "./settings-measured.js";
 import { SETTINGS, TRY_FIRST } from "./settings.mjs";
 
@@ -180,6 +180,7 @@ test("each tool takes and refuses the sizes the guide says", () => {
   const wall = by("wall-tool");
   for (const [value, kept] of [[4, 4], [200, 200], [3, 4], [201, 200]]) assert.equal(sizeOf(wall.input, value), kept);
   assert.deepEqual(wall.range, [4, 200]);
+  assert.ok(refused(wall.input, 0) && refused(wall.input, -1));
   for (const s of SETTINGS.filter((entry) => entry.above !== undefined)) {
     assert.ok(refused(s.input, s.above) && !refused(s.input, 0.001) && !refused(s.input, 1e6), s.id);
   }
@@ -188,6 +189,13 @@ test("each tool takes and refuses the sizes the guide says", () => {
 test("the starting values and link values take and refuse what the guide says", () => {
   const [seedLow, seedHigh] = by("seed").range;
   assert.deepEqual([seedLow, seedHigh, seedLow - 1, seedHigh + 1].map((n) => parseSeed(n) !== null), [true, true, false, false]);
+  // Seed 0 cannot be typed or recorded, but a match link takes it.
+  assert.equal(link({ seed: 0 }).error, undefined);
+  assert.equal(link({ seed: 0 }).spec.seed, 0);
+  const keys = Object.fromEntries(SETTINGS.filter((s) => s.key <= 9).map((s) => [s.key, s.start]));
+  const start = { seed: 0, colonies: 1, brain0: 0, brain1: 0, adults: 100, keys };
+  const recording = JSON.stringify({ format: 1, start, commands: [], endTick: 0, hash: "1" });
+  assert.match(readRecording(recording, { width: 1024, height: 640 }).error, /seed/);
   const [one, two] = by("colonies").range;
   for (const [colonies, made] of [[one, true], [two, true], [one - 1, false], [two + 1, false]]) {
     const w = world({ colonies });
@@ -269,15 +277,56 @@ test("the numbers cover every planned run, and one of them comes out the same ag
   }
 });
 
-test("a difference counts only when it is at least twice its standard error", () => {
+test("a difference counts only when it is larger than the spread of the paired differences", () => {
   assert.equal(paired([1, 2, 3, 4], [1, 2, 3, 4]).clear, false);
+  // Average 2, spread 2.3: twice the standard error would count it, this rule does not.
+  assert.equal(paired([0, 0, 0, 0], [4, 4, 0, 0]).clear, false);
   assert.equal(paired([10, 10, 10, 10], [9, 11, 8, 13]).clear, false);
   assert.equal(paired([10, 10, 10, 10], [20, 21, 19, 22]).clear, true);
 });
 
+test("where every colony died out, the guide says so and praises nothing", () => {
+  let found = 0;
+  for (const e of GUIDE.filter((entry) => entry.measured)) {
+    for (const [level, line] of [["low", e.down], ["high", e.up]]) {
+      if (e.measured[level]?.ants.average !== 0) continue;
+      found++;
+      assert.equal(line, `At ${e.measured[level].value}: every colony died out.`, e.id);
+      assert.ok(!e.costs.includes(`At ${e.measured[level].value}:`), `${e.id}: ${e.costs}`);
+    }
+  }
+  assert.ok(found >= 3);
+});
+
+test("each fold of the page has its own name, and says range, start value and when it can change", () => {
+  const element = (tag) => ({ tag, textContent: "", children: [], append(...more) { this.children.push(...more); } });
+  const root = { ...element("div"), ownerDocument: { createElement: element } };
+  renderGlossary(root);
+  const all = (node) => [node, ...node.children.flatMap(all)];
+  const names = all(root).filter((node) => node.className === "gloss-effects").map((node) => node.children[0].textContent);
+  assert.equal(names.length, GUIDE.length);
+  assert.equal(new Set(names).size, names.length);
+  assert.ok(names.includes("What changing Speed does"));
+  for (const e of GUIDE) {
+    const shown = all(root).find((node) => node.id === `term-${e.term}`);
+    assert.ok(all(shown).some((node) => node.textContent === factLine(e)), e.id);
+    assert.ok(factLine(e).includes(`Change it: ${e.when.toLowerCase()}.`), e.id);
+    if (e.rangeText) assert.ok(factLine(e).startsWith(e.rangeText), e.id);
+  }
+});
+
+test("after a wipe the page promises a trail only if ants lay scent", () => {
+  assert.equal(wipeNote(0), "");
+  assert.match(wipeNote(1), /lay it again/);
+});
+
+test("the five to try first each have a clear effect", () => {
+  for (const id of TRY_FIRST) assert.equal(GUIDE.find((e) => e.id === id).lowAgainstHigh, "a clear difference", id);
+});
+
 // ---- 4. Plain words ---------------------------------------------------------------------------------------------
 
-const texts = (e) => [e.name, e.means, e.rangeText, e.outside, e.appliesTo, e.when, e.howWeKnow,
+const texts = (e) => [e.name, e.means, e.rangeText, e.outside, e.appliesTo, e.when, e.howWeKnow, factLine(e),
   ...effectLines(e).map(([, text]) => text)].filter(Boolean).map((t) => t.replace(/https:\/\/\S+/g, ""));
 
 test("no sentence of an entry has more than 20 words", () => {
@@ -299,24 +348,25 @@ const OURS = {
 
 // Everyday words. A new word goes here only if a reader needs no explanation for it.
 const EVERYDAY = new Set(`
-a about above actions add adds adjusted adult adults again ages ahead alive all allowed along already also
-always amount an and angle another any appear appearing appears are as at average b back because before below
-bend both box breed breeds bright brings brought brush but by can carries carry chance change changes chart
-chooses circle circles clear click closely cold comes coming compare compared cost costs count crew cross cut
-cuts deaths died dig digging direction disappears distance do does double drifts each eat eats effect end ends
-energy engine entry erase every fade fading far fast faster fed fewer field files find first follow food for
-four from full get gets give go gone grow growing half halves happens has hatches heap heaps heat highest hold
-holds home hour how if in inputs inside instructions is it its keep know laid largest lasts lay laying lays
-leave leaves less limits little living long longer look looking loops lose lowest many means measured middle
-minute minutes more most much multiplies name near nearest never new next no none not nothing number numbers
-of off often on one only or our out outputs outside over own piece pointer pull puts random rate reach reaches
-read real refuse refused remove removes result round run runs same seconds see seeds sees sensing separate
-sets settings share sharply show showed shows side simulated size slider slowly slows small smells soon source
-species speed speeds start started starting starts starve stay stays steers step still stops stored straight
-strength strong strongly tab takes temperature test tests text that the their there these they this time times
-tired to together tools toward trade tries tunnels turn two under units use uses value view walk walking wall
-walls wander warmer way weights well what when where whether which while who whole wide widely winner wipe
-with within without workers works world written you young your
+a about above accepts actions add adds adjusted adult adults again ages ahead alive all allowed along already
+also always amount an and angle another any appear appearing appears are as at average b back because before
+below bend both box breed breeds bright brings brought brush but by can carries carry chance change changes
+chart chooses circle circles clear click closely cold comes coming compare compared cost costs count crew
+cross cut cuts deaths died dig digging direction disappears distance do does double drifts each eat eats
+effect end ends energy engine entry erase every fade fading far fast faster fed fewer field file files find
+first fixed follow food for founders four from full get gets give go gone grow growing half halves happens has
+hatches heap heaps heat highest hold holds home hour how if in inputs inside instructions is it its keep know
+laid largest lasts lay laying lays leave leaves less limits little living long longer look looking loops lose
+lowest many means measured middle minute minutes more most much multiplies name near nearest never new next no
+none not nothing number numbers of off often on one only or our out outputs outside over own piece pointer
+pull puts raised random rate reach reaches read real recording refuse refused refuses remove removes rests
+result round run runs same seconds see seeds sees sensing separate sets settings share sharply show showed
+shows side simulated size slider slowly slows small smells so soon source species speed speeds start started
+starting starts starve stay stays steers step still stops stored straight strength strong strongly tab takes
+temperature test tested tests text that the their there these they this time times tired to together tools
+toward trade tries tunnels turn two typed under units use uses value view walk walking wall walls wander
+warmer way weights well what when where whether which while who whole wide widely winner wipe with within
+without workers works world written you young your
 `.split(/\s+/));
 
 test("no entry uses a word that the Glossary does not explain", () => {
