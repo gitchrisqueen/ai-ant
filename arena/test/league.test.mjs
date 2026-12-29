@@ -16,6 +16,7 @@ import {
   opponents,
   playEntry,
   playKey,
+  readRanking,
   readSetups,
   sortPullRequest,
   standings,
@@ -73,27 +74,72 @@ test("everything but a new entry is an ordinary pull request", async (t) => {
       renameSync(join(root, theirs), join(root, MINE));
     },
     "a mode change": ({ root }) => chmodSync(join(root, theirs), 0o755),
-    "a new symbolic link": ({ root }) => {
-      mkdirSync(join(root, "arena/league/entries/octo"));
-      symlinkSync("/etc/passwd", join(root, MINE));
-    },
-    "a link in place of a folder": ({ root }) => symlinkSync("other", join(root, "arena/league/entries/octo")),
-    "a new executable file": ({ root, put }) => (put(MINE, entry()), chmodSync(join(root, MINE), 0o755)),
-    "a submodule": ({ git, base }) => git("update-index", "--add", "--cacheinfo", `160000,${base},${MINE}`),
   };
   for (const [what, change] of Object.entries(changes)) {
     await t.test(what, (sub) => {
       const repo = repository(sub);
       change(repo);
-      // The submodule is only in the index, so it is committed without "add".
-      if (what === "a submodule") {
-        repo.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "c");
-        assert.equal(sortPullRequest(repo.base, repo.git("rev-parse", "HEAD"), { root: repo.root }), null);
-      } else {
-        assert.equal(repo.sort(), null);
-      }
+      assert.equal(repo.sort(), null);
     });
   }
+});
+
+test("a new entry file with another mode than 100644 is refused", async (t) => {
+  const changes = {
+    "a symbolic link": ({ root }) => {
+      mkdirSync(join(root, "arena/league/entries/octo"));
+      symlinkSync("/etc/passwd", join(root, MINE));
+    },
+    "an executable file": ({ root, put }) => (put(MINE, entry()), chmodSync(join(root, MINE), 0o755)),
+  };
+  for (const [what, change] of Object.entries(changes)) {
+    await t.test(what, (sub) => {
+      const repo = repository(sub);
+      change(repo);
+      refused(repo.sort, /plain file/);
+    });
+  }
+  await t.test("a submodule", (sub) => {
+    const { git, base, root } = repository(sub);
+    git("update-index", "--add", "--cacheinfo", `160000,${base},${MINE}`);
+    git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "c");
+    refused(() => sortPullRequest(base, git("rev-parse", "HEAD"), { root }), /plain file/);
+  });
+  await t.test("a link in place of a folder", (sub) => {
+    const { root, sort } = repository(sub);
+    symlinkSync("other", join(root, "arena/league/entries/octo"));
+    refused(sort, /exactly one file/);
+  });
+});
+
+test("a new entry may come with no delete and no rename", async (t) => {
+  const theirs = "arena/league/entries/other/their-colony.json";
+  const changes = {
+    "a delete of another entry": ({ git, put }) => (git("rm", "-q", theirs), put(MINE, entry())),
+    "a rename of another entry": ({ root, put }) => {
+      renameSync(join(root, theirs), join(root, "arena/league/entries/other/moved.json"));
+      put(MINE, entry());
+    },
+  };
+  for (const [what, change] of Object.entries(changes)) {
+    await t.test(what, (sub) => {
+      const repo = repository(sub);
+      change(repo);
+      refused(repo.sort, /exactly one file/);
+    });
+  }
+});
+
+test("the folder limit counts what is on the base branch now, not on the old branch", (t) => {
+  const { git, put, commit, root, base } = repository(t);
+  put(MINE, entry());
+  const head = commit();
+  // The base branch moved on after the pull request began.
+  git("checkout", "-q", "--detach", base);
+  put("arena/league/entries/octo/one.json", entry({ settings: { 5: 0.1 } }));
+  put("arena/league/entries/octo/two.json", entry({ settings: { 5: 0.2 } }));
+  const moved = commit();
+  refused(() => sortPullRequest(moved, head, { root }), /at most 2 entries/);
 });
 
 test("an entry with another file, or two entries, is refused", (t) => {
@@ -259,6 +305,26 @@ test("every entry in this repository is valid, and no two setups play the same",
   const { house, league } = readSetups(REPO);
   const keys = [...house, ...league].map((setup) => playKey(setup.entry));
   assert.equal(new Set(keys).size, keys.length);
+});
+
+test("one bad row means the standings file counts as no file", (t) => {
+  const { root, put } = repository(t);
+  const good = { entry: "other/their-colony" };
+  for (const bad of [null, 5, "x", {}, { entry: 5 }, { entry: "" }, [good]]) {
+    put("arena/league/standings.json", JSON.stringify({ engine: {}, rows: [good, bad] }));
+    assert.equal(readRanking(root), null, JSON.stringify(bad));
+  }
+  put("arena/league/standings.json", JSON.stringify({ engine: {}, rows: [good] }));
+  assert.equal(readRanking(root).rows.length, 1);
+});
+
+test("no opponent at all is a failure, not zero matches", async (t) => {
+  const { root, put } = repository(t);
+  put(MINE, entry());
+  for (const file of ["arena/entries/default-rules.json", "arena/entries/fast-scouts.json", "arena/league/entries/other/their-colony.json"]) {
+    rmSync(join(root, file));
+  }
+  await assert.rejects(playEntry("octo/my-colony", { root, fake: true }), /no setup to play against/);
 });
 
 test("standings show no text from a file, and the same input gives the same bytes", async (t) => {

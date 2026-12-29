@@ -16,11 +16,13 @@ An entry is one file, `entries/<login>/<name>.json`, in the format of [the Arena
 The folder is the author's GitHub login in lower case. The name is 3 to 24 characters of `a-z`, `0-9` and `-`.
 One folder holds at most 2 entries.
 
-A pull request that only adds one new entry takes the light lane: it is checked and plays its matches. From a fork,
-the folder must be the author's own. A branch in this repository may use any folder, so that a maintainer can make a
-fork's pull request again. A new entry together with any other file is refused.
+A pull request that adds one new entry takes the light lane: it is checked and plays its matches. It may change
+nothing else, also no delete and no rename. The new file is a plain file (Git mode 100644). From a fork, the folder
+must be the author's own. A branch in this repository may use any folder, so that a maintainer can make a fork's pull
+request again.
 
-Changing or removing an entry is an ordinary pull request with the full checks, and it plays no matches.
+A pull request that only changes entries, only removes them or only renames them is an ordinary pull request with the
+full checks, and it plays no matches.
 The JavaScript tests hold every entry in the repository to the format and to the copy rule.
 
 ## Copies
@@ -35,7 +37,7 @@ Near copies are allowed. A setup that differs by a very small number is a new se
 
 - At most 10 opponents, 3 seeds and both sides: 60 matches.
 - Opponents are the top of `standings.json`, then the setups in `arena/entries/`, then other entries by folder and file name.
-  A `standings.json` made by another engine is ignored.
+  A `standings.json` made by another engine, or with one bad row, is ignored.
 
 ## Standings
 
