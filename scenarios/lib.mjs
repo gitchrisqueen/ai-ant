@@ -8,6 +8,8 @@ import {
   FIELD_CHANNEL,
   INPUT,
   MAX_THINGS,
+  NEST_COLS,
+  NEST_ROWS,
   SETTING,
   STAT,
   STATS_LEN,
@@ -465,4 +467,70 @@ export function assertTrackedDeliveries(tracked, counted, lostCarriers, label) {
       `Measurement failed: ${label} tracked ${tracked} deliveries, engine counted ${counted} (${lostCarriers} carriers died)`,
     );
   }
+}
+
+// A nest from world.readNest: 0 soil, 1 open, 2 air, 3 loose. Every new nest has a shaft
+// 3 cells wide and 5 deep under the middle of the surface line, row 44.
+const NEST_SURFACE = 44;
+const NEST_STARTER = 15;
+const NEST_OPEN = 1;
+
+/** Soil cells dug out. The starter shaft is not counted. */
+export function nestSize(cells) {
+  let open = 0;
+  for (let i = 0; i < cells.length; i++) if (cells[i] === NEST_OPEN) open++;
+  return open - NEST_STARTER;
+}
+
+/**
+ * Side arms of a nest. Take the walking distance from the entrance to every open
+ * cell, then flood from the farthest cells back. A dead end is an arm if you walk
+ * back at least `length` cells from it before you meet a way to a deeper dead end.
+ * Of equally deep dead ends, one counts as the deeper.
+ */
+export function nestSideArms(cells, length = 10) {
+  const n = NEST_COLS * NEST_ROWS;
+  const top = NEST_SURFACE * NEST_COLS;
+  const around = [-NEST_COLS - 1, -NEST_COLS, -NEST_COLS + 1, -1, 1, NEST_COLS - 1, NEST_COLS, NEST_COLS + 1];
+  const dist = new Int32Array(n).fill(-1);
+  const order = [];
+  for (let x = NEST_COLS / 2 - 1; x <= NEST_COLS / 2 + 1; x++) {
+    dist[top + x] = 0;
+    order.push(top + x);
+  }
+  for (let q = 0; q < order.length; q++) {
+    for (const d of around) {
+      const j = order[q] + d;
+      if (j >= top && j < n && cells[j] === NEST_OPEN && dist[j] < 0) {
+        dist[j] = dist[order[q]] + 1;
+        order.push(j);
+      }
+    }
+  }
+  const root = new Int32Array(n).fill(-1);
+  const deepest = new Int32Array(n);
+  const find = (i) => {
+    while (root[i] !== i) {
+      root[i] = root[root[i]];
+      i = root[i];
+    }
+    return i;
+  };
+  let arms = 0;
+  for (let q = order.length - 1; q >= 0; q--) {
+    const i = order[q];
+    root[i] = i;
+    deepest[i] = dist[i];
+    for (const d of around) {
+      const j = i + d;
+      if (j < top || j >= n || root[j] < 0) continue;
+      const a = find(i);
+      const b = find(j);
+      if (a === b) continue;
+      const [lo, hi] = deepest[a] < deepest[b] ? [a, b] : [b, a];
+      if (deepest[lo] - dist[i] >= length) arms++;
+      root[lo] = hi;
+    }
+  }
+  return arms;
 }
