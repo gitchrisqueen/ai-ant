@@ -10,7 +10,7 @@ A new world has one queen in each colony: she lays every egg and workers never b
 | `app.js` | Simulation loop, controls, inspector, Arena view |
 | `arena-match.js`, `arena-view.js` | Arena sliders, watching a match, replaying a results file and match links |
 | `renderer.js` | Draws the world with WebGL2 |
-| `nest.js`, `farm.js` | The panel for one nest, and the ant farm it draws when the ants dig |
+| `nest.js`, `farm.js` | The panel for one nest, and the ant farm it draws when the visitor lets the ants dig |
 | `charts.js` | Population, food and gene charts |
 | `engine.js` | Loads the engine, or the stand-in when there is no module |
 | `standin.js` | JavaScript stand-in with the same exports. It does not reproduce the engine's hashes |

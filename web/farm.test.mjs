@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as F from "./farm.js";
 import { CELL, NEST_CELLS, NEST_COLS, NEST_ROWS, SURFACE, measureNest, planCrop, createNestMotion } from "./farm.js";
-import { createNestView, FARM_NOTE, NOTE, formatFarmCounts, formatFarmSize } from "./nest.js";
+import { createNestView, FARM_NOTE, NOTE, formatFarmSize, OFFER_NOTE, DIG_ON, DIG_OFF } from "./nest.js";
 
 // A slab as the engine starts it: air above, soil below, and a shaft 3 wide and 5 deep.
 function slab() {
@@ -106,13 +106,11 @@ test("the panel shows the farm when the world digs, and the diagram when it does
   assert.equal(world.reads, 1, "the soil is not read every frame");
   assert.equal(byClass("nest-note").textContent, FARM_NOTE);
   assert.ok(FARM_NOTE.split(/\s+/).length <= 20);
-  assert.equal(byClass("nest-counts").textContent, formatFarmCounts({ stored: 200, eggs: 4, larvae: 3 }));
   assert.match(byClass("nest-canvas").getAttribute("aria-label"), /Dug: 0 cells\. With the starter shaft/);
   world.digs = false;
   view.update({ ...frame, now: 2000, force: true });
   assert.equal(drawn.at(-1), undefined);
   assert.equal(byClass("nest-note").textContent, NOTE);
-  assert.equal(byClass("nest-counts").hidden, true);
 });
 
 // A canvas, its context and a document that record what the farm does, for the tests below.
@@ -268,4 +266,39 @@ test("the starter shaft is named and not counted as dug", () => {
   const soil = slab();
   soil[(SURFACE + 5) * NEST_COLS + 96] = CELL.OPEN;
   assert.match(formatFarmSize(measureNest(soil)), /^Dug: 1 cell\./);
+});
+
+test("one button offers digging, and the note is true for the picture shown", () => {
+  const asked = [];
+  const s = stage();
+  const panel = s.element();
+  const view = createNestView({ panel, toggleBtn: null, storage: null, draw: () => {}, onDig: (on) => asked.push(on) });
+  const stats = new Float32Array(20);
+  const world = { digs: false, readNest(colony, out) { if (!this.digs) return 0; out.set(slab()); return NEST_CELLS; }, readNestAnts: () => 0 };
+  const frame = { world, stats0: stats, stats1: stats, antsBuf: new Float32Array(0), antCount: 0, hasColony1: true, isDark: false };
+  const button = () => s.byClass("nest-dig"), note = () => s.byClass("nest-note").textContent;
+  view.update({ ...frame, now: 0, canDig: true, digging: false });
+  assert.deepEqual([button().hidden, button().textContent, note()], [false, DIG_ON, OFFER_NOTE]);
+  button().fire("click");
+  world.digs = true;
+  view.update({ ...frame, now: 1000, canDig: true, digging: true, force: true });
+  assert.deepEqual([button().textContent, note()], [DIG_OFF, FARM_NOTE]);
+  button().fire("click");
+  assert.deepEqual(asked, [true, false]);
+  world.digs = false; // an Arena match or the stand-in
+  view.update({ ...frame, now: 2000, canDig: false, digging: true, force: true });
+  assert.deepEqual([button().hidden, note()], [true, NOTE]);
+});
+
+test("the rooms name the food, the brood of every stage, and the queen", () => {
+  assert.deepEqual(F.roomLabels({ stored: 12.4, eggs: 3, larvae: 4, pupae: 5 }), ["Food 12", "Brood 12", "Queen"]);
+});
+
+test("the rooms take a strip below an upright frame and a column beside a wide one, and no cell is stretched", () => {
+  for (const [w, h, upright] of [[420, 509, false], [714, 300, true], [348, 216, true]]) {
+    const { slab: soil, rooms } = F.farmLayout(w, h);
+    assert.equal(rooms.upright, upright);
+    assert.equal(upright ? soil.w + rooms.w : soil.h + rooms.h, upright ? w : h);
+    assert.ok(soil.w >= 200 && soil.h >= 180, `${w}x${h} leaves ${soil.w}x${soil.h} for the soil`);
+  }
 });

@@ -10,8 +10,12 @@ import { ANT_STRIDE } from "./engine.js";
 export const MAX_MARKS = 40;
 export const REDRAW_INTERVAL_MS = 250; // at most 4 redraws per second
 export const STORAGE_KEY = "ai-ant:nest-view-open";
-export const NOTE = "A picture drawn from the live counts. Ants here do not dig.";
-export const FARM_NOTE = "The ants dug these tunnels from a short starter shaft. Food, eggs and the queen are only counted.";
+// What stands under the picture is true for the picture shown.
+export const NOTE = "A picture drawn from the live counts. The ants do not dig in this run.";
+export const OFFER_NOTE = "A picture drawn from the live counts. The ants are not digging. Press “Let the ants dig” to start a colony that does.";
+export const FARM_NOTE = "The ants dug these tunnels from a short starter shaft. The rooms are drawn from the counts.";
+export const DIG_ON = "Let the ants dig (restarts)";
+export const DIG_OFF = "Stop digging (restarts)";
 export const SOIL_INTERVAL_MS = 250; // the soil is read at most 4 times a second
 export const SPOKEN_INTERVAL_MS = 4000;
 const SETTLE_MS = 300; // the longest an ant takes to reach its cell and turn
@@ -147,11 +151,6 @@ export function planChamberMarks(count) {
 
 function plural(n, one, many) {
   return n === 1 ? one : many;
-}
-
-/** The line under the farm. Each colony has one queen; she is not an ant in the soil. */
-export function formatFarmCounts(colony) {
-  return `Food ${colony.stored} · Eggs ${colony.eggs} · Larvae ${colony.larvae} · Queen 1`;
 }
 
 export function formatFarmSize(size) {
@@ -507,7 +506,7 @@ export function drawCutaway(canvas, size, colony) {
   drawNestCrossSection(ctx, width / scale, height / scale, colony.index, colony, colony.dark);
 }
 
-export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, draw = drawCutaway }) {
+export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, onDig, draw = drawCutaway }) {
   // An old cached page without the panel still runs; it only has no nest view.
   if (!panel) return { isOpen: () => false, toggle() {}, show() {}, invalidate() {}, halt() {}, update: () => false };
   const doc = panel.ownerDocument;
@@ -534,7 +533,9 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   let farm = false; // the last frame drew the farm
   let controls = null;
   let note = null;
-  let counts = null;
+  let digButton = null;
+  let digging = false; // the visitor's choice, as the page says it
+  let offered = false; // whether this run could dig
   let soil = null;
   let soilRead = null;
   let nest = null;
@@ -585,9 +586,11 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     canvas.setAttribute("aria-label", "Colony A nest illustration");
     frame.append(canvas);
     note = el(doc, "p", "nest-note", NOTE);
-    counts = el(doc, "p", "nest-counts");
-    counts.hidden = true;
-    panel.append(header, frame, counts, note);
+    digButton = el(doc, "button", "nest-dig", DIG_ON);
+    digButton.type = "button";
+    digButton.hidden = true;
+    digButton.addEventListener("click", () => onDig?.(!digging));
+    panel.append(header, frame, digButton, note);
     controls = attachFarmControls(doc, canvas, frame, () => {
       // A move of the view shows at once, also while the simulation is paused.
       dirty = true;
@@ -642,11 +645,25 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
 
   syncOpenUI();
 
+  function showNote() {
+    const text = farm ? FARM_NOTE : offered && !digging ? OFFER_NOTE : NOTE;
+    if (note.textContent !== text) note.textContent = text;
+  }
+
+  // The one control for digging. It shows where the run could dig, and says what a press does.
+  function showDig(canDig, on) {
+    offered = Boolean(canDig);
+    digging = Boolean(on);
+    if (digButton.hidden === offered) digButton.hidden = !offered;
+    const text = digging ? DIG_OFF : DIG_ON;
+    if (digButton.textContent !== text) digButton.textContent = text;
+    showNote();
+  }
+
   function setFarm(next) {
     if (next === farm) return;
     farm = next;
-    note.textContent = next ? FARM_NOTE : NOTE;
-    counts.hidden = !next;
+    showNote();
     frame.classList?.toggle("is-farm", next);
     canvas.setAttribute("role", next ? "application" : "img");
     canvas.setAttribute("tabindex", next ? "0" : "-1");
@@ -699,8 +716,6 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       size.dpr = Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 2);
       countAntsAtHome(antsBuf, antCount, homeCounts);
       Object.assign(shown, readColonyNest(selected ? stats1 : stats0, homeCounts[selected]));
-      const line = formatFarmCounts(shown);
-      if (counts.textContent !== line) counts.textContent = line;
     }
     const reduced = Boolean(reducedMotion);
     const chosen = selectedId > 0 ? selectedId : -1;
@@ -738,6 +753,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   function drawFrame(state) {
     const { now, world, stats0, stats1, antsBuf, antCount, hasColony1, isDark, version, force = false } = state;
     lastFrame = state;
+    showDig(state.canDig, state.digging);
     if (hasColony1 !== lastHasColony1) {
       lastHasColony1 = hasColony1;
       picks[1].hidden = !hasColony1;
@@ -799,6 +815,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       halted = true;
       lastFrame = null;
       controls?.set(false);
+      if (digButton) digButton.disabled = true;
     },
     update,
   };

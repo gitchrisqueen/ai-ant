@@ -451,6 +451,103 @@ export function createNestMotion() {
   };
 }
 
+// --- The rooms: food, brood and the queen. The engine counts them but gives them no place in the soil, so they
+// are drawn in from the counts, in a strip below the slab, or beside it where the frame is wide. ---
+/** How a frame of `width` by `height` CSS pixels is shared between the slab and the rooms. */
+export function farmLayout(width, height) {
+  if (width / height > 1.3) {
+    const side = Math.round(clamp(width * 0.27, 104, 190));
+    return { slab: { w: width - side, h: height }, rooms: { x: width - side, y: 0, w: side, h: height, upright: true } };
+  }
+  const band = Math.round(clamp(height * 0.23, 76, 118));
+  return { slab: { w: width, h: height - band }, rooms: { x: 0, y: height - band, w: width, h: band, upright: false } };
+}
+
+const count = (n) => Math.max(0, Math.round(n || 0));
+
+export function roomLabels(colony) {
+  return [`Food ${count(colony.stored)}`, `Brood ${count(colony.eggs) + count(colony.larvae) + count(colony.pupae)}`, "Queen"];
+}
+
+// Place `i` of `of` in a room, spread evenly, the same every time.
+function spot(i, of, cx, cy, rx, ry) {
+  const r = Math.sqrt((i + 0.5) / of), a = i * 2.39996;
+  return [cx + r * rx * 0.8 * Math.cos(a), cy + r * ry * 0.72 * Math.sin(a), a];
+}
+
+function oval(ctx, x, y, rx, ry, angle, fill, edge) {
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = edge;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, angle, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawRooms(ctx, doc, colony, rooms, theme, dpr) {
+  const T = THEMES[theme], b = colony.index === 1 ? 1 : 0;
+  const x0 = rooms.x * dpr, y0 = rooms.y * dpr, w = rooms.w * dpr, h = rooms.h * dpr;
+  ctx.fillStyle = `rgb(${T.soil[1]})`;
+  ctx.fillRect(x0, y0, w, h);
+  // A bar, as in a toy farm, parts the rooms from the soil the ants dig.
+  ctx.fillStyle = T.line;
+  ctx.fillRect(x0, y0, rooms.upright ? 4 * dpr : w, rooms.upright ? h : 4 * dpr);
+  const font = (rooms.upright ? rooms.w < 130 : rooms.w < 420) ? 16 : 14;
+  const labels = roomLabels(colony);
+  const cw = rooms.upright ? w : w / 3, ch = rooms.upright ? h / 3 : h;
+  const unit = dpr * Math.min(1.5, Math.max(1, Math.min(cw, ch) / (dpr * 80)));
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `600 ${font * dpr}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  for (let room = 0; room < 3; room++) {
+    const left = x0 + (rooms.upright ? 0 : room * cw), top = y0 + (rooms.upright ? room * ch : 0);
+    const label = (font + 6) * dpr;
+    const cx = left + cw / 2, cy = top + label + (ch - label) / 2;
+    const rx = Math.max(8, cw / 2 - 6 * dpr), ry = Math.max(8, (ch - label) / 2 - 3 * dpr);
+    ctx.lineWidth = 5 * dpr;
+    oval(ctx, cx, cy, rx, ry, 0, T.open, T.wall);
+    ctx.lineWidth = dpr * 0.8;
+    const capacity = Math.max(6, Math.floor((rx * ry) / (14 * unit * unit)));
+    if (room === 0) {
+      const n = Math.min(count(colony.stored), capacity);
+      for (let i = 0; i < n; i++) {
+        const [x, y, a] = spot(i, capacity, cx, cy, rx, ry);
+        oval(ctx, x, y, 3.4 * unit, 2.3 * unit, a, "#dcc04c", "#6b5e12");
+      }
+    } else if (room === 1) {
+      const eggs = count(colony.eggs), larvae = count(colony.larvae), all = eggs + larvae + count(colony.pupae);
+      const n = Math.min(all, capacity);
+      for (let i = 0; i < n; i++) {
+        // Each stage has its share of the marks.
+        const at = ((i + 0.5) * all) / n;
+        const [x, y, a] = spot(i, capacity, cx, cy, rx, ry);
+        if (at < eggs) oval(ctx, x, y, 2.2 * unit, 1.5 * unit, a, "#fcf9f2", "#8a8172");
+        else if (at < eggs + larvae) oval(ctx, x, y, 4.2 * unit, 2.2 * unit, a, "#f2e5cb", "#8a7a55");
+        else oval(ctx, x, y, 4 * unit, 2.6 * unit, a, "#cdb187", "#6c5d47");
+      }
+    } else {
+      const length = Math.min(rx * 1.45, ry * 2.1);
+      const sheet = antSheet(doc, T.tunnelAnt[b][0], T.tunnelAnt[b][1], b === 1);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-0.12);
+      if (sheet) {
+        const box = (length * 16) / 12;
+        ctx.drawImage(sheet.big, 0, 0, SPRITE, SPRITE, -box / 2, -box / 2, box, box);
+      } else {
+        plainAnt(ctx, T.tunnelAnt[b][0], length / 12);
+      }
+      ctx.restore();
+    }
+    // The label, on a card so that it reads on any soil
+    const wide = Math.min(cw - 4 * dpr, ctx.measureText(labels[room])?.width + 12 * dpr || cw - 8 * dpr);
+    ctx.fillStyle = T.ring;
+    ctx.fillRect(cx - wide / 2, top + 4 * dpr, wide, (font + 4) * dpr);
+    ctx.fillStyle = T.ringEdge;
+    ctx.fillText(labels[room], cx, top + 4 * dpr + ((font + 4) * dpr) / 2 + dpr);
+  }
+}
+
 // --- One farm per canvas: the crop, the close view, the soil picture and the ants' motion ---
 const farms = new WeakMap();
 
@@ -462,6 +559,7 @@ export function farmOf(canvas) {
       motion: createNestMotion(),
       heights: new Uint8Array(NEST_COLS),
       crowd: new Uint8Array(NEST_CELLS), // ants drawn in each cell in this frame
+      slab: null, // the part of the frame that shows the soil, in CSS pixels
       grown: { x0: 95, x1: 97, bottom: SURFACE + 4, heapHalf: 0, heapHigh: 0 },
       size: null, // the last measure of the nest
       key: null, // which world and colony
@@ -577,21 +675,32 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
     g.heapHigh = Math.max(g.heapHigh, s.heapHigh);
   }
 
-  ease(farm, pw / ph, dt, nest.reducedMotion, fresh);
+  const layout = farmLayout(width, height);
+  farm.slab = layout.slab;
+  farm.onLayout?.(layout);
+  const sw = Math.round(layout.slab.w * dpr), sh = Math.round(layout.slab.h * dpr);
+
+  ease(farm, sw / sh, dt, nest.reducedMotion, fresh);
   const { base, view, camera, cached } = farm;
   view.x = base.x + camera.view.x * base.w;
   view.y = base.y + camera.view.y * base.h;
   view.w = camera.view.w * base.w;
   view.h = camera.view.h * base.h;
-  const ppc = pw / view.w;
-  if (stale(farm, theme, ppc, nest.now) && !paintCache(farm, doc, nest, theme, pw, nest.now)) return;
+  const ppc = sw / view.w;
+  if (stale(farm, theme, ppc, nest.now) && !paintCache(farm, doc, nest, theme, sw, nest.now)) return;
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = `rgb(${THEMES[theme].soil[1]})`;
-  ctx.fillRect(0, 0, pw, ph);
+  ctx.fillRect(0, 0, sw, sh);
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(farm.cache, (view.x - cached.x) * cached.ppc, (view.y - cached.y) * cached.ppc, view.w * cached.ppc, view.h * cached.ppc, 0, 0, pw, ph);
+  ctx.drawImage(farm.cache, (view.x - cached.x) * cached.ppc, (view.y - cached.y) * cached.ppc, view.w * cached.ppc, view.h * cached.ppc, 0, 0, sw, sh);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, sw, sh);
+  ctx.clip();
   drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr, dt);
+  ctx.restore();
+  drawRooms(ctx, doc, colony, layout.rooms, theme, dpr);
   const growing = camera.zoom === 1 && !nest.reducedMotion && Math.abs(farm.target.w - base.w) + Math.abs(farm.target.y - base.y) > 0.05;
   return growing || closeDue || Math.abs(ppc / cached.ppc - 1) > 0.04;
 }
@@ -613,7 +722,7 @@ function drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr, dt) {
     const k = motion.place(ants, o, nest.now, dt, nest.reducedMotion);
     const x = (motion.x[k] - view.x) * ppc, y = (motion.y[k] - view.y) * ppc;
     if (ants[o] === nest.selectedId) chosen = k;
-    if (x < -box || y < -box || x > ctx.canvas.width + box || y > ctx.canvas.height + box) continue;
+    if (x < -box || y < -box || x > farm.slab.w * dpr + box || y > farm.slab.h * dpr + box) continue;
     // Many ants may stand in one cell near the entrance.
     const cell = ants[o + 2] * NEST_COLS + ants[o + 1];
     if (farm.crowd[cell] >= most && ants[o] !== nest.selectedId) continue;
@@ -698,9 +807,18 @@ export function attachFarmControls(doc, canvas, frame, changed) {
     changed();
   }
 
-  const at = (clientX, clientY) => {
+  // The soil is one part of the frame; positions are shares of that part.
+  const slabSize = () => {
     const r = canvas.getBoundingClientRect();
-    return { fx: clamp((clientX - r.left) / r.width, 0, 1), fy: clamp((clientY - r.top) / r.height, 0, 1), r };
+    return { left: r.left, top: r.top, width: farm.slab?.w ?? r.width, height: farm.slab?.h ?? r.height };
+  };
+  const at = (clientX, clientY) => {
+    const r = slabSize();
+    return { fx: clamp((clientX - r.left) / r.width, 0, 1), fy: clamp((clientY - r.top) / r.height, 0, 1) };
+  };
+  // The buttons stay over the soil.
+  farm.onLayout = (layout) => {
+    if (group.style) group.style.right = `${(layout.rooms.upright ? layout.rooms.w : 0) + 6}px`;
   };
 
   canvas.addEventListener("keydown", (ev) => {
@@ -745,7 +863,7 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   canvas.addEventListener("pointermove", (ev) => {
     const last = pointers.get(ev.pointerId);
     if (!last) return;
-    const rect = canvas.getBoundingClientRect();
+    const rect = slabSize();
     if (pointers.size === 2) {
       const before = spread();
       pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });

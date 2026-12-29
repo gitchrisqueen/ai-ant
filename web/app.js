@@ -19,7 +19,7 @@ import { createCamera, MAX_ZOOM } from "./camera.js";
 import { strokePoints } from "./stroke.js";
 import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay } from "./runlog.js";
-import { buildWorld, createCheck, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
+import { buildWorld, createCheck, parseSeed, readRecording, withDigging, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
@@ -144,6 +144,7 @@ async function boot() {
     // The engine's own defaults (core/world.blood). Keys 5 to 7 are set on colony A only, so any
     // other number here would start the two colonies unequal.
     keys: { 1: 0.04, 2: 0.4, 3: 0.1, 4: 0.65, 5: 0.35, 6: 1.0, 7: 0.5, 9: 2 },
+    dig: false, // the visitor turns digging on in the nest panel; a recording brings its own
     selectedAntId: -1,
     worldTick: 0, // as last returned by the engine
     run: null, // start settings, accepted commands and strategist logs since the last restart
@@ -190,7 +191,7 @@ async function boot() {
       brain0: state.brain0,
       brain1: state.brain1,
       adults: customStartAdults ?? state.startAdults,
-      keys: { ...state.keys },
+      keys: withDigging(state.keys, state.dig),
     };
     const w = buildWorld(engine, start, worldSize());
     if (!w) {
@@ -375,6 +376,11 @@ async function boot() {
     panel: document.getElementById("nest-panel"),
     toggleBtn: document.getElementById("btn-nest-view"),
     stageCol: document.querySelector(".stage-col"),
+    // Digging is set before a colony's first step, so the choice starts a new one.
+    onDig: (dig) => {
+      state.dig = dig;
+      createFreshWorld();
+    },
     onToggle: () => {
       syncCanvasSize();
       updateNest(true);
@@ -389,6 +395,9 @@ async function boot() {
       selectedId: state.selectedAntId,
       reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
       version: state.version,
+      // The stand-in cannot dig, and a watched match takes no changes.
+      canDig: !loaded.isStandin && !state.watch,
+      digging: state.dig,
       stats0,
       stats1,
       antsBuf,
@@ -1302,7 +1311,8 @@ async function boot() {
     state.brain1 = start.brain1;
     selectBrain0.value = String(start.brain0);
     selectBrain1.value = String(start.brain1);
-    for (const [key, value] of Object.entries(start.keys)) showKey(Number(key), value);
+    state.dig = start.keys[21] === 1;
+    for (const [key, value] of Object.entries(start.keys)) if (key !== "21") showKey(Number(key), value);
   }
 
   function startReplay(saved) {

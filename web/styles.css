@@ -1835,12 +1835,12 @@ button.term-link:hover:not(:disabled) {
   overflow: hidden;
 }
 
-.nest-counts {
-  margin: 0;
-  font: 600 12px var(--font-mono);
+.nest-dig {
+  align-self: flex-start;
+  font-weight: 600;
 }
 
-.nest-counts[hidden] {
+.nest-dig[hidden] {
   display: none;
 }
 
@@ -1895,7 +1895,8 @@ button.term-link:hover:not(:disabled) {
     inset: -3px 0 -10px;
   }
 
-  .nest-close {
+  .nest-close,
+  .nest-dig {
     min-height: 44px;
   }
 }
