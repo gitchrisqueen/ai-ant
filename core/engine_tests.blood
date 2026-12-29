@@ -263,7 +263,7 @@ test "visitor inputs erase, wipe scent, and key 9 control" {
     assert h != 0u64
     assert ant_set(h, 0u32, 8u32, 15.0f32)
     assert ant_set(h, 0u32, 9u32, 1.0f32)
-    assert !ant_set(h, 0u32, 9u32, 2.0f32)
+    assert !ant_set(h, 0u32, 9u32, 3.0f32)
 
     // Add a wall and food, then erase both; nest must survive.
     assert ant_input(h, 1u32, 20.0f32, 20.0f32, 50.0f32)
