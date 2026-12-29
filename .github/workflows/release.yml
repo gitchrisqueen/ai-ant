@@ -192,17 +192,33 @@ jobs:
             echo "::error::ai-ant-site.tar.gz of $TAG does not match its recorded digest. Nothing was deployed."
             exit 1
           fi
+          # Python's reader stops quietly at some damage. So gzip and tar must read the whole file too, and tar,
+          # reading past zero blocks, must count the same members.
+          if ! gzip -t fetched/ai-ant-site.tar.gz || ! listed="$(tar -tzif fetched/ai-ant-site.tar.gz | wc -l)"; then
+            echo "::error::ai-ant-site.tar.gz of $TAG is damaged. Nothing was deployed."
+            exit 1
+          fi
           # The Pages packing step follows links, so only plain files and folders that stay inside are unpacked.
           # One reader both checks and unpacks, and nothing is written until every member has passed.
-          python3 -I - <<'UNPACK'
+          python3 -I - "$listed" <<'UNPACK'
           import os, sys, tarfile
+          def refuse(what):
+              print(f"::error::Refused {what} in the archive. Nothing was deployed.")
+              sys.exit(1)
           with tarfile.open("fetched/ai-ant-site.tar.gz") as archive:
               members = archive.getmembers()
+              if len(members) != int(sys.argv[1]):
+                  refuse("a member count that differs from tar's")
+              if len(members) > 5000:
+                  refuse("more than 5,000 members")
+              if sum(member.size for member in members) > 200_000_000:
+                  refuse("more than 200 MB unpacked")
               for member in members:
                   plain = member.isfile() or member.isdir()
                   if not plain or member.name.startswith("/") or ".." in member.name.split("/"):
-                      print("::error::Refused a link, a special file or an outside path in the archive. Nothing was deployed.")
-                      sys.exit(1)
+                      refuse("a link, a special file or an outside path")
+              if len({os.path.normpath(member.name) for member in members}) != len(members):
+                  refuse("two members with one path")
               os.mkdir("site")
               archive.extractall("site", members=members, filter="data")
           UNPACK

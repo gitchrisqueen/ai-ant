@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { gunzipSync, gzipSync } from "node:zlib";
 
 const workflow = readFileSync(new URL("../../.github/workflows/release.yml", import.meta.url), "utf8");
 const job = (name) => workflow.split(`\n  ${name}:\n`)[1].split(/\n\n(?:  #.*\n)?  [a-z]+:\n/)[0];
@@ -188,7 +189,8 @@ test("an unknown tag, no tag and a draft release stop before the deploy", () => 
 });
 
 // Swaps the attached site file for one made by `python`, and records its digest, so only its members are wrong.
-function replaceSite({ store, release }, python) {
+function replaceSite(planted, python) {
+  const { store } = planted;
   const file = join(store, "v0.2.0", SITE);
   const script = `import io, sys, tarfile
 def add(archive, name, type=tarfile.REGTYPE, link="", data=b""):
@@ -200,6 +202,12 @@ with tarfile.open(sys.argv[1], "w:gz") as archive:
 ${python.replace(/^/gm, "    ")}
 `;
   execFileSync("python3", ["-I", "-c", script, file]);
+  record(planted);
+}
+
+// Records the digest of the site file as it is now.
+function record({ store, release }) {
+  const file = join(store, "v0.2.0", SITE);
   const meta = release();
   meta.assets[SITE] = `sha256:${createHash("sha256").update(readFileSync(file)).digest("hex")}`;
   writeFileSync(join(store, "v0.2.0", "release.json"), JSON.stringify(meta));
@@ -230,6 +238,50 @@ test("an archive of plain files and folders, made the same way, passes", () => {
   assert.ok(result.deploys, result.output);
   assert.deepEqual(files(result.site), { "a/b..c": Buffer.from("x"), "index.html": Buffer.from("good") });
 });
+
+const flip = (bytes, at) => {
+  bytes[at] ^= 1;
+  return bytes;
+};
+// The second header starts at byte 1024: one header and one block of data come before it.
+const inTar = (change) => (bytes) => gzipSync(change(gunzipSync(bytes)));
+
+for (const [name, damage] of [
+  ["a cut-off file", (bytes) => bytes.subarray(0, bytes.length - 20)],
+  ["a wrong gzip checksum", (bytes) => flip(bytes, bytes.length - 8)],
+  ["a damaged second header", inTar((tar) => flip(tar, 1024))],
+  ["a zeroed second header", inTar((tar) => tar.fill(0, 1024, 1536))],
+  // Both readers succeed here. Only the count differs: tar reads on past the zeros, Python stops.
+  ["a zeroed second member", inTar((tar) => tar.fill(0, 1024, 2048))],
+]) {
+  test(`${name} with a matching digest is refused before anything is unpacked`, () => {
+    const planted = world();
+    replaceSite(planted, 'add(archive, "a", data=b"x")\nadd(archive, "b", data=b"y")');
+    const file = join(planted.store, "v0.2.0", SITE);
+    writeFileSync(file, damage(readFileSync(file)));
+    record(planted);
+    const result = planted.restore();
+    assert.equal(result.deploys, false);
+    assert.match(result.output, /is damaged|member count that differs/);
+    assert.equal(existsSync(result.site), false);
+  });
+}
+
+for (const [name, python, message] of [
+  ["one path written two ways", 'add(archive, "./index.html", data=b"other")', /two members with one path/],
+  ["a file and a folder at one path", 'add(archive, "index.html", tarfile.DIRTYPE)', /two members with one path/],
+  ["5,001 members", 'for n in range(5000):\n    add(archive, str(n))', /more than 5,000 members/],
+  ["over 200 MB unpacked", 'add(archive, "big", data=bytes(200_000_000))', /more than 200 MB unpacked/],
+]) {
+  test(`an archive with ${name} is refused before anything is unpacked`, () => {
+    const planted = world();
+    replaceSite(planted, python);
+    const result = planted.restore();
+    assert.equal(result.deploys, false);
+    assert.match(result.output, message);
+    assert.equal(existsSync(result.site), false);
+  });
+}
 
 // Which jobs a run starts, read from the workflow's own `needs` and `if` lines. As on GitHub, a condition
 // without a status function also needs success from every job before it.
