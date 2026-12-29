@@ -73,7 +73,7 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 | 8 | Energy, 0 to 1 |
 | 9 | Crowding, 0 to 1 |
 
-**Network layout:** hidden `h` reads input `i` through gene `8 + h*10 + i`, with bias `48 + h`. Output `o` reads hidden `h` through gene `52 + o*4 + h`, with bias `64 + o`. Tanh on both layers. Output 0 is the tanh value. Outputs 1 and 2 are `(tanh + 1) / 2`.
+**Network layout:** hidden `h` reads input `i` through gene `8 + h*10 + i`, with bias `48 + h`. Output `o` reads hidden `h` through gene `52 + o*4 + h`, with bias `64 + o`. Tanh on both layers. Output 0 is the tanh value. Outputs 1 and 2 are `(tanh + 1) / 2`. `fast_tanh` returns a finite float from -1 to 1 inclusive (`-1 <= r <= 1`) for every input, including NaN and infinity.
 
 **Angles:** heading 0 points along +x and grows toward +y, which is down the screen. A positive turn, and a positive sine in inputs 3 and 5, means to the ant's right.
 
@@ -147,6 +147,10 @@ ant_hash(handle: u64) -> u64
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes. Key 9 set to 1 is the control for any claim about evolution.
 
+**Helper ranges:** `rng_u01` maps any 32-bit unsigned word to a float from 0 up to, not including, 1 (`0 <= v < 1`). `wrap_tau` maps any finite angle in radians to a float from 0 to 2π inclusive (`0 <= v <= 2π`; a tiny negative angle plus 2π rounds to 2π in 32-bit float).
+
+**A broken range is a fault.** The engine stops in the middle of a tick and `ant_step` throws, so the memory of that world is half changed and nothing more may be read from it. The page stops drawing and asks for a reload. The browser console shows `RuntimeError: unreachable` with the calls that led to it, but not the helper's name; `./dev test` prints that, as `ensures_violation`. An angle that is not finite would also stop `wrap_tau`, but no caller can produce one: genes and settings that are not finite are refused, and headings and turns are bounded.
+
 **One queen (key 9 = 2)**, not yet the default. Each colony has one queen with two gene sets, A and B, and her mate's set, M, which she keeps for life. The queen is not an ant on the field.
 
 - Egg cell: each gene from A or B, with the small changes key 3 controls. Worker: the average of the egg cell and M, gene by gene. Workers never breed, so A, B and M never change.
@@ -213,7 +217,7 @@ Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). Th
 - Opens straight into a running colony. No start screen.
 - Controls: pause, speed (1, 4, 16), restart, seed, brain for each colony, tools to add food, wall, erase, remove ants, wipe scent, and sliders for keys 1 to 4.
 - Shows population, food, generation, and mean genes over time. Click an ant to see its genes.
-- Mode menu: **Living Colony** opens by default. One Brain, Build a Brain, Break the Colony and Arena are listed as coming next. If `arena/index.js` is present, Arena opens a simple page: pick two entries or paste one, run the match, see the score.
+- Mode menu: **Living Colony** opens by default. One Brain, Build a Brain, Break the Colony and Arena are listed as coming next. If `arena/index.js` is present, Arena opens a simple page: pick two entries or paste one, then run the match for the score, or watch it on the field with both names and live scores. A watched match takes no changes, so it ends on the same `ant_hash` as a run one. A row of a results file can be watched, and the page says whether its final hash and score match the record. A match whose seed and setups fit a short address can be opened by that link.
 - `./dev site` builds `build/site/` and one self-contained file, `build/ai-ant.html`, with the module inside it. `./play` opens it.
 - Until the engine lands, build against a JavaScript stand-in with these same exports.
 
