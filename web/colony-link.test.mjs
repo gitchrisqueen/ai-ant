@@ -3,7 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadEngine } from "../scenarios/host.mjs";
-import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, readRecording } from "./recording.js";
+import { createPending } from "./pending.js";
+import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, readRecording, SETTINGS } from "./recording.js";
 import { createRunLog } from "./runlog.js";
 
 const engine = await loadEngine(readFileSync(new URL("../build/ant.wasm", import.meta.url)));
@@ -79,4 +80,82 @@ test("a damaged or hostile link is refused with one message", () => {
   const messages = new Set(bad.map((hash) => decodeColonyLink(hash, size).error));
   assert.equal(messages.size, 1);
   assert.match([...messages][0], /cannot be used.*Nothing was changed\.$/);
+});
+
+const blank = { format: 1, start: startWith(1), commands: [], endTick: 0, hash: "1" };
+const hashLink = (saved) => `#colony=${Buffer.from(JSON.stringify(saved)).toString("base64url")}`;
+
+test("many commands at one tick are set one at a time, so a hostile link cannot hold the page", () => {
+  // The largest colonies, and as many mutation changes at tick 0 as a link holds: each one redraws every ant
+  const commands = Array.from({ length: 80 }, (_, i) => ({ type: "set", colony: 0, key: 3, value: (i % 2) / 2, tick: 0 }));
+  const hostile = { ...blank, start: { ...blank.start, adults: 10000 }, commands, endTick: 4 };
+  const { saved } = decodeColonyLink(hashLink(hostile), size);
+  assert.ok(saved, "the link is read");
+  let sets = 0;
+  const counted = {
+    create: (spec) => {
+      const world = engine.create(spec);
+      return { ...world, set: (...args) => (sets++, world.set(...args)) };
+    },
+  };
+  const run = createCheck(counted, saved, size);
+  let before = sets;
+  for (let i = 0; i < commands.length; i++) {
+    assert.equal(run.step(4, () => true).done, false);
+    assert.equal(sets - before, 1, `slice ${i}`);
+    before = sets;
+  }
+  run.cancel();
+});
+
+test("the visitor's accepted change ends a check under way", () => {
+  const busy = [];
+  const pending = createPending((b) => busy.push(b));
+  const line = { textContent: "", dataset: { idle: "Idle." } };
+  const turn = pending.claim();
+  pending.show(line);
+  line.textContent = "Checking.";
+  pending.edit(false); // refused by the engine: nothing to lose
+  assert.ok(pending.current(turn));
+  assert.equal(line.textContent, "Checking.");
+  pending.edit(true);
+  assert.equal(pending.current(turn), false);
+  assert.match(line.textContent, /check stopped/);
+  assert.equal(busy.at(-1), false);
+  // cancelled without a reason: the line goes back to what it says when idle
+  pending.show(line);
+  pending.cancel();
+  assert.equal(line.textContent, "Idle.");
+  // with nothing under way, a change leaves every message alone
+  line.textContent = "Kept.";
+  pending.edit(true);
+  assert.equal(line.textContent, "Kept.");
+});
+
+test("digging is a setting that a file may leave out, and is refused while the engine has none", () => {
+  assert.deepEqual(SETTINGS[21], { lo: 0, hi: 3, whole: true, first: true, missing: 0 });
+  const read = (saved) => readRecording(JSON.stringify(saved), size);
+  assert.equal(read(blank).saved.start.keys[21], 0);
+  const digging = (value) => ({ ...blank, start: { ...blank.start, keys: { ...keys, 21: value } } });
+  for (const bad of [-1, 4, 1.5, "1"]) assert.match(read(digging(bad)).error, /world settings/, String(bad));
+  const set = { type: "set", colony: 0, key: 21, value: 1 };
+  assert.match(read({ ...blank, endTick: 9, commands: [{ ...set, tick: 1 }] }).error, /before the first step/);
+  const world = buildWorld(engine, startWith(1), size);
+  const engineDigs = world.set(0, 21, 1);
+  world.free();
+  if (engineDigs) return;
+  for (const saved of [digging(1), { ...blank, commands: [{ ...set, tick: 0 }] }]) {
+    const result = createCheck(engine, read(saved).saved, size).step(4);
+    assert.deepEqual([result.done, result.ok], [true, false]);
+    assert.match(result.why, /digging/);
+  }
+});
+
+test("only known fields pass, so an extra text cannot break Copy link", () => {
+  const command = { type: "input", kind: 1, x: 100, y: 100, value: 8, tick: 0, note: "\u{1F41C}" };
+  const saved = { ...blank, start: { ...blank.start, note: "\u{1F41C}" }, commands: [command] };
+  const read = readRecording(JSON.stringify(saved), size).saved;
+  assert.deepEqual(Object.keys(read.commands[0]), ["type", "kind", "x", "y", "value", "tick"]);
+  assert.equal(read.start.note, undefined);
+  assert.ok(encodeColonyLink(read).startsWith("#colony="));
 });

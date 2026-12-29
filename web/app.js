@@ -19,6 +19,7 @@ import { createCamera, MAX_ZOOM } from "./camera.js";
 import { strokePoints } from "./stroke.js";
 import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay } from "./runlog.js";
+import { createPending } from "./pending.js";
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
@@ -179,8 +180,12 @@ async function boot() {
   };
 
   const worldSize = () => ({ width: WORLD_W, height: WORLD_H, maxAnts: maxAntsCap });
-  let loadToken = 0; // a restart or another file abandons a recording still being checked
-  let checking = null; // the status line of a run that is being replayed out of sight
+  // A restart, a match, another file or link, or the visitor's own change abandons a check under way
+  const btnCheckStop = document.getElementById("btn-check-stop");
+  const pending = createPending((busy) => btnCheckStop.classList.toggle("hidden", !busy));
+  btnCheckStop.addEventListener("click", () => pending.cancel("Stopped. Nothing was changed."));
+  let turn = 0; // counts the addresses followed, so that an older one that was still loading gives way
+  window.addEventListener("hashchange", () => turn++);
   let parked = null; // the living colony, kept as it was while a match is on the field
 
   function createFreshWorld(customStartAdults) {
@@ -190,8 +195,7 @@ async function boot() {
       state.world = null;
     }
     state.worldEpoch++;
-    loadToken++;
-    checking = null;
+    pending.cancel();
     const start = {
       seed: state.seed >>> 0,
       colonies: state.colonies,
@@ -964,8 +968,9 @@ async function boot() {
   const runStatus = document.getElementById("run-status");
 
   // Every change the visitor or a strategist makes to the world goes through here.
-  function command(entry) {
+  function command(entry, byVisitor = true) {
     const ok = state.run.apply(state.world, state.worldTick, entry);
+    if (byVisitor) pending.edit(ok);
     if (ok && state.replay) {
       state.replay = null;
       runStatus.textContent = "Replay stopped because the world was changed.";
@@ -983,14 +988,18 @@ async function boot() {
     if (out) out.textContent = value.toFixed(2);
   }
 
-  // Sets the commands a replay owes at this tick, and ends it with a hash check.
+  // Sets the commands a replay owes at this tick, and ends it with a hash check. Many commands at one tick
+  // are spread over frames: replay.room() is 0 until the last is set.
   function advanceReplay() {
     const replay = state.replay;
     if (!replay) return;
-    for (const entry of replay.due(state.worldTick)) {
+    const began = performance.now();
+    while (replay.waiting(state.worldTick)) {
+      const [entry] = replay.due(state.worldTick, 1);
       state.run.apply(state.world, entry.tick, entry);
       if (entry.type === "set" && entry.colony === 0) showKey(entry.key, entry.value);
       state.stale = true;
+      if (performance.now() - began >= 12) return;
     }
     if (state.worldTick >= replay.endTick) {
       const same = String(state.world.hash()) === replay.hash;
@@ -1058,39 +1067,43 @@ async function boot() {
   async function checkAndReplay(saved, token, status, what, refusal) {
     const check = createCheck(engine, saved, worldSize());
     let result = { done: false, tick: 0 };
-    checking = status;
+    pending.show(status);
     while (!result.done) {
       const began = performance.now();
-      do result = check.step(4);
-      while (!result.done && performance.now() - began < 12);
+      const expired = () => performance.now() - began >= 12;
+      do result = check.step(4, expired);
+      while (!result.done && !expired());
       if (result.done) break;
       status.textContent = `Checking the ${what}: tick ${result.tick} of ${saved.endTick}.`;
       await new Promise((resolve) => setTimeout(resolve, 0));
-      if (token !== loadToken) {
+      if (!pending.current(token)) {
         check.cancel();
         return false;
       }
     }
-    checking = null;
+    pending.done();
     if (!result.ok) {
-      status.textContent = refusal;
+      status.textContent = result.why ? `This ${what} cannot be used: ${result.why}. Nothing was changed.` : refusal;
       return false;
     }
-    // The button, not switchMode: it also ends a match on the field, which arena-view.js listens for
-    if (what === "link") document.querySelector("[data-mode='living']").click();
+    if (what === "link") showLivingColony();
     startReplay(saved);
     return true;
   }
 
+  function showLivingColony() {
+    arenaViewer.endMatch();
+    switchMode("living");
+  }
+
   async function loadRecording(file) {
-    const token = ++loadToken;
-    checking = null;
+    const token = pending.claim();
     if (file.size > MAX_FILE_BYTES) {
       runStatus.textContent = "This recording cannot be loaded: the file is larger than 8 MB. Nothing was changed.";
       return;
     }
     const read = readRecording(await file.text(), worldSize());
-    if (token !== loadToken) return;
+    if (!pending.current(token)) return;
     if (read.error) {
       runStatus.textContent = read.error;
       return;
@@ -1105,38 +1118,47 @@ async function boot() {
   const linkStatus = document.getElementById("link-status");
 
   async function copyColonyLink() {
-    const link = encodeColonyLink(snapshotRun());
+    pending.cancel();
+    const link = encodeColonyLink({
+      format: 1,
+      start: state.run.start,
+      commands: state.run.commands,
+      endTick: state.worldTick,
+      hash: String(state.world.hash()),
+    });
     if (!link) {
       linkStatus.textContent = "This run is too long for a link. Use Save recording and share the file.";
       document.getElementById("btn-save-run").focus();
       return;
     }
     history.replaceState(null, "", link);
-    const version = "It works only with the same engine version.";
+    const limit = "It opens only if its replay ends on the same world.";
     try {
       await navigator.clipboard.writeText(location.href);
-      linkStatus.textContent = `Link copied. ${version}`;
+      linkStatus.textContent = `Link copied. ${limit}`;
     } catch {
-      linkStatus.textContent = `The link is in the address bar now: copy it from there. ${version}`;
+      linkStatus.textContent = `The link is in the address bar now: copy it from there. ${limit}`;
     }
   }
   btnCopyLink.addEventListener("click", copyColonyLink);
 
   async function openColonyLink() {
     const { hash } = location;
-    if (!hash.startsWith("#colony=")) return;
-    const token = ++loadToken;
-    checking = null;
+    if (!hash.startsWith("#colony=")) {
+      if (pending.line === linkStatus) pending.cancel(); // the visitor left the link
+      return;
+    }
+    const token = pending.claim();
     linkStatus.closest("details").open = true;
     const read = loaded.isStandin
       ? { error: "This colony link cannot be checked: the page is running its JavaScript stand-in. Nothing was changed." }
       : decodeColonyLink(hash, worldSize());
     if (read.error) linkStatus.textContent = read.error;
     else {
-      const refusal = "This colony link does not end on the same world: it was altered, or made by another engine version. Nothing was changed.";
+      const refusal = "This colony link does not end on the same world: it was altered, or this engine runs it differently. Nothing was changed.";
       if (await checkAndReplay(read.saved, token, linkStatus, "link", refusal)) {
         linkStatus.textContent = `This link ends on the same world. Replaying it up to tick ${read.saved.endTick}.`;
-      }
+      } else if (!pending.current(token)) return;
     }
     linkStatus.scrollIntoView({ block: "nearest" });
   }
@@ -1630,7 +1652,7 @@ async function boot() {
           }
           const appliedTick = state.worldTick;
           const applied = applyActions({
-            world: { set: (colony, key, value) => command({ type: "set", colony, key, value }) },
+            world: { set: (colony, key, value) => command({ type: "set", colony, key, value }, false) },
             colony: c,
             actions,
             tick: appliedTick,
@@ -1885,6 +1907,7 @@ async function boot() {
           const setup = readArenaSetup();
           if (!setup) return;
           const { a: entryA, b: entryB, seed, ticks } = setup;
+          pending.cancel();
 
           let cancelled = false;
           let matchHandle = null;
@@ -2188,6 +2211,7 @@ async function boot() {
       const maxAccum = TICK_MS * state.speed * 2;
       accumulatorMs = Math.min(accumulatorMs + dtMs * state.speed, maxAccum);
 
+      advanceReplay(); // commands left over from the last frame
       let ticksBudget = Math.floor(accumulatorMs / TICK_MS);
       if (ticksBudget > 0) {
         let ticksDone = 0;
@@ -2391,7 +2415,7 @@ async function boot() {
   // --- Watching an Arena match on the field (arena-view.js) ---
   function redrawAll() {
     state.worldEpoch++;
-    loadToken++;
+    pending.cancel();
     camera.reset();
     viewChanged();
     inspEmpty.textContent = "Click any ant on the field to inspect its state and inherited genes.";
@@ -2406,9 +2430,6 @@ async function boot() {
     parked ??= { world: living, worldTick, run, replay, history, stratHistory, lastSampleTick, colonies, paused, speed, tool, brain0: state.brain0, brain1: state.brain1 };
     switchMode("living");
     setTool("inspect");
-    // redrawAll, below, abandons a check, so say so
-    if (checking) checking.textContent = "A match was opened, so the check stopped. Nothing was changed.";
-    checking = null;
     Object.assign(state, { watch: { restart }, world, worldTick: 0, run: createRunLog({}), replay: null, history: [], stratHistory: [], brain0, brain1, selectedAntId: -1 });
     document.body.classList.add("is-watching");
     markMode();
@@ -2454,6 +2475,7 @@ async function boot() {
     hideMatch,
     openArena: () => switchMode("arena"),
     finish: finishMatch,
+    turn: () => turn,
   });
   followColonyLinks();
   requestAnimationFrame(tickLoop);

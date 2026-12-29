@@ -314,7 +314,8 @@
             <input type="file" id="input-load-run" class="hidden" accept=".json,application/json">
           </div>
           <p class="status-line" id="run-status" role="status"></p>
-          <p class="status-line" id="link-status" role="status">A link works only with the same engine version.</p>
+          <p class="status-line" id="link-status" role="status" data-idle="A link opens only if its replay ends on the same world, which another engine version may not.">A link opens only if its replay ends on the same world, which another engine version may not.</p>
+          <div class="btn-row"><button type="button" id="btn-check-stop" class="hidden">Stop</button></div>
         </div>
       </details>
 

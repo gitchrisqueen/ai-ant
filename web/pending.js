@@ -1,0 +1,35 @@
+// The one check under way: a saved run or a link being replayed out of sight. No DOM here, so Node tests it.
+
+/** `onChange(true)` while a check is under way. A status line's `data-idle` is what it says when idle. */
+export function createPending(onChange = () => {}) {
+  let token = 0;
+  let line = null;
+  const set = (next) => {
+    line = next;
+    onChange(Boolean(line));
+  };
+  /** Abandon what is under way, with its progress, and say why or go back to idle. */
+  function cancel(why = "") {
+    token++;
+    if (line) line.textContent = why || line.dataset?.idle || "";
+    set(null);
+  }
+  return {
+    get line() {
+      return line;
+    },
+    /** Abandon whatever is under way and take the next turn. */
+    claim() {
+      cancel();
+      return token;
+    },
+    current: (turn) => turn === token,
+    show: (status) => set(status),
+    done: () => set(null),
+    cancel,
+    /** A change by the visitor. An accepted one would be lost when the check succeeds, so it ends the check. */
+    edit(accepted) {
+      if (accepted && line) cancel("You changed the colony, so the check stopped. Your change is kept.");
+    },
+  };
+}
