@@ -1586,7 +1586,6 @@ const SPIDER_DISTANCE = 40;
 // A spider stays 90 s at most.
 const SPIDER_TICKS = 2700;
 const SPIDER_SENSE = 24;
-const SPIDER_BODY = 40;
 
 /** One colony of `ants` ants and one spider 40 units from the nest. Null if the engine refuses it. */
 function spiderFight(engine, seed, quick, ants, fight) {
@@ -1606,8 +1605,6 @@ function spiderFight(engine, seed, quick, ants, fight) {
     const buf = new Float32Array(ants * ANT_STRIDE);
     const moods = new Uint8Array(ants);
     if (w.readCreatures(spider) !== 1) throw new Error("the released spider cannot be read");
-    let at = [spider[1], spider[2]];
-    let killed = false;
     let fighting = 0;
     let unseen = 0;
     let tick = 0;
@@ -1623,15 +1620,10 @@ function spiderFight(engine, seed, quick, ants, fight) {
         const d = there ? Math.hypot(buf[i * ANT_STRIDE] - spider[1], buf[i * ANT_STRIDE + 1] - spider[2]) : Infinity;
         if (d > SPIDER_SENSE + 0.01) unseen++;
       }
-      if (!there) {
-        // A killed spider leaves its body as food where it stood. One that walked off leaves nothing.
-        killed = readAllThings(w).some(
-          (t) => t.kind === THING_KIND.FOOD && t.size > SPIDER_BODY / 2 && Math.hypot(t.x - at[0], t.y - at[1]) < 3,
-        );
-        break;
-      }
-      at = [spider[1], spider[2]];
+      if (!there) break;
     }
+    // The engine's own count: a spider that walked off is not a kill.
+    const killed = w.readSpiderKills() > 0;
     return { killed, ticks: tick, alive: getAlive(w), fighting, unseen };
   } finally {
     w.free();
@@ -1641,7 +1633,7 @@ function spiderFight(engine, seed, quick, ants, fight) {
 export const spiderGroupScenario = scenario({
   name: "spider-group",
   passRule:
-    "one colony, key 5 = 1, a spider released 40 units from the nest, up to 2700 ticks: 40 ants kill it in >= 90% seeds; 6 ants kill it in <= 10% seeds; with key 13 = 0, 40 ants kill it in no seed; on every tick every ant that is coming or biting is within 24 units of a spider, and each 40-ant run has such an ant",
+    "one colony, key 5 = 1, a spider released 40 units from the nest, up to 2700 ticks: 40 ants kill it in >= 90% seeds; 6 ants kill it in <= 10% seeds; with key 13 = 0, 40 ants kill it in no seed and no ant is ever coming or biting; a kill is the engine's count of spiders killed; on every tick every ant that is coming or biting is within 24 units of a spider, and each 40-ant run has such an ant",
   runSeed(engine, seed, quick) {
     const large = spiderFight(engine, seed, quick, 40, true);
     const small = large && spiderFight(engine, seed, quick, 6, true);
@@ -1665,7 +1657,7 @@ export const spiderGroupScenario = scenario({
       clauses: {
         fortyKill: kills("large") >= Math.ceil(n * 0.9),
         sixDoNot: kills("small") <= Math.floor(n * 0.1),
-        noFightNoKill: kills("control") === 0,
+        noFightNoKill: kills("control") === 0 && perSeed.every((r) => r.control.fighting === 0),
         fightersSenseIt: sum("unseen") === 0 && perSeed.every((r) => r.large.fighting > 0),
       },
       summary:
