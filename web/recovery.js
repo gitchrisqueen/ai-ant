@@ -5,9 +5,8 @@
 
 export const SECOND = 30; // ticks
 export const WINDOW_SECONDS = 30; // food is counted per 30 seconds
-export const HOLD_SECONDS = 10; // back: the food stays up this long
-export const GIVE_UP_SECONDS = 180;
-export const BACK_SHARE = 0.9;
+export const COMPARE_SECONDS = 180;
+export const SMALL_COST = 0.9; // at this share of the untouched total or more, the cost was less than a tenth
 export const ENOUGH_FOOD = 30; // in 30 seconds: below this a few loads decide the answer
 const ANT = 8; // floats in an ant record
 const RESTING = 2; // the state of an ant inside its nest
@@ -68,24 +67,6 @@ export function createFoodMeter() {
   let cut = null; // { second, answer }
   let latest = -1;
   const per = (food, s) => (food[s - WINDOW_SECONDS] === undefined ? null : food[s] - food[s - WINDOW_SECONDS]);
-  /** This colony's food as a share of the untouched one's, over the 30 seconds up to `s`. */
-  const share = (s) => (per(left, s) > 0 ? per(mine, s) / per(left, s) : 1);
-
-  // Follows the shares from the cut: the first fall under 90%, the lowest, and the first 10 good seconds after
-  function judge() {
-    let low = 1;
-    let held = 0;
-    for (let s = cut.second + 1; s <= latest && s - cut.second <= GIVE_UP_SECONDS; s++) {
-      const now = share(s);
-      if (now < BACK_SHARE) held = 0;
-      else if (low < BACK_SHARE) held++;
-      low = Math.min(low, now);
-      if (held > HOLD_SECONDS) return { low, seconds: s - HOLD_SECONDS - cut.second, end: s };
-    }
-    const end = cut.second + GIVE_UP_SECONDS;
-    if (latest < end) return null;
-    return { low: low < BACK_SHARE ? low : null, seconds: null, end };
-  }
 
   return {
     /** Food in the 30 seconds up to the latest one, or null if not all were seen. */
@@ -111,12 +92,14 @@ export function createFoodMeter() {
       if (cut && !cut.answer) cut = null;
     },
     /**
-     * Null while comparing. Then { low, seconds }: `low` is the lowest share seen, or null if it never fell
-     * under 90%, and `seconds` is when it was back, or null if it was not. The first answer is kept.
+     * Null while comparing. Then what each brought home in the 3 minutes after the cut: { mine, left, end }.
+     * The first answer is kept.
      */
     result() {
-      if (cut && !cut.answer) cut.answer = judge();
-      return cut?.answer ?? null;
+      if (!cut) return null;
+      const end = cut.second + COMPARE_SECONDS;
+      if (!cut.answer && latest >= end) cut.answer = { mine: mine[end] - mine[cut.second], left: left[end] - left[cut.second], end };
+      return cut.answer;
     },
     /** Around the cut, as [seconds since it, this colony's food per 30 s, the untouched one's]. */
     series() {

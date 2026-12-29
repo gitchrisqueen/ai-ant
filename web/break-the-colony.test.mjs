@@ -8,56 +8,47 @@ import { createRunLog } from "./runlog.js";
 import { createFoodMeter, planCut, SECOND } from "./recovery.js";
 
 const engine = await loadEngine(readFileSync(new URL("../build/ant.wasm", import.meta.url)));
-const size = { width: 1024, height: 640, maxAnts: 20000 };
+// A small field and few ants, so that ten seeds fit in under a minute
+const size = { width: 384, height: 256, maxAnts: 500 };
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-const CUT = 60; // the second at which the page's fast start ends
+const CUT = 30; // seconds: the first at which the page can measure
+const ADULTS = 30;
 const ants = new Float32Array(size.maxAnts * 8);
 const stats = new Float32Array(20);
+const total = (world) => [0, 1].reduce((sum, c) => (world.readStats(c, stats), sum + stats[10]), 0);
+const startWith = (seed) => ({ seed, colonies: 2, brain0: 0, brain1: 1, adults: ADULTS, keys: startKeys(engine, size) });
 
-const cutRuns = new Map(); // each seed's first run with the cut, for the tests that share it
-const cutRun = (seed) => cutRuns.get(seed) ?? cutRuns.set(seed, run(seed, true)).get(seed);
-
-// The page's own default world and its untouched copy, stepped a second at a time until the meter answers.
-// The copy is made as the page makes it: the run replayed from its start, ending on the same hash.
+// As the page does it: note the food each second, copy the world at the cut, step both, ask the meter
 function run(seed, remove) {
-  const start = { seed, colonies: 2, brain0: 0, brain1: 1, adults: 100, keys: startKeys(engine, size) };
+  const start = startWith(seed);
   const world = buildWorld(engine, start, size);
   const log = createRunLog(start);
   const meter = createFoodMeter();
-  const total = (one) => [0, 1].reduce((sum, c) => (one.readStats(c, stats), sum + stats[10]), 0);
-  const alive = () => [0, 1].reduce((sum, c) => (world.readStats(c, stats), sum + stats[1]), 0);
   for (let second = 0; second <= CUT; second++) {
     if (second) world.step(SECOND);
     meter.sample(second * SECOND, total(world));
   }
-  const saved = { start, commands: [], endTick: CUT * SECOND, hash: String(world.hash()) };
-  const check = createCheck(engine, saved, size, true);
-  let copy;
-  do copy = check.step(64);
-  while (!copy.done);
-  assert.ok(copy.ok, `seed ${seed}: the copy ends on the same world`);
-  const twin = copy.world;
+  const twin = world.copy();
   let plan = null;
   if (remove) {
     plan = planCut(ants, world.readAnts(ants));
+    const alive = () => [0, 1].reduce((sum, c) => (world.readStats(c, stats), sum + stats[1]), 0);
     const before = alive();
     for (const command of plan.commands) assert.ok(log.apply(world, CUT * SECOND, command));
     assert.equal(before - alive(), plan.removed, `seed ${seed}: the circles hold what was planned`);
   }
   meter.cutNow();
-  let answer = meter.result();
-  let second = CUT;
-  while (!answer) {
+  let answer = null;
+  for (let second = CUT + 1; !answer; second++) {
     world.step(SECOND);
     twin.step(SECOND);
-    meter.sample(++second * SECOND, total(world), total(twin));
+    meter.sample(second * SECOND, total(world), total(twin));
     answer = meter.result();
   }
-  const hash = String(world.hash());
+  const saved = { format: 1, start, commands: log.commands, endTick: answer.end * SECOND, hash: String(world.hash()), strategists: [] };
   world.free();
   twin.free();
-  const end = { format: 1, start, commands: log.commands, endTick: second * SECOND, hash, strategists: [] };
-  return { answer, plan, saved: end };
+  return { answer, plan, saved };
 }
 
 test("half of each colony's ants outside go, and only those", () => {
@@ -73,58 +64,55 @@ test("half of each colony's ants outside go, and only those", () => {
   assert.ok(hit.every((a) => a[2] !== 2), "no resting ant");
 });
 
-test("the measure: against the untouched copy, a fall and the way back, no fall, and not back", () => {
-  // Both bring home ten a second up to the cut at second 40. After it the copy goes on, and this colony brings
-  // `after(n)` in the nth second.
-  const measure = (after, seconds) => {
+test("the measure: both totals for the 3 minutes after the cut, and not before", () => {
+  // Both bring home ten a second up to the cut at second 40. After it the copy goes on, and this colony brings 9.
+  const measure = (seconds) => {
     const meter = createFoodMeter();
-    let mine = 0;
-    let left = 0;
     for (let s = 0; s <= 40 + seconds; s++) {
-      if (s) {
-        left += 10;
-        mine += s <= 40 ? 10 : after(s - 40);
-      }
-      meter.sample(s * SECOND, mine, left);
+      meter.sample(s * SECOND, s <= 40 ? 10 * s : 400 + 9 * (s - 40), 10 * s);
       if (s === 40) meter.cutNow();
     }
     return meter.result();
   };
-  assert.equal(measure(() => 10, 179), null, "no fall is only known after 3 minutes");
-  assert.deepEqual(measure(() => 10, 180), { low: null, seconds: null, end: 220 });
-  // nothing for 20 seconds, then as before: the 30 s before second 20 hold 10 s of food, a third
-  const dip = measure((n) => (n <= 20 ? 0 : 10), 180);
-  assert.equal(Math.floor(dip.low * 100), 33);
-  // 90% again once 27 of the 30 seconds are good, at second 47, and held for 10
-  assert.equal(dip.seconds, 47);
-  assert.deepEqual(measure(() => 5, 180), { low: 0.5, seconds: null, end: 220 });
+  assert.equal(measure(179), null);
+  assert.deepEqual(measure(180), { mine: 1620, left: 1800, end: 220 });
+  assert.deepEqual(measure(200), { mine: 1620, left: 1800, end: 220 });
   const young = createFoodMeter();
   young.sample(0, 0);
   assert.equal(young.before(), null);
 });
 
+test("a copied world has the same hash at the copy and 300 ticks later, and is its own world", () => {
+  const world = buildWorld(engine, startWith(1155), size);
+  world.step(CUT * SECOND);
+  const copy = world.copy();
+  assert.equal(copy.hash(), world.hash());
+  world.step(300);
+  copy.step(300);
+  assert.equal(copy.hash(), world.hash());
+  assert.ok(world.input(1, 40, 40, 50));
+  assert.notEqual(copy.hash(), world.hash(), "a change to one leaves the other alone");
+  world.free();
+  assert.ok(copy.step(30) > 0, "the copy outlives its source");
+  copy.free();
+});
+
 // Issue 7's pass rules, as changed on 2026-12-29
-test("two runs with the same seed give the same answer, and the cut run can be shared", (t) => {
+test("with nothing removed the two totals are equal, on 10 seeds", () => {
   for (const seed of SEEDS) {
-    const first = cutRun(seed);
-    assert.deepEqual(run(seed, true).answer, first.answer, `seed ${seed}`);
-    const { saved } = decodeColonyLink(encodeColonyLink(first.saved), size);
-    const check = createCheck(engine, saved, size);
-    let result;
-    do result = check.step(64);
-    while (!result.done);
-    assert.ok(result.ok, `seed ${seed}: the shared link ends on the same world`);
-    const { low, seconds } = first.answer;
-    t.diagnostic(`seed ${seed}: lowest ${low === null ? "90% or more" : `${Math.floor(low * 100)}%`}, back ${seconds} s`);
+    const { mine, left } = run(seed, false).answer;
+    assert.equal(mine, left, `seed ${seed}`);
+    assert.ok(left > 0, `seed ${seed}: food came in, so that equal means something`);
   }
 });
 
-test("with nothing removed no drop is ever reported, on 10 seeds", () => {
-  for (const seed of SEEDS) assert.equal(run(seed, false).answer.low, null, `seed ${seed}`);
-});
-
-// So that the button cannot pass by always saying "less than 10%". It does not show that the cut caused the
-// drop: two copies of a world drift apart after any change.
-test("a drop is found where the measurements have one", () => {
-  for (const seed of [4, 9]) assert.ok(cutRun(seed).answer.low < 0.75, `seed ${seed}`);
+test("the same seed gives the same answer twice, and the cut run can be shared", () => {
+  const first = run(1155, true);
+  assert.deepEqual(run(1155, true).answer, first.answer);
+  const { saved } = decodeColonyLink(encodeColonyLink(first.saved), size);
+  const check = createCheck(engine, saved, size);
+  let result;
+  do result = check.step(64);
+  while (!result.done);
+  assert.ok(result.ok, "the shared link ends on the same world");
 });

@@ -192,7 +192,7 @@ export function getGeneColor(index, isDark) {
 }
 
 /** Food around a cut: `series` is [seconds since it, this colony's, the untouched one's], per 30 seconds. */
-export function drawRecoveryChart(canvas, series, back, isDark) {
+export function drawRecoveryChart(canvas, series, isDark) {
   const { ctx, w, h } = setupCanvas(canvas);
   ctx.clearRect(0, 0, w, h);
   if (series.length === 0) return;
@@ -203,7 +203,6 @@ export function drawRecoveryChart(canvas, series, back, isDark) {
   const x = (s) => pad.left + ((s - from) / (to - from)) * (w - pad.left - pad.right);
   const y = (food) => h - pad.bottom - (food / top) * (h - pad.top - pad.bottom);
   drawGrid(ctx, w, h, pad, isDark);
-  const ink = isDark ? "#e8e4d8" : "#24211b";
   const muted = isDark ? "#9da297" : "#625c51";
   const stroke = (color, width, dash, points) => {
     ctx.save();
@@ -216,7 +215,6 @@ export function drawRecoveryChart(canvas, series, back, isDark) {
     ctx.restore();
   };
   stroke(isDark ? "#ff7db4" : "#a3195b", 1.5, [], [[x(0), pad.top], [x(0), h - pad.bottom]]);
-  if (back !== null) stroke(ink, 1, [2, 2], [[x(back), pad.top], [x(back), h - pad.bottom]]);
   stroke(muted, 1.5, [5, 3], series.map(([s, , left]) => [x(s), y(left)]));
   // Food is gold, as on the field
   stroke(isDark ? "#d8c65a" : "#6b5e12", 2, [], series.map(([s, mine]) => [x(s), y(mine)]));

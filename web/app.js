@@ -20,8 +20,8 @@ import { strokePoints } from "./stroke.js";
 import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay, stepFrame } from "./runlog.js";
 import { createPending } from "./pending.js";
-import { createFoodMeter, planCut, BACK_SHARE, ENOUGH_FOOD, GIVE_UP_SECONDS, SECOND } from "./recovery.js";
-import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, MAX_FILE_BYTES, MAX_LINK_TICKS, SEED_MESSAGE, SETTINGS } from "./recording.js";
+import { createFoodMeter, planCut, COMPARE_SECONDS, ENOUGH_FOOD, SECOND, SMALL_COST } from "./recovery.js";
+import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { GENE_LABELS, drawPopulationChart, drawGenesChart, drawRecoveryChart, getGeneColor } from "./charts.js";
@@ -186,11 +186,9 @@ async function boot() {
   const breakResult = document.getElementById("break-result");
   const breakChart = document.getElementById("break-chart");
   const breakLegend = document.getElementById("break-legend");
-  const breakProgress = document.getElementById("break-progress");
   const meterStats = new Float32Array(STATS_LEN);
   const breakMode = new URLSearchParams(location.search).get("mode") === "break-the-colony";
   const BREAK_IDLE = "See how long the food takes to come back.";
-  let copying = null; // the turn of a copy under way, during which the colony holds still
   let twin = null; // the same colony, left alone, while the comparison runs
   let cutAsked = false; // the cut waits for the next whole second
   let cutting = false; // the cut's own commands, which do not end the comparison
@@ -292,6 +290,7 @@ async function boot() {
     return false;
   }
 
+  // The copy is taken at the tick of the cut, before it: the engine's memory, byte for byte
   function makeCut() {
     cutAsked = false;
     if (!canMeasure()) return endComparison();
@@ -300,69 +299,37 @@ async function boot() {
       endComparison();
       return sayBreak("No ants are outside to remove. Nothing was removed.");
     }
+    try {
+      twin = state.world.copy();
+    } catch (err) {
+      console.error(err);
+      endComparison();
+      return sayBreak("The colony could not be copied, so nothing was removed.");
+    }
     foodMeter().cutNow();
     cutting = true;
     for (const entry of plan.commands) command(entry);
     cutting = false;
-    sayBreak(`${plan.removed} of ${plan.outside} ants outside removed. Comparing with the same colony, left alone…`);
+    sayBreak(`${plan.removed} of ${plan.outside} ants outside removed. Comparing for ${COMPARE_SECONDS / 60} minutes with a copy left alone…`);
     showRecovery();
   }
 
-  // The copy is the run replayed from its start, and it has to end on the same world
-  async function askCut() {
+  function askCut() {
     if (state.watch || btnBreak.getAttribute("aria-disabled") === "true" || !canMeasure()) return;
+    if (!state.world.copy) return sayBreak("This needs the ant engine, which did not load. Nothing was removed.");
     if (stratSlots.some((slot) => slot.mode !== "off")) {
       return sayBreak("Turn the strategist off first: it would change this colony and not the copy. Nothing was removed.");
     }
-    if (state.worldTick > MAX_LINK_TICKS) {
-      return sayBreak("This run is too long to copy, so nothing was removed. Restart and try again.");
-    }
     state.replay = null; // the cut is a change, and a change ends a replay
-    const saved = {
-      start: state.run.start,
-      commands: state.run.commands.slice(),
-      endTick: state.worldTick,
-      hash: String(state.world.hash()),
-    };
-    const token = pending.claim();
-    copying = token;
-    sayBreak("Copying the colony, to have one to compare with…");
-    showRecovery();
-    const check = createCheck(engine, saved, worldSize(), true);
-    const result = await pending.run(token, breakResult, check, {
-      slice() {
-        const began = performance.now();
-        const expired = () => performance.now() - began >= 12;
-        let next;
-        do next = check.step(4, expired);
-        while (!next.done && !expired());
-        return next;
-      },
-      // Shown, not announced: the status line says once that a copy is being made
-      progress: ({ tick }) => (breakProgress.textContent = `${Math.floor((100 * tick) / saved.endTick)}%`),
-      rest: () => new Promise((resolve) => setTimeout(resolve, 0)),
-    });
-    if (!result) return showRecovery(); // the visitor started something else
-    copying = null;
-    if (!result.ok) {
-      sayBreak("The colony could not be copied, so nothing was removed.");
-      return showRecovery();
-    }
-    twin = result.world;
     cutAsked = true;
+    sayBreak("The cut comes at the next whole second.");
     setPaused(false);
     noteSecond();
     showRecovery();
   }
-  const askCutOrSay = () =>
-    askCut().catch((err) => {
-      console.error(err);
-      endComparison("The colony could not be copied, so nothing was removed.");
-    });
-  btnBreak.addEventListener("click", askCutOrSay);
+  btnBreak.addEventListener("click", askCut);
 
-  const isCopying = () => copying !== null && pending.current(copying);
-  const isComparing = () => isCopying() || cutAsked || twin !== null;
+  const isComparing = () => cutAsked || twin !== null;
 
   // The visitor started something else: a match
   function leaveComparison() {
@@ -371,30 +338,31 @@ async function boot() {
     endComparison(comparing ? "A match was opened, so the comparison stopped." : undefined);
   }
 
+  // Both totals, what they come to, and how little one run shows
+  function verdict({ mine, left }) {
+    const share = left > 0 ? mine / left : 1;
+    const totals = `In ${COMPARE_SECONDS / 60} minutes this colony brought home ${mine} food, the untouched copy ${left}.`;
+    const cost =
+      share >= SMALL_COST
+        ? "Losing half its outside ants cost this colony less than 10% of its food."
+        : `This colony brought home ${Math.floor(share * 100)}% of what the untouched copy did.`;
+    return `${totals} ${cost} Two copies drift apart after any change, even one ant, so one run proves little: try other seeds.`;
+  }
+
   function showRecovery() {
     if (state.watch) return;
-    if (!isCopying()) breakProgress.textContent = "";
     const meter = state.run?.food;
     const cut = meter?.cut;
     const answer = cut ? meter.result() : null;
-    btnBreak.setAttribute("aria-disabled", String(cutAsked || isCopying() || Boolean(twin && !answer)));
+    btnBreak.setAttribute("aria-disabled", String(cutAsked || Boolean(twin && !answer)));
     breakChart.classList.toggle("hidden", !cut);
     breakLegend.classList.toggle("hidden", !cut);
     if (!cut) {
       if (!meter || meter.latest === 0) sayBreak(BREAK_IDLE);
       return;
     }
-    if (answer && !cutAsked && !isCopying()) {
-      const fell = answer.low === null ? 0 : Math.floor(answer.low * 100);
-      const share = BACK_SHARE * 100;
-      if (answer.low === null) sayBreak(`Losing half its ants outside cost this colony less than ${100 - share}% of its food.`);
-      else if (answer.seconds === null) sayBreak(`Food fell to ${fell}% and was not back after ${GIVE_UP_SECONDS / 60} minutes.`);
-      else {
-        const unit = answer.seconds === 1 ? "second" : "seconds";
-        sayBreak(`Food fell to ${fell}% of the untouched colony and was back to ${share}% after ${answer.seconds} ${unit}.`);
-      }
-    }
-    drawRecoveryChart(breakChart, meter.series(), answer?.seconds ?? null, theme === "dark");
+    if (answer && !cutAsked) sayBreak(verdict(answer));
+    drawRecoveryChart(breakChart, meter.series(), theme === "dark");
   }
 
   function readAllBuffers() {
@@ -2666,7 +2634,7 @@ async function boot() {
     // Reduced motion is read here: the page reads it every frame, and a change event did not reach a listener then
     if (fastSince !== null && (state.worldTick >= FAST_TICKS || performance.now() - fastSince >= FAST_MOST_MS || prefersReducedMotion?.matches)) endFastStart();
     const simStart = performance.now();
-    if (!state.paused && !state.frozen && !isCopying()) {
+    if (!state.paused && !state.frozen) {
       const maxAccum = TICK_MS * state.speed * 2;
       accumulatorMs = Math.min(accumulatorMs + dtMs * state.speed, maxAccum);
 
