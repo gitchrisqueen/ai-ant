@@ -1,8 +1,8 @@
 // The merge gate's scripts, above all their refusals.
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -13,6 +13,7 @@ import { ALL_SCENARIOS, FULL_SEEDS } from "../../scenarios/scenarios.mjs";
 import { changedFiles, decide } from "./behaviour-needed.mjs";
 import { check, serve } from "./browser-check.mjs";
 import { firstDifference, INPUTS, verdict, WORLDS } from "./defaults-check.mjs";
+import { isPureRevert } from "./revert.mjs";
 import { sortChanges } from "./verify-pr.mjs";
 
 const temp = mkdtempSync(join(tmpdir(), "ai-ant-gate-test-"));
@@ -271,11 +272,13 @@ if grep -q RESTORE web/app.js; then git show main:web/app.js > web/app.js; fi
 if grep -q STAGE web/app.js; then git show main:web/app.js > web/app.js; git add web/app.js; fi
 if grep -q HIDE web/app.js; then git update-index --assume-unchanged web/app.js; echo "// two" > web/app.js; fi
 if grep -q COMMIT web/app.js; then git -c user.name=x -c user.email=x@example.invalid commit --quiet --allow-empty -m moved; fi
+if grep -q SLEEP web/app.js; then exec sleep 60; fi
+if grep -q LOCK web/app.js; then mkdir -p build/locked/in && chmod 555 build/locked; fi
 if grep -q TAMPER web/app.js; then echo "// planted" >> web/build-site.mjs; fi
 if grep -q MOVE web/app.js; then git push --quiet origin HEAD~0:refs/heads/moved && git push --quiet --force origin refs/remotes/origin/later:refs/heads/main; fi
 `,
   "web/build-site.mjs": `import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
-if (process.env.GH_TOKEN || process.env.GITHUB_TOKEN) process.exit(1);
+if (process.env.GH_TOKEN || process.env.GITHUB_TOKEN || process.env.SOME_API_KEY) process.exit(1);
 mkdirSync("build/site/simulation", { recursive: true });
 writeFileSync("build/site/index.html", "home");
 const other = /OTHERWASM/.test(readFileSync("web/app.js", "utf8"));
@@ -331,7 +334,11 @@ function setUp() {
     "gh",
     `#!/usr/bin/env node
 const env = process.env;
-if (process.argv[2] === "issue") {
+if (process.argv[2] === "auth") {
+  process.exit(env.FAKE_LOGIN === "none" ? 1 : 0);
+} else if (process.argv[2] === "label") {
+  console.log(env.FAKE_LABELS || '[{"name":"stop"}]');
+} else if (process.argv[2] === "issue") {
   if (env.FAKE_STOP === "unreadable") process.exit(1);
   console.log(env.FAKE_STOP || "[]");
 } else {
@@ -343,11 +350,15 @@ if (process.argv[2] === "issue") {
 `,
   );
   chmodSync(join(bin, "gh"), 0o755);
+  for (const name of ["docker", "google-chrome"]) {
+    write(bin, name, "#!/bin/sh\necho 1.0\n");
+    chmodSync(join(bin, name), 0o755);
+  }
 }
 setUp();
 
-/** Makes a pull request head from main with `files`, or with `make`, and runs the gate on it. */
-function gate({ files = {}, make, stop, fork = false, args = [], passes = false, pr = {}, later, extra = {} }) {
+/** Makes a pull request head from main with `files`, or with `make`. Gives the environment the gate runs in. */
+function propose({ files = {}, make, stop, fork = false, pr = {}, later, extra = {} }) {
   git("checkout", "--quiet", "-B", "pr", "main");
   for (const [path, text] of Object.entries(files)) write(work, path, text);
   make?.();
@@ -361,6 +372,8 @@ function gate({ files = {}, make, stop, fork = false, args = [], passes = false,
   rmSync(join(temp, "gh-seen"), { force: true });
   const env = {
     ...process.env,
+    CHROME: "",
+    SOME_API_KEY: "not-for-steps",
     ...extra,
     FAKE_SEEN: join(temp, "gh-seen"),
     FAKE_LATER: later ? JSON.stringify({ ...answer, ...later }) : "",
@@ -371,6 +384,12 @@ function gate({ files = {}, make, stop, fork = false, args = [], passes = false,
   };
   // Set by the outer test run; it would change how the inner one reports.
   delete env.NODE_TEST_CONTEXT;
+  return env;
+}
+
+/** Runs the gate on that pull request, and gives what it printed. */
+function gate({ args = [], passes = false, ...change }) {
+  const env = propose(change);
   const run = spawnSync("bash", ["tools/gate/verify-pr.sh", "1", ...args], { cwd: work, encoding: "utf8", env });
   assert.equal(run.status, passes ? 0 : 1, run.stdout + run.stderr);
   return passes ? run.stdout : run.stderr;
@@ -384,6 +403,79 @@ test("the gate passes a harmless change and names head and base", () => {
 test("the gate refuses a mixed pull request", () => {
   assert.match(gate({ files: { "web/app.js": "// three\n", "tools/gate/x.mjs": "\n" } }), /mixes product code/);
   assert.match(gate({ files: { "web/app.js": "// three\n", "scenarios/baseline.json": "{}\n" } }), /mixes product code/);
+});
+
+test("files that steer agents are read, never judged here or mixed with product code", () => {
+  for (const path of ["AGENTS.md", "scenarios/CLAUDE.md", ".claude/skills/release/SKILL.md"]) {
+    const change = { path, status: "M" };
+    assert.throws(() => sortChanges([{ path: "core/a.blood" }, change]), /mixes product code/, path);
+    assert.deepEqual(sortChanges([change]), { checks: [change], overlay: [] }, path);
+  }
+});
+
+test("letter case does not hide a guarded file, or put one file over another", () => {
+  for (const path of [".GitHub/scripts/run-tests.mjs", "Tools/gate/x.mjs", "Scenarios/baseline.json", "web/New.TEST.mjs"]) {
+    assert.equal(sortChanges([{ path, status: "A" }]).overlay.length, 0, path);
+  }
+  assert.throws(() => sortChanges([{ path: "Build/ant.wasm", status: "A" }]), /tracked file under build/);
+  assert.throws(() => sortChanges([{ path: "web/App.js", status: "A" }], false, ["web/app.js"]), /only in letter case/);
+  sortChanges([{ path: "web/app.js", status: "M" }], false, ["web/app.js"]);
+});
+
+test("the gate names a missing program before it builds anything", () => {
+  const files = { "web/app.js": "// three\n" };
+  assert.match(gate({ files, extra: { CHROME: "/nonexistent" } }), /needs Chrome \(set CHROME to its path\): \/nonexistent/);
+  assert.match(gate({ files, extra: { FAKE_LOGIN: "none" } }), /needs a gh login/);
+});
+
+test("a git that cannot do the revert check is an error, not a no", () => {
+  const real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  const old = join(temp, "old-git");
+  write(old, "git", `#!/bin/sh\nif [ "$1" = merge-tree ]; then exit 129; fi\nexec "${real}" "$@"\n`);
+  chmodSync(join(old, "git"), 0o755);
+  propose({ files: { "web/app.js": "// three\n" } });
+  const before = process.env.PATH;
+  process.env.PATH = `${old}${delimiter}${before}`;
+  try {
+    assert.throws(() => isPureRevert("main", "pr", work), /failed \(129\).*git 2\.40/);
+  } finally {
+    process.env.PATH = before;
+  }
+});
+
+test("a step that hangs is stopped and named", () => {
+  assert.match(gate({ files: { "web/app.js": "// SLEEP\n" }, args: ["--step-seconds", "3"] }), /failed: engine \(exit none: stopped after 3 s\)/);
+});
+
+test("the gate cleans up when it is told to stop", async () => {
+  const env = propose({ files: { "web/app.js": "// SLEEP\n" } });
+  const child = spawn("bash", ["tools/gate/verify-pr.sh", "1"], { cwd: work, env });
+  let out = "";
+  child.stderr.on("data", (text) => (out += text));
+  child.stdout.on("data", (text) => {
+    if (String(text).includes("== engine")) child.kill("SIGTERM");
+  });
+  const status = await new Promise((done) => child.on("close", done));
+  assert.equal(status, 1);
+  assert.match(out, /stopped by SIGTERM at: engine/);
+  assert.equal(git("worktree", "list").split("\n").length, 1);
+});
+
+test("a folder that cannot be removed does not change the result", () => {
+  const run = spawnSync("bash", ["tools/gate/verify-pr.sh", "1"], {
+    cwd: work,
+    encoding: "utf8",
+    env: propose({ files: { "web/app.js": "// LOCK\n" } }),
+  });
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.match(run.stdout, /PASSED head/);
+  const left = run.stderr.match(/Could not remove (\S+) \(/)?.[1];
+  // Root can remove anything, so there may be nothing left.
+  if (process.getuid() === 0) return;
+  assert.ok(existsSync(left), run.stderr);
+  chmodSync(join(left, "tree/build/locked"), 0o755);
+  rmSync(left, { recursive: true });
+  git("worktree", "prune");
 });
 
 test("the gate refuses a step that changes the tree, and runs main's tests on the new code", () => {
@@ -431,6 +523,7 @@ test("the gate refuses while stopped, or when the label cannot be read", () => {
   const stop = '[{"number":7}]';
   assert.match(gate({ files, stop }), /stopped by open issue #7/);
   assert.match(gate({ files, stop: "unreadable" }), /cannot read the "stop" label/);
+  assert.match(gate({ files, extra: { FAKE_LABELS: '[{"name":"stopped"}]' } }), /has no "stop" label/);
   assert.match(gate({ files, stop, args: ["--recovery"] }), /pure revert/);
   assert.match(gate({ files, args: ["--recovery"] }), /pure revert/);
   const revert = () => git("revert", "--no-edit", "HEAD");

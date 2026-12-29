@@ -38,7 +38,7 @@ machine with the toolchain image already built. The first run also builds the im
 | `node scenarios/run.mjs --quick --no-bench` | Smoke run of behaviour tests | 20 s |
 | `node scenarios/run.mjs --no-bench` | Behaviour tests, 10 seeds | 5 min |
 | `node tools/gate/browser-check.mjs --serve build/site --expect-commit "$(git rev-parse --short HEAD)"` | The built pages in an installed Chrome. After `./dev site` | under 1 min |
-| `tools/gate/verify-pr.sh <number>` | The merge gate, from a clean `main` (see `--help`) | minutes |
+| `tools/gate/verify-pr.sh <number>` | The merge gate, from a clean `main`. `--help` has its needs (`CHROME`, `CHROME_FLAGS`) and the clean-up after a kill | about 10 min |
 | `node .github/scripts/check-docs.mjs` | Relative links, and `CLAUDE.md` beside each `AGENTS.md` | 1 s |
 | `npm ci --ignore-scripts --prefix tools/release && bash tools/release/dry-run.sh` | Which version a fix, feature or breaking change gets. Needs Node 26.13 or later | under 1 min |
 
@@ -69,9 +69,11 @@ machine with the toolchain image already built. The first run also builds the im
 - A change to the engine's default behaviour raises `defaultsVersion` in `core/defaults.json` and gives a new reason.
 - Both checks run the workflow and tests of the pull request itself. So the merging agent also runs
   `tools/gate/verify-pr.sh <number>` from a clean checkout of `main`, and merges only the head it passed.
-- A change to what checks, builds or publishes (the list is `.github/scripts/needs-read.mjs`) is read by an
-  independent reviewing agent before merging, however green it is. The gate does not judge those files.
-- The gate refuses to mix them with product code. New tests may go with their code. Changing, deleting or
+- A change to what checks, builds or publishes, or to what agents are told (`AGENTS.md`, `CLAUDE.md`, `.claude/`), is
+  read by an independent reviewing agent before merging, however green it is. The list is
+  `.github/scripts/needs-read.mjs`. The gate does not judge those files.
+- The gate refuses to mix them with product code. New tests outside `tools/`, `scenarios/` and `.github/` may go with
+  their code. Changing, deleting or
   renaming an existing test or fixture needs its own pull request, merged first.
 - `tools/release/published.txt` changes with the product change that adds or removes the published file.
 - While an issue labelled `stop` is open, nothing merges but a proven pure revert (`--recovery`). It does not

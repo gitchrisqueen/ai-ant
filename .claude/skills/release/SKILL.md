@@ -1,6 +1,6 @@
 ---
 name: release
-description: How versions, releases and the Pages site work here, and how to undo one. Use for release failures, rollbacks, the baseline tag or enabling Pages.
+description: How versions, releases and the Pages site work here, how to undo one, and how to merge while a `stop` issue is open. Use for release failures, rollbacks, recovery merges, the `stop` label, the baseline tag or enabling Pages. Not for ordinary pull request review.
 ---
 
 # Releases

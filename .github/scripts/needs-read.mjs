@@ -4,20 +4,22 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
+// Letter case is ignored: on a disk that ignores it, `.GitHub/x` is `.github/x`.
 const RULES = [
-  /^\.github\//, // workflows, actions, check scripts, this list, lint settings
-  /^tools\/(release|gate)\//, // release config, pre-check, site checks, their lockfile, the merge gate
-  /^scenarios\/baseline\.json$/, // which scenarios must pass
-  /^web\/home\/highlight\.mjs$/, // run by the site build
-  /^(dev|LICENSE|THIRD-PARTY-NOTICES\.md)$/, // the build command, and the notices published with the site
-  /(^|\/)[^/]*Dockerfile[^/]*$|(^|\/)\.dockerignore$/,
-  /(^|\/)(package(-lock)?\.json|package\.blood|\.npmrc|[^/]*\.lockb?|[^/]*-lock\.(json|yaml))$/,
-  /(^|\/)(build|bake)[^/]*\.(mjs|cjs|js|py|sh)$/, // web/build-site.mjs and other builders
-  /^arena\/(index\.js|loader\.mjs)$/, // run by the site build, and by the real-engine test
-  /^(smoke\/|scenarios\/[^/]*\.mjs$)/, // smoke test, scenario runner, rules and loader
-  /(^|\/)test\/|\.test\.(mjs|cjs|js)$|_tests?\.blood$/,
-  /(^|\/)[^/]*\.config\.(mjs|cjs|js|json)$/,
-  /(^|\/)\.(gitignore|gitattributes|gitmodules|gitleaksignore|gitleaks\.toml|markdownlint[^/]*)$/,
+  /^\.github\//i, // workflows, actions, check scripts, this list, lint settings
+  /^tools\/(release|gate)\//i, // release config, pre-check, site checks, their lockfile, the merge gate
+  /^scenarios\/baseline\.json$/i, // which scenarios must pass
+  /^web\/home\/highlight\.mjs$/i, // run by the site build
+  /^(dev|LICENSE|THIRD-PARTY-NOTICES\.md)$/i, // the build command, and the notices published with the site
+  /(^|\/)[^/]*Dockerfile[^/]*$|(^|\/)\.dockerignore$/i,
+  /(^|\/)(package(-lock)?\.json|package\.blood|\.npmrc|[^/]*\.lockb?|[^/]*-lock\.(json|yaml))$/i,
+  /(^|\/)(build|bake)[^/]*\.(mjs|cjs|js|py|sh)$/i, // web/build-site.mjs and other builders
+  /^arena\/(index\.js|loader\.mjs)$/i, // run by the site build, and by the real-engine test
+  /^(smoke\/|scenarios\/[^/]*\.mjs$)/i, // smoke test, scenario runner, rules and loader
+  /(^|\/)test\/|\.test\.(mjs|cjs|js)$|_tests?\.blood$/i,
+  /(^|\/)[^/]*\.config\.(mjs|cjs|js|json)$/i,
+  /(^|\/)\.(gitignore|gitattributes|gitmodules|gitleaksignore|gitleaks\.toml|markdownlint[^/]*)$/i,
+  /^\.claude\/|(^|\/)(AGENTS|CLAUDE)\.md$/i, // what agents that merge and release are told to do
 ];
 
 export const needsRead = (path) => RULES.some((rule) => rule.test(path));

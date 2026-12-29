@@ -62,6 +62,14 @@ const MUST_READ = [
   ".gitleaksignore",
   "docs/.markdownlint.json",
   ".markdownlint-cli2.cjs",
+  "AGENTS.md",
+  "CLAUDE.md",
+  "scenarios/CLAUDE.md",
+  "web/x/AGENTS.md",
+  ".claude/skills/release/SKILL.md",
+  ".claude/settings.json",
+  ".GitHub/scripts/run-tests.mjs",
+  "Scenarios/baseline.json",
 ];
 
 test("every file that steers the checks, the build or publishing is flagged", () => {
