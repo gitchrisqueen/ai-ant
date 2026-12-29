@@ -1,24 +1,41 @@
 # docs
 
-The specification, the designs and the research notes.
+New here? Read the first group. To change the code, read the second. The third holds ideas.
+
+## Start here
+
+| File | What it is |
+|---|---|
+| [`classroom.md`](classroom.md) | Three experiments to try in the browser |
+| [`research/ants.md`](research/ants.md) | What is known about real ants, with sources |
+| [`scope.md`](scope.md) | The goal, what a new mechanism must meet, and the order of work |
+| [`2009-behaviour.md`](2009-behaviour.md) | What the 2009 Java program did, as far as its [source](../legacy/README.md) shows |
+
+## How it works now
 
 | File | What it is |
 |---|---|
 | [`contract.md`](contract.md) | The specification. The code follows it |
-| [`scope.md`](scope.md) | The goal, what a new mechanism must meet, and the order of work |
 | [`survival.md`](survival.md) | Why colonies died out, and the rule that fixed it |
-| [`graphics.md`](graphics.md) | Drawing design. It records which steps are built |
-| [`design.md`](design.md) | Proposal: evolution, memory, mechanisms, brains and the Arena |
-| [`inheritance-and-lab.md`](inheritance-and-lab.md) | Design: how genes are inherited, and an experiment page |
-| [`founding.md`](founding.md) | Design, not built: new colonies on the same map |
-| [`defence.md`](defence.md) | Proposal, not built: fighting and predators |
-| [`arena-scoring.md`](arena-scoring.md) | Proposal: how the Arena scores, and entries that decide |
-| [`arena-league.md`](arena-league.md) | Proposal, not built: a shared ranking |
-| [`jobs.md`](jobs.md) | Proposal, not built: jobs and body sizes |
-| [`rain-and-litter.md`](rain-and-litter.md) | Proposal, not built: leaves and puddles |
-| [`2009-behaviour.md`](2009-behaviour.md) | What the 2009 Java program did, as far as its [source](../legacy/README.md) shows |
-| [`research/`](research/) | Sourced notes: ants, learning, benchmarks and AI in the browser |
-| `images/` | Pictures used by the root README |
+| [`graphics.md`](graphics.md) | Drawing design. Only some of its steps are built |
+
+## Ideas, not built
+
+Some of these have had a part built since they were written. The [specification](contract.md) says what the code does.
+
+| File | What it is |
+|---|---|
+| [`design.md`](design.md) | Evolution, memory, mechanisms, brains and the Arena |
+| [`inheritance-and-lab.md`](inheritance-and-lab.md) | How genes are inherited (one queen is built), and an experiment page |
+| [`founding.md`](founding.md) | New colonies on the same map |
+| [`defence.md`](defence.md) | Fighting and predators |
+| [`jobs.md`](jobs.md) | Jobs and body sizes |
+| [`rain-and-litter.md`](rain-and-litter.md) | Leaves and puddles |
+| [`arena-scoring.md`](arena-scoring.md) | How the Arena scores, and entries that decide |
+| [`arena-league.md`](arena-league.md) | A shared ranking |
+
+Other notes on learning, benchmarks and AI in the browser are in [`research/`](research/). Pictures for the root
+README are in `images/`.
 
 Check the links from the repository root:
 
