@@ -6,10 +6,12 @@ import { pathToFileURL } from "node:url";
 
 const ENGINE = /^(core\/|dev$)|(^|\/)[^/]*Dockerfile[^/]*$/;
 const BEHAVIOUR = /^(scenarios|arena)\//;
+// League data: no scenario reads it, and an entry pull request must stay short.
+const LEAGUE_DATA = /^arena\/league\/(entries\/[^/]+\/[^/]+\.json|standings\.json|STANDINGS\.md)$/;
 
 export function decide(files) {
   const engine = files.some((f) => ENGINE.test(f));
-  const run = engine || files.some((f) => BEHAVIOUR.test(f));
+  const run = engine || files.some((f) => BEHAVIOUR.test(f) && !LEAGUE_DATA.test(f));
   const why = run ? "the engine, the scenarios or the Arena changed" : "nothing in core/, scenarios/, arena/, dev or a Dockerfile changed";
   return { run, engine, why };
 }

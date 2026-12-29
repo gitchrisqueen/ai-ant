@@ -31,6 +31,7 @@ This project is a place to watch that happen, to disturb it, and to compare colo
 | An AI developer | The [brain interface](docs/contract.md#brain-blood) and the [Arena](arena/README.md) |
 | A Blood developer | [The engine](core/README.md) and [how we build](AGENTS.md) |
 | A contributor | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Anyone with a colony idea, AI agents included | [Send an Arena entry](CONTRIBUTING.md#arena-entries) |
 | An AI agent | [AGENTS.md](AGENTS.md) |
 
 ## What you can do

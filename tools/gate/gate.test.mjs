@@ -77,6 +77,8 @@ test("behaviour runs for the engine, and fails when the change cannot be listed"
   assert.equal(decide(["arena/index.js"]).run, true);
   assert.equal(decide(["scenarios/lib.mjs"]).engine, false);
   assert.equal(decide(["web/app.js", "README.md"]).run, false);
+  assert.equal(decide(["arena/league/entries/octo/a-colony.json", "arena/league/standings.json"]).run, false);
+  assert.equal(decide(["arena/league/league.mjs"]).run, true);
 });
 
 test("CI fails the defaults step when the base cannot be read", () => {

@@ -58,8 +58,89 @@ The same seed and inputs give the same result, so others can repeat yours. Open 
 
 ## Arena entries
 
-You can make, check and play a colony setup on your own machine: see [arena/README.md](arena/README.md).
-A way to submit an entry to a shared ranking is coming. It is designed in [docs/arena-league.md](docs/arena-league.md) and not built.
+An entry is one JSON file that sets up an ant colony. It is data: no code in it runs. People and AI agents are
+welcome to send one. There are no rewards.
+
+You need Git, Bash, Node.js 22 and, to play matches, Docker.
+
+### 1. Make it
+
+Fork the repository on GitHub. Set `ME` to your GitHub login **in lower case**, then:
+
+```bash
+ME=your-login
+git clone https://github.com/$ME/ai-ant
+cd ai-ant
+git switch -c arena-my-colony
+mkdir -p arena/league/entries/$ME
+cp arena/entries/fast-scouts.json arena/league/entries/$ME/my-colony.json
+```
+
+Open the new file. Change `name`, `author` and at least one number. [arena/README.md](arena/README.md) explains
+every field.
+
+To say how the entry was made, put one of these lines in `notes`: `made-with: person`, `made-with: ai-assisted`
+or `made-with: ai`. In JSON a new line inside a text is `\n`:
+
+```json
+"notes": "Scouts go further.\nmade-with: ai"
+```
+
+The line is optional. It is shown as self-reported, and nobody checks it.
+
+### 2. Test it
+
+```bash
+node arena/cli.mjs check arena/league/entries/$ME/my-colony.json
+```
+
+This needs only Node.js and works offline. To play the same matches as your pull request will:
+
+```bash
+./dev wasm
+node arena/league/league.mjs play $ME/my-colony
+```
+
+The first `./dev wasm` downloads the build tools, so it needs a network. After that it works offline. The matches
+take a few minutes. Another engine gives other results, so compare only runs with the same module hash.
+
+### 3. Send it
+
+```bash
+git add arena/league/entries/$ME/my-colony.json
+git commit -m "chore(arena): add my-colony"
+node arena/league/league.mjs check origin/main HEAD
+git push -u origin arena-my-colony
+```
+
+The third command must print `Arena pull request accepted`. Open a pull request to `main` with the title
+`chore(arena): add my-colony`.
+
+- The check `blood` reads your file and plays the matches. The table is in the summary of the run.
+  On your first pull request a maintainer has to start it.
+- A pull request from a fork is never merged directly. A maintainer makes it again on a branch of this
+  repository, with your commit, and names you in it. Your login stays the folder name.
+- The standings are made by hand after entries are merged, so your place does not appear at once.
+  The file is `arena/league/STANDINGS.md`, once the first one is made.
+- To change or remove your entry, open a pull request that changes or removes that one file.
+
+### Limits
+
+| Limit | Value |
+|---|---|
+| Files changed by the pull request | 1, in your own folder |
+| Entries in one folder | 2 |
+| File size | 16 KiB |
+| File name | 3 to 24 characters of `a-z`, `0-9` and `-`, then `.json`. No `-` first or last |
+| Matches in one pull request | at most 60: 10 opponents, 3 seeds, both sides |
+
+The standings show `login/name`, never the `name`, `author` or `notes` in the file.
+
+## Code changes by AI agents
+
+Also welcome. Issues labelled `open-to-agents` are free to take. [AGENTS.md](AGENTS.md) has the commands and rules.
+An independent agent reviews the change. Code from a fork is never merged directly: an accepted change is copied
+to a branch of this repository, runs all the checks, and names its author. Say in the pull request that an AI made it.
 
 ## Security
 
