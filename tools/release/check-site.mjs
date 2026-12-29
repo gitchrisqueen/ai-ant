@@ -6,6 +6,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ALLOWED = new Set([".html", ".js", ".mjs", ".css", ".json", ".wasm", ".txt", ".png", ".jpg", ".svg", ".ico", ".webp", ".mp4", ".webm"]);
 // Command-line and test tooling that a browser never loads.
 const NODE_ONLY = /(^|\/)(arena\/(cli|tune|loader|worker)\.mjs|package(-lock)?\.json)$/;
+const MODEL_LOADER = /(^|\/)strategist\/(worker\.js|adapters\/)/;
+const MODEL_HOST_OR_RUNTIME = /transformers\.js|@huggingface\/transformers|\bwllama\b|onnxruntime-web|huggingface\.co|cdn\.jsdelivr\.net/i;
+const MODEL_BUTTON = /data-strat-mode\s*=\s*["']ai["']/i;
 const HOME_PATH = /\/home\/[\w.-]+\/|\/Users\/[\w.-]+\/|[A-Za-z]:\\{1,2}Users\\/;
 
 export function problems(path) {
@@ -15,11 +18,17 @@ export function problems(path) {
   if (stat.isDirectory()) return readdirSync(path).flatMap((name) => problems(join(path, name)));
   const found = [];
   if (NODE_ONLY.test(path)) found.push(`${path}: Node-only file in a public build`);
-  if (!ALLOWED.has(extname(path).toLowerCase())) found.push(`${path}: file type is not on the allow-list`);
+  if (MODEL_LOADER.test(path)) found.push(`${path}: model loader in a public build`);
+  const ext = extname(path).toLowerCase();
+  if (!ALLOWED.has(ext)) found.push(`${path}: file type is not on the allow-list`);
   const text = readFileSync(path, "latin1");
   if (/[#@] sourceMappingURL=/.test(text)) found.push(`${path}: points to a source map`);
   if (HOME_PATH.test(text)) found.push(`${path}: contains a home path`);
   if (/\bAI_MODELS\s*=\s*true\b/.test(text)) found.push(`${path}: the AI models are switched on`);
+  if (ext === ".html" && MODEL_BUTTON.test(text)) found.push(`${path}: offers an AI model download`);
+  if (ext === ".html" && !/\bAI_MODELS\s*=\s*false\b/.test(text) && MODEL_HOST_OR_RUNTIME.test(text)) {
+    found.push(`${path}: names a model host or runtime`);
+  }
   return found;
 }
 
@@ -67,8 +76,18 @@ export function layoutProblems(site) {
   // The published page offers no model download.
   if (split) {
     const flags = join(site, "simulation", "flags.js");
-    if (!existsSync(flags) || readFileSync(flags, "utf8").trim() !== "export const AI_MODELS = false;") {
-      found.push(`${flags}: must say AI_MODELS = false and nothing else`);
+    if (existsSync(flags)) {
+      if (readFileSync(flags, "utf8").trim() !== "export const AI_MODELS = false;") {
+        found.push(`${flags}: must say AI_MODELS = false and nothing else`);
+      }
+    } else {
+      for (const name of readdirSync(site, { recursive: true })) {
+        const file = join(site, name);
+        if (lstatSync(file).isDirectory()) continue;
+        if (MODEL_HOST_OR_RUNTIME.test(readFileSync(file, "latin1"))) {
+          found.push(`${file}: names a model host or runtime`);
+        }
+      }
     }
   }
   return found;

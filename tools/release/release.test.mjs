@@ -57,8 +57,9 @@ test("site layout: one page, or a home page without the engine and the simulatio
   const home = '<a href="simulation/">Start</a> <a href="https://example.com/">elsewhere</a> <!-- ant.wasm -->';
   const play = '<script src="app.js"></script>';
   const flags = "export const AI_MODELS = false;\n";
-  const good = { "index.html": home, "simulation/index.html": play, "simulation/app.js": 'fetch("ant.wasm")', "simulation/flags.js": flags };
+  const good = { "index.html": home, "simulation/index.html": play, "simulation/app.js": 'fetch("ant.wasm")' };
   assert.deepEqual(layoutProblems(site(good)), []);
+  assert.deepEqual(layoutProblems(site({ ...good, "simulation/flags.js": flags })), []);
 
   const cases = [
     [{ "index.html": home }, /page is missing/],
@@ -70,7 +71,8 @@ test("site layout: one page, or a home page without the engine and the simulatio
     [{ ...good, "index.html": '<img srcset="a.webp 1x, gone.webp 2x" src="a.webp">', "a.webp": "" }, /gone\.webp is not in the site/],
     [{ ...good, "simulation/flags.js": "export const AI_MODELS = true;\n" }, /AI_MODELS = false/],
     [{ ...good, "simulation/flags.js": "// AI_MODELS = false\nexport const AI_MODELS = 1;\n" }, /AI_MODELS = false/],
-    [{ "index.html": home, "simulation/index.html": play, "simulation/app.js": "" }, /AI_MODELS = false/],
+    [{ ...good, "simulation/app.js": 'fetch("https://huggingface.co/model")' }, /model host or runtime/],
+    [{ ...good, "simulation/app.js": 'import("https://cdn.jsdelivr.net/npm/@wllama/wllama")' }, /model host or runtime/],
   ];
   for (const [files, expected] of cases) assert.match(layoutProblems(site(files)).join("\n"), expected);
 });
@@ -103,14 +105,26 @@ test("a repository with a home page must build both pages, one without may build
   assert.match(layoutProblems(site).join("\n"), /simulation\/index\.html: page is missing/);
 });
 
-test("video is allowed, and a page with the AI models switched on is refused", () => {
+test("video is allowed, and a page that can load a model is refused", () => {
   const root = mkdtempSync(join(tmpdir(), "media-"));
   writeFileSync(join(root, "a.mp4"), "x");
   writeFileSync(join(root, "a.webm"), "x");
   writeFileSync(join(root, "a.jpg"), "x");
   assert.deepEqual(problems(root), []);
-  writeFileSync(join(root, "ai-ant.html"), "<script>const AI_MODELS = true;</script>");
-  assert.equal(problems(root).length, 1);
+  for (const [name, text] of [
+    ["ai-ant.html", "<script>const AI_MODELS = true;</script>"],
+    ["ai-ant.html", '<button data-strat-mode="ai">AI model</button>'],
+    ["ai-ant.html", '<script>const u = "https://huggingface.co/x";</script>'],
+    ["ai-ant.html", '<script>const r = "transformers.js";</script>'],
+    ["ai-ant.html", '<script>const r = "wllama";</script>'],
+    ["strategist/worker.js", ""],
+    ["strategist/adapters/index.js", ""],
+  ]) {
+    const bad = mkdtempSync(join(tmpdir(), "model-"));
+    mkdirSync(join(bad, "strategist", "adapters"), { recursive: true });
+    writeFileSync(join(bad, name), text);
+    assert.equal(problems(bad).length > 0, true, name);
+  }
 });
 
 test("the published site is exactly the listed files", () => {

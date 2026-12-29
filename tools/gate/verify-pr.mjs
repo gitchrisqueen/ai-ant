@@ -284,7 +284,7 @@ async function judge({ main, head, revert, files, overlay }, work, limit) {
   for (const { status, path } of overlay) if (status !== "D") lay("checkout", "--quiet", head, "--", path);
   pinned = pin(tree);
   const commit = head.slice(0, 7);
-  const env = { AI_ANT_COMMIT: commit, AI_ANT_VERSION: "dev", AI_ANT_AI_MODELS: "0" };
+  const env = { AI_ANT_COMMIT: commit, AI_ANT_VERSION: "dev" };
   if (engine) {
     await step("Blood check", "./dev", ["check"]);
     await step("Blood tests", "./dev", ["test"]);
