@@ -60,7 +60,8 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 | 6 | Pull toward scent |
 | 7 | How much trail to leave |
 | 8 to 66 | Network weights and biases, from -4 to 4: 40 + 4, then 12 + 3 |
-| 67 to 71 | Unused, 0 |
+| 67 to 70 | Unused, 0 |
+| 71 | Stay-home threshold, used only with key 18 on. 0 with it off. The brain does not read it |
 
 **Inputs (`obs`):**
 
@@ -144,8 +145,26 @@ ant_hash(handle: u64) -> u64
 | 7 | Share of food fed to brood, per colony | 0 to 1 |
 | 8 | Adults at the start, per colony, default 100. Only before the first step | 1 to 10,000 |
 | 9 | Who breeds, whole world: only 2 (one queen) is accepted, before the first step, as a no-op; every other value and any call after the first step is refused and changes nothing | 2 |
+| 18 | Job switching, whole world, off by default. Only before the first step | 0 or 1 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
+
+**Job switching (key 18 = 1).** Each ant decides for itself when to leave the nest. Key 5 then does nothing.
+
+- A trip ends when the ant delivers a load, or when it is in the nest area with less than 0.35 energy. The ant then rests.
+- A resting ant with at least 0.75 energy decides once a second, at a tick its id picks. Its chance of leaving is
+  `0.08 × (urge − own + 0.5)`, kept between 0 and 0.08.
+- `urge = 0.5 × success + 0.4 × (age − 0.5) + 0.5 × missing`.
+- `own` is gene 71 plus a fixed offset from −0.2 to 0.2 that comes from the seed and the ant's id.
+- `success`: of the ants that came into its nest in the last five seconds, the share that brought food. It starts at 0.5,
+  and with no returns the last value stays.
+- `age`: 0 at hatching, 1 at the end of the ant's life span.
+- `missing`: `1 − meetings / 0.036`, kept from −1 to 1. Meetings are homecomers per resting ant per second over the last
+  five seconds. It is 0 for the first five seconds.
+- A queen's three sets get a gene 71 within 0.08 of 0.5, or exactly 0.5 for genes given by `ant_set_founder`. A worker
+  inherits it like any other gene.
+- An ant's draws come from the seed, its id and the tick, never from the world's random state.
+- With the key off, every world and `ant_hash` is as without this rule.
 
 **Helper ranges:** `rng_u01` maps any 32-bit unsigned word to a float from 0 up to, not including, 1 (`0 <= v < 1`). `wrap_tau` maps any finite angle in radians to a float from 0 to 2π inclusive (`0 <= v <= 2π`; a tiny negative angle plus 2π rounds to 2π in 32-bit float).
 

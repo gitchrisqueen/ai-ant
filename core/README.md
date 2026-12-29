@@ -9,6 +9,7 @@ The engine and the ant brains, written in Blood and built to `build/ant.wasm` wi
 | `step.blood` | One tick: sense, move, pick up, scent, life cycle |
 | `brain.blood` | Decisions, starting genes and inheritance |
 | `engine_tests.blood`, `brain_tests.blood` | Unit tests |
+| `jobs_tests.blood` | Unit tests of job switching (key 18) |
 | `package.blood` | Package name and the exported symbol pattern |
 
 From the repository root:

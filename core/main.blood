@@ -376,6 +376,15 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
         // One queen is the only rule: accept 2 before the first step as a no-op.
         return w.tick == 0u32 && value == 2.0f32
     }
+    if key == 18u32 {
+        if w.tick != 0u32 || (value != 0.0f32 && value != 1.0f32) { return false }
+        w.jobs = value == 1.0f32
+        for c in 0u32..w.colonies {
+            set_job_genes(mut w, c)
+        }
+        rebirth_daughters(mut w)
+        return true
+    }
     false
 }
 
@@ -456,6 +465,19 @@ priv fn compute_hash(w: World) -> u64 {
         h = hash_u64(h, w.total_delivered[c].to_bits())
         h = hash_u64(h, w.highest_gen[c].to_u64())
         h = hash_u64(h, w.lay_timer[c].to_bits())
+    }
+    // Only with job switching on, so that every hash with it off is as before.
+    if w.jobs {
+        h = hash_u64(h, 18u64)
+        for k in 0u64..JOB_BUCKETS * 2u64 {
+            h = hash_u64(h, w.job_home[k].to_u64())
+            h = hash_u64(h, w.job_fed[k].to_u64())
+            h = hash_u64(h, w.job_rest[k].to_u64())
+        }
+        for c in 0u64..w.colonies.to_u64() {
+            h = hash_f32(h, w.job_success[c])
+            h = hash_f32(h, w.job_missing[c])
+        }
     }
     for i in 0u64..w.alive.to_u64() {
         h = hash_f32(h, w.ant_x[i])

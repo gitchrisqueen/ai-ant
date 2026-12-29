@@ -51,6 +51,15 @@ priv const SPATIAL_SHIFT: u32 = 7
 priv const LAY_COST: f64 = 3000.0
 // Ticks without food after which an unfed larva dies (60 s).
 priv const HUNGER_LIMIT: u16 = 1800
+// Job switching (key 18, docs/contract.md). The gene of an ant's own stay-home threshold.
+priv const JOB_GENE: u64 = 71
+// A nest counts its homecomers in this many buckets of one second each.
+priv const JOB_BUCKETS: u64 = 5
+priv const JOB_BUCKET_TICKS: u32 = 30
+// Homecomers per resting ant per second that call for no extra ants and no fewer.
+priv const JOB_MEETINGS: f32 = 0.036
+// The largest chance per second that a resting ant leaves.
+priv const JOB_CHANCE: f32 = 0.08
 
 @overflow(wrap)
 priv fn world_rng_next(r: u32) -> u32 {
@@ -129,6 +138,18 @@ priv struct World {
     mutation_rate: f32
     temperature: f32
     food_spawn_accum: f32
+
+    // Key 18, job switching. All of it stays untouched, and out of the hash, while the key is off.
+    jobs: bool
+    // Per bucket and colony, at [bucket * 2 + colony]: ants that came in, those of them that
+    // brought food, and the resting ant-ticks.
+    job_home: [u32; 10]
+    job_fed: [u32; 10]
+    job_rest: [u32; 10]
+    // What a resting ant of each nest goes by: the share that came in with food, and how far
+    // the homecomers are below the usual number, from -1 to 1.
+    job_success: [f32; 2]
+    job_missing: [f32; 2]
 
     // Per-colony settings & state (fixed 2 colonies)
     outside_share: [f32; 2]
@@ -336,6 +357,13 @@ priv fn world_new(
         mutation_rate: 0.10f32
         temperature: 0.65f32
         food_spawn_accum: 0.0f32
+
+        jobs: false
+        job_home: [0u32; 10]
+        job_fed: [0u32; 10]
+        job_rest: [0u32; 10]
+        job_success: [0.5f32, 0.5f32]
+        job_missing: [0.0f32, 0.0f32]
 
         outside_share: [0.35f32, 0.35f32]
         scent_strength: [1.0f32, 1.0f32]
@@ -558,6 +586,21 @@ priv fn crown_queen(mut w: World, c: u32) {
             }
         }
     }
+    if w.jobs { set_job_genes(mut w, c) }
+}
+
+// The threshold gene of a queen's three sets: 0.5 for founder genes that were given, else
+// within 0.08 of it. The draw leaves the world's stream where it is.
+priv fn set_job_genes(mut w: World, c: u32) {
+    let cu = c.to_u64()
+    for s in 0u64..QUEEN_SETS {
+        let value: f32 = 0.5f32
+        if w.jobs && !w.has_founder[cu] {
+            let r = mix32(w.rng ^ mix32(c * 3u32 + s.to_u32()) ^ 0x2545_F491u32)
+            value += (rng_u01(r) - rng_u01(mix32(r))) * 0.08f32
+        }
+        w.queen_genes[cu * QUEEN_FLOATS + s * GENES + JOB_GENE] = if w.jobs { value } else { 0.0f32 }
+    }
 }
 
 // One worker of the queen: an egg cell from A and B, then the average of that cell and M.
@@ -574,6 +617,15 @@ priv fn queen_child(w: World, c: u32, mut child: [f32; 72], rand: u32) -> u32 {
     )
     for k in 0u64..GENES {
         child[k] = (child[k] + w.queen_genes[m + k]) * 0.5f32
+    }
+    // The brain's inheritance leaves the threshold gene at 0. It follows the same rule as the
+    // others, with a draw of its own, so that the world's stream is the same with the key off.
+    if w.jobs {
+        let r = mix32(rand ^ 0x9216_D5D9u32)
+        let from = if (r & 1u32) == 0u32 { a } else { b }
+        let change = rng_u01(mix32(r)) - rng_u01(mix32(mix32(r)))
+        let cell = clamp_f32(w.queen_genes[from + JOB_GENE] + change * w.mutation_rate * 0.25f32, 0.0f32, 1.0f32)
+        child[JOB_GENE] = (cell + w.queen_genes[m + JOB_GENE]) * 0.5f32
     }
     next
 }

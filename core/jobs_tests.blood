@@ -1,0 +1,110 @@
+namespace antcore
+
+// Key 18, job switching: each resting ant leaves the nest for itself (docs/contract.md).
+
+@budget(max_heap_allocs: 0)
+priv fn jobs_step_no_alloc(mut w: World) {
+    step_one_tick(mut w)
+}
+
+test "jobs: key 18 takes 0 or 1, only before the first step, and 0 gives back the old world" {
+    let h = ant_new(5u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32)
+    let start = ant_hash(h)
+    assert !ant_set(h, 0u32, 18u32, 2.0f32)
+    assert !ant_set(h, 0u32, 18u32, 0.5f32)
+    assert ant_hash(h) == start
+    assert ant_set(h, 0u32, 18u32, 1.0f32)
+    assert ant_hash(h) != start
+    assert ant_set(h, 0u32, 18u32, 0.0f32)
+    assert ant_hash(h) == start
+    assert ant_step(h, 1u32) == 1u32
+    let stepped = ant_hash(h)
+    assert !ant_set(h, 0u32, 18u32, 1.0f32)
+    assert ant_hash(h) == stepped
+    assert ant_free(h)
+}
+
+test "jobs: the threshold gene is near 0.5 with the key on and 0 with it off" {
+    let genes = Vec.filled<f32>(216u64, -1.0f32)
+    let h = ant_new(5u32, 256u32, 160u32, 400u32, 1u32, 0u32, 0u32)
+    assert ant_read_queen(h, 0u32, mut genes) == 1u32
+    assert genes[71] == 0.0f32 && genes[143] == 0.0f32 && genes[215] == 0.0f32
+    assert ant_set(h, 0u32, 18u32, 1.0f32)
+    assert ant_read_queen(h, 0u32, mut genes) == 1u32
+    for s in 0u64..3u64 {
+        let v = genes[s * 72u64 + 71u64]
+        assert v >= 0.42f32 && v <= 0.58f32
+    }
+    let ant = Vec.filled<f32>(72u64, -1.0f32)
+    assert ant_read_genes(h, 1u32, mut ant) == 1u32
+    assert ant[71] > 0.3f32 && ant[71] < 0.7f32
+    assert ant_free(h)
+}
+
+test "jobs: given founder genes start at a threshold of 0.5, in either order" {
+    let genes = Vec.filled<f32>(72u64, 0.5f32)
+    let a = ant_new(9u32, 256u32, 160u32, 200u32, 1u32, 0u32, 0u32)
+    assert ant_set(a, 0u32, 18u32, 1.0f32)
+    assert ant_set_founder(a, 0u32, genes)
+    let b = ant_new(9u32, 256u32, 160u32, 200u32, 1u32, 0u32, 0u32)
+    assert ant_set_founder(b, 0u32, genes)
+    assert ant_set(b, 0u32, 18u32, 1.0f32)
+    assert ant_hash(a) == ant_hash(b)
+    let out = Vec.filled<f32>(216u64, -1.0f32)
+    assert ant_read_queen(a, 0u32, mut out) == 1u32
+    assert out[71] == 0.5f32 && out[143] == 0.5f32 && out[215] == 0.5f32
+    assert ant_free(a)
+    assert ant_free(b)
+}
+
+test "jobs: more success, more age and fewer homecomers raise the chance, within 0 and 0.08" {
+    let base = job_chance(0.5f32, 0.5f32, 0.0f32, 0.5f32)
+    assert base > 0.0199f32 && base < 0.0201f32
+    assert job_chance(1.0f32, 0.5f32, 0.0f32, 0.5f32) > base
+    assert job_chance(0.5f32, 0.9f32, 0.0f32, 0.5f32) > base
+    assert job_chance(0.5f32, 0.5f32, 0.5f32, 0.5f32) > base
+    assert job_chance(0.5f32, 0.5f32, 0.0f32, 0.7f32) < base
+    assert job_chance(0.0f32, 0.0f32, -1.0f32, 1.0f32) == 0.0f32
+    assert job_chance(1.0f32, 1.0f32, 1.0f32, -0.2f32) == 0.08f32
+}
+
+test "jobs: ants rest and leave, and the same seed gives the same world" {
+    let a = ant_new(11u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32)
+    let b = ant_new(11u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32)
+    assert ant_set(a, 0u32, 18u32, 1.0f32)
+    assert ant_set(b, 0u32, 18u32, 1.0f32)
+    assert ant_step(a, 1800u32) == 1800u32
+    for _ in 0u32..1800u32 {
+        let _ = ant_step(b, 1u32)
+    }
+    assert ant_hash(a) == ant_hash(b)
+    let ants = Vec.filled<f32>(3200u64, 0.0f32)
+    let n = ant_read_ants(a, mut ants).to_u64()
+    let resting = 0u32
+    let outside = 0u32
+    for i in 0u64..n {
+        if ants[i * 8u64 + 3u64] == 2.0f32 { resting += 1u32 } else { outside += 1u32 }
+    }
+    assert resting > 0u32 && outside > 0u32
+    assert ant_free(a)
+    assert ant_free(b)
+}
+
+test "jobs: with the key on, the share outside (key 5) changes nothing an ant does" {
+    let a = ant_new(3u32, 256u32, 160u32, 400u32, 1u32, 0u32, 0u32)
+    let b = ant_new(3u32, 256u32, 160u32, 400u32, 1u32, 0u32, 0u32)
+    assert ant_set(a, 0u32, 18u32, 1.0f32)
+    assert ant_set(b, 0u32, 18u32, 1.0f32)
+    assert ant_set(b, 0u32, 5u32, 0.9f32)
+    assert ant_step(a, 900u32) == 900u32
+    assert ant_step(b, 900u32) == 900u32
+    let one = Vec.filled<f32>(3200u64, 0.0f32)
+    let two = Vec.filled<f32>(3200u64, 0.0f32)
+    let n = ant_read_ants(a, mut one)
+    assert ant_read_ants(b, mut two) == n
+    for i in 0u64..n.to_u64() * 8u64 {
+        assert one[i] == two[i]
+    }
+    assert ant_free(a)
+    assert ant_free(b)
+}

@@ -527,7 +527,13 @@ priv fn step_one_tick(mut w: World) {
             if dnx * dnx + dny * dny <= NEST_RADIUS * NEST_RADIUS {
                 w.food_stored[cu] += 1.0f64
                 w.total_delivered[cu] += 1.0f64
-                w.ant_state[i] = STATE_SEARCH
+                // With job switching, a delivery ends the trip.
+                if w.jobs {
+                    w.ant_state[i] = STATE_NEST
+                    job_came_in(mut w, cu, true)
+                } else {
+                    w.ant_state[i] = STATE_SEARCH
+                }
                 w.ant_fresh[i] = 1.0f32
                 w.ant_wall_timer[i] = 0u8
                 w.ant_wall_side[i] = 0i8
@@ -675,8 +681,23 @@ priv fn step_lifecycle(
         w.ant_energy[i] = e
         w.ant_age[i] = age
 
-        // Inside-nest <-> foraging transitions based on key 5 (outside_share).
-        if st == STATE_NEST {
+        // Inside-nest <-> foraging transitions: each ant for itself with key 18, else key 5.
+        if w.jobs {
+            if st == STATE_NEST {
+                w.job_rest[job_bucket(w) + cu] += 1u32
+                if e >= 0.75f32 && job_leaves(w, i) {
+                    let hi = trig_index(rng_u01(job_draw(w, i, 0x7F4A_7C15u32)) * std.f32.TAU)
+                    w.ant_state[i] = STATE_SEARCH
+                    w.ant_heading[i] = hi.to_f32() * (std.f32.TAU / 1024.0f32)
+                    w.ant_dir_x[i] = w.cos_lut[hi]
+                    w.ant_dir_y[i] = w.sin_lut[hi]
+                    w.ant_fresh[i] = 1.0f32
+                }
+            } else if st == STATE_SEARCH && in_nest && e < 0.35f32 {
+                w.ant_state[i] = STATE_NEST
+                job_came_in(mut w, cu, false)
+            }
+        } else if st == STATE_NEST {
             if e >= 0.75f32 && col_outside[cu] < target_out[cu] {
                 w.rng = world_rng_next(w.rng)
                 let head = rng_u01(w.rng) * std.f32.TAU
@@ -697,6 +718,7 @@ priv fn step_lifecycle(
 
         i += 1u64
     }
+    if w.jobs && (w.tick + 1u32) % JOB_BUCKET_TICKS == 0u32 { job_new_second(mut w) }
 
     // Snapshot existing brood count before laying so newly laid eggs wait until next tick to advance.
     let existing_brood = w.brood_count.to_u64()
@@ -849,6 +871,69 @@ priv fn step_lifecycle(
             b += 1u64
         }
     }
+}
+
+// Where this second's counts start.
+priv fn job_bucket(w: World) -> u64 {
+    ((w.tick / JOB_BUCKET_TICKS).to_u64() % JOB_BUCKETS) * 2u64
+}
+
+priv fn job_came_in(mut w: World, cu: u64, fed: bool) {
+    let at = job_bucket(w) + cu
+    w.job_home[at] += 1u32
+    if fed { w.job_fed[at] += 1u32 }
+}
+
+// At the end of each second: what the last five seconds looked like, then an empty bucket.
+priv fn job_new_second(mut w: World) {
+    for c in 0u64..w.colonies.to_u64() {
+        let home: u32 = 0u32
+        let fed: u32 = 0u32
+        let rest: u32 = 0u32
+        for b in 0u64..JOB_BUCKETS {
+            home += w.job_home[b * 2u64 + c]
+            fed += w.job_fed[b * 2u64 + c]
+            rest += w.job_rest[b * 2u64 + c]
+        }
+        // With no returns the last share stays.
+        if home > 0u32 { w.job_success[c] = fed.to_f32() / home.to_f32() }
+        // No judgement on the homecomers before five seconds have passed.
+        if w.tick + 1u32 >= JOB_BUCKET_TICKS * JOB_BUCKETS.to_u32() && rest > 0u32 {
+            let meetings = home.to_f32() * JOB_BUCKET_TICKS.to_f32() / rest.to_f32()
+            w.job_missing[c] = clamp_f32(1.0f32 - meetings / JOB_MEETINGS, -1.0f32, 1.0f32)
+        }
+    }
+    let next = (((w.tick + 1u32) / JOB_BUCKET_TICKS).to_u64() % JOB_BUCKETS) * 2u64
+    for c in 0u64..2u64 {
+        w.job_home[next + c] = 0u32
+        w.job_fed[next + c] = 0u32
+        w.job_rest[next + c] = 0u32
+    }
+}
+
+// An ant's own random number for this tick. It comes from the seed, its id and the tick, never
+// from the world's stream.
+priv fn job_draw(w: World, i: u64, salt: u32) -> u32 {
+    mix32(mix32(w.seed ^ salt ^ mix32(w.ant_id[i])) ^ w.tick)
+}
+
+// The chance per second that a resting ant leaves, from 0 to JOB_CHANCE. Its urge comes from what
+// comes home to its nest and from its age. Its threshold is its gene and its own fixed offset.
+priv fn job_chance(success: f32, age: f32, missing: f32, threshold: f32) -> f32 {
+    let urge = 0.5f32 * success + 0.4f32 * (age - 0.5f32) + 0.5f32 * missing
+    clamp_f32(JOB_CHANCE * (urge - threshold + 0.5f32), 0.0f32, JOB_CHANCE)
+}
+
+// Asked every tick, answered once a second for each ant, at a tick its id picks.
+priv fn job_leaves(w: World, i: u64) -> bool {
+    let id = w.ant_id[i]
+    if (w.tick + id) % JOB_BUCKET_TICKS != 0u32 { return false }
+    let cu = w.ant_colony[i].to_u64()
+    let offset = rng_u01(mix32(w.seed ^ 0x6C8E_9CF5u32 ^ mix32(id))) * 0.4f32 - 0.2f32
+    let age = clamp_f32(w.ant_age[i] / w.ant_max_age[i], 0.0f32, 1.0f32)
+    let threshold = w.ant_genes[i * GENES + JOB_GENE] + offset
+    let chance = job_chance(w.job_success[cu], age, w.job_missing[cu], threshold)
+    rng_u01(job_draw(w, i, 0x1B87_3593u32)) < chance
 }
 
 priv fn hatch_brood(mut w: World, b: u64) {
