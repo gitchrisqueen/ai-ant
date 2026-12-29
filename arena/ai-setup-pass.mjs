@@ -68,14 +68,14 @@ const ai = answers.filter((a) => a.ok).map((a) => row(a.file, a.entry));
 const middle = ai.length ? median(ai.map((r) => r.food)) : null;
 const assistants = new Set(answers.map((a) => a.assistant)).size;
 const complete = answers.length === 10 && assistants >= 3;
+const valid = answers.filter((a) => a.ok).length;
 const result = {
   engineSha256: createHash("sha256").update(wasm).digest("hex"),
   seeds: SEEDS, worlds: WORLDS, ticks: TICKS, randomSeed: RANDOM_SEED,
   answers: answers.map(({ file, assistant, ok, errors }) => ({ file, assistant, ok, errors })),
-  point1: complete ? { pass: answers.filter((a) => a.ok).length >= 9 } : { pass: null, missing: `needs 10 answers from 3 assistants; has ${answers.length} from ${assistants}` },
-  point2: complete && middle !== null
-    ? { pass: beats(middle) >= 80, middleFood: middle, beatsRandomPercent: beats(middle) }
-    : { pass: null, missing: "needs the ten answers" },
+  // `pass` stays null unless there are ten answers from three assistants. The numbers are given either way.
+  point1: { pass: complete ? valid >= 9 : null, answers: answers.length, assistants, valid },
+  point2: { pass: complete && middle !== null ? beats(middle) >= 80 : null, middleFood: middle, beatsRandomPercent: middle === null ? null : beats(middle) },
   // "Plays well" may be said of a setup only where this is true.
   point3: ai.map((r) => ({ ...table(r), playsWell: against(r).percent >= 5 && against(r).range[0] > 0 })),
   ai: ai.map(table),
