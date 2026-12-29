@@ -1982,6 +1982,26 @@ button.term-link:hover:not(:disabled) {
   white-space: nowrap;
 }
 
+/* "Ant N died": on the field, clear of the small map at the foot, readable on any ground. */
+.stage-frame > #follow-note {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  max-width: calc(100% - 12px);
+  margin: 0;
+  padding: 4px 8px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+.stage-frame > #follow-note:empty {
+  display: none;
+}
+
 .stage-frame > #btn-follow {
   position: absolute;
   top: 6px;

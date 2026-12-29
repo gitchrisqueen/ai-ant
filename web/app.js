@@ -710,7 +710,9 @@ async function boot() {
     inspEmpty.textContent = `Ant #${id} died. Click another ant to inspect it.`;
     updateInspectorUI(null);
     const stopped = follow.update(-1, camera.zoom);
-    followNote.textContent = `Ant ${id} died.`;
+    // On the field, where "Stop following" stood: the reason it is gone, and what to do next.
+    const press = window.matchMedia("(pointer: coarse)").matches ? "Tap" : "Click";
+    followNote.textContent = `Ant ${id} died. ${press} another ant to follow it.`;
     fieldStatus.textContent = stopped ? `Ant ${id} died. ${stopped}` : `Ant ${id} died.`;
     // The page behind an open sheet is inert, and nothing said there is heard.
     sheetStatus.textContent = inerted.length ? `Ant ${id} died.` : "";
@@ -1040,8 +1042,8 @@ async function boot() {
       }
       const id = pickAntAt(wx, wy);
       state.selectedAntId = id;
-      followNote.textContent = "";
       if (id > 0) {
+        followNote.textContent = "";
         follow.start();
         updateInspectorUI(findSelectedAntRecord());
         // Below desktop width the inspector is a dialog that leaves the page behind it dead, "Stop following"
