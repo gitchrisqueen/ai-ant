@@ -8,10 +8,11 @@ import { delimiter, dirname, join } from "node:path";
 import { after, test } from "node:test";
 
 import { compare } from "../../scenarios/check-baseline.mjs";
+import { loadEngine } from "../../scenarios/host.mjs";
 import { ALL_SCENARIOS, FULL_SEEDS } from "../../scenarios/scenarios.mjs";
 import { changedFiles, decide } from "./behaviour-needed.mjs";
 import { check, serve } from "./browser-check.mjs";
-import { firstDifference, verdict } from "./defaults-check.mjs";
+import { firstDifference, INPUTS, verdict, WORLDS } from "./defaults-check.mjs";
 import { sortChanges } from "./verify-pr.mjs";
 
 const temp = mkdtempSync(join(tmpdir(), "ai-ant-gate-test-"));
@@ -108,6 +109,15 @@ test("a changed default needs a higher version and a new reason", () => {
 test("an engine that rejects an input fails the defaults check", () => {
   const rejects = { create: (options) => ({ ...fakeEngine(() => 0).create(options), input: () => false }) };
   assert.throws(() => firstDifference(fakeEngine(() => 0), rejects), /rejected input/);
+});
+
+test("the built engine accepts every input the defaults check feeds it", async () => {
+  const engine = await loadEngine(readFileSync("build/ant.wasm"));
+  for (const { options } of WORLDS) {
+    const world = engine.create({ ...options, seed: 101 });
+    for (const [, ...input] of INPUTS) assert.ok(world.input(...input), input.join());
+    world.free();
+  }
 });
 
 // --- the browser check, against small stand-in sites ---

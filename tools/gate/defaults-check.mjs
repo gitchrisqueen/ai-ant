@@ -12,17 +12,18 @@ import { BRAIN, INPUT, loadEngine } from "../../scenarios/host.mjs";
 export const SEEDS = [101, 102, 103, 104, 105];
 const TICKS = 3000;
 const EVERY = 500;
-const WORLDS = [
+export const WORLDS = [
   { name: "one colony, rules", options: { colonies: 1 } },
   { name: "one colony, network", options: { colonies: 1, brain0: BRAIN.NET } },
   { name: "two colonies", options: { colonies: 2, brain1: BRAIN.NET } },
 ];
 // Tick, kind, x, y, value.
-const INPUTS = [
+export const INPUTS = [
   [500, INPUT.ADD_FOOD, 700, 200, 400],
-  [1000, INPUT.ADD_WALL, 480, 320, 20],
-  [2000, INPUT.ERASE, 480, 320, 40],
-  [2500, INPUT.WIPE_SCENT, 0, 0, 0],
+  // Clear of the nests, where the engine refuses a wall. The wipe's radius covers the whole world.
+  [1000, INPUT.ADD_WALL, 480, 180, 20],
+  [2000, INPUT.ERASE, 480, 180, 40],
+  [2500, INPUT.WIPE_SCENT, 0, 0, 2000],
 ];
 
 function hashes(engine, options, seed) {
