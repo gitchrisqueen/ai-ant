@@ -137,7 +137,10 @@ rule. The `queen` test is newer than that run. Do not claim that colonies evolve
 
 <!-- /behaviour-results -->
 
-CI runs the build, the unit tests and the determinism test. It reports a quick run of the other behaviour tests and does not enforce them.
+CI runs the build, the unit tests and a browser check of the built pages. When the engine, the scenarios or the Arena change, it also runs all behaviour tests and compares them with [the baseline](scenarios/baseline.json). The required checks are `blood` and, from when the repository setting
+is on, `behaviour`. A pull request from a fork is read and then made again by a maintainer on a branch, with
+credit, never merged directly. While an issue labelled `stop` is open, only a pure revert merges; releases are
+not yet halted by it.
 
 ## Limits
 

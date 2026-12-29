@@ -51,7 +51,7 @@ jobs:
         with:
           node-version: "22.23.4"
 
-      - name: Say when a person has to read the change
+      - name: Say when a reviewer has to read the change
         if: github.event_name == 'pull_request'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -130,3 +130,67 @@ jobs:
         run: |
           node tools/release/prepare-site.mjs .
           node tools/release/check-site.mjs build/site build/ai-ant.html
+
+      - name: The built site runs in a real browser
+        timeout-minutes: 3
+        run: node tools/gate/browser-check.mjs --serve build/site --expect-commit "$(git rev-parse --short HEAD)"
+
+  # Always reports a result, so that it can be a required check. It skips steps, never the job.
+  behaviour:
+    name: behaviour
+    runs-on: ubuntu-24.04
+    # A hosted run with every scenario took 9 min 18 s.
+    timeout-minutes: 20
+    env:
+      BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # actions/setup-node v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "22.23.4"
+
+      - name: Did the engine, the scenarios or the Arena change?
+        id: changes
+        run: node tools/gate/behaviour-needed.mjs "$BASE" HEAD >> "$GITHUB_OUTPUT"
+
+      - uses: ./.github/actions/toolchain
+        if: steps.changes.outputs.run != 'false'
+
+      - name: Engine
+        if: steps.changes.outputs.run != 'false'
+        run: ./dev wasm
+
+      - name: Defaults unchanged, or the version raised
+        if: steps.changes.outputs.engine != 'false'
+        run: |
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "::error::Cannot read the base commit, so the defaults cannot be compared."
+            exit 1
+          fi
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+          "$RUNNER_TEMP/base/dev" wasm
+          revert=()
+          if node -e 'import("./tools/gate/revert.mjs").then((m) => process.exit(m.isPureRevert(process.env.BASE, "HEAD") ? 0 : 1))'; then
+            revert=(--revert)
+          fi
+          node tools/gate/defaults-check.mjs "$RUNNER_TEMP/base/build/ant.wasm" build/ant.wasm \
+            --old-root "$RUNNER_TEMP/base" --new-root . "${revert[@]}"
+
+      - name: All behaviour scenarios, 10 seeds, against the baseline
+        if: steps.changes.outputs.run != 'false'
+        run: |
+          # run.mjs exits 0 when all pass and 1 when a scenario failed, as the known failure does: then the baseline decides.
+          rm -f build/scenarios.json
+          status=0
+          node scenarios/run.mjs --no-bench --jobs 3 || status=$?
+          if [ "$status" -gt 1 ]; then
+            echo "::error::The scenario runner stopped with exit status $status."
+            exit 1
+          fi
+          node scenarios/check-baseline.mjs
