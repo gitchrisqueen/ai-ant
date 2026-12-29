@@ -303,39 +303,36 @@ test("the rooms take a strip below an upright frame and a column beside a wide o
   }
 });
 
-test("the following view keeps the ant near the middle and stops at the edges", () => {
-  const bounds = { x: 0, y: 0, w: 192, h: 128 };
-  let view = { x: 0, y: 0, w: 40, h: 30 };
-  for (let i = 0; i < 200; i++) view = { ...view, ...F.followView(view, { x: 100, y: 70 }, bounds, 16, false) };
-  assert.ok(Math.abs(view.x - 80) < 0.1 && Math.abs(view.y - 55) < 0.1, `${view.x}, ${view.y}`);
-  const corner = F.followView(view, { x: 1, y: 127 }, bounds, 16, false);
-  assert.deepEqual(corner, { x: 0, y: 98 }, "the ant stays inside and the view does not leave the slab");
-  const far = F.followView(view, { x: 130, y: 70 }, bounds, 16, false);
-  assert.ok(130 >= far.x + 8 && 130 <= far.x + 32, "one fast move does not leave it behind");
-  assert.deepEqual(F.followView(view, { x: 105, y: 70 }, bounds, 16, true), { x: view.x, y: view.y }, "reduced motion: no glide");
-  assert.equal(F.followView(view, { x: 120, y: 70 }, bounds, 16, true).x, 100, "it jumps");
-});
-
 test("when the followed ant leaves the nest the picture stays and says so", () => {
   const { doc, element, label } = stage();
   const canvas = element(), frame = element();
   const controls = F.attachFarmControls(doc, canvas, frame, () => {});
   controls.set(true);
-  const [line, said] = controls.lines;
+  const [line] = controls.lines;
+  const { follow } = F.farmOf(canvas);
   const ants = new Float32Array([7, 96, 46, 4, 0]);
   const draw = (now, antCount) => F.drawFarm(canvas, size, { nest: farmNest({ now, ants, antCount, selectedId: 7, selectedHere: true }), index: 0, dark: false });
   draw(0, 1);
   label("Zoom into the nest").fire("click");
   label("Zoom into the nest").fire("click");
   draw(100, 1);
-  assert.equal(said.textContent, "Following ant 7.");
+  assert.equal(F.farmOf(canvas).holds, true);
   const before = { ...F.farmOf(canvas).view };
   for (let now = 200; now < 2000; now += 100) draw(now, 0);
   assert.deepEqual(F.farmOf(canvas).view, before);
   assert.equal(line.textContent, "The ant is outside or deeper in the nest.");
   draw(2000, 1);
   assert.equal(line.textContent, "");
-  label("Stop following").fire("click");
-  assert.equal(said.textContent, "Stopped following.");
-  assert.ok(label("Follow ant"));
+  // A drag lets go; a pinch in place does not.
+  const drag = (id, from, to) => {
+    canvas.fire("pointerdown", { pointerId: id, pointerType: "mouse", button: 0, clientX: from, clientY: from });
+    canvas.fire("pointermove", { pointerId: id, clientX: to, clientY: to });
+    canvas.fire("pointerup", { pointerId: id, clientX: to, clientY: to });
+  };
+  assert.equal(follow.wanted, true);
+  drag(1, 100, 160);
+  assert.equal(follow.wanted, false);
+  follow.start(); // "Follow ant", the page's one button
+  canvas.fire("keydown", { key: "ArrowLeft" });
+  assert.equal(follow.wanted, false);
 });

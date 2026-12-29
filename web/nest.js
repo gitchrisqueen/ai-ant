@@ -12,10 +12,10 @@ export const REDRAW_INTERVAL_MS = 250; // at most 4 redraws per second
 export const STORAGE_KEY = "ai-ant:nest-view-open";
 // What stands under the picture is true for the picture shown.
 export const NOTE = "A picture drawn from the live counts. The ants do not dig in this run.";
-export const OFFER_NOTE = "A picture drawn from the live counts. The ants are not digging. Press “Let the ants dig” to start a colony that does.";
+export const OFFER_NOTE = "A picture drawn from the live counts. The ants are not digging here.";
 export const FARM_NOTE = "The ants dug these tunnels from a short starter shaft. The rooms are drawn from the counts.";
-export const DIG_ON = "Let the ants dig (restarts)";
-export const DIG_OFF = "Stop digging (restarts)";
+export const DIG_ON = "Restart and let the ants dig";
+export const DIG_OFF = "Restart without digging";
 export const SOIL_INTERVAL_MS = 250; // the soil is read at most 4 times a second
 export const SPOKEN_INTERVAL_MS = 4000;
 const SETTLE_MS = 300; // the longest an ant takes to reach its cell and turn
@@ -506,9 +506,9 @@ export function drawCutaway(canvas, size, colony) {
   drawNestCrossSection(ctx, width / scale, height / scale, colony.index, colony, colony.dark);
 }
 
-export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, onDig, onPick, draw = drawCutaway }) {
+export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, onDig, onPick, follow, draw = drawCutaway }) {
   // An old cached page without the panel still runs; it only has no nest view.
-  if (!panel) return { isOpen: () => false, toggle() {}, show() {}, invalidate() {}, halt() {}, update: () => false };
+  if (!panel) return { isOpen: () => false, toggle() {}, show() {}, invalidate() {}, halt() {}, followZoom: () => 1, followSlot: () => null, update: () => false };
   const doc = panel.ownerDocument;
   let store = storage;
   if (store === undefined) {
@@ -597,6 +597,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       if (lastFrame) update({ ...lastFrame, now: performance.now() });
     });
     farmOf(canvas).onPick = (id) => onPick?.(id);
+    if (follow) farmOf(canvas).follow = follow;
     panel.append(...controls.lines, digButton, note);
     pick(selected);
   }
@@ -723,7 +724,8 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     const chosen = selectedId > 0 ? selectedId : -1;
     // `version` counts the page's copies of the world. A caller without one is drawn every time.
     nest.selectedHere = chosen > 0 && selectedColony === selected; // it is alive and of this colony
-    const changed = force || dirty || version === undefined || version !== seen.version || nest.soilVersion !== seen.soil
+    const wanted = follow ? follow.wanted : true;
+    const changed = force || dirty || wanted !== seen.wanted || version === undefined || version !== seen.version || nest.soilVersion !== seen.soil
       || chosen !== seen.selected || isDark !== seen.dark || reduced !== seen.reduced;
     dirty = false;
     if (changed) seen.changedMs = now;
@@ -741,6 +743,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     // Paused or frozen, once the ants have arrived and the crop has grown: keep the picture as it is.
     if (!changed && !seen.moving && now - seen.changedMs >= SETTLE_MS) return false;
     seen.version = version;
+    seen.wanted = wanted;
     seen.soil = nest.soilVersion;
     seen.selected = chosen;
     seen.dark = isDark;
@@ -813,6 +816,10 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       if (open) pick(index === 1 && lastHasColony1 !== false ? 1 : 0);
     },
     invalidate: () => { dirty = true; },
+    /** The nest picture's zoom while it shows the inspected ant, else 1. */
+    followZoom: () => (open && !halted && farm && farmOf(canvas).holds ? farmOf(canvas).camera.zoom : 1),
+    /** Where "Stop following" stands while the nest picture shows the ant. */
+    followSlot: () => controls?.group ?? null,
     /** After an engine fault: read nothing more from the world, and turn the close view off. */
     halt() {
       halted = true;

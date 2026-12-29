@@ -358,14 +358,20 @@ async function boot() {
     if (state.world) updateKinds(true);
   });
 
+  const follow = createFollow(); // of the inspected ant, for the field and the nest picture
+
   // Side-view nest cutaway beside the field
   const nestView = createNestView({
     panel: document.getElementById("nest-panel"),
     toggleBtn: document.getElementById("btn-nest-view"),
     stageCol: document.querySelector(".stage-col"),
+    // One follow state for the field and the nest picture
+    follow,
     // A press on an ant in the nest picture inspects it, as on the field.
     onPick: (id) => {
       state.selectedAntId = id;
+      followNote.textContent = "";
+      follow.start();
       updateInspectorUI(findSelectedAntRecord());
       // On a narrower screen the details are a sheet at the foot, which would cover the ant that is followed.
       if (wideScreen.matches) showInspector();
@@ -670,14 +676,17 @@ async function boot() {
 
   // --- Following the inspected ant (camera.js decides; nothing of it is saved or sent to the engine) ---
   const FIELD = { w: WORLD_W, h: WORLD_H };
-  const follow = createFollow();
   const btnFollow = document.getElementById("btn-follow");
   const followNote = document.getElementById("follow-note");
 
+  const zoomGroup = btnFollow.parentElement;
   btnFollow.addEventListener("click", () => {
     if (follow.wanted) follow.letGo();
     else follow.start();
+    updateNest(true);
   });
+  // The closest look there is at the inspected ant, in either picture
+  const followZoom = () => Math.max(camera.zoom, nestView.followZoom());
 
   // An ant that is no longer drawn and has no genes to read has died. Ids are never used again in a
   // world, and every new world starts with no ant inspected, so no other ant can take its place.
@@ -692,9 +701,17 @@ async function boot() {
 
   // Once per drawn frame
   function updateFollow(rec) {
-    const said = follow.update(state.selectedAntId, camera.zoom);
+    const zoom = followZoom();
+    const said = follow.update(state.selectedAntId, zoom);
     if (said) fieldStatus.textContent = said;
-    const shown = state.selectedAntId > 0 && camera.zoom > 1;
+    const shown = state.selectedAntId > 0 && zoom > 1;
+    // The one button stands by the picture that holds the ant: the nest's while it shows it close, else the field's.
+    const home = nestView.followZoom() > 1 ? nestView.followSlot() : zoomGroup;
+    if (btnFollow.parentElement !== home) {
+      const focused = document.activeElement === btnFollow;
+      home.append(btnFollow);
+      if (focused) btnFollow.focus({ preventScroll: true });
+    }
     const label = follow.wanted ? "Stop following" : "Follow ant";
     if (btnFollow.textContent !== label) btnFollow.textContent = label;
     if (btnFollow.classList.contains("hidden") === shown) {
@@ -1214,7 +1231,7 @@ async function boot() {
     else if (accepted === false && state.tool === "food") fieldStatus.textContent = `No food added ${where}: it was refused.`;
     else if (state.tool !== "inspect") fieldStatus.textContent = `${TOOL_DONE[state.tool]} ${where}.`;
     else if (state.selectedAntId > 0) {
-      const said = follow.update(state.selectedAntId, camera.zoom);
+      const said = follow.update(state.selectedAntId, followZoom());
       fieldStatus.textContent = `Ant ${state.selectedAntId} selected. ${said || "Its details are in the Ant Inspector."}`;
     }
     else fieldStatus.textContent = `No ant ${where}.`;

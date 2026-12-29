@@ -2,7 +2,7 @@
 // loose soil, the tunnels the ants dug and the ants in them, and it owns the close view of that picture.
 // The soil is painted into an offscreen canvas and painted again only when it or the view changes.
 
-import { createCamera } from "./camera.js";
+import { createCamera, createFollow, followView, isTwoFingerDrag } from "./camera.js";
 import { SHEETS } from "./sheets.js";
 
 // docs/contract.md, "Digging": 192 by 128 cells, rows from the top, the soil starts at row 44.
@@ -548,27 +548,7 @@ function drawRooms(ctx, doc, colony, rooms, theme, dpr) {
   }
 }
 
-// --- Following the inspected ant in the close view ---
-/**
- * The new top left of `view` ({ x, y, w, h }) so that it keeps `ant` ({ x, y }) near the middle, without leaving
- * `bounds` ({ x, y, w, h }). It glides over `dt` ms and never lets the ant near the rim of the picture. With
- * `stepped` (reduced motion) it stays until the ant is well off the middle, then jumps.
- */
-export function followView(view, ant, bounds, dt, stepped) {
-  const along = (at, size, p, lo, room) => {
-    const goal = p - size / 2;
-    let next;
-    if (stepped) {
-      next = Math.abs(p - (at + size / 2)) <= size * 0.3 ? at : goal;
-    } else {
-      next = at + (goal - at) * (1 - Math.exp(-dt / 200));
-      next = clamp(next, p - size * 0.8, p - size * 0.2); // a fast ant is not left behind
-    }
-    return clamp(next, lo, Math.max(lo, lo + room - size));
-  };
-  return { x: along(view.x, view.w, ant.x, bounds.x, bounds.w), y: along(view.y, view.h, ant.y, bounds.y, bounds.h) };
-}
-
+// --- Following the inspected ant in the close view (camera.js has the view and the state) ---
 /** The place of ant `id` among the nest's ants, in cells, or null if it is not in the slab. */
 export function findNestAnt({ ants, antCount }, id) {
   if (!(id > 0)) return null;
@@ -591,8 +571,8 @@ export function farmOf(canvas) {
       crowd: new Uint8Array(NEST_CELLS), // ants drawn in each cell in this frame
       slab: null, // the part of the frame that shows the soil, in CSS pixels
       nest: null, // the last one drawn
-      chosen: -1, // the inspected ant
-      released: false, // the reader let go of it
+      follow: createFollow(), // the page's own, shared with the field (nest.js)
+      holds: false, // the close view shows the inspected ant
       grown: { x0: 95, x1: 97, bottom: SURFACE + 4, heapHalf: 0, heapHigh: 0 },
       size: null, // the last measure of the nest
       key: null, // which world and colony
@@ -691,8 +671,7 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
     farm.onReset?.(); // the buttons and touch scrolling follow the camera
     farm.motion.reset();
     Object.assign(farm.grown, { x0: 95, x1: 97, bottom: SURFACE + 4, heapHalf: 0, heapHigh: 0 });
-    farm.chosen = -1;
-    farm.released = false;
+    farm.holds = false;
     farm.cached.theme = "";
     farm.last = nest.now;
   }
@@ -716,12 +695,9 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
   const sw = Math.round(layout.slab.w * dpr), sh = Math.round(layout.slab.h * dpr);
 
   farm.nest = nest;
-  if (farm.chosen !== nest.selectedId) {
-    farm.chosen = nest.selectedId;
-    farm.released = false; // a newly inspected ant is followed
-  }
   const ant = findNestAnt(nest, nest.selectedId);
-  const following = ant !== null && farm.camera.zoom > 1 && !farm.released;
+  farm.holds = ant !== null && farm.camera.zoom > 1;
+  const following = farm.holds && farm.follow.wanted;
 
   // While it follows, the whole view goes on growing with the nest, so that the ant stays inside it.
   ease(farm, sw / sh, dt, nest.reducedMotion, fresh, following);
@@ -729,11 +705,13 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
   let gliding = false;
   if (following) {
     const now = { x: base.x + camera.view.x * base.w, y: base.y + camera.view.y * base.h, w: camera.view.w * base.w, h: camera.view.h * base.h };
-    const next = followView(now, ant, base, dt, nest.reducedMotion);
+    // The rule is in cells from the whole view's corner, as the field's is from the field's corner.
+    const to = followView({ x: ant.x - base.x, y: ant.y - base.y }, { x: now.x - base.x, y: now.y - base.y, w: now.w, h: now.h }, camera.zoom, base, nest.reducedMotion);
+    const next = { x: to.x + base.x, y: to.y + base.y };
     camera.pan((now.x - next.x) / now.w, (now.y - next.y) / now.h);
     gliding = Math.abs(next.x - now.x) + Math.abs(next.y - now.y) > 0.02;
   }
-  farm.onFollow?.({ id: nest.selectedId, found: ant !== null, away: ant === null && Boolean(nest.selectedHere) });
+  farm.onAway?.(ant === null && Boolean(nest.selectedHere));
   view.x = base.x + camera.view.x * base.w;
   view.y = base.y + camera.view.y * base.h;
   view.w = camera.view.w * base.w;
@@ -842,48 +820,19 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   const out = button("−", "Zoom out of the nest", () => camera.zoomAt(0.5, 0.5, 1 / 1.5));
   const closer = button("+", "Zoom into the nest", () => camera.zoomAt(0.5, 0.5, 1.5));
   const whole = button("Fit", "Whole nest", () => camera.reset());
-  // "Stop following" / "Follow ant", beside the zoom buttons
-  const follow = button("Stop following", "Stop following", () => {
-    farm.released = !farm.released;
-  });
-  follow.className = "nest-follow-button";
-  follow.hidden = true;
   group.hidden = true;
   frame.append(group);
-  // One line under the picture, and one short message for a screen reader when following starts or stops
+  // One line under the picture: the inspected ant is not in the part of the nest that is shown.
   const line = doc.createElement("p");
   line.className = "nest-follow";
   line.setAttribute("role", "status");
-  const said = doc.createElement("p");
-  said.className = "visually-hidden";
-  said.setAttribute("role", "status");
-  let followed = false;
-  let status = { id: -1, found: false, away: false };
-
-  function showFollow() {
-    const close = on && camera.zoom > 1;
-    const offered = close && (status.found || status.away);
-    follow.hidden = !offered;
-    const text = farm.released ? "Follow ant" : "Stop following";
-    if (follow.textContent !== text) {
-      follow.textContent = text;
-      follow.setAttribute("aria-label", text);
-    }
-    const lost = on && status.away ? "The ant is outside or deeper in the nest." : "";
-    if (line.textContent !== lost) line.textContent = lost;
-    const now = close && status.found && !farm.released;
-    if (now === followed) return;
-    followed = now;
-    if (now) said.textContent = `Following ant ${status.id}.`;
-    else if (farm.released) said.textContent = "Stopped following.";
-    else said.textContent = "";
-  }
-  farm.onFollow = (next) => {
-    status = next;
-    showFollow();
+  farm.onAway = (away) => {
+    const text = on && away ? "The ant is outside or deeper in the nest." : "";
+    if (line.textContent !== text) line.textContent = text;
   };
+  // A move of the picture by hand lets go of the ant it holds.
   const letGo = () => {
-    if (status.found && camera.zoom > 1) farm.released = true;
+    if (farm.holds && camera.zoom > 1) farm.follow.letGo();
   };
 
   // The ant nearest to a press, within a finger's reach, is the one to inspect.
@@ -908,7 +857,6 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   function show() {
     out.disabled = whole.disabled = camera.zoom === 1;
     closer.disabled = camera.zoom >= MAX_ZOOM;
-    showFollow();
     // One finger scrolls the page until the view is close; then it moves the view.
     if (canvas.style) canvas.style.touchAction = !on ? "" : camera.zoom === 1 ? "pan-y" : "none";
   }
@@ -968,7 +916,7 @@ export function attachFarmControls(doc, canvas, frame, changed) {
 
   const pointers = new Map();
   let press = null; // where one finger or button went down, until it has moved
-  let travelled = 0; // how far the middle of two fingers has gone
+  let dragFrom = null; // where two fingers began
   const spread = () => {
     const [a, b] = [...pointers.values()];
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.hypot(a.x - b.x, a.y - b.y) };
@@ -976,9 +924,9 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   canvas.addEventListener("pointerdown", (ev) => {
     if (!on || (ev.pointerType === "mouse" && ev.button !== 0 && ev.button !== 1)) return;
     canvas.setPointerCapture?.(ev.pointerId);
-    if (!pointers.size) travelled = 0;
     pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     press = pointers.size === 1 ? { id: ev.pointerId, x: ev.clientX, y: ev.clientY, travel: 0 } : null;
+    if (pointers.size === 2) dragFrom = spread();
   });
   canvas.addEventListener("pointermove", (ev) => {
     const last = pointers.get(ev.pointerId);
@@ -988,9 +936,7 @@ export function attachFarmControls(doc, canvas, frame, changed) {
       const before = spread();
       pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       const after = spread();
-      // Two fingers that move together are a move by hand; a pinch in place only zooms.
-      travelled += Math.hypot(after.x - before.x, after.y - before.y);
-      if (travelled > 24) letGo();
+      if (dragFrom && isTwoFingerDrag(dragFrom, after)) letGo(); // a pinch in place only zooms
       camera.pan((after.x - before.x) / rect.width, (after.y - before.y) / rect.height);
       const p = at(after.x, after.y);
       if (before.gap > 0) camera.zoomAt(p.fx, p.fy, after.gap / before.gap);
@@ -1016,7 +962,8 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   }
 
   return {
-    lines: [line, said],
+    group,
+    lines: [line],
     set(next) {
       on = next;
       group.hidden = !next;

@@ -1978,8 +1978,12 @@ button.term-link:hover:not(:disabled) {
   gap: 4px;
 }
 
+.nest-zoom button {
+  white-space: nowrap;
+}
+
 .nest-zoom[hidden],
-.nest-zoom button[hidden] {
+.nest-zoom button.hidden {
   display: none;
 }
 
