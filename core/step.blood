@@ -134,7 +134,7 @@ priv fn path_squeezes(w: World, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
 
 priv fn step_one_tick(mut w: World) {
     // Spiders first: they may kill ants and leave a body, before anything reads the ants or the things.
-    if w.spider.used { spider_tick(mut w) }
+    spider_tick(mut w)
 
     if w.things_dirty {
         rebuild_thing_grids(mut w)
@@ -333,7 +333,7 @@ priv fn step_one_tick(mut w: World) {
         let new_head = wrap_tau(head + a_turn * max_turn + wander)
         let step_d = (0.35f32 + 0.65f32 * a_speed) * top_speed * temp_rate
         // A spider in reach of the senses, or a fright, decides instead of the brain.
-        if w.spider.used {
+        if spider_active(w) {
             let (decided, to, far) = spider_steer(mut w, i, top_speed * temp_rate)
             if decided {
                 new_head = to

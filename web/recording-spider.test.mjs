@@ -83,3 +83,11 @@ test("the loader takes every spider release value that the engine takes", { skip
     assert.match(readRecording(JSON.stringify({ ...good, commands }), size).error, /value out of range/);
   }
 });
+
+test("a key 13 value that is 0 or 1 as a 32-bit float loads, as the engine takes it", { skip }, () => {
+  for (const value of [1 + Number.EPSILON, 1e-50]) {
+    const saved = record([[0, { type: "set", colony: 0, key: 13, value }]]);
+    assert.equal(saved.commands.length, 1, `the engine refused ${value}`);
+    assert.equal(load(saved), true);
+  }
+});
