@@ -166,11 +166,39 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      issues: read # the "stop" label
     steps:
       # actions/download-artifact v8.0.2
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: release-files
+      # This job can write a release, so it runs no repository code: the question is asked here, as precheck.mjs
+      # asks it. A test keeps this step the same as the one in `pages`. Keep it right before the upload.
+      - name: Ask again about the stop label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIVEN_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -n "$GIVEN_TAG" ]; then
+            echo "Named tag: a stop issue does not hold a rebuild."
+            exit 0
+          fi
+          unread() { echo "::error::Held in $GITHUB_JOB: cannot read the stop label or its issues."; exit 1; }
+          label="$(gh api "repos/$GITHUB_REPOSITORY/labels/stop" --jq .name)" || unread
+          [ "$label" = stop ] || unread
+          pages="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues?labels=stop&state=open&per_page=100")" || unread
+          # -s, so that an empty answer is an error and not an empty list.
+          stops="$(jq -rs '
+            if length == 1 and (.[0] | type == "array" and length > 0 and all(.[];
+              type == "array" and all(.[]; type == "object" and (.number | type == "number" and . == floor))))
+            then [.[0][][] | select(.pull_request | type != "object") | "#\(.number)"] | join(", ")
+            else error("odd") end' <<<"$pages")" || unread
+          if [ -n "$stops" ]; then
+            echo "::error::Held in $GITHUB_JOB: stopped by open issue $stops."
+            exit 1
+          fi
+          echo 'No open "stop" issue: going on.'
       - name: Attach the files to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -225,10 +253,10 @@ jobs:
         run: |
           set -euo pipefail
           if [ -n "$GIVEN_TAG" ]; then
-            echo "Deploying a named tag: a stop issue does not hold a rebuild."
+            echo "Named tag: a stop issue does not hold a rebuild."
             exit 0
           fi
-          unread() { echo '::error::Not deploying: cannot read the "stop" label or its issues.'; exit 1; }
+          unread() { echo "::error::Held in $GITHUB_JOB: cannot read the stop label or its issues."; exit 1; }
           label="$(gh api "repos/$GITHUB_REPOSITORY/labels/stop" --jq .name)" || unread
           [ "$label" = stop ] || unread
           pages="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues?labels=stop&state=open&per_page=100")" || unread
@@ -236,13 +264,13 @@ jobs:
           stops="$(jq -rs '
             if length == 1 and (.[0] | type == "array" and length > 0 and all(.[];
               type == "array" and all(.[]; type == "object" and (.number | type == "number" and . == floor))))
-            then [.[0][][] | select(has("pull_request") | not) | "#\(.number)"] | join(", ")
+            then [.[0][][] | select(.pull_request | type != "object") | "#\(.number)"] | join(", ")
             else error("odd") end' <<<"$pages")" || unread
           if [ -n "$stops" ]; then
-            echo "::error::Not deploying: stopped by open issue $stops."
+            echo "::error::Held in $GITHUB_JOB: stopped by open issue $stops."
             exit 1
           fi
-          echo 'No open "stop" issue: deploying.'
+          echo 'No open "stop" issue: going on.'
       # actions/deploy-pages v5.0.1
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346

@@ -18,7 +18,7 @@ const notFound = (error) => /HTTP 404/.test(`${error.stderr ?? ""}${error.messag
 /**
  * The numbers of the open issues labelled "stop", as the merge gate reads them: pull requests do not count.
  * Throws when the label is missing or the answer is unreadable or odd, so that not knowing never releases.
- * The deploy step in release.yml asks the same way.
+ * The `assets` and `pages` jobs in release.yml ask the same way.
  */
 function openStops(repo, api) {
   const unread = () => new Error('Cannot read the "stop" label or its issues.');
@@ -43,7 +43,7 @@ function openStops(repo, api) {
   if (!Array.isArray(pages) || !pages.length || !pages.every((page) => Array.isArray(page) && page.every(issue))) throw unread();
   return pages
     .flat()
-    .filter((item) => !Object.hasOwn(item, "pull_request"))
+    .filter(({ pull_request: pr }) => typeof pr !== "object" || pr === null || Array.isArray(pr))
     .map((item) => `#${item.number}`);
 }
 

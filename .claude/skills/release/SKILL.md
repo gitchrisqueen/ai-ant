@@ -113,6 +113,9 @@ git merge-base --is-ancestor "$sha" origin/main && echo "on main"
 gh run list --workflow ci.yml --branch main --event push --commit "$sha" --status success
 ```
 
+While an issue labelled `stop` is open, wait: this command does not ask. The list must be empty:
+`gh issue list --label stop --state open`.
+
 ```bash
 gh release create vX.Y.Z --verify-tag --generate-notes
 ```
@@ -131,19 +134,20 @@ only missing files are added, and nothing attached is ever replaced.
   cannot be read, a run that has something to release fails.
 - While a `stop` issue is open, nothing new is released: `precheck` is green and says
   "No release: stopped by open issue #N". This holds for a merged recovery too, until the issue is closed.
-- The label is asked again twice: right before the tag and GitHub Release are made, and right before the Pages
-  deploy. This also happens when failed jobs are run again.
+- The label is asked again three times: right before the tag and GitHub Release are made, right before the files
+  are attached, and right before the Pages deploy. This also happens when failed jobs are run again.
 - Held in `release` ("Not releasing"): nothing was created. A later run releases once the issue is closed.
-- Held in `pages` ("Not deploying"): the tag and the GitHub Release exist, `assets` still attaches the files, and the
-  site stays as it was. No later run deploys that release by itself. Once the issue is closed, a person finishes
-  it: "Start a release run and watch it", with `tag=vX.Y.Z`. If `assets` failed too, the same run attaches the
-  files. Then check the `pages` result and the live version with the commands in step 4 of "Roll back the site".
+- "Held in assets" or "Held in pages": the tag and the GitHub Release exist, but no file is attached or the site
+  stays as it was. No later run finishes that release by itself. Once the issue is closed, a person does:
+  "Start a release run and watch it", with `tag=vX.Y.Z`. That run attaches what is missing and deploys. Then check
+  the `pages` result and the live version with the commands in step 4 of "Roll back the site".
 - Starting a run with the tag does **not** finish the release when:
   - the tag's commit has no successful `ci` run on `main`: `precheck` fails;
   - Pages is off: `pages` is skipped, the run can still be green, and nothing deploys;
   - the release has a checksum attached that the rebuilt `ai-ant.html` does not match: `assets` fails and attaches
     nothing, although `pages` can still deploy.
 - A run for a named tag does not ask the label, so a rollback works while a `stop` issue is open.
+  It also deploys a release that was held. So while the issue is open, name only a tag that was live before.
 - Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: the live-site
   check, restoring the last good site, finishing a half-done release and an outside watcher.
 
@@ -229,7 +233,7 @@ gh variable list
 
 A green `precheck` with "No release: …" in the job summary is normal, except that "stopped by open issue" lasts
 until that issue is closed. "Releases are paused" means a rollback is still open. A red `release` job that says
-"Not releasing", or a red `pages` job that says "Not deploying", is in "Merges and the `stop` label". A red `precheck` means:
+"Not releasing", or a red `assets` or `pages` job that says "Held in", is in "Merges and the `stop` label". A red `precheck` means:
 
 | The error says | Read |
 |---|---|

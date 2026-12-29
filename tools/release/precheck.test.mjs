@@ -137,12 +137,13 @@ test("paused releases stop a run without a tag, and a run for a given tag still 
 });
 
 const page = (...items) => JSON.stringify([items]);
-// The answers about "stop" that both the pre-check and the deploy step must read the same way.
+// The answers about "stop" that the pre-check and the workflow steps must read the same way.
 const unread = /Cannot read|cannot read/;
 const answers = [
   ["an empty list", "[[]]", null],
   ["a pull request with the label", page({ number: 8, pull_request: {} }), null],
   ["an issue beside a pull request", page({ number: 8, pull_request: {} }, { number: 7 }), "#7"],
+  ["an issue with an empty pull request mark", page({ number: 7, pull_request: null }, { number: 9, pull_request: [] }), "#7, #9"],
   ["an issue on a later page", JSON.stringify([[], [{ number: 7 }, { number: 9 }]]), "#7, #9"],
   ["an empty body", "", unread],
   ["no pages", "[]", unread],
@@ -231,50 +232,65 @@ const job = (name) => workflow.split(`\n  ${name}:\n`)[1].split(/\n\n(?:  #.*\n)
 const steps = (name) => job(name).split("\n    steps:\n")[1].split(/^      - /m).slice(1);
 const ASK = "name: Ask again about the stop label";
 
-// The deploy step's script, taken out of the workflow and run as GitHub runs it.
-function deployStep(env) {
-  const step = steps("pages").find((s) => s.startsWith(ASK));
+// The script of a job's step, taken out of the workflow and run as GitHub runs it.
+function askStep(name, env) {
+  const step = steps(name).find((s) => s.startsWith(ASK));
   const script = step.split("        run: |\n")[1].split("\n").filter((l) => l.startsWith("          "));
   return execFileSync("bash", ["-e", "-c", script.map((l) => l.slice(10)).join("\n")], {
-    env: { ...env, GIVEN_TAG: env.GIVEN_TAG ?? "" },
+    env: { ...env, GIVEN_TAG: env.GIVEN_TAG ?? "", GITHUB_JOB: name },
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
 }
 
 for (const [name, body, expected] of answers) {
-  test(`deploy step: ${name}`, () => {
-    const run = () => deployStep({ ...fakeGh(), PAGES: body });
-    if (expected === null) assert.match(run(), /No open "stop" issue: deploying/);
-    else if (typeof expected === "string") assert.throws(run, exits(new RegExp(`Not deploying: stopped by open issue ${expected}\\.`)));
+  test(`workflow step: ${name}`, () => {
+    const run = () => askStep("pages", { ...fakeGh(), PAGES: body });
+    if (expected === null) assert.match(run(), /No open "stop" issue: going on/);
+    else if (typeof expected === "string") assert.throws(run, exits(new RegExp(`Held in pages: stopped by open issue ${expected}\\.`)));
     else assert.throws(run, exits(unread));
   });
 }
 
-test("deploy step: a label that is missing, odd or unreadable, or a failed page, holds the deploy", () => {
+test("workflow step: a label that is missing, odd or unreadable, or a failed page, holds the job", () => {
   const base = fakeGh();
   for (const env of [{ LABEL: "", LABEL_EXIT: "1" }, { LABEL: "Stop" }, { LABEL_EXIT: "1" }, { PAGES_EXIT: "1" }]) {
-    assert.throws(() => deployStep({ ...base, ...env }), exits(unread), JSON.stringify(env));
+    assert.throws(() => askStep("pages", { ...base, ...env }), exits(unread), JSON.stringify(env));
   }
 });
 
-test("deploy step: a named tag skips the question", () => {
+test("workflow step: a named tag skips the question", () => {
   const env = { ...fakeGh(), GIVEN_TAG: "v0.1.0", PAGES: page({ number: 7 }), LABEL_EXIT: "1" };
-  assert.match(deployStep(env), /named tag/);
+  assert.match(askStep("pages", env), /Named tag/);
   assert.match(steps("pages")[0], /GIVEN_TAG: \$\{\{ inputs\.tag \}\}/);
 });
 
-test("each question comes right before its action", () => {
-  for (const [name, action] of [["release", /^name: Tag and GitHub Release\n/], ["pages", /^id: deploy\n/]]) {
+test("each question comes right before its action, and a failed question stops the job", () => {
+  const actions = [
+    ["release", /^name: Tag and GitHub Release\n/],
+    ["assets", /^name: Attach the files to the GitHub Release\n/],
+    ["pages", /^id: deploy\n/],
+  ];
+  for (const [name, action] of actions) {
     const all = steps(name);
     const at = all.findIndex((s) => action.test(s));
     assert.ok(at > 0 && all[at - 1].startsWith(ASK), name);
+    assert.doesNotMatch(all[at - 1], /^\s+if:/m, name);
+    assert.doesNotMatch(all[at], /^\s+if:/m, name);
+    assert.doesNotMatch(job(name), /continue-on-error/, name);
   }
   assert.match(steps("release").find((s) => s.startsWith(ASK)), /run: node tools\/release\/precheck\.mjs --before-release\n/);
 });
 
-test("the jobs that ask may read issues, and the deploy job runs no repository code", () => {
-  for (const name of ["precheck", "release", "pages"]) assert.match(job(name), /^      issues: read\b/m);
-  assert.equal(workflow.match(/^\s+issues: /gm).length, 3);
+test("the jobs that attach files and deploy ask with the same step", () => {
+  const ask = (name) => steps(name).find((s) => s.startsWith(ASK)).split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+  assert.equal(ask("assets"), ask("pages"));
+  assert.throws(() => askStep("assets", { ...fakeGh(), PAGES: page({ number: 7 }) }), exits(/Held in assets: stopped by open issue #7\./));
+});
+
+test("the jobs that ask may read issues, and the jobs that attach and deploy run no repository code", () => {
+  for (const name of ["precheck", "release", "assets", "pages"]) assert.match(job(name), /^      issues: read\b/m);
+  assert.equal(workflow.match(/^\s+issues: /gm).length, 4);
+  assert.doesNotMatch(job("assets"), /actions\/checkout|actions\/setup-node|tools\//m);
   assert.doesNotMatch(job("pages"), /actions\/checkout|actions\/setup-node|^\s+contents:|tools\//m);
 });
