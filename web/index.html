@@ -162,7 +162,7 @@
                 <div class="stat-item"><span class="stat-label">Delivered</span><span class="stat-val" id="c0-delivered">0</span></div>
                 <div class="stat-item"><span class="stat-label">Stored</span><span class="stat-val" id="c0-stored">0</span></div>
                 <div class="stat-item"><button type="button" class="term-link" data-term="brood">Brood (E/L/P)</button><span class="stat-val" id="c0-brood">0/0/0</span></div>
-                <div class="stat-item"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c0-gen">1.0/1</span></div>
+                <div class="stat-item hidden"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c0-gen">0.0/0</span></div>
               </div>
             </div>
 
@@ -180,14 +180,14 @@
                 <div class="stat-item"><span class="stat-label">Delivered</span><span class="stat-val" id="c1-delivered">0</span></div>
                 <div class="stat-item"><span class="stat-label">Stored</span><span class="stat-val" id="c1-stored">0</span></div>
                 <div class="stat-item"><button type="button" class="term-link" data-term="brood">Brood (E/L/P)</button><span class="stat-val" id="c1-brood">0/0/0</span></div>
-                <div class="stat-item"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c1-gen">1.0/1</span></div>
+                <div class="stat-item hidden"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c1-gen">0.0/0</span></div>
               </div>
             </div>
           </div>
         </div>
       </details>
 
-      <!-- Environment sliders (keys 1-4 + key 9 control) -->
+      <!-- Environment sliders (keys 1-4) and who breeds -->
       <details class="inst-section edits-run">
         <summary>Environment</summary>
         <div class="inst-body">
@@ -207,13 +207,9 @@
             <span class="slider-head"><span>Temperature</span><span class="slider-val" id="val-key-4">0.65</span></span>
             <input type="range" id="slider-key-4" min="0" max="1" step="0.01" value="0.65">
           </label>
-          <label class="slider-row">
-            <span class="slider-head"><span>Parent selection</span><span class="slider-val" id="val-key-9">Best carriers</span></span>
-            <select id="select-key-9" aria-label="How parents are picked">
-              <option value="0" selected>Best food carriers (shortcut)</option>
-              <option value="1">Random adults (control)</option>
-            </select>
-          </label>
+          <div class="slider-row">
+            <span class="slider-head"><button type="button" class="term-link" data-term="parents">Who breeds</button><span class="slider-val" id="val-key-9">One queen (fixed)</span></span>
+          </div>
           <details class="sub-details">
             <summary>Colony A tuning (foragers, scent, brood)</summary>
             <div class="inst-body">
@@ -326,8 +322,8 @@
       <details class="inst-section">
         <summary>Note on Inheritance</summary>
         <div class="inst-body">
-          <p class="note-box">
-            <strong>Prototype shortcut:</strong> In this prototype, each egg’s parents are picked from the ants that brought home the most food recently. Real worker ants rarely breed; real colonies evolve through new queens and males, which comes after this prototype. Ants inherit genes, not memories. Nothing here shows evolution yet: the engine’s test for inherited change still fails. Switch <em>Parent selection</em> to <strong>Random adults</strong> to compare against a control.
+          <p class="note-box" id="inheritance-note">
+            <strong>One queen:</strong> each colony has one queen, and she lays every egg. Workers never breed. Her daughters differ from each other, but they do not change over generations, so nothing evolves inside a colony. Real colonies evolve through new queens and males, which are not built. Ants inherit genes, not memories.
           </p>
         </div>
       </details>

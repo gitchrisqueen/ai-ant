@@ -353,7 +353,7 @@ priv fn world_new(
         food_rate: 0.40f32
         mutation_rate: 0.10f32
         temperature: 0.65f32
-        parent_mode: 0u32
+        parent_mode: PARENTS_QUEEN
         food_spawn_accum: 0.0f32
 
         outside_share: [0.35f32, 0.35f32]
@@ -464,6 +464,10 @@ priv fn world_new(
     }
 
     init_things(mut w)
+    // The queens come before the first ants.
+    for c in 0u32..w.colonies {
+        crown_queen(mut w, c)
+    }
     rebuild_initial_ants(mut w)
     rebuild_thing_grids(mut w)
     .Some(move w)
@@ -619,14 +623,50 @@ priv fn rebirth_daughters(mut w: World) {
     }
 }
 
+// The random stream of the genes of a colony's first ants in a world without a queen.
+priv fn start_gene_seed(seed: u32, c: u32) -> u32 {
+    mix32(seed ^ (0x2468_ACE1u32.wrapping_add(c.wrapping_mul(0x9E37_79B9u32))))
+}
+
+// Genes of an ant that is there at the start of a world without a queen: the founder genes if
+// given, else the next founder draw of the colony's stream.
+priv fn start_genes(mut w: World, idx: u64, c: u32, rand: u32) -> u32 {
+    let cu = c.to_u64()
+    let gbase = idx * GENES
+    if w.has_founder[cu] {
+        for k in 0u64..GENES {
+            w.ant_genes[gbase + k] = w.founder_genes[cu * GENES + k]
+        }
+        return rand
+    }
+    let bkind = if c == 0u32 { w.brain0 } else { w.brain1 }
+    let tmp: [f32; 72] = [0.0f32; 72]
+    let next = founder(bkind, mut tmp, rand)
+    for k in 0u64..GENES {
+        w.ant_genes[gbase + k] = tmp[k]
+    }
+    next
+}
+
+// Before the first step: takes the queens away and gives the ants of the start the genes they
+// have without one. Ants of a colony are stored in the order they were born.
+priv fn remove_queens(mut w: World) {
+    for c in 0u32..w.colonies {
+        let rand = start_gene_seed(w.seed, c)
+        for i in 0u64..w.alive.to_u64() {
+            if w.ant_colony[i].to_u32() == c {
+                rand = start_genes(mut w, i, c, rand)
+            }
+        }
+    }
+}
+
 priv fn spawn_colony_ants(mut w: World, c: u32, count: u32) {
     let cu = c.to_u64()
-    let bkind = if c == 0u32 { w.brain0 } else { w.brain1 }
     let nx = w.nest_x[cu]
     let ny = w.nest_y[cu]
     let pos_rng = mix32(w.seed ^ (0x1357_9BDFu32.wrapping_add(c.wrapping_mul(0x9E37_79B9u32))))
-    let gene_rng = mix32(w.seed ^ (0x2468_ACE1u32.wrapping_add(c.wrapping_mul(0x9E37_79B9u32))))
-    let tmp_genes: [f32; 72] = [0.0f32; 72]
+    let gene_rng = start_gene_seed(w.seed, c)
     let cap_u = w.max_ants.to_u64()
 
     for _ in 0u32..count {
@@ -670,19 +710,10 @@ priv fn spawn_colony_ants(mut w: World, c: u32, count: u32) {
             w.ant_deliv_bits[wd * cap_u + idx] = 0u32
         }
 
-        let gbase = idx * GENES
         if w.parent_mode == PARENTS_QUEEN {
             born_daughter(mut w, idx, c, w.next_ant_id)
-        } else if w.has_founder[cu] {
-            let fbase = cu * GENES
-            for k in 0u64..GENES {
-                w.ant_genes[gbase + k] = w.founder_genes[fbase + k]
-            }
         } else {
-            gene_rng = founder(bkind, mut tmp_genes, gene_rng)
-            for k in 0u64..GENES {
-                w.ant_genes[gbase + k] = tmp_genes[k]
-            }
+            gene_rng = start_genes(mut w, idx, c, gene_rng)
         }
 
         w.next_ant_id += 1u32

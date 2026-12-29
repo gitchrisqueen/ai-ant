@@ -3,6 +3,8 @@
 Written 2026-12-28 against engine `93035fa`; the engine is the same in `9169076`. **Measured** means I ran the engine. **Model** means a small calculation outside it. Thresholds and limits are proposals.
 
 > **Later corrections:** [`inheritance-and-lab.md`](inheritance-and-lab.md) replaces stages 1, 6 and 7 below. Its model also withdraws the claim that a winter makes selection between nests visible.
+>
+> **Since `defaultsVersion` 2:** one queen is the engine's default and workers do not breed. Measurements below in which the best carriers breed were taken on earlier engines.
 
 ## The five decisions
 

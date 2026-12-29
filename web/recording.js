@@ -6,7 +6,7 @@ export const MAX_SEED = 4294967295;
 export const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_COMMANDS = 100000;
 const MAX_TICKS = 30 * 60 * 60 * 10; // ten simulated hours
-const KEY_RANGES = { 1: [0, 1], 2: [0, 1], 3: [0, 1], 4: [0, 1], 5: [0, 1], 6: [0, 2], 7: [0, 1], 9: [0, 1] };
+const KEY_RANGES = { 1: [0, 1], 2: [0, 1], 3: [0, 1], 4: [0, 1], 5: [0, 1], 6: [0, 2], 7: [0, 1], 9: [0, 2] };
 
 /** A seed as typed, or null if it is not a whole number the engine can hold. */
 export function parseSeed(text) {
@@ -34,7 +34,7 @@ export function buildWorld(engine, start, size) {
 const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const within = (v, lo, hi) => typeof v === "number" && v >= lo && v <= hi;
 const object = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-// Key 9 picks one of two ways to choose parents, so nothing between 0 and 1 is a setting.
+// Key 9 says who breeds: 0 and 1 the workers (old recordings), 2 one queen. Only whole numbers are settings.
 const keyValue = (key, value) =>
   Object.hasOwn(KEY_RANGES, key) && (Number(key) === 9 ? whole : within)(value, ...KEY_RANGES[key]);
 
