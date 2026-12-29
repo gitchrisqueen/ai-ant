@@ -284,6 +284,25 @@ People enter a colony, and colonies play each other. The same code runs in Node 
 - AI strategists are not ranked yet. Their answers differ between runs, so their actions must be recorded first.
 - `arena/index.js` exports `checkEntry(json)`, `playMatch(module, a, b, options)` and `runTournament(module, entries, options)`.
 
+## AI setup (JavaScript)
+
+An AI assistant gets the rules once, answers once, and the engine runs the match alone. No call to an AI service.
+
+- `arena/options.js` holds one table of the 11 options: name, gene or setting number, range, default, one sentence.
+- `arena/setup.js` exports `rulesText()` and `convertAnswer(text, checkEntry)`, which returns
+  `{ ok, entry, defaulted, errors }`. The answer is `{ "name", "why", "body": {8 genes}, "start": {"foragers", "scent", "brood"} }`.
+- The pasted text is at most 16 KiB, checked before parsing, and is read with `JSON.parse` only. Text and code marks
+  around the object are ignored: the whole text is read, or else the part from the first `{` to the last `}`, so
+  braces in the words around it get the answer refused. Refused too: a list or a single value, a name written twice, an
+  unknown name, a value out of range, a control character in the name, and in the name or reason a character that is
+  not seen (U+0080 to U+009F, U+061C, U+2028, U+2029). A missing number gets its default. If no `body` number is given, the entry has no
+  `genes`, so the seed draws the founders around the defaults, as with the page's sliders.
+- The result is an entry of format 1, brain 0, author `ai-assistant`; `why` becomes `notes`. `checkEntry` decides. No
+  new saved or shared format.
+- `node arena/cli.mjs brief` prints the rules text; `node arena/cli.mjs setup <file>` prints the entry.
+- The page and the documents do not say that an AI plays well unless it brings home at least 5% more food than
+  `everything-at-maximum`, with a 95% range above zero, paired by seed, on at least 10 seeds.
+
 ## Speed targets
 
 | What | Target |
