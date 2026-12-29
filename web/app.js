@@ -194,7 +194,17 @@ async function boot() {
   const breakLegend = document.getElementById("break-legend");
   const breakMode = new URLSearchParams(location.search).get("mode") === "break-the-colony";
   // comparison.js keeps the copy and the food; this page presses, steps it and draws
-  const comparison = createComparison({ apply: (entry) => command(entry), say: sayBreak });
+  const comparison = createComparison({
+    apply(entry, tick) {
+      state.worldTick = tick; // the recording notes the command at this tick
+      return command(entry);
+    },
+    // Whatever it says, the button and the chart follow: an ended comparison must not leave them behind
+    say(text) {
+      sayBreak(text);
+      showRecovery();
+    },
+  });
   let parked = null; // the living colony, kept as it was while a match is on the field
 
   function createFreshWorld(customStartAdults) {

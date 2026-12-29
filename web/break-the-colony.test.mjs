@@ -36,14 +36,18 @@ function page(seed = 1155, { adults = 60, takes = true } = {}) {
   };
   const log = createRunLog(start);
   const said = [];
+  const busyWhenSaid = []; // what the page would read as it redraws
   let tick = 0;
   const comparison = createComparison({
-    apply: (command) => {
-      const ok = takes && log.apply(world, tick, command);
+    apply: (command, at) => {
+      const ok = takes && log.apply(world, at, command);
       comparison.changed(); // as the page's command() does for every accepted change
       return ok;
     },
-    say: (text) => said.push(text),
+    say: (text) => {
+      said.push(text);
+      busyWhenSaid.push(comparison.view().busy);
+    },
   });
   comparison.watch(world, 2);
   return {
@@ -53,6 +57,7 @@ function page(seed = 1155, { adults = 60, takes = true } = {}) {
     log,
     copies,
     last: () => said.at(-1),
+    busyWhenSaid: () => busyWhenSaid.at(-1),
     tick: () => tick,
     /** Run for `seconds`, `chunk` ticks at most in one go, as the page does at its speeds. */
     run(seconds, chunk = SECOND) {
@@ -126,6 +131,7 @@ test("an Arena match, a change by the visitor and an engine fault each free the 
   match.run(20);
   match.comparison.stop(MATCH);
   assert.equal(match.last(), MATCH);
+  assert.equal(match.busyWhenSaid(), false, "the button is free again by the time the page redraws");
   allFreed(match);
   match.run(1);
   assert.equal(match.comparison.ask(), true, "back from the match, the colony's food is still known");
@@ -271,4 +277,24 @@ test("the page hands every one of these events to the module", () => {
   assert.match(app, /if \(ok\) comparison\.changed\(\);/);
   assert.match(app, /function stopOnFault[\s\S]{0,200}?comparison\.stop\(\)/);
   assert.match(app, /state\.watch \? Number\(state\.world\.step\(ticks\)\) : comparison\.step\(ticks\)/);
+  assert.match(app, /apply\(entry, tick\) \{\s*state\.worldTick = tick;/);
+  assert.match(app, /say\(text\) \{\s*sayBreak\(text\);\s*showRecovery\(\);/);
+});
+
+test("a cut that waited for the next second is recorded at the tick it was made, and can be shared", () => {
+  const p = page();
+  p.run(30);
+  p.run(1, 7);
+  p.comparison.step(1); // a few ticks off the second, as a press on a running page is
+  assert.equal(p.comparison.ask(), true);
+  p.run(3, 4);
+  assert.ok(p.log.commands.length);
+  for (const command of p.log.commands) assert.equal(command.tick % SECOND, 0, `recorded at tick ${command.tick}`);
+  const saved = { format: 1, start: p.start, commands: p.log.commands, endTick: p.world.step(0), hash: String(p.world.hash()) };
+  const check = createCheck(engine, saved, size);
+  let result;
+  do result = check.step(64);
+  while (!result.done);
+  assert.ok(result.ok, "the recording ends on the same world");
+  p.comparison.stop();
 });

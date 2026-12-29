@@ -25,7 +25,8 @@ export function verdict(mine, left) {
 }
 
 /**
- * `apply(command)` puts one command into the living world and returns whether the engine took it.
+ * `apply(command, tick)` puts one command into the living world at `tick` and returns whether the engine
+ * took it. The tick comes from here: a cut can happen inside step(), before the caller has the new one.
  * `say(text)` gets every change of the one line that says how it goes.
  */
 export function createComparison({ apply, say = () => {} }) {
@@ -97,7 +98,7 @@ export function createComparison({ apply, say = () => {} }) {
     let done = false;
     cutting = true;
     try {
-      for (const command of plan.commands) taken = apply(command) && taken;
+      for (const command of plan.commands) taken = apply(command, tick) && taken;
       done = true;
     } finally {
       cutting = false;
