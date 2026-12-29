@@ -41,6 +41,12 @@ Shipped baselines live in `arena/entries/`:
 - `cautious-keepers.json`: slower movement with more ants kept inside the nest
 - `everything-at-maximum.json`: every number at the top of its range, the simplest plan to compare a setup with
 
+## Four rounds, in the page
+
+In the Arena, **Play four rounds** plays both sides and then each setup alone, in one world. It shows the two scores side
+by side and no overall winner. See [the contract](../docs/contract.md#four-rounds-page). The command line has no such
+command yet.
+
 ## Let an AI assistant set up a colony
 
 ```bash

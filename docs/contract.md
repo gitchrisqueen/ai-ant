@@ -302,6 +302,22 @@ An AI assistant gets the rules once, answers once, and the engine runs the match
 - The page and the documents do not say that an AI plays well unless it brings home at least 5% more food than
   `everything-at-maximum`, with a 95% range above zero, paired by seed, on at least 10 seeds.
 
+## Four rounds (page)
+
+"Play four rounds" plays one world, with the form's seed and length, four times: A against B, B against A, A alone, B
+alone. Both solo rounds are on the left. The code is `web/arena-rounds.js`.
+
+- **Empty side:** key 8 at 1 for that colony, then "remove ants" on its nest, before the first step. It has no adults,
+  brood or food at any tick and lays no eggs. Its birth counter reads 1: the counter includes starting ants.
+- **Scores**, shown side by side and never added: each setup alone, and against each other (the two shared rounds). Both
+  are on the scale of [the formula](arena-scoring.md#2-the-formula), where the references are the default colony alone
+  on the left of the same world. Against each other is the square root of the product of the two rounds; within 2% is
+  level.
+- **With a rival:** `food^0.4 x size^0.4 x lives^0.2` in the shared round on the left, against the same alone.
+- **No overall winner.** The rule for one is not decided.
+- Each round can be watched. A solo round has no match link. A solo round is played again only if the setup, seed or
+  length changed.
+
 ## Speed targets
 
 | What | Target |
