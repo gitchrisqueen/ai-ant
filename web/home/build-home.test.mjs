@@ -158,3 +158,9 @@ test("text and code colours reach 4.5 to 1 in light and dark", () => {
     assert.ok(contrast(colour("btn-active-ink"), colour("btn-active-bg")) >= 4.5);
   });
 });
+
+test("the footer claims no analytics, and nothing about tracking by the host", () => {
+  const source = read(HERE, "index.html");
+  assert.match(source, /No cookies, no analytics\./);
+  assert.doesNotMatch(source, /no tracking/i);
+});
