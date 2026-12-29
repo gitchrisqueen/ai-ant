@@ -89,13 +89,10 @@ number of jobs added afterwards. The seeds and settings are fixed in the script,
 should match; the time stamp and run time will differ.
 
 - **Engine:** commit [`d8fd415`](https://github.com/gitchrisqueen/ai-ant/commit/d8fd415e997bed3a7669ad1d9e8cae26941a505a),
-  which holds the rule and the engine of the run. `./dev wasm` there builds a module with SHA-256
-  `b09320f8b6cff1e919ce96fe2a3e91028f40ca4f8a36659ff738556fb8c9d220`. A later engine builds another module and may give
-  other numbers.
-- **Time:** 1151 seconds with `--jobs 3` on a shared 8-core machine. The number of jobs changes only the time.
-
-A first start of this run was cut off when the session running it ended. It had printed its header line and no
-line results. The numbers above are from one complete rerun of the same commit, module and seeds.
+  which holds the rule and the engine of the run. The run used a module with SHA-256
+  `b09320f8b6cff1e919ce96fe2a3e91028f40ca4f8a36659ff738556fb8c9d220` (`wasmSha256` in the results file). A later engine
+  builds another module and may give other numbers.
+- **Time:** 1151 seconds with `--jobs 3`. The number of jobs changes only the time.
 
 Even a pass would not be natural selection: we pick the winners, as a breeder does.
 
