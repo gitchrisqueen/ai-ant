@@ -11,6 +11,7 @@ import {
   DEFAULT_NETWORK_WEIGHTS,
   DEFAULT_SLIDER_VALUES,
   SLIDERS_INVALID_MSG,
+  GENES_ADDED_MSG,
   defaultGenesForBrain,
   formatSliderValue,
   sliderValuesFromEntry,
@@ -120,6 +121,7 @@ test("moving sliders edits only the changed field, preserves key order, padded n
   const baseRules = readPreset("default-rules");
   const step1 = applySliderChange(arena, baseRules, "outside", 0.85);
   assert.equal(step1.ok, true);
+  assert.equal(step1.addedGenes, false);
   assert.equal(step1.entry.genes, undefined);
   assert.deepEqual(step1.entry.settings, { 5: 0.85 });
 
@@ -130,6 +132,8 @@ test("moving sliders edits only the changed field, preserves key order, padded n
 
   const step3 = applySliderChange(arena, step2.text, "speed", 0.92);
   assert.equal(step3.ok, true);
+  assert.equal(step3.addedGenes, true);
+  assert.equal(applySliderChange(arena, step3.text, "speed", 0.5).addedGenes, false);
   assert.equal(step3.entry.genes.length, 72);
   assert.equal(step3.entry.genes[0], 0.92);
   assert.deepEqual(step3.entry.genes.slice(8), new Array(64).fill(0));
@@ -201,14 +205,19 @@ test("page removes unbuilt brain modes and wires accessible Arena labels, status
     assert.equal(app.includes(forbidden), false, `app.js should not contain ${forbidden}`);
   }
   assert.equal(html.includes('data-mode="break-colony"'), true);
-  assert.equal(html.includes("In our tests, faster ants and more ants outside brought home more food, so for now higher is better."), true);
-  assert.equal(html.includes("(same above 0.50)"), true);
+  assert.equal(html.includes("So for now higher is better."), true);
+  // The word "genes" appears only after Ant walking speed has written them.
+  assert.equal(html.includes("&ldquo;genes&rdquo;"), false);
+  assert.match(html, /<p id="arena-genes-note"[^>]*><\/p>/);
+  assert.match(GENES_ADDED_MSG, /delete that whole list/);
   assert.equal(SLIDERS_INVALID_MSG, "Fix the setup to use the sliders");
 
   for (const [side, label] of [["a", "Colony A"], ["b", "Colony B"]]) {
     assert.equal(html.includes(`for="arena-json-${side}">${label} setup (JSON)</label>`), true);
     assert.equal(html.includes(`id="arena-sliders-${side}" aria-describedby="arena-sliders-status-${side}"`), true);
     assert.equal(html.includes(`id="arena-sliders-status-${side}" class="status-line arena-sliders-status" role="status" aria-live="polite"`), true);
+    assert.equal(html.includes(`id="arena-hint-${side}-brood">(no change above 0.50)</span>`), true);
+    assert.equal(html.includes(`id="arena-slider-${side}-brood" aria-describedby="arena-hint-${side}-brood"`), true);
     for (const key of ["speed", "outside", "brood"]) {
       const id = `arena-slider-${side}-${key}`;
       assert.equal(html.includes(`id="${id}"`), true, `missing input #${id}`);

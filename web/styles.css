@@ -775,7 +775,8 @@ input[type="range"] {
   color: var(--warn-ink);
 }
 
-.arena-sliders-status:empty {
+.arena-sliders-status:empty,
+.arena-slider-note:empty {
   display: none;
 }
 

@@ -30,6 +30,8 @@ export const DEFAULT_NETWORK_WEIGHTS = Object.freeze([
 
 export const DEFAULT_SLIDER_VALUES = Object.freeze({ speed: 0.6, outside: 0.35, brood: 0.5 });
 export const SLIDERS_INVALID_MSG = "Fix the setup to use the sliders";
+export const GENES_ADDED_MSG =
+  "Moving Ant walking speed added a list called “genes” to that colony’s setup text. To go back, delete that whole list there. Picking an example replaces the whole setup.";
 
 const SLIDER_KEYS = ["speed", "outside", "brood"];
 const hasOwn = (obj, key) => Boolean(obj && Object.prototype.hasOwnProperty.call(obj, key));
@@ -85,8 +87,9 @@ export function applySliderChange(arena, rawText, key, rawValue) {
   const clamped = rawValue < 0 ? 0 : rawValue > 1 ? 1 : rawValue;
   const rounded = Math.round(clamped * 100) / 100;
   const value = Object.is(rounded, -0) ? 0 : rounded;
+  const addedGenes = key === "speed" && !Array.isArray(next.genes);
   if (key === "speed") {
-    if (!Array.isArray(next.genes)) next.genes = defaultGenesForBrain(checked.entry.brain);
+    if (addedGenes) next.genes = defaultGenesForBrain(checked.entry.brain);
     next.genes[0] = value;
   } else {
     const settingKey = key === "outside" ? "5" : "7";
@@ -95,7 +98,7 @@ export function applySliderChange(arena, rawText, key, rawValue) {
   }
   const text = JSON.stringify(next, null, 2);
   const verified = safeCheckEntry(arena, text);
-  return verified ? { ok: true, entry: verified.entry, text } : fail;
+  return verified ? { ok: true, entry: verified.entry, text, addedGenes } : fail;
 }
 
 /**
@@ -141,6 +144,7 @@ export function mountArenaViewer(page) {
     if (ui.statusEl) ui.statusEl.textContent = values ? "" : SLIDERS_INVALID_MSG;
   }
 
+  const genesNote = el("arena-genes-note");
   let slidersMounted = false;
   function mountSliders(arena, onEntry) {
     if (slidersMounted) return;
@@ -156,6 +160,7 @@ export function mountArenaViewer(page) {
             return;
           }
           ui.textarea.value = updated.text;
+          if (updated.addedGenes) genesNote.textContent = GENES_ADDED_MSG;
           onEntry(side, updated.entry);
         });
       }
