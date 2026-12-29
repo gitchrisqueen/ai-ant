@@ -402,5 +402,34 @@ test("a new world takes the old death message with it", () => {
 });
 
 test("a narrow page does not put the inspector over a view that follows", () => {
-  assert.match(app, /if \(camera\.zoom === 1 \|\| !sheetScreen\.matches\) showInspector\(\);/);
+  // The nest draws the pressed ant first: only then does it know whether it holds it.
+  assert.match(app, /updateNest\(true\);\n\s*if \(followZoom\(\) === 1 \|\| !sheetScreen\.matches\) showInspector\(\);/);
+});
+
+test("Stop following is hidden, not left dead, while the sheet makes the stage inert", () => {
+  assert.match(app, /const stageInert = inerted\.length > 0;\n\s*const shown = state\.selectedAntId > 0 && zoom > 1 && !stageInert;/);
+});
+
+test("the zoom keys do nothing while the sheet is a dialog", () => {
+  const ignore = app.indexOf('else if (inerted.length && ["+", "=", "-", "_", "0"].includes(ev.key)) return;');
+  assert.ok(ignore > 0 && ignore < app.indexOf('else if (ev.key === "+" || ev.key === "=") zoomBy(1.5);'), "before the keys zoom");
+});
+
+test("a live ant on show takes an earlier death message with it", () => {
+  const show = app.slice(app.indexOf("function updateInspectorUI"), app.indexOf("// --- Following the inspected ant"));
+  assert.match(show, /inspEmpty\.classList\.add\("hidden"\);\n\s*inspEmpty\.textContent = INSPECT_HINT;/);
+});
+
+test("the keyboard's pointer goes when the nest picture loses focus", () => {
+  const { doc, element } = stage();
+  const canvas = element(), frame = element();
+  let redraws = 0;
+  F.attachFarmControls(doc, canvas, frame, () => { redraws++; }).set(true);
+  F.drawFarm(canvas, size, { nest: farmNest(), index: 0, dark: false });
+  canvas.fire("keydown", { key: "ArrowRight" });
+  assert.equal(F.farmOf(canvas).cursor.shown, true);
+  const before = redraws;
+  canvas.fire("blur");
+  assert.equal(F.farmOf(canvas).cursor.shown, false);
+  assert.equal(redraws, before + 1, "and the picture is drawn again without it");
 });

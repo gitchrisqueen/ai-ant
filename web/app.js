@@ -653,6 +653,7 @@ async function boot() {
       return;
     }
     inspEmpty.classList.add("hidden");
+    inspEmpty.textContent = INSPECT_HINT; // a dead ant's message ends with the next live one
     inspDetail.classList.remove("hidden");
     inspId.textContent = `#${rec.id}`;
     const brainKind = rec.colony === 0 ? state.brain0 : state.brain1;
@@ -712,7 +713,10 @@ async function boot() {
     const zoom = followZoom();
     const said = follow.update(state.selectedAntId, zoom);
     if (said) fieldStatus.textContent = said;
-    const shown = state.selectedAntId > 0 && zoom > 1;
+    // An open sheet makes the stage inert: hide the button there, since a press could not reach it. The sheet has
+    // "Deselect ant", and the button is back when the sheet closes if the ant is still followed.
+    const stageInert = inerted.length > 0;
+    const shown = state.selectedAntId > 0 && zoom > 1 && !stageInert;
     // One picture follows at a time, and the one button stands by it: the nest's while it shows the ant close
     // and is on screen (or the field is not zoomed), else the field's.
     const nestLeads = nestView.followZoom() > 1 && (camera.zoom <= 1 || nestView.onScreen());
@@ -726,7 +730,7 @@ async function boot() {
     const label = follow.wanted ? "Stop following" : "Follow ant";
     if (btnFollow.textContent !== label) btnFollow.textContent = label;
     if (btnFollow.classList.contains("hidden") === shown) {
-      if (!shown && document.activeElement === btnFollow) canvas.focus({ preventScroll: true });
+      if (!shown && !stageInert && document.activeElement === btnFollow) canvas.focus({ preventScroll: true });
       btnFollow.classList.toggle("hidden", !shown);
     }
     if (!rec || !follow.active || nestLeads) return;
@@ -1034,7 +1038,8 @@ async function boot() {
         updateInspectorUI(findSelectedAntRecord());
         // Below desktop width the inspector is a dialog that leaves the page behind it dead, "Stop following"
         // included. Zoomed in, the view follows the ant instead; the details stay under Settings.
-        if (camera.zoom === 1 || !sheetScreen.matches) showInspector();
+        updateNest(true);
+        if (followZoom() === 1 || !sheetScreen.matches) showInspector();
       } else {
         inspEmpty.textContent = "No ant right there. Click closer to a moving ant.";
         updateInspectorUI(null);
@@ -2382,6 +2387,7 @@ async function boot() {
     else if (ev.key === "5") setTool("remove-ants");
     else if (ev.key === "6") setTool("wipe-scent");
     else if (ev.key === "7") setTool("pan");
+    else if (inerted.length && ["+", "=", "-", "_", "0"].includes(ev.key)) return; // the field is behind a dialog
     else if (ev.key === "+" || ev.key === "=") zoomBy(1.5);
     else if (ev.key === "-" || ev.key === "_") zoomBy(1 / 1.5);
     else if (ev.key === "0") btnZoomReset.click();

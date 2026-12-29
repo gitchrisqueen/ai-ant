@@ -954,6 +954,12 @@ export function attachFarmControls(doc, canvas, frame, changed) {
     moved();
   }, { passive: false });
 
+  canvas.addEventListener("blur", () => {
+    if (!cursor.shown) return;
+    cursor.shown = false;
+    moved();
+  });
+
   const pointers = new Map();
   let press = null; // where one finger or button went down, until it has moved
   let dragFrom = null; // where two fingers began
