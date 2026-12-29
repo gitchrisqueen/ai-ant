@@ -121,10 +121,8 @@ a release fails.
 ## A tag without a release
 
 If publishing fails after the tag is pushed, that run fails, and later runs fail too until the release exists or
-a newer version is released. Look for a draft first, with `gh release list`: publish a draft with
-`gh release edit vX.Y.Z --draft=false` instead of creating a release. A run with `tag=` deploys that tag, so
-check first that nobody rolled the site back on purpose. Check the tag, and create the release only if the last
-command lists a successful run:
+a newer version is released. A run with `tag=` deploys that tag, so check first that nobody rolled the site back
+on purpose. Check the tag. Publish or create the release only if the last command lists a successful run:
 
 ```bash
 git fetch origin --tags
@@ -139,6 +137,9 @@ then `0`. An error means wait too:
 ```bash
 gh api 'repos/{owner}/{repo}/labels/stop' --jq .name && gh issue list --label stop --state open --json number --jq length
 ```
+
+Look for a draft with `gh release list`. If there is one, publish it with
+`gh release edit vX.Y.Z --draft=false`. If there is none, create the release:
 
 ```bash
 gh release create vX.Y.Z --verify-tag --generate-notes
@@ -178,10 +179,11 @@ job="$(gh run view "${run:?}" --json jobs --jq '.jobs[] | select(.name == "asset
 gh run rerun --job "${job:?}" && sleep 10 && gh run watch "${run:?}" --exit-status
 ```
 
-Check that the site file is attached. This must print `ai-ant-site.tar.gz` and its digest:
+Check that the files are attached. This must print `ai-ant.html` and `ai-ant.html.sha256`, and also
+`ai-ant-site.tar.gz` if the `pages` job of that run succeeded:
 
 ```bash
-gh release view vX.Y.Z --json assets --jq '.assets[] | select(.name == "ai-ant-site.tar.gz") | .name, .digest'
+gh release view vX.Y.Z --json assets --jq '.assets[] | select(.state == "uploaded") | .name'
 ```
 
 In a run without a tag, an open `stop` issue holds this job too. Once the build files have expired, the way left
@@ -375,7 +377,9 @@ gh run list --workflow release.yml --limit 5
 gh variable list
 ```
 
-A half-done release turns every hourly run red until it is repaired or a newer version is released.
+A half-done release turns every hourly run red until it is repaired or a newer version is released. Two states stay
+green or only warn: a release with a file missing while a `stop` issue is open, and any half-done release while newer
+releasable commits wait.
 
 A green `precheck` with "No release: …" in the job summary is normal, except that "stopped by open issue" lasts
 until that issue is closed. "Releases are paused" means a rollback is still open. A red `release` job that says
