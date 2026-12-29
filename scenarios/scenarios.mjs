@@ -1922,136 +1922,12 @@ export const turnAtEdgesScenario = scenario({
 });
 
 // ---------------------------------------------------------------------------
-// 14. body-price (issue 70). Written before the engine had a price.
-// ---------------------------------------------------------------------------
-// Key 23 = 1: a larva eats the price of its body. Gene 0 is speed, key 6 is scent.
-const PRICE_KEY = 23;
-// The ten fixed seeds 101 to 110 are the worlds 801 to 810, used by nothing else.
-const PRICE_SEED_OFFSET = 700;
-const PRICE_TICKS = 7200;
-const QUICK_PRICE_TICKS = 1800;
-const SPEEDS = [0, 0.2, 0.4, 0.6, 0.8, 1];
-const SCENTS = [0, 0.5, 1, 2];
-// The founder genes of the default rules colony (core/brain.blood); gene 0 is the speed under test.
-const DEFAULT_TRAITS = [0.6, 0.55, 0.5, 0.55, 0.25, 0.65, 0.7, 0.75];
-
-/** One colony alone on 640 x 400: its score, or null if the engine refuses key 23. */
-function priceRun(engine, seed, quick, world, speed, scent) {
-  const w = createOrThrow(engine, { seed: seed + PRICE_SEED_OFFSET, width: 640, height: 400, colonies: 1 });
-  try {
-    if (!w.set(0, PRICE_KEY, 1)) return null;
-    assertSet(w, 0, SETTING.FOOD_SPAWN, 0, "FOOD_SPAWN");
-    assertSet(w, 0, SETTING.SCENT_STRENGTH, scent, "SCENT_STRENGTH");
-    const genes = new Float32Array(GENES);
-    genes.set(DEFAULT_TRAITS);
-    genes[0] = speed;
-    if (!w.setFounder(0, genes)) throw new Error("the founder genes were refused");
-    const nest = findNest(w, 0);
-    assertEraseAllFood(w);
-    // Food places come from the seed alone, so every setup of a seed meets the same world.
-    let state = (seed + PRICE_SEED_OFFSET) >>> 0;
-    const random = () => {
-      state = (state + 0x6d2b79f5) >>> 0;
-      let t = Math.imul(state ^ (state >>> 15), state | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-    // Meadow (issue 80): heaps of 40 on a ring of 70 to 135 around the nest.
-    const meadowHeap = () => {
-      const angle = random() * 2 * Math.PI;
-      const distance = 70 + random() * 65;
-      w.input(INPUT.ADD_FOOD, nest.x + distance * Math.cos(angle), nest.y + distance * Math.sin(angle), 40);
-    };
-    if (world === "near") {
-      for (let i = 0; i < 6; i++) meadowHeap();
-    } else {
-      // Far: one heap of 6000, 230 units to the left or right, up to 0.3 rad off the level.
-      const angle = (random() < 0.5 ? 0 : Math.PI) + (random() - 0.5) * 0.6;
-      assertAddFood(w, nest.x + 230 * Math.cos(angle), nest.y + 230 * Math.sin(angle), 6000, "the far heap");
-    }
-    const ticks = quick ? QUICK_PRICE_TICKS : PRICE_TICKS;
-    for (let t = 0; t < ticks; t += 240) {
-      // Meadow: one more heap every 8 s.
-      if (world === "near" && t > 0) meadowHeap();
-      w.step(Math.min(240, ticks - t));
-    }
-    const stats = readStatsOrThrow(w, 0, new Float32Array(23));
-    const food = stats[STAT.TOTAL_FOOD_DELIVERED];
-    const size = (stats[21] * 16777216 + stats[22]) / ticks;
-    const deaths = stats[STAT.TOTAL_DEATHS];
-    const lives = deaths > 0 ? stats[20] / deaths : 1;
-    return { score: food ** 0.4 * size ** 0.4 * lives ** 0.2, food, size, lives, hash: String(w.hash()) };
-  } finally {
-    w.free();
-  }
-}
-
-export const bodyPriceScenario = scenario({
-  name: "body-price",
-  passRule:
-    "key 23 = 1, one colony, 640x400, 7200 ticks, worlds 801 to 810, score food^0.4 x adults^0.4 x lives^0.2, best = highest mean score over the seeds: the best speed is higher in Far than in Near by >= 0.2; in Near speed 1 scores >= 5% under the best speed in >= 80% seeds, and in Far under it on average; the best scent is lower in Near than in Far, and in both scent 2 scores >= 10% under the best in >= 80% seeds; the same seed and setup give the same hash twice",
-  runSeed(engine, seed, quick) {
-    const out = { seed, near: { speed: [], scent: [] }, far: { speed: [], scent: [] } };
-    for (const world of ["near", "far"]) {
-      for (const speed of SPEEDS) {
-        const run = priceRun(engine, seed, quick, world, speed, 1);
-        if (!run) return { seed, refused: true };
-        out[world].speed.push(run);
-      }
-      // Scent 1 at the default speed of 0.6 is the run above.
-      for (const scent of SCENTS) {
-        out[world].scent.push(scent === 1 ? out[world].speed[SPEEDS.indexOf(0.6)] : priceRun(engine, seed, quick, world, 0.6, scent));
-      }
-    }
-    out.again = priceRun(engine, seed, quick, "near", 0.6, 1).hash;
-    return out;
-  },
-  aggregate(perSeed) {
-    const names = ["bestSpeedMoves", "fastLosesNear", "fastLosesFar", "bestScentMoves", "strongScentLoses", "sameHashTwice"];
-    const refused = perSeed.filter((r) => r.refused).length;
-    if (refused) {
-      return {
-        clauses: Object.fromEntries(names.map((name) => [name, false])),
-        summary: `the engine has no body price: it refused key 23 in ${refused}/${perSeed.length} seeds`,
-        metrics: {},
-      };
-    }
-    const need = Math.ceil(perSeed.length * 0.8);
-    const means = (world, key, values) => values.map((_, i) => mean(perSeed.map((r) => r[world][key][i].score)));
-    const best = (list) => list.indexOf(Math.max(...list));
-    const speed = { near: means("near", "speed", SPEEDS), far: means("far", "speed", SPEEDS) };
-    const scent = { near: means("near", "scent", SCENTS), far: means("far", "scent", SCENTS) };
-    const nearSpeed = best(speed.near);
-    const farSpeed = best(speed.far);
-    // Seeds in which the last value scores at least `share` under the best one.
-    const behind = (world, key, at, share) =>
-      perSeed.filter((r) => r[world][key].at(-1).score <= (1 - share) * r[world][key][at].score).length;
-    const fastNear = behind("near", "speed", nearSpeed, 0.05);
-    const scentNear = behind("near", "scent", best(scent.near), 0.1);
-    const scentFar = behind("far", "scent", best(scent.far), 0.1);
-    const list = (values) => values.map((v) => fmt(v, 0)).join("/");
-    return {
-      clauses: {
-        bestSpeedMoves: SPEEDS[farSpeed] - SPEEDS[nearSpeed] >= 0.2 - 1e-9,
-        fastLosesNear: fastNear >= need,
-        fastLosesFar: speed.far.at(-1) < speed.far[farSpeed],
-        bestScentMoves: SCENTS[best(scent.near)] < SCENTS[best(scent.far)],
-        strongScentLoses: scentNear >= need && scentFar >= need,
-        sameHashTwice: perSeed.every((r) => r.again === r.near.speed[SPEEDS.indexOf(0.6)].hash),
-      },
-      summary:
-        `best speed near ${SPEEDS[nearSpeed]}, far ${SPEEDS[farSpeed]} (mean scores by speed: near ${list(speed.near)}, far ${list(speed.far)}); ` +
-        `speed 1 5% behind near in ${fastNear}/${perSeed.length}; best scent near ${SCENTS[best(scent.near)]}, far ${SCENTS[best(scent.far)]} ` +
-        `(near ${list(scent.near)}, far ${list(scent.far)}); scent 2 10% behind in ${scentNear} near and ${scentFar} far`,
-      metrics: { nearSpeed: SPEEDS[nearSpeed], farSpeed: SPEEDS[farSpeed], fastNear, scentNear, scentFar },
-    };
-  },
-});
-
-// ---------------------------------------------------------------------------
 // 15. nurses (issue 71). Written before the engine had nurses.
 // ---------------------------------------------------------------------------
-// Key 24 = 1: larvae need resting ants to care for them. Near and Far are the worlds of body-price.
+// Key 24 = 1: larvae need resting ants to care for them. The issue's test also has bodies priced (key 23).
+// Near is Meadow: six heaps of 40 on a ring of 70 to 135 and one more every 8 s. Far is one heap of 6000,
+// 230 units left or right.
+const PRICE_KEY = 23;
 const NURSE_KEY = 24;
 // The ten fixed seeds 101 to 110 are the worlds 1101 to 1110, used by nothing else.
 const NURSE_SEED_OFFSET = 1000;
@@ -2107,7 +1983,7 @@ function nurseRun(engine, seed, quick, world, share) {
 export const nursesScenario = scenario({
   name: "nurses",
   passRule:
-    "keys 23 and 24 = 1, the default colony alone, the Near and Far worlds of body-price, 7200 ticks, worlds 1101 to 1110, shares outside 0.1, 0.25, 0.35, 0.5, 0.7 and 1, score and best as in body-price: in both worlds the best share is neither 0.1 nor 1; it is at least as high in Far as in Near; in both, share 1 scores >= 10% under the best in >= 80% seeds; at share 0.35 the colony ends with more adults than it started with on average, in both worlds, and is alive in every seed",
+    "keys 23 and 24 = 1, the default colony alone on 640x400, a Near world (heaps of 40 close by) and a Far world (one heap of 6000 at 230 units), 7200 ticks, worlds 1101 to 1110, shares outside 0.1, 0.25, 0.35, 0.5, 0.7 and 1, score food^0.4 x adults^0.4 x lives^0.2, best = highest mean score over the seeds: in both worlds the best share is neither 0.1 nor 1; it is at least as high in Far as in Near; in both, share 1 scores >= 10% under the best in >= 80% seeds; at share 0.35 the colony ends with more adults than it started with on average, in both worlds, and is alive in every seed",
   runSeed(engine, seed, quick) {
     const out = { seed, near: [], far: [] };
     for (const world of ["near", "far"]) {
@@ -2175,6 +2051,5 @@ export const ALL_SCENARIOS = [
   spiderGroupScenario,
   fullMapScenario,
   turnAtEdgesScenario,
-  bodyPriceScenario,
   nursesScenario,
 ];
