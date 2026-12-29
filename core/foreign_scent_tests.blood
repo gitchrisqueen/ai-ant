@@ -1,0 +1,94 @@
+namespace antcore
+
+// Gene 67: the reaction to the other colony's food scent (issue 83, docs/contract.md).
+
+// The heading of one ant after a tick, minus its heading in the same world with gene 67 at 0. Every ant stands
+// in the middle, faces +x and has the other colony's food scent on its right only. 9 if there is no world.
+priv fn turn_by_gene(gene: f32, colony: u32, colonies: u32, brain: u32, state: u8) -> f32 {
+    let heads: [f32; 2] = [0.0f32; 2]
+    for run in 0u64..2u64 {
+        let .Some(w) = world_new(5u32, 256u32, 160u32, 20u32, colonies, brain, brain) else { return 9.0f32 }
+        let _ = apply_input(mut w, 3u32, 128.0f32, 80.0f32, 1000.0f32)
+        let at: u64 = 0u64
+        for i in 0u64..w.alive.to_u64() {
+            if w.ant_colony[i].to_u32() == colony { at = i }
+            w.ant_x[i] = 128.0f32
+            w.ant_y[i] = 80.0f32
+            w.ant_heading[i] = 0.0f32
+            w.ant_dir_x[i] = 1.0f32
+            w.ant_dir_y[i] = 0.0f32
+            w.ant_state[i] = state
+            w.ant_genes[i * GENES + FOREIGN_GENE] = if run == 0u64 { gene } else { 0.0f32 }
+        }
+        // With one colony there is no foreign layer: fill its own, which must not count as foreign.
+        let plane = if colonies == 2u32 { (1u32 - colony).to_u64() * 2u64 } else { 0u64 }
+        for c in w.plane_len / 2u64..w.plane_len {
+            w.field[plane * w.plane_len + c] = 0.2f32
+        }
+        step_one_tick(mut w)
+        heads[run] = w.ant_heading[at]
+    }
+    let d = heads[0] - heads[1]
+    if d > std.f32.PI { d - std.f32.TAU } else if d < -std.f32.PI { d + std.f32.TAU } else { d }
+}
+
+test "foreign scent: avoid turns away, approach turns towards, the same for both colonies and brains" {
+    for brain in 0u32..2u32 {
+        for colony in 0u32..2u32 {
+            let away = turn_by_gene(-1.0f32, colony, 2u32, brain, STATE_SEARCH)
+            let towards = turn_by_gene(1.0f32, colony, 2u32, brain, STATE_SEARCH)
+            // Right is a positive turn.
+            assert away < -0.01f32 && away > -1.0f32
+            assert towards > 0.01f32 && towards < 1.0f32
+            assert turn_by_gene(0.0f32, colony, 2u32, brain, STATE_SEARCH) == 0.0f32
+        }
+    }
+}
+
+test "foreign scent: a carrying ant and a colony alone do not react" {
+    for brain in 0u32..2u32 {
+        assert turn_by_gene(1.0f32, 0u32, 2u32, brain, STATE_CARRY) == 0.0f32
+        assert turn_by_gene(-1.0f32, 1u32, 2u32, brain, STATE_CARRY) == 0.0f32
+        assert turn_by_gene(1.0f32, 0u32, 1u32, brain, STATE_SEARCH) == 0.0f32
+    }
+}
+
+test "foreign scent: gene 67 is inherited, 0 stays 0, and it moves no other number" (seed: u64) {
+    let mother = Vec.filled<f32>(GENES, 0.5f32)
+    let father = Vec.filled<f32>(GENES, 0.5f32)
+    let still = Vec.filled<f32>(GENES, 0.0f32)
+    let child = Vec.filled<f32>(GENES, 0.0f32)
+    let state = seed.to_u32() * 977u32 + 1u32
+    mother[67] = 0.0f32
+    father[67] = 0.0f32
+    let after = inherit(mother, father, 1.0f32, mut still, state)
+    assert still[67] == 0.0f32
+    mother[67] = -1.0f32
+    father[67] = 0.6f32
+    assert inherit(mother, father, 1.0f32, mut child, state) == after
+    for k in 0u64..67u64 {
+        assert child[k] == still[k]
+    }
+    // Close to one parent: a change is at most 0.25 x key 3, and the range holds.
+    assert child[67] >= -1.0f32 && child[67] <= 0.85f32
+    assert (child[67] + 1.0f32).abs() <= 0.25f32 || (child[67] - 0.6f32).abs() <= 0.25f32
+    let _ = inherit(mother, father, 0.0f32, mut child, state)
+    assert child[67] == -1.0f32 || child[67] == 0.6f32
+    assert founder((seed & 1u64).to_u32(), mut child, state) != 0u32
+    assert child[67] == 0.0f32
+}
+
+test "foreign scent: founder genes keep gene 67 between -1 and 1, and genes 68 to 71 at 0" {
+    let genes = Vec.filled<f32>(72u64, -3.0f32)
+    let h = ant_new(3u32, 256u32, 160u32, 40u32, 2u32, 0u32, 0u32)
+    assert ant_set_founder(h, 1u32, genes)
+    let out = Vec.filled<f32>(216u64, 0.0f32)
+    assert ant_read_queen(h, 1u32, mut out) == 1u32
+    for s in 0u64..3u64 {
+        assert out[s * 72u64 + 67u64] == -1.0f32
+        for k in 68u64..72u64 {
+            assert out[s * 72u64 + k] == 0.0f32
+        }
+    }
+    assert ant_free(h)
+}
