@@ -145,7 +145,8 @@ Find the original run, and set `run` to its number:
 gh run list --workflow release.yml --limit 20 --json databaseId,displayTitle,createdAt,conclusion
 ```
 
-Check that its build files are still kept. This must print `false`:
+Check that its build files are still kept. This must print `false`. A run from before the site file existed
+(`v0.2.0` and earlier) cannot attach one: restore those versions with a rebuild.
 
 ```bash
 gh api "repos/{owner}/{repo}/actions/runs/${run:?}/artifacts" --jq '.artifacts[] | select(.name == "release-files") | .expired'

@@ -233,10 +233,16 @@ for (const [name, python] of [
 
 test("an archive of plain files and folders, made the same way, passes", () => {
   const planted = world();
-  replaceSite(planted, 'add(archive, "a", tarfile.DIRTYPE)\nadd(archive, "a/b..c", data=b"x")');
+  const version = '{"version":"0.2.0"}';
+  const named = `add(archive, "./simulation/version.json", data=b'${version}')`;
+  replaceSite(planted, `add(archive, "a", tarfile.DIRTYPE)\nadd(archive, "a/b..c", data=b"x")\n${named}`);
   const result = planted.restore();
   assert.ok(result.deploys, result.output);
-  assert.deepEqual(files(result.site), { "a/b..c": Buffer.from("x"), "index.html": Buffer.from("good") });
+  assert.deepEqual(files(result.site), {
+    "a/b..c": Buffer.from("x"),
+    "index.html": Buffer.from("good"),
+    "simulation/version.json": Buffer.from(version),
+  });
 });
 
 const flip = (bytes, at) => {
@@ -251,6 +257,8 @@ for (const [name, damage] of [
   ["a wrong gzip checksum", (bytes) => flip(bytes, bytes.length - 8)],
   ["a damaged second header", inTar((tar) => flip(tar, 1024))],
   ["a zeroed second header", inTar((tar) => tar.fill(0, 1024, 1536))],
+  // Cut exactly after the last member's data, 4 blocks after the first member's 2: only the end marker is missing.
+  ["no end marker", inTar((tar) => tar.subarray(0, 6 * 512))],
   // Both readers succeed here. Only the count differs: tar reads on past the zeros, Python stops.
   ["a zeroed second member", inTar((tar) => tar.fill(0, 1024, 2048))],
 ]) {
@@ -270,6 +278,9 @@ for (const [name, damage] of [
 for (const [name, python, message] of [
   ["one path written two ways", 'add(archive, "./index.html", data=b"other")', /two members with one path/],
   ["a file and a folder at one path", 'add(archive, "index.html", tarfile.DIRTYPE)', /two members with one path/],
+  ["the site of another version", 'add(archive, "simulation/version.json", data=b\'{"version":"0.1.0"}\')', /this tag as its version/],
+  ["no version", 'add(archive, "a", data=b"x")', /this tag as its version/],
+  ["a version file that is not an object", 'add(archive, "simulation/version.json", data=b"[]")', /this tag as its version/],
   ["5,001 members", 'for n in range(5000):\n    add(archive, str(n))', /more than 5,000 members/],
   ["over 200 MB unpacked", 'add(archive, "big", data=bytes(200_000_000))', /more than 200 MB unpacked/],
 ]) {

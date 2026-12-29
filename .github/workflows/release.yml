@@ -193,15 +193,16 @@ jobs:
             exit 1
           fi
           # Python's reader stops quietly at some damage. So gzip and tar must read the whole file too, and tar,
-          # reading past zero blocks, must count the same members.
-          if ! gzip -t fetched/ai-ant-site.tar.gz || ! listed="$(tar -tzif fetched/ai-ant-site.tar.gz | wc -l)"; then
+          # reading past zero blocks, must count the same members. A whole archive ends in two zero blocks.
+          if ! gzip -t fetched/ai-ant-site.tar.gz || ! listed="$(tar -tzif fetched/ai-ant-site.tar.gz | wc -l)" ||
+            [ "$(gzip -dc fetched/ai-ant-site.tar.gz | tail -c 1024 | tr -d '\0' | wc -c)" -ne 0 ]; then
             echo "::error::ai-ant-site.tar.gz of $TAG is damaged. Nothing was deployed."
             exit 1
           fi
           # The Pages packing step follows links, so only plain files and folders that stay inside are unpacked.
           # One reader both checks and unpacks, and nothing is written until every member has passed.
-          python3 -I - "$listed" <<'UNPACK'
-          import os, sys, tarfile
+          python3 -I - "$listed" "${TAG#v}" <<'UNPACK'
+          import json, os, sys, tarfile
           def refuse(what):
               print(f"::error::Refused {what} in the archive. Nothing was deployed.")
               sys.exit(1)
@@ -217,8 +218,16 @@ jobs:
                   plain = member.isfile() or member.isdir()
                   if not plain or member.name.startswith("/") or ".." in member.name.split("/"):
                       refuse("a link, a special file or an outside path")
-              if len({os.path.normpath(member.name) for member in members}) != len(members):
+              by_path = {os.path.normpath(member.name): member for member in members}
+              if len(by_path) != len(members):
                   refuse("two members with one path")
+              # The digest proves the file is the attached one, not that it is the site of this tag.
+              try:
+                  version = json.load(archive.extractfile(by_path["simulation/version.json"]))["version"]
+              except (KeyError, TypeError, ValueError, AttributeError):
+                  version = None
+              if version != sys.argv[2]:
+                  refuse("a site that does not give this tag as its version")
               os.mkdir("site")
               archive.extractall("site", members=members, filter="data")
           UNPACK
