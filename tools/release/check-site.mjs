@@ -13,8 +13,9 @@ const MODEL_BUTTON = /data-strat-mode\s*=\s*["']ai["']/i;
 const HOME_PATH = /\/home\/[\w.-]+\/|\/Users\/[\w.-]+\/|[A-Za-z]:\\{1,2}Users\\/;
 // Active loads from another origin (scripts, styles, workers, imports, fetches).
 const EXTERNAL_URL = /(?:https?|wss?):\/\/(?!127\.0\.0\.1\b|localhost\b|www\.w3\.org\/)|(?:["'`(]|=\s*)\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+/i;
-const EXTERNAL_CALL = /\b(?:fetch|import|Worker|SharedWorker|importScripts|WebSocket|EventSource)\s*\([^)\n]*(?:https?:|wss?:|["'`]\/\/)|\b(?:import|export)\b[^;\n]*?\bfrom\s*["'`](?:https?:|\/\/)|\bimport\s*["'`](?:https?:|\/\/)/i;
+const EXTERNAL_CALL = /\b(?:fetch|import|Worker|SharedWorker|importScripts|WebSocket|EventSource)\s*\([^)\n]*(?:https?:|wss?:|["'`]\/\/)|\b(?:import|export)\b[^;\n]*?\bfrom\s*["'`](?:https?:|\/\/)|\bimport\s*["'`](?:https?:|\/\/)|\.(?:src|href)\s*=\s*["'`](?:https?:|\/\/)|\bsetAttribute\s*\(\s*["'](?:src|href)["']\s*,\s*["'`](?:https?:|\/\/)/i;
 const EXTERNAL_REF = /^(?:https?:|wss?:|\/\/)/i;
+const srcsetUrls = (value) => [...value.matchAll(/(?:^|,)\s*(data:[^\s,]+(?:,[^\s,]+)?|[^\s,]+)/gi)].map((m) => m[1]);
 // Exact files in pre-removal trees (those that still ship simulation/flags.js) whose dead metadata names a model host.
 const LEGACY_STRATEGIST_META = new Set([
   "simulation/strategist/models.json",
@@ -27,7 +28,7 @@ const hasLegacyOffFlag = (flagsPath) =>
   existsSync(flagsPath) && readFileSync(flagsPath, "utf8").trim() === "export const AI_MODELS = false;";
 
 function attr(tag, name) {
-  const m = tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
+  const m = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
   return m ? (m[1] ?? m[2] ?? m[3] ?? "") : "";
 }
 
@@ -36,6 +37,10 @@ function activeProblems(path, ext, text, rel, legacyFlags) {
   if (ext === ".html") {
     const noComments = text.replace(/<!--[\s\S]*?-->/g, "");
     if (MODEL_BUTTON.test(noComments)) found.push(`${path}: offers an AI model download`);
+    for (const [tag] of noComments.matchAll(/<base\b[^>]*>/gi)) {
+      const href = attr(tag, "href");
+      if (href && EXTERNAL_REF.test(href)) found.push(`${path}: sets an external base URL (${href})`);
+    }
     for (const [tag] of noComments.matchAll(/<script\b[^>]*>/gi)) {
       const src = attr(tag, "src");
       if (src && EXTERNAL_REF.test(src)) found.push(`${path}: loads script from another origin (${src})`);
@@ -54,9 +59,8 @@ function activeProblems(path, ext, text, rel, legacyFlags) {
       }
       const srcset = attr(tag, "srcset");
       if (srcset) {
-        for (const part of srcset.split(",")) {
-          const url = part.trim().split(/\s+/)[0];
-          if (url && EXTERNAL_REF.test(url)) found.push(`${path}: loads external resource (${url})`);
+        for (const url of srcsetUrls(srcset)) {
+          if (EXTERNAL_REF.test(url)) found.push(`${path}: loads external resource (${url})`);
         }
       }
     }
@@ -65,7 +69,7 @@ function activeProblems(path, ext, text, rel, legacyFlags) {
     }
     for (const [, attrs, body] of noComments.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
       if (/application\/ld\+json/i.test(attr(`<script${attrs}>`, "type"))) continue;
-      if (EXTERNAL_CALL.test(body) || EXTERNAL_URL.test(body)) found.push(`${path}: loads or fetches from another origin`);
+      if (EXTERNAL_CALL.test(body)) found.push(`${path}: loads or fetches from another origin`);
       if (MODEL_FILE_EXT.test(body)) found.push(`${path}: names a model file`);
       const checked = legacyFlags && basename(path) === "ai-ant.html" ? body.replaceAll(LEGACY_APP_DISPLAY, "") : body;
       if (MODEL_HOST_OR_RUNTIME.test(checked)) found.push(`${path}: names a model host or runtime`);
@@ -76,7 +80,6 @@ function activeProblems(path, ext, text, rel, legacyFlags) {
     if (EXTERNAL_CALL.test(text)) found.push(`${path}: fetches or imports from another origin`);
     if (MODEL_FILE_EXT.test(text)) found.push(`${path}: names a model file`);
     if (!(legacyFlags && LEGACY_STRATEGIST_META.has(rel))) {
-      if (EXTERNAL_URL.test(text)) found.push(`${path}: names another origin in JavaScript`);
       const checked = legacyFlags && rel === "simulation/app.js" ? text.replaceAll(LEGACY_APP_DISPLAY, "") : text;
       if (MODEL_HOST_OR_RUNTIME.test(checked)) found.push(`${path}: names a model host or runtime`);
     }
@@ -121,7 +124,7 @@ const read = (file) => readFileSync(file, "utf8").replace(/<!--[\s\S]*?-->/g, ""
 const references = (html) => [
   ...[...html.matchAll(/\s(?:src|href|poster)\s*=\s*["']([^"']*)["']/gi)].map((match) => match[1]),
   // srcset lists several files, each followed by a width or a density.
-  ...[...html.matchAll(/\ssrcset\s*=\s*"([^"]*)"/gi)].flatMap((match) => match[1].split(",").map((part) => part.trim().split(/\s+/)[0])),
+  ...[...html.matchAll(/\ssrcset\s*=\s*"([^"]*)"/gi)].flatMap((match) => srcsetUrls(match[1])),
 ];
 const isLocal = (ref) => ref !== "" && !/^([a-z][a-z0-9+.-]*:|#|\/\/)/i.test(ref);
 

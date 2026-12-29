@@ -149,6 +149,8 @@ test("external scripts, styles, workers, imports and fetches are refused, even b
     ["hf fetch in app.js beside flags.js", { ...flagged, "simulation/app.js": 'fetch("https://huggingface.co/model.bin");' }],
     ["hf host in another js file beside flags.js", { ...flagged, "simulation/extra.js": 'export const h = "huggingface.co";' }],
     ["external script src", { ...good, "simulation/index.html": '<script src="https://example.org/model.js"></script>' }],
+    ["external script src after data-src", { ...good, "simulation/index.html": '<script data-src="./app.js" src="https://example.com/helper.js"></script>' }],
+    ["external base href", { ...good, "simulation/index.html": '<base href="https://example.com/"><script src="./app.js"></script>' }],
     ["external stylesheet link", { ...good, "simulation/index.html": `${play}<link rel="stylesheet" href="https://example.org/s.css">` }],
     ["external css @import", { ...good, "simulation/styles.css": '@import "https://example.org/s.css";' }],
     ["external css url()", { ...good, "simulation/styles.css": 'body { background: url("https://example.org/bg.png"); }' }],
@@ -156,10 +158,19 @@ test("external scripts, styles, workers, imports and fetches are refused, even b
     ["external worker", { ...good, "simulation/app.js": 'new Worker("https://example.org/w.js");' }],
     ["external dynamic import", { ...good, "simulation/app.js": 'import("https://example.org/m.js");' }],
     ["external static import", { ...good, "simulation/app.js": 'import { m } from "https://example.org/m.js";' }],
+    ["external src set in code", { ...good, "simulation/app.js": 'el.src = "https://example.org/m.js";' }],
   ];
   for (const [label, files] of badCases) {
     assert.ok(problems(site(files)).length > 0, `problems() should refuse: ${label}`);
     assert.ok(layoutProblems(site(files)).length > 0, `layoutProblems() should refuse: ${label}`);
+  }
+
+  const okCases = [
+    ["doc URL in JS string and comment", { ...good, "simulation/app.js": '// See https://example.com/docs\nconst help = "See https://example.com/docs";\n' }],
+    ["data URL in srcset", { ...good, "index.html": `${home}<img srcset="data:image/png;base64,AAAA 1x" src="data:image/png;base64,AAAA">` }],
+  ];
+  for (const [label, files] of okCases) {
+    assert.deepEqual(checkBoth(files), [], `should allow: ${label}`);
   }
 });
 
