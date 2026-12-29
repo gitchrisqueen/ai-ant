@@ -5,6 +5,10 @@ export const GENES = 72;
 export const ANT_STRIDE = 8;
 export const THING_STRIDE = 5;
 export const MAX_THINGS = 256;
+// The nest of one colony: rows of bytes from the top, and 5 floats per ant in it.
+export const NEST_COLS = 192;
+export const NEST_ROWS = 128;
+export const NEST_ANT_STRIDE = 5;
 export const STATS_LEN = 20;
 // docs/contract.md, "Extra stats": 20 floats, or 23 when there is room.
 const STATS_LEN_EXTRA = 23;
@@ -358,6 +362,35 @@ export async function loadEngine(bytes) {
             f32.length >= STATS_LEN_EXTRA
               ? STATS_LEN_EXTRA
               : Math.min(STATS_LEN, f32.length);
+          f32.set(new Float32Array(e.memory.buffer, ptr, floats));
+        }
+        return count;
+      },
+
+      // Both nest reads are optional: an engine without them returns 0.
+      readNest(colony, u8) {
+        if (!(u8 instanceof Uint8Array)) {
+          throw new TypeError("readNest expects a Uint8Array");
+        }
+        if (freed || typeof e.ant_read_nest !== "function") return 0;
+        const ptr = ensureScratch(u8.byteLength);
+        const count = e.ant_read_nest(handle, colony >>> 0, ptr, u8.length) >>> 0;
+        const bytesRead = Math.min(count, u8.length);
+        if (bytesRead > 0) {
+          u8.set(new Uint8Array(e.memory.buffer, ptr, bytesRead));
+        }
+        return count;
+      },
+
+      readNestAnts(colony, f32) {
+        if (!(f32 instanceof Float32Array)) {
+          throw new TypeError("readNestAnts expects a Float32Array");
+        }
+        if (freed || typeof e.ant_read_nest_ants !== "function") return 0;
+        const ptr = ensureScratch(f32.byteLength);
+        const count = e.ant_read_nest_ants(handle, colony >>> 0, ptr, f32.length) >>> 0;
+        const floats = Math.min(count * NEST_ANT_STRIDE, f32.length);
+        if (floats > 0) {
           f32.set(new Float32Array(e.memory.buffer, ptr, floats));
         }
         return count;
