@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadEngine } from "../scenarios/host.mjs";
 import { createPending } from "./pending.js";
+import { dropMatchAddress } from "./arena-match.js";
+import { clockTime, howFar, leaveLink, linkGood, SAME_COLONY, sayCopied, tabStops } from "./link-notice.js";
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, readRecording, SETTINGS, startKeys } from "./recording.js";
 import { createReplay, createRunLog, runCommand, stepFrame } from "./runlog.js";
 
@@ -250,4 +252,89 @@ test("the link's message and its Stop button are outside Settings and every view
   assert.match(outside, /id="btn-link-stop"/);
   // The tick count changes many times a second, so it stays out of what a screen reader is told
   assert.match(outside, /<span id="link-progress" aria-hidden="true">/);
+});
+
+const source = (name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
+
+test("a heavy link is checked one tick at a time, so a slice is at most one tick over its time", () => {
+  // The largest colonies, digging on and an hour long: under 300 characters of address
+  const start = { ...startWith(1), adults: 10000, keys: { ...keys, 21: 1 } };
+  const { saved } = decodeColonyLink(encodeColonyLink({ format: 1, start, commands: [], endTick: 108000, hash: "1" }), size);
+  const ticks = [];
+  const counted = { create: (spec) => ({ ...engine.create(spec), set: () => true, step: (n) => ticks.push(n) }) };
+  const check = createCheck(counted, saved, size);
+  assert.deepEqual([check.step(4, () => true).tick, check.step(4, () => true).tick], [1, 2]);
+  assert.deepEqual(ticks, [1, 1]);
+  check.cancel();
+});
+
+test("a check says how far it is, and a good link the time it replays to, as the page's clock shows it", () => {
+  assert.equal(howFar(0, 108000, 0), "0.0% checked");
+  // 300 ticks in 12 s: the other 107,700 take about 72 minutes
+  assert.equal(howFar(300, 108000, 12000), "0.2% checked, about 72 min left");
+  assert.equal(howFar(54000, 108000, 20000), "50% checked, about 20 s left");
+  assert.equal(clockTime(470), "0:15");
+  assert.equal(linkGood(108000), "The link is good. Replaying this colony up to 60:00.");
+  assert.match(source("app.js"), /linkStatus\.textContent = linkGood\(read\.saved\.endTick\)/);
+  assert.match(source("app.js"), /metricTime\.textContent = `\$\{clockTime\(tick\)\}/);
+});
+
+test("ending a watched match takes only a match link out of the address", () => {
+  const dropped = (hash) => {
+    const addresses = [];
+    const history = { replaceState: (_state, _title, url) => addresses.push(url) };
+    dropMatchAddress({ hash, pathname: "/simulation/", search: "" }, history);
+    return addresses;
+  };
+  assert.deepEqual(dropped("#match=abc"), ["/simulation/"]);
+  assert.deepEqual(dropped("#colony=abc"), []);
+  assert.deepEqual(dropped(""), []);
+  assert.match(source("arena-view.js"), /function end\(\) \{[^}]*dropMatchAddress\(location, history\);\s*\}/);
+});
+
+test("a late answer from the clipboard does not replace a newer link's message", async () => {
+  const pending = createPending();
+  const line = { textContent: "", dataset: {} };
+  let answer;
+  const copy = sayCopied(pending, () => new Promise((done) => (answer = done)), line);
+  pending.claim(); // another link is followed
+  line.textContent = "The newer link.";
+  answer();
+  await copy;
+  assert.equal(line.textContent, "The newer link.");
+  await sayCopied(pending, async () => {}, line);
+  assert.equal(line.textContent, `Link copied. ${SAME_COLONY}`);
+  await sayCopied(pending, () => Promise.reject(new Error("no clipboard")), line);
+  assert.match(line.textContent, /^The link is in the address bar now/);
+});
+
+test("leaving a link's address clears its message and ends its check", () => {
+  const pending = createPending();
+  const line = { textContent: "", dataset: {} };
+  for (const said of ["The link is good.", "This colony link cannot be used."]) {
+    line.textContent = said;
+    assert.equal(leaveLink(pending, line, "#colony=abc"), false);
+    assert.equal(line.textContent, said);
+    assert.equal(leaveLink(pending, line, ""), true);
+    assert.equal(line.textContent, "");
+  }
+  const turn = pending.claim();
+  pending.show(line);
+  leaveLink(pending, line, "");
+  assert.equal(pending.current(turn), false);
+  // a file being loaded is not a link, and goes on
+  const file = { textContent: "Checking the recording.", dataset: {} };
+  const loading = pending.claim();
+  pending.show(file);
+  leaveLink(pending, line, "");
+  assert.ok(pending.current(loading));
+});
+
+test("Tab goes round the notice's buttons as well as the sheet's controls", () => {
+  const control = (name, shown = true) => ({ name, disabled: false, getClientRects: () => (shown ? [1] : []) });
+  const root = (...controls) => ({ querySelectorAll: () => controls });
+  const folded = { ...control("folded"), checkVisibility: () => false }; // in a closed section: a box, no focus
+  const stops = tabStops(root(control("speed"), folded), root(control("Stop"), control("Close", false)));
+  assert.deepEqual(stops.map((el) => el.name), ["speed", "Stop"]);
+  assert.match(source("app.js"), /tabStops\(settings, document\.getElementById\("link-notice"\)\)/);
 });
