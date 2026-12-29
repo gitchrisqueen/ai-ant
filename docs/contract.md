@@ -148,6 +148,7 @@ ant_hash(handle: u64) -> u64
 | 9 | Who breeds, whole world: only 2 (one queen) is accepted, before the first step, as a no-op; every other value and any call after the first step is refused and changes nothing | 2 |
 | 21 | Digging, whole world, only before the first step, default 0: 1 on; 2 and 3 are test controls (every ant always wants to dig; no ant senses another) | 0, 1, 2, 3 |
 | 22 | Hold the crew for tests, whole world, only before the first step, default 0: nobody ages, eats, lays or hatches, and so nobody dies of these. A visitor can still remove ants | 0, 1 |
+| 30 | How strongly the scents of two colonies weaken each other, whole world, at any time, default 0 (off). It does nothing with one colony | 0 to 1 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
 
@@ -199,6 +200,8 @@ Cells dug are always the grains in the heaps, carried away and in jaws together.
 5. Eating, ageing, death, laying, hatching, in that order. A pupa that hatches does not count as a living adult for laying until the next tick. If both queens want the last free place, a seeded draw decides.
 
 Fading keeps `1 - 0.02 × key 1` of the scent each tick. The default for key 1 is 0.04, a half-life of about 29 s.
+
+**Foreign scent (key 30).** Where both colonies have scent in the same cell, each colony's two layers there also lose a share of `0.02 × key 30 × S` in that tick, after fading and spreading. `S` is the other colony's food scent and home scent in that cell together, at most 1. Both losses use the values the last tick left, so neither colony goes first. Scent laid again adds up in the cell, so `S` already holds strength and repetition. New scent is added after the loss. This is a rule of this simulation: we found no source that shows one ant scent destroying another. With key 30 at 0, or with one colony, the engine does what it did before and `ant_hash` adds nothing. Otherwise `ant_hash` also covers key 30. The rule failed its pass test, so it stays off: see [`foreign-scent.md`](foreign-scent.md). The page has no control for it.
 
 ## Starting world and life cycle
 

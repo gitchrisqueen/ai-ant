@@ -53,6 +53,7 @@ export const GLOSSARY = [
     terms: [
       term("speed", "1× / 4× / 16×", "Simulation speed: how many times faster than normal time. A slow device may not keep up."),
       term("fading", "Scent fading", "How fast scent disappears, from 0 (never) to 1. At the starting 0.04 it halves in about 29 seconds."),
+      term("foreign-scent", "Foreign scent", "The scent of the other colony. Ants cannot smell it. The engine has a setting, key 30, that lets two scents on one spot weaken each other. It is off, and this page has no control for it."),
       term("new-food", "New food appearing", "How often a new heap appears, from 0 (never) to 1. No more appear while there are 16."),
       term("mutation", "Mutation rate", "How much chance changes the genes a daughter gets, from 0 (not at all) to 1."),
       term("temperature", "Temperature", "From 0 to 1, starting at 0.65. Cold slows ants and young. Heat speeds ants a little and slows young. Egg laying does not change."),
