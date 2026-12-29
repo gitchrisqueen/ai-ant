@@ -61,9 +61,11 @@ function commandError(c, start, size) {
     return whole(c.colony, 0, start.colonies - 1) && ok ? null : "has a setting out of range";
   }
   if (c.type === "input") {
-    // The engine takes values as 32-bit floats and refuses a spider unless the value is above 0.
-    const ok = whole(c.kind, 1, 6) && within(c.x, 0, size.width) && within(c.y, 0, size.height) && within(c.value, 0, 1000)
-      && (c.kind !== 6 || Math.fround(c.value) > 0);
+    // A spider takes any value the engine takes: above 0 and finite as a 32-bit float.
+    const value = c.kind === 6
+      ? typeof c.value === "number" && Math.fround(c.value) > 0 && Number.isFinite(Math.fround(c.value))
+      : within(c.value, 0, 1000);
+    const ok = whole(c.kind, 1, 6) && within(c.x, 0, size.width) && within(c.y, 0, size.height) && value;
     return ok ? null : "has a value out of range";
   }
   return "is of an unknown kind";

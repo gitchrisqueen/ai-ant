@@ -66,3 +66,20 @@ test("key 13 is taken only as 0 or 1 at tick zero", { skip }, () => {
     assert.match(readRecording(JSON.stringify({ ...good, commands: [command] }), size).error, /setting out of range/);
   }
 });
+
+test("the loader takes every spider release value that the engine takes", { skip }, () => {
+  for (const value of [1001, 1e30]) {
+    const saved = record([[20, { ...release, value }]]);
+    assert.equal(saved.commands.length, 1, `the engine refused ${value}`);
+    assert.equal(load(saved), true);
+  }
+  // Too large for a 32-bit float: the engine refuses it, so the loader does too.
+  const good = record([]);
+  const world = buildWorld(engine, start, size);
+  assert.equal(world.input(release.kind, release.x, release.y, 1e39), false);
+  world.free();
+  for (const value of [1e39, "1"]) {
+    const commands = [{ ...release, value, tick: 0 }];
+    assert.match(readRecording(JSON.stringify({ ...good, commands }), size).error, /value out of range/);
+  }
+});
