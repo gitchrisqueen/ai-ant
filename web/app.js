@@ -107,6 +107,8 @@ async function boot() {
     engineBadge.textContent = "Stand-in engine (JS)";
     engineBadge.classList.add("is-standin");
     engineBadge.title = "Running JavaScript stand-in while the compiled WebAssembly engine is absent. It has no queen: its workers breed.";
+    document.getElementById("inheritance-note").textContent =
+      "The ant engine did not load, so the page runs a simpler stand-in. It has no queen: its workers breed. In the real engine one queen lays every egg.";
   } else {
     engineBadge.textContent = `WebAssembly (${formatBytes(loaded.wasmBytes)})`;
     engineBadge.classList.remove("is-standin");
