@@ -94,6 +94,34 @@ export function readRecording(text, size) {
   return { saved: { format: 1, start, commands, endTick, hash, strategists } };
 }
 
+// A colony link is a saved file after `#`, without the strategist's log. Both functions hang on
+// readRecording because build-site.mjs lists this module's exports by name.
+const LINK_PREFIX = "#colony=";
+const MAX_LINK_CHARS = 8000;
+const MAX_LINK_TICKS = 30 * 60 * 60; // one simulated hour: a link is replayed as soon as it is opened
+
+/** The part of an address that replays this run, or null if the run is too long for one. */
+readRecording.toLink = ({ strategists: _log, ...saved }) => {
+  if (saved.endTick > MAX_LINK_TICKS) return null;
+  const base64 = btoa(JSON.stringify(saved)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const link = LINK_PREFIX + base64;
+  return link.length <= MAX_LINK_CHARS ? link : null;
+};
+
+/** Read a link from a stranger. Returns { saved } or { error }, and touches nothing. */
+readRecording.fromLink = (hash, size) => {
+  const refused = { error: "This colony link cannot be used: it is damaged, too long or from another version. Nothing was changed." };
+  if (!hash.startsWith(LINK_PREFIX) || hash.length > MAX_LINK_CHARS) return refused;
+  let read;
+  try {
+    read = readRecording(atob(hash.slice(LINK_PREFIX.length).replace(/-/g, "+").replace(/_/g, "/")), size);
+  } catch {
+    return refused;
+  }
+  if (!read.saved || read.saved.endTick > MAX_LINK_TICKS) return refused;
+  return { saved: { ...read.saved, strategists: [] } };
+};
+
 /**
  * Replay a recording in a world of its own, a slice at a time, to see that it still ends on its hash.
  * step(maxTicks) returns { done, ok, tick }. cancel() frees the world.

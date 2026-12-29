@@ -52,7 +52,7 @@ export const GLOSSARY = [
       term("temperature", "Temperature", "From 0 to 1, starting at 0.65. Cold slows ants and young. Heat speeds ants a little and slows young. Egg laying does not change."),
       term("parents", "Who breeds", "One queen in each colony lays every egg, and workers never breed. She is not one of the ants on the field."),
       term("brush", "Brush size / food amount", "The reach of the wall and erasing tools in world units (the field is 1024 by 640). A food click adds four times this number."),
-      term("recording", "Recording", "The starting settings and every change you or the strategist made, each with its tick. Replay runs them again; a saved file can be loaded back."),
+      term("recording", "Recording", "The starting settings and every change you or the strategist made, each with its tick. Replay runs them again; a saved file can be loaded back, and a short run can be copied as a link."),
       term("hash", "Saved hash", "A number worked out from the whole state of the world. If a replay ends on the same one, it matches the recording."),
       term("strategist", "Strategist (Colony A)", "An optional helper that changes colony A’s three settings about every 5 seconds. Off does nothing, Scripted follows fixed rules, AI model runs a language model in your browser."),
     ],

@@ -302,14 +302,15 @@
         </div>
       </details>
 
-      <details class="inst-section edits-run">
+      <details class="inst-section edits-run" id="section-recording">
         <summary>Recording</summary>
         <div class="inst-body">
-          <p class="status-line">Keeps what you and the strategist changed since the last restart.</p>
+          <p class="status-line">Keeps what you and the strategist changed since the last restart. A link holds the same, and works only with the same engine version.</p>
           <div class="btn-row">
             <button type="button" id="btn-save-run">Save recording</button>
             <button type="button" id="btn-replay-run">Replay</button>
             <button type="button" id="btn-load-run">Load recording</button>
+            <button type="button" id="btn-copy-link">Copy link</button>
             <input type="file" id="input-load-run" class="hidden" accept=".json,application/json">
           </div>
           <p class="status-line" id="run-status" role="status"></p>
