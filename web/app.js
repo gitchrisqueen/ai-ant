@@ -398,7 +398,10 @@ async function boot() {
   const btnSettings = document.getElementById("btn-settings");
   const workspace = document.getElementById("view-living");
 
+  let openedByAnt = false; // then Escape on the field closes it again
+
   function setSettings(open, { remember = true } = {}) {
+    openedByAnt = false;
     const hadFocus = settings.contains(document.activeElement);
     settings.hidden = !open;
     workspace.classList.toggle("has-settings", open);
@@ -420,12 +423,17 @@ async function boot() {
   document.getElementById("btn-settings-close").addEventListener("click", () => setSettings(false));
   window.addEventListener("keydown", (ev) => {
     if (ev.key !== "Escape" || settings.hidden) return;
-    if (settings.contains(document.activeElement) || document.activeElement === btnSettings) setSettings(false);
+    const at = document.activeElement;
+    if (settings.contains(at) || at === btnSettings) setSettings(false);
+    else if (openedByAnt && at?.id === "colony-canvas") setSettings(false, { remember: false });
   });
 
   // An ant was picked: its details come into view without the page scrolling
   function showInspector() {
-    if (settings.hidden) setSettings(true, { remember: false });
+    if (settings.hidden) {
+      setSettings(true, { remember: false });
+      openedByAnt = true;
+    }
     const section = document.getElementById("section-inspector");
     section.open = true;
     settings.scrollTop += section.getBoundingClientRect().top - settings.getBoundingClientRect().top - settingsTitle.parentElement.offsetHeight;
