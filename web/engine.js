@@ -12,6 +12,8 @@ export const ANT_STRIDE = 8;
 export const THING_STRIDE = 5;
 export const STATS_LEN = 20;
 export const GENES_LEN = 72;
+// The loader's numbers (scenarios/host.mjs), written again: the loader is beside the page only in the built
+// site. web/limits.test.mjs holds them equal.
 export const MAX_WALLS = 256;
 export const MAX_HEAPS = 256;
 // Walls, food heaps, 64 dropped loads and two nests, each with its own limit.

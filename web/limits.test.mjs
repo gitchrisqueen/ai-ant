@@ -1,7 +1,8 @@
 // The stand-in has the same limit for each kind as the engine (issue 75, docs/contract.md).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MAX_HEAPS, MAX_WALLS } from "./engine.js";
+import * as loader from "../scenarios/host.mjs";
+import { MAX_HEAPS, MAX_THINGS, MAX_WALLS } from "./engine.js";
 import { loadEngine } from "./standin.js";
 
 const options = { seed: 7, width: 1024, height: 640, maxAnts: 100, colonies: 2, brain0: 0, brain1: 0 };
@@ -32,4 +33,8 @@ test("256 heaps leave room for a wall", async () => {
   const { world, count } = await fill(1);
   assert.equal(count, MAX_HEAPS);
   assert.equal(world.input(2, 512, 600, 8), true);
+});
+
+test("the page's limits are the loader's", () => {
+  assert.deepEqual([MAX_WALLS, MAX_HEAPS, MAX_THINGS], [loader.MAX_WALLS, loader.MAX_HEAPS, loader.MAX_THINGS]);
 });
