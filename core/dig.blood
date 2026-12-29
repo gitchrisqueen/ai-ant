@@ -1,0 +1,525 @@
+namespace antcore
+
+// Digging (keys 21 and 22, docs/contract.md). Each colony has a slab of soil, seen from the side.
+// The nest is a layer of its own: it has its own random numbers and never changes anything on the
+// field. Whole numbers only.
+
+priv const NEST_COLS: u64 = 192
+priv const NEST_ROWS: u64 = 128
+priv const NEST_CELLS: u64 = 24_576
+// Rows above this one are air, the rest is soil.
+priv const NEST_SURFACE: u64 = 44
+// The column of the entrance.
+priv const NEST_ENTRANCE: u64 = 96
+priv const NEST_ANT_FLOATS: u64 = 5
+// At most this many ants of one colony walk in the grid. The others wait outside it.
+priv const NEST_WALKERS: u32 = 2000
+
+priv const CELL_SOIL: u8 = 0
+priv const CELL_OPEN: u8 = 1
+priv const CELL_AIR: u8 = 2
+// A dropped grain on the heap.
+priv const CELL_LOOSE: u8 = 3
+
+// Steps to the entrance of a cell that no ant has reached.
+priv const WAY_FAR: u16 = 65535
+
+// Flags of one ant. The reader sees the first two.
+priv const NEST_GRAIN: u8 = 1
+priv const NEST_ON_SURFACE: u8 = 2
+priv const NEST_IN_GRID: u8 = 4
+priv const NEST_LEFT: u8 = 8
+
+// Key 21.
+priv const DIG_OFF: u32 = 0
+priv const DIG_ALWAYS: u32 = 2
+priv const DIG_BLIND: u32 = 3
+
+// The rules. Chances are out of 1024.
+// The average of touches covers 2^9 = 512 moves. An ant wants to dig above 3.8 neighbours,
+// in 1/1024 of a neighbour.
+priv const DIG_MEMORY_SHIFT: u32 = 9
+priv const DIG_THRESHOLD: u32 = 3900
+// Moves that a dug cell stays fresh, and the fresh cells around a bite that give half of the pull.
+priv const DIG_FRESH: u32 = 3000
+priv const DIG_TEAM: u32 = 5
+priv const DIG_PULL: u32 = 1000
+priv const DIG_NEW_TUNNEL: u32 = 1
+// Cells of soil left in front of a bite, so that tunnels keep their walls.
+priv const DIG_WALL: i64 = 5
+priv const DIG_SIDEWAYS: u32 = 300
+priv const DIG_UPWARD: u32 = 30
+// Ants in one cell. An ant with a grain squeezes past.
+priv const DIG_ROOM: u8 = 2
+
+priv struct Dig {
+    mode: u32
+    // Key 22: nobody ages, eats, dies, lays or hatches.
+    held: bool
+
+    // One slab per colony.
+    cell: Vec<u8>
+    way: Vec<u16>
+    // Move in which the cell was dug, plus 1. 0 if it never was.
+    dug_at: Vec<u32>
+    // Ants in the cell.
+    occ: Vec<u8>
+    // Height of the heap, per column.
+    pile: Vec<u8>
+    rng: [u32; 2]
+    dug: [u32; 2]
+    // Grains carried away: off the slab, or out of the nest in an ant's jaws.
+    gone: [u32; 2]
+    walkers: [u32; 2]
+
+    // One entry per ant slot, as the other ant arrays.
+    ant_col: Vec<u8>
+    ant_row: Vec<u8>
+    ant_dir: Vec<u8>
+    ant_flags: Vec<u8>
+    // Average of touches, in 1/2^20 of a neighbour.
+    ant_mem: Vec<u32>
+}
+
+priv fn dig_off() -> Dig {
+    Dig {
+        mode: DIG_OFF
+        held: false
+        cell: Vec.filled<u8>(0u64, 0u8)
+        way: Vec.filled<u16>(0u64, 0u16)
+        dug_at: Vec.filled<u32>(0u64, 0u32)
+        occ: Vec.filled<u8>(0u64, 0u8)
+        pile: Vec.filled<u8>(0u64, 0u8)
+        rng: [0u32, 0u32]
+        dug: [0u32, 0u32]
+        gone: [0u32, 0u32]
+        walkers: [0u32, 0u32]
+        ant_col: Vec.filled<u8>(0u64, 0u8)
+        ant_row: Vec.filled<u8>(0u64, 0u8)
+        ant_dir: Vec.filled<u8>(0u64, 0u8)
+        ant_flags: Vec.filled<u8>(0u64, 0u8)
+        ant_mem: Vec.filled<u32>(0u64, 0u32)
+    }
+}
+
+// Before the first step: reserves the slabs and digs the starter shaft, 3 wide and 5 deep.
+priv fn dig_start(mut w: World, mode: u32) {
+    let held = w.dig.held
+    w.dig = dig_off()
+    w.dig.held = held
+    if mode == DIG_OFF { return }
+    let colonies = w.colonies.to_u64()
+    let cells = colonies * NEST_CELLS
+    let cap = w.max_ants.to_u64()
+    w.dig.mode = mode
+    w.dig.cell = Vec.filled<u8>(cells, CELL_SOIL)
+    w.dig.way = Vec.filled<u16>(cells, WAY_FAR)
+    w.dig.dug_at = Vec.filled<u32>(cells, 0u32)
+    w.dig.occ = Vec.filled<u8>(cells, 0u8)
+    w.dig.pile = Vec.filled<u8>(colonies * NEST_COLS, 0u8)
+    w.dig.ant_col = Vec.filled<u8>(cap, 0u8)
+    w.dig.ant_row = Vec.filled<u8>(cap, 0u8)
+    w.dig.ant_dir = Vec.filled<u8>(cap, 0u8)
+    w.dig.ant_flags = Vec.filled<u8>(cap, 0u8)
+    w.dig.ant_mem = Vec.filled<u32>(cap, 0u32)
+    for c in 0u64..colonies {
+        let base = c * NEST_CELLS
+        for i in 0u64..NEST_SURFACE * NEST_COLS {
+            w.dig.cell[base + i] = CELL_AIR
+        }
+        for y in 0u64..5u64 {
+            for x in NEST_ENTRANCE - 1u64..NEST_ENTRANCE + 2u64 {
+                let i = base + (NEST_SURFACE + y) * NEST_COLS + x
+                w.dig.cell[i] = CELL_OPEN
+                w.dig.way[i] = y.to_u16()
+            }
+        }
+        w.dig.rng[c] = mix32(w.seed ^ 0xD16D_16D1u32 ^ (if c == 0u64 { 0u32 } else { 0x9E37_79B9u32 }))
+    }
+}
+
+priv fn dig_rand(mut g: Dig, c: u64) -> u32 {
+    let r = world_rng_next(g.rng[c])
+    g.rng[c] = r
+    r
+}
+
+// The 8 directions: 0 is up, then clockwise.
+priv fn dig_dx(d: u32) -> i64 {
+    let t: [i64; 8] = [0i64, 1i64, 1i64, 1i64, 0i64, -1i64, -1i64, -1i64]
+    t[d.to_u64()]
+}
+
+priv fn dig_dy(d: u32) -> i64 {
+    let t: [i64; 8] = [-1i64, -1i64, 0i64, 1i64, 1i64, 1i64, 0i64, -1i64]
+    t[d.to_u64()]
+}
+
+// The cell beside `i`. Never called for a cell at the edge of its slab.
+priv fn dig_next(i: u64, d: u32) -> u64 {
+    (i.to_i64() + dig_dy(d) * 192i64 + dig_dx(d)).to_u64()
+}
+
+// Anything but soil. Outside the slab nothing is open.
+priv fn dig_is_open(g: Dig, base: u64, x: i64, y: i64) -> bool {
+    if x < 0i64 || x >= 192i64 || y < 0i64 || y >= 128i64 { return false }
+    g.cell[base + (y * 192i64 + x).to_u64()] != CELL_SOIL
+}
+
+// May this soil cell be dug? Its 8 neighbours must show one single opening, so nothing breaks
+// through and no soil floats.
+priv fn dig_diggable(g: Dig, base: u64, x: i64, y: i64) -> bool {
+    if x < 2i64 || x > 189i64 || y > 125i64 || y < 46i64 { return false }
+    if g.cell[base + (y * 192i64 + x).to_u64()] != CELL_SOIL { return false }
+    let changes = 0u32
+    let prev = dig_is_open(g, base, x + dig_dx(7u32), y + dig_dy(7u32))
+    for d in 0u32..8u32 {
+        let o = dig_is_open(g, base, x + dig_dx(d), y + dig_dy(d))
+        if o != prev { changes += 1u32 }
+        prev = o
+    }
+    changes == 2u32
+}
+
+// Is there still a wall behind the cell? Feels further, ahead and to both sides of ahead.
+priv fn dig_wall_behind(g: Dig, base: u64, x: i64, y: i64, d: u32) -> bool {
+    for k in 7u32..10u32 {
+        let e = (d + k) & 7u32
+        for q in 1i64..DIG_WALL + 1i64 {
+            if dig_is_open(g, base, x + q * dig_dx(e), y + q * dig_dy(e)) { return false }
+        }
+    }
+    true
+}
+
+priv fn dig_bite(mut g: Dig, slot: u64, c: u64, i: u64, now: u32) {
+    g.cell[i] = CELL_OPEN
+    g.dug_at[i] = now + 1u32
+    g.dug[c] += 1u32
+    let m = WAY_FAR
+    for d in 0u32..8u32 {
+        let j = dig_next(i, d)
+        if g.cell[j] == CELL_OPEN && g.way[j] < m { m = g.way[j] }
+    }
+    g.way[i] = if m < WAY_FAR { m + 1u16 } else { WAY_FAR }
+    g.ant_flags[slot] = g.ant_flags[slot] | NEST_GRAIN
+}
+
+priv fn dig_height(g: Dig, c: u64, x: i64) -> i64 {
+    if x < 0i64 || x >= 192i64 { return 0i64 }
+    g.pile[c * NEST_COLS + x.to_u64()].to_i64()
+}
+
+// The most the heap may hold at this column: low near the entrance.
+priv fn dig_crater(x: i64) -> i64 {
+    let away = if x < 96i64 { 96i64 - x } else { x - 96i64 }
+    if away == 0i64 { -1i64 } else { (away - 1i64) / 2i64 }
+}
+
+// Loose soil never floats. It rolls until no column differs by more than 1 from the column two
+// away, and never into the entrance.
+//
+// The loop always ends. A roll outward only moves away from the entrance, so it stops or leaves the
+// slab. A roll inward goes to a lower column that has room; from there neither outward rule holds,
+// so every further roll is again inward and to a lower column.
+priv fn dig_drop(mut g: Dig, c: u64, from: i64) {
+    let x = from
+    loop {
+        // Off the slab: carried away.
+        if x < 0i64 || x >= 192i64 {
+            g.gone[c] += 1u32
+            return
+        }
+        let away = if x < 96i64 { -1i64 } else { 1i64 }
+        let h = dig_height(g, c, x)
+        let inward = x - 2i64 * away
+        if h >= dig_crater(x) {
+            x += away
+        } else if h > dig_height(g, c, x + 2i64 * away) {
+            x += 2i64 * away
+        } else if h > dig_height(g, c, inward) && dig_height(g, c, inward) < dig_crater(inward) {
+            x = inward
+        } else {
+            break
+        }
+    }
+    let p = c * NEST_COLS + x.to_u64()
+    g.pile[p] += 1u8
+    let top = g.pile[p].to_u64()
+    if top <= NEST_SURFACE {
+        g.cell[c * NEST_CELLS + (NEST_SURFACE - top) * NEST_COLS + x.to_u64()] = CELL_LOOSE
+    }
+}
+
+// An ant comes into the entrance with an empty memory. It waits if there is no room.
+priv fn dig_enter(mut g: Dig, slot: u64, c: u64) {
+    if g.walkers[c] >= NEST_WALKERS { return }
+    let x = NEST_ENTRANCE - 1u64 + (dig_rand(mut g, c) % 3u32).to_u64()
+    let y = NEST_SURFACE + (dig_rand(mut g, c) % 5u32).to_u64()
+    let dir = 3u32 + dig_rand(mut g, c) % 3u32
+    let i = c * NEST_CELLS + y * NEST_COLS + x
+    // A cell counts its ants in one byte.
+    if g.occ[i] == 255u8 { return }
+    g.occ[i] += 1u8
+    g.walkers[c] += 1u32
+    g.ant_col[slot] = x.to_u8()
+    g.ant_row[slot] = y.to_u8()
+    g.ant_dir[slot] = dir.to_u8()
+    g.ant_flags[slot] = NEST_IN_GRID
+    g.ant_mem[slot] = 0u32
+}
+
+// An ant leaves the nest, from wherever it is. A grain in its jaws is carried away.
+priv fn dig_leave(mut g: Dig, slot: u64, c: u64) {
+    let flags = g.ant_flags[slot]
+    if flags & NEST_IN_GRID == 0u8 { return }
+    if flags & NEST_ON_SURFACE == 0u8 {
+        let i = c * NEST_CELLS + g.ant_row[slot].to_u64() * NEST_COLS + g.ant_col[slot].to_u64()
+        g.occ[i] -= 1u8
+    }
+    if flags & NEST_GRAIN != 0u8 { g.gone[c] += 1u32 }
+    g.walkers[c] -= 1u32
+    g.ant_flags[slot] = 0u8
+}
+
+// The ant of slot `idx` died, and the ant of slot `last` moves into that slot.
+priv fn dig_remove(mut g: Dig, idx: u64, c: u64, last: u64) {
+    if g.mode == DIG_OFF { return }
+    dig_leave(mut g, idx, c)
+    if idx != last {
+        g.ant_col[idx] = g.ant_col[last]
+        g.ant_row[idx] = g.ant_row[last]
+        g.ant_dir[idx] = g.ant_dir[last]
+        g.ant_flags[idx] = g.ant_flags[last]
+        g.ant_mem[idx] = g.ant_mem[last]
+    }
+    g.ant_flags[last] = 0u8
+}
+
+// Steps into another cell, unless that cell's count is full.
+priv fn dig_move(mut g: Dig, slot: u64, i: u64, d: u32) {
+    let j = dig_next(i, d)
+    if g.occ[j] == 255u8 { return }
+    g.occ[i] -= 1u8
+    g.occ[j] += 1u8
+    g.ant_col[slot] = (g.ant_col[slot].to_i64() + dig_dx(d)).to_u8()
+    g.ant_row[slot] = (g.ant_row[slot].to_i64() + dig_dy(d)).to_u8()
+    g.ant_dir[slot] = d.to_u8()
+}
+
+// On the heap: an ant with a grain walks outward and drops it, then walks back.
+priv fn dig_surface(mut g: Dig, slot: u64, c: u64) {
+    let flags = g.ant_flags[slot]
+    let side = if flags & NEST_LEFT != 0u8 { -1i64 } else { 1i64 }
+    let x = g.ant_col[slot].to_i64()
+    if flags & NEST_GRAIN != 0u8 {
+        x += side
+        g.ant_col[slot] = x.to_u8()
+        let off_edge = x < 1i64 || x > 190i64
+        let offset = if x < 96i64 { 96i64 - x } else { x - 96i64 }
+        // Drop sooner where soil lies already.
+        if off_edge || (offset > 3i64 && (dig_rand(mut g, c) >> 22u32) < (if dig_height(g, c, x) > 0i64 { 60u32 } else { 25u32 })) {
+            dig_drop(mut g, c, x)
+            g.ant_flags[slot] = flags & (NEST_IN_GRID | NEST_ON_SURFACE | NEST_LEFT)
+        }
+        return
+    }
+    x -= side
+    if x >= 95i64 && x <= 97i64 {
+        let i = c * NEST_CELLS + NEST_SURFACE * NEST_COLS + x.to_u64()
+        // No room: it waits where it is and tries again on its next move.
+        if g.occ[i] >= DIG_ROOM { return }
+        g.occ[i] += 1u8
+        g.ant_row[slot] = NEST_SURFACE.to_u8()
+        g.ant_dir[slot] = 4u8
+        g.ant_flags[slot] = NEST_IN_GRID
+    }
+    g.ant_col[slot] = x.to_u8()
+}
+
+// One move of one ant. It senses its own cell and the 8 around it.
+priv fn dig_ant(mut g: Dig, slot: u64, c: u64, now: u32) {
+    if g.ant_flags[slot] & NEST_ON_SURFACE != 0u8 {
+        dig_surface(mut g, slot, c)
+        return
+    }
+    let base = c * NEST_CELLS
+    let x = g.ant_col[slot].to_i64()
+    let y = g.ant_row[slot].to_i64()
+    let i = base + (y * 192i64 + x).to_u64()
+
+    // Meetings: the other ants in this cell and the 8 around it, at most 8.
+    let n = 0u32
+    if g.mode != DIG_BLIND {
+        n = g.occ[i].to_u32() - 1u32
+        for d in 0u32..8u32 {
+            n += g.occ[dig_next(i, d)].to_u32()
+        }
+        if n > 8u32 { n = 8u32 }
+    }
+    let mem = g.ant_mem[slot]
+    mem = mem + ((n << 20u32) >> DIG_MEMORY_SHIFT) - (mem >> DIG_MEMORY_SHIFT)
+    g.ant_mem[slot] = mem
+    let urge = g.mode == DIG_ALWAYS || (mem >> 10u32) > DIG_THRESHOLD
+
+    // Any ant that finds a shorter way out next to it corrects the mark in its own cell.
+    let own = g.way[i]
+    let best = own
+    let out_dir = 8u32
+    let ties = 0u32
+    for d in 0u32..8u32 {
+        let j = dig_next(i, d)
+        if g.cell[j] != CELL_OPEN { continue }
+        let way = g.way[j]
+        if way <= best && way < own {
+            if way < best { ties = 0u32 }
+            best = way
+            ties += 1u32
+            if dig_rand(mut g, c) % ties == 0u32 { out_dir = d }
+        }
+    }
+    if best.to_u32() + 1u32 < own.to_u32() { g.way[i] = best + 1u16 }
+
+    if g.ant_flags[slot] & NEST_GRAIN != 0u8 {
+        if y == 44i64 {
+            g.occ[i] -= 1u8
+            let left = if (dig_rand(mut g, c) & 1u32) == 1u32 { 0u8 } else { NEST_LEFT }
+            g.ant_flags[slot] = g.ant_flags[slot] | NEST_ON_SURFACE | left
+            return
+        }
+        if out_dir == 8u32 { out_dir = 0u32 }
+        if g.cell[dig_next(i, out_dir)] == CELL_OPEN { dig_move(mut g, slot, i, out_dir) }
+        return
+    }
+
+    let dir = g.ant_dir[slot].to_u32()
+    if urge {
+        let d = (dir + dig_rand(mut g, c) % 3u32 + 7u32) & 7u32
+        let tx = x + dig_dx(d)
+        let ty = y + dig_dy(d)
+        if dig_diggable(g, base, tx, ty) && dig_wall_behind(g, base, tx, ty, d) {
+            // Fresh cells around the bite. Several together attract far more than one.
+            let fresh = 0u32
+            let t = dig_next(i, d)
+            for k in 0u32..8u32 {
+                let at = g.dug_at[dig_next(t, k)]
+                if at != 0u32 && now + 1u32 - at < DIG_FRESH { fresh += 1u32 }
+            }
+            let pull = fresh * fresh
+            let p = DIG_NEW_TUNNEL + DIG_PULL * pull / (pull + DIG_TEAM * DIG_TEAM)
+            // Down more readily than sideways, and hardly ever up.
+            if dig_dy(d) == 0i64 {
+                p = (p * DIG_SIDEWAYS) >> 10u32
+            } else if dig_dy(d) < 0i64 {
+                p = (p * DIG_UPWARD) >> 10u32
+            }
+            if dig_rand(mut g, c) % 1024u32 < p {
+                dig_bite(mut g, slot, c, t, now)
+                return
+            }
+        }
+    }
+
+    // Walk: mostly straight on, turning along the wall. Nobody steers.
+    let r = dig_rand(mut g, c) & 7u32
+    let want = if r == 0u32 { (dir + 1u32) & 7u32 } else if r == 1u32 { (dir + 7u32) & 7u32 } else { dir }
+    for t in 0u32..8u32 {
+        let turn = if (t & 1u32) == 1u32 { (t + 1u32) >> 1u32 } else { 8u32 - (t >> 1u32) }
+        let e = (want + turn) & 7u32
+        let j = dig_next(i, e)
+        if g.cell[j] == CELL_OPEN && g.occ[j] < DIG_ROOM {
+            dig_move(mut g, slot, i, e)
+            return
+        }
+    }
+}
+
+// The end of a tick. Ants of the nest come into the grid and foragers leave it, then half of the
+// ants move, chosen by ant id.
+priv fn dig_step(mut w: World) {
+    if w.dig.mode == DIG_OFF { return }
+    let alive = w.alive.to_u64()
+    for i in 0u64..alive {
+        let c = w.ant_colony[i].to_u64()
+        if w.ant_state[i] != STATE_NEST {
+            dig_leave(mut w.dig, i, c)
+        } else if w.dig.ant_flags[i] & NEST_IN_GRID == 0u8 {
+            dig_enter(mut w.dig, i, c)
+        }
+    }
+    let now = w.tick >> 1u32
+    let turn = w.tick & 1u32
+    for i in 0u64..alive {
+        if (w.ant_id[i] & 1u32) != turn || w.dig.ant_flags[i] & NEST_IN_GRID == 0u8 { continue }
+        let c = w.ant_colony[i].to_u64()
+        dig_ant(mut w.dig, i, c, now)
+    }
+}
+
+priv fn dig_hash(w: World, start: u64) -> u64 {
+    let h = hash_u64(start, w.dig.mode.to_u64())
+    h = hash_u64(h, if w.dig.held { 1u64 } else { 0u64 })
+    if w.dig.mode == DIG_OFF { return h }
+    for c in 0u64..w.colonies.to_u64() {
+        h = hash_u64(h, w.dig.rng[c].to_u64())
+        h = hash_u64(h, w.dig.dug[c].to_u64())
+        h = hash_u64(h, w.dig.gone[c].to_u64())
+        h = hash_u64(h, w.dig.walkers[c].to_u64())
+    }
+    for i in 0u64..w.colonies.to_u64() * NEST_CELLS {
+        h = hash_u64(h, w.dig.cell[i].to_u64())
+        h = hash_u64(h, w.dig.way[i].to_u64())
+        h = hash_u64(h, w.dig.dug_at[i].to_u64())
+        h = hash_u64(h, w.dig.occ[i].to_u64())
+    }
+    for x in 0u64..w.colonies.to_u64() * NEST_COLS {
+        h = hash_u64(h, w.dig.pile[x].to_u64())
+    }
+    for i in 0u64..w.alive.to_u64() {
+        h = hash_u64(h, w.dig.ant_col[i].to_u64())
+        h = hash_u64(h, w.dig.ant_row[i].to_u64())
+        h = hash_u64(h, w.dig.ant_dir[i].to_u64())
+        h = hash_u64(h, w.dig.ant_flags[i].to_u64())
+        h = hash_u64(h, w.dig.ant_mem[i].to_u64())
+    }
+    h
+}
+
+priv fn read_nest_into(w: World, colony: u32, mut out: [u8]) -> u32 {
+    if w.dig.mode == DIG_OFF || colony >= w.colonies || out.len() < NEST_CELLS { return 0u32 }
+    let base = colony.to_u64() * NEST_CELLS
+    for i in 0u64..NEST_CELLS {
+        out[i] = w.dig.cell[base + i]
+    }
+    NEST_CELLS.to_u32()
+}
+
+priv fn read_nest_ants_into(w: World, colony: u32, mut out: [f32]) -> u32 {
+    if w.dig.mode == DIG_OFF || colony >= w.colonies { return 0u32 }
+    let cap = out.len() / NEST_ANT_FLOATS
+    let col = colony.to_u8()
+    let n = 0u64
+    for i in 0u64..w.alive.to_u64() {
+        if n >= cap { break }
+        let flags = w.dig.ant_flags[i]
+        if w.ant_colony[i] != col || flags & NEST_IN_GRID == 0u8 { continue }
+        let x = w.dig.ant_col[i]
+        let row = w.dig.ant_row[i].to_u64()
+        let dir = w.dig.ant_dir[i]
+        if flags & NEST_ON_SURFACE != 0u8 {
+            // It walks on top of the heap: outward with a grain, back without one.
+            let top = w.dig.pile[colony.to_u64() * NEST_COLS + x.to_u64()].to_u64() + 1u64
+            row = if top < NEST_SURFACE { NEST_SURFACE - top } else { 0u64 }
+            let right = (flags & NEST_LEFT == 0u8) == (flags & NEST_GRAIN != 0u8)
+            dir = if right { 2u8 } else { 6u8 }
+        }
+        let at = n * NEST_ANT_FLOATS
+        out[at + 0u64] = w.ant_id[i].to_f32()
+        out[at + 1u64] = x.to_f32()
+        out[at + 2u64] = row.to_f32()
+        out[at + 3u64] = dir.to_f32()
+        out[at + 4u64] = (flags & (NEST_GRAIN | NEST_ON_SURFACE)).to_f32()
+        n += 1u64
+    }
+    n.to_u32()
+}
