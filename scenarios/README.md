@@ -15,6 +15,15 @@ The behaviour tests, the speed benchmark, and the one WebAssembly loader.
 
 From the repository root, after `./dev wasm`:
 
+```bash
+node scenarios/run.mjs --no-bench                 # all tests, 10 seeds (minutes)
+node scenarios/run.mjs --only trail --no-bench    # one test
+node scenarios/run.mjs --quick                    # smoke run, 3 seeds and a small world
+```
+
+Results go to `build/scenarios.json` and `build/bench.json`. The command exits 1 if a test fails.
+The page, the Arena and CI depend on `host.mjs`.
+
 ## `queen`: one queen, workers never breed
 
 The test sets key 9 = 2 itself, before the first step. One colony per world, both brains (rules and network),
@@ -31,12 +40,3 @@ The test sets key 9 = 2 itself, before the first step. One colony per world, bot
 - **The colony lives.** At the default key 3, at least 50 ants are alive at the end in at least 90% of seeds.
 
 `inherit-selection` was removed: it never passed, and one queen replaces that rule.
-
-```bash
-node scenarios/run.mjs --no-bench                 # all tests, 10 seeds (minutes)
-node scenarios/run.mjs --only trail --no-bench    # one test
-node scenarios/run.mjs --quick                    # smoke run, 3 seeds and a small world
-```
-
-Results go to `build/scenarios.json` and `build/bench.json`. The command exits 1 if a test fails.
-The page, the Arena and CI depend on `host.mjs`.
