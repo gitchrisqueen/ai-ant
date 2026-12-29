@@ -28,7 +28,7 @@ function readShared(raw) {
     return { error: "its starting number of ants is not valid" };
   }
   const settings = spec.worldSettings;
-  const valid = ([key, v]) => ["1", "2", "3", "4", "9"].includes(key) && (key === "9" ? v === 0 || v === 1 : typeof v === "number" && v >= 0 && v <= 1);
+  const valid = ([key, v]) => ["1", "2", "3", "4", "9"].includes(key) && (key === "9" ? v === 0 || v === 1 || v === 2 : typeof v === "number" && v >= 0 && v <= 1);
   if (!object(settings) || !Object.entries(settings).every(valid)) return { error: "its world settings are not valid" };
   return { spec };
 }

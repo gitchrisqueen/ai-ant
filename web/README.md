@@ -2,6 +2,8 @@
 
 The page, in plain JavaScript with no framework.
 
+A new world has one queen in each colony: she lays every egg and workers never breed. The page has no control for this. An old recording in which workers bred still replays as it was. The stand-in has no queen.
+
 | File | What it holds |
 |---|---|
 | `index.html`, `styles.css` | Layout and look |
