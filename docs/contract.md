@@ -289,7 +289,9 @@ An AI assistant gets the rules once, answers once, and the engine runs the match
 - `arena/setup.js` exports `rulesText()` and `convertAnswer(text, checkEntry)`, which returns
   `{ ok, entry, defaulted, errors }`. The answer is `{ "name", "why", "body": {8 genes}, "start": {"foragers", "scent", "brood"} }`.
 - The pasted text is at most 16 KiB, checked before parsing, and is read with `JSON.parse` only. Text and code marks
-  around the object are ignored. An unknown name or a value out of range is refused. A missing number gets its default.
+  around the object are ignored. Refused: an object inside a list, more than one object, a name written twice, an
+  unknown name, a value out of range. A missing number gets its default. If no `body` number is given, the entry has no
+  `genes`, so the seed draws the founders around the defaults, as with the page's sliders.
 - The result is an entry of format 1, brain 0, author `ai-assistant`; `why` becomes `notes`. `checkEntry` decides. No
   new saved or shared format.
 - `node arena/cli.mjs brief` prints the rules text; `node arena/cli.mjs setup <file>` prints the entry.

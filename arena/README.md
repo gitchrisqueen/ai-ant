@@ -49,8 +49,10 @@ node arena/cli.mjs setup answer.json     # its saved reply, turned into an entry
 ```
 
 The assistant answers once, with a JSON object that names the options of [options.js](options.js). Text and code marks
-around the object are ignored. A number left out gets its default, and `setup` names it. An unknown name or a value out
-of range is refused, with a message you can send back to the assistant. The result is a normal entry (format 1, brain 0).
+around the object are ignored. A number left out gets its default, and `setup` names it. With no `body` number at all,
+the entry has no genes and the seed draws the founders, as with the page's sliders. An object in a list, a second
+object, a name written twice, an unknown name or a value out of range is refused, with a message you can send back to
+the assistant. The result is a normal entry (format 1, brain 0).
 
 Nothing here shows that an assistant plans well. `node arena/ai-setup-pass.mjs` compares answers with random setups and
 with `everything-at-maximum`; its saved answers go in [test/ai-answers](test/ai-answers/README.md).

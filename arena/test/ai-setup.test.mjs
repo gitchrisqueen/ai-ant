@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { SETTING_RANGES, checkEntry, createMatch, geneRange } from "../index.js";
+import { parseSeeds, verdict } from "../ai-setup-pass.mjs";
+import { SETTING_RANGES, checkEntry, createMatch, geneRange, scoreColonies } from "../index.js";
 import { OPTIONS } from "../options.js";
 import { convertAnswer, numbersOf, rulesText, MAX_ANSWER_BYTES } from "../setup.js";
 import { loadEngine } from "../../scenarios/host.mjs";
@@ -162,5 +163,52 @@ test("brief prints the rules text and setup prints the entry", () => {
     assert.match(setup("x".repeat(MAX_ANSWER_BYTES + 1)).stderr, /16 KiB/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("an answer must be one object, not in a list, with no name written twice", () => {
+  const refused = {
+    "200 lists around an object": [`${"[".repeat(200)}{}${"]".repeat(200)}`, /not inside a list/],
+    "a list of one object": ['[{ "name": "a" }]', /not inside a list/],
+    "an object later in a list": ['[1, { "name": "a" }]', /not inside a list/],
+    "a fenced object beside another": ['{ "body": { "speed": 9 } }\n```json\n{}\n```', /more than one/],
+    "two objects": ['{ "name": "a" } or { "name": "b" }', /more than one/],
+    "a name twice": ['{ "body": { "speed": 2, "speed": 0.5 } }', /name "speed" is written twice/],
+    "a part twice": ['{ "body": {}, "body": {} }', /name "body" is written twice/],
+    "a name twice, once escaped": ['{ "name": "a", "n\\u0061me": "b" }', /name "name" is written twice/],
+  };
+  for (const [label, [answer, reason]] of Object.entries(refused)) {
+    const out = convert(answer);
+    assert.equal(out.ok, false, label);
+    assert.match(out.errors.join(" "), reason, label);
+  }
+  assert.equal(convert('See [1] about {speed}: { "why": "a } \\" { [ b" }').ok, true);
+});
+
+test("the rules text gives both draws, as the Arena scores them", () => {
+  const stats = (adults, food) => Object.assign(new Array(20).fill(0), { 1: adults, 10: food });
+  assert.equal(scoreColonies(stats(0, 9), stats(0, 1)).winner, "draw");
+  assert.equal(scoreColonies(stats(5, 3), stats(5, 3)).winner, "draw");
+  assert.match(rulesText(), /If both have died out, it is a draw/);
+  assert.match(rulesText(), /brought home the same food, it is a draw/);
+});
+
+test("an answer that names no gene leaves the founders to the seed, as the sliders do", () => {
+  const out = convert({ start: { foragers: 0.8 } });
+  assert.equal(out.entry.genes, undefined);
+  assert.equal(numbersOf(out.entry)[0], "speed 0.6");
+  assert.equal(convert({ body: { wander: 0.1 } }).entry.genes[0], 0.6);
+});
+
+test("point 2 needs ten playable entries, and the seeds can be passed in", () => {
+  const nine = { answers: 10, assistants: 3, valid: 9, middleBeats: 100 };
+  assert.deepEqual(verdict(nine), { point1: true, point2: null });
+  assert.deepEqual(verdict({ ...nine, valid: 10 }), { point1: true, point2: true });
+  assert.deepEqual(verdict({ ...nine, valid: 10, middleBeats: 79 }), { point1: true, point2: false });
+  assert.deepEqual(verdict({ ...nine, valid: 10, assistants: 2 }), { point1: null, point2: null });
+  assert.equal(parseSeeds(undefined).length, 10);
+  assert.deepEqual(parseSeeds("1,2,3,4,5,6,7,8,9,10"), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  for (const bad of ["1,2,3", "1,1,2,3,4,5,6,7,8,9", "a,2,3,4,5,6,7,8,9,10", ""]) {
+    assert.throws(() => parseSeeds(bad), /10 different/, bad);
   }
 });
