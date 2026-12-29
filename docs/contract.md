@@ -113,7 +113,7 @@ ant_hash(handle: u64) -> u64
 
 **Ant record, 8 floats:** x, y, heading in radians, state, colony, age 0 to 1, energy 0 to 1, id. States: 0 searching, 1 carrying, 2 inside the nest.
 
-**Thing record, 5 floats:** kind, x, y, size, colony. Kinds: 1 food, 2 wall, 3 nest. Colony is -1 for none.
+**Thing record, 5 floats:** kind, x, y, size, colony. Kinds: 1 food, 2 wall, 3 nest. Colony is -1 for none, and -2 for food dropped by a dead ant.
 
 **Sizes:** positions and radii are in world units. For walls and nests, size is the radius. For food, size is the amount left, and its radius is `2 * sqrt(amount)`, kept between 4 and 40. A heap holds at most 65,536, so taking one load is always exact in a 32-bit float; larger amounts are cut to that. A heap that falls below 1 disappears.
 
@@ -168,7 +168,9 @@ These are prototype numbers, not biology. Research will replace them. The engine
 | Queen | Lays `store / 100` eggs per second while the store holds 10 or more, there is room, and an adult is alive. There is no other limit, so the colony grows and shrinks with the food it brings home. Keys 4 and 7 never change laying: they change how fast brood is fed and develops. At exactly 10 the first egg comes after 10 seconds |
 | Egg, larva, pupa | 10 s, 18 s, 12 s. A larva needs 1 food in total, and the store pays exactly that much. Once fed, it keeps developing without more food. A larva that is not yet fed and gets no food for 60 s dies |
 
-**Food count:** food leaves the world only by being eaten, erased, or lost with an ant that dies or is removed while carrying, or as the last part of a heap below 1. Nothing else creates or destroys it.
+**Dropped loads:** an ant that dies while carrying, from any cause including the remove-ants tool, drops its 1 food exactly where it died. It joins the heap that covers that point, or becomes a new heap of 1 that reads with colony -2. Ants pick it up like any food. Such heaps do not count against the limits on new food appearing (16 heaps, 240 things), and one gives up its place if a wall or food needs it. At most 64 exist at a time.
+
+**Food count:** food leaves the world only by being eaten, erased (also when a dropped load gives up its place), lost with a dead ant when its load cannot be dropped (64 dropped loads or 256 things already), or as the last part of a heap below 1. Nothing else creates or destroys it.
 
 **Parents:** two adults of the same colony, picked from the tenth that delivered most in the last 60 s, rounded up and never fewer than two. A seeded draw breaks ties for the last places. If fewer than two delivered, the missing places are filled by other adults at random. The two are different ants whenever two can be picked. If only one can be picked, it is both parents. The child's genes and generation (highest parent + 1) are made when the egg is laid and stored with it, so a dead parent changes nothing. A colony has died out when it has no adults and no brood.
 

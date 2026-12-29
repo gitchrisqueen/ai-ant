@@ -36,7 +36,7 @@ courage = nerve + 0.5 × company + 0.3 × home
 
 - **Calling.** Biting ants lay alarm, `0.2 × gene 68` per tick. Frightened ants lay it too, fading over 5 s, and so carry the news home.
 - **Alarm** halves in 3 s and spreads fast. Model: five callers reach 44 units in 5 s, and it is gone 10 s after they stop. A spider near the nest died in 27 of 30 runs with alarm, 14 without.
-- **Injury.** Health is 1. At 0.5 an ant walks home at 0.6 speed, can't fight or work, and heals in the nest in 20 s for 0.25 food. At 0 it dies and its load is lost.
+- **Injury.** Health is 1. At 0.5 an ant walks home at 0.6 speed, can't fight or work, and heals in the nest in 20 s for 0.25 food. At 0 it dies and drops its load where it lies.
 - **Guards** are simply bold resting ants, who answer first.
 - **Dead ants** are drawn for 20 s and give no food.
 

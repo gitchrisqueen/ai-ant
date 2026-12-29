@@ -245,7 +245,7 @@ priv fn find_free_place(w: World, c: Cluster, mut p: Push) {
 
 // Adds a wall, or returns false and changes nothing.
 priv fn add_wall(mut w: World, x: f32, y: f32, r: f32) -> bool {
-    if w.thing_count.to_u64() >= MAX_THINGS { return false }
+    if (w.thing_count - w.drop_count).to_u64() >= MAX_THINGS { return false }
     for c in 0u64..w.colonies.to_u64() {
         let dx = x - w.nest_x[c]
         let dy = y - w.nest_y[c]

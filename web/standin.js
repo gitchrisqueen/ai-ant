@@ -6,6 +6,8 @@ const ANT_STRIDE = 8;
 const THING_STRIDE = 5;
 const STATS_LEN = 20;
 const MAX_THINGS = 256;
+const FOOD_DROPPED = -2;
+const DROP_CAP = 64;
 const CELL_SIZE = 4;
 const TICKS_PER_SEC = 30;
 const TWO_PI = Math.PI * 2;
@@ -302,7 +304,44 @@ function createWorldInstance(opts) {
     }
   }
 
+  // Heaps that began as a dead ant's load. They read as colony -2.
+  function droppedCount() {
+    let n = 0;
+    for (let t = 0; t < world.thingCount; t++) {
+      if (world.thingColony[t] === FOOD_DROPPED) n++;
+    }
+    return n;
+  }
+
+  // The load of an ant that died: onto the heap there, or a new heap of 1.
+  function dropLoad(x, y) {
+    for (let t = 0; t < world.thingCount; t++) {
+      if (world.thingKind[t] !== 1) continue;
+      const dx = x - world.thingX[t];
+      const dy = y - world.thingY[t];
+      const r = foodRadius(world.thingSize[t]);
+      if (dx * dx + dy * dy <= r * r) {
+        world.thingSize[t] += 1;
+        return;
+      }
+    }
+    if (droppedCount() < DROP_CAP) addThing(1, x, y, 1, FOOD_DROPPED);
+  }
+
   function addThing(kind, x, y, size, colony) {
+    // A dropped load gives up its place to anything else.
+    if (world.thingCount >= MAX_THINGS && colony !== FOOD_DROPPED) {
+      for (let t = 0; t < world.thingCount; t++) {
+        if (world.thingColony[t] !== FOOD_DROPPED) continue;
+        const last = --world.thingCount;
+        world.thingKind[t] = world.thingKind[last];
+        world.thingX[t] = world.thingX[last];
+        world.thingY[t] = world.thingY[last];
+        world.thingSize[t] = world.thingSize[last];
+        world.thingColony[t] = world.thingColony[last];
+        break;
+      }
+    }
     if (world.thingCount >= MAX_THINGS) return false;
     const i = world.thingCount++;
     world.thingKind[i] = kind;
@@ -762,6 +801,7 @@ function createWorldInstance(opts) {
       antAge[i] += 1 / antMaxAge[i];
       antEnergy[i] -= antState[i] === 2 ? energyDrain * 0.35 : energyDrain;
       if (antAge[i] >= 1.0 || antEnergy[i] <= 0) {
+        if (antState[i] === 1) dropLoad(world.antX[i], world.antY[i]);
         antAlive[i] = 0;
         world.aliveCount--;
         col.totalDeaths++;
@@ -792,9 +832,9 @@ function createWorldInstance(opts) {
         world.foodTimer = 0;
         let foodPatches = 0;
         for (let t = 0; t < world.thingCount; t++) {
-          if (thingKind[t] === 1) foodPatches++;
+          if (thingKind[t] === 1 && world.thingColony[t] !== FOOD_DROPPED) foodPatches++;
         }
-        if (foodPatches < 16 && world.thingCount < MAX_THINGS) {
+        if (foodPatches < 16 && world.thingCount - droppedCount() < MAX_THINGS) {
           const fx = 50 + rf() * (width - 100);
           const fy = 50 + rf() * (height - 100);
           let clear = wallGrid[(fy >> 2) * fieldW + (fx >> 2)] === 0;
@@ -1055,6 +1095,7 @@ function createWorldInstance(opts) {
             const dx = world.antX[i] - cx;
             const dy = world.antY[i] - cy;
             if (dx * dx + dy * dy <= rad2) {
+              if (world.antState[i] === 1) dropLoad(world.antX[i], world.antY[i]);
               world.antAlive[i] = 0;
               world.aliveCount--;
               world.colonies[world.antColony[i]].totalDeaths++;

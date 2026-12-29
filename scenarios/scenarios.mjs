@@ -41,7 +41,7 @@ import {
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 8;
+export const RULES_VERSION = 9;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
@@ -679,7 +679,7 @@ const foodInHeaps = (w) =>
 export const growthScenario = scenario({
   name: "growth",
   passRule:
-    "fed >= 1.5x start in >= 80% seeds (med >= 150), births in every fed seed; alive = births - deaths, food from heaps = delivered + carried + lost with ants, and food eaten (start store + delivered - stored) never below one load per birth nor above brood plus adult refills, at every sample; a foodless colony of 3000: the store empties in every seed, no births 45 s after it did, hunger is >= 5% of later deaths and >= 10x its share in the fed colony (>= 80% seeds), alive 180 s after empty <= 50% of alive at empty (>= 80% seeds); a foodless colony of 100 ends <= 0.5x start in >= 80% seeds (med <= 50); fed > starved in all seeds",
+    "fed >= 1.5x start in >= 80% seeds (med >= 150), births in every fed seed; alive = births - deaths, food from heaps = delivered + carried + lost with ants (a dead ant drops its load as a new heap; past the drop limit it is lost), and food eaten (start store + delivered - stored) never below one load per birth nor above brood plus adult refills, at every sample; a foodless colony of 3000: the store empties in every seed, no births 45 s after it did, hunger is >= 5% of later deaths and >= 10x its share in the fed colony (>= 80% seeds), alive 180 s after empty <= 50% of alive at empty (>= 80% seeds); a foodless colony of 100 ends <= 0.5x start in >= 80% seeds (med <= 50); fed > starved in all seeds",
   runSeed(engine, seed, quick) {
     const { width, height, foodDist, margin } = worldDims(quick);
     const startAdults = 100;

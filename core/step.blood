@@ -18,7 +18,7 @@ priv fn sample_scent(w: World, plane_off: u64, x: f32, y: f32) -> f32 {
 }
 
 priv fn find_nearest_food(w: World, x: f32, y: f32, max_dist: f32) -> i32 {
-    if w.food_count == 0u32 { return -1i32 }
+    if w.food_count == 0u32 && w.drop_count == 0u32 { return -1i32 }
     let gx0 = clamp_u32(x.to_u32() >> SPATIAL_SHIFT, 0u32, w.sw - 1u32)
     let gy0 = clamp_u32(y.to_u32() >> SPATIAL_SHIFT, 0u32, w.sh - 1u32)
     let min_gx = if gx0 > 0u32 { gx0 - 1u32 } else { 0u32 }
@@ -1136,7 +1136,7 @@ priv fn step_food_spawn(mut w: World) {
     if w.food_spawn_accum < 1.0f32 { return }
     w.food_spawn_accum -= 1.0f32
 
-    if w.food_count >= 16u32 || w.thing_count >= 240u32 { return }
+    if w.food_count >= 16u32 || w.thing_count - w.drop_count >= 240u32 { return }
 
     let margin: f32 = 36.0f32
     let span_x = if w.w_f > margin * 2.0f32 { w.w_f - margin * 2.0f32 } else { 0.0f32 }
