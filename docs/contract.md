@@ -192,7 +192,7 @@ These are prototype numbers, not biology. Research will replace them. The engine
 
 ## Life cycle in the prototype
 
-Egg, larva, pupa, adult, death by age or hunger. Times are shortened: at the starting temperature and normal speed, a fed egg is an adult after 40 seconds.
+Egg, larva, pupa, adult, death by age or hunger. Times are shortened: at the starting temperature and normal speed, an egg is an adult after 40 seconds, if the larva is fed without a break.
 
 **What the page must say:** one queen lays every egg, and workers never breed. Her daughters do not change over generations, so nothing evolves inside one colony. Real colonies evolve through new queens and males, which are not built. Ants inherit genes, not memories.
 
