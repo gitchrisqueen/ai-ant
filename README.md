@@ -41,7 +41,8 @@ WebAssembly. [What is tested](#tests-and-checks) · [What it cannot do](#limits)
 ## Quick start
 
 You need Bash, Docker and Node.js 22. The pinned Blood toolchain is a Linux x86-64 build that runs inside Docker.
-Docker on an Apple Silicon Mac has to run it by emulation, which is slower. Nobody has tested this on a Mac.
+`./play` was tried once on an Intel Mac, on 2026-12-29. On an Apple Silicon Mac, Docker has to run the toolchain by
+emulation, which is slower. Nobody has tested that.
 
 ```bash
 git clone https://github.com/gitchrisqueen/ai-ant
@@ -102,7 +103,7 @@ engine, in which workers still bred.
 
 CI builds the engine, runs the unit tests and checks the built pages in a browser. When the engine, the scenarios or
 the Arena change, it also runs all behaviour tests and compares them with the baseline. The required checks are
-`blood` and, from when the repository setting is on, `behaviour`. [CONTRIBUTING.md](CONTRIBUTING.md) says how pull
+`blood` and `behaviour`. [CONTRIBUTING.md](CONTRIBUTING.md) says how pull
 requests are handled.
 
 ## Limits

@@ -36,7 +36,7 @@ node .github/scripts/check-docs.mjs     # links in the documents
 ## Pull requests
 
 - Give the title the form `fix: what changed` or `feat(web): what changed`. It sets the version number.
-- The required checks are `blood` and, from when the repository setting is on, `behaviour`.
+- The required checks are `blood` and `behaviour`.
 - A change to the checks, the build or publishing is also read by an independent reviewer, a person or an agent.
   Do not mix it with product code.
 - Add new tests with your change. Change an existing test in its own pull request, merged first.
