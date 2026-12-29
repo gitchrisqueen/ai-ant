@@ -56,6 +56,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GIVEN_TAG: ${{ inputs.tag }}
+          RELEASES_PAUSED: ${{ vars.RELEASES_PAUSED }}
         run: node tools/release/precheck.mjs
 
   release:
@@ -169,15 +170,29 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.release.outputs.tag || needs.precheck.outputs.tag }}
         run: |
+          set -euo pipefail
           if ! names="$(gh release view "$TAG" --json assets --jq '.assets[].name')"; then
             echo "::error::$TAG has no GitHub Release, so nothing can be attached"
             exit 1
           fi
-          # A rollback or a re-run must not replace files people already have.
-          if grep -qx ai-ant.html <<<"$names" && grep -qx ai-ant.html.sha256 <<<"$names"; then
+          has() { grep -qx "$1" <<<"$names"; }
+          # People may already have an attached file, so nothing is ever replaced: only what is missing is added.
+          if has ai-ant.html && has ai-ant.html.sha256; then
             echo "files are already attached"
+          elif has ai-ant.html; then
+            # The checksum must be of the file that stays attached, not of this rebuild.
+            gh release download "$TAG" --pattern ai-ant.html --dir attached
+            (cd attached && sha256sum ai-ant.html > ai-ant.html.sha256)
+            gh release upload "$TAG" attached/ai-ant.html.sha256
+          elif has ai-ant.html.sha256; then
+            gh release download "$TAG" --pattern ai-ant.html.sha256 --dir attached
+            if ! sha256sum --check --status attached/ai-ant.html.sha256; then
+              echo "::error::$TAG has a checksum that this rebuild of ai-ant.html does not match. Nothing was changed."
+              exit 1
+            fi
+            gh release upload "$TAG" ai-ant.html
           else
-            gh release upload "$TAG" ai-ant.html ai-ant.html.sha256 --clobber
+            gh release upload "$TAG" ai-ant.html ai-ant.html.sha256
           fi
 
   # Off unless the owner sets the repository variable PAGES_ENABLED to true.

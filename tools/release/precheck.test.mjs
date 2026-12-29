@@ -101,3 +101,28 @@ test("a run with nothing to release writes the reason to the job summary", () =>
   });
   assert.match(readFileSync(summary, "utf8"), /^No release: there is no v\* tag yet/);
 });
+
+test("paused releases stop a run without a tag, and a run for a given tag still works", () => {
+  const asked = fakeApi();
+  const paused = decide({ given: "", paused: "true", repo: "o/r", git: fakeGit("v0.1.0"), api: asked.api });
+  assert.equal(paused.release, false);
+  assert.equal(paused.message, "Releases are paused: a rollback is open.");
+  assert.deepEqual(asked.asked, []);
+  assert.equal(decide({ given: "v0.1.0", paused: "true", repo: "o/r", git: fakeGit("v0.1.0"), api: fakeApi().api }).tag, "v0.1.0");
+  for (const value of ["false", "", undefined]) {
+    assert.equal(decide({ given: "", paused: value, repo: "o/r", git: fakeGit("v0.1.0"), api: fakeApi().api }).release, true);
+  }
+
+  const dir = mkdtempSync(join(tmpdir(), "paused-"));
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@invalid", ...args], { cwd: dir });
+  git("init", "-q");
+  git("commit", "-q", "--allow-empty", "-m", "fix: a");
+  const summary = join(dir, "summary.md");
+  execFileSync(process.execPath, [fileURLToPath(new URL("./precheck.mjs", import.meta.url))], {
+    cwd: dir,
+    env: { PATH: process.env.PATH, HOME: dir, GITHUB_STEP_SUMMARY: summary, RELEASES_PAUSED: "true" },
+  });
+  assert.equal(readFileSync(summary, "utf8"), "Releases are paused: a rollback is open.\n");
+  const workflow = readFileSync(new URL("../../.github/workflows/release.yml", import.meta.url), "utf8");
+  assert.match(workflow, /RELEASES_PAUSED: \$\{\{ vars\.RELEASES_PAUSED \}\}/);
+});
