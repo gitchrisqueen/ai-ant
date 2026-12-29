@@ -133,6 +133,15 @@ ant_hash(handle: u64) -> u64
 
 **Walls:** an ant's path never enters or crosses a wall, whatever order ants or walls were added in, also between two walls and at the edge of the world. A wall that would overlap a nest is refused. A new wall pushes ants under it to the nearest free place. If there is none, the wall is refused.
 
+**Turning:** an ant's heading never jumps while it is outside. In one tick it turns by at most its turn rate (gene 3: 0.05 to 0.29 radians) plus its wander (gene 4: 0.04 to 0.24). The same limit holds in open ground, at the edge of the map, at a wall, in a corner, at food and in the nest.
+
+- **At the edge.** An ant stays at least 2 units inside the map. It slides along the edge and turns at its full rate, until the point 10 units ahead is at least 5 units inside the map.
+- **At a wall.** An ant that would hit a wall stays where it is and turns at its full rate until its next step is free. Then it follows the wall.
+- **Which side.** The ant turns to the side it already leans to. If it meets the edge or wall head-on, it keeps the side it last used there, or a seeded draw decides. It holds that side until the way is free, so a corner does not turn it to and fro.
+- **At food and in the nest.** An ant that picks up or drops a load turns round on the spot: half a circle at its own rate, to a side from a seeded draw. The slowest ant needs 63 ticks and an ant with turn rate 0.45 needs 20.
+
+The JavaScript stand-in does not follow this rule: its ants still turn in one tick.
+
 **Settings (`key`):**
 
 | Key | Meaning | Range |
@@ -193,7 +202,7 @@ Cells dug are always the grains in the heaps, carried away and in jaws together.
 ## One tick, in this order
 
 1. Each ant senses the scent field as the last tick left it, then decides and moves.
-2. Pick-up and delivery, after every ant has moved. If more ants reach a heap than it has loads, a seeded draw decides who gets one, so neither colony has an edge. The draw must not depend on the order in which ants were added. A load is a whole unit: a heap with less than 1 gives nothing. The ant turns around, its scent freshness goes back to 1, and it lays its new scent in this same tick.
+2. Pick-up and delivery, after every ant has moved. If more ants reach a heap than it has loads, a seeded draw decides who gets one, so neither colony has an edge. The draw must not depend on the order in which ants were added. A load is a whole unit: a heap with less than 1 gives nothing. The ant starts to turn round on the next tick, its scent freshness goes back to 1, and it lays its new scent in this same tick.
 3. Searching ants lay **home scent**. Carrying ants lay **food scent**. Each goes only into its own colony's field. The amount is output 2 × gene 5 × key 6 × freshness. Freshness is 1 at the nest or food and fades as the ant walks away, so scent is strongest near its source.
 4. The old field fades and spreads. Then this tick's scent is added, so new scent is never faded in the tick it is laid.
 5. Eating, ageing, death, laying, hatching, in that order. A pupa that hatches does not count as a living adult for laying until the next tick. If both queens want the last free place, a seeded draw decides.

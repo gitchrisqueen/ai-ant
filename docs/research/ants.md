@@ -24,6 +24,25 @@ Each mechanism below reduces to one or two local rules an individual ant can run
 | **Nest choice** | Scouts inspect candidate sites, wait longer before recruiting to worse sites, recruit slowly (tandem runs), and switch to fast carrying once local nestmate count hits a quorum. | Quorum scales linearly with active colony size: `Quorum ≈ 2.42 + 1.06 × ants` (`r² = 0.82`, *Temnothorax albipennis*); quorum drops under harsh conditions ([Franks et al. 2003](https://doi.org/10.1098/rspb.2003.2527), PMC1691524, **abstract only**). | [Stroeymeyt et al. 2010](https://doi.org/10.1371/journal.pone.0013059) (PMC2947506); [Franks et al. 2015](https://doi.org/10.1038/srep11890) (PMC4495386) |
 | **Founding new colonies** | Mated queen seals a chamber and raises the first small workers on body reserves alone (claustral, `~1 month`), or co-founds with other queens until workers emerge and kill extras. | *Solenopsis invicta* claustral period `~1 month` at `28 °C` with no food/water; pleometrotic pairs fight until `1` winner survives. Wild founding mortality (`>99%`): **unverified** (paywalled). | [Manfredini et al. 2013](https://doi.org/10.1371/journal.pgen.1003633) (PMC3738511); [Pull & Cremer 2017](https://doi.org/10.1186/s12862-017-1062-4) (PMC5639488) |
 
+### At an edge, and how far ants go from home
+
+Measured on real ants:
+
+- **Borders attract ants.** In a box of 15 × 21 cm, single *Anoplolepis gracilipes* workers were most often found at the walls, and there they mostly walked along the wall ([Featherstone et al. 2026](https://doi.org/10.1371/journal.pcbi.1014069)). *Temnothorax albipennis* ants also follow walls in new nest sites ([Hunt et al. 2014](https://doi.org/10.1098/rsbl.2014.0945)).
+- **The attraction of one ant is weak.** *Lasius niger* colonies nearly always chose the branch of a bridge that had a wall. The authors explain this with a weak habit of each ant that the scent trail makes stronger ([Dussutour et al. 2005](https://doi.org/10.1098/rspb.2004.2990), **abstract only**).
+- **The size of the space does not set the crowd at the border.** For *Messor sanctus*, the ratio of ants at the border and in the centre depends only on how much they follow walls ([Casellas et al. 2008](https://doi.org/10.1016/j.jtbi.2007.10.011), **abstract only**).
+- **Ants turn in steps and can turn on the spot.** *Melophorus bagoti* ants that stop to look around turn their body in steps, most often just under 45° ([Deeti et al. 2023](https://doi.org/10.1007/s00359-023-01628-8)).
+- **Lost ants search in loops around the place where they expect the nest.** They come back to the start between loops, and the loops grow with time ([Waldner & Merkle 2018](https://doi.org/10.1007/s00359-018-1297-6)). *Cataglyphis fortis* ants searched a median area of 38 m² after a trip of 5 m and 78 m² after a trip of 20 m ([Merkle et al. 2006](https://doi.org/10.1242/jeb.02395)).
+- **Searching ants lean back to their start.** *Lasius niger* ants turn less when they head back to the point where they started ([Bonavita et al. 2026](https://doi.org/10.1371/journal.pone.0327957)).
+- **New foragers stay near home.** *Cataglyphis fortis* ants stay within 0.3 m of the nest on their first walk. They go further with each walk, and begin to forage after three to seven walks ([Fleischmann et al. 2016](https://doi.org/10.1242/jeb.140459)).
+
+Our choices, not measured on ants:
+
+- **How fast an ant turns.** We found no measured turning speed in the sources we could open. The engine's 0.05 to 0.29 radians a tick is a choice.
+- **Turning round on the spot at food and in the nest.** Ants can turn on the spot, but we have no source for this place or this time.
+- **No attraction to edges.** The engine has none. Ants stay longer at an edge only because they need time to turn.
+- **No home range.** Ants do not turn back because they are far from home. In the test `turn-at-edges` ants are within 20 units of the edge for 3.65% of their time, where an even spread is 9.91%, so the edge is not crowded.
+
 ---
 
 ## 2. Visible Emergent Effects and Pass/Fail Tests
