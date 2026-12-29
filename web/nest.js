@@ -508,6 +508,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   let dirty = true;
   let lastHasColony1 = null;
   let lastStateKey = "";
+  let lastSeen = "";
   let lastSummary = "";
   const homeCounts = [0, 0];
 
@@ -595,9 +596,13 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
 
   syncOpenUI();
 
-  function drawFrame({ now, stats0, stats1, antsBuf, antCount, hasColony1, isDark, force = false }) {
+  // `version` counts the copies of the world: the same one in the same theme has nothing new to show
+  function drawFrame({ now, stats0, stats1, antsBuf, antCount, hasColony1, isDark, version, force = false }) {
     const mustDraw = force || dirty;
     if (!mustDraw && now - lastDrawMs < REDRAW_INTERVAL_MS) return false;
+    const seen = `${version} ${hasColony1} ${isDark}`;
+    if (!mustDraw && version !== undefined && seen === lastSeen) return false;
+    lastSeen = seen;
     lastDrawMs = now;
 
     if (hasColony1 !== lastHasColony1) {

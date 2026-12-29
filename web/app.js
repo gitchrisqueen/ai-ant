@@ -198,6 +198,8 @@ async function boot() {
     }
     state.replay = null;
     showTips(); // a restart during a replay brings the first steps back
+    // What was said about the last world goes with it. The stand-in's line says why loading is off, and stays.
+    if (!loaded.isStandin) runStatus.textContent = "";
     state.run = createRunLog(start);
     state.run.strategists = [];
     state.world = w;
@@ -389,6 +391,7 @@ async function boot() {
       antCount: state.lastAntCount,
       hasColony1: state.colonies === 2,
       isDark: theme === "dark",
+      version: state.version,
       force,
     });
   }
@@ -934,8 +937,9 @@ async function boot() {
     const ok = command({ type: "input", kind, x: wx, y: wy, value: val });
     fieldFull.textContent = !ok && fieldIsFull() ? FIELD_FULL : "";
     // Removing counts only when there were ants to remove
-    if (ok && (!removes || state.world.readAnts(antsBuf) < ants)) toolUsed(state.tool);
-    return ok;
+    const missed = ok && removes && state.world.readAnts(antsBuf) >= ants;
+    if (ok && !missed) toolUsed(state.tool);
+    return missed ? "missed" : ok;
   }
 
   // Dropped loads do not count: they give up their place to anything else.
@@ -1115,6 +1119,7 @@ async function boot() {
     if (sheetWants) focusSheet(); // by keyboard there is no click to wait for
     const where = `at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}`;
     if (accepted === "nest") fieldStatus.textContent = "Zoomed in on the nest. Press 0 for the whole field.";
+    else if (accepted === "missed") fieldStatus.textContent = `No ants ${where}: none were removed.`;
     else if (accepted === false && fieldFull.textContent) fieldStatus.textContent = FIELD_FULL;
     else if (accepted === false && state.tool === "wall") fieldStatus.textContent = `No wall ${where}: it was refused. A wall cannot cover a nest.`;
     else if (accepted === false && state.tool === "food") fieldStatus.textContent = `No food added ${where}: it was refused.`;
@@ -2130,7 +2135,9 @@ async function boot() {
           } finally {
             activeArenaCancel = null;
             btnArenaRun.disabled = btnArenaWatch.disabled = loaded.isStandin;
+            const onCancel = document.activeElement === btnArenaCancel;
             btnArenaCancel.classList.add("hidden");
+            if (onCancel) btnArenaRun.focus();
           }
         });
         arenaSetupDone = true;
@@ -2217,7 +2224,10 @@ async function boot() {
       else switchMode(mode);
     });
   }
-  document.getElementById("btn-back-living-arena").addEventListener("click", () => switchMode("living"));
+  document.getElementById("btn-back-living-arena").addEventListener("click", () => {
+    switchMode("living");
+    canvas.focus({ preventScroll: true }); // the pressed button is hidden now
+  });
 
   // Do NOT probe Arena on page load — only load lazily when the visitor opens Arena.
 

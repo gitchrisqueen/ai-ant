@@ -177,7 +177,7 @@ export function mountArenaViewer(page) {
     if (page.isStandin) throw new Error(NO_STANDIN);
     const names = [a.name, b.name];
     if (recorded) moduleSha256 ??= arena.sha256Hex(page.moduleBytes);
-    let shown = "";
+    let shown = status.textContent; // the last match's line, so that the first report clears it
     // The score large, then what it counts: made once a match
     const cells = names.map((name, i) => {
       el(`watch-name-${i}`).textContent = name;
