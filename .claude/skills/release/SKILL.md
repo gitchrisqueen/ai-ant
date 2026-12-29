@@ -163,7 +163,7 @@ to 10 minutes for `simulation/version.json` to name the deployed version and com
 GitHub Release, its files and the site as they are, and nothing is put back by itself.
 
 **It proves**, at that moment and from a GitHub runner, that the site served that version and commit at its own
-addresses, the home page said it was ready, and the simulation ran the WebAssembly engine, drew the colony,
+addresses, that both pages carry that build's stamp, that the home page said it was ready, and that the simulation ran the WebAssembly engine, drew the colony,
 paused and resumed, with no page error or failed request.
 
 **It does not prove** that the site still works later, or that every browser, screen or visitor sees the same.
@@ -175,24 +175,28 @@ failed requests count.
 
 ### What to do
 
-1. Find which version should be live now: the one of the latest successful `pages` job. A `live` job of an older
-   run, run again after a newer deploy, says `NOT UPDATED` although nothing is wrong. This prints the time, run
-   and title of that job:
+1. Find what is deployed now. This lists the last deploys to the `github-pages` environment, newest first:
 
    ```bash
-   gh run list --workflow release.yml --limit 30 --json databaseId --jq '.[].databaseId' |
-     while read -r id; do
-       gh run view "$id" --json databaseId,displayTitle,jobs --jq '. as $run | .jobs[] | select(.name == "pages" and .conclusion == "success") | "\(.completedAt) \($run.databaseId) \($run.displayTitle)"'
-     done | sort | tail -n 1
+   gh api 'repos/{owner}/{repo}/deployments?environment=github-pages&per_page=10' --jq '.[] | "\(.id) \(.sha)"' |
+     while read -r id sha; do
+       echo "$sha $(gh api "repos/{owner}/{repo}/deployments/$id/statuses" --jq '.[0] | "\(.state) \(.log_url)"')"
+     done
    ```
 
-   A title `rebuild vX.Y.Z` names the version. For `release`, read it from that run's log:
+   The deployed one is the first `success` line. A line above it that is still waiting or in progress means: wait.
+   The number after `/runs/` in its address names the run. A run titled `rebuild vX.Y.Z` deployed that tag. A run
+   titled `release` deployed the tag on that line's commit:
 
    ```bash
-   gh run view "${latest:?set latest to that run number}" --log | grep -m1 -oE 'TAG: v[0-9.]+'
+   gh run view "${deployed:?set deployed to that run number}" --json displayTitle --jq .displayTitle
+   git fetch origin --tags && git tag --points-at "${sha:?set sha to that line commit}" --list 'v*'
    ```
 
-2. Read the `::error::` line of the red job and the problems above it. Open the site.
+   If this does not give one tag for a `success` deploy, do nothing to the site and open an issue.
+
+2. Read the `::error::` line of the red job and the lines above it. A `live` job older than the deployed one says
+   `NOT UPDATED` although nothing is wrong.
 3. To run the check again, run only the `live` job. Do not use `--failed`: it can also run `assets` again, which
    may write to the release. Set `run` to the number of the red run:
 
@@ -203,15 +207,13 @@ failed requests count.
 
 | The job says | Meaning | Do |
 |---|---|---|
-| `NOT UPDATED` | The expected build was not served | If a newer version should be live, nothing. Else run `live` again. If it stays, "Start a release run and watch it" with the tag that should be live |
-| `CHECK DID NOT RUN` | No browser started on the runner | Run `live` again. This says nothing about the site: never roll back for it |
-| `BROKEN` | The browser check found problems | Run `live` again |
+| `NOT UPDATED` | The browser or `version.json` had another build, often a cached copy | Wait 10 minutes and run `live` again. If it stays, "Start a release run and watch it" with the tag that should be live. Never roll back for it |
+| `CHECK DID NOT RUN` | No browser started on the runner | Run `live` again. Never roll back for it |
+| `BROKEN` | The browser check found problems | Run `live` again, at least 10 minutes later |
 
-A problem that says `built from commit` or `version is` means the browser got another build than
-`version.json` named, often a cached copy. Wait 10 minutes before running again.
-
-**Roll back** ("Roll back the site", with the last good tag) only when a person or an agent has seen the live
-site broken, or `BROKEN` came from two separate runs of the job with the same problem.
+**Roll back** ("Roll back the site", with the last good tag) only when `BROKEN` came from two runs of the job at
+least 10 minutes apart, on the version that is deployed now, and both list a fault of the page: it does not load,
+a script error, or ants that do not move.
 
 ## Pages
 

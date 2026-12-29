@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { test } from "node:test";
-import { check } from "../gate/browser-check.mjs";
+import { check, OTHER_BUILD } from "../gate/browser-check.mjs";
 import { liveCheck, served } from "./live-check.mjs";
 
 const SHA = "abc1234".padEnd(40, "0");
@@ -39,15 +39,16 @@ function run({ sites, results = [[]], waitSeconds = 600, tag = "v0.2.0" }) {
 test("it waits for the new version, then runs the browser check with it", async () => {
   const answer = await run({ sites: [OLD, { error: "HTTP 404" }, NEW] });
   assert.equal(answer.ok, true, answer.message);
-  assert.deepEqual(answer.asked, [{ version: "0.2.0", commit: "abc1234", readyMark: true }]);
+  assert.deepEqual(answer.asked, [{ version: "0.2.0", commit: "abc1234", readyMark: true, live: true }]);
   assert.equal(answer.seconds, 30);
 });
 
 test("an old version after the limit is NOT UPDATED, and the browser is not started", async () => {
   const answer = await run({ sites: [OLD], waitSeconds: 120 });
   assert.equal(answer.ok, false);
-  assert.match(answer.message, /^NOT UPDATED: after 2 minutes, .* the site has version 0\.1\.0, commit fff0000; see /);
+  assert.match(answer.message, /^NOT UPDATED: after 2 minutes /);
   assert.equal(answer.seconds, 120);
+  assert.match(answer.lines.at(-1), /the site has version 0\.1\.0, commit fff0000/);
   assert.deepEqual(answer.asked, []);
 });
 
@@ -100,12 +101,36 @@ test("each read of version.json is limited by the time that is left", async () =
   assert.deepEqual(limits, [15_000, 5000, 1000]);
 });
 
+test("another version, commit or stamp is NOT UPDATED, never BROKEN", async () => {
+  for (const at of ["http://x/ai-ant/", "http://x/ai-ant/simulation/"]) {
+    const answer = await run({ sites: [NEW], results: [[`${at}: ${OTHER_BUILD}the page links commit fff0000`, `${at}: uncaught: Error`]] });
+    assert.match(answer.message, /^NOT UPDATED/);
+  }
+  const claimed = await run({ sites: [NEW], results: [[`http://x/ai-ant/: console error: ${OTHER_BUILD}`]] });
+  assert.match(claimed.message, /^BROKEN/);
+});
+
+test("text from the site or the browser cannot become a log command", async () => {
+  const bad = "a ::error::one ##[error]two\r\n::stop-commands::x :::add-mask::y ###[group]z";
+  const answers = [
+    await run({ sites: [{ version: bad, commit: bad }], waitSeconds: 15 }),
+    await run({ sites: [{ error: bad }, NEW], results: [[`http://x/ai-ant/: console error: ${bad}`]] }),
+    await run({ sites: [NEW], results: [new Error(bad)] }),
+  ];
+  for (const { lines, message } of answers) {
+    for (const line of [...lines, message]) assert.doesNotMatch(line, /::|##\[|[\r\n]/);
+  }
+});
+
 // --- against local servers ---
 
 const skip = spawnSync(process.env.CHROME || "google-chrome", ["--version"]).status !== 0 && !process.env.CI && "no Chrome on this machine";
 
-const HOME = '<!doctype html><link rel="icon" href="data:,"><script>document.documentElement.dataset.ready = "yes";</script>';
-const SIMULATION = `<!doctype html><link rel="icon" href="data:,"><canvas id="colony-canvas" width="200" height="100"></canvas>
+const home = (commit) => `<!doctype html><link rel="icon" href="data:,">
+<a href="https://github.com/gitchrisqueen/ai-ant/blob/${commit}/README.md">source</a>
+<script>document.documentElement.dataset.ready = "yes";</script>`;
+const simulation = (version, commit) => `<!doctype html><link rel="icon" href="data:,">
+<span id="app-version" title="commit ${commit}">${version}</span><canvas id="colony-canvas" width="200" height="100"></canvas>
 <button id="btn-pause">Pause</button><script>
 const pen = document.getElementById("colony-canvas").getContext("2d");
 pen.fillRect(50, 25, 40, 30);
@@ -118,18 +143,19 @@ window.__AI_ANT__ = { getInfo: () => ({ isStandin: false, tick }) };
 // (module (func (export "ant_step") (param i32) (result i32) local.get 0))
 const WASM = Buffer.from("0061736d0100000001060160017f017f03020100070c0108616e745f7374657000000a0601040020000b", "hex");
 const FILES = {
-  "/": [HOME, "text/html"],
-  "/simulation/": [SIMULATION, "text/html"],
+  "/": [home("abc1234"), "text/html"],
+  "/simulation/": [simulation("0.2.0", "abc1234"), "text/html"],
   "/simulation/s.wasm": [WASM, "application/wasm"],
   "/simulation/version.json": ['{"version":"0.2.0","commit":"abc1234"}', "application/json"],
 };
 
-/** A good site under /ai-ant/. `moved` sends the addresses it accepts to the same file under /other/. */
-async function site(moved, use) {
+/** A good site under /ai-ant/. `moved` names where an address is redirected to, and `files` replaces pages. */
+async function site(moved, use, files = {}) {
   const server = createServer((request, response) => {
     const [, prefix, path] = new URL(request.url, "http://x").pathname.match(/^\/(ai-ant|other)(\/.*)$/) ?? [];
-    if (prefix === "ai-ant" && moved(path, request.url)) return response.writeHead(302, { location: `/other${path}` }).end();
-    const [body, type] = FILES[path] ?? [];
+    const location = prefix === "ai-ant" && moved(path, request.url);
+    if (location) return response.writeHead(302, { location }).end();
+    const [body, type] = { ...FILES, ...files }[path] ?? [];
     response.writeHead(body ? 200 : 404, { "content-type": type ?? "text/plain" }).end(body);
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -144,7 +170,7 @@ async function site(moved, use) {
 const expect = { version: "0.2.0", commit: "abc1234" };
 
 test("a redirected version.json is not read", async () => {
-  await site((path) => path.endsWith("version.json"), async (base) => assert.ok((await served(base, 5000)).error));
+  await site((path) => path.endsWith("version.json") && `/other${path}`, async (base) => assert.ok((await served(base, 5000)).error));
 });
 
 test("browser check: the local site passes as it is", { skip }, async () => {
@@ -153,13 +179,37 @@ test("browser check: the local site passes as it is", { skip }, async () => {
 
 test("browser check: a redirected page or version.json is a problem", { skip }, async () => {
   const cases = [
-    [(path) => path === "/", /\/ai-ant\/: ended on another address, .*\/other\/$/m],
-    [(path) => path === "/simulation/", /simulation\/: ended on another address, .*\/other\/simulation\/$/m],
-    [(path) => path.endsWith("version.json"), /Failed to fetch/],
+    [(path) => path === "/" && "/other/", /\/ai-ant\/: ended on another address, .*\/other\/$/m],
+    [(path) => path === "/simulation/" && "/other/simulation/", /simulation\/: ended on another address, .*\/other\/simulation\/$/m],
+    [(path) => path.endsWith("version.json") && `/other${path}`, /Failed to fetch/],
   ];
   for (const [moved, problem] of cases) {
     await site(moved, async (base) => assert.match((await check(base, expect)).join("\n"), problem));
   }
+});
+
+test("live: a redirect that only adds a query is a problem", { skip }, async () => {
+  const moved = (path, url) => path === "/" && !url.includes("?") && "/ai-ant/?new";
+  await site(moved, async (base) => {
+    assert.deepEqual(await check(base, expect), []);
+    assert.deepEqual(await check(base, { ...expect, live: true }), [`${base}: ended on another address, ${base}?new`]);
+  });
+});
+
+test("live: an old page beside a current version.json is another build", { skip }, async () => {
+  const live = { ...expect, live: true };
+  await site(() => false, async (base) => assert.deepEqual(await check(base, live), []));
+  const stale = { "/": [home("fff0000"), "text/html"], "/simulation/": [simulation("0.1.0", "fff0000"), "text/html"] };
+  await site(
+    () => false,
+    async (base) => {
+      assert.deepEqual(await check(base, live), [
+        `${base}: ${OTHER_BUILD}the page links commit fff0000`,
+        `${base}simulation/: ${OTHER_BUILD}the page shows version 0.1.0, commit fff0000`,
+      ]);
+    },
+    stale,
+  );
 });
 
 test("a browser that gets another commit than the read did fails the check", { skip }, async () => {
@@ -173,7 +223,7 @@ test("a browser that gets another commit than the read did fails the check", { s
       read: async () => ({ version: "0.2.0", commit: "def5678" }),
       log: () => {},
     });
-    assert.match(answer.message, /^BROKEN/);
+    assert.match(answer.message, /^NOT UPDATED/);
   });
 });
 
