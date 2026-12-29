@@ -1,0 +1,149 @@
+namespace antcore
+
+priv const RANDOM_ACTION_SEEDS: u64 = 2000
+
+priv fn draw_f32(mut t: std.Tape, lo: f32, hi: f32) -> f32 {
+    let frac = t.uint_span(0u64, 10_000u64).to_f32() * 0.0001f32
+    lo + frac * (hi - lo)
+}
+
+priv fn draw_founder_genes(mut t: std.Tape, mut genes: [f32]) {
+    for k in 0u64..8u64 {
+        genes[k] = draw_f32(mut t, -0.2f32, 1.2f32)
+    }
+    for k in 8u64..67u64 {
+        genes[k] = draw_f32(mut t, -4.5f32, 4.5f32)
+    }
+    for k in 67u64..GENES {
+        genes[k] = 0.0f32
+    }
+    // Occasionally plant a non-finite value so refused calls are exercised too.
+    if t.pick(8u64) == 0u64 {
+        let bad = t.pick(67u64)
+        genes[bad] = std.f32.NAN
+    }
+}
+
+test "random actions on two equal worlds end on the same hash" {
+    let genes_buf = Vec.filled<f32>(GENES, 0.0f32)
+    let read_genes_buf = Vec.filled<f32>(GENES, 0.0f32)
+    let stats_buf = Vec.filled<f32>(STATS_FLOATS_EXTRA, 0.0f32)
+    let ants_buf = Vec.filled<f32>(60u64 * ANT_RECORD_FLOATS, 0.0f32)
+    let things_buf = Vec.filled<f32>(MAX_THINGS * THING_RECORD_FLOATS, 0.0f32)
+    let field_buf = Vec.filled<u8>(64u64 * 48u64, 0u8)
+
+    for case_seed in 0u64..RANDOM_ACTION_SEEDS {
+        let t = std.tape.fresh_biased(case_seed)
+        let world_seed = t.pick_any().to_u32()
+        let colonies = t.uint_span(1u64, 2u64).to_u32()
+        let brain0 = t.pick(2u64).to_u32()
+        let brain1 = t.pick(2u64).to_u32()
+        let width = t.uint_span(32u64, 64u64).to_u32() * 4u32
+        let height = t.uint_span(24u64, 48u64).to_u32() * 4u32
+        let max_ants = t.uint_span(16u64, 60u32.to_u64()).to_u32()
+        let wf = width.to_f32()
+        let hf = height.to_f32()
+
+        let h1 = ant_new(world_seed, width, height, max_ants, colonies, brain0, brain1)
+        let h2 = ant_new(world_seed, width, height, max_ants, colonies, brain0, brain1)
+        assert h1 != 0u64 && h2 != 0u64
+
+        // Optional pre-step setup: key 8 and ant_set_founder must commute on h2,
+        // and refused calls on h1 must leave its state unchanged.
+        let did_key8 = false
+        let key8_col: u32 = 0u32
+        let key8_n: f32 = 0.0f32
+        if t.bool() {
+            key8_col = t.pick(3u64).to_u32()
+            key8_n = t.uint_span(0u64, max_ants.to_u64() + 4u64).to_f32()
+            did_key8 = ant_set(h1, key8_col, 8u32, key8_n)
+        }
+        let did_founder = false
+        let founder_col: u32 = 0u32
+        if t.bool() {
+            founder_col = t.pick(3u64).to_u32()
+            draw_founder_genes(mut t, mut genes_buf)
+            did_founder = ant_set_founder(h1, founder_col, genes_buf)
+        }
+        if did_founder {
+            assert ant_set_founder(h2, founder_col, genes_buf)
+        }
+        if did_key8 {
+            assert ant_set(h2, key8_col, 8u32, key8_n)
+        }
+
+        let rounds = t.uint_span(8u64, 16u64)
+        for _ in 0u64..rounds {
+            let op = t.pick(10u64)
+            if op < 4u64 {
+                // Visitor input: weight walls (kind 2) alongside food, erase, remove, wipe, and invalid.
+                let kinds: [u32; 7] = [1u32, 2u32, 2u32, 3u32, 4u32, 5u32, 6u32]
+                let kind = kinds[t.pick(7u64)]
+                let x = draw_f32(mut t, -10.0f32, wf + 10.0f32)
+                let y = draw_f32(mut t, -10.0f32, hf + 10.0f32)
+                let val = if kind == 1u32 {
+                    draw_f32(mut t, 0.0f32, 300.0f32)
+                } else if kind == 2u32 {
+                    draw_f32(mut t, 4.0f32, 40.0f32)
+                } else if kind <= 5u32 {
+                    draw_f32(mut t, 4.0f32, 48.0f32)
+                } else {
+                    draw_f32(mut t, -5.0f32, 20.0f32)
+                }
+                if ant_input(h1, kind, x, y, val) {
+                    assert ant_input(h2, kind, x, y, val)
+                }
+            } else if op < 7u64 {
+                // Settings: keys 1..9 plus invalid key 10 and invalid colony 2.
+                let col = t.pick(3u64).to_u32()
+                let key = t.uint_span(1u64, 10u64).to_u32()
+                let val = if key == 6u32 {
+                    draw_f32(mut t, -0.2f32, 2.2f32)
+                } else if key == 8u32 {
+                    t.uint_span(0u64, 40u64).to_f32()
+                } else if key == 9u32 {
+                    t.uint_span(0u64, 2u64).to_f32()
+                } else if key <= 7u32 {
+                    draw_f32(mut t, -0.1f32, 1.1f32)
+                } else {
+                    0.5f32
+                }
+                if ant_set(h1, col, key, val) {
+                    assert ant_set(h2, col, key, val)
+                }
+            } else if op < 9u64 {
+                // Step h1 in one call and h2 one tick at a time.
+                let ticks = t.uint_span(1u64, 5u64).to_u32()
+                let t1 = ant_step(h1, ticks)
+                let t2: u32 = 0u32
+                for _ in 0u32..ticks {
+                    t2 = ant_step(h2, 1u32)
+                }
+                assert t1 == t2
+            } else {
+                // Reads on h1 only must never change its state.
+                let _ = ant_read_stats(h1, 0u32, mut stats_buf)
+                let _ = ant_read_ants(h1, mut ants_buf)
+                let _ = ant_read_things(h1, mut things_buf)
+                let _ = ant_read_field(h1, 0u32, 0u32, mut field_buf)
+                let _ = ant_read_genes(h1, 1u32, mut read_genes_buf)
+            }
+        }
+
+        let tail = t.uint_span(1u64, 4u64).to_u32()
+        let end1 = ant_step(h1, tail)
+        let end2: u32 = 0u32
+        for _ in 0u32..tail {
+            end2 = ant_step(h2, 1u32)
+        }
+        assert end1 == end2
+
+        let hash1 = ant_hash(h1)
+        let hash2 = ant_hash(h2)
+        assert hash1 != 0u64
+        assert hash1 == hash2
+
+        assert ant_free(h1)
+        assert ant_free(h2)
+    }
+}
