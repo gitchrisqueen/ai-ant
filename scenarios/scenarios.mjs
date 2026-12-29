@@ -7,12 +7,14 @@ import {
   ANT_STRIDE,
   BRAIN,
   DEFAULT_HEIGHT,
+  CREATURE_STRIDE,
   DEFAULT_WIDTH,
   GENES,
   INPUT,
   NEST_COLS,
   NEST_ROWS,
   SETTING,
+  SPAWN_SPIDER,
   THING_KIND,
   STAT,
   STATS_LEN,
@@ -46,7 +48,7 @@ import {
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 11;
+export const RULES_VERSION = 12;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
@@ -1575,6 +1577,98 @@ export const digBranchesScenario = scenario({
   },
 });
 
+// ---------------------------------------------------------------------------
+// 9. spider-group (docs/defence.md, sections 2, 3 and 8). Written before the engine had a spider.
+// ---------------------------------------------------------------------------
+// Key 13: ants may fight. Mood bytes: 0 calm, 1 coming, 2 biting, 3 fleeing.
+const FIGHT_KEY = 13;
+const SPIDER_DISTANCE = 40;
+// A spider stays 90 s at most.
+const SPIDER_TICKS = 2700;
+const SPIDER_SENSE = 24;
+
+/** One colony of `ants` ants and one spider 40 units from the nest. Null if the engine refuses it. */
+function spiderFight(engine, seed, quick, ants, fight) {
+  const { width, height } = worldDims(quick);
+  const w = createOrThrow(engine, { seed, width, height, maxAnts: ants, colonies: 1 });
+  try {
+    assertSet(w, 0, SETTING.FORAGER_SHARE, 1, "FORAGER_SHARE");
+    assertSet(w, 0, SETTING.START_ADULTS, ants, "START_ADULTS");
+    if (!fight && !w.set(0, FIGHT_KEY, 0)) return null;
+    const nest = findNest(w, 0);
+    const angle = ((seed % 8) * Math.PI) / 4;
+    const x = nest.x + SPIDER_DISTANCE * Math.cos(angle);
+    const y = nest.y + SPIDER_DISTANCE * Math.sin(angle);
+    if (!w.input(SPAWN_SPIDER, x, y, 1)) return null;
+
+    const spider = new Float32Array(CREATURE_STRIDE);
+    const buf = new Float32Array(ants * ANT_STRIDE);
+    const moods = new Uint8Array(ants);
+    if (w.readCreatures(spider) !== 1) throw new Error("the released spider cannot be read");
+    let fighting = 0;
+    let unseen = 0;
+    let tick = 0;
+    while (tick < SPIDER_TICKS) {
+      w.step(1);
+      tick++;
+      const there = w.readCreatures(spider);
+      const n = w.readAnts(buf);
+      if (w.readMoods(moods) !== n) throw new Error("readMoods and readAnts disagree on the ants");
+      for (let i = 0; i < n; i++) {
+        if (moods[i] !== 1 && moods[i] !== 2) continue;
+        fighting++;
+        const d = there ? Math.hypot(buf[i * ANT_STRIDE] - spider[1], buf[i * ANT_STRIDE + 1] - spider[2]) : Infinity;
+        if (d > SPIDER_SENSE + 0.01) unseen++;
+      }
+      if (!there) break;
+    }
+    // The engine's own count: a spider that walked off is not a kill.
+    const killed = w.readSpiderKills() > 0;
+    return { killed, ticks: tick, alive: getAlive(w), fighting, unseen };
+  } finally {
+    w.free();
+  }
+}
+
+export const spiderGroupScenario = scenario({
+  name: "spider-group",
+  passRule:
+    "one colony, key 5 = 1, a spider released 40 units from the nest, up to 2700 ticks: 40 ants kill it in >= 90% seeds; 6 ants kill it in <= 10% seeds; with key 13 = 0, 40 ants kill it in no seed and no ant is ever coming or biting; a kill is the engine's count of spiders killed; on every tick every ant that is coming or biting is within 24 units of a spider, and each 40-ant run has such an ant",
+  runSeed(engine, seed, quick) {
+    const large = spiderFight(engine, seed, quick, 40, true);
+    const small = large && spiderFight(engine, seed, quick, 6, true);
+    const control = small && spiderFight(engine, seed, quick, 40, false);
+    return control ? { seed, large, small, control } : { seed, refused: true };
+  },
+  aggregate(perSeed) {
+    const names = ["fortyKill", "sixDoNot", "noFightNoKill", "fightersSenseIt"];
+    const refused = perSeed.filter((r) => r.refused).length;
+    if (refused) {
+      return {
+        clauses: Object.fromEntries(names.map((name) => [name, false])),
+        summary: `the engine has no spider: it refused it in ${refused}/${perSeed.length} seeds`,
+        metrics: {},
+      };
+    }
+    const n = perSeed.length;
+    const kills = (key) => perSeed.filter((r) => r[key].killed).length;
+    const sum = (k) => perSeed.reduce((a, r) => a + r.large[k] + r.small[k] + r.control[k], 0);
+    return {
+      clauses: {
+        fortyKill: kills("large") >= Math.ceil(n * 0.9),
+        sixDoNot: kills("small") <= Math.floor(n * 0.1),
+        noFightNoKill: kills("control") === 0 && perSeed.every((r) => r.control.fighting === 0),
+        fightersSenseIt: sum("unseen") === 0 && perSeed.every((r) => r.large.fighting > 0),
+      },
+      summary:
+        `40 ants killed it in ${kills("large")}/${n}, 6 ants in ${kills("small")}/${n}, 40 ants that may not fight in ${kills("control")}/${n}; ` +
+        `median alive at the end ${fmt(median(perSeed.map((r) => r.large.alive)), 0)} of 40; ` +
+        `${sum("fighting")} fighting ant-ticks, ${sum("unseen")} of them out of sensing range`,
+      metrics: { large: kills("large"), small: kills("small"), control: kills("control"), unseen: sum("unseen") },
+    };
+  },
+});
+
 export const ALL_SCENARIOS = [
   determinismScenario,
   trailScenario,
@@ -1587,4 +1681,5 @@ export const ALL_SCENARIOS = [
   queenScenario,
   digSizeScenario,
   digBranchesScenario,
+  spiderGroupScenario,
 ];

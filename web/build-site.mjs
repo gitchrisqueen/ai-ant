@@ -72,6 +72,8 @@ export async function checkEngineWasm(wasmFile) {
       "ant_read_field",
       "ant_read_stats",
       "ant_read_genes",
+      "ant_read_nest",
+      "ant_read_nest_ants",
       "ant_input",
       "ant_set",
       "ant_set_founder",

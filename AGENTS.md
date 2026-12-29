@@ -59,10 +59,9 @@ machine with the toolchain image already built. The first run also builds the im
 ## The `main` branch
 
 - Changes arrive only through a pull request. No force-push and no deletion.
-- The required checks are `blood` and, from when the repository setting is on, `behaviour`. Keep those job ids
-  and names in `ci.yml`.
-- The repository rule "require branches to be up to date" is to be switched on after the gate merges. Until
-  then the gate alone checks that the branch holds the head of `main`.
+- The required checks are `blood` and `behaviour`. Keep those job ids and names in `ci.yml`.
+- The repository rule "require branches to be up to date" is on, and the gate also checks that the branch holds
+  the head of `main`.
 - Review threads must be resolved before merge.
 - Squash merge and keep the pull request title as the commit title: CI checks it.
 - Releases create tags and GitHub Releases. They never push to `main`.
