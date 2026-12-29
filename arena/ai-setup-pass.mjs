@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Points 1 to 3 of the pass test of issue 66, run by hand after `./dev wasm`:
 //   node arena/ai-setup-pass.mjs [--answers <dir>] [--out <file>] [--seeds <10 numbers, comma-separated>]
+//     [--drop <answer files, comma-separated> --drop-rule <why>]   measured and listed, not counted in points 1 to 3
 // Each setup plays alone in the calm and moved worlds of arena/scoring/trial.mjs, 5,400 ticks, on 10 seeds.
 // A repeat of the test needs new seeds: pass them with --seeds.
 import { createHash } from "node:crypto";
@@ -30,6 +31,13 @@ export function parseSeeds(csv) {
   return seeds;
 }
 
+/** The answer files left out of the count, from "a-1.txt,b-2.txt". */
+export function parseDropped(csv, files) {
+  const dropped = new Set(csv === undefined ? [] : csv.split(","));
+  for (const name of dropped) if (!files.includes(name)) throw new Error(`--drop: no answer file ${JSON.stringify(name)}`);
+  return dropped;
+}
+
 /** Points 1 and 2: true, false, or null where the test cannot be judged. */
 export function verdict({ answers, assistants, valid, middleBeats }) {
   const complete = answers === 10 && assistants >= 3;
@@ -45,7 +53,9 @@ const median = (xs) => {
 
 async function main() {
   const option = { type: "string" };
-  const { values: args } = parseArgs({ options: { answers: option, out: option, seeds: option } });
+  const { values: args } = parseArgs({
+    options: { answers: option, out: option, seeds: option, drop: option, "drop-rule": option },
+  });
   const seeds = parseSeeds(args.seeds);
   const answersDir = args.answers ?? here("./test/ai-answers");
   const wasm = readFileSync(process.env.AI_ANT_WASM || here("../build/ant.wasm"));
@@ -61,9 +71,12 @@ async function main() {
   };
 
   const files = existsSync(answersDir) ? readdirSync(answersDir).filter((f) => f.endsWith(".txt")).sort() : [];
+  const dropped = parseDropped(args.drop, files);
+  if (dropped.size && !args["drop-rule"]) throw new Error("--drop needs --drop-rule: say why those are left out");
   const answers = files.map((file) => {
     const out = convertAnswer(readFileSync(join(answersDir, file), "utf8"), checkEntry);
-    return { file, assistant: file.replace(/-[^-]*$/, ""), ok: out.ok, errors: out.errors, entry: out.entry };
+    const assistant = file.replace(/-[^-]*$/, "");
+    return { file, assistant, dropped: dropped.has(file), ok: out.ok, errors: out.errors, entry: out.entry };
   });
 
   const rand = random(RANDOM_SEED);
@@ -91,21 +104,25 @@ async function main() {
   const beats = (x) => (100 * randoms.filter((r) => x > r.food).length) / randoms.length;
   const table = (r) => ({ name: r.name, food: r.food, beatsRandomPercent: beats(r.food), againstMaximum: against(r) });
 
-  const ai = answers.filter((a) => a.ok).map((a) => row(a.file, a.entry));
+  const measured = answers.filter((a) => a.ok).map((a) => ({ ...row(a.file, a.entry), dropped: a.dropped }));
+  const counted = answers.filter((a) => !a.dropped);
+  const ai = measured.filter((r) => !r.dropped);
   const middle = ai.length ? median(ai.map((r) => r.food)) : null;
   const middleBeats = middle === null ? null : beats(middle);
-  const assistants = new Set(answers.map((a) => a.assistant)).size;
-  const judged = verdict({ answers: answers.length, assistants, valid: ai.length, middleBeats });
+  const assistants = new Set(counted.map((a) => a.assistant)).size;
+  const judged = verdict({ answers: counted.length, assistants, valid: ai.length, middleBeats });
   const result = {
     engineSha256: createHash("sha256").update(wasm).digest("hex"),
     seeds, worlds: WORLDS, ticks: TICKS, randomSeed: RANDOM_SEED,
-    answers: answers.map(({ file, assistant, ok, errors }) => ({ file, assistant, ok, errors })),
+    answers: answers.map(({ file, assistant, dropped, ok, errors }) => ({ file, assistant, dropped, ok, errors })),
+    dropRule: args["drop-rule"] ?? null,
     // `pass` is null where the test cannot be judged. The numbers are given either way.
-    point1: { pass: judged.point1, answers: answers.length, assistants, valid: ai.length },
+    point1: { pass: judged.point1, answers: counted.length, assistants, valid: ai.length },
     point2: { pass: judged.point2, middleFood: middle, beatsRandomPercent: middleBeats },
     // "Plays well" may be said of a setup only where this is true.
     point3: ai.map((r) => ({ ...table(r), playsWell: against(r).percent >= 5 && against(r).range[0] > 0 })),
-    ai: ai.map(table),
+    // Every answer that was measured, the dropped ones too.
+    ai: measured.map((r) => ({ ...table(r), dropped: r.dropped })),
     presets: [maximum, fallback].map(table),
     randoms: randoms.map(table),
   };
