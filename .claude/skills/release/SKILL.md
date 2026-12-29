@@ -193,7 +193,15 @@ This check alone is never a reason to roll back or to deploy something. It runs 
 |---|---|---|
 | `NOT UPDATED` | The browser or `version.json` had another build, often a cached copy | Open an issue with the lines of both runs |
 | `CHECK DID NOT RUN` | No browser started on the runner | Open an issue about the check |
-| `BROKEN` | The browser check found problems | Open an issue with the lines of both runs. If the site is broken in your browser too, follow "Roll back the site" |
+| `BROKEN` | The browser check found problems | Open an issue with the lines of both runs. If the site is broken in your browser too, read the two rules below, then follow "Roll back the site" |
+
+Two rules for a rollback after a red check:
+
+- Roll back only to a tag that was live before and worked. An older release may never have been deployed. If you
+  cannot tell which tag that is, open an issue and leave the site as it is.
+- After step 2 of "Roll back the site", when no run can deploy any more, open the site once more. Go on only if
+  `version.json` still names the build that failed and the site is still broken. If not, stop there, and set
+  `RELEASES_PAUSED` back to what it was before.
 
 ## Pages
 
