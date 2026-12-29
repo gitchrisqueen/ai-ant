@@ -41,6 +41,7 @@ With several queens or mates, each egg draws one of each, evenly. More mates mak
 - **One queen works.** Measured, 10 seeds, 6 minutes, rules and network: ants and food within 12% of today's rule. No average gene moved more than 0.003, against up to 0.022 today.
 - **So one colony does not evolve while its queen lives.** The page must say so.
 - **Correction.** `design.md` says winter makes selection visible. With nests sharing one map's food, it doesn't: better foragers ended ahead in 55 to 63% of modelled hours, with or without winter. Chance is 50%. Winter gives seasons and lost nests, not proof of evolution. Valleys stays the proof.
+- **Valleys has not shown adaptation.** An earlier run, on the engine where workers breed, **failed** the check "each line does best at home". No Valleys result is published until it is run on the engine with queens. See [`scenarios/README.md`](../scenarios/README.md#valleys-valleysmjs).
 
 # B. The lab
 
