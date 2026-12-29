@@ -747,6 +747,19 @@ test("CLI supports -- separator for filenames starting with -- and rejects unkno
   }
 });
 
+test("a built-in property name is not a command, and fairness refuses file names", () => {
+  for (const cmd of ["constructor", "toString", "__proto__"]) {
+    const res = runCli([cmd, "ok"]);
+    assert.equal(res.status, 2, cmd);
+    assert.match(res.stderr, /Unknown command/);
+  }
+  for (const args of [["missing.json"], ["--", "--missing"]]) {
+    const res = runCli(["fairness", "--fake", "--ticks", "10", "--seeds", "1", ...args]);
+    assert.equal(res.status, 2);
+    assert.match(res.stderr, /takes no file names/);
+  }
+});
+
 test("checkEntry counts Unicode code points to match entry.schema.json, and schema description states its limits", () => {
   const tmp = mkdtempSync(join(tmpdir(), "ai-ant-codepoints-"));
   try {

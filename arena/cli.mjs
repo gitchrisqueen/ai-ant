@@ -815,7 +815,7 @@ async function main() {
     console.log(USAGE);
     return;
   }
-  const spec = COMMAND_OPTIONS[cmd];
+  const spec = Object.hasOwn(COMMAND_OPTIONS, cmd) ? COMMAND_OPTIONS[cmd] : undefined;
   if (!spec) {
     console.error(`Unknown command "${cmd}".\n\n${USAGE}`);
     process.exitCode = 2;
@@ -832,6 +832,11 @@ async function main() {
   const { opts, positional } = parsed;
   if (opts.help) {
     console.log(USAGE);
+    return;
+  }
+  if (cmd === "fairness" && positional.length > 0) {
+    console.error(`fairness takes no file names.\n\n${USAGE}`);
+    process.exitCode = 2;
     return;
   }
   if (cmd === "check") {
