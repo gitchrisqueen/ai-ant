@@ -223,262 +223,290 @@ export async function loadEngine(bytes) {
       : await WebAssembly.compile(toByteSource(bytes));
   validateModule(mod);
 
-  const instance = new WebAssembly.Instance(mod, {});
-  const e = instance.exports;
+  // One instance of the module with its worlds. loadEngine opens one, and world.copy() another.
+  function instantiate() {
+    const instance = new WebAssembly.Instance(mod, {});
+    const e = instance.exports;
 
-  if (typeof e.__wasm_call_ctors === "function") {
-    e.__wasm_call_ctors();
-  }
+    if (typeof e.__wasm_call_ctors === "function") {
+      e.__wasm_call_ctors();
+    }
 
-  let scratchPtr = 0;
-  let scratchCap = 0;
+    let scratchPtr = 0;
+    let scratchCap = 0;
 
-  function ensureScratch(byteLength) {
-    const needed = Math.max(16, byteLength | 0);
-    if (needed <= scratchCap && scratchPtr !== 0) {
+    function ensureScratch(byteLength) {
+      const needed = Math.max(16, byteLength | 0);
+      if (needed <= scratchCap && scratchPtr !== 0) {
+        return scratchPtr;
+      }
+      const allocBytes = Math.max(needed, scratchCap * 2, 4096);
+      const ptr = e.blood_alloc(allocBytes, 16) >>> 0;
+      if (ptr === 0) {
+        throw new Error(`blood_alloc(${allocBytes}, 16) failed`);
+      }
+      scratchPtr = ptr;
+      scratchCap = allocBytes;
       return scratchPtr;
     }
-    const allocBytes = Math.max(needed, scratchCap * 2, 4096);
-    const ptr = e.blood_alloc(allocBytes, 16) >>> 0;
-    if (ptr === 0) {
-      throw new Error(`blood_alloc(${allocBytes}, 16) failed`);
-    }
-    scratchPtr = ptr;
-    scratchCap = allocBytes;
-    return scratchPtr;
-  }
 
-  function create(options = {}) {
-    const {
-      seed = 1,
-      width = DEFAULT_WIDTH,
-      height = DEFAULT_HEIGHT,
-      maxAnts = 5000,
-      colonies = 1,
-      brain0 = BRAIN.RULES,
-      brain1 = BRAIN.RULES,
-    } = options;
+    function create(options = {}) {
+      const {
+        seed = 1,
+        width = DEFAULT_WIDTH,
+        height = DEFAULT_HEIGHT,
+        maxAnts = 5000,
+        colonies = 1,
+        brain0 = BRAIN.RULES,
+        brain1 = BRAIN.RULES,
+      } = options;
 
-    if (
-      !Number.isFinite(seed) ||
-      !isNonNegInt(width) ||
-      !isNonNegInt(height) ||
-      !isNonNegInt(maxAnts) ||
-      !isNonNegInt(colonies) ||
-      !isNonNegInt(brain0) ||
-      !isNonNegInt(brain1)
-    ) {
-      return null;
-    }
+      if (
+        !Number.isFinite(seed) ||
+        !isNonNegInt(width) ||
+        !isNonNegInt(height) ||
+        !isNonNegInt(maxAnts) ||
+        !isNonNegInt(colonies) ||
+        !isNonNegInt(brain0) ||
+        !isNonNegInt(brain1)
+      ) {
+        return null;
+      }
 
-    const rawHandle = e.ant_new(
-      seed >>> 0,
-      width >>> 0,
-      height >>> 0,
-      maxAnts >>> 0,
-      colonies >>> 0,
-      brain0 >>> 0,
-      brain1 >>> 0,
-    );
-    const handle = BigInt.asUintN(64, rawHandle);
-    if (handle === 0n) {
-      return null;
+      const rawHandle = e.ant_new(
+        seed >>> 0,
+        width >>> 0,
+        height >>> 0,
+        maxAnts >>> 0,
+        colonies >>> 0,
+        brain0 >>> 0,
+        brain1 >>> 0,
+      );
+      const handle = BigInt.asUintN(64, rawHandle);
+      if (handle === 0n) {
+        return null;
+      }
+
+      return worldFor(handle, { width, height, maxAnts, colonies, seed: seed >>> 0 });
     }
 
-    let freed = false;
+    function worldFor(handle, shape) {
+      let freed = false;
+
+      return {
+        ...shape,
+
+        /**
+         * The same world in a second instance of the module: the linear memory is copied byte for byte.
+         * The only state outside it is the stack pointer, which between two calls is where it began.
+         */
+        copy() {
+          if (freed) return null;
+          const other = instantiate();
+          const pages = (e.memory.buffer.byteLength - other.memory.buffer.byteLength) / 65536;
+          if (pages > 0) other.memory.grow(pages);
+          new Uint8Array(other.memory.buffer).set(new Uint8Array(e.memory.buffer));
+          other.adoptScratch(scratchPtr, scratchCap);
+          return other.worldFor(handle, shape);
+        },
+
+        step(n = 1) {
+          if (freed) return 0;
+          return e.ant_step(handle, n >>> 0) >>> 0;
+        },
+
+        readAnts(f32) {
+          if (!(f32 instanceof Float32Array)) {
+            throw new TypeError("readAnts expects a Float32Array");
+          }
+          if (freed) return 0;
+          const ptr = ensureScratch(f32.byteLength);
+          const count = e.ant_read_ants(handle, ptr, f32.length) >>> 0;
+          const floats = Math.min(count * ANT_STRIDE, f32.length);
+          if (floats > 0) {
+            f32.set(new Float32Array(e.memory.buffer, ptr, floats));
+          }
+          return count;
+        },
+
+        readThings(f32) {
+          if (!(f32 instanceof Float32Array)) {
+            throw new TypeError("readThings expects a Float32Array");
+          }
+          if (freed) return 0;
+          const ptr = ensureScratch(f32.byteLength);
+          const count = e.ant_read_things(handle, ptr, f32.length) >>> 0;
+          const floats = Math.min(count * THING_STRIDE, f32.length);
+          if (floats > 0) {
+            f32.set(new Float32Array(e.memory.buffer, ptr, floats));
+          }
+          return count;
+        },
+
+        readField(colony, channel, u8) {
+          if (!(u8 instanceof Uint8Array)) {
+            throw new TypeError("readField expects a Uint8Array");
+          }
+          if (freed) return 0;
+          const ptr = ensureScratch(u8.byteLength);
+          const count =
+            e.ant_read_field(
+              handle,
+              colony >>> 0,
+              channel >>> 0,
+              ptr,
+              u8.length,
+            ) >>> 0;
+          const bytesRead = Math.min(count, u8.length);
+          if (bytesRead > 0) {
+            u8.set(new Uint8Array(e.memory.buffer, ptr, bytesRead));
+          }
+          return count;
+        },
+
+        readStats(colony, f32) {
+          if (!(f32 instanceof Float32Array)) {
+            throw new TypeError("readStats expects a Float32Array");
+          }
+          if (freed) return 0;
+          const ptr = ensureScratch(f32.byteLength);
+          const count =
+            e.ant_read_stats(handle, colony >>> 0, ptr, f32.length) >>> 0;
+          if (count > 0) {
+            // The engine writes the three extra stats only if all of them fit.
+            const floats =
+              f32.length >= STATS_LEN_EXTRA
+                ? STATS_LEN_EXTRA
+                : Math.min(STATS_LEN, f32.length);
+            f32.set(new Float32Array(e.memory.buffer, ptr, floats));
+          }
+          return count;
+        },
+
+        // Both nest reads are optional: an engine without them returns 0.
+        readNest(colony, u8) {
+          if (!(u8 instanceof Uint8Array)) {
+            throw new TypeError("readNest expects a Uint8Array");
+          }
+          if (freed || typeof e.ant_read_nest !== "function") return 0;
+          const ptr = ensureScratch(u8.byteLength);
+          const count = e.ant_read_nest(handle, colony >>> 0, ptr, u8.length) >>> 0;
+          const bytesRead = Math.min(count, u8.length);
+          if (bytesRead > 0) {
+            u8.set(new Uint8Array(e.memory.buffer, ptr, bytesRead));
+          }
+          return count;
+        },
+
+        readNestAnts(colony, f32) {
+          if (!(f32 instanceof Float32Array)) {
+            throw new TypeError("readNestAnts expects a Float32Array");
+          }
+          if (freed || typeof e.ant_read_nest_ants !== "function") return 0;
+          const ptr = ensureScratch(f32.byteLength);
+          const count = e.ant_read_nest_ants(handle, colony >>> 0, ptr, f32.length) >>> 0;
+          const floats = Math.min(count * NEST_ANT_STRIDE, f32.length);
+          if (floats > 0) {
+            f32.set(new Float32Array(e.memory.buffer, ptr, floats));
+          }
+          return count;
+        },
+
+        readGenes(id, f32) {
+          if (!(f32 instanceof Float32Array)) {
+            throw new TypeError("readGenes expects a Float32Array");
+          }
+          if (freed) return 0;
+          const ptr = ensureScratch(f32.byteLength);
+          const count = e.ant_read_genes(handle, id >>> 0, ptr, f32.length) >>> 0;
+          if (count > 0) {
+            const floats = Math.min(GENES, f32.length);
+            f32.set(new Float32Array(e.memory.buffer, ptr, floats));
+          }
+          return count;
+        },
+
+        readQueen(colony, f32) {
+          if (!(f32 instanceof Float32Array)) {
+            throw new TypeError("readQueen expects a Float32Array");
+          }
+          if (freed) return 0;
+          const ptr = ensureScratch(f32.byteLength);
+          const count = e.ant_read_queen(handle, colony >>> 0, ptr, f32.length) >>> 0;
+          if (count > 0) {
+            f32.set(new Float32Array(e.memory.buffer, ptr, 3 * GENES));
+          }
+          return count;
+        },
+
+        input(kind, x, y, value) {
+          if (freed) return false;
+          return (
+            e.ant_input(
+              handle,
+              kind >>> 0,
+              Math.fround(x),
+              Math.fround(y),
+              Math.fround(value),
+            ) !== 0
+          );
+        },
+
+        set(colony, key, value) {
+          if (freed) return false;
+          return (
+            e.ant_set(
+              handle,
+              colony >>> 0,
+              key >>> 0,
+              Math.fround(value),
+            ) !== 0
+          );
+        },
+
+        setFounder(colony, f32) {
+          if (freed) return false;
+          if (f32 == null || typeof f32.length !== "number") {
+            throw new TypeError("setFounder expects a Float32Array or number array");
+          }
+          const len = f32.length >>> 0;
+          const ptr = ensureScratch(len * 4);
+          if (len > 0) {
+            const dst = new Float32Array(e.memory.buffer, ptr, len);
+            for (let i = 0; i < len; i++) {
+              dst[i] = f32[i];
+            }
+          }
+          return e.ant_set_founder(handle, colony >>> 0, ptr, len) !== 0;
+        },
+
+        hash() {
+          if (freed) return 0n;
+          return BigInt.asUintN(64, e.ant_hash(handle));
+        },
+
+        free() {
+          if (freed) return false;
+          freed = true;
+          return e.ant_free(handle) !== 0;
+        },
+      };
+    }
 
     return {
-      width,
-      height,
-      maxAnts,
-      colonies,
-      seed: seed >>> 0,
-
-      step(n = 1) {
-        if (freed) return 0;
-        return e.ant_step(handle, n >>> 0) >>> 0;
-      },
-
-      readAnts(f32) {
-        if (!(f32 instanceof Float32Array)) {
-          throw new TypeError("readAnts expects a Float32Array");
-        }
-        if (freed) return 0;
-        const ptr = ensureScratch(f32.byteLength);
-        const count = e.ant_read_ants(handle, ptr, f32.length) >>> 0;
-        const floats = Math.min(count * ANT_STRIDE, f32.length);
-        if (floats > 0) {
-          f32.set(new Float32Array(e.memory.buffer, ptr, floats));
-        }
-        return count;
-      },
-
-      readThings(f32) {
-        if (!(f32 instanceof Float32Array)) {
-          throw new TypeError("readThings expects a Float32Array");
-        }
-        if (freed) return 0;
-        const ptr = ensureScratch(f32.byteLength);
-        const count = e.ant_read_things(handle, ptr, f32.length) >>> 0;
-        const floats = Math.min(count * THING_STRIDE, f32.length);
-        if (floats > 0) {
-          f32.set(new Float32Array(e.memory.buffer, ptr, floats));
-        }
-        return count;
-      },
-
-      readField(colony, channel, u8) {
-        if (!(u8 instanceof Uint8Array)) {
-          throw new TypeError("readField expects a Uint8Array");
-        }
-        if (freed) return 0;
-        const ptr = ensureScratch(u8.byteLength);
-        const count =
-          e.ant_read_field(
-            handle,
-            colony >>> 0,
-            channel >>> 0,
-            ptr,
-            u8.length,
-          ) >>> 0;
-        const bytesRead = Math.min(count, u8.length);
-        if (bytesRead > 0) {
-          u8.set(new Uint8Array(e.memory.buffer, ptr, bytesRead));
-        }
-        return count;
-      },
-
-      readStats(colony, f32) {
-        if (!(f32 instanceof Float32Array)) {
-          throw new TypeError("readStats expects a Float32Array");
-        }
-        if (freed) return 0;
-        const ptr = ensureScratch(f32.byteLength);
-        const count =
-          e.ant_read_stats(handle, colony >>> 0, ptr, f32.length) >>> 0;
-        if (count > 0) {
-          // The engine writes the three extra stats only if all of them fit.
-          const floats =
-            f32.length >= STATS_LEN_EXTRA
-              ? STATS_LEN_EXTRA
-              : Math.min(STATS_LEN, f32.length);
-          f32.set(new Float32Array(e.memory.buffer, ptr, floats));
-        }
-        return count;
-      },
-
-      // Both nest reads are optional: an engine without them returns 0.
-      readNest(colony, u8) {
-        if (!(u8 instanceof Uint8Array)) {
-          throw new TypeError("readNest expects a Uint8Array");
-        }
-        if (freed || typeof e.ant_read_nest !== "function") return 0;
-        const ptr = ensureScratch(u8.byteLength);
-        const count = e.ant_read_nest(handle, colony >>> 0, ptr, u8.length) >>> 0;
-        const bytesRead = Math.min(count, u8.length);
-        if (bytesRead > 0) {
-          u8.set(new Uint8Array(e.memory.buffer, ptr, bytesRead));
-        }
-        return count;
-      },
-
-      readNestAnts(colony, f32) {
-        if (!(f32 instanceof Float32Array)) {
-          throw new TypeError("readNestAnts expects a Float32Array");
-        }
-        if (freed || typeof e.ant_read_nest_ants !== "function") return 0;
-        const ptr = ensureScratch(f32.byteLength);
-        const count = e.ant_read_nest_ants(handle, colony >>> 0, ptr, f32.length) >>> 0;
-        const floats = Math.min(count * NEST_ANT_STRIDE, f32.length);
-        if (floats > 0) {
-          f32.set(new Float32Array(e.memory.buffer, ptr, floats));
-        }
-        return count;
-      },
-
-      readGenes(id, f32) {
-        if (!(f32 instanceof Float32Array)) {
-          throw new TypeError("readGenes expects a Float32Array");
-        }
-        if (freed) return 0;
-        const ptr = ensureScratch(f32.byteLength);
-        const count = e.ant_read_genes(handle, id >>> 0, ptr, f32.length) >>> 0;
-        if (count > 0) {
-          const floats = Math.min(GENES, f32.length);
-          f32.set(new Float32Array(e.memory.buffer, ptr, floats));
-        }
-        return count;
-      },
-
-      readQueen(colony, f32) {
-        if (!(f32 instanceof Float32Array)) {
-          throw new TypeError("readQueen expects a Float32Array");
-        }
-        if (freed) return 0;
-        const ptr = ensureScratch(f32.byteLength);
-        const count = e.ant_read_queen(handle, colony >>> 0, ptr, f32.length) >>> 0;
-        if (count > 0) {
-          f32.set(new Float32Array(e.memory.buffer, ptr, 3 * GENES));
-        }
-        return count;
-      },
-
-      input(kind, x, y, value) {
-        if (freed) return false;
-        return (
-          e.ant_input(
-            handle,
-            kind >>> 0,
-            Math.fround(x),
-            Math.fround(y),
-            Math.fround(value),
-          ) !== 0
-        );
-      },
-
-      set(colony, key, value) {
-        if (freed) return false;
-        return (
-          e.ant_set(
-            handle,
-            colony >>> 0,
-            key >>> 0,
-            Math.fround(value),
-          ) !== 0
-        );
-      },
-
-      setFounder(colony, f32) {
-        if (freed) return false;
-        if (f32 == null || typeof f32.length !== "number") {
-          throw new TypeError("setFounder expects a Float32Array or number array");
-        }
-        const len = f32.length >>> 0;
-        const ptr = ensureScratch(len * 4);
-        if (len > 0) {
-          const dst = new Float32Array(e.memory.buffer, ptr, len);
-          for (let i = 0; i < len; i++) {
-            dst[i] = f32[i];
-          }
-        }
-        return e.ant_set_founder(handle, colony >>> 0, ptr, len) !== 0;
-      },
-
-      hash() {
-        if (freed) return 0n;
-        return BigInt.asUintN(64, e.ant_hash(handle));
-      },
-
-      free() {
-        if (freed) return false;
-        freed = true;
-        return e.ant_free(handle) !== 0;
+      create,
+      worldFor,
+      memory: e.memory,
+      // The copied memory already holds the source's scratch block
+      adoptScratch(ptr, cap) {
+        scratchPtr = ptr;
+        scratchCap = cap;
       },
     };
   }
 
   return {
     module: mod,
-    create,
+    create: instantiate().create,
   };
 }
