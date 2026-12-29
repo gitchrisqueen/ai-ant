@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { checkBloodLint } from "./check-blood-lint.mjs";
 
 const CLEAN = JSON.stringify({
@@ -61,5 +66,39 @@ test("unrecognized or changed output formats fail instead of passing", () => {
   for (const input of badInputs) {
     const res = checkBloodLint(input);
     assert.equal(res.ok, false, `expected failure for: ${input}`);
+  }
+});
+
+test("./dev lint and ./dev all stop on a finding, a crash or odd output", () => {
+  const root = fileURLToPath(new URL("../../", import.meta.url));
+  const bin = mkdtempSync(join(tmpdir(), "ai-ant-lint-"));
+  // Stands in for docker: gives the lint output from a file, and notes when the Blood tests start.
+  writeFileSync(join(bin, "docker"), `#!/usr/bin/env bash
+case "$*" in
+  images*) echo image ;;
+  info*) echo 2 ;;
+  *" blood check") ;;
+  *" blood lint --json") cat "$LINT_OUT"; exit "$LINT_EXIT" ;;
+  *) echo reached-tests; exit 99 ;;
+esac
+`);
+  chmodSync(join(bin, "docker"), 0o755);
+  const run = (command, output, exit = "0") => {
+    writeFileSync(join(bin, "out"), output);
+    const env = { ...process.env, PATH: bin + delimiter + process.env.PATH, LINT_OUT: join(bin, "out"), LINT_EXIT: exit };
+    return spawnSync("./dev", [command], { cwd: root, env, encoding: "utf8" });
+  };
+  try {
+    assert.equal(run("lint", CLEAN).status, 0);
+    assert.match(run("all", CLEAN).stdout, /reached-tests/);
+    for (const [output, exit] of [[ONE_ADVICE], ["\0" + CLEAN], ["", "0"], [CLEAN, "42"]]) {
+      const what = JSON.stringify([output, exit]);
+      assert.notEqual(run("lint", output, exit).status, 0, what);
+      const all = run("all", output, exit);
+      assert.notEqual(all.status, 0, what);
+      assert.doesNotMatch(all.stdout, /reached-tests/, what);
+    }
+  } finally {
+    rmSync(bin, { recursive: true, force: true });
   }
 });

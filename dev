@@ -29,20 +29,7 @@ blood() {
 }
 
 cmd_check() { blood check; }
-cmd_lint()  {
-  toolchain
-  local out status=0
-  out="$(blood lint --json)" || status=$?
-  if [[ -z "$out" ]]; then
-    echo "blood lint produced no output (exit $status)" >&2
-    return 1
-  fi
-  printf '%s\n' "$out" | node .github/scripts/check-blood-lint.mjs
-  if (( status != 0 )); then
-    echo "blood lint exited $status" >&2
-    return "$status"
-  fi
-}
+cmd_lint()  { blood lint --json | node .github/scripts/check-blood-lint.mjs; }
 cmd_test()  { blood test; }
 cmd_wasm()  {
   mkdir -p build
