@@ -51,8 +51,8 @@
       <figure class="shot" data-autoplay="yes">
         <div class="frame">
           <picture>
-            <source media="(prefers-color-scheme: dark)" srcset="{{HERO_DARK_SET}}" sizes="(min-width: 960px) 610px, (min-width: 640px) 720px, 100vw">
-            <img id="still" src="./media/hero-light.webp" srcset="{{HERO_LIGHT_SET}}" sizes="(min-width: 960px) 610px, (min-width: 640px) 720px, 100vw" width="1280" height="798" fetchpriority="high" alt="Ant nest B, a ring with scent trails leading away from it. Many small ants walk along the trails, some carrying seeds. Yellow heaps of seeds and a grey wall lie nearby.">
+            <source media="(prefers-color-scheme: dark)" srcset="{{HERO_DARK_SET}}" sizes="(min-width: 960px) 610px, (min-width: 640px) calc(100vw - 32px), 100vw">
+            <img id="still" src="./media/hero-light.webp" srcset="{{HERO_LIGHT_SET}}" sizes="(min-width: 960px) 610px, (min-width: 640px) calc(100vw - 32px), 100vw" width="1280" height="798" fetchpriority="high" alt="Ant nest B, a ring with scent trails leading away from it. Many small ants walk along the trails, some carrying seeds. Yellow heaps of seeds and a grey wall lie nearby.">
           </picture>
           <video id="demo" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" width="960" height="600"></video>
           <button id="demo-button" type="button" hidden>Play recording</button>
@@ -73,10 +73,10 @@
               <source media="(prefers-color-scheme: dark)" srcset="{{FIELD_DARK_SET}}" sizes="(min-width: 960px) 610px, calc(100vw - 32px)">
               <img src="./media/field-light.webp" srcset="{{FIELD_LIGHT_SET}}" sizes="(min-width: 960px) 610px, calc(100vw - 32px)" width="1280" height="799" loading="lazy" alt="The field from above: colony A in orange on the left and colony B in blue on the right, with nests, scent trails leading to yellow heaps of food, and a grey stone wall drawn across a trail.">
             </picture>
-            <span class="labelled-label at-nest">Nest A</span>
-            <span class="labelled-label at-wall">Wall</span>
-            <span class="labelled-label at-scent">Scent trail</span>
-            <span class="labelled-label at-food">Food</span>
+            <span class="labelled-label at-nest" aria-hidden="true">Nest A</span>
+            <span class="labelled-label at-wall" aria-hidden="true">Wall</span>
+            <span class="labelled-label at-scent" aria-hidden="true">Scent trail</span>
+            <span class="labelled-label at-food" aria-hidden="true">Food</span>
           </div>
           <figcaption>From a real run. Colony A is orange, colony B is blue.</figcaption>
         </figure>
@@ -84,13 +84,15 @@
     </section>
 
     <section aria-labelledby="try">
-      <h2 id="try">Three things to try</h2>
-      <ol class="try" role="list">
-        <li><strong>Block a trail</strong>Draw a wall across it. Do the ants find a way round?</li>
-        <li><strong>Add food</strong>Put a new heap near a nest. How long until a trail reaches it?</li>
-        <li><strong>Remove ants</strong>Take some away. Does the colony grow back?</li>
-      </ol>
-      <p><a href="{{BLOB}}/docs/classroom.md">Three experiments for a class</a></p>
+      <div class="try">
+        <h2 id="try">Three things to try</h2>
+        <ol role="list">
+          <li><strong>Block a trail.</strong> Choose <b>Add wall</b> and drag a line across a trail. Do the ants find a way round?</li>
+          <li><strong>Put food nearby.</strong> Choose <b>Add food</b> and click near a nest. How long until a trail reaches it?</li>
+          <li><strong>Take ants away.</strong> Choose <b>Remove ants</b> and click a busy trail. Does the colony grow back?</li>
+        </ol>
+        <p><a class="tap" href="{{BLOB}}/docs/classroom.md">Longer, with steps to follow: experiments for a class (on GitHub)</a></p>
+      </div>
     </section>
 
     <section aria-labelledby="do">

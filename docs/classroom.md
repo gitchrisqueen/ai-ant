@@ -7,13 +7,16 @@ These are hand versions of three [behaviour tests](../scenarios/scenarios.mjs). 
 follows exact rules. Your run is one try. A classmate's numbers will differ from yours, because you place
 food and walls by hand, at other places and times.
 
-The button names below are those of release 0.2.0.
+The button names below are those of release 0.2.0. The version of the page you open is in
+[version.json](https://gitchrisqueen.github.io/ai-ant/simulation/version.json). The three tests run
+automatically, but nobody has followed these hand versions from start to end in a class yet. You need to see
+the field, and a mouse, a trackpad or a touch screen.
 
 ## Where the controls are
 
 | Control | Where it is |
 |---|---|
-| **1×**, **16×**, **Pause**, **Resume** | Top bar |
+| **4×**, **Pause**, **Resume** | Top bar |
 | **Seed**, **Restart** | Top bar. On a phone, press **Menu** first |
 | **1 colony**, **Ants**, **Delivered** | **Colonies & Brains** |
 | **New food appearing** | Open **Environment** |
@@ -24,17 +27,19 @@ The button names below are those of release 0.2.0.
 On a phone, **World Tools** and **Colonies & Brains** are below the field.
 
 The clock under the field shows simulated time, as minutes and seconds. Read the times from that clock, not
-from your watch.
+from your watch. At **4×**, half a minute on that clock takes about 8 seconds. A few seconds early or late does
+not matter: write down the time you really read, next to the number.
 
 ## Set up (for every experiment)
 
 1. Press **1 colony**.
 2. Open **Environment** and drag **New food appearing** to 0.
 3. Type the experiment's number in **Seed**, then press **Restart**. Press **Pause** at once.
-4. Choose **Erase** and set **Brush size / food amount** to 80. Click or tap each heap of food once.
+4. You now see one nest, a ring marked **A**, and small yellow heaps of food. Choose **Erase** and set
+   **Brush size / food amount** to 80. Click or tap each heap once, until no yellow is left.
 5. Choose **Add food**. Click or tap one spot 15 times, about halfway between the nest and the right edge of
-   the field. This makes one large heap. The two heaps you erased were too small for these experiments.
-6. Press **16×**, then **Resume**.
+   the field. This makes one large heap. The heaps you erased were too small for these experiments.
+6. Press **4×**, then **Resume**.
 
 ## 1. A wall across the trail
 
