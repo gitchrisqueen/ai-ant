@@ -8,6 +8,7 @@ The engine and the ant brains, written in Blood and built to `build/ant.wasm` wi
 | `world.blood` | World state, seeded random numbers, start settings, hash |
 | `step.blood` | One tick: sense, move, pick up, scent, life cycle |
 | `brain.blood` | Decisions, starting genes and inheritance |
+| `dig.blood` | The nest layer: ants dig tunnels (key 21, off by default) |
 | `engine_tests.blood`, `brain_tests.blood` | Unit tests |
 | `package.blood` | Package name and the exported symbol pattern |
 

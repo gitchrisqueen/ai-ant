@@ -1,10 +1,14 @@
 # Jobs and body sizes
 
-This is a proposal for [issue 22](https://github.com/gitchrisqueen/ai-ant/issues/22), written 2026-12-28, and nothing in it is built.
+This is a proposal for [issue 22](https://github.com/gitchrisqueen/ai-ant/issues/22), written 2026-12-28. **Section 2 was built and tested on 2026-12-29. It failed, so it was not added.** Nothing else here is built.
+
+> **What happened.** The test asked for two things: after half of the outside ants are removed, resting ants replace them within 20 seconds with the mechanism on, and not with it off. With it on they did, in 10 of 10 seeds. With it off they did too, in 10 of 10, because the engine already sends ants out whenever fewer than a set share are outside. So the test shows no gain. With it on, a colony without food also behaved wrongly: it never emptied its store, and the `growth` test failed.
+>
+> Numbers for each seed: [`jobs-results.json`](../scenarios/jobs-results.json). Code: commit [`9ff3efc`](https://github.com/gitchrisqueen/ai-ant/commit/9ff3efc56637350828658b4f765dcd82e60e03d1), kept on the branch `feat/job-switching`; its test is on `test/resting-ants`. A second try needs a new "off" case that does not refill the outside ants, fixed before it runs.
 
 **Model** means a small throwaway simulation outside the engine, not kept in the repo. Other numbers are design choices.
 
-**Answer: jobs yes, born bodies not yet.** Each ant should pick its job from its age, its senses and its own threshold. Big ants, at a fair price, did not pay for themselves against the planned spider. In the model the best colony had none.
+**Answer from 2026-12-28, before the test: jobs yes, born bodies not yet.** Each ant should pick its job from its age, its senses and its own threshold. Big ants, at a fair price, did not pay for themselves against the planned spider. In the model the best colony had none.
 
 ## 1. Evidence
 
@@ -27,6 +31,8 @@ This is a proposal for [issue 22](https://github.com/gitchrisqueen/ai-ant/issues
 | Build size together with the first predator | No. The spider doesn't make size matter. Wait for attacks on the nest |
 
 ## 2. Picking a job
+
+**Built, tested and not added; see "What happened" above.** The text below is the design as it was tested.
 
 Two jobs at first: **nest** and **outside**. Nursing joins with brood care, guarding with alarm. Once a second, each resting ant with enough energy leaves with this chance:
 
@@ -82,7 +88,7 @@ Two forms, so a visitor can tell them apart. These are the numbers I tested and 
 - **Gene 70, big share; gene 71, stay-home threshold**, 0 to 1. The engine uses neither today; [`defence.md`](defence.md) proposes 67 to 69. Founders start at 0.5 ± 0.08 for gene 71, and 0.2 ± 0.08 for gene 70. Format 1 entries get 0.5 and 0.
 - **Inheritance** needs nothing beyond the queen rules in [`inheritance-and-lab.md`](inheritance-and-lab.md), which are the engine's only inheritance rule: a worker's value is `(cell + M) / 2`.
 - **Brains version 2:** input 19 (carriers returning) stays, and spare input 23 becomes the ant's own age. Output "urge to leave" replaces `urge - own + 0.5`. Until then the engine applies section 2 to every brain.
-- **Key 18, job switching; key 19, body sizes:** 0 or 1, whole world, default 0, only before the first step. The engine has keys 1 to 9. Other proposals claim 10 to 17. With key 18 on, key 5 does nothing.
+- **Key 18, job switching (failed, not in the engine); key 19, body sizes:** 0 or 1, whole world, default 0, only before the first step. The engine has keys 1 to 9. Other proposals claim 10 to 17. With key 18 on, key 5 does nothing.
 - **Off means off.** Personal draws come from ids, never from the world's random stream.
 - **Reading it:** `ant_read_jobs(handle: u64, mut out: [u8]) -> u32`, per ant: 0 nest, 1 outside; +8 big. The page shows a count of each.
 
@@ -92,7 +98,7 @@ Two forms, so a visitor can tell them apart. These are the numbers I tested and 
 
 | Test | Passes when |
 |---|---|
-| **Recovery** | 1,000 ants, laying off, remove half the outside ants. Back to 70% of the old number within 20 s with key 18 on; not with it off |
+| **Recovery** | 1,000 ants, laying off, remove half the outside ants. Back to 70% of the old number within 20 s with key 18 on; not with it off. **Failed:** with it off the number also comes back, because the engine refills the outside ants itself. This rule needs a new "off" case |
 | **Age** | Outside ants are older than resting ants by at least 0.08 of a life span; under 0.04 with key 18 off |
 | **No harm** | 10 minutes, page defaults: food delivered with key 18 on is at least 90% of off |
 | **Off** | Keys 18 and 19 at 0: positions match the old engine for 9,000 ticks, 10 of 10 |
@@ -104,7 +110,7 @@ Two forms, so a visitor can tell them apart. These are the numbers I tested and 
 
 ## 6. Build order
 
-1. **Job switching, key 18**: section 2, two counters per nest, gene 71. This is the smallest first step. It comes **before the first predator**, because it needs no enemy and gives defence its resting reserve.
+1. **Job switching, key 18**: tried on 2026-12-29 and failed. Do not build it again from section 2. First write a new "off" case and a new pass rule, and explain why the colony without food kept its store.
 2. **Spider, alarm, beetle**, as in `docs/defence.md`, with identical bodies.
 3. **Repeat the size model** with the beetle and raids as built. Go on only if big ants pay.
 4. **Body sizes, key 19**, then drawing them, then the size mix as an Arena setting.
