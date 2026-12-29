@@ -13,6 +13,12 @@ export function releasable(message) {
   );
 }
 
+const VERSION = /^v\d+\.\d+\.\d+$/;
+const LIVE = "https://gitchrisqueen.github.io/ai-ant/simulation/version.json";
+
+// A tag name is free text: only these characters are printed as they are.
+const escaped = (text) => text.replace(/[^\w.-]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
+
 const notFound = (error) => /HTTP 404/.test(`${error.stderr ?? ""}${error.message}`);
 
 /**
@@ -58,10 +64,15 @@ export function beforeRelease({ repo, api }) {
  * git(args) and api(path, jq, ...flags), where a null jq means the whole answer, return trimmed text and throw when the command fails.
  * Returns { release, sha, tag, message }. `tag` is set only for a rebuild that was asked for.
  */
-export function decide({ given, paused, pages, repo, git, api }) {
+export function decide({ given, paused, pages, repo, git, api, log = () => {} }) {
   // The only job in ci.yml is `blood`, so a successful run is a successful `blood`.
-  const passedOnMain = (sha) =>
-    api(`repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${sha}&branch=main&event=push&status=success`, ".total_count") !== "0";
+  const passedOnMain = (sha) => {
+    const runs = `repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${sha}&branch=main&event=push&status=success`;
+    // As JSON, so that a string or a missing value does not read as a number.
+    const count = api(runs, ".total_count | tojson");
+    if (!/^\d+$/.test(count)) throw new Error("Cannot read the ci runs.");
+    return Number(count) > 0;
+  };
 
   const published = (tag) => {
     try {
@@ -78,35 +89,46 @@ export function decide({ given, paused, pages, repo, git, api }) {
     }
   };
 
-  // What the release of a tag lacks, or "" when it is complete. Releases up to v0.2.0 never had the site file,
-  // and it is attached only while Pages is on. An answer that cannot be read is an error.
-  const lacks = (tag) => {
+  // What the release of a tag lacks and what repairs it, or null when it is complete. Releases up to v0.2.0 never
+  // had the site file, and it is attached only while Pages is on. An answer that cannot be read is an error.
+  const halfDone = (tag) => {
+    const rebuild = `gh workflow run release.yml --ref main -f tag=${tag}`;
+    const publish = `gh release edit ${tag} --draft=false`;
     let release;
     try {
       release = JSON.parse(api(`repos/${repo}/releases/tags/${tag}`, "{draft, assets: [.assets[] | {name, state}]}"));
     } catch (error) {
-      if (notFound(error)) return `${tag} has no GitHub Release`;
-      throw error;
+      if (!notFound(error)) throw error;
+      const fix =
+        `a draft may exist, which this check cannot see: look with gh release list. For a draft run ${publish} ; ` +
+        `only when there is none run gh release create ${tag} --verify-tag --generate-notes && ${rebuild}`;
+      return { what: `${tag} has no GitHub Release`, fix };
     }
-    if (typeof release?.draft !== "boolean" || !Array.isArray(release.assets)) throw new Error(`Cannot read the release of ${tag}.`);
-    if (release.draft) return `${tag} has no GitHub Release, only a draft`;
+    const read = (asset) => typeof asset?.name === "string" && typeof asset.state === "string";
+    if (typeof release?.draft !== "boolean" || !Array.isArray(release.assets) || !release.assets.every(read)) {
+      throw new Error(`Cannot read the release of ${tag}.`);
+    }
+    if (release.draft) {
+      return { what: `${tag} has no GitHub Release, only a draft`, fix: `find it with gh release list, then run ${publish}` };
+    }
     const [major, minor, patch] = tag.slice(1).split(".").map(Number);
     const beforeSiteFile = major === 0 && (minor < 2 || (minor === 2 && patch === 0));
     const wanted = ["ai-ant.html", "ai-ant.html.sha256", ...(pages === "true" && !beforeSiteFile ? ["ai-ant-site.tar.gz"] : [])];
-    const missing = wanted.filter((name) => !release.assets.some((a) => a.name === name && a.state === "uploaded"));
-    return missing.length ? `the release ${tag} lacks ${missing.join(", ")}` : "";
+    const state = new Map(release.assets.map((asset) => [asset.name, asset.state]));
+    const missing = wanted.filter((name) => state.get(name) !== "uploaded");
+    if (!missing.length) return null;
+    // A file that did not finish uploading keeps its name, and a rebuild never replaces a file.
+    const unfinished = missing.filter((name) => state.has(name)).map((name) => `gh release delete-asset ${tag} ${name} --yes`);
+    return { what: `the release ${tag} lacks ${missing.join(", ")}`, fix: [...unfinished, rebuild].join(" && ") };
   };
 
-  const howToFinish = (tag, missing) => {
-    const create = missing.includes("no GitHub Release") ? `gh release create ${tag} --verify-tag --generate-notes && ` : "";
-    return (
-      `Half-done: ${missing}. First check that nobody rolled the site back on purpose. Then read "A half-done release" ` +
-      `in .claude/skills/release/SKILL.md and finish it with: ${create}gh workflow run release.yml --ref main -f tag=${tag}`
-    );
-  };
+  const report = (tag, { what, fix }) =>
+    `Half-done: ${what}. First look at ${LIVE}. Run a repair below only if the live version is lower than ${tag} ` +
+    `and nobody rolled the site back on purpose. Otherwise read "A half-done release" in ` +
+    `.claude/skills/release/SKILL.md. Repair: ${fix}`;
 
   if (given) {
-    if (!/^v\d+\.\d+\.\d+$/.test(given)) throw new Error("The given tag is not a version tag.");
+    if (!VERSION.test(given)) throw new Error("The given tag is not a version tag.");
     const sha = git(["rev-parse", "--verify", `refs/tags/${given}^{commit}`]);
     git(["merge-base", "--is-ancestor", sha, "HEAD"]);
     requireRelease(given);
@@ -118,20 +140,25 @@ export function decide({ given, paused, pages, repo, git, api }) {
   // Set during a rollback, so that no release can deploy over it. A run for a given tag still works.
   if (paused === "true") return { release: false, sha, tag: "", message: "Releases are paused: a rollback is open." };
   const none = (reason) => ({ release: false, sha, tag: "", message: `No release: ${reason}.` });
-  const newest = git(["tag", "--list", "v*", "--merged", "HEAD", "--sort=-v:refname"]).split("\n")[0];
+  const tags = git(["tag", "--list", "v*", "--merged", "HEAD", "--sort=-v:refname"]).split("\n").filter(Boolean);
+  const odd = tags.filter((tag) => !VERSION.test(tag));
+  const ignored = odd.length ? `Ignored, not a version tag: ${odd.map(escaped).join(" ")}` : "";
+  if (ignored) log(ignored);
+  const newest = tags.find((tag) => VERSION.test(tag));
   if (!newest) return none("there is no v* tag yet; the owner creates the baseline tag first");
   // Publishing can stop halfway. Without this, the next run would find nothing to do and pass. Nothing is finished
   // here: a person does that. A newer releasable commit goes first, so a broken release never blocks its own fix.
-  let missing = lacks(newest);
+  // Only the newest tag is looked at.
+  let missing = halfDone(newest);
   // While a stop issue is open, only a tag without a release fails, as it always did.
   if (missing && openStops(repo, api).length) {
     requireRelease(newest);
-    missing = "";
+    missing = null;
   }
   const messages = git(["log", "--format=%B%x00", `${newest}..HEAD`]).split("\0").map((m) => m.trim());
   const newer = messages.some(releasable);
-  if (missing && !newer) throw new Error(howToFinish(newest, missing));
-  const warning = missing && howToFinish(newest, missing);
+  const warning = missing ? report(newest, missing) : "";
+  if (warning && !newer) throw new Error(warning);
   if (!newer) return none(`no releasable commit since ${newest}`);
   if (!passedOnMain(sha)) return { ...none(`ci has not succeeded for ${sha}`), warning };
   const stops = openStops(repo, api);
@@ -159,6 +186,10 @@ function main() {
     repo: process.env.GITHUB_REPOSITORY,
     git: (args) => run("git", args),
     api: gh,
+    log: (line) => {
+      console.log(line);
+      summarize(line);
+    },
   });
   console.log(result.message);
   if (result.warning) {
@@ -168,7 +199,7 @@ function main() {
   // A run that releases nothing is green, so say why where the owner will see it.
   if (!result.release && !result.tag) summarize(result.message);
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `should_release=${result.release}\nsha=${result.sha}\ntag=${result.tag}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, `should_release=${result.release}\nsha=${result.sha}\ntag=${result.tag}\nreport=${(result.release && result.warning) || ""}\n`);
   }
 }
 

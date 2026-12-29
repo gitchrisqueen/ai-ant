@@ -107,17 +107,21 @@ Check the rules with `npm ci --ignore-scripts --prefix tools/release && bash too
 
 ## A half-done release
 
-A run without a tag looks at the newest `v*` tag on `main`. It is half-done when it has no published GitHub
+A run without a tag looks at the newest tag of the form `vX.Y.Z` on `main`; other `v*` tags are named and
+ignored. Only that one tag is watched: once a newer release is out, an older half-done one is not found again.
+It is half-done when it has no published GitHub
 Release, or its release lacks `ai-ant.html`, `ai-ant.html.sha256` or `ai-ant-site.tar.gz`. The last one is not
 expected up to `v0.2.0`, or while Pages is off. `precheck` then fails, before anything is built or deployed, and
 says what is missing and how to finish it. Nothing is finished by itself.
 
 When there is a newer releasable commit, the run goes on as usual and only warns, so that a broken release never
-blocks its fix. While releases are paused, nothing is reported. While a `stop` issue is open, only a tag without
+blocks its fix. If the release job then makes no new tag, that run ends red with the same report.
+While releases are paused, nothing is reported. While a `stop` issue is open, only a tag without
 a release fails.
 
-Before you finish one, check that nobody rolled the site back on purpose: a named-tag run deploys that tag. Look
-for `rebuild` runs and for the version that is live:
+Before you run any repair, look at the live `simulation/version.json`. Run the named rebuild only if the live
+version is lower than that tag, and nobody rolled the site back on purpose: a named-tag run deploys that tag.
+Look for `rebuild` runs and for the version that is live:
 
 ```bash
 gh run list --workflow release.yml --event workflow_dispatch --limit 10
@@ -125,15 +129,19 @@ gh variable list
 curl -s https://gitchrisqueen.github.io/ai-ant/simulation/version.json
 ```
 
-Then take the case below that fits: "A tag without a release", "Files missing after the site was deployed", or
-otherwise "Start a release run and watch it" with `tag=vX.Y.Z`. A file that GitHub lists but did not finish
-uploading counts as missing: delete it first, with `gh release delete-asset vX.Y.Z <name>`.
+Then take the case below that fits: "A tag without a release", "Files missing after the site was deployed", or,
+if the live version is lower, "Start a release run and watch it" with `tag=vX.Y.Z`.
+
+- A draft Release: find it with `gh release list`, then publish it with `gh release edit vX.Y.Z --draft=false`.
+  Do not create a second one.
+- A file that GitHub lists but did not finish uploading counts as missing. Delete it before the rebuild, with
+  `gh release delete-asset vX.Y.Z <name> --yes`.
 
 ## A tag without a release
 
 If publishing fails after the tag is pushed, that run fails, and later runs fail too ("A half-done release")
-until the release exists or a newer version is released. Check the tag first, and create the release only if the
-last command lists a successful run:
+until the release exists or a newer version is released. Look for a draft first, with `gh release list`. Then
+check the tag, and create the release only if the last command lists a successful run:
 
 ```bash
 git fetch origin --tags
