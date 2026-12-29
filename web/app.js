@@ -700,8 +700,7 @@ async function boot() {
 
   // Only a plain first visit in a tab that is looked at: no link to something shared, and nobody who asked for less motion
   function startFastStart() {
-    // The break-the-colony address needs food coming in, so it has the fast start too
-    if (location.hash || (location.search && !breakMode) || document.hidden || prefersReducedMotion?.matches) return;
+    if (location.hash || location.search || document.hidden || prefersReducedMotion?.matches) return;
     setSpeed(FAST_SPEED);
     fastSince = performance.now();
     showTips();
