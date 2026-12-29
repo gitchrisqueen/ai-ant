@@ -1878,3 +1878,31 @@ button.term-link:hover:not(:disabled) {
     padding-inline: 8px;
   }
 }
+
+/* Running text keeps a readable measure */
+.field-help.is-shown,
+.arena-slider-note,
+.arena-lead,
+#arena-replay p,
+#inheritance-note,
+.glossary dd {
+  max-width: 70ch;
+}
+
+@media (max-width: 480px) {
+  .first-steps p,
+  .first-steps strong,
+  .nest-note {
+    font-size: 16px;
+  }
+
+  /* Fast start: the sentence on its own line, then the button on the left and "Then 1×" on the right */
+  .first-steps.is-fast p {
+    flex-basis: 100%;
+  }
+
+  .first-steps.is-fast .tip-count {
+    order: 1;
+    margin-left: auto;
+  }
+}

@@ -410,14 +410,33 @@ async function boot() {
   let sheetWants = false; // an ant opened it, and focus has yet to follow
 
   // A sheet covers the lower page, so focus goes into it and Tab stays there (see the key handlers below)
+  // While the sheet is open over the living view it is a dialog: the field and the top bar, all but the Settings
+  // button, take no input. `inert` changes nothing that is seen, and the field goes on being drawn.
+  let inerted = [];
+  function syncSheet() {
+    const modal = !settings.hidden && sheetScreen.matches && state.activeMode === "living";
+    for (const el of inerted) el.inert = false;
+    inerted = modal
+      ? [...document.querySelectorAll(".stage-col, .brand, .mode-nav, .transport > :not(#btn-settings)")]
+      : [];
+    for (const el of inerted) el.inert = true;
+    for (const [name, value] of [["role", "dialog"], ["aria-modal", "true"]]) {
+      if (modal) settings.setAttribute(name, value);
+      else settings.removeAttribute(name);
+    }
+  }
+  sheetScreen.addEventListener("change", syncSheet);
+
   function focusSheet() {
     sheetWants = false;
     if (!sheetScreen.matches || settings.hidden) return;
     if (!settings.contains(document.activeElement)) giveBack = document.activeElement;
+    syncSheet();
     settingsTitle.focus({ preventScroll: true });
   }
 
-  function setSettings(open, { remember = true } = {}) {
+  // `modal: false` waits for focusSheet: a field made inert during a press would never get its click
+  function setSettings(open, { remember = true, modal = true } = {}) {
     openedByAnt = false;
     const hadFocus = settings.contains(document.activeElement);
     settings.hidden = !open;
@@ -427,6 +446,7 @@ async function boot() {
     if (remember) {
       try { window.localStorage.setItem(SETTINGS_KEY, open ? "1" : "0"); } catch {}
     }
+    if (modal) syncSheet(); // before focus goes back: nothing inert can take it
     // On a phone the button that opened it is inside the closed menu
     if (!open && hadFocus) {
       const back = [giveBack, btnSettings, document.getElementById("btn-menu")].find((el) => el?.getClientRects().length);
@@ -457,7 +477,7 @@ async function boot() {
   // An ant was picked: its details come into view without the page scrolling
   function showInspector() {
     if (settings.hidden) {
-      setSettings(true, { remember: false });
+      setSettings(true, { remember: false, modal: false });
       openedByAnt = true;
     }
     // Not yet: a click or a tap on the field would take focus straight back
@@ -470,12 +490,12 @@ async function boot() {
   // --- The fast start and the three first steps ---
   // Plain data: what a step says, the tool its button picks, and the use of a tool that completes it.
   const STEPS = [
-    { title: "Try this:", text: "draw a wall across a trail and watch the ants.", button: "Draw a wall", tool: "wall", doneBy: "wall" },
+    { title: "Try this:", text: "add a wall across a line of ants and watch them.", button: "Add wall", tool: "wall", doneBy: "wall" },
     { title: "Watch:", text: "do the ants go round it, or turn to other food? Then add food somewhere new.", button: "Add food", tool: "food", doneBy: "food" },
     { title: "Watch:", text: "which colony finds the new food? Then remove some ants.", button: "Remove ants", tool: "remove-ants", doneBy: "remove-ants" },
   ];
   const LAST_TIP = { title: "Watch:", text: "does the colony still bring food home? Those were the three steps." };
-  const FAST_START = { title: "Fast start:", text: "the first minute runs at 16×, so you see trails form.", count: "Then 1×", button: "Go to 1× now" };
+  const FAST_START = { title: "Fast start:", text: "the first minute runs at 16×. Look for lines of ants between nest and food.", count: "Then 1×", button: "Go to 1× now" };
   const FAST_SPEED = 16;
   const FAST_TICKS = 1800; // one simulated minute
   const FAST_MOST_MS = 8000; // a slow device does not wait for the whole minute
@@ -494,6 +514,7 @@ async function boot() {
 
   function showTips() {
     const fast = fastSince !== null;
+    firstSteps.classList.toggle("is-fast", fast);
     firstSteps.hidden = !fast && (tipsHidden || Boolean(state.replay));
     const tip = fast ? FAST_START : STEPS[step] ?? LAST_TIP;
     // Written only when it changes, so that it is announced once
@@ -2210,6 +2231,7 @@ async function boot() {
     viewArena.classList.toggle("hidden", mode !== "arena");
     viewGlossary.classList.toggle("hidden", mode !== "glossary");
     document.body.dataset.view = mode; // the header shows only what works here
+    syncSheet();
 
     if (mode === "arena") {
       openArenaView();
@@ -2303,7 +2325,8 @@ async function boot() {
   window.addEventListener("keydown", (ev) => {
     if (ev.key !== "Escape" || ev.repeat || ev.defaultPrevented) return;
     const at = document.activeElement;
-    const inSheet = !settings.hidden && (settings.contains(at) || at === btnSettings);
+    // As a dialog the sheet is what Escape closes, wherever focus is
+    const inSheet = !settings.hidden && (settings.hasAttribute("aria-modal") || settings.contains(at) || at === btnSettings);
     if (topbar.classList.contains("menu-open")) {
       setMenu(false);
       if (!at?.getClientRects().length) btnMenu.focus({ preventScroll: true });
@@ -2327,6 +2350,7 @@ async function boot() {
 
   // The order in the page is the order on the screen, so that Tab follows what the eye reads.
   // Desktop: field, nest, tools, colonies. Tablet: tools before the nest. Phone: the other tools come last.
+  // app.js moves parts of the top bar between widths, so the sheet's inert parts are set again afterwards
   function placeStage() {
     const [tools, nest, colonies, quickbar, matchFoot, frame] = ["#field-tools", "#nest-panel", "#colony-strip", "#quickbar", "#watch-foot", ".stage-frame"]
       .map((q) => document.querySelector(q));
@@ -2345,6 +2369,7 @@ async function boot() {
     // Version and licence: the foot of Settings, or the menu on phones
     const about = document.getElementById("about");
     (phoneScreen.matches ? document.querySelector(".transport") : document.querySelector(".settings-foot")).append(about);
+    syncSheet();
   }
   function place() {
     placeZoom();
