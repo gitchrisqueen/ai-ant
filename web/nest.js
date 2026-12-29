@@ -3,12 +3,16 @@
 // pupae and ants at home). The engine models each nest as one point with no tunnels.
 
 import { ANT_STRIDE } from "./engine.js";
+import { setupCanvas } from "./charts.js";
 
 export const MAX_MARKS = 40;
 export const REDRAW_INTERVAL_MS = 250; // at most 4 redraws per second
 export const STORAGE_KEY = "ai-ant:nest-view-open";
 export const ILLUSTRATION_NOTE =
   "Illustration from engine counts — the engine models each nest as one point, with no tunnels. Up to 40 marks shown per chamber.";
+
+const TAU = Math.PI * 2;
+const TOP_PAD = 16;
 
 // Colours match docs/graphics.md, web/renderer.js and web/styles.css.
 const PALETTES = {
@@ -70,18 +74,16 @@ const CHAMBERS = {
   pupae: { x: 0.675, y: 0.72, w: 0.285, h: 0.24 },
 };
 
-// Precompute 40 deterministic normalized slots per chamber (zero per-frame allocations, no Math.random).
-function gridSlots(cols, rows, count = MAX_MARKS, angleScale = 0) {
+// Precompute 40 deterministic normalized slots per chamber (no Math.random).
+function gridSlots(cols, rows, angleScale = 0) {
   const slots = [];
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < MAX_MARKS; i++) {
     const r = Math.floor(i / cols);
     const c = i % cols;
     const stagger = r % 2 === 1 ? 0.22 / cols : -0.12 / cols;
-    const jitterY = Math.sin(i * 2.13) * 0.035;
     const x = Math.min(0.94, Math.max(0.06, (c + 0.5) / cols + stagger));
-    const y = Math.min(0.92, Math.max(0.1, (r + 0.5) / rows + jitterY));
-    const angle = angleScale ? Math.sin(i * 1.67) * angleScale : 0;
-    slots.push({ x, y, angle });
+    const y = Math.min(0.92, Math.max(0.1, (r + 0.5) / rows + Math.sin(i * 2.13) * 0.035));
+    slots.push({ x, y, angle: angleScale ? Math.sin(i * 1.67) * angleScale : 0 });
   }
   return slots;
 }
@@ -97,9 +99,8 @@ function pileSlots() {
     const left = 0.5 - rowWidth / 2;
     const y = 0.88 - r * 0.17;
     for (let c = 0; c < n; c++) {
-      const x = n === 1 ? 0.5 : left + (c / (n - 1)) * rowWidth;
-      const angle = Math.sin(idx * 1.9) * 0.45;
-      slots.push({ x, y: y + Math.cos(idx * 2.3) * 0.025, angle });
+      const x = left + (c / (n - 1)) * rowWidth;
+      slots.push({ x, y: y + Math.cos(idx * 2.3) * 0.025, angle: Math.sin(idx * 1.9) * 0.45 });
       idx++;
     }
   }
@@ -107,49 +108,34 @@ function pileSlots() {
 }
 
 export const SLOTS = {
-  atHome: gridSlots(10, 4, MAX_MARKS, 0.28),
+  atHome: gridSlots(10, 4, 0.28),
   food: pileSlots(),
-  eggs: gridSlots(8, 5, MAX_MARKS, 0.35),
-  larvae: gridSlots(8, 5, MAX_MARKS, 0.4),
-  pupae: gridSlots(8, 5, MAX_MARKS, 0.2),
+  eggs: gridSlots(8, 5, 0.35),
+  larvae: gridSlots(8, 5),
+  pupae: gridSlots(8, 5, 0.2),
 };
 
-export function readSavedOpen(storage, fallback = true) {
+export function readSavedOpen(storage) {
   try {
-    if (!storage || typeof storage.getItem !== "function") return fallback;
-    const v = storage.getItem(STORAGE_KEY);
-    if (v === "0" || v === "false") return false;
-    if (v === "1" || v === "true") return true;
-  } catch {
-    // Storage blocked or unavailable
-  }
-  return fallback;
+    const v = storage?.getItem(STORAGE_KEY);
+    if (v === "0") return false;
+    if (v === "1") return true;
+  } catch {}
+  return true;
 }
 
 export function writeSavedOpen(storage, open) {
   try {
-    if (!storage || typeof storage.setItem !== "function") return false;
-    storage.setItem(STORAGE_KEY, open ? "1" : "0");
-    return true;
-  } catch {
-    return false;
-  }
+    storage?.setItem(STORAGE_KEY, open ? "1" : "0");
+  } catch {}
 }
 
-function getBrowserStorage() {
-  try {
-    return typeof window !== "undefined" ? window.localStorage : null;
-  } catch {
-    return null;
-  }
-}
-
-export function countAntsAtHome(antsBuf, antCount, antStride = ANT_STRIDE, out = [0, 0]) {
+export function countAntsAtHome(antsBuf, antCount, out = [0, 0]) {
   out[0] = 0;
   out[1] = 0;
   if (!antsBuf || !antCount) return out;
-  const limit = Math.min(antCount, Math.floor(antsBuf.length / antStride));
-  for (let i = 0, o = 0; i < limit; i++, o += antStride) {
+  const limit = Math.min(antCount, Math.floor(antsBuf.length / ANT_STRIDE));
+  for (let i = 0, o = 0; i < limit; i++, o += ANT_STRIDE) {
     if (Math.round(antsBuf[o + 3]) === 2) {
       const col = Math.round(antsBuf[o + 4]);
       if (col === 0) out[0]++;
@@ -164,29 +150,15 @@ export function readColonyNest(stats, antsAtHome) {
   const eggs = stats ? Math.max(0, Math.round(stats[2] || 0)) : 0;
   const larvae = stats ? Math.max(0, Math.round(stats[3] || 0)) : 0;
   const pupae = stats ? Math.max(0, Math.round(stats[4] || 0)) : 0;
-  const rawStored = stats ? Math.max(0, stats[5] || 0) : 0;
-  const stored = Math.round(rawStored);
+  // Matches the colony card's Math.round(stats[5]) rounding for stored food.
+  const stored = stats ? Math.max(0, Math.round(stats[5] || 0)) : 0;
   const atHome = Math.max(0, Math.round(antsAtHome || 0));
-  // Matches core/step.blood & docs/contract.md: queen lays while store >= 10 and an adult lives.
-  const queen = alive === 0 ? "absent" : rawStored >= 10 ? "laying" : "resting";
-  return { alive, eggs, larvae, pupae, stored, atHome, queen };
+  return { alive, eggs, larvae, pupae, stored, atHome, queen: alive > 0 };
 }
 
-export function planChamberMarks(count, cap = MAX_MARKS) {
+export function planChamberMarks(count) {
   const total = Math.max(0, Math.round(count || 0));
-  const shown = Math.min(total, cap);
-  return { total, shown, overflow: total > cap };
-}
-
-export function planNest(colony, cap = MAX_MARKS) {
-  return {
-    queen: colony.queen,
-    atHome: planChamberMarks(colony.atHome, cap),
-    food: planChamberMarks(colony.stored, cap),
-    eggs: planChamberMarks(colony.eggs, cap),
-    larvae: planChamberMarks(colony.larvae, cap),
-    pupae: planChamberMarks(colony.pupae, cap),
-  };
+  return { total, shown: Math.min(total, MAX_MARKS), overflow: total > MAX_MARKS };
 }
 
 function plural(n, one, many) {
@@ -194,61 +166,25 @@ function plural(n, one, many) {
 }
 
 export function formatNestSummary(label, colony) {
-  if (colony.alive === 0 && colony.eggs + colony.larvae + colony.pupae === 0) {
-    return `${label} nest: empty (no adults or brood); ${colony.stored} stored food, 0 eggs, 0 larvae, 0 pupae, 0 ants at home.`;
-  }
-  const queenText =
-    colony.queen === "laying"
-      ? "queen laying"
-      : colony.queen === "resting"
-        ? "queen resting (low food)"
-        : "no living adults";
-  return (
-    `${label} nest: ${queenText}; ` +
+  const counts =
     `${colony.stored} stored food, ` +
     `${colony.eggs} ${plural(colony.eggs, "egg", "eggs")}, ` +
     `${colony.larvae} ${plural(colony.larvae, "larva", "larvae")}, ` +
     `${colony.pupae} ${plural(colony.pupae, "pupa", "pupae")}, ` +
-    `${colony.atHome} ${plural(colony.atHome, "ant", "ants")} at home.`
-  );
-}
-
-function roundedRectPath(ctx, x, y, w, h, r) {
-  const rr = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rr, y);
-  ctx.lineTo(x + w - rr, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
-  ctx.lineTo(x + w, y + h - rr);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
-  ctx.lineTo(x + rr, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
-  ctx.lineTo(x, y + rr);
-  ctx.quadraticCurveTo(x, y, x + rr, y);
-  ctx.closePath();
+    `${colony.atHome} ${plural(colony.atHome, "ant", "ants")} at home.`;
+  if (colony.alive === 0) {
+    const prefix = colony.eggs + colony.larvae + colony.pupae === 0 ? "empty (no adults or brood)" : "no living adults";
+    return `${label} nest: ${prefix}; ${counts}`;
+  }
+  return `${label} nest: ${counts}`;
 }
 
 function boxPx(box, w, h) {
   return { x: box.x * w, y: box.y * h, w: box.w * w, h: box.h * h };
 }
 
-function drawTunnel(ctx, x1, y1, x2, y2, width, fill, edge) {
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.strokeStyle = edge;
-  ctx.lineWidth = width + 2;
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
-  ctx.stroke();
-
-  ctx.strokeStyle = fill;
-  ctx.lineWidth = width;
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
-  ctx.stroke();
-  ctx.restore();
+function innerBox(box, padX = 4) {
+  return { x: box.x + padX, y: box.y + TOP_PAD, w: Math.max(8, box.w - padX * 2), h: Math.max(4, box.h - TOP_PAD - 3) };
 }
 
 function drawBackdrop(ctx, w, h, colonyIndex, isDark) {
@@ -256,7 +192,6 @@ function drawBackdrop(ctx, w, h, colonyIndex, isDark) {
   const colColor = colonyIndex === 1 ? pal.colB : pal.colA;
   const surfY = Math.round(h * 0.11);
 
-  // Surface strip and earth layers
   ctx.fillStyle = pal.surface;
   ctx.fillRect(0, 0, w, surfY);
   ctx.fillStyle = pal.topsoil;
@@ -264,7 +199,7 @@ function drawBackdrop(ctx, w, h, colonyIndex, isDark) {
   ctx.fillStyle = pal.subsoil;
   ctx.fillRect(0, surfY + h * 0.34, w, h - surfY - h * 0.34);
 
-  // Ground horizon and mound (solid ring for A, dashed for B, matching docs/graphics.md)
+  // Ground horizon and mound (solid for Colony A, dashed for Colony B)
   ctx.strokeStyle = pal.earthLine;
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -297,18 +232,31 @@ function drawBackdrop(ctx, w, h, colonyIndex, isDark) {
   const larvae = boxPx(CHAMBERS.larvae, w, h);
   const pupae = boxPx(CHAMBERS.pupae, w, h);
 
-  // Connecting tunnels (drawn before chamber fills so joints merge cleanly)
   const tw = Math.max(5, Math.min(8, w * 0.024));
-  drawTunnel(ctx, cx, surfY - 2, cx, home.y + 4, tw, pal.chamber, pal.chamberEdge);
-  drawTunnel(ctx, food.x + food.w * 0.65, home.y + home.h - 2, food.x + food.w * 0.65, food.y + 4, tw, pal.chamber, pal.chamberEdge);
-  drawTunnel(ctx, queen.x + queen.w * 0.35, home.y + home.h - 2, queen.x + queen.w * 0.35, queen.y + 4, tw, pal.chamber, pal.chamberEdge);
-  drawTunnel(ctx, food.x + food.w - 2, food.y + food.h * 0.5, queen.x + 2, queen.y + queen.h * 0.5, tw * 0.85, pal.chamber, pal.chamberEdge);
-  drawTunnel(ctx, eggs.x + eggs.w * 0.5, food.y + food.h - 2, eggs.x + eggs.w * 0.5, eggs.y + 4, tw * 0.85, pal.chamber, pal.chamberEdge);
-  drawTunnel(ctx, pupae.x + pupae.w * 0.5, queen.y + queen.h - 2, pupae.x + pupae.w * 0.5, pupae.y + 4, tw * 0.85, pal.chamber, pal.chamberEdge);
-  drawTunnel(ctx, eggs.x + eggs.w - 2, eggs.y + eggs.h * 0.5, larvae.x + 2, larvae.y + larvae.h * 0.5, tw * 0.85, pal.chamber, pal.chamberEdge);
-  drawTunnel(ctx, larvae.x + larvae.w - 2, larvae.y + larvae.h * 0.5, pupae.x + 2, pupae.y + pupae.h * 0.5, tw * 0.85, pal.chamber, pal.chamberEdge);
+  const tunnels = [
+    [cx, surfY - 2, cx, home.y + 4, tw],
+    [food.x + food.w * 0.65, home.y + home.h - 2, food.x + food.w * 0.65, food.y + 4, tw],
+    [queen.x + queen.w * 0.35, home.y + home.h - 2, queen.x + queen.w * 0.35, queen.y + 4, tw],
+    [food.x + food.w - 2, food.y + food.h * 0.5, queen.x + 2, queen.y + queen.h * 0.5, tw * 0.85],
+    [eggs.x + eggs.w * 0.5, food.y + food.h - 2, eggs.x + eggs.w * 0.5, eggs.y + 4, tw * 0.85],
+    [pupae.x + pupae.w * 0.5, queen.y + queen.h - 2, pupae.x + pupae.w * 0.5, pupae.y + 4, tw * 0.85],
+    [eggs.x + eggs.w - 2, eggs.y + eggs.h * 0.5, larvae.x + 2, larvae.y + larvae.h * 0.5, tw * 0.85],
+    [larvae.x + larvae.w - 2, larvae.y + larvae.h * 0.5, pupae.x + 2, pupae.y + pupae.h * 0.5, tw * 0.85],
+  ];
+  ctx.save();
+  ctx.lineCap = "round";
+  for (const [color, extra] of [[pal.chamberEdge, 2], [pal.chamber, 0]]) {
+    ctx.strokeStyle = color;
+    for (const [x1, y1, x2, y2, w0] of tunnels) {
+      ctx.lineWidth = w0 + extra;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 
-  // Excavated chamber interiors
   const chambers = [
     [home, "At home"],
     [food, "Food"],
@@ -319,14 +267,15 @@ function drawBackdrop(ctx, w, h, colonyIndex, isDark) {
   ];
   ctx.lineWidth = 1;
   for (const [b] of chambers) {
-    roundedRectPath(ctx, b.x, b.y, b.w, b.h, 7);
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 7);
     ctx.fillStyle = pal.chamber;
     ctx.fill();
     ctx.strokeStyle = pal.chamberEdge;
     ctx.stroke();
   }
 
-  // Re-open tunnel mouths inside the chamber border so paths flow continuously
+  // Re-open tunnel mouths inside the chamber borders
   ctx.fillStyle = pal.chamber;
   ctx.fillRect(cx - tw / 2, home.y - 1.5, tw, 3.5);
   ctx.fillRect(food.x + food.w * 0.65 - tw / 2, home.y + home.h - 1.5, tw, 3.5);
@@ -334,7 +283,6 @@ function drawBackdrop(ctx, w, h, colonyIndex, isDark) {
   ctx.fillRect(queen.x + queen.w * 0.35 - tw / 2, home.y + home.h - 1.5, tw, 3.5);
   ctx.fillRect(queen.x + queen.w * 0.35 - tw / 2, queen.y - 1.5, tw, 3.5);
 
-  // Static chamber micro-labels
   ctx.fillStyle = pal.label;
   ctx.font = '600 9.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   ctx.textAlign = "left";
@@ -344,61 +292,48 @@ function drawBackdrop(ctx, w, h, colonyIndex, isDark) {
   }
 }
 
-const TAU = Math.PI * 2;
-
 function addEllipse(ctx, cx, cy, rx, ry, rot) {
   ctx.moveTo(cx + rx * Math.cos(rot), cy + rx * Math.sin(rot));
   ctx.ellipse(cx, cy, rx, ry, rot, 0, TAU);
 }
 
-function drawRestingAntsBatch(ctx, box, shown, topPad, color, ovalColor, isColonyB) {
+function drawRestingAnts(ctx, box, shown, color, ovalColor, isColonyB) {
   if (shown <= 0) return;
-  const innerY = box.y + topPad;
-  const innerH = Math.max(4, box.h - topPad - 3);
-  const innerX = box.x + 5;
-  const innerW = Math.max(8, box.w - 10);
+  const inn = innerBox(box, 5);
 
-  // Batch all ant bodies into one fill
   ctx.fillStyle = color;
   ctx.beginPath();
   for (let i = 0; i < shown; i++) {
-    const slot = SLOTS.atHome[i];
-    const x = innerX + slot.x * innerW;
-    const y = innerY + slot.y * innerH;
-    const a = slot.angle;
-    const ca = Math.cos(a);
-    const sa = Math.sin(a);
-    addEllipse(ctx, x - 2.4 * ca, y - 2.4 * sa, 2.1, 1.3, a);
-    addEllipse(ctx, x + 0.3 * ca, y + 0.3 * sa, 1.25, 0.85, a);
-    addEllipse(ctx, x + 2.3 * ca, y + 2.3 * sa, 1.0, 0.95, a);
+    const s = SLOTS.atHome[i];
+    const x = inn.x + s.x * inn.w;
+    const y = inn.y + s.y * inn.h;
+    const ca = Math.cos(s.angle);
+    const sa = Math.sin(s.angle);
+    addEllipse(ctx, x - 2.4 * ca, y - 2.4 * sa, 2.1, 1.3, s.angle);
+    addEllipse(ctx, x + 0.3 * ca, y + 0.3 * sa, 1.25, 0.85, s.angle);
+    addEllipse(ctx, x + 2.3 * ca, y + 2.3 * sa, 1.0, 0.95, s.angle);
   }
   ctx.fill();
 
-  // Colony B distinguishing oval on abdomen (docs/graphics.md)
   if (isColonyB) {
     ctx.fillStyle = ovalColor;
     ctx.beginPath();
     for (let i = 0; i < shown; i++) {
-      const slot = SLOTS.atHome[i];
-      const x = innerX + slot.x * innerW;
-      const y = innerY + slot.y * innerH;
-      const a = slot.angle;
-      addEllipse(ctx, x - 2.5 * Math.cos(a), y - 2.5 * Math.sin(a), 1.0, 0.5, a);
+      const s = SLOTS.atHome[i];
+      addEllipse(ctx, inn.x + s.x * inn.w - 2.5 * Math.cos(s.angle), inn.y + s.y * inn.h - 2.5 * Math.sin(s.angle), 1.0, 0.5, s.angle);
     }
     ctx.fill();
   }
 
-  // Batch all folded legs into one stroke
   ctx.strokeStyle = color;
   ctx.lineWidth = 0.7;
   ctx.beginPath();
   for (let i = 0; i < shown; i++) {
-    const slot = SLOTS.atHome[i];
-    const x = innerX + slot.x * innerW;
-    const y = innerY + slot.y * innerH;
-    const a = slot.angle;
-    const ca = Math.cos(a);
-    const sa = Math.sin(a);
+    const s = SLOTS.atHome[i];
+    const x = inn.x + s.x * inn.w;
+    const y = inn.y + s.y * inn.h;
+    const ca = Math.cos(s.angle);
+    const sa = Math.sin(s.angle);
     ctx.moveTo(x - 0.5 * ca - 0.7 * sa, y - 0.5 * sa + 0.7 * ca);
     ctx.lineTo(x - 1.3 * ca - 2.0 * sa, y - 1.3 * sa + 2.0 * ca);
     ctx.moveTo(x + 0.4 * ca - 0.7 * sa, y + 0.4 * sa + 0.7 * ca);
@@ -409,11 +344,10 @@ function drawRestingAntsBatch(ctx, box, shown, topPad, color, ovalColor, isColon
   ctx.stroke();
 }
 
-function drawQueen(ctx, box, colonyIndex, queenState, pal, reducedMotion, timeSec) {
+function drawQueen(ctx, box, colonyIndex, hasQueen, pal) {
   const cx = box.x + box.w * 0.5;
   const cy = box.y + box.h * 0.63;
-
-  if (queenState === "absent") {
+  if (!hasQueen) {
     ctx.fillStyle = pal.label;
     ctx.font = '10px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
     ctx.textAlign = "center";
@@ -424,109 +358,66 @@ function drawQueen(ctx, box, colonyIndex, queenState, pal, reducedMotion, timeSe
 
   const colColor = colonyIndex === 1 ? pal.colB : pal.colA;
   const scale = Math.min(1.15, Math.max(0.75, box.w / 112));
-  const pulse = queenState === "laying" && !reducedMotion ? 1 + 0.055 * Math.sin(timeSec * 2.4) : 1;
-
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);
 
-  // Legs
   ctx.strokeStyle = colColor;
   ctx.lineWidth = 1.1;
   ctx.beginPath();
-  ctx.moveTo(-2, 2);
-  ctx.lineTo(-6, 7);
-  ctx.lineTo(-10, 8.5);
-  ctx.moveTo(2, 2);
-  ctx.lineTo(2, 7.5);
-  ctx.lineTo(0, 9);
-  ctx.moveTo(6, 1.5);
-  ctx.lineTo(10, 6.5);
-  ctx.lineTo(13, 8);
-  // Antennae
-  ctx.moveTo(13.5, -2.5);
-  ctx.lineTo(17, -6);
-  ctx.lineTo(20, -4.5);
+  for (const [x0, y0, x1, y1, x2, y2] of [[-2, 2, -6, 7, -10, 8.5], [2, 2, 2, 7.5, 0, 9], [6, 1.5, 10, 6.5, 13, 8], [13.5, -2.5, 17, -6, 20, -4.5]]) {
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.lineTo(x2, y2);
+  }
   ctx.stroke();
 
-  // Large queen abdomen (gaster) with slow laying pulse
   ctx.fillStyle = colColor;
   ctx.beginPath();
-  ctx.ellipse(-9, 0.2, 8.2 * pulse, 4.9 * pulse, -0.08, 0, Math.PI * 2);
+  addEllipse(ctx, -9, 0.2, 8.2, 4.9, -0.08);
+  addEllipse(ctx, -0.4, 0.6, 1.6, 1.2, 0);
+  addEllipse(ctx, 4.2, -0.4, 4.4, 3.0, -0.1);
+  addEllipse(ctx, 11.4, -0.8, 3.1, 2.6, 0.15);
   ctx.fill();
-
-  // Colony B oval mark on abdomen (docs/graphics.md)
   if (colonyIndex === 1) {
     ctx.fillStyle = pal.ovalB;
     ctx.beginPath();
-    ctx.ellipse(-9.4, 0, 3.8 * pulse, 1.9 * pulse, -0.08, 0, Math.PI * 2);
+    ctx.ellipse(-9.4, 0, 3.8, 1.9, -0.08, 0, TAU);
     ctx.fill();
   }
-
-  // Waist, arched thorax, head
-  ctx.fillStyle = colColor;
-  ctx.beginPath();
-  ctx.ellipse(-0.4, 0.6, 1.6, 1.2, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(4.2, -0.4, 4.4, 3.0, -0.1, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(11.4, -0.8, 3.1, 2.6, 0.15, 0, Math.PI * 2);
-  ctx.fill();
   ctx.restore();
-
-  if (queenState === "resting") {
-    ctx.fillStyle = pal.label;
-    ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-    ctx.textAlign = "right";
-    ctx.textBaseline = "top";
-    ctx.fillText("low food", box.x + box.w - 5, box.y + 3);
-  }
 }
 
-function drawFoodBatch(ctx, box, shown, topPad, pal) {
+function drawOvals(ctx, box, slots, shown, rx, ry, fill, edge, lineWidth, dotColor) {
   if (shown <= 0) return;
-  const innerY = box.y + topPad;
-  const innerH = Math.max(4, box.h - topPad - 3);
-  const innerX = box.x + 4;
-  const innerW = Math.max(8, box.w - 8);
-  ctx.fillStyle = pal.foodFill;
-  ctx.strokeStyle = pal.foodEdge;
-  ctx.lineWidth = 0.8;
+  const inn = innerBox(box);
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = lineWidth;
   ctx.beginPath();
   for (let i = 0; i < shown; i++) {
-    const slot = SLOTS.food[i];
-    addEllipse(ctx, innerX + slot.x * innerW, innerY + slot.y * innerH, 2.6, 1.7, slot.angle);
+    const s = slots[i];
+    addEllipse(ctx, inn.x + s.x * inn.w, inn.y + s.y * inn.h, rx, ry, s.angle);
   }
   ctx.fill();
   ctx.stroke();
-}
-
-function drawEggsBatch(ctx, box, shown, topPad, pal) {
-  if (shown <= 0) return;
-  const innerY = box.y + topPad;
-  const innerH = Math.max(4, box.h - topPad - 3);
-  const innerX = box.x + 4;
-  const innerW = Math.max(8, box.w - 8);
-  ctx.fillStyle = pal.eggFill;
-  ctx.strokeStyle = pal.eggEdge;
-  ctx.lineWidth = 0.7;
-  ctx.beginPath();
-  for (let i = 0; i < shown; i++) {
-    const slot = SLOTS.eggs[i];
-    addEllipse(ctx, innerX + slot.x * innerW, innerY + slot.y * innerH, 1.9, 1.15, slot.angle);
+  if (dotColor) {
+    ctx.fillStyle = dotColor;
+    ctx.beginPath();
+    for (let i = 0; i < shown; i++) {
+      const s = slots[i];
+      const x = inn.x + s.x * inn.w + 1.1 * Math.cos(s.angle);
+      const y = inn.y + s.y * inn.h + 1.1 * Math.sin(s.angle);
+      ctx.moveTo(x + 0.55, y);
+      ctx.arc(x, y, 0.55, 0, TAU);
+    }
+    ctx.fill();
   }
-  ctx.fill();
-  ctx.stroke();
 }
 
-function drawLarvaeBatch(ctx, box, shown, topPad, pal) {
+function drawLarvae(ctx, box, shown, pal) {
   if (shown <= 0) return;
-  const innerY = box.y + topPad;
-  const innerH = Math.max(4, box.h - topPad - 3);
-  const innerX = box.x + 4;
-  const innerW = Math.max(8, box.w - 8);
+  const inn = innerBox(box);
   const r = 1.85;
   const a0 = Math.PI * 1.05;
   const a1 = Math.PI * 2.05;
@@ -535,9 +426,9 @@ function drawLarvaeBatch(ctx, box, shown, topPad, pal) {
   ctx.lineCap = "round";
   ctx.beginPath();
   for (let i = 0; i < shown; i++) {
-    const slot = SLOTS.larvae[i];
-    const x = innerX + slot.x * innerW;
-    const y = innerY + slot.y * innerH + 0.4;
+    const s = SLOTS.larvae[i];
+    const x = inn.x + s.x * inn.w;
+    const y = inn.y + s.y * inn.h + 0.4;
     ctx.moveTo(x + dx, y + dy);
     ctx.arc(x, y, r, a0, a1);
   }
@@ -547,35 +438,6 @@ function drawLarvaeBatch(ctx, box, shown, topPad, pal) {
   ctx.strokeStyle = pal.larvaFill;
   ctx.lineWidth = 1.35;
   ctx.stroke();
-}
-
-function drawPupaeBatch(ctx, box, shown, topPad, pal) {
-  if (shown <= 0) return;
-  const innerY = box.y + topPad;
-  const innerH = Math.max(4, box.h - topPad - 3);
-  const innerX = box.x + 4;
-  const innerW = Math.max(8, box.w - 8);
-  ctx.fillStyle = pal.pupaFill;
-  ctx.strokeStyle = pal.pupaEdge;
-  ctx.lineWidth = 0.7;
-  ctx.beginPath();
-  for (let i = 0; i < shown; i++) {
-    const slot = SLOTS.pupae[i];
-    addEllipse(ctx, innerX + slot.x * innerW, innerY + slot.y * innerH, 2.35, 1.3, slot.angle);
-  }
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = pal.pupaEnd;
-  ctx.beginPath();
-  for (let i = 0; i < shown; i++) {
-    const slot = SLOTS.pupae[i];
-    const x = innerX + slot.x * innerW + 1.1 * Math.cos(slot.angle);
-    const y = innerY + slot.y * innerH + 1.1 * Math.sin(slot.angle);
-    ctx.moveTo(x + 0.55, y);
-    ctx.arc(x, y, 0.55, 0, TAU);
-  }
-  ctx.fill();
 }
 
 function drawChamberCount(ctx, box, markPlan, accentColor, pal) {
@@ -588,15 +450,15 @@ function drawChamberCount(ctx, box, markPlan, accentColor, pal) {
     ctx.fillText(text, box.x + box.w - 4, box.y + 3);
     return;
   }
-  // Above 40: a crisp numeric badge takes over so the exact engine count is unmistakable.
-  const padX = 3.5;
+  // Above 40: show a numeric badge with the count.
   const metrics = ctx.measureText(text);
-  const bw = Math.max(16, Math.ceil((metrics?.width ?? text.length * 5.5) + padX * 2));
+  const bw = Math.max(16, Math.ceil((metrics?.width ?? text.length * 5.5) + 7));
   const bh = 12;
   const bx = box.x + box.w - bw - 2.5;
   const by = box.y + 2;
 
-  roundedRectPath(ctx, bx, by, bw, bh, 3);
+  ctx.beginPath();
+  ctx.roundRect(bx, by, bw, bh, 3);
   ctx.fillStyle = pal.badgeBg;
   ctx.fill();
   ctx.strokeStyle = accentColor;
@@ -609,182 +471,93 @@ function drawChamberCount(ctx, box, markPlan, accentColor, pal) {
   ctx.fillText(text, bx + bw / 2, by + bh / 2 + 0.5);
 }
 
-/**
- * Draw one colony's nest cutaway onto `ctx` at logical size `w x h`.
- * Returns the mark plan used, so tests can verify drawn counts directly.
- */
-export function drawNestCrossSection(ctx, w, h, colonyIndex, colony, isDark, options = {}) {
+export function drawNestCrossSection(ctx, w, h, colonyIndex, colony, isDark) {
   const pal = isDark ? PALETTES.dark : PALETTES.light;
   const colColor = colonyIndex === 1 ? pal.colB : pal.colA;
-  const reducedMotion = Boolean(options.reducedMotion);
-  const timeSec = Number(options.timeSec) || 0;
-  const plan = planNest(colony);
+  const plan = {
+    queen: colony.alive > 0,
+    atHome: planChamberMarks(colony.atHome),
+    food: planChamberMarks(colony.stored),
+    eggs: planChamberMarks(colony.eggs),
+    larvae: planChamberMarks(colony.larvae),
+    pupae: planChamberMarks(colony.pupae),
+  };
 
-  if (options.backdrop) {
-    ctx.drawImage(options.backdrop, 0, 0, w, h);
-  } else {
-    drawBackdrop(ctx, w, h, colonyIndex, isDark);
-  }
+  drawBackdrop(ctx, w, h, colonyIndex, isDark);
 
-  const topPad = 16;
-
-  // 1. Ants at home (up to 40 resting ant marks)
   const homeBox = boxPx(CHAMBERS.atHome, w, h);
-  drawRestingAntsBatch(ctx, homeBox, plan.atHome.shown, topPad, colColor, pal.ovalB, colonyIndex === 1);
+  drawRestingAnts(ctx, homeBox, plan.atHome.shown, colColor, pal.ovalB, colonyIndex === 1);
   drawChamberCount(ctx, homeBox, plan.atHome, colColor, pal);
 
-  // 2. Food store (up to 40 golden grains)
   const foodBox = boxPx(CHAMBERS.food, w, h);
-  drawFoodBatch(ctx, foodBox, plan.food.shown, topPad, pal);
+  drawOvals(ctx, foodBox, SLOTS.food, plan.food.shown, 2.6, 1.7, pal.foodFill, pal.foodEdge, 0.8);
   drawChamberCount(ctx, foodBox, plan.food, pal.foodEdge, pal);
 
-  // 3. Queen chamber
-  const queenBox = boxPx(CHAMBERS.queen, w, h);
-  drawQueen(ctx, queenBox, colonyIndex, plan.queen, pal, reducedMotion, timeSec);
+  drawQueen(ctx, boxPx(CHAMBERS.queen, w, h), colonyIndex, plan.queen, pal);
 
-  // 4. Brood nursery: eggs, larvae, pupae (each up to 40 marks)
   const eggsBox = boxPx(CHAMBERS.eggs, w, h);
-  drawEggsBatch(ctx, eggsBox, plan.eggs.shown, topPad, pal);
+  drawOvals(ctx, eggsBox, SLOTS.eggs, plan.eggs.shown, 1.9, 1.15, pal.eggFill, pal.eggEdge, 0.7);
   drawChamberCount(ctx, eggsBox, plan.eggs, colColor, pal);
 
   const larvaeBox = boxPx(CHAMBERS.larvae, w, h);
-  drawLarvaeBatch(ctx, larvaeBox, plan.larvae.shown, topPad, pal);
+  drawLarvae(ctx, larvaeBox, plan.larvae.shown, pal);
   drawChamberCount(ctx, larvaeBox, plan.larvae, colColor, pal);
 
   const pupaeBox = boxPx(CHAMBERS.pupae, w, h);
-  drawPupaeBatch(ctx, pupaeBox, plan.pupae.shown, topPad, pal);
+  drawOvals(ctx, pupaeBox, SLOTS.pupae, plan.pupae.shown, 2.35, 1.3, pal.pupaFill, pal.pupaEdge, 0.7, pal.pupaEnd);
   drawChamberCount(ctx, pupaeBox, plan.pupae, colColor, pal);
 
   return plan;
 }
 
-function makeBackdropCache(doc, colonyIndex) {
-  let canvas = null;
-  let key = "";
-  return {
-    get(w, h, dpr, isDark) {
-      const nextKey = `${w}x${h}@${dpr}:${isDark ? 1 : 0}`;
-      if (canvas && key === nextKey) return canvas;
-      if (!canvas) canvas = doc.createElement("canvas");
-      const pw = Math.round(w * dpr);
-      const ph = Math.round(h * dpr);
-      canvas.width = pw;
-      canvas.height = ph;
-      const bctx = canvas.getContext("2d");
-      if (!bctx) return null;
-      bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawBackdrop(bctx, w, h, colonyIndex, isDark);
-      key = nextKey;
-      return canvas;
-    },
-  };
+function el(doc, tag, className, text) {
+  const node = doc.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
 }
 
 function buildColonyCard(doc, colonyIndex, label) {
-  const card = doc.createElement("figure");
-  card.className = `nest-card ${colonyIndex === 0 ? "col-a" : "col-b"}`;
-
-  const head = doc.createElement("figcaption");
-  head.className = "nest-card-head";
-  const name = doc.createElement("span");
-  name.className = "colony-name";
-  const swatch = doc.createElement("span");
-  swatch.className = `swatch ${colonyIndex === 0 ? "a" : "b"}`;
-  name.append(swatch, doc.createTextNode(label));
+  const card = el(doc, "figure", `nest-card ${colonyIndex === 0 ? "col-a" : "col-b"}`);
+  const head = el(doc, "figcaption", "nest-card-head");
+  const name = el(doc, "span", "colony-name");
+  name.append(el(doc, "span", `swatch ${colonyIndex === 0 ? "a" : "b"}`), doc.createTextNode(label));
   head.append(name);
 
-  const canvas = doc.createElement("canvas");
-  canvas.className = "nest-canvas";
+  const canvas = el(doc, "canvas", "nest-canvas");
   canvas.setAttribute("role", "img");
   canvas.setAttribute("aria-label", `${label} nest illustration`);
 
-  const summary = doc.createElement("p");
-  summary.className = "nest-summary";
-  summary.textContent = `${label} nest: loading…`;
-
+  const summary = el(doc, "p", "nest-summary", `${label} nest: loading…`);
   card.append(head, canvas, summary);
-  return {
-    colonyIndex,
-    label,
-    card,
-    canvas,
-    summary,
-    backdropCache: makeBackdropCache(doc, colonyIndex),
-    lastSummary: "",
-    lastStateKey: "",
-    cachedW: 0,
-    cachedH: 0,
-  };
+  return { colonyIndex, label, card, canvas, summary, lastSummary: "", lastStateKey: "" };
 }
 
-/**
- * Mount the nest cutaway panel, wire open/close controls and safe storage,
- * and return an updater throttled to REDRAW_INTERVAL_MS.
- */
-export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle } = {}) {
-  if (!panel) {
-    return {
-      isOpen: () => false,
-      setOpen: () => {},
-      toggle: () => {},
-      invalidate: () => {},
-      update: () => false,
-      getPerf: () => ({ avgFrameMs: 0, avgDrawMs: 0, frames: 0, draws: 0 }),
-    };
+export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }) {
+  const doc = panel.ownerDocument;
+  let store = storage;
+  if (store === undefined) {
+    try { store = window.localStorage; } catch { store = null; }
   }
 
-  const doc = panel.ownerDocument;
-  const store = storage === undefined ? getBrowserStorage() : storage;
-
-  // Build panel structure using textContent only (no innerHTML).
   panel.textContent = "";
-  const header = doc.createElement("div");
-  header.className = "nest-head";
-  const heading = doc.createElement("h2");
-  heading.className = "nest-title";
-  heading.textContent = "Inside the nest";
-  const closeBtn = doc.createElement("button");
+  const header = el(doc, "div", "nest-head");
+  const closeBtn = el(doc, "button", "nest-close", "Close");
   closeBtn.type = "button";
-  closeBtn.className = "nest-close";
-  closeBtn.textContent = "Close";
   closeBtn.setAttribute("aria-label", "Close nest view");
-  header.append(heading, closeBtn);
+  header.append(el(doc, "h2", "nest-title", "Inside the nest"), closeBtn);
 
-  const note = doc.createElement("p");
-  note.className = "nest-note";
-  note.textContent = ILLUSTRATION_NOTE;
-
-  const grid = doc.createElement("div");
-  grid.className = "nest-grid";
-
+  const note = el(doc, "p", "nest-note", ILLUSTRATION_NOTE);
+  const grid = el(doc, "div", "nest-grid");
   const cards = [buildColonyCard(doc, 0, "Colony A"), buildColonyCard(doc, 1, "Colony B")];
   grid.append(cards[0].card, cards[1].card);
   panel.append(header, note, grid);
 
-  let open = readSavedOpen(store, true);
+  let open = readSavedOpen(store);
   let lastDrawMs = -Infinity;
   let dirty = true;
-  let sizeDirty = true;
   let lastHasColony1 = null;
   const homeCounts = [0, 0];
-
-  // Lightweight rolling performance tracking (per-frame average includes skipped 0 ms frames)
-  const frameSamples = [];
-  const drawSamples = [];
-  const SAMPLE_LIMIT = 180;
-  let totalDraws = 0;
-  let totalFrames = 0;
-
-  function recordFrame(ms, drew) {
-    totalFrames++;
-    frameSamples.push(ms);
-    if (frameSamples.length > SAMPLE_LIMIT) frameSamples.shift();
-    if (drew) {
-      totalDraws++;
-      drawSamples.push(ms);
-      if (drawSamples.length > SAMPLE_LIMIT) drawSamples.shift();
-    }
-  }
 
   function syncOpenUI() {
     panel.hidden = !open;
@@ -795,99 +568,58 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }
     }
   }
 
-  function setOpen(next, persist = true) {
+  function setOpen(next) {
     const val = Boolean(next);
     if (val === open) return;
+    const focusInside = !val && doc.activeElement && panel.contains?.(doc.activeElement);
     open = val;
-    if (persist) writeSavedOpen(store, open);
+    writeSavedOpen(store, open);
     syncOpenUI();
-    if (open) {
-      dirty = true;
-      sizeDirty = true;
-    }
-    if (typeof onToggle === "function") onToggle(open);
+    if (focusInside) toggleBtn?.focus?.();
+    if (open) dirty = true;
+    onToggle?.(open);
   }
 
-  if (toggleBtn) {
-    toggleBtn.addEventListener("click", () => setOpen(!open, true));
-  }
+  toggleBtn?.addEventListener("click", () => setOpen(!open));
   closeBtn.addEventListener("click", () => {
-    setOpen(false, true);
-    if (toggleBtn && typeof toggleBtn.focus === "function") toggleBtn.focus();
+    setOpen(false);
+    toggleBtn?.focus?.();
   });
   panel.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape") {
-      ev.preventDefault();
-      setOpen(false, true);
-      if (toggleBtn && typeof toggleBtn.focus === "function") toggleBtn.focus();
-    }
+    if (ev.key !== "Escape") return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (!ev.repeat) setOpen(false);
   });
 
   syncOpenUI();
 
-  function drawCard(cardObj, colony, isDark, reducedMotion, timeSec, force) {
-    // Measure before mutating textContent so we never trigger a forced layout reflow.
-    if (sizeDirty || !cardObj.cachedW || !cardObj.cachedH) {
-      const rect = cardObj.canvas.getBoundingClientRect();
-      cardObj.cachedW = Math.max(200, Math.round(rect.width || 264));
-      cardObj.cachedH = Math.max(150, Math.round(rect.height || 172));
-    }
-    const w = cardObj.cachedW;
-    const h = cardObj.cachedH;
-
+  function drawCard(cardObj, colony, isDark, force) {
+    const { ctx, w, h, dpr } = setupCanvas(cardObj.canvas);
     const text = formatNestSummary(cardObj.label, colony);
     if (text !== cardObj.lastSummary) {
       cardObj.lastSummary = text;
       cardObj.summary.textContent = text;
       cardObj.canvas.setAttribute("aria-label", text);
     }
+    if (!ctx) return false;
 
-    const dpr = Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 2);
-
-    const stateKey = `${w}x${h}@${dpr}:${isDark ? 1 : 0}:${colony.alive}:${colony.stored}:${colony.eggs}:${colony.larvae}:${colony.pupae}:${colony.atHome}:${colony.queen}`;
-    const animated = !reducedMotion && colony.queen === "laying";
-    if (!force && !animated && stateKey === cardObj.lastStateKey) return false;
+    const stateKey = `${w}x${h}@${dpr}:${isDark ? 1 : 0}:${colony.alive}:${colony.stored}:${colony.eggs}:${colony.larvae}:${colony.pupae}:${colony.atHome}`;
+    if (!force && stateKey === cardObj.lastStateKey) return false;
     cardObj.lastStateKey = stateKey;
 
-    const pw = Math.round(w * dpr);
-    const ph = Math.round(h * dpr);
-    if (cardObj.canvas.width !== pw || cardObj.canvas.height !== ph) {
-      cardObj.canvas.width = pw;
-      cardObj.canvas.height = ph;
-    }
-    const ctx = cardObj.canvas.getContext("2d");
-    if (!ctx) return false;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    const backdrop = cardObj.backdropCache.get(w, h, dpr, isDark);
-    drawNestCrossSection(ctx, w, h, cardObj.colonyIndex, colony, isDark, {
-      backdrop,
-      reducedMotion,
-      timeSec,
-    });
+    drawNestCrossSection(ctx, w, h, cardObj.colonyIndex, colony, isDark);
     return true;
   }
 
   return {
     isOpen: () => open,
-    setOpen,
-    toggle: () => setOpen(!open, true),
-    invalidate: () => {
-      dirty = true;
-      sizeDirty = true;
-    },
-    update({ now, stats0, stats1, antsBuf, antCount, hasColony1, isDark, reducedMotion, timeSec, force = false }) {
-      if (!open) {
-        recordFrame(0, false);
-        return false;
-      }
+    toggle: () => setOpen(!open),
+    invalidate: () => { dirty = true; },
+    update({ now, stats0, stats1, antsBuf, antCount, hasColony1, isDark, force = false }) {
+      if (!open) return false;
       const mustDraw = force || dirty;
-      if (!mustDraw && now - lastDrawMs < REDRAW_INTERVAL_MS) {
-        recordFrame(0, false);
-        return false;
-      }
-
-      const t0 = typeof performance !== "undefined" ? performance.now() : 0;
+      if (!mustDraw && now - lastDrawMs < REDRAW_INTERVAL_MS) return false;
       lastDrawMs = now;
       dirty = false;
 
@@ -895,30 +627,14 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }
         lastHasColony1 = hasColony1;
         cards[1].card.hidden = !hasColony1;
         grid.classList.toggle("is-single", !hasColony1);
-        sizeDirty = true;
       }
 
-      countAntsAtHome(antsBuf, antCount, ANT_STRIDE, homeCounts);
-      const colA = readColonyNest(stats0, homeCounts[0]);
-      let drew = drawCard(cards[0], colA, isDark, reducedMotion, timeSec, mustDraw);
+      countAntsAtHome(antsBuf, antCount, homeCounts);
+      let drew = drawCard(cards[0], readColonyNest(stats0, homeCounts[0]), isDark, mustDraw);
       if (hasColony1) {
-        const colB = readColonyNest(stats1, homeCounts[1]);
-        drew = drawCard(cards[1], colB, isDark, reducedMotion, timeSec, mustDraw) || drew;
+        drew = drawCard(cards[1], readColonyNest(stats1, homeCounts[1]), isDark, mustDraw) || drew;
       }
-      sizeDirty = false;
-
-      const elapsed = typeof performance !== "undefined" ? performance.now() - t0 : 0;
-      recordFrame(elapsed, drew);
       return drew;
-    },
-    getPerf() {
-      const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
-      return {
-        avgFrameMs: Number(avg(frameSamples).toFixed(4)),
-        avgDrawMs: Number(avg(drawSamples).toFixed(4)),
-        frames: totalFrames,
-        draws: totalDraws,
-      };
     },
   };
 }

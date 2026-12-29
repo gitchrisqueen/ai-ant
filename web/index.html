@@ -50,6 +50,7 @@
   <main>
   <div id="view-living" class="workspace">
     <section class="stage-col" aria-label="Colony field">
+      <div class="stage-main">
       <div class="stage-frame">
         <canvas id="colony-canvas" width="1024" height="640" tabindex="0" role="application" aria-label="Colony field" aria-describedby="field-help"></canvas>
         <div id="field-cursor" class="field-cursor hidden" aria-hidden="true"></div>
@@ -79,7 +80,6 @@
           <button type="button" id="btn-zoom-in" aria-label="Zoom in">+</button>
           <button type="button" id="btn-zoom-reset">Whole field</button>
         </div>
-        <button type="button" id="btn-nest-view" aria-expanded="true" aria-pressed="true" aria-controls="nest-panel" title="Show or hide nest view (N)">Nest view</button>
         <label class="scent-toggle">
           <span>Scent trails</span>
           <select id="select-scent-view">
@@ -89,6 +89,8 @@
             <option value="off">Hidden</option>
           </select>
         </label>
+        <button type="button" id="btn-nest-view" class="nest-toggle" aria-expanded="true" aria-pressed="true" aria-controls="nest-panel" title="Show or hide nest view (N)">Nest view</button>
+      </div>
       </div>
       <section id="nest-panel" class="nest-panel" aria-label="Inside the nest"></section>
     </section>

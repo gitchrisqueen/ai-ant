@@ -395,7 +395,7 @@ export async function buildSite(options = {}) {
     {
       id: "./charts.js",
       src: readFileSync(join(webDir, "charts.js"), "utf8"),
-      exports: ["GENE_LABELS", "drawPopulationChart", "drawGenesChart", "getGeneColor"],
+      exports: ["GENE_LABELS", "setupCanvas", "drawPopulationChart", "drawGenesChart", "getGeneColor"],
     },
     {
       id: "./nest.js",
@@ -411,7 +411,6 @@ export async function buildSite(options = {}) {
         "countAntsAtHome",
         "readColonyNest",
         "planChamberMarks",
-        "planNest",
         "formatNestSummary",
         "drawNestCrossSection",
         "createNestView",

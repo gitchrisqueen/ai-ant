@@ -369,7 +369,7 @@ async function boot() {
   });
 
   function updateNest(force = false, now = performance.now()) {
-    if (!state.world) return;
+    if (!state.world || !nestView.isOpen()) return;
     nestView.update({
       now,
       stats0,
@@ -378,8 +378,6 @@ async function boot() {
       antCount: state.lastAntCount,
       hasColony1: state.colonies === 2,
       isDark: theme === "dark",
-      reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
-      timeSec: state.frozen ? state.worldTick / 30 : now * 0.001,
       force,
     });
   }
@@ -1984,7 +1982,9 @@ async function boot() {
     else if (ev.key === "-" || ev.key === "_") zoomBy(1 / 1.5);
     else if (ev.key === "0") btnZoomReset.click();
     else if (ev.key === "r" || ev.key === "R") createFreshWorld();
-    else if (ev.key === "n" || ev.key === "N") nestView.toggle();
+    else if (ev.key === "n" || ev.key === "N") {
+      if (!ev.repeat) nestView.toggle();
+    }
     else if (ev.key === "Escape") {
       state.selectedAntId = -1;
       updateInspectorUI(null);
@@ -2245,7 +2245,6 @@ async function boot() {
         avgRenderMs: Number(avg(perf.renderTimes).toFixed(2)),
         samples: perf.frameTimes.length,
         nestOpen: nestView.isOpen(),
-        nestPerf: nestView.getPerf(),
         theme,
       };
     },
