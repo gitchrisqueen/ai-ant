@@ -86,15 +86,13 @@ export async function checkEngineWasm(wasmFile) {
   }
 }
 
-const STATIC_IMPORT_RE = /^import\s+\{([^}]+)\}\s+from\s+(["'])(\.\.?\/[^"']+)\2;?[ \t]*(?:\r?\n|$)/;
-const EXPORT_DECL_RE = /^export\s+(?:async\s+function|function|const|let|var|class)\s+([A-Za-z_$][\w$]*)\b/;
+const STATIC_IMPORT_RE = /^import\s+\{([^}]+)\}\s+from\s+(["'])(\.\.?\/[^"']+)\2;?[ \t]*(?=\r?\n|$)/gm;
+const EXPORT_DECL_RE = /^export\s+(async\s+function|function|const|let|var|class)\s+([A-Za-z_$][\w$]*)\b/gm;
 // Dynamic imports already handled outside the single-file module graph (optional or via globalThis).
 const ALLOWED_DYNAMIC = new Map([
   ["./app.js", new Set(['import("./strategist/index.js")', "import(url)"])],
   ["./engine.js", new Set(["import(candidate)"])],
 ]);
-const maskCode = (src) =>
-  src.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g, (m) => m.replace(/[^\n]/g, " "));
 
 function resolveModuleId(fromId, specifier) {
   const rel = posix.normalize(posix.join(posix.dirname(fromId), specifier));
@@ -105,15 +103,20 @@ function resolveModuleId(fromId, specifier) {
 }
 
 export function parseModule(id, source) {
-  const masked = maskCode(source);
-  for (const m of masked.matchAll(/(?<![.\w$])import\s*\(/g)) {
+  for (const m of source.matchAll(/\bimport\s*\(/g)) {
     const call = source.slice(m.index).match(/^import\s*\([^)]*\)/)?.[0] || "import(...)";
-    if (!ALLOWED_DYNAMIC.get(id)?.has(call)) throw new Error(`Unsupported dynamic import in ${id}: ${call}`);
+    if (!ALLOWED_DYNAMIC.get(id)?.has(call)) {
+      throw new Error(`Unsupported dynamic import in ${id}: ${call} (reword if inside a comment or string)`);
+    }
   }
   const imports = [], exports = [];
-  for (const m of masked.matchAll(/^[ \t]*import(?!\s*\()(?=[\s{"'*])/gm)) {
-    const match = source.slice(m.index).match(STATIC_IMPORT_RE);
-    if (!match) throw new Error(`Unsupported import form in ${id}: ${source.slice(m.index).split(/\r?\n/, 1)[0].trim()}`);
+  const staticImports = new Map([...source.matchAll(STATIC_IMPORT_RE)].map((m) => [m.index, m]));
+  for (const m of source.matchAll(/^[ \t]*import\b(?!\s*\()/gm)) {
+    const match = staticImports.get(m.index);
+    if (!match) {
+      const line = source.slice(m.index).split(/\r?\n/, 1)[0].trim();
+      throw new Error(`Unsupported import form in ${id}: ${line} (reword if inside a comment or string)`);
+    }
     const names = match[1].split(",").map((s) => s.trim()).filter(Boolean).map((raw) => {
       const spec = raw.match(/^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/);
       if (!spec || spec[1] === "default") throw new Error(`Unsupported import specifier "${raw}" in ${id}`);
@@ -121,10 +124,14 @@ export function parseModule(id, source) {
     });
     imports.push({ targetId: resolveModuleId(id, match[3]), names });
   }
-  for (const m of masked.matchAll(/^[ \t]*export(?=[\s{*])/gm)) {
-    const match = source.slice(m.index).match(EXPORT_DECL_RE);
-    if (!match) throw new Error(`Unsupported export form in ${id}: ${source.slice(m.index).split(/\r?\n/, 1)[0].trim()}`);
-    exports.push(match[1]);
+  const exportDecls = new Map([...source.matchAll(EXPORT_DECL_RE)].map((m) => [m.index, m]));
+  for (const m of source.matchAll(/^[ \t]*export\b/gm)) {
+    const match = exportDecls.get(m.index);
+    if (!match) {
+      const line = source.slice(m.index).split(/\r?\n/, 1)[0].trim();
+      throw new Error(`Unsupported export form in ${id}: ${line} (reword if inside a comment or string)`);
+    }
+    exports.push(match[2]);
   }
   return { imports, exports };
 }
@@ -153,7 +160,7 @@ export function collectModules(rootDir, entry = "./app.js") {
       }
     }
     visiting.pop();
-    const mod = { id, src, exports };
+    const mod = { id, src, exports, counts: { imports: imports.length, exports: exports.length } };
     visited.set(id, mod);
     ordered.push(mod);
     return mod;
@@ -164,24 +171,53 @@ export function collectModules(rootDir, entry = "./app.js") {
 
 // Convert one of our clean ES modules (or scenarios/host.mjs / arena/index.js) into an inline IIFE
 // registered on __mods[id], so build/ai-ant.html runs cleanly over file:// with zero CORS errors.
-export function wrapModule(id, source, exportNames) {
-  let code = source.replace(
-    /^import\s+\{([^}]+)\}\s+from\s+["'](\.[^"']+)["'];?\s*$/gm,
-    (_m, specifiers, fromPath) => {
-      const cleaned = specifiers
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .map((s) => {
-          const asMatch = s.match(/^([A-Za-z_$][\w$]*)\s+as\s+([A-Za-z_$][\w$]*)$/);
-          return asMatch ? `${asMatch[1]}: ${asMatch[2]}` : s;
-        })
-        .join(", ");
-      return `const { ${cleaned} } = __mods[${JSON.stringify(resolveModuleId(id, fromPath))}];`;
+export function wrapModule(id, source, exportNames, expectedCounts) {
+  const edits = [];
+  let rewrittenImports = 0, rewrittenExports = 0;
+  for (const m of source.matchAll(STATIC_IMPORT_RE)) {
+    rewrittenImports++;
+    const cleaned = m[1]
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((s) => {
+        const asMatch = s.match(/^([A-Za-z_$][\w$]*)\s+as\s+([A-Za-z_$][\w$]*)$/);
+        return asMatch ? `${asMatch[1]}: ${asMatch[2]}` : s;
+      })
+      .join(", ");
+    const targetId = resolveModuleId(id, m[3]);
+    edits.push({ start: m.index, end: m.index + m[0].length, orig: m[0], repl: `const { ${cleaned} } = __mods[${JSON.stringify(targetId)}];` });
+  }
+  for (const m of source.matchAll(EXPORT_DECL_RE)) {
+    rewrittenExports++;
+    edits.push({ start: m.index, end: m.index + m[0].length, orig: m[0], repl: `${m[1]} ${m[2]}` });
+  }
+  if (expectedCounts && rewrittenImports !== expectedCounts.imports) {
+    throw new Error(`Import rewrite mismatch in ${id}: found ${expectedCounts.imports}, rewrote ${rewrittenImports}`);
+  }
+  if (expectedCounts && rewrittenExports !== expectedCounts.exports) {
+    throw new Error(`Export rewrite mismatch in ${id}: found ${expectedCounts.exports}, rewrote ${rewrittenExports}`);
+  }
+  edits.sort((a, b) => a.start - b.start);
+  const chunks = [];
+  let pos = 0;
+  for (const e of edits) {
+    chunks.push(source.slice(pos, e.start), e);
+    pos = e.end;
+  }
+  chunks.push(source.slice(pos));
+  const code = chunks.map((c) => (typeof c === "string" ? c : c.repl)).join("");
+  // Prove every rewritten line is real top-level syntax, never inside a string or comment.
+  new Function(code);
+  for (let i = 0; i < chunks.length; i++) {
+    if (typeof chunks[i] === "string") continue;
+    const probe = chunks.map((c, j) => (typeof c === "string" ? c : j === i ? c.orig : c.repl)).join("");
+    let isReal = false;
+    try { new Function(probe); } catch { isReal = true; }
+    if (!isReal) {
+      throw new Error(`Matched import/export in ${id} is inside a string or comment (reword it): ${chunks[i].orig.split(/\r?\n/, 1)[0].trim()}`);
     }
-  );
-
-  code = code.replace(/^export\s+(async\s+function|function|const|let|var|class)\s+/gm, "$1 ");
+  }
 
   const exportsObj = exportNames.length > 0 ? `{ ${exportNames.join(", ")} }` : "{}";
   return `  __mods[${JSON.stringify(id)}] = (() => {\n${code}\n    return ${exportsObj};\n  })();\n`;
@@ -227,11 +263,11 @@ export async function loadValidatedArenaEntries(arenaDir) {
 export function assembleSingleHtml({ htmlTemplate, cssText, hostSource, wasmBytes, arenaSource, arenaEntries, modules }) {
   let bundle = "(() => {\n  const __mods = Object.create(null);\n";
   const seenIds = new Map();
-  const addMod = (id, src, exports) => {
+  const addMod = (id, src, exports, counts) => {
     const key = id.toLowerCase();
     if (seenIds.has(key)) throw new Error(`Module "${id}" clashes with "${seenIds.get(key)}" in the single-file build`);
     seenIds.set(key, id);
-    bundle += wrapModule(id, src, exports);
+    bundle += wrapModule(id, src, exports, counts);
   };
   if (hostSource && wasmBytes) {
     addMod("./host.mjs", hostSource, ["loadEngine"]);
@@ -250,9 +286,24 @@ export function assembleSingleHtml({ htmlTemplate, cssText, hostSource, wasmByte
     }
   }
   for (const m of modules) {
-    addMod(m.id, m.src, m.exports);
+    addMod(m.id, m.src, m.exports, m.counts);
   }
   bundle += "})();\n";
+
+  // Prove every module an import refers to was placed in the bundle before the module that uses it.
+  const defined = new Set();
+  let current = null;
+  for (const m of bundle.matchAll(/^  __mods\[("[^"]+")\] = \(\(\) => \{|^const \{[^}]+\} = __mods\[("[^"]+")\];$/gm)) {
+    if (m[1]) {
+      if (current) defined.add(current);
+      current = JSON.parse(m[1]);
+    } else {
+      const target = JSON.parse(m[2]);
+      if (!defined.has(target)) {
+        throw new Error(`Bundle order error: ${current} imports ${target} before it is defined`);
+      }
+    }
+  }
 
   const safeBundle = sanitizeScriptForHtml(bundle);
   // What goes into the page must still parse, so check it after escaping

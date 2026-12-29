@@ -12,6 +12,8 @@ import {
   safeJsonForScript,
   sanitizeScriptForHtml,
   loadValidatedArenaEntries,
+  collectModules,
+  wrapModule,
   assembleSingleHtml,
   buildSite,
   readVersion,
@@ -265,12 +267,14 @@ async function withFixture(files, run, extra = {}) {
 test("buildSite picks up a new page module and nested imports without a hand-written list", async () => {
   await withFixture(
     {
-      "sub/part.js": 'export const LABEL = "ant";\nexport function tag(n) { return `${LABEL}:${n}`; }\n',
+      "shared.js": 'export const PREFIX = "nest";\n',
+      "sub/part.js": 'import { PREFIX } from "../shared.js";\nexport const LABEL = PREFIX + "-ant";\nexport function tag(n) { return `${LABEL}:${n}`; }\n',
       "extra.js": 'import { tag as makeTag } from "./sub/part.js";\nexport class Box { constructor(v) { this.v = makeTag(v); } }\nexport async function wrap(v) { return new Box(v).v; }\n',
-      "app.js": '// import("./ignored-comment.js")\nconst s = "import(\'./ignored-string.js\')";\nimport { Box } from "./extra.js";\nglobalThis.__TEST_OUT__ = new Box(7).v;\n',
+      "app.js": 'import { Box } from "./extra.js";\nglobalThis.__TEST_OUT__ = new Box(7).v;\n',
     },
     async (opts) => {
       await buildSite(opts);
+      assert.equal(existsSync(join(opts.siteDir, "simulation", "shared.js")), true);
       assert.equal(existsSync(join(opts.siteDir, "simulation", "extra.js")), true);
       assert.equal(existsSync(join(opts.siteDir, "simulation", "sub", "part.js")), true);
       const html = readFileSync(opts.singleHtmlPath, "utf8");
@@ -278,7 +282,37 @@ test("buildSite picks up a new page module and nested imports without a hand-wri
       delete globalThis.__TEST_OUT__;
       try {
         new Function(script)();
-        assert.equal(globalThis.__TEST_OUT__, "ant:7");
+        assert.equal(globalThis.__TEST_OUT__, "nest-ant:7");
+      } finally {
+        delete globalThis.__TEST_OUT__;
+      }
+    },
+  );
+});
+
+test("buildSite follows imports after regular expressions containing quotes", async () => {
+  await withFixture(
+    {
+      "helper.js": 'export const VAL = "ok";\n',
+      "app.js": [
+        'const quote = /"/g;',
+        'import { AI_MODELS } from "./flags.js";',
+        "const single = /'/g;",
+        'import { VAL } from "./helper.js";',
+        'globalThis.__TEST_OUT__ = { AI_MODELS, VAL, q: quote.source, s: single.source };',
+        "",
+      ].join("\n"),
+    },
+    async (opts) => {
+      await buildSite(opts);
+      const html = readFileSync(opts.singleHtmlPath, "utf8");
+      assert.match(html, /__mods\["\.\/flags\.js"\]/);
+      assert.match(html, /__mods\["\.\/helper\.js"\]/);
+      const script = html.match(/<script>\n([\s\S]*?)\n  <\/script>/)[1];
+      delete globalThis.__TEST_OUT__;
+      try {
+        new Function(script)();
+        assert.deepEqual(globalThis.__TEST_OUT__, { AI_MODELS: false, VAL: "ok", q: '"', s: "'" });
       } finally {
         delete globalThis.__TEST_OUT__;
       }
@@ -343,15 +377,79 @@ test("buildSite and assembleSingleHtml fail when two modules clash in the single
   );
 });
 
-test("buildSite fails on an unhandled dynamic import", async () => {
+test("buildSite fails on an unhandled dynamic import, including in template strings or comments", async () => {
   for (const src of [
     'const load = () => import("./lazy.js");\n',
     "const load = (p) => import(p);\n",
+    'const s = `${import("./lazy.js")}`;\n',
+    '// import("./commented.js")\n',
   ]) {
     await withFixture({ "app.js": src }, async (opts) => {
-      await assert.rejects(() => buildSite(opts), /Unsupported dynamic import/);
+      await assert.rejects(() => buildSite(opts), /Unsupported dynamic import.*reword/);
     });
   }
+});
+
+test("export const inside a template string fails rather than being silently changed", async () => {
+  await withFixture(
+    { "app.js": "const s = `\nexport const x = 1;\n`;\nconsole.log(s);\n" },
+    async (opts) => {
+      await assert.rejects(() => buildSite(opts), /inside a string or comment.*reword/);
+    },
+  );
+});
+
+test("collectModules rejects case-clashing module files on case-sensitive filesystems", (t) => {
+  const tmp = mkdtempSync(join(tmpdir(), "ai-ant-case-"));
+  try {
+    writeFileSync(join(tmp, "dup.js"), "export const a = 1;\n", "utf8");
+    writeFileSync(join(tmp, "Dup.js"), "export const b = 2;\n", "utf8");
+    const files = readdirSync(tmp);
+    if (!files.includes("dup.js") || !files.includes("Dup.js")) {
+      t.skip("filesystem does not distinguish dup.js and Dup.js");
+      return;
+    }
+    writeFileSync(
+      join(tmp, "app.js"),
+      'import { a } from "./dup.js";\nimport { b } from "./Dup.js";\nconsole.log(a, b);\n',
+      "utf8",
+    );
+    assert.throws(() => collectModules(tmp, "./app.js"), /Module "\.\/Dup\.js" clashes with "\.\/dup\.js"/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("wrapModule fails on rewrite count mismatch and assembleSingleHtml fails on bad bundle order", () => {
+  assert.throws(
+    () => wrapModule("./a.js", 'import { x } from "./b.js";\nexport const y = x;\n', ["y"], { imports: 2, exports: 1 }),
+    /Import rewrite mismatch/,
+  );
+  assert.throws(
+    () => wrapModule("./a.js", 'import { x } from "./b.js";\nexport const y = x;\n', ["y"], { imports: 1, exports: 2 }),
+    /Export rewrite mismatch/,
+  );
+  assert.throws(
+    () =>
+      assembleSingleHtml({
+        htmlTemplate: MINIMAL_HTML,
+        cssText: "",
+        modules: [
+          { id: "./app.js", src: 'import { x } from "./late.js";\nconsole.log(x);\n', exports: [] },
+          { id: "./late.js", src: "export const x = 1;\n", exports: ["x"] },
+        ],
+      }),
+    /Bundle order error: \.\/app\.js imports \.\/late\.js before it is defined/,
+  );
+  assert.throws(
+    () =>
+      assembleSingleHtml({
+        htmlTemplate: MINIMAL_HTML,
+        cssText: "",
+        modules: [{ id: "./app.js", src: 'import { x } from "./absent.js";\nconsole.log(x);\n', exports: [] }],
+      }),
+    /Bundle order error: \.\/app\.js imports \.\/absent\.js before it is defined/,
+  );
 });
 
 test("buildSite fails on import or export forms it does not understand, and on circular imports", async () => {
