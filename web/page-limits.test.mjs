@@ -13,7 +13,7 @@ test("the fast start never steps past its end and stops for any pointer or key a
 });
 
 test("removing ants completes its step only when there are fewer ants", () => {
-  assert.match(app, /!removes \|\| state\.world\.readAnts\(antsBuf\) < ants/);
+  assert.match(app, /const missed = ok && removes && state\.world\.readAnts\(antsBuf\) >= ants;/);
 });
 
 test("one handler answers Escape: menu, keyboard help, settings, then the selected ant", () => {

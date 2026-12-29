@@ -233,3 +233,21 @@ test("a new world holds a setting from the table only if the loaded engine knows
   assert.ok(world);
   world.free();
 });
+
+test("an oversized link that is otherwise a good recording is refused", () => {
+  const good = JSON.stringify({ format: 1, start: startWith(1), commands: [], endTick: 0, hash: "1" });
+  const link = (text) => `#colony=${Buffer.from(text).toString("base64url")}`;
+  assert.equal(decodeColonyLink(link(good), size).error, undefined);
+  // Spaces change nothing in the JSON, so only the length can refuse it
+  assert.match(decodeColonyLink(link(good + " ".repeat(6000)), size).error, /too long/);
+});
+
+test("the link's message and its Stop button are outside Settings and every view, and said once", () => {
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  // Between the header and <main>: nothing there is hidden with a view or with Settings, or made inert by the sheet
+  const outside = html.slice(html.indexOf("</header>"), html.indexOf("<main>"));
+  assert.match(outside, /<p id="link-status" role="status"><\/p>/);
+  assert.match(outside, /id="btn-link-stop"/);
+  // The tick count changes many times a second, so it stays out of what a screen reader is told
+  assert.match(outside, /<span id="link-progress" aria-hidden="true">/);
+});

@@ -1796,6 +1796,14 @@ button.term-link:hover:not(:disabled) {
   display: none;
 }
 
+/* Shows or hides a panel, so it is marked but not filled like a chosen tool */
+.nest-toggle[aria-pressed="true"] {
+  background: var(--btn-bg);
+  color: var(--ink);
+  border-color: var(--ink);
+  box-shadow: inset 0 -3px 0 var(--ink);
+}
+
 .nest-close {
   font-size: 12px;
   padding: 2px 8px;
@@ -1806,6 +1814,7 @@ button.term-link:hover:not(:disabled) {
   margin: 0;
   font-size: 12px;
   line-height: 1.4;
+  max-width: 60ch;
   color: var(--muted);
 }
 
@@ -1877,6 +1886,84 @@ button.term-link:hover:not(:disabled) {
   .topbar .menu-btn {
     padding-inline: 8px;
   }
+}
+
+/* Running text keeps a readable measure */
+.field-help,
+.touch-help {
+  max-width: 60ch;
+}
+
+.arena-slider-note,
+.arena-lead,
+#arena-replay p,
+#inheritance-note,
+.glossary dd {
+  max-width: 70ch;
+}
+
+@media (max-width: 480px) {
+  body {
+    font-size: 16px;
+  }
+
+  .first-steps p,
+  .first-steps strong,
+  .nest-note {
+    font-size: 16px;
+  }
+
+  /* Fast start: the sentence on its own line, then the button on the left and "Then 1×" on the right */
+  .first-steps.is-fast p {
+    flex-basis: 100%;
+  }
+
+  .first-steps.is-fast .tip-count {
+    order: 1;
+    margin-left: auto;
+  }
+}
+
+/* A shared link's answer, over whatever view is open. Above the Settings sheet. */
+.link-notice {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 10px 12px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--accent-a);
+}
+
+.link-notice p {
+  flex: 1 1 240px;
+  max-width: 560px;
+  margin: 0;
+}
+
+/* With nothing to say it stays in the page, unseen, so that the next message is read aloud */
+.link-notice:has(> p:empty) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.link-notice:has(> p:empty) button,
+#btn-link-stop:not(.hidden) ~ #btn-link-close {
+  display: none;
 }
 
 /* Break the colony: the button, one line of answer and its chart */

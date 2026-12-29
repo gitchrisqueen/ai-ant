@@ -242,6 +242,9 @@ priv struct World {
     // Trig lookup tables (1024 entries)
     sin_lut: Vec<f32>
     cos_lut: Vec<f32>
+
+    // The nests (keys 21 and 22)
+    dig: Dig
 }
 
 priv fn world_new(
@@ -433,6 +436,8 @@ priv fn world_new(
 
         sin_lut
         cos_lut
+
+        dig: dig_off()
     }
 
     init_things(mut w)
@@ -742,6 +747,7 @@ priv fn kill_ant_at(mut w: World, idx: u64) {
     // Before the last ant moves into this slot.
     if w.ant_state[idx] == STATE_CARRY { drop_load(mut w, w.ant_x[idx], w.ant_y[idx]) }
     let last = w.alive.to_u64() - 1u64
+    dig_remove(mut w.dig, idx, cu, last)
     if idx != last {
         w.ant_x[idx] = w.ant_x[last]
         w.ant_y[idx] = w.ant_y[last]
