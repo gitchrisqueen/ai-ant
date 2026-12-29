@@ -132,6 +132,8 @@ priv struct World {
     food_rate: f32
     mutation_rate: f32
     temperature: f32
+    // How strongly the scents of two colonies weaken each other (key 30).
+    scent_clash: f32
     food_spawn_accum: f32
 
     // Per-colony settings & state (fixed 2 colonies)
@@ -342,6 +344,7 @@ priv fn world_new(
         food_rate: 0.40f32
         mutation_rate: 0.10f32
         temperature: 0.65f32
+        scent_clash: 0.0f32
         food_spawn_accum: 0.0f32
 
         outside_share: [0.35f32, 0.35f32]

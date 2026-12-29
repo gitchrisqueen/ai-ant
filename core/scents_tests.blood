@@ -1,0 +1,110 @@
+namespace antcore
+
+// Two colonies' scents weaken each other (issue 83, key 30, docs/contract.md).
+
+// A two-colony world of 16 x 16 cells whose four layers hold different values in every cell.
+priv fn scents_world(clash: f32, swapped: bool) -> Option<World> {
+    let .Some(w) = world_new(7u32, 64u32, 64u32, 10u32, 2u32, 0u32, 0u32) else { return .None }
+    w.scent_clash = clash
+    let r = 99u32
+    for p in 0u64..4u64 {
+        // Swapped: each colony gets the layers of the other.
+        let to = if swapped { (p + 2u64) % 4u64 } else { p }
+        for i in 0u64..w.plane_len {
+            r = world_rng_next(r)
+            let v = rng_u01(r)
+            // Every third cell of a layer is empty.
+            w.field[to * w.plane_len + i] = if (i + p) % 3u64 == 0u64 { 0.0f32 } else { v }
+        }
+    }
+    .Some(move w)
+}
+
+test "scents: neither colony number has an edge, bit for bit" {
+    let .Some(w) = scents_world(1.0f32, false) else {
+        assert false
+        return
+    }
+    let .Some(v) = scents_world(1.0f32, true) else {
+        assert false
+        return
+    }
+    for _ in 0u32..20u32 {
+        fade_and_spread_fields(mut w)
+        fade_and_spread_fields(mut v)
+    }
+    for p in 0u64..4u64 {
+        let q = (p + 2u64) % 4u64
+        for i in 0u64..w.plane_len {
+            assert w.field[p * w.plane_len + i] == v.field[q * w.plane_len + i]
+        }
+    }
+}
+
+test "scents: neither side of the field has an edge" {
+    let .Some(w) = scents_world(1.0f32, false) else {
+        assert false
+        return
+    }
+    let .Some(v) = scents_world(1.0f32, false) else {
+        assert false
+        return
+    }
+    let fw = w.fw.to_u64()
+    for i in 0u64..4u64 * w.plane_len {
+        let row = i / fw
+        v.field[row * fw + (fw - 1u64 - i % fw)] = w.field[i]
+    }
+    for _ in 0u32..20u32 {
+        fade_and_spread_fields(mut w)
+        fade_and_spread_fields(mut v)
+    }
+    for i in 0u64..4u64 * w.plane_len {
+        let row = i / fw
+        // Neighbours are added in another order, so the last bit may differ.
+        assert (v.field[row * fw + (fw - 1u64 - i % fw)] - w.field[i]).abs() < 1.0e-5f32
+    }
+}
+
+test "scents: the loss is 0.02 x key 30 x the other colony's scent, and 0 without it" {
+    for case in 0u32..4u32 {
+        let foreign = case.to_f32() * 0.5f32
+        let .Some(w) = world_new(7u32, 64u32, 64u32, 10u32, 2u32, 0u32, 0u32) else {
+            assert false
+            return
+        }
+        w.scent_clash = 0.5f32
+        w.scent_fade = 0.0f32
+        // Even layers, so spreading changes nothing inside the field.
+        for i in 0u64..w.plane_len {
+            w.field[i] = 0.4f32
+            w.field[2u64 * w.plane_len + i] = foreign * 0.5f32
+            w.field[3u64 * w.plane_len + i] = foreign * 0.5f32
+        }
+        fade_and_spread_fields(mut w)
+        // The other colony's two layers count together, up to 1.
+        let felt = if foreign > 1.0f32 { 1.0f32 } else { foreign }
+        let mid = 8u64 * w.fw.to_u64() + 8u64
+        assert (w.field[mid] - 0.4f32 * (1.0f32 - 0.01f32 * felt)).abs() < 1.0e-6f32
+        assert (w.field[2u64 * w.plane_len + mid] - foreign * 0.5f32 * (1.0f32 - 0.004f32)).abs() < 1.0e-6f32
+    }
+}
+
+test "scents: key 30 leaves no trace at 0 or with one colony, and changes two" {
+    let hashes: [u64; 5] = [0u64; 5]
+    for k in 0u32..5u32 {
+        let colonies = if k < 3u32 { 2u32 } else { 1u32 }
+        let w = ant_new(11u32, 256u32, 160u32, 200u32, colonies, 0u32, 0u32)
+        if k == 1u32 {
+            assert ant_set(w, 0u32, 30u32, 1.0f32)
+            assert ant_set(w, 0u32, 30u32, 0.0f32)
+        }
+        if k == 2u32 || k == 4u32 { assert ant_set(w, 0u32, 30u32, 1.0f32) }
+        assert ant_step(w, 600u32) == 600u32
+        hashes[k.to_u64()] = ant_hash(w)
+        assert ant_free(w)
+    }
+    assert hashes[0] == hashes[1]
+    assert hashes[0] != hashes[2]
+    assert hashes[3] == hashes[4]
+}

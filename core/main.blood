@@ -404,6 +404,10 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
         w.dig.held = value == 1.0f32
         return true
     }
+    if key == 30u32 {
+        w.scent_clash = clamp_f32(value, 0.0f32, 1.0f32)
+        return true
+    }
     false
 }
 
@@ -529,5 +533,10 @@ priv fn compute_hash(w: World) -> u64 {
     }
     // With keys 21 and 22 at 0 the hash is that of an engine without digging.
     if w.dig.mode != DIG_OFF || w.dig.held { h = dig_hash(w, h) }
+    // Key 30 does nothing at 0 or with one colony, so there the hash is that of an engine without it.
+    if w.colonies == 2u32 && w.scent_clash > 0.0f32 {
+        h = hash_u64(h, 30u64)
+        h = hash_f32(h, w.scent_clash)
+    }
     h
 }

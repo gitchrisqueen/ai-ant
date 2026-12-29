@@ -1115,5 +1115,25 @@ priv fn fade_and_spread_fields(mut w: World) {
             }
         }
     }
+    if w.colonies == 2u32 && w.scent_clash > 0.0f32 { weaken_foreign_scents(mut w) }
     std.mem.swap(mut w.field, mut w.field_tmp)
+}
+
+// Key 30: where both colonies have scent in a cell, each layer loses a share that grows with the
+// other colony's scent there. `field` still holds the last tick, so neither colony goes first.
+priv fn weaken_foreign_scents(mut w: World) {
+    let most = 0.02f32 * w.scent_clash
+    let plen = w.plane_len
+    for i in 0u64..plen {
+        let a = w.field[i] + w.field[plen + i]
+        if a <= 0.0f32 { continue }
+        let b = w.field[2u64 * plen + i] + w.field[3u64 * plen + i]
+        if b <= 0.0f32 { continue }
+        let keep_a = 1.0f32 - most * (if b > 1.0f32 { 1.0f32 } else { b })
+        let keep_b = 1.0f32 - most * (if a > 1.0f32 { 1.0f32 } else { a })
+        w.field_tmp[i] = w.field_tmp[i] * keep_a
+        w.field_tmp[plen + i] = w.field_tmp[plen + i] * keep_a
+        w.field_tmp[2u64 * plen + i] = w.field_tmp[2u64 * plen + i] * keep_b
+        w.field_tmp[3u64 * plen + i] = w.field_tmp[3u64 * plen + i] * keep_b
+    }
 }
