@@ -1,4 +1,4 @@
 {
-  "defaultsVersion": 3,
-  "reason": "Remove dead worker-breeding state (parent_mode and per-ant delivery history) from world state and ant_hash; default behaviour is unchanged."
+  "defaultsVersion": 4,
+  "reason": "Ants turn at their own rate at the edge of the map, at walls, at food and in the nest, instead of in one tick."
 }
