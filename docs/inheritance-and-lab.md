@@ -1,5 +1,7 @@
 # Inheritance and lab
 
+**Status:** partly built. One queen is built and is the default. Valleys, Random parents and the experiment page are not.
+
 2026-12-28. **Measured**: run on the engine or a throwaway copy. **Model**: a calculation outside it. Other numbers are choices. New nests on one map have their own design, [`founding.md`](founding.md).
 
 # A. Inheritance the visitor can choose
