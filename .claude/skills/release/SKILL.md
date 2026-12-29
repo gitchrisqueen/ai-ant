@@ -8,7 +8,8 @@ description: How versions, releases and the Pages site work here, how to undo on
 `.github/workflows/release.yml` runs once a day and on demand. It releases only when there is a
 releasable commit since the newest `v*` tag, the `ci` run for the head of `main` succeeded, and no issue
 labelled `stop` is open (see "Merges and the `stop` label").
-It creates a tag and a GitHub Release, then attaches `ai-ant.html` and `ai-ant.html.sha256`.
+It creates a tag and a GitHub Release, then attaches `ai-ant.html` and `ai-ant.html.sha256`. After the site
+is deployed, it also attaches the site files as `ai-ant-site.tar.gz`.
 It never pushes commits to `main`.
 
 ## First launch, in order
@@ -53,19 +54,21 @@ The play and home links in the README answer `404` until step 7 has succeeded. S
 
 ## Start a release run and watch it
 
-Set `tag` to an existing tag to rebuild and deploy it, or leave it empty for a release by hand. Then paste the
-rest. It finds the run this command started: from the address that newer `gh` versions print, and otherwise as
+Set `tag` to an existing tag to rebuild and deploy it, or leave it empty for a release by hand. Set `restore`
+to `true`, with a tag, to deploy that release's attached site files without a build. Then paste the rest. A
+restore run is also named `rebuild vX.Y.Z`. It finds the run this command started: from the address that newer `gh` versions print, and otherwise as
 the only newer run of that name.
 
 ```bash
 tag=
+restore=false
 ```
 
 ```bash
 title="rebuild $tag"
 test -n "$tag" || title=release
 before="$(gh run list --workflow release.yml --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
-out="$(gh workflow run release.yml --ref main -f tag="$tag" 2>&1)"
+out="$(gh workflow run release.yml --ref main -f tag="$tag" -f restore="${restore:-false}" 2>&1)"
 echo "$out"
 run="$(echo "$out" | grep -oE 'actions/runs/[0-9]+' | grep -oE '[0-9]+$')"
 test -n "$run" || sleep 10
@@ -152,8 +155,8 @@ only missing files are added, and nothing attached is ever replaced.
     nothing, although `pages` can still deploy.
 - A run for a named tag does not ask the label, so a rollback works while a `stop` issue is open.
   It also deploys a release that was held. So while the issue is open, name only a tag that was live before.
-- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: restoring the
-  last good site, finishing a half-done release and an outside watcher.
+- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: finishing a
+  half-done release and an outside watcher. The last good site is put back by hand: nothing does it by itself.
 
 ## When the live check is red
 
@@ -171,13 +174,27 @@ It does not check the Arena, the AI models, the downloaded `ai-ant.html` or the 
 tag is deployed again, it cannot tell the new deploy from the old one. It does not run when `pages` was skipped
 or failed. The check comes from `main`, so an older tag is held to today's check. One exception: the home page
 of `v0.1.0` has no "ready" mark, so the mark is not required there. That page is still opened, and errors and
-failed requests count.
+failed requests count. So a red `live` job on a restored old version can come from today's check being stricter
+than that version. Look at the site in a browser before you decide that it is broken.
 
 ### What to do
 
 This check alone is never a reason to roll back or to deploy something. It runs in one browser on one machine.
 
-1. If a newer release run has deployed since, stop: only the `live` job of the newest deploy counts.
+1. If a newer release run has deployed since, stop: only the `live` job of the newest deploy counts. Set `run`
+   to the number of the red run. This lists the newer runs:
+
+   ```bash
+   gh run list --workflow release.yml --limit 50 --json databaseId,displayTitle,status,conclusion \
+     --jq ".[] | select(.databaseId > ${run:?})"
+   ```
+
+   Then, for each one, set `newer` to its number. `success` means that it deployed:
+
+   ```bash
+   gh run view "${newer:?}" --json jobs --jq '.jobs[] | select(.name == "pages") | .conclusion'
+   ```
+
 2. Read the `::error::` line of the red job and the lines above it.
 3. Wait at least 10 minutes and run the check again. Run only the `live` job. Do not use `--failed`: it can also run
    `assets` again, which may write to the release. Set `run` to the number of the red run:
@@ -201,7 +218,8 @@ Two rules for a rollback after a red check:
   cannot tell which tag that is, open an issue and leave the site as it is.
 - After step 2 of "Roll back the site", when no run can deploy any more, open the site once more. Go on only if
   `version.json` still names the build that failed and the site is still broken. If not, stop there, and set
-  `RELEASES_PAUSED` back to what it was before.
+  `RELEASES_PAUSED` back to the value that you wrote down in step 1. If it was not set, run
+  `gh variable delete RELEASES_PAUSED`.
 
 ## Pages
 
@@ -224,9 +242,24 @@ so expect this site to be public.
 
 ## Roll back the site
 
-The older tag's commit needs a successful `ci` run on `main` that GitHub still lists.
+A person or an agent starts this by hand, after they saw the site broken in a browser on another machine. It
+works while a `stop` issue is open and while `RELEASES_PAUSED` is `true`. There are two ways:
 
-1. Pause releases, so that none can deploy over the rollback. Runs for a given tag still work.
+- **Restore** (`restore=true`): deploys the `ai-ant-site.tar.gz` attached to that release, without a build. It
+  first checks the file against the digest that GitHub recorded for it. Only a release whose site was deployed
+  by a run that attaches this file has it. See with `gh release view vOLDER --json assets --jq '.assets[].name'`.
+- **Rebuild** (`restore=false`): builds the tag again with the whole toolchain. Use it for a release without that
+  file. `v0.1.0` has none today. A rebuild that deploys also attaches it, and later restores can use it.
+
+For both, the older tag's commit needs a successful `ci` run on `main` that GitHub still lists.
+
+1. Write down the value of `RELEASES_PAUSED`. An error that says it was not found means that it is not set.
+
+   ```bash
+   gh variable get RELEASES_PAUSED
+   ```
+
+   Then pause releases, so that none can deploy over the rollback. Runs for a given tag still work.
 
    ```bash
    gh variable set RELEASES_PAUSED --body true
@@ -240,7 +273,8 @@ The older tag's commit needs a successful `ci` run on `main` that GitHub still l
    gh run list --workflow release.yml --limit 20 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId'
    ```
 
-3. "Start a release run and watch it", with `tag=vOLDER`.
+3. "Start a release run and watch it", with `tag=vOLDER` and `restore` as chosen above. A restore stops before
+   the deploy when the file is missing or does not match, or when the tag is unknown or its release is a draft.
 4. Check that it deployed, and that the live site is the older version. A skipped `pages` job means nothing
    changed.
 

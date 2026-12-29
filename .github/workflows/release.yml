@@ -14,6 +14,11 @@ on:
         description: Rebuild and deploy this existing tag (leave empty for a normal release)
         required: false
         type: string
+      restore:
+        description: "With a tag: deploy the site files attached to that release, without a build"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -56,7 +61,8 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          GIVEN_TAG: ${{ inputs.tag }}
+          # "none" is not a version tag, so a restore without a tag stops here and releases nothing.
+          GIVEN_TAG: ${{ inputs.tag || (inputs.restore && 'none') || '' }}
           RELEASES_PAUSED: ${{ vars.RELEASES_PAUSED }}
         run: node tools/release/precheck.mjs
 
@@ -104,7 +110,7 @@ jobs:
   # Builds the tagged code with a read-only token.
   build:
     needs: [precheck, release]
-    if: ${{ !cancelled() && (needs.release.outputs.tag != '' || needs.precheck.outputs.tag != '') }}
+    if: ${{ !cancelled() && !inputs.restore && (needs.release.outputs.tag != '' || needs.precheck.outputs.tag != '') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -142,7 +148,9 @@ jobs:
           ./gitleaks dir --redact --no-banner "$GITHUB_WORKSPACE/src/build/ai-ant.html"
       - name: Checksum
         working-directory: src/build
-        run: sha256sum ai-ant.html > ai-ant.html.sha256
+        run: |
+          sha256sum ai-ant.html > ai-ant.html.sha256
+          tar -czf ai-ant-site.tar.gz -C site .
       # actions/upload-artifact v7.0.2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -150,6 +158,7 @@ jobs:
           path: |
             src/build/ai-ant.html
             src/build/ai-ant.html.sha256
+            src/build/ai-ant-site.tar.gz
           retention-days: 7
           if-no-files-found: error
       # actions/upload-pages-artifact v5.0.1
@@ -159,8 +168,41 @@ jobs:
           path: src/build/site
           retention-days: 7
 
+  # Puts back the site of an earlier release: the file attached then, checked, not built. No repository code runs.
+  restore:
+    needs: precheck
+    if: inputs.restore
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch the site of that release and check its digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.precheck.outputs.tag }}
+        run: |
+          set -euo pipefail
+          recorded="$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '.assets[] | select(.name == "ai-ant-site.tar.gz") | .digest')"
+          if ! [[ "$recorded" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::$TAG has no ai-ant-site.tar.gz with a recorded digest. Nothing was deployed."
+            exit 1
+          fi
+          gh release download "$TAG" --pattern ai-ant-site.tar.gz --dir fetched
+          if [ "sha256:$(sha256sum < fetched/ai-ant-site.tar.gz | cut -d ' ' -f 1)" != "$recorded" ]; then
+            echo "::error::ai-ant-site.tar.gz of $TAG does not match its recorded digest. Nothing was deployed."
+            exit 1
+          fi
+          mkdir site
+          tar -xzf fetched/ai-ant-site.tar.gz -C site
+      # actions/upload-pages-artifact v5.0.1
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
+        with:
+          path: site
+          retention-days: 7
+
+  # After `pages`, so that the site file is attached only to a release whose site was deployed.
   assets:
-    needs: [precheck, release, build]
+    needs: [precheck, release, build, pages]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -204,6 +246,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.release.outputs.tag || needs.precheck.outputs.tag }}
+          PAGES: ${{ needs.pages.result }}
         run: |
           set -euo pipefail
           if ! names="$(gh release view "$TAG" --json assets --jq '.assets[].name')"; then
@@ -229,11 +272,15 @@ jobs:
           else
             gh release upload "$TAG" ai-ant.html ai-ant.html.sha256
           fi
+          # A release with this file was live before, so it can be restored.
+          if [ "${PAGES:-}" = success ] && ! has ai-ant-site.tar.gz; then
+            gh release upload "$TAG" ai-ant-site.tar.gz
+          fi
 
   # Off unless the owner sets the repository variable PAGES_ENABLED to true.
   pages:
-    needs: [precheck, release, build]
-    if: ${{ !cancelled() && needs.build.result == 'success' && github.ref == 'refs/heads/main' && vars.PAGES_ENABLED == 'true' }}
+    needs: [precheck, release, build, restore]
+    if: ${{ !cancelled() && (needs.build.result == 'success' || needs.restore.result == 'success') && github.ref == 'refs/heads/main' && vars.PAGES_ENABLED == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

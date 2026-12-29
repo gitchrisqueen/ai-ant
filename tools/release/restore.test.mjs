@@ -1,0 +1,199 @@
+// Packs, attaches and restores a site with the release workflow's own commands, against a stand-in for gh.
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const workflow = readFileSync(new URL("../../.github/workflows/release.yml", import.meta.url), "utf8");
+const job = (name) => workflow.split(`\n  ${name}:\n`)[1].split(/\n\n(?:  #.*\n)?  [a-z]+:\n/)[0];
+const scriptOf = (jobName, stepName) =>
+  job(jobName)
+    .split(`- name: ${stepName}\n`)[1]
+    .split("        run: |\n")[1]
+    .split(/^      (?:- |#)/m)[0]
+    .replace(/^ {10}/gm, "");
+const attachScript = scriptOf("assets", "Attach the files to the GitHub Release");
+const restoreScript = scriptOf("restore", "Fetch the site of that release and check its digest");
+const packLine = job("build").match(/tar -czf ai-ant-site\.tar\.gz .*/)[0];
+const SITE = "ai-ant-site.tar.gz";
+
+// Releases live in $STORE/<tag>/. As on GitHub, the digest of an asset is recorded when it is uploaded.
+const FAKE_GH = `#!/usr/bin/env node
+const fs = require("fs"), path = require("path"), crypto = require("crypto"), { execFileSync } = require("child_process");
+const args = process.argv.slice(2);
+const after = (flag) => args[args.indexOf(flag) + 1];
+const fail = (text) => { console.error(text); process.exit(1); };
+const answer = (value) => process.stdout.write(execFileSync("jq", ["-r", after("--jq")], { input: JSON.stringify(value) }));
+function release(tag) {
+  const dir = path.join(process.env.STORE, tag);
+  if (!fs.existsSync(dir)) fail("gh: Not Found (HTTP 404)");
+  const file = (name) => path.join(dir, name);
+  const meta = JSON.parse(fs.readFileSync(file("release.json"), "utf8"));
+  return { file, meta, save: () => fs.writeFileSync(file("release.json"), JSON.stringify(meta)) };
+}
+if (args[0] === "api") {
+  if (args[1].includes("/actions/workflows/ci.yml/runs")) answer({ total_count: 1 });
+  else {
+    const { meta } = release(args[1].split("/releases/tags/")[1]);
+    answer({ draft: meta.draft, assets: Object.entries(meta.assets).map(([name, digest]) => ({ name, digest })) });
+  }
+} else {
+  const [, verb, tag, ...rest] = args;
+  const { file, meta, save } = release(tag);
+  if (verb === "view") console.log(Object.keys(meta.assets).join("\\n"));
+  if (verb === "download") {
+    const name = after("--pattern");
+    if (!(name in meta.assets)) fail("no assets match the file pattern");
+    fs.mkdirSync(after("--dir"), { recursive: true });
+    fs.copyFileSync(file(name), path.join(after("--dir"), name));
+  }
+  if (verb === "upload") {
+    for (const source of rest) {
+      const name = path.basename(source);
+      if (source.startsWith("--") || name in meta.assets) fail("refusing to replace " + name);
+      fs.copyFileSync(source, file(name));
+      meta.assets[name] = "sha256:" + crypto.createHash("sha256").update(fs.readFileSync(source)).digest("hex");
+    }
+    save();
+  }
+}
+`;
+
+const PLANTED = {
+  "index.html": "<!doctype html>\n<p>good</p>\n",
+  "simulation/version.json": '{"version":"0.2.0"}\n',
+  "simulation/ant.wasm": Buffer.from([0, 97, 115, 109, 1, 0, 0, 0, 255]),
+  "media/a b.webp": Buffer.alloc(70_000, 7),
+};
+
+const files = (dir) =>
+  Object.fromEntries(
+    readdirSync(dir, { recursive: true })
+      .filter((name) => statSync(join(dir, name)).isFile())
+      .sort()
+      .map((name) => [name, readFileSync(join(dir, name))]),
+  );
+
+// A repository with a tag, a release for it, and a built site packed as the build job packs it.
+function world({ pages = "success", draft = false } = {}) {
+  const root = mkdtempSync(join(tmpdir(), "restore-"));
+  const [bin, repo, built, store] = ["bin", "repo", "built", "store"].map((name) => join(root, name));
+  for (const dir of [bin, repo, built, join(store, "v0.2.0")]) mkdirSync(dir, { recursive: true });
+  writeFileSync(join(bin, "gh"), FAKE_GH);
+  chmodSync(join(bin, "gh"), 0o755);
+  writeFileSync(join(store, "v0.2.0", "release.json"), JSON.stringify({ draft, assets: {} }));
+
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@invalid", ...args], { cwd: repo });
+  git("init", "-q");
+  git("commit", "-q", "--allow-empty", "-m", "feat: a");
+  git("tag", "v0.2.0");
+
+  for (const [name, content] of Object.entries(PLANTED)) {
+    mkdirSync(dirname(join(built, "site", name)), { recursive: true });
+    writeFileSync(join(built, "site", name), content);
+  }
+  writeFileSync(join(built, "ai-ant.html"), "page");
+  writeFileSync(join(built, "ai-ant.html.sha256"), "sum");
+  execFileSync("bash", ["-e", "-c", packLine], { cwd: built });
+
+  const env = { PATH: `${bin}:${process.env.PATH}`, STORE: store, GH_REPO: "o/r", GITHUB_REPOSITORY: "o/r", HOME: root };
+  const bash = (script, cwd, more) => spawnSync("bash", ["-e", "-c", script], { cwd, encoding: "utf8", env: { ...env, ...more } });
+  const attach = () => {
+    const dir = mkdtempSync(join(root, "assets-"));
+    cpSync(built, dir, { recursive: true, filter: (path) => !path.endsWith("/site") });
+    return bash(attachScript, dir, { TAG: "v0.2.0", PAGES: pages });
+  };
+  const attached = attach();
+  assert.equal(attached.status, 0, attached.stderr);
+
+  // As the jobs run: `restore` needs `precheck`, and the deploy needs `restore`.
+  const restore = (tag = "v0.2.0") => {
+    const precheck = spawnSync(process.execPath, [fileURLToPath(new URL("./precheck.mjs", import.meta.url))], {
+      cwd: repo,
+      encoding: "utf8",
+      env: { ...env, GIVEN_TAG: tag, RELEASES_PAUSED: "true" },
+    });
+    if (precheck.status !== 0) return { deploys: false, output: precheck.stdout + precheck.stderr };
+    const dir = mkdtempSync(join(root, "restore-job-"));
+    const run = bash(restoreScript, dir, { TAG: tag });
+    return { deploys: run.status === 0, output: run.stdout + run.stderr, site: join(dir, "site") };
+  };
+  const release = () => JSON.parse(readFileSync(join(store, "v0.2.0", "release.json"), "utf8"));
+  return { attach, restore, release, store, built };
+}
+
+test("a planted good release is restored byte for byte", () => {
+  const { restore, built, release, attach } = world();
+  const result = restore();
+  assert.ok(result.deploys, result.output);
+  assert.deepEqual(files(result.site), files(join(built, "site")));
+  assert.deepEqual(Object.keys(files(result.site)), Object.keys(PLANTED).sort());
+
+  // A later run adds nothing and replaces nothing.
+  const before = release();
+  assert.equal(attach().status, 0);
+  assert.deepEqual(release(), before);
+});
+
+test("the site file is attached only after its deploy succeeded", () => {
+  for (const pages of ["skipped", "failure", ""]) {
+    const { release, restore } = world({ pages });
+    assert.deepEqual(Object.keys(release().assets), ["ai-ant.html", "ai-ant.html.sha256"], pages);
+    const result = restore();
+    assert.equal(result.deploys, false);
+    assert.match(result.output, /has no ai-ant-site\.tar\.gz with a recorded digest/);
+  }
+});
+
+test("a missing file, or one without a recorded digest, stops before the deploy", () => {
+  const missing = world();
+  const meta = missing.release();
+  for (const digest of [undefined, null]) {
+    meta.assets[SITE] = digest;
+    writeFileSync(join(missing.store, "v0.2.0", "release.json"), JSON.stringify(meta));
+    const result = missing.restore();
+    assert.equal(result.deploys, false);
+    assert.match(result.output, /has no ai-ant-site\.tar\.gz with a recorded digest/);
+  }
+});
+
+test("one changed byte stops before the deploy, and nothing is unpacked", () => {
+  const { restore, store } = world();
+  const file = join(store, "v0.2.0", SITE);
+  const bytes = readFileSync(file);
+  bytes[bytes.length - 1] ^= 1;
+  writeFileSync(file, bytes);
+  const result = restore();
+  assert.equal(result.deploys, false);
+  assert.match(result.output, /does not match its recorded digest/);
+  assert.equal(existsSync(result.site), false);
+});
+
+test("an unknown tag, no tag and a draft release stop before the deploy", () => {
+  const good = world();
+  const unknown = good.restore("v9.9.9");
+  assert.equal(unknown.deploys, false);
+  assert.match(unknown.output, /::error::Command failed: git rev-parse/);
+  const none = good.restore("none");
+  assert.equal(none.deploys, false);
+  assert.match(none.output, /not a version tag/);
+
+  const draft = world({ draft: true }).restore();
+  assert.equal(draft.deploys, false);
+  assert.match(draft.output, /v0\.2\.0 has no GitHub Release/);
+});
+
+test("the workflow deploys a restore only after its checks, without a build or a new permission", () => {
+  assert.match(workflow, /GIVEN_TAG: \$\{\{ inputs\.tag \|\| \(inputs\.restore && 'none'\) \|\| '' \}\}/);
+  assert.match(job("restore"), /^    needs: precheck\n    if: inputs\.restore\n/);
+  assert.doesNotMatch(job("restore"), /permissions:|continue-on-error|actions\/checkout|tools\/|\.\/dev/);
+  assert.ok(job("restore").indexOf("actions/upload-pages-artifact@") > job("restore").indexOf("tar -xzf"));
+  assert.match(job("build"), /if: \$\{\{ !cancelled\(\) && !inputs\.restore && /);
+  assert.match(job("pages"), /needs: \[precheck, release, build, restore\]/);
+  assert.match(job("pages"), /\(needs\.build\.result == 'success' \|\| needs\.restore\.result == 'success'\) &&/);
+  assert.match(job("assets"), /needs: \[precheck, release, build, pages\]/);
+  assert.match(job("assets"), /PAGES: \$\{\{ needs\.pages\.result \}\}/);
+});
