@@ -7,9 +7,12 @@ A new world has one queen in each colony: she lays every egg and workers never b
 | File | What it holds |
 |---|---|
 | `index.html`, `styles.css` | Layout and look |
-| `app.js` | Simulation loop, controls, inspector, Arena view |
+| `app.js` | Simulation loop, fast start, first steps, Settings drawer, inspector, Arena view |
 | `arena-match.js`, `arena-view.js` | Arena sliders, watching a match, replaying a results file and match links |
-| `renderer.js` | Draws the world with WebGL2 |
+| `nest.js` | Inside the nest cutaway panel drawn from live counts |
+| `glossary.js` | Glossary view and term links |
+| `camera.js`, `recording.js`, `runlog.js` | Zoom and pan, saving and replaying recordings |
+| `renderer.js` | Draws the world (WebGL2, with a Canvas 2D fallback) |
 | `charts.js` | Population, food and gene charts |
 | `engine.js` | Loads the engine, or the stand-in when there is no module |
 | `standin.js` | JavaScript stand-in with the same exports. It does not reproduce the engine's hashes |
@@ -23,7 +26,7 @@ From the repository root:
 ```bash
 ./dev site                                                # build
 ./play                                                    # serve build/site/ and open the simulation
-node --test "web/**/*.test.js" "web/**/*.test.mjs"        # tests
+node --test "web/**/*.test.js" "web/**/*.test.mjs"        # tests (after ./dev wasm)
 ```
 
 The build depends on `core/` (the module), `scenarios/host.mjs` (the loader) and `arena/` (the Arena view).

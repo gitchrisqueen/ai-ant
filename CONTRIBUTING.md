@@ -42,7 +42,7 @@ node .github/scripts/check-docs.mjs     # links in the documents
 - Add new tests with your change. Change an existing test in its own pull request, merged first.
 - A pull request from a fork is never merged directly, because a fork can change the checks themselves. A
   person or a reviewing agent reads it, then a maintainer makes it again on a branch and credits you.
-- While an issue labelled `stop` is open, only a pure revert merges. It does not yet halt releases.
+- While an issue labelled `stop` is open, only a pure revert merges, and the release workflow releases nothing new (a named-tag rollback still works).
 - Say what you ran and what still does not work.
 
 ## Report a result
@@ -59,7 +59,7 @@ The same seed and inputs give the same result, so others can repeat yours. Open 
 ## Arena entries
 
 You can make, check and play a colony setup on your own machine: see [arena/README.md](arena/README.md).
-A way to submit an entry to a shared ranking is coming. It is designed in [docs/arena-league.md](docs/arena-league.md) and not built.
+A shared ranking is designed in [docs/arena-league.md](docs/arena-league.md) and not built yet.
 
 ## Security
 

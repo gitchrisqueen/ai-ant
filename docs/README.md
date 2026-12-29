@@ -29,7 +29,7 @@ Some of these have had a part built since they were written. The [specification]
 | [`inheritance-and-lab.md`](inheritance-and-lab.md) | How genes are inherited (one queen is built), and an experiment page |
 | [`founding.md`](founding.md) | New colonies on the same map |
 | [`defence.md`](defence.md) | Fighting and predators |
-| [`jobs.md`](jobs.md) | Jobs and body sizes |
+| [`jobs.md`](jobs.md) | Jobs and body sizes (job switching failed its test and was not added) |
 | [`rain-and-litter.md`](rain-and-litter.md) | Leaves and puddles |
 | [`arena-scoring.md`](arena-scoring.md) | How the Arena scores, and entries that decide |
 | [`arena-league.md`](arena-league.md) | A shared ranking |

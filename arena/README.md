@@ -2,7 +2,7 @@
 
 Compare ant colony setups head-to-head across many seeds, rate them with uncertainty, and replay any results file to verify every match hash.
 
-`arena/index.js` is plain JavaScript with no dependencies and runs in both Node.js and browsers (using the engine object returned by `loadEngine` from `scenarios/host.mjs`).
+`arena/index.js` is plain JavaScript with no dependencies and runs in both Node.js and browsers (using the engine object returned by `loadEngine` from `scenarios/host.mjs`). In the browser simulation, open the **Arena** tab to tune three sliders under **Change this colony** and press **Watch match** (default 3600 ticks in the page; 5400 ticks in the CLI).
 
 ## Quick start
 
@@ -87,7 +87,7 @@ node arena/tune.mjs --brain 0 --steps 12 --out arena/entries/my-tuned.json
 ### 5. Run the tests
 
 ```bash
-node --test arena/test/arena.test.mjs
+node --test arena/test/*.test.mjs
 ```
 
 ## How the score and ranking work

@@ -16,13 +16,13 @@ WebAssembly. [What is tested](#tests-and-checks) · [What it cannot do](#limits)
 
 [![ci](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml)
 
-## What you can do
+## Your first 30 seconds
 
-- Watch one or two colonies look for food, with hand-written rules or a small neural network.
-- Add food and walls, erase them, remove ants and wipe scent.
-- Click an ant to see its genes. Follow the number of ants and the stored food over time.
-- Match two colony setups in the Arena and see which brings home more.
-- Let a scripted strategist steer a colony, save the recording and replay it.
+- **Watch trails form.** On a first visit, the first simulated minute runs at `16×` (for up to 8 seconds), then drops to `1×` (or press **Go to 1× now**). No ant has a plan: simple local rules form the lines between nest and food.
+- **Follow the three steps** above the field: **Add wall** across a line of ants, **Add food** in a new spot, then **Remove ants** to see if the colony recovers.
+- **Look closer.** Scroll or pinch to zoom in, click an ant to see its genes in **Settings**, view **Inside the nest** beside the field, or open **Glossary** for any term.
+- **Watch a match.** Open **Arena** and press **Watch match** to pit two setups against each other on the same map, or open **Change this colony** to tune three sliders first.
+- **Change the world.** Open **Settings** (behind **Menu** on a phone) to switch between one or two colonies, pick **Rules** or **Neural network** brains, adjust sliders, turn on a scripted strategist, or save and replay a run.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-close-light.webp">
@@ -35,8 +35,9 @@ WebAssembly. [What is tested](#tests-and-checks) · [What it cannot do](#limits)
 |---|---|
 | Curious | [Start the simulation](https://gitchrisqueen.github.io/ai-ant/simulation/) |
 | A teacher or student | [Three experiments for a class](docs/classroom.md) and the [notes on real ants](docs/research/ants.md) |
-| A developer | [CONTRIBUTING.md](CONTRIBUTING.md), [the specification](docs/contract.md), [the engine](core/README.md) and [the Arena](arena/README.md) |
-| An AI agent | [AGENTS.md](AGENTS.md) |
+| Competing in the Arena | [Make and test a colony setup](arena/README.md) (plain JSON or browser sliders) |
+| A developer | [CONTRIBUTING.md](CONTRIBUTING.md), [the specification](docs/contract.md), [the engine](core/README.md) and [the page](web/README.md) |
+| An AI agent | [AGENTS.md](AGENTS.md) for the rules, folder map and commands; [CONTRIBUTING.md](CONTRIBUTING.md) for pull requests |
 
 ## Quick start
 
@@ -99,7 +100,8 @@ A behaviour test asks whether the colony does something, over several seeds. Its
 
 The [home page](https://gitchrisqueen.github.io/ai-ant/) shows which tests pass, with the date, the number of Blood
 tests and the size of the engine. [`baseline.json`](scenarios/baseline.json) holds the result CI expects from each
-behaviour test. The saved full run in [`launch-results-v9.json`](scenarios/launch-results-v9.json) is from an older
+behaviour test, including two off-by-default digging tests (`dig-size` and `dig-branches`, marked `known-failure`).
+The saved full run in [`launch-results-v9.json`](scenarios/launch-results-v9.json) is from an older
 engine, in which workers still bred.
 
 CI builds the engine, runs the unit tests and checks the built pages in a browser. When the engine, the scenarios or
@@ -111,8 +113,7 @@ requests are handled.
 
 - It is a prototype. Blood is a pre-alpha language.
 - One queen lays every egg and workers never breed. Genes do not change over generations inside a colony. New queens, new nests and males are not built.
-- The nest view is a drawing made from the live counts. Ants do not dig.
-- Some modes in the page are marked as planned.
+- On the page, the nest view is a drawing made from the live counts and ants do not dig. Engine digging (`core/dig.blood`) is off by default.
 - The phone layout was checked in browser emulation, not on a real phone.
 - The AI model for the strategist is off in the published page. A local build turns it on with
   `AI_ANT_AI_MODELS=1 ./play --rebuild`. It needs WebGPU.
@@ -162,7 +163,7 @@ models and runtimes only when you ask. They are not in this repository and keep 
 | Part | Licence |
 |---|---|
 | Models listed in [web/strategist/models.json](web/strategist/models.json) (Qwen3, Qwen2.5, SmolLM2) | Apache-2.0, as recorded in that file |
-| `@huggingface/transformers` and `@huggingface/transformers-structured-output` | Apache-2.0 |
+| `@huggingface/transformers` | Apache-2.0 |
 | `onnxruntime-web`, `@wllama/wllama` | MIT |
 
 The engine module includes parts of the Blood library, under its MIT licence: see
