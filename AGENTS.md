@@ -48,6 +48,7 @@ machine with the toolchain image already built. The first run also builds the im
 ## Rules
 
 - `docs/contract.md` is the specification. Change it first, then the code.
+- Check `docs/scope.md` before proposing a new mechanism.
 - A result is fully decided by the seed and inputs. Draw every random number from the world's seed.
 - Never loosen a pass rule to make a test pass. A failing test is a result to report.
 - No invented numbers. A number in text has a source in the repo or a commit.
@@ -81,8 +82,8 @@ machine with the toolchain image already built. The first run also builds the im
   workflow then releases nothing new. A run for a named tag does not ask, so a rollback still works.
 - A pull request from a fork is never merged directly. It is read, then a maintainer makes it again on a
   branch of this repository and credits the author.
-- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: restoring the
-  last good site, finishing a half-done release, and an outside watcher.
+- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: finishing a
+  half-done release, and an outside watcher.
 
 ## Before you say it is done
 

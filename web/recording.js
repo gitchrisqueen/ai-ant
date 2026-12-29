@@ -15,6 +15,7 @@ export function parseSeed(text) {
 }
 
 export const SEED_MESSAGE = `Seed must be a whole number from 1 to ${MAX_SEED}.`;
+const WORKERS_BRED = "it was made when workers still bred, and this version has one queen per colony";
 
 /** A world with a recording's start settings, or null if the engine refuses one. `size` is { width, height, maxAnts }. */
 export function buildWorld(engine, start, size) {
@@ -34,7 +35,7 @@ export function buildWorld(engine, start, size) {
 const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const within = (v, lo, hi) => typeof v === "number" && v >= lo && v <= hi;
 const object = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-// Key 9 says who breeds: 0 and 1 the workers (old recordings), 2 one queen. Only whole numbers are settings.
+// Key 9 says who breeds: 2 is one queen. 0 and 1 meant the workers, so they get a message of their own.
 const keyValue = (key, value) =>
   Object.hasOwn(KEY_RANGES, key) && (Number(key) === 9 ? whole : within)(value, ...KEY_RANGES[key]);
 
@@ -49,7 +50,7 @@ function startError(start) {
   if (Object.keys(start.keys).length !== keys.length || !keys.every((k) => keyValue(k, start.keys[k]))) {
     return "its world settings are not valid";
   }
-  return null;
+  return start.keys[9] === 2 ? null : WORKERS_BRED;
 }
 
 function commandError(c, start, size) {
@@ -86,6 +87,7 @@ export function readRecording(text, size) {
   for (let i = 0; i < commands.length; i++) {
     const error = commandError(commands[i], start, size);
     if (error) return refuse(`command ${i + 1} ${error}`);
+    if (commands[i].type === "set" && commands[i].key === 9 && commands[i].value !== 2) return refuse(WORKERS_BRED);
     if (!whole(commands[i].tick, last, endTick)) return refuse(`command ${i + 1} is out of order or past the end`);
     last = commands[i].tick;
   }
