@@ -33,15 +33,16 @@ const changes = (from, to) =>
 
 const list = (parts) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
 const NONE = "no clear effect";
-// With no ant left, fewer deaths only means that fewer ants were born. So nothing else is said.
-const diedOut = (level) => level.ants.every((n) => n === 0);
+// The runs count adults only. With none left, fewer deaths only means that fewer ants were born.
+// So nothing else is said.
+const noAdults = (level) => level.ants.every((n) => n === 0);
 
 function side(row, level) {
   const to = row[level];
   if (to.value === row.start.value) {
     return `It already starts at its ${level === "low" ? "lowest" : "highest"} tested value.`;
   }
-  if (diedOut(to)) return `At ${to.value}: every colony died out.`;
+  if (noAdults(to)) return `At ${to.value}: no adults were left.`;
   const found = changes(row.start, to).map((c) => c.text);
   return `At ${to.value}: ${found.length ? list(found) : NONE}.`;
 }
@@ -49,7 +50,7 @@ function side(row, level) {
 function costs(row) {
   const found = [];
   for (const level of ["low", "high"]) {
-    if (diedOut(row[level])) continue;
+    if (noAdults(row[level])) continue;
     const all = changes(row.start, row[level]);
     const good = all.filter((c) => c.good).map((c) => c.text);
     const bad = all.filter((c) => !c.good).map((c) => c.text);
@@ -66,9 +67,14 @@ const summary = ({ value, ants, food, deaths }) => {
 const RUNS = "Measured with 10 seeds: one colony, a small field, 10 simulated minutes.";
 const NOT_MEASURED = "Not measured.";
 
+/** How the effects were measured, said once: at the top of the page's guide, in the document and in the file. */
+export const HOW_MEASURED = `Each effect compares a tested low or high value with the start value. It uses ${MEASURED.seeds.length} seeds, `
+  + "one colony, a small field and 10 simulated minutes. Everything else stays at its start value. "
+  + "A difference counts only when its average is larger than the spread of the ten paired differences. "
+  + "Ordinary founders vary around the starting number of a trait. Trait runs use founders without that variation.";
+
 function howWeKnow(s, row) {
   const lines = [row ? RUNS : s.known ?? NOT_MEASURED];
-  if (row && s.gene !== undefined) lines.push("Trait runs use founders with fixed genes.");
   if (s.paper) lines.push(`${s.paper.says} Source: https://doi.org/${s.paper.doi}`);
   return lines.join(" ");
 }
@@ -91,8 +97,8 @@ function outsideText(s) {
   }
   if (s.id === "brush") return "The slider stops at both ends.";
   if (s.outside === "cut") {
-    const files = s.gene !== undefined || s.genes ? "A setup file or a link" : s.ai ? "A setup file, link or recording" : "A link or recording";
-    return `The engine cuts a value outside to the nearest end. ${files} with it is refused.`;
+    const files = s.gene !== undefined || s.genes ? "Setup files and links" : s.ai ? "Setup files, links and recordings" : "Links and recordings";
+    return `The engine cuts it to the nearest end. ${files} refuse it.`;
   }
   if (s.outside === "refused-below-cut-above") return `Below ${s.range[0]} is refused. Above ${s.range[1]} is cut to ${s.range[1]}.`;
   return s.outside === "refused" ? "A value outside is refused." : null;
@@ -103,7 +109,9 @@ function rangeText(s) {
   if (!s.range) return null;
   const [low, high] = s.range;
   const span = low === high ? `Only ${low}` : `${low} to ${high}`;
-  return s.start === null ? `${span}.` : `${span}. It starts at ${s.start}.`;
+  if (s.start === null) return `${span}.`;
+  // The founders of an ordinary colony vary a little around the number of a trait.
+  return s.gene !== undefined ? `${span}. Starts around ${s.start}.` : `${span}. It starts at ${s.start}.`;
 }
 
 function effects(s, row) {
@@ -153,9 +161,9 @@ export function factLine(e) {
   return [e.rangeText, `Change it: ${e.when.toLowerCase()}.`].filter(Boolean).join(" ");
 }
 
-/** Why the trail comes back after a wipe. With no scent strength no ant lays any, so there is nothing to promise. */
-export function wipeNote(scentStrength) {
-  return scentStrength > 0 ? "Ants that carry food lay it again on the way home." : "";
+/** Why the trail comes back after a wipe. It is said only if every colony on the field has a scent strength above 0. */
+export function wipeNote(...scentStrengths) {
+  return scentStrengths.every((strength) => strength > 0) ? "Ants that carry food lay it again on the way home." : "";
 }
 
 /** The labelled lines the page shows under an entry. */
@@ -167,6 +175,12 @@ export function effectLines(e) {
     ["Costs", e.costs],
     ["Watch for", e.watch],
   ].filter(([, text]) => text);
+}
+
+/** Everything in the fold of an entry on the page: the short facts first, then the effects. */
+export function pageLines(e) {
+  const facts = [["Range", factLine(e)], ["Applies to", `${e.appliesTo}.`], ["Outside the range", e.outside]];
+  return [...facts.filter(([, text]) => text), ...effectLines(e)];
 }
 
 export const TRY_THIS_FIRST = TRY_FIRST.map((id) => GUIDE.find((e) => e.id === id));

@@ -234,10 +234,9 @@ export const SETTINGS = Object.freeze([
     id: "wipe-scent-tool", term: "wipe-scent-tool", name: "Wipe scent", kind: "tool", input: 5,
     range: null, above: 0, start: 24, scope: WORLD, when: ANY,
     means: "Removes scent near your click, for both colonies. The value is how far it reaches. "
-      + "A trail comes back within seconds, because ants that carry food lay it again on the way home. "
-      + "With scent strength 0 they lay none, so nothing comes back. "
+      + "Ants that lay scent put the trail back, often within seconds. "
       + "Ants also know the way home without scent.",
-    watch: "Look for the trail coming back as ants walk home.",
+    watch: "Look for the trail as ants walk home.",
     known: "In a separate test, one full wipe cost 4 to 5 in 100 of the food of the next minute. "
       + "Source: https://github.com/gitchrisqueen/ai-ant/issues/74",
     works: ["brush", "scent-fade"],
@@ -259,7 +258,7 @@ export const SETTINGS = Object.freeze([
   {
     id: "ant-limit", term: "ant-limit", name: "Most ants", kind: "link", link: ["maxAnts"],
     range: [2, 20000], start: 5000, step: 1, outside: "refused", scope: "One Arena match", when: START,
-    means: "The most adult ants a match can hold, both colonies together. The colony tab uses 20000.",
+    means: "The most ants a match can hold, adults and young of both colonies together. The colony tab uses 20000.",
     watch: "A colony stops growing when the world is full.",
     works: ["start-ants"],
   },

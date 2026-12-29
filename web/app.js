@@ -146,6 +146,8 @@ async function boot() {
     // The engine's own defaults (core/world.blood). Keys 5 to 7 are set on colony A only, so any
     // other number here would start the two colonies unequal.
     keys: { 1: 0.04, 2: 0.4, 3: 0.1, 4: 0.65, 5: 0.35, 6: 1.0, 7: 0.5, 9: 2 },
+    // Colony B's scent strength. Only a loaded recording can change it.
+    scentB: 1.0,
     selectedAntId: -1,
     worldTick: 0, // as last returned by the engine
     run: null, // start settings, accepted commands and strategist logs since the last restart
@@ -205,6 +207,7 @@ async function boot() {
     state.run = createRunLog(start);
     state.run.strategists = [];
     state.world = w;
+    state.scentB = 1.0;
     state.worldTick = 0;
     state.selectedAntId = -1;
     fieldFull.textContent = "";
@@ -1117,7 +1120,8 @@ async function boot() {
   const fieldFull = document.getElementById("field-full");
   const FIELD_FULL = `The field is full: it holds ${MAX_THINGS} walls, food heaps and nests. Erase something first.`;
   // Key 6 is colony A's scent strength.
-  const scentWiped = () => `Scent wiped. ${wipeNote(state.keys[6])}`.trim();
+  const whyBack = () => wipeNote(state.keys[6], state.colonies === 2 ? state.scentB : state.keys[6]);
+  const scentWiped = () => `Scent wiped. ${whyBack()}`.trim();
   const cursor = { x: WORLD_W / 2, y: WORLD_H / 2 };
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const TOOL_DONE = { food: "Food added", wall: "Wall added", erase: "Erased", "remove-ants": "Ants removed", "wipe-scent": "Scent wiped" };
@@ -1149,7 +1153,7 @@ async function boot() {
     else if (accepted === false && fieldFull.textContent) fieldStatus.textContent = FIELD_FULL;
     else if (accepted === false && state.tool === "wall") fieldStatus.textContent = `No wall ${where}: it was refused. A wall cannot cover a nest.`;
     else if (accepted === false && state.tool === "food") fieldStatus.textContent = `No food added ${where}: it was refused.`;
-    else if (state.tool === "wipe-scent") fieldStatus.textContent = `Scent wiped ${where}. ${wipeNote(state.keys[6])}`.trim();
+    else if (state.tool === "wipe-scent") fieldStatus.textContent = `Scent wiped ${where}. ${whyBack()}`.trim();
     else if (state.tool !== "inspect") fieldStatus.textContent = `${TOOL_DONE[state.tool]} ${where}.`;
     else if (state.selectedAntId > 0) fieldStatus.textContent = `Ant ${state.selectedAntId} selected. Its details are in the Ant Inspector.`;
     else fieldStatus.textContent = `No ant ${where}.`;
@@ -1246,6 +1250,7 @@ async function boot() {
     for (const entry of replay.due(state.worldTick)) {
       state.run.apply(state.world, entry.tick, entry);
       if (entry.type === "set" && entry.colony === 0) showKey(entry.key, entry.value);
+      else if (entry.type === "set" && entry.key === 6) state.scentB = entry.value;
       state.stale = true;
     }
     if (state.worldTick >= replay.endTick) {

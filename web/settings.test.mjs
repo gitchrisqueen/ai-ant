@@ -12,7 +12,7 @@ import { loadEngine } from "../scenarios/host.mjs";
 import { decodeLink, encodeLink } from "./arena-match.js";
 import { renderGlossary, GLOSSARY } from "./glossary.js";
 import { parseSeed, readRecording } from "./recording.js";
-import { GUIDE, effectLines, factLine, paired, wipeNote } from "./settings-guide.js";
+import { GUIDE, HOW_MEASURED, effectLines, factLine, pageLines, paired, wipeNote } from "./settings-guide.js";
 import { MEASURED } from "./settings-measured.js";
 import { SETTINGS, TRY_FIRST } from "./settings.mjs";
 
@@ -32,16 +32,15 @@ const same = (name, found, listed) => assert.deepEqual(sorted(found), sorted(lis
 
 // ---- 1. Complete -----------------------------------------------------------------------------------------------
 
-test("every engine key has an entry, and every entry names a key that exists", () => {
-  // A key exists if the engine accepts any of these values before the first step.
-  const found = upTo(512).filter((key) =>
-    [0, 0.5, 1, 2, 3, 100].some((value) => {
-      const w = world();
-      const accepted = w.set(0, key, value);
-      w.free();
-      return accepted;
-    }));
-  same("keys", found, SETTINGS.filter((s) => s.key !== undefined).map((s) => s.key));
+test("every key in the engine's source has an entry, and every entry names a key that is there", () => {
+  const source = readFileSync(new URL("../core/main.blood", import.meta.url), "utf8").replace(/\/\/.*$/gm, "");
+  assert.match(source, /pub fn ant_set\([^]*?apply_set\(mut w, colony, key, value\)/, "ant_set no longer hands the key to apply_set");
+  const body = source.match(/\bfn apply_set\([^)]*\)[^{]*\{([^]*?)\n\}/)[1];
+  const matched = [...body.matchAll(/\bkey\s*==\s*(\d+)u32/g)].map((m) => Number(m[1]));
+  // Any other use of `key` could accept a key that this test does not see.
+  assert.equal(body.match(/\bkey\b/g).length, matched.length, "apply_set reads `key` in a new way: teach this test");
+  assert.ok(matched.length >= 11);
+  same("keys", [...new Set(matched)], SETTINGS.filter((s) => s.key !== undefined).map((s) => s.key));
 });
 
 test("every gene, brain and tool has an entry, and no entry names one that does not exist", () => {
@@ -254,8 +253,34 @@ test("the page, docs/settings.md and settings.json give the same text for every 
       assert.ok(doc.includes(`- **${name}:** ${text}`), `${e.id} in the document: ${name}`);
     }
     assert.ok(doc.includes(`### ${e.name}\n\n${e.means}\n`), e.id);
+    assert.ok(doc.includes(`- **Applies to:** ${e.appliesTo}. ${e.when}.`), e.id);
+    if (e.outside) assert.ok(doc.includes(`- **Outside the range:** ${e.outside}\n`), e.id);
+    if (e.rangeText) assert.ok(doc.includes(`- **Range:** ${e.rangeText}\n`), e.id);
     assert.deepEqual(json[i], JSON.parse(JSON.stringify(e)), e.id);
   }
+});
+
+test("how it was measured is said once at the top of the page, and the same in both files", () => {
+  const element = (tag) => ({ tag, textContent: "", children: [], append(...more) { this.children.push(...more); } });
+  const root = { ...element("div"), ownerDocument: { createElement: element } };
+  renderGlossary(root);
+  const all = (node) => [node, ...node.children.flatMap(all)];
+  assert.equal(all(root).filter((node) => node.textContent === HOW_MEASURED).length, 1);
+  assert.equal(root.children[0].children[1].textContent, HOW_MEASURED);
+  assert.equal(JSON.parse(guideJson()).howMeasured, HOW_MEASURED);
+  assert.ok(guideMarkdown().includes(HOW_MEASURED));
+});
+
+test("a trait starts around its number, because founders vary, and the measured founders do not", () => {
+  for (const e of GUIDE.filter((entry) => entry.engine?.startsWith("gene "))) assert.match(e.rangeText, /Starts around/, e.id);
+  const speeds = [0, 1].map((colony) => {
+    const w = world();
+    const queen = new Float32Array(216);
+    w.readQueen(colony, queen);
+    w.free();
+    return queen[0];
+  });
+  assert.notEqual(speeds[0], speeds[1]);
 });
 
 // ---- The measured numbers --------------------------------------------------------------------------------------
@@ -285,13 +310,13 @@ test("a difference counts only when it is larger than the spread of the paired d
   assert.equal(paired([10, 10, 10, 10], [20, 21, 19, 22]).clear, true);
 });
 
-test("where every colony died out, the guide says so and praises nothing", () => {
+test("where no adults were left, the guide says so and praises nothing", () => {
   let found = 0;
   for (const e of GUIDE.filter((entry) => entry.measured)) {
     for (const [level, line] of [["low", e.down], ["high", e.up]]) {
       if (e.measured[level]?.ants.average !== 0) continue;
       found++;
-      assert.equal(line, `At ${e.measured[level].value}: every colony died out.`, e.id);
+      assert.equal(line, `At ${e.measured[level].value}: no adults were left.`, e.id);
       assert.ok(!e.costs.includes(`At ${e.measured[level].value}:`), `${e.id}: ${e.costs}`);
     }
   }
@@ -309,15 +334,16 @@ test("each fold of the page has its own name, and says range, start value and wh
   assert.ok(names.includes("What changing Speed does"));
   for (const e of GUIDE) {
     const shown = all(root).find((node) => node.id === `term-${e.term}`);
-    assert.ok(all(shown).some((node) => node.textContent === factLine(e)), e.id);
+    const texts = all(shown).map((node) => node.textContent);
+    for (const [name, text] of pageLines(e)) assert.equal(texts[texts.indexOf(name) + 1], text, `${e.id}: ${name}`);
     assert.ok(factLine(e).includes(`Change it: ${e.when.toLowerCase()}.`), e.id);
     if (e.rangeText) assert.ok(factLine(e).startsWith(e.rangeText), e.id);
   }
 });
 
 test("after a wipe the page promises a trail only if ants lay scent", () => {
-  assert.equal(wipeNote(0), "");
-  assert.match(wipeNote(1), /lay it again/);
+  for (const strengths of [[0], [0, 1], [1, 0], [0, 0]]) assert.equal(wipeNote(...strengths), "", String(strengths));
+  assert.match(wipeNote(1, 0.01), /lay it again/);
 });
 
 test("the five to try first each have a clear effect", () => {
@@ -326,7 +352,7 @@ test("the five to try first each have a clear effect", () => {
 
 // ---- 4. Plain words ---------------------------------------------------------------------------------------------
 
-const texts = (e) => [e.name, e.means, e.rangeText, e.outside, e.appliesTo, e.when, e.howWeKnow, factLine(e),
+const texts = (e) => [e.name, e.means, e.rangeText, e.outside, e.appliesTo, e.when, e.howWeKnow, factLine(e), HOW_MEASURED,
   ...effectLines(e).map(([, text]) => text)].filter(Boolean).map((t) => t.replace(/https:\/\/\S+/g, ""));
 
 test("no sentence of an entry has more than 20 words", () => {
@@ -349,24 +375,25 @@ const OURS = {
 // Everyday words. A new word goes here only if a reader needs no explanation for it.
 const EVERYDAY = new Set(`
 a about above accepts actions add adds adjusted adult adults again ages ahead alive all allowed along already
-also always amount an and angle another any appear appearing appears are as at average b back because before
-below bend both box breed breeds bright brings brought brush but by can carries carry chance change changes
-chart chooses circle circles clear click closely cold comes coming compare compared cost costs count crew
-cross cut cuts deaths died dig digging direction disappears distance do does double drifts each eat eats
-effect end ends energy engine entry erase every fade fading far fast faster fed fewer field file files find
-first fixed follow food for founders four from full get gets give go gone grow growing half halves happens has
-hatches heap heaps heat highest hold holds home hour how if in inputs inside instructions is it its keep know
-laid largest lasts lay laying lays leave leaves less limits little living long longer look looking loops lose
-lowest many means measured middle minute minutes more most much multiplies name near nearest never new next no
-none not nothing number numbers of off often on one only or our out outputs outside over own piece pointer
-pull puts raised random rate reach reaches read real recording refuse refused refuses remove removes rests
-result round run runs same seconds see seeds sees sensing separate sets settings share sharply show showed
-shows side simulated size slider slowly slows small smells so soon source species speed speeds start started
-starting starts starve stay stays steers step still stops stored straight strength strong strongly tab takes
-temperature test tested tests text that the their there these they this time times tired to together tools
-toward trade tries tunnels turn two typed under units use uses value view walk walking wall walls wander
-warmer way weights well what when where whether which while who whole wide widely winner wipe with within
-without workers works world written you young your
+also always amount an and angle another any appear appearing appears are around as at average b back because
+before below bend both box breed breeds bright brings brought brush but by can carries carry chance change
+changes chart chooses circle circles clear click closely cold comes coming compare compared compares cost
+costs count counts crew cross cut cuts deaths died difference differences dig digging direction disappears
+distance do does double drifts each eat eats effect else end ends energy engine entry erase every everything
+fade fading far fast faster fed fewer field file files find first fixed follow food for founders four from
+full get gets give go gone grow growing half halves happens has hatches heap heaps heat high highest hold
+holds home hour how if in inputs inside instructions is it its keep know laid larger largest lasts lay laying
+lays leave leaves left less limits little living long longer look looking loops lose low lowest many means
+measured middle minute minutes more most much multiplies name near nearest never new next no none not nothing
+number numbers of off often on one only or ordinary our out outputs outside over own paired piece pointer pull
+put puts raised random rate reach reaches read real recording recordings refuse refused refuses remove removes
+rests result round run runs same seconds see seeds sees sensing separate sets settings share sharply show
+showed shows side simulated size slider slowly slows small smells so soon source species speed speeds spread
+start started starting starts starve stay stays steers step still stops stored straight strength strong
+strongly tab takes temperature ten test tested tests text than that the their there these they this time times
+tired to together tools toward trade tries tunnels turn two typed under units use uses value variation vary
+view walk walking wall walls wander warmer way weights well were what when where whether which while who whole
+wide widely winner wipe with within without workers works world written you young your
 `.split(/\s+/));
 
 test("no entry uses a word that the Glossary does not explain", () => {

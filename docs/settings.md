@@ -11,10 +11,10 @@ Each word has its meaning in that Glossary.
 
 1. **New food appearing.** How often a new heap appears, from 0 (never) to 1. No more appear while there are 16.
    - Turn it up: At 1: more ants alive, more food brought home and more deaths.
-   - Turn it down: At 0: every colony died out.
+   - Turn it down: At 0: no adults were left.
 2. **Share outside nest.** The share of living adults the colony tries to keep out looking for food, from 0 to 1. A tired ant rests only when it happens to reach the nest.
    - Turn it up: At 1: fewer ants alive.
-   - Turn it down: At 0: every colony died out.
+   - Turn it down: At 0: no adults were left.
 3. **Temperature.** From 0 to 1, starting at 0.65. Cold slows ants and young. Heat speeds ants a little and slows young. Egg laying does not change.
    - Turn it up: At 1: fewer deaths.
    - Turn it down: At 0: fewer ants alive, less food brought home and fewer deaths.
@@ -23,11 +23,11 @@ Each word has its meaning in that Glossary.
    - Turn it down: At 0: fewer ants alive, less food brought home and fewer deaths.
 5. **Food fed to brood.** From 0 to 1. At 0.5 or more larvae eat at full speed, below that more slowly, and at 0 they starve.
    - Turn it up: At 1: no clear effect.
-   - Turn it down: At 0: every colony died out.
+   - Turn it down: At 0: no adults were left.
 
 ## How it was measured
 
-Each effect compares a tested low or high value with the start value. It uses 10 seeds, one colony, a small field and 10 simulated minutes. Everything else stays at its start value. A difference counts only when its average is larger than the spread of the ten paired differences. Trait runs use founders with fixed genes.
+Each effect compares a tested low or high value with the start value. It uses 10 seeds, one colony, a small field and 10 simulated minutes. Everything else stays at its start value. A difference counts only when its average is larger than the spread of the ten paired differences. Ordinary founders vary around the starting number of a trait. Trait runs use founders without that variation.
 Each table gives the average and the spread between seeds.
 Engine file (SHA-256): `bf188c0a57fb8046d40850ce06f1145ac3bdbe33c843442aaea666d9d4c14b27`.
 
@@ -46,7 +46,7 @@ How fast scent disappears, from 0 (never) to 1. At the starting 0.04 it halves i
 
 - **Id:** `scent-fade`, key 1
 - **Range:** 0 to 1. It starts at 0.04.
-- **Outside the range:** The engine cuts a value outside to the nearest end. A link or recording with it is refused.
+- **Outside the range:** The engine cuts it to the nearest end. Links and recordings refuse it.
 - **Applies to:** The whole world. At any time.
 - **Turn it up:** At 1: no clear effect.
 - **Turn it down:** At 0: no clear effect.
@@ -67,10 +67,10 @@ How often a new heap appears, from 0 (never) to 1. No more appear while there ar
 
 - **Id:** `new-food`, key 2
 - **Range:** 0 to 1. It starts at 0.4.
-- **Outside the range:** The engine cuts a value outside to the nearest end. A link or recording with it is refused.
+- **Outside the range:** The engine cuts it to the nearest end. Links and recordings refuse it.
 - **Applies to:** The whole world. At any time.
 - **Turn it up:** At 1: more ants alive, more food brought home and more deaths.
-- **Turn it down:** At 0: every colony died out.
+- **Turn it down:** At 0: no adults were left.
 - **Costs:** At 1: more ants alive and more food brought home, but more deaths.
 - **Watch for:** Look at the heaps on the field and the stored food.
 - **Works together with:** Scent fading
@@ -88,7 +88,7 @@ How much chance changes the genes a daughter gets, from 0 (not at all) to 1.
 
 - **Id:** `mutation`, key 3
 - **Range:** 0 to 1. It starts at 0.1.
-- **Outside the range:** The engine cuts a value outside to the nearest end. A link or recording with it is refused.
+- **Outside the range:** The engine cuts it to the nearest end. Links and recordings refuse it.
 - **Applies to:** The whole world. At any time.
 - **Turn it up:** At 1: no clear effect.
 - **Turn it down:** At 0: no clear effect.
@@ -109,7 +109,7 @@ From 0 to 1, starting at 0.65. Cold slows ants and young. Heat speeds ants a lit
 
 - **Id:** `temperature`, key 4
 - **Range:** 0 to 1. It starts at 0.65.
-- **Outside the range:** The engine cuts a value outside to the nearest end. A link or recording with it is refused.
+- **Outside the range:** The engine cuts it to the nearest end. Links and recordings refuse it.
 - **Applies to:** The whole world. At any time.
 - **Turn it up:** At 1: fewer deaths.
 - **Turn it down:** At 0: fewer ants alive, less food brought home and fewer deaths.
@@ -186,10 +186,10 @@ The share of living adults the colony tries to keep out looking for food, from 0
 
 - **Id:** `outside`, key 5
 - **Range:** 0 to 1. It starts at 0.35.
-- **Outside the range:** The engine cuts a value outside to the nearest end. A setup file, link or recording with it is refused.
+- **Outside the range:** The engine cuts it to the nearest end. Setup files, links and recordings refuse it.
 - **Applies to:** Each colony, on its own. At any time.
 - **Turn it up:** At 1: fewer ants alive.
-- **Turn it down:** At 0: every colony died out.
+- **Turn it down:** At 0: no adults were left.
 - **Costs:** No trade-off showed in these runs.
 - **Watch for:** Count the ants on the field and the food brought home.
 - **Works together with:** Scent fading, Ants at the start
@@ -207,7 +207,7 @@ Multiplies how much scent the ants of a colony lay, from 0 (none) to 2 (double).
 
 - **Id:** `scent-strength`, key 6
 - **Range:** 0 to 2. It starts at 1.
-- **Outside the range:** The engine cuts a value outside to the nearest end. A setup file, link or recording with it is refused.
+- **Outside the range:** The engine cuts it to the nearest end. Setup files, links and recordings refuse it.
 - **Applies to:** Each colony, on its own. At any time.
 - **Turn it up:** At 2: no clear effect.
 - **Turn it down:** At 0: no clear effect.
@@ -228,10 +228,10 @@ From 0 to 1. At 0.5 or more larvae eat at full speed, below that more slowly, an
 
 - **Id:** `brood-food`, key 7
 - **Range:** 0 to 1. It starts at 0.5.
-- **Outside the range:** The engine cuts a value outside to the nearest end. A setup file, link or recording with it is refused.
+- **Outside the range:** The engine cuts it to the nearest end. Setup files, links and recordings refuse it.
 - **Applies to:** Each colony, on its own. At any time.
 - **Turn it up:** At 1: no clear effect.
-- **Turn it down:** At 0: every colony died out.
+- **Turn it down:** At 0: no adults were left.
 - **Costs:** No trade-off showed in these runs.
 - **Watch for:** Look at the brood numbers and the number of ants.
 - **Works together with:** New food appearing
@@ -304,15 +304,15 @@ One colony or two in the same world. Two colonies share the food.
 A gene for how fast the ant can walk. Walking faster costs no energy.
 
 - **Id:** `speed-gene`, gene 0
-- **Range:** 0 to 1. It starts at 0.6.
-- **Outside the range:** The engine cuts a value outside to the nearest end. A setup file or a link with it is refused.
+- **Range:** 0 to 1. Starts around 0.6.
+- **Outside the range:** The engine cuts it to the nearest end. Setup files and links refuse it.
 - **Applies to:** Each ant of a colony. Only before the first step.
 - **Turn it up:** At 1: no clear effect.
 - **Turn it down:** At 0: fewer ants alive, less food brought home and fewer deaths.
 - **Costs:** At 0: fewer deaths, but fewer ants alive and less food brought home.
 - **Watch for:** Look at how fast ants cross the field.
 - **Works together with:** Temperature
-- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Trait runs use founders with fixed genes.
+- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes.
 
 | Run | Ants alive | Food brought home | Deaths |
 |---|---|---|---|
@@ -325,15 +325,15 @@ A gene for how fast the ant can walk. Walking faster costs no energy.
 A gene for how far ahead the ant smells scent. It also changes how far it sees food.
 
 - **Id:** `sense-distance`, gene 1
-- **Range:** 0 to 1. It starts at 0.55.
-- **Outside the range:** The engine cuts a value outside to the nearest end. A setup file or a link with it is refused.
+- **Range:** 0 to 1. Starts around 0.55.
+- **Outside the range:** The engine cuts it to the nearest end. Setup files and links refuse it.
 - **Applies to:** Each ant of a colony. Only before the first step.
 - **Turn it up:** At 1: no clear effect.
 - **Turn it down:** At 0: no clear effect.
 - **Costs:** No trade-off showed in these runs.
 - **Watch for:** Look at how soon ants turn toward a heap.
 - **Works together with:** Sensing angle
-- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Trait runs use founders with fixed genes.
+- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes.
 
 | Run | Ants alive | Food brought home | Deaths |
 |---|---|---|---|
@@ -346,15 +346,15 @@ A gene for how far ahead the ant smells scent. It also changes how far it sees f
 A gene for how widely to each side the ant smells scent.
 
 - **Id:** `sense-angle`, gene 2
-- **Range:** 0 to 1. It starts at 0.5.
-- **Outside the range:** The engine cuts a value outside to the nearest end. A setup file or a link with it is refused.
+- **Range:** 0 to 1. Starts around 0.5.
+- **Outside the range:** The engine cuts it to the nearest end. Setup files and links refuse it.
 - **Applies to:** Each ant of a colony. Only before the first step.
 - **Turn it up:** At 1: no clear effect.
 - **Turn it down:** At 0: no clear effect.
 - **Costs:** No trade-off showed in these runs.
 - **Watch for:** Look at how well ants stay on a bend in a trail.
 - **Works together with:** Sensing distance, Turn rate
-- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Trait runs use founders with fixed genes.
+- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes.
 
 | Run | Ants alive | Food brought home | Deaths |
 |---|---|---|---|
@@ -367,15 +367,15 @@ A gene for how widely to each side the ant smells scent.
 A gene for how sharply the ant can turn.
 
 - **Id:** `turn-rate`, gene 3
-- **Range:** 0 to 1. It starts at 0.55.
-- **Outside the range:** The engine cuts a value outside to the nearest end. A setup file or a link with it is refused.
+- **Range:** 0 to 1. Starts around 0.55.
+- **Outside the range:** The engine cuts it to the nearest end. Setup files and links refuse it.
 - **Applies to:** Each ant of a colony. Only before the first step.
 - **Turn it up:** At 1: no clear effect.
 - **Turn it down:** At 0: no clear effect.
 - **Costs:** No trade-off showed in these runs.
 - **Watch for:** Look for ants that walk in wide loops or circles.
 - **Works together with:** Speed
-- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Trait runs use founders with fixed genes.
+- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes.
 
 | Run | Ants alive | Food brought home | Deaths |
 |---|---|---|---|
@@ -388,15 +388,15 @@ A gene for how sharply the ant can turn.
 A gene for how much the direction of the ant drifts at random.
 
 - **Id:** `wander`, gene 4
-- **Range:** 0 to 1. It starts at 0.25.
-- **Outside the range:** The engine cuts a value outside to the nearest end. A setup file or a link with it is refused.
+- **Range:** 0 to 1. Starts around 0.25.
+- **Outside the range:** The engine cuts it to the nearest end. Setup files and links refuse it.
 - **Applies to:** Each ant of a colony. Only before the first step.
 - **Turn it up:** At 1: no clear effect.
 - **Turn it down:** At 0: no clear effect.
 - **Costs:** No trade-off showed in these runs.
 - **Watch for:** Look at how straight the ants walk.
 - **Works together with:** Pull toward scent
-- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Trait runs use founders with fixed genes.
+- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes.
 
 | Run | Ants alive | Food brought home | Deaths |
 |---|---|---|---|
@@ -409,15 +409,15 @@ A gene for how much the direction of the ant drifts at random.
 A gene for how strong a trail the ant can leave. At 0 it leaves none.
 
 - **Id:** `scent-laid`, gene 5
-- **Range:** 0 to 1. It starts at 0.65.
-- **Outside the range:** The engine cuts a value outside to the nearest end. A setup file or a link with it is refused.
+- **Range:** 0 to 1. Starts around 0.65.
+- **Outside the range:** The engine cuts it to the nearest end. Setup files and links refuse it.
 - **Applies to:** Each ant of a colony. Only before the first step.
 - **Turn it up:** At 1: no clear effect.
 - **Turn it down:** At 0: no clear effect.
 - **Costs:** No trade-off showed in these runs.
 - **Watch for:** Look at how bright the trails are.
 - **Works together with:** Scent strength, Trail amount
-- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Trait runs use founders with fixed genes.
+- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes.
 
 | Run | Ants alive | Food brought home | Deaths |
 |---|---|---|---|
@@ -430,15 +430,15 @@ A gene for how strong a trail the ant can leave. At 0 it leaves none.
 A gene for how strongly a rules ant steers along a trail. Neural network ants do not use it.
 
 - **Id:** `scent-pull`, gene 6
-- **Range:** 0 to 1. It starts at 0.7.
-- **Outside the range:** The engine cuts a value outside to the nearest end. A setup file or a link with it is refused.
+- **Range:** 0 to 1. Starts around 0.7.
+- **Outside the range:** The engine cuts it to the nearest end. Setup files and links refuse it.
 - **Applies to:** Each ant of a colony. Only before the first step.
 - **Turn it up:** At 1: no clear effect.
 - **Turn it down:** At 0: no clear effect.
 - **Costs:** No trade-off showed in these runs.
 - **Watch for:** Look at how closely ants follow a trail.
 - **Works together with:** Wander
-- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Trait runs use founders with fixed genes.
+- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes.
 
 | Run | Ants alive | Food brought home | Deaths |
 |---|---|---|---|
@@ -451,15 +451,15 @@ A gene for how strongly a rules ant steers along a trail. Neural network ants do
 A gene for how much of its trail a rules ant chooses to leave. Neural network ants do not use it.
 
 - **Id:** `trail-amount`, gene 7
-- **Range:** 0 to 1. It starts at 0.75.
-- **Outside the range:** The engine cuts a value outside to the nearest end. A setup file or a link with it is refused.
+- **Range:** 0 to 1. Starts around 0.75.
+- **Outside the range:** The engine cuts it to the nearest end. Setup files and links refuse it.
 - **Applies to:** Each ant of a colony. Only before the first step.
 - **Turn it up:** At 1: no clear effect.
 - **Turn it down:** At 0: no clear effect.
 - **Costs:** No trade-off showed in these runs.
 - **Watch for:** Look at how bright the trails are.
 - **Works together with:** Scent laid, Scent strength
-- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Trait runs use founders with fixed genes.
+- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes.
 
 | Run | Ants alive | Food brought home | Deaths |
 |---|---|---|---|
@@ -473,7 +473,7 @@ The numbers inside a neural network brain, each from -4 to 4. Each has its own s
 
 - **Id:** `weights`, genes 8 to 66
 - **Range:** -4 to 4.
-- **Outside the range:** The engine cuts a value outside to the nearest end. A setup file or a link with it is refused.
+- **Outside the range:** The engine cuts it to the nearest end. Setup files and links refuse it.
 - **Applies to:** Each ant of a colony. Only before the first step.
 - **Turn it up:** Not measured.
 - **Turn it down:** Not measured.
@@ -568,13 +568,13 @@ Removes the ants near your click. They count as deaths. The value is how far it 
 
 ### Wipe scent
 
-Removes scent near your click, for both colonies. The value is how far it reaches. A trail comes back within seconds, because ants that carry food lay it again on the way home. With scent strength 0 they lay none, so nothing comes back. Ants also know the way home without scent.
+Removes scent near your click, for both colonies. The value is how far it reaches. Ants that lay scent put the trail back, often within seconds. Ants also know the way home without scent.
 
 - **Id:** `wipe-scent-tool`, tool 5
 - **Range:** Any number above 0. It starts at 24.
 - **Outside the range:** Any size above 0 works. A size of 0 or less is refused.
 - **Applies to:** The whole world. At any time.
-- **Watch for:** Look for the trail coming back as ants walk home.
+- **Watch for:** Look for the trail as ants walk home.
 - **Works together with:** Brush size / food amount, Scent fading
 - **How we know:** In a separate test, one full wipe cost 4 to 5 in 100 of the food of the next minute. Source: https://github.com/gitchrisqueen/ai-ant/issues/74
 
@@ -613,7 +613,7 @@ How long a match lasts. 3600 ticks are two simulated minutes. The Arena box take
 
 ### Most ants
 
-The most adult ants a match can hold, both colonies together. The colony tab uses 20000.
+The most ants a match can hold, adults and young of both colonies together. The colony tab uses 20000.
 
 - **Id:** `ant-limit`
 - **In a link:** `maxAnts`

@@ -1,7 +1,7 @@
 // The words the simulation page uses, in one place. A label here is exactly as the page shows it.
 // Every fact comes from core/*.blood, docs/contract.md, arena/index.js or web/app.js.
 import { SETTINGS } from "./settings.mjs";
-import { GUIDE, effectLines, factLine } from "./settings-guide.js";
+import { GUIDE, HOW_MEASURED, pageLines } from "./settings-guide.js";
 
 const term = (id, label, text) => ({ id, label, text });
 // The words of a setting come from the one list in settings.mjs.
@@ -120,12 +120,13 @@ export const GLOSSARY_IDS = GLOSSARY.flatMap((g) => g.terms.map((t) => t.id));
 
 /** A setting's "turn it up, turn it down" lines, folded so that the list stays short to scan. */
 function effects(make, guide) {
-  const lines = [["Range", factLine(guide)], ...effectLines(guide)];
+  const lines = pageLines(guide);
   const fold = make("details", "", { className: "gloss-effects" });
   const changed = guide.up || guide.compared;
   fold.append(make("summary", changed ? `What changing ${guide.name} does` : `What to watch with ${guide.name}`));
   for (const [name, text] of lines) {
-    const line = make("p", "");
+    const short = name === "Range" || name === "Applies to" || name === "Outside the range";
+    const line = make("p", "", short ? { className: "gloss-fact" } : {});
     line.append(make("strong", name), make("span", text));
     fold.append(line);
   }
@@ -138,6 +139,9 @@ function effects(make, guide) {
 export function renderGlossary(root) {
   const doc = root.ownerDocument;
   const make = (tag, text, props = {}) => Object.assign(doc.createElement(tag), { textContent: text, ...props });
+  const how = make("details", "", { className: "gloss-effects gloss-how" });
+  how.append(make("summary", "How the effects were measured"), make("p", HOW_MEASURED));
+  root.append(how);
   GLOSSARY.forEach(({ group, terms }, index) => {
     const list = make("dl", "", { className: "glossary" });
     for (const { id, label, text } of terms) {

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { GLOSSARY } from "../web/glossary.js";
 import { MEASURED } from "../web/settings-measured.js";
-import { GUIDE, TRY_THIS_FIRST, effectLines } from "../web/settings-guide.js";
+import { GUIDE, HOW_MEASURED, TRY_THIS_FIRST, effectLines } from "../web/settings-guide.js";
 
 const GROUPS = [
   ["world", "World settings"],
@@ -19,11 +19,6 @@ const GROUPS = [
 
 const ABOUT =
   "Every setting of AI_ANT, an ant simulator. Each entry says what a setting means, its range and what a run showed.";
-
-const HOW = `Each effect compares a tested low or high value with the start value. It uses ${MEASURED.seeds.length} seeds, `
-  + "one colony, a small field and 10 simulated minutes. Everything else stays at its start value. "
-  + "A difference counts only when its average is larger than the spread of the ten paired differences. "
-  + "Trait runs use founders with fixed genes.";
 
 // Rules have no row of their own: they are what the neural network is compared with.
 const NOT_MEASURED = [
@@ -39,7 +34,7 @@ export function guideJson() {
       about: ABOUT,
       simulation: "https://gitchrisqueen.github.io/ai-ant/simulation/",
       engineSha256: MEASURED.engine,
-      howMeasured: HOW,
+      howMeasured: HOW_MEASURED,
       notMeasured: NOT_MEASURED,
       tryThisFirst: TRY_THIS_FIRST.map((e) => e.name),
       words: Object.fromEntries(GLOSSARY.flatMap((g) => g.terms.map((t) => [t.label, t.text]))),
@@ -89,7 +84,7 @@ ${first}
 
 ## How it was measured
 
-${HOW}
+${HOW_MEASURED}
 Each table gives the average and the spread between seeds.
 Engine file (SHA-256): \`${MEASURED.engine}\`.
 
