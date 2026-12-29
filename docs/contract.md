@@ -147,7 +147,7 @@ ant_hash(handle: u64) -> u64
 | 8 | Adults at the start, per colony, default 100. Only before the first step | 1 to 10,000 |
 | 9 | Who breeds, whole world: only 2 (one queen) is accepted, before the first step, as a no-op; every other value and any call after the first step is refused and changes nothing | 2 |
 | 21 | Digging, whole world, only before the first step, default 0: 1 on; 2 and 3 are test controls (every ant always wants to dig; no ant senses another) | 0, 1, 2, 3 |
-| 22 | Hold the crew for tests, whole world, only before the first step, default 0: nobody ages, eats, dies, lays or hatches | 0, 1 |
+| 22 | Hold the crew for tests, whole world, only before the first step, default 0: nobody ages, eats, lays or hatches, and so nobody dies of these. A visitor can still remove ants | 0, 1 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
 
@@ -166,7 +166,7 @@ The nest is a layer of its own. It has its own random numbers and never changes 
 - **Down first.** Sideways that chance is 300/1024 of itself, and upward 30/1024.
 - **Keep the walls.** A bite has one single opening around it, and no open cell within 5 cells ahead, and ahead to either side.
 - **Room.** An ant without a grain does not walk into a cell with 2 ants. One with a grain squeezes past.
-- **Grains.** An ant with a grain follows each cell's count of steps to the entrance, climbs out, walks away from the entrance and drops the grain on the heap, then walks back. Loose soil rolls until the slope is 1 in 2 or less. A grain that rolls off the slab is carried away.
+- **Grains.** An ant with a grain follows each cell's count of steps to the entrance, climbs out, walks away from the entrance and drops the grain on the heap, then walks back. It waits on the heap while the entrance cell it walks to holds 2 ants. Loose soil rolls until no column of the heap differs by more than 1 from the column two away, which is a slope of 1 in 2. A grain that rolls off the slab is carried away.
 
 Cells dug are always the grains in the heaps, carried away and in jaws together.
 

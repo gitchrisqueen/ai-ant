@@ -196,3 +196,58 @@ test "dig: a step with digging allocates nothing" {
     std.hot.box_put<World>(h, move w)
     assert ant_free(h)
 }
+
+// No column of the heap differs by more than 1 from the column two away.
+priv fn dig_slope_holds(g: Dig) -> bool {
+    for x in 0u64..NEST_COLS - 2u64 {
+        let a = g.pile[x].to_i64()
+        let b = g.pile[x + 2u64].to_i64()
+        if a - b > 1i64 || b - a > 1i64 { return false }
+    }
+    true
+}
+
+test "dig: the heap is never steeper than 1 in 2" (seed: u64) {
+    let h = dig_world(1u32, 100u32, true)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    // Near the entrance, on an empty heap.
+    dig_drop(mut w.dig, 0u64, 103i64)
+    dig_drop(mut w.dig, 0u64, 101i64)
+    dig_drop(mut w.dig, 0u64, 101i64)
+    assert dig_slope_holds(w.dig)
+    let r = seed.to_u32() + 1u32
+    for _ in 0u32..3000u32 {
+        r = world_rng_next(r)
+        dig_drop(mut w.dig, 0u64, 64i64 + (r % 65u32).to_i64())
+        assert dig_slope_holds(w.dig)
+    }
+    // Nothing lies in the entrance.
+    assert w.dig.pile[95] == 0u8 && w.dig.pile[96] == 0u8 && w.dig.pile[97] == 0u8
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "dig: an ant back from the heap waits while its shaft cell is full" {
+    let h = dig_world(1u32, 100u32, true)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    // An empty ant on the heap, one column right of the shaft, walking back.
+    w.dig.ant_col[0] = 98u8
+    w.dig.ant_flags[0] = NEST_IN_GRID | NEST_ON_SURFACE
+    let top = NEST_SURFACE * NEST_COLS + 97u64
+    w.dig.occ[top] = DIG_ROOM
+    dig_surface(mut w.dig, 0u64, 0u64)
+    assert w.dig.occ[top] == DIG_ROOM
+    assert w.dig.ant_col[0] == 98u8
+    assert w.dig.ant_flags[0] == NEST_IN_GRID | NEST_ON_SURFACE
+    w.dig.occ[top] = 1u8
+    dig_surface(mut w.dig, 0u64, 0u64)
+    assert w.dig.occ[top] == DIG_ROOM
+    assert w.dig.ant_col[0] == 97u8
+    assert w.dig.ant_flags[0] == NEST_IN_GRID
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
