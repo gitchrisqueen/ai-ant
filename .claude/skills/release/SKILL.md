@@ -1,6 +1,6 @@
 ---
 name: release
-description: How versions, releases and the Pages site work here, how to undo one, and how to merge while a `stop` issue is open. Use for release failures, rollbacks, recovery merges, the `stop` label, the baseline tag or enabling Pages. Not for ordinary pull request review.
+description: How versions, releases and the Pages site work here, how to undo one, and how to merge while a `stop` issue is open. Use for release failures, a red `precheck`, a half-done release, rollbacks, recovery merges, the `stop` label, the baseline tag or enabling Pages. Not for ordinary pull request review.
 ---
 
 # Releases
@@ -81,7 +81,7 @@ Start a run with an empty `tag`, as above. A green run does **not** mean somethi
 `precheck` decided (also on the run's summary page):
 
 ```bash
-gh run view "${run:?}" --log | grep -E 'Releasing from|No release:|Releases are paused|stop"'
+gh run view "${run:?}" --log | grep -E 'Releasing from|No release:|Releases are paused|Half-done|stop"'
 ```
 
 Only "Releasing from" releases. Then check that the newest release has the new tag and these files:
@@ -155,22 +155,33 @@ A run with `tag=` deploys that tag, so check first that nobody rolled the site b
 GitHub lists but did not finish uploading is never replaced: delete it first, with
 `gh release delete-asset vX.Y.Z <name>`.
 
-If `pages` succeeded and `assets` failed or was cancelled, do not start a named-tag run first. It builds again,
-deploys the site again and attaches the rebuilt bytes. Run only the `assets` job of the original run. It uses
-the files that run built, which are kept for 7 days.
-
-Find the original run, and set `run` to its number:
+Find the original run. Most hourly runs do nothing, so this lists only the runs that built something: number, time,
+and whether the build files have expired. They are kept for 7 days.
 
 ```bash
-gh run list --workflow release.yml --limit 20 --json databaseId,displayTitle,createdAt,conclusion
+gh release view vX.Y.Z --json publishedAt
+gh api 'repos/{owner}/{repo}/actions/artifacts?name=release-files&per_page=20' --jq '.artifacts[] | [.workflow_run.id, .created_at, .expired] | @tsv'
 ```
 
-Check that its build files are still kept. This must print `false`. A run from before the site file existed
-(`v0.2.0` and earlier) cannot attach one: restore those versions with a rebuild.
+Take the first run after the release was published, set `run` to its number, and see how far it came:
 
 ```bash
-gh api "repos/{owner}/{repo}/actions/runs/${run:?}/artifacts" --jq '.artifacts[] | select(.name == "release-files") | .expired'
+gh run view "${run:?}" --json jobs --jq '.jobs[] | [.name, .conclusion] | @tsv'
 ```
+
+| The original run | Do this |
+|---|---|
+| No such run, because `build` failed or was cancelled | The site was not deployed. Start a run with `tag=vX.Y.Z`, as in "Start a release run and watch it" |
+| `pages` failed or was cancelled | The same |
+| `pages` was skipped because Pages is off, and `assets` failed | Run only the `assets` job again, as below |
+| `pages` succeeded, and `assets` failed or was cancelled | Run only the `assets` job again, as below |
+
+While an issue labelled `stop` is open, wait before a run with `tag=`, as in "A tag without a release".
+
+In the last two cases, do not start a named-tag run first. It builds again, deploys the site again and attaches
+the rebuilt bytes. The `assets` job uses the files that the original run built. If they have expired, a run with
+`tag=vX.Y.Z` is the way left. A run from before the site file existed (`v0.2.0` and earlier) cannot attach one:
+restore those versions with a rebuild.
 
 Find the job, run it again and watch it:
 
@@ -186,8 +197,7 @@ Check that the files are attached. This must print `ai-ant.html` and `ai-ant.htm
 gh release view vX.Y.Z --json assets --jq '.assets[] | select(.state == "uploaded") | .name'
 ```
 
-In a run without a tag, an open `stop` issue holds this job too. Once the build files have expired, the way left
-is a run with `tag=vX.Y.Z`. It deploys the site again, from a new build.
+In a run without a tag, an open `stop` issue holds this job too.
 
 ## Merges and the `stop` label
 
@@ -242,17 +252,14 @@ than that version. Look at the site in a browser before you decide that it is br
 This check alone is never a reason to roll back or to deploy something. It runs in one browser on one machine.
 
 1. If a newer release run has deployed since, stop: only the `live` job of the newest deploy counts. Set `run`
-   to the number of the red run. This lists the newer runs:
+   to the number of the red run. Most hourly runs do nothing. This looks through the newer runs of the last week
+   and names only those that deployed. It prints nothing if there is none:
 
    ```bash
-   gh run list --workflow release.yml --limit 50 --json databaseId,displayTitle,status,conclusion \
-     --jq ".[] | select(.databaseId > ${run:?})"
-   ```
-
-   Then, for each one, set `newer` to its number. `success` means that it deployed:
-
-   ```bash
-   gh run view "${newer:?}" --json jobs --jq '.jobs[] | select(.name == "pages") | .conclusion'
+   gh run list --workflow release.yml --limit 200 --json databaseId --jq ".[] | select(.databaseId > ${run:?}) | .databaseId" |
+     while read -r newer; do
+       gh run view "$newer" --json jobs --jq ".jobs[] | select(.name == \"pages\" and .conclusion == \"success\") | \"$newer deployed\""
+     done
    ```
 
 2. Read the `::error::` line of the red job and the lines above it.
@@ -356,6 +363,9 @@ For both, the older tag's commit needs a successful `ci` run on `main` that GitH
 gh variable set RELEASES_PAUSED --body false
 gh variable list
 ```
+
+If the rollback cancelled a release halfway, the next hourly run turns red with "Half-done" or "has no GitHub
+Release". That is expected: repair it with the section that the message names.
 
 The next run releases a `fix:` or `revert:` commit. To not wait for it, release by hand.
 
