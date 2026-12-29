@@ -101,6 +101,7 @@ async function boot() {
     engineBadge.title = "Running JavaScript stand-in while the compiled WebAssembly engine is absent. It has no queen: its workers breed.";
     document.getElementById("inheritance-note").textContent =
       "The ant engine did not load, so the page runs a simpler stand-in. It has no queen: its workers breed. In the real engine one queen lays every egg.";
+    document.getElementById("val-key-9").textContent = "Workers (stand-in engine)";
   } else {
     engineBadge.textContent = `WebAssembly (${formatBytes(loaded.wasmBytes)})`;
     engineBadge.classList.remove("is-standin");
@@ -181,8 +182,7 @@ async function boot() {
   let loadToken = 0; // a restart or another file abandons a recording still being checked
   let parked = null; // the living colony, kept as it was while a match is on the field
 
-  // A new world has its queens. Only a replay builds one where workers breed (an old recording).
-  function createFreshWorld(customStartAdults, breeding = 2) {
+  function createFreshWorld(customStartAdults) {
     if (state.watch) return state.watch.restart(); // R restarts the match on the field
     if (state.world) {
       state.world.free();
@@ -196,9 +196,8 @@ async function boot() {
       brain0: state.brain0,
       brain1: state.brain1,
       adults: customStartAdults ?? state.startAdults,
-      keys: { ...state.keys, 9: breeding },
+      keys: { ...state.keys },
     };
-    showKey(9, breeding);
     const w = buildWorld(engine, start, worldSize());
     if (!w) {
       throw new Error("Engine failed to create world.");
@@ -975,15 +974,11 @@ async function boot() {
 
   function showKey(key, value) {
     state.keys[key] = value;
+    if (key === 9) return; // one queen: the page says who breeds once, at the start
     const slider = document.getElementById(`slider-key-${key}`);
     const out = document.getElementById(`val-key-${key}`);
     if (slider) slider.value = String(value);
     if (out) out.textContent = value.toFixed(2);
-    if (key === 9) {
-      const queen = loaded.isStandin ? "Workers (stand-in engine)" : "One queen (fixed)";
-      const who = value === 2 ? queen : value === 1 ? "Workers, at random (old)" : "Workers (old recording)";
-      document.getElementById("val-key-9").textContent = who;
-    }
   }
 
   // Sets the commands a replay owes at this tick, and ends it with a hash check.
@@ -1044,7 +1039,7 @@ async function boot() {
   function startReplay(saved) {
     for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
     showStart(saved.start);
-    createFreshWorld(saved.start.adults, saved.start.keys[9]);
+    createFreshWorld(saved.start.adults);
     state.run.strategists = saved.strategists;
     state.replay = Object.assign(createReplay(saved.commands, saved.endTick), { hash: saved.hash, saved });
     runStatus.textContent = `Replaying ${saved.commands.length} commands up to tick ${saved.endTick}.`;

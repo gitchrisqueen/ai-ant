@@ -12,6 +12,7 @@ export const MAX_LINK_CHARS = 8000;
 const MAX_FILE_ENTRIES = 200;
 const LINK_PREFIX = "#match=";
 const STATS = 20;
+const WORKERS_BRED = "it was made when workers still bred, and this version has one queen per colony. Nothing was changed";
 
 const object = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
@@ -30,6 +31,7 @@ function readShared(raw) {
   const settings = spec.worldSettings;
   const valid = ([key, v]) => ["1", "2", "3", "4", "9"].includes(key) && (key === "9" ? v === 0 || v === 1 || v === 2 : typeof v === "number" && v >= 0 && v <= 1);
   if (!object(settings) || !Object.entries(settings).every(valid)) return { error: "its world settings are not valid" };
+  if (Object.hasOwn(settings, "9") && settings["9"] !== 2) return { error: WORKERS_BRED };
   return { spec };
 }
 
