@@ -1885,11 +1885,16 @@ button.term-link:hover:not(:disabled) {
 .arena-lead,
 #arena-replay p,
 #inheritance-note,
+.nest-note,
 .glossary dd {
   max-width: 70ch;
 }
 
 @media (max-width: 480px) {
+  body {
+    font-size: 16px;
+  }
+
   .first-steps p,
   .first-steps strong,
   .nest-note {
