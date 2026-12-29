@@ -68,6 +68,10 @@ async function check(bytes, label, mutant, name, expected) {
   return ok;
 }
 
+const ONE_YOUNG = {
+  sampled: 1000, born: 1, mixed: 1, stray: 0, generation: 0, queenChanged: 0, alive: 100, move: new Array(72).fill(0),
+};
+
 // Result records that once passed without the behaviour their rule names.
 // They go straight through finish(), so no engine is involved.
 const RECORDS = [
@@ -75,6 +79,8 @@ const RECORDS = [
   ["emptyFoodCut", "survive", ["followsFood"], [
     { seed: 1, endAlive: 100, leftAdults: 0, leftBrood: 0, at8: 0, low: 0, end: 1, crumbs: 0 },
   ]],
+  // One young ant in the whole run, and nothing else wrong.
+  ["oneYoung", "queen", ["workersFromQueen"], [{ seed: 1, brains: { rules: ONE_YOUNG, network: ONE_YOUNG } }]],
 ];
 
 let bad = 0;
