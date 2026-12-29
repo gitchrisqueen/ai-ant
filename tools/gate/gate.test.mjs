@@ -194,6 +194,9 @@ test("browser check: a colony that nobody can see", { skip }, async () => {
     assert.match(await problemsOf(`unseen-${name}`, page({ style })), /colony canvas is not visible/, name);
   }
   assert.match(await problemsOf("flat", page({ paint: false })), /colony canvas is one flat colour/);
+  const framed = "#colony-canvas { border: 10px solid #000; padding: 5px; background: #fff; }";
+  assert.match(await problemsOf("framed", page({ paint: false, style: framed })), /colony canvas is one flat colour/);
+  assert.equal(await problemsOf("framed-good", page({ style: framed })), "");
   const covered = page({ style: "body::after { content: ''; position: fixed; inset: 0; background: #fff; }" });
   assert.match(await problemsOf("covered", covered), /colony canvas is one flat colour/);
 });
@@ -245,7 +248,7 @@ test("browser check: cleanup does not wait for ever on a pipe that stays open", 
     if (before === undefined) delete process.env.CHROME;
     else process.env.CHROME = before;
   }
-  assert.ok(Date.now() - started < 15_000, `took ${Date.now() - started} ms`);
+  assert.ok(Date.now() - started < 4000, `took ${Date.now() - started} ms`);
 });
 
 // --- the gate itself, on a throwaway repository with a stand-in for gh ---
@@ -281,7 +284,11 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 test("app", () => assert.doesNotMatch(readFileSync("web/app.js", "utf8"), /BROKEN/));
 `,
-  "tools/release/prepare-site.mjs": "\n",
+  "tools/release/prepare-site.mjs": `import { readFileSync, writeFileSync } from "node:fs";
+if (/SWAPWASM/.test(readFileSync("web/app.js", "utf8"))) {
+  for (const path of ["build/ant.wasm", "build/site/simulation/ant.wasm"]) writeFileSync(path, "swapped");
+}
+`,
   "tools/release/check-site.mjs": `import { listProblems } from "./list.mjs";
 const found = listProblems("build/site");
 console.log(found.join("\\n"));
@@ -458,6 +465,7 @@ test("the gate ignores AI_ANT overrides and refuses a site with another module",
   write(temp, "planted.wasm", "planted");
   gate({ files: { "web/app.js": "// three\n" }, extra: { AI_ANT_WASM: join(temp, "planted.wasm") }, passes: true });
   assert.match(gate({ files: { "web/app.js": "// OTHERWASM\n" } }), /not the module in build\/ant.wasm/);
+  assert.match(gate({ files: { "web/app.js": "// SWAPWASM\n" } }), /a step replaced build\/ant.wasm: publishable site/);
 });
 
 test("the gate accepts only the scenario runner's documented exit statuses", () => {

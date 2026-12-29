@@ -46,15 +46,18 @@ const WATCH = `(() => {
   }
 })()`;
 
-// The part of the colony canvas inside its edges and the viewport, or null if it is not rendered there.
+// The part of the colony canvas inside its border, padding and the viewport, or null if it is not rendered there.
 const CANVAS_AREA = `(() => {
   const canvas = document.getElementById("colony-canvas");
   if (!canvas?.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })) return null;
   const box = canvas.getBoundingClientRect();
-  const x = Math.max(box.left + 2, 0);
-  const y = Math.max(box.top + 2, 0);
-  const width = Math.min(box.right - 2, innerWidth) - x;
-  const height = Math.min(box.bottom - 2, innerHeight) - y;
+  const css = getComputedStyle(canvas);
+  // Two pixels more, so that no blended edge is in the picture.
+  const edge = (side) => 2 + parseFloat(css["border" + side + "Width"]) + parseFloat(css["padding" + side]);
+  const x = Math.max(box.left + edge("Left"), 0);
+  const y = Math.max(box.top + edge("Top"), 0);
+  const width = Math.min(box.right - edge("Right"), innerWidth) - x;
+  const height = Math.min(box.bottom - edge("Bottom"), innerHeight) - y;
   return width >= 1 && height >= 1 ? { x: x + scrollX, y: y + scrollY, width, height, scale: 1 } : null;
 })()`;
 
@@ -119,12 +122,11 @@ async function launch(deadline) {
     clearTimeout(overall);
     process.off("SIGINT", interrupted).off("SIGTERM", interrupted);
     kill();
-    // A helper that left the group can hold the pipe open, and then "close" never comes.
-    let timer;
-    await Promise.race([exited, new Promise((done) => (timer = setTimeout(done, 5000)))]);
-    clearTimeout(timer);
-    kill();
+    // A helper that left the group can hold the pipe open, and then "close" never comes. So close our end first.
     child.stderr?.destroy();
+    let timer;
+    await Promise.race([exited, new Promise((done) => (timer = setTimeout(done, 1000)))]);
+    clearTimeout(timer);
     rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   };
   let socket;

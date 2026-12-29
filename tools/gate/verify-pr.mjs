@@ -180,6 +180,8 @@ function judge({ main, head, revert, files, overlay }, work) {
   git("worktree", "add", "--quiet", "--detach", tree, main);
   let pinned = pin(tree);
   const { GH_TOKEN, GITHUB_TOKEN, ...clean } = process.env;
+  const sha = (path) => (existsSync(join(tree, path)) ? createHash("sha256").update(readFileSync(join(tree, path))).digest("hex") : null);
+  let built; // the engine that every later step must judge
   const step = (title, command, args, { env = {}, timeout, exits = [0] } = {}) => {
     console.log(`\n== ${title}`);
     let status = 0;
@@ -191,6 +193,7 @@ function judge({ main, head, revert, files, overlay }, work) {
     // Before anything else from the tree runs: the container mounts it writable.
     untouched(tree, pinned, join(work, "check.index"));
     if (!exits.includes(status)) refuse(`failed: ${title} (exit ${status})`);
+    if (built && sha("build/ant.wasm") !== built) refuse(`a step replaced build/ant.wasm: ${title}`);
   };
   const { run: behaviour, engine } = decide(files.map((f) => f.path));
   const oldWasm = join(work, "old.wasm");
@@ -210,6 +213,8 @@ function judge({ main, head, revert, files, overlay }, work) {
     step("Blood tests", "./dev", ["test"]);
   }
   step("engine", "./dev", ["wasm"]);
+  built = sha("build/ant.wasm");
+  if (!built) refuse("the engine build left no build/ant.wasm");
   step("site build", "node", ["web/build-site.mjs"], { env });
   step("unit tests of main", "node", [".github/scripts/run-tests.mjs"]);
   if (engine) {
@@ -225,9 +230,7 @@ function judge({ main, head, revert, files, overlay }, work) {
   }
   step("publishable site", "node", ["tools/release/prepare-site.mjs", "."]);
   step("publishable site check", "node", ["tools/release/check-site.mjs", "build/site", "build/ai-ant.html"]);
-  const sha = (path) => (existsSync(join(tree, path)) ? createHash("sha256").update(readFileSync(join(tree, path))).digest("hex") : null);
-  const built = sha("build/ant.wasm");
-  if (!built || sha("build/site/simulation/ant.wasm") !== built) refuse("the site's engine is not the module in build/ant.wasm");
+  if (sha("build/site/simulation/ant.wasm") !== built) refuse("the site's engine is not the module in build/ant.wasm");
   step("browser", "node", ["tools/gate/browser-check.mjs", "--serve", "build/site", "--expect-commit", commit]);
 }
 
