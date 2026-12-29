@@ -1,5 +1,5 @@
 {
-  "statusDate": "2026-12-28",
+  "statusDate": "2026-12-29",
   "stage": "Prototype",
   "behaviourTests": [
     { "id": "determinism", "question": "Does the same starting number give the same world again?", "pass": true },

@@ -1,0 +1,1580 @@
+{
+  "rulesVersion": 9,
+  "timestamp": "2026-12-29T00:08:16.843Z",
+  "quick": false,
+  "verdict": "full run",
+  "seeds": [
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    110
+  ],
+  "jobs": 3,
+  "wasmPath": "build/ant.wasm",
+  "wasmSha256": "fc69f94cf694802e0029ba1b64447bfc41d318aad884c69f6674eb2caca07bc9",
+  "failures": 1,
+  "results": [
+    {
+      "name": "determinism",
+      "rulesVersion": 9,
+      "pass": true,
+      "passRule": "100% of seeds: batch step(N) matches N single step(1) hashes bit-for-bit, repeat run matches, hash != 0n",
+      "clauses": {
+        "identical": true
+      },
+      "summary": "10/10 seeds match batch, single-step and repeat hashes (first hash=0x632552193e58e081)",
+      "metrics": {
+        "passed": 10
+      },
+      "perSeed": [
+        {
+          "seed": 101,
+          "hashBatch": "632552193e58e081",
+          "hashSingle": "632552193e58e081",
+          "hashRepeat": "632552193e58e081",
+          "pass": true
+        },
+        {
+          "seed": 102,
+          "hashBatch": "5b4948a4eea7a2a9",
+          "hashSingle": "5b4948a4eea7a2a9",
+          "hashRepeat": "5b4948a4eea7a2a9",
+          "pass": true
+        },
+        {
+          "seed": 103,
+          "hashBatch": "8e10a1e5e601e25c",
+          "hashSingle": "8e10a1e5e601e25c",
+          "hashRepeat": "8e10a1e5e601e25c",
+          "pass": true
+        },
+        {
+          "seed": 104,
+          "hashBatch": "ddb0af7555d51808",
+          "hashSingle": "ddb0af7555d51808",
+          "hashRepeat": "ddb0af7555d51808",
+          "pass": true
+        },
+        {
+          "seed": 105,
+          "hashBatch": "a01845f4f0037540",
+          "hashSingle": "a01845f4f0037540",
+          "hashRepeat": "a01845f4f0037540",
+          "pass": true
+        },
+        {
+          "seed": 106,
+          "hashBatch": "a6701d204a31da7c",
+          "hashSingle": "a6701d204a31da7c",
+          "hashRepeat": "a6701d204a31da7c",
+          "pass": true
+        },
+        {
+          "seed": 107,
+          "hashBatch": "3325bad92ba8ce06",
+          "hashSingle": "3325bad92ba8ce06",
+          "hashRepeat": "3325bad92ba8ce06",
+          "pass": true
+        },
+        {
+          "seed": 108,
+          "hashBatch": "1956a9440b25e532",
+          "hashSingle": "1956a9440b25e532",
+          "hashRepeat": "1956a9440b25e532",
+          "pass": true
+        },
+        {
+          "seed": 109,
+          "hashBatch": "c2faaf87028687a0",
+          "hashSingle": "c2faaf87028687a0",
+          "hashRepeat": "c2faaf87028687a0",
+          "pass": true
+        },
+        {
+          "seed": 110,
+          "hashBatch": "ffecf8080711b14c",
+          "hashSingle": "ffecf8080711b14c",
+          "hashRepeat": "ffecf8080711b14c",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "name": "trail",
+      "rulesVersion": 9,
+      "pass": true,
+      "passRule": "median corridorShare(scent) >= 1.5x control AND delta >= +0.05; scent > control in >= 80% of seeds; median foodDelivered(scent) > 0",
+      "clauses": {
+        "concentration": true,
+        "wins": true,
+        "delivers": true
+      },
+      "summary": "corridor med 73.8% vs ctrl 25.8% (2.86x, delta 47.3pp), wins 10/10, deliv med 553 vs 234",
+      "metrics": {
+        "medScent": 0.7377642620245454,
+        "medCtrl": 0.2580374049315298,
+        "medDelta": 0.47342255450299436,
+        "ratio": 2.8591368845160683,
+        "wins": 10,
+        "medDeliv": 553,
+        "medCtrlDeliv": 233.5
+      },
+      "perSeed": [
+        {
+          "seed": 101,
+          "scentShare": 0.7769929364278506,
+          "noScentShare": 0.28511309836927934,
+          "delta": 0.4918798380585713,
+          "scentDelivered": 533,
+          "noScentDelivered": 221,
+          "beat": true
+        },
+        {
+          "seed": 102,
+          "scentShare": 0.7415557830092119,
+          "noScentShare": 0.2323180175529169,
+          "delta": 0.509237765456295,
+          "scentDelivered": 530,
+          "noScentDelivered": 208,
+          "beat": true
+        },
+        {
+          "seed": 103,
+          "scentShare": 0.7517241379310344,
+          "noScentShare": 0.2483324781939456,
+          "delta": 0.5033916597370889,
+          "scentDelivered": 581,
+          "noScentDelivered": 242,
+          "beat": true
+        },
+        {
+          "seed": 104,
+          "scentShare": 0.7339727410398789,
+          "noScentShare": 0.30531201650335227,
+          "delta": 0.4286607245365266,
+          "scentDelivered": 564,
+          "noScentDelivered": 247,
+          "beat": true
+        },
+        {
+          "seed": 105,
+          "scentShare": 0.7497512437810945,
+          "noScentShare": 0.22245322245322247,
+          "delta": 0.527298021327872,
+          "scentDelivered": 569,
+          "noScentDelivered": 199,
+          "beat": true
+        },
+        {
+          "seed": 106,
+          "scentShare": 0.6866359447004609,
+          "noScentShare": 0.2468421052631579,
+          "delta": 0.439793839437303,
+          "scentDelivered": 505,
+          "noScentDelivered": 207,
+          "beat": true
+        },
+        {
+          "seed": 107,
+          "scentShare": 0.713773681515617,
+          "noScentShare": 0.2625322997416021,
+          "delta": 0.45124138177401496,
+          "scentDelivered": 501,
+          "noScentDelivered": 227,
+          "beat": true
+        },
+        {
+          "seed": 108,
+          "scentShare": 0.7281648675171737,
+          "noScentShare": 0.2774390243902439,
+          "delta": 0.45072584312692976,
+          "scentDelivered": 602,
+          "noScentDelivered": 267,
+          "beat": true
+        },
+        {
+          "seed": 109,
+          "scentShare": 0.7325988983475212,
+          "noScentShare": 0.2776336274001038,
+          "delta": 0.45496527094741746,
+          "scentDelivered": 542,
+          "noScentDelivered": 240,
+          "beat": true
+        },
+        {
+          "seed": 110,
+          "scentShare": 0.7528035104826913,
+          "noScentShare": 0.2535425101214575,
+          "delta": 0.49926100036123383,
+          "scentDelivered": 598,
+          "noScentDelivered": 248,
+          "beat": true
+        }
+      ]
+    },
+    {
+      "name": "reroute",
+      "rulesVersion": 9,
+      "pass": true,
+      "passRule": "med pre >= 15/30s; wall crosses the trail (med band >= 10%, >= 5% in >= 80% seeds); no ant crosses the wall line within the wall, checked every tick, and med intrusion < 2%; drop vs paired no-wall control (med <= 70%, lower in >= 80% seeds); deliveries go round the wall ends (>= 90% of late deliveries, >= 10/30s, in >= 80% seeds); late deliveries >= 35% of the no-wall control in >= 80% seeds; med late > drop; rebound against the control in >= 80% seeds",
+      "clauses": {
+        "busyBefore": true,
+        "wallOnTrail": true,
+        "noPassThrough": true,
+        "drop": true,
+        "wentRound": true,
+        "floorVsControl": true,
+        "recovery": true,
+        "rebound": true
+      },
+      "summary": "pre 306/30s (band 24.7%) -> drop 83 vs ctrl 303 -> late 346.5 vs ctrl 637 (55.4%), went round 97.7% (10/10), through-wall crossings 0, floor 10/10, rebound 10/10",
+      "metrics": {
+        "medPre": 305.5,
+        "medPostVsCtrl": 0.5536834222596649,
+        "through": 0
+      },
+      "perSeed": [
+        {
+          "seed": 101,
+          "preRate": 311,
+          "dAtWall": 522,
+          "band": 0.2719435736677116,
+          "dropRate": 86,
+          "postRate": 343.5,
+          "roundRate": 337.5,
+          "roundShare": 0.982532751091703,
+          "through": 0,
+          "intrusion": 0,
+          "ctrlDropRate": 302,
+          "ctrlPostRate": 592,
+          "dropVsCtrl": 0.2847682119205298,
+          "postVsCtrl": 0.5802364864864865
+        },
+        {
+          "seed": 102,
+          "preRate": 296,
+          "dAtWall": 516,
+          "band": 0.2670957361222848,
+          "dropRate": 80,
+          "postRate": 332.5,
+          "roundRate": 324.5,
+          "roundShare": 0.9759398496240601,
+          "through": 0,
+          "intrusion": 0,
+          "ctrlDropRate": 316,
+          "ctrlPostRate": 643,
+          "dropVsCtrl": 0.25316455696202533,
+          "postVsCtrl": 0.5171073094867807
+        },
+        {
+          "seed": 103,
+          "preRate": 323,
+          "dAtWall": 575,
+          "band": 0.23636363636363636,
+          "dropRate": 90,
+          "postRate": 383.5,
+          "roundRate": 374,
+          "roundShare": 0.9752281616688396,
+          "through": 0,
+          "intrusion": 0,
+          "ctrlDropRate": 322,
+          "ctrlPostRate": 700.5,
+          "dropVsCtrl": 0.2795031055900621,
+          "postVsCtrl": 0.5474660956459672
+        },
+        {
+          "seed": 104,
+          "preRate": 300,
+          "dAtWall": 557,
+          "band": 0.23446105428796224,
+          "dropRate": 80,
+          "postRate": 349.5,
+          "roundRate": 341.5,
+          "roundShare": 0.977110157367668,
+          "through": 0,
+          "intrusion": 0,
+          "ctrlDropRate": 306,
+          "ctrlPostRate": 660,
+          "dropVsCtrl": 0.26143790849673204,
+          "postVsCtrl": 0.5295454545454545
+        },
+        {
+          "seed": 105,
+          "preRate": 298,
+          "dAtWall": 561,
+          "band": 0.24942263279445728,
+          "dropRate": 96,
+          "postRate": 372.5,
+          "roundRate": 365,
+          "roundShare": 0.9798657718120806,
+          "through": 0,
+          "intrusion": 0,
+          "ctrlDropRate": 322,
+          "ctrlPostRate": 670.5,
+          "dropVsCtrl": 0.2981366459627329,
+          "postVsCtrl": 0.5555555555555556
+        },
+        {
+          "seed": 106,
+          "preRate": 278,
+          "dAtWall": 494,
+          "band": 0.23713826366559485,
+          "dropRate": 102,
+          "postRate": 327.5,
+          "roundRate": 317.5,
+          "roundShare": 0.9694656488549618,
+          "through": 0,
+          "intrusion": 0,
+          "ctrlDropRate": 288,
+          "ctrlPostRate": 593.5,
+          "dropVsCtrl": 0.3541666666666667,
+          "postVsCtrl": 0.5518112889637742
+        },
+        {
+          "seed": 107,
+          "preRate": 289,
+          "dAtWall": 490,
+          "band": 0.25441412520064205,
+          "dropRate": 80,
+          "postRate": 316.5,
+          "roundRate": 308,
+          "roundShare": 0.9746835443037974,
+          "through": 0,
+          "intrusion": 0,
+          "ctrlDropRate": 298,
+          "ctrlPostRate": 568.5,
+          "dropVsCtrl": 0.2684563758389262,
+          "postVsCtrl": 0.5567282321899736
+        },
+        {
+          "seed": 108,
+          "preRate": 313,
+          "dAtWall": 596,
+          "band": 0.23888470233609646,
+          "dropRate": 74,
+          "postRate": 377,
+          "roundRate": 370,
+          "roundShare": 0.9814323607427056,
+          "through": 0,
+          "intrusion": 0,
+          "ctrlDropRate": 278,
+          "ctrlPostRate": 662,
+          "dropVsCtrl": 0.26618705035971224,
+          "postVsCtrl": 0.5694864048338368
+        },
+        {
+          "seed": 109,
+          "preRate": 311,
+          "dAtWall": 537,
+          "band": 0.24380804953560373,
+          "dropRate": 78,
+          "postRate": 323,
+          "roundRate": 318.5,
+          "roundShare": 0.9860681114551083,
+          "through": 0,
+          "intrusion": 0,
+          "ctrlDropRate": 280,
+          "ctrlPostRate": 631,
+          "dropVsCtrl": 0.2785714285714286,
+          "postVsCtrl": 0.5118858954041204
+        },
+        {
+          "seed": 110,
+          "preRate": 313,
+          "dAtWall": 587,
+          "band": 0.26865671641791045,
+          "dropRate": 86,
+          "postRate": 353,
+          "roundRate": 344.5,
+          "roundShare": 0.9759206798866855,
+          "through": 0,
+          "intrusion": 0,
+          "ctrlDropRate": 304,
+          "ctrlPostRate": 626.5,
+          "dropVsCtrl": 0.28289473684210525,
+          "postVsCtrl": 0.5634477254588987
+        }
+      ]
+    },
+    {
+      "name": "switch",
+      "rulesVersion": 9,
+      "pass": true,
+      "passRule": "path share flips A->B (A>B before and B>A after in >= 80% seeds, med differences >= 5pp; med post deliveries >= 15) and beats scent=0 on share of B (med and paired gain >= +10pp, wins >= 80%); completed B trips after the switch >= 50% of the earlier A trip rate in >= 80% seeds; completed B trips >= 1.5x the scent=0 control (median ratio, and in >= 80% seeds)",
+      "clauses": {
+        "pathOnA": true,
+        "pathMovesToB": true,
+        "delivers": true,
+        "scentShare": true,
+        "tripsMove": true,
+        "scentTrips": true
+      },
+      "summary": "trips/30s A before 306 -> B after 566 vs noScent 85 (6.98x); B path share 81.1% vs noScent 23.1%",
+      "metrics": {
+        "diffBefore": 0.762990989559541,
+        "diffAfter": 0.7847791547911642,
+        "medTripRatio": 6.978626389284697
+      },
+      "perSeed": [
+        {
+          "seed": 101,
+          "shareA1": 0.8579277864992151,
+          "shareB1": 0.038461538461538464,
+          "shareA2": 0.022388059701492536,
+          "shareB2": 0.7932213930348259,
+          "tripsA1": 311,
+          "tripsB2": 548.25,
+          "delivAfter": 1302,
+          "ctrlShareB2": 0.28811524609843936,
+          "ctrlTripsB2": 110.25,
+          "ctrlDelivAfter": 348,
+          "gain": 0.5051061469363864,
+          "tripRatio": 4.9727891156462585
+        },
+        {
+          "seed": 102,
+          "shareA1": 0.8252818035426731,
+          "shareB1": 0.040257648953301126,
+          "shareA2": 0.026948989412897015,
+          "shareB2": 0.8075072184793071,
+          "tripsA1": 296,
+          "tripsB2": 524.25,
+          "delivAfter": 1240,
+          "ctrlShareB2": 0.20429407937540664,
+          "ctrlTripsB2": 66.75,
+          "ctrlDelivAfter": 227,
+          "gain": 0.6032131391039004,
+          "tripRatio": 7.853932584269663
+        },
+        {
+          "seed": 103,
+          "shareA1": 0.7968036529680366,
+          "shareB1": 0.03729071537290715,
+          "shareA2": 0.022366097704532076,
+          "shareB2": 0.8304885226603884,
+          "tripsA1": 323,
+          "tripsB2": 634.5,
+          "delivAfter": 1463,
+          "ctrlShareB2": 0.2274019329164298,
+          "ctrlTripsB2": 90.75,
+          "ctrlDelivAfter": 334,
+          "gain": 0.6030865897439586,
+          "tripRatio": 6.991735537190083
+        },
+        {
+          "seed": 104,
+          "shareA1": 0.8,
+          "shareB1": 0.04251968503937008,
+          "shareA2": 0.023774581743469327,
+          "shareB2": 0.843263868506017,
+          "tripsA1": 300,
+          "tripsB2": 638.25,
+          "delivAfter": 1493,
+          "ctrlShareB2": 0.23674698795180724,
+          "ctrlTripsB2": 86.25,
+          "ctrlDelivAfter": 269,
+          "gain": 0.6065168805542097,
+          "tripRatio": 7.4
+        },
+        {
+          "seed": 105,
+          "shareA1": 0.8109992254066615,
+          "shareB1": 0.045701006971340045,
+          "shareA2": 0.024556213017751478,
+          "shareB2": 0.7937869822485207,
+          "tripsA1": 298,
+          "tripsB2": 582.75,
+          "delivAfter": 1423,
+          "ctrlShareB2": 0.24350205198358413,
+          "ctrlTripsB2": 80.25,
+          "ctrlDelivAfter": 242,
+          "gain": 0.5502849302649366,
+          "tripRatio": 7.261682242990654
+        },
+        {
+          "seed": 106,
+          "shareA1": 0.7745571658615137,
+          "shareB1": 0.04589371980676329,
+          "shareA2": 0.027804410354745925,
+          "shareB2": 0.8149568552253116,
+          "tripsA1": 278,
+          "tripsB2": 518.25,
+          "delivAfter": 1260,
+          "ctrlShareB2": 0.2898742554599603,
+          "ctrlTripsB2": 102,
+          "ctrlDelivAfter": 267,
+          "gain": 0.5250825997653512,
+          "tripRatio": 5.080882352941177
+        },
+        {
+          "seed": 107,
+          "shareA1": 0.8112449799196787,
+          "shareB1": 0.04578313253012048,
+          "shareA2": 0.02299233588803732,
+          "shareB2": 0.8053982005998,
+          "tripsA1": 289,
+          "tripsB2": 526.5,
+          "delivAfter": 1243,
+          "ctrlShareB2": 0.22329511164755583,
+          "ctrlTripsB2": 82.5,
+          "ctrlDelivAfter": 285,
+          "gain": 0.5821030889522443,
+          "tripRatio": 6.381818181818182
+        },
+        {
+          "seed": 108,
+          "shareA1": 0.7685325264750378,
+          "shareB1": 0.04311649016641452,
+          "shareA2": 0.02214022140221402,
+          "shareB2": 0.8186204938972467,
+          "tripsA1": 313,
+          "tripsB2": 606,
+          "delivAfter": 1429,
+          "ctrlShareB2": 0.22185430463576158,
+          "ctrlTripsB2": 87,
+          "ctrlDelivAfter": 276,
+          "gain": 0.5967661892614851,
+          "tripRatio": 6.9655172413793105
+        },
+        {
+          "seed": 109,
+          "shareA1": 0.7995337995337995,
+          "shareB1": 0.03885003885003885,
+          "shareA2": 0.033813400125234816,
+          "shareB2": 0.7357545397620538,
+          "tripsA1": 311,
+          "tripsB2": 496.5,
+          "delivAfter": 1228,
+          "ctrlShareB2": 0.18893466745144202,
+          "ctrlTripsB2": 74.25,
+          "ctrlDelivAfter": 271,
+          "gain": 0.5468198723106118,
+          "tripRatio": 6.686868686868687
+        },
+        {
+          "seed": 110,
+          "shareA1": 0.8186606471030851,
+          "shareB1": 0.033860045146726865,
+          "shareA2": 0.026583710407239818,
+          "shareB2": 0.8192873303167421,
+          "tripsA1": 313,
+          "tripsB2": 595.5,
+          "delivAfter": 1445,
+          "ctrlShareB2": 0.23438466295609153,
+          "ctrlTripsB2": 83.25,
+          "ctrlDelivAfter": 246,
+          "gain": 0.5849026673606506,
+          "tripRatio": 7.153153153153153
+        }
+      ]
+    },
+    {
+      "name": "growth",
+      "rulesVersion": 9,
+      "pass": true,
+      "passRule": "fed >= 1.5x start in >= 80% seeds (med >= 150), births in every fed seed; alive = births - deaths, food from heaps = delivered + carried + lost with ants (a dead ant drops its load as a new heap; past the drop limit it is lost), and food eaten (start store + delivered - stored) never below one load per birth nor above brood plus adult refills, at every sample; a foodless colony of 3000: the store empties in every seed, no births 45 s after it did, hunger is >= 5% of later deaths and >= 10x its share in the fed colony (>= 80% seeds), alive 180 s after empty <= 50% of alive at empty (>= 80% seeds); a foodless colony of 100 ends <= 0.5x start in >= 80% seeds (med <= 50); fed > starved in all seeds",
+      "clauses": {
+        "fedGrows": true,
+        "fedBirths": true,
+        "accounting": true,
+        "storeEmpties": true,
+        "birthsStop": true,
+        "hungerKills": true,
+        "collapses": true,
+        "starvedShrinks": true,
+        "fedBeatsStarved": true
+      },
+      "summary": "fed med 1807 (births 2113, accounting violations 0) vs starved med 30; store empty at tick 1260 with 3004 alive -> 0, hunger 42.3% of deaths (fed 1.5%)",
+      "metrics": {
+        "medFed": 1807,
+        "medStarved": 29.5,
+        "violations": 0
+      },
+      "perSeed": [
+        {
+          "seed": 101,
+          "fedStart": 100,
+          "fedEnd": 1827,
+          "fedBirths": 2110,
+          "violations": 0,
+          "fedHungerShare": 0.010443864229765013,
+          "firstViolation": null,
+          "starvedStart": 100,
+          "starvedEnd": 32,
+          "emptyTick": 1230,
+          "aliveAtEmpty": 3002,
+          "aliveAfter": 0,
+          "birthsAfterEmpty": 0,
+          "hungerShare": 0.4253139458030403
+        },
+        {
+          "seed": 102,
+          "fedStart": 100,
+          "fedEnd": 1799,
+          "fedBirths": 2118,
+          "violations": 0,
+          "fedHungerShare": 0.014319809069212411,
+          "firstViolation": null,
+          "starvedStart": 100,
+          "starvedEnd": 29,
+          "emptyTick": 1230,
+          "aliveAtEmpty": 3002,
+          "aliveAfter": 0,
+          "birthsAfterEmpty": 0,
+          "hungerShare": 0.42233972240581624
+        },
+        {
+          "seed": 103,
+          "fedStart": 100,
+          "fedEnd": 1808,
+          "fedBirths": 2119,
+          "violations": 0,
+          "fedHungerShare": 0.0170316301703163,
+          "firstViolation": null,
+          "starvedStart": 100,
+          "starvedEnd": 28,
+          "emptyTick": 1260,
+          "aliveAtEmpty": 3004,
+          "aliveAfter": 0,
+          "birthsAfterEmpty": 0,
+          "hungerShare": 0.4157303370786517
+        },
+        {
+          "seed": 104,
+          "fedStart": 100,
+          "fedEnd": 1805,
+          "fedBirths": 2125,
+          "violations": 0,
+          "fedHungerShare": 0.009523809523809525,
+          "firstViolation": null,
+          "starvedStart": 100,
+          "starvedEnd": 31,
+          "emptyTick": 1260,
+          "aliveAtEmpty": 3004,
+          "aliveAfter": 0,
+          "birthsAfterEmpty": 0,
+          "hungerShare": 0.42432253800396563
+        },
+        {
+          "seed": 105,
+          "fedStart": 100,
+          "fedEnd": 1809,
+          "fedBirths": 2117,
+          "violations": 0,
+          "fedHungerShare": 0.014705882352941176,
+          "firstViolation": null,
+          "starvedStart": 100,
+          "starvedEnd": 33,
+          "emptyTick": 1230,
+          "aliveAtEmpty": 3002,
+          "aliveAfter": 0,
+          "birthsAfterEmpty": 0,
+          "hungerShare": 0.42677685950413224
+        },
+        {
+          "seed": 106,
+          "fedStart": 100,
+          "fedEnd": 1807,
+          "fedBirths": 2113,
+          "violations": 0,
+          "fedHungerShare": 0.022167487684729065,
+          "firstViolation": null,
+          "starvedStart": 100,
+          "starvedEnd": 30,
+          "emptyTick": 1260,
+          "aliveAtEmpty": 3004,
+          "aliveAfter": 0,
+          "birthsAfterEmpty": 0,
+          "hungerShare": 0.42120911793855303
+        },
+        {
+          "seed": 107,
+          "fedStart": 100,
+          "fedEnd": 1801,
+          "fedBirths": 2111,
+          "violations": 0,
+          "fedHungerShare": 0.014634146341463415,
+          "firstViolation": null,
+          "starvedStart": 100,
+          "starvedEnd": 30,
+          "emptyTick": 1260,
+          "aliveAtEmpty": 3004,
+          "aliveAfter": 0,
+          "birthsAfterEmpty": 0,
+          "hungerShare": 0.4198876775685497
+        },
+        {
+          "seed": 108,
+          "fedStart": 100,
+          "fedEnd": 1774,
+          "fedBirths": 2112,
+          "violations": 0,
+          "fedHungerShare": 0.01598173515981735,
+          "firstViolation": null,
+          "starvedStart": 100,
+          "starvedEnd": 24,
+          "emptyTick": 1260,
+          "aliveAtEmpty": 3004,
+          "aliveAfter": 0,
+          "birthsAfterEmpty": 0,
+          "hungerShare": 0.42286091840105716
+        },
+        {
+          "seed": 109,
+          "fedStart": 100,
+          "fedEnd": 1814,
+          "fedBirths": 2110,
+          "violations": 0,
+          "fedHungerShare": 0.010101010101010102,
+          "firstViolation": null,
+          "starvedStart": 100,
+          "starvedEnd": 24,
+          "emptyTick": 1260,
+          "aliveAtEmpty": 3004,
+          "aliveAfter": 0,
+          "birthsAfterEmpty": 0,
+          "hungerShare": 0.4180977542932629
+        },
+        {
+          "seed": 110,
+          "fedStart": 100,
+          "fedEnd": 1807,
+          "fedBirths": 2099,
+          "violations": 0,
+          "fedHungerShare": 0.02040816326530612,
+          "firstViolation": null,
+          "starvedStart": 100,
+          "starvedEnd": 29,
+          "emptyTick": 1230,
+          "aliveAtEmpty": 3002,
+          "aliveAfter": 0,
+          "birthsAfterEmpty": 0,
+          "hungerShare": 0.4249834765366821
+        }
+      ]
+    },
+    {
+      "name": "shock",
+      "rulesVersion": 9,
+      "pass": true,
+      "passRule": "removedFrac in [0.35, 0.75] in every seed; median popEnd/popPre >= 0.85; net regrowth in >= 80% seeds; 0 extinctions; against a paired run without removal (ant limit 20000; neither run's ants plus brood ever reaches 98% of it): shocked <= 65% of control right after in >= 80% seeds, ends >= 75% of control (median) and closes the gap by >= 0.1 in >= 80% seeds; births from brood laid after the shock (births since shock minus brood present at shock) >= half the ants removed in >= 80% seeds",
+      "clauses": {
+        "regains": true,
+        "regrows": true,
+        "survives": true,
+        "controlUncapped": true,
+        "hurt": true,
+        "catchesUp": true,
+        "newBrood": true
+      },
+      "summary": "pre 390 -> shock 190 -> end 3978 vs no-shock 4432 (48% -> 83% of control), births from later brood >= 4261, peak ants+brood 10679",
+      "metrics": {
+        "medRec": 10.149892853114778,
+        "medRatioEnd": 0.8300878628799693,
+        "medNewLaid": 4261
+      },
+      "perSeed": [
+        {
+          "seed": 101,
+          "popPre": 389,
+          "popAfter": 185,
+          "removedFrac": 0.5244215938303342,
+          "removalTicks": 2,
+          "popEnd": 4607,
+          "broodAtShock": 432,
+          "peak": 8935,
+          "newLaidBirths": 4917,
+          "ctrlAtShock": 389,
+          "ctrlEnd": 5540,
+          "ctrlPeak": 10679,
+          "capped": false,
+          "ratioShock": 0.4755784061696658,
+          "ratioEnd": 0.8315884476534297
+        },
+        {
+          "seed": 102,
+          "popPre": 390,
+          "popAfter": 188,
+          "removedFrac": 0.517948717948718,
+          "removalTicks": 5,
+          "popEnd": 3466,
+          "broodAtShock": 349,
+          "peak": 6406,
+          "newLaidBirths": 3686,
+          "ctrlAtShock": 391,
+          "ctrlEnd": 4276,
+          "ctrlPeak": 8120,
+          "capped": false,
+          "ratioShock": 0.48081841432225064,
+          "ratioEnd": 0.8105706267539757
+        },
+        {
+          "seed": 103,
+          "popPre": 397,
+          "popAfter": 192,
+          "removedFrac": 0.5163727959697733,
+          "removalTicks": 2,
+          "popEnd": 4249,
+          "broodAtShock": 435,
+          "peak": 7873,
+          "newLaidBirths": 4553,
+          "ctrlAtShock": 397,
+          "ctrlEnd": 4831,
+          "ctrlPeak": 8824,
+          "capped": false,
+          "ratioShock": 0.4836272040302267,
+          "ratioEnd": 0.8795280480231836
+        },
+        {
+          "seed": 104,
+          "popPre": 383,
+          "popAfter": 191,
+          "removedFrac": 0.5013054830287206,
+          "removalTicks": 3,
+          "popEnd": 2891,
+          "broodAtShock": 362,
+          "peak": 5495,
+          "newLaidBirths": 3140,
+          "ctrlAtShock": 384,
+          "ctrlEnd": 3868,
+          "ctrlPeak": 7308,
+          "capped": false,
+          "ratioShock": 0.4973958333333333,
+          "ratioEnd": 0.7474146845915202
+        },
+        {
+          "seed": 105,
+          "popPre": 403,
+          "popAfter": 198,
+          "removedFrac": 0.5086848635235732,
+          "removalTicks": 2,
+          "popEnd": 4481,
+          "broodAtShock": 440,
+          "peak": 8484,
+          "newLaidBirths": 4778,
+          "ctrlAtShock": 403,
+          "ctrlEnd": 5408,
+          "ctrlPeak": 10342,
+          "capped": false,
+          "ratioShock": 0.4913151364764268,
+          "ratioEnd": 0.8285872781065089
+        },
+        {
+          "seed": 106,
+          "popPre": 410,
+          "popAfter": 200,
+          "removedFrac": 0.5121951219512195,
+          "removalTicks": 3,
+          "popEnd": 3797,
+          "broodAtShock": 406,
+          "peak": 6885,
+          "newLaidBirths": 4062,
+          "ctrlAtShock": 411,
+          "ctrlEnd": 4303,
+          "ctrlPeak": 7715,
+          "capped": false,
+          "ratioShock": 0.48661800486618007,
+          "ratioEnd": 0.8824076225888915
+        },
+        {
+          "seed": 107,
+          "popPre": 381,
+          "popAfter": 185,
+          "removedFrac": 0.5144356955380578,
+          "removalTicks": 6,
+          "popEnd": 3230,
+          "broodAtShock": 376,
+          "peak": 6038,
+          "newLaidBirths": 3456,
+          "ctrlAtShock": 383,
+          "ctrlEnd": 4033,
+          "ctrlPeak": 7643,
+          "capped": false,
+          "ratioShock": 0.4830287206266319,
+          "ratioEnd": 0.8008926357550211
+        },
+        {
+          "seed": 108,
+          "popPre": 402,
+          "popAfter": 196,
+          "removedFrac": 0.5124378109452736,
+          "removalTicks": 2,
+          "popEnd": 3858,
+          "broodAtShock": 437,
+          "peak": 7057,
+          "newLaidBirths": 4141,
+          "ctrlAtShock": 403,
+          "ctrlEnd": 4810,
+          "ctrlPeak": 8792,
+          "capped": false,
+          "ratioShock": 0.48635235732009924,
+          "ratioEnd": 0.8020790020790021
+        },
+        {
+          "seed": 109,
+          "popPre": 382,
+          "popAfter": 188,
+          "removedFrac": 0.5078534031413613,
+          "removalTicks": 3,
+          "popEnd": 4308,
+          "broodAtShock": 424,
+          "peak": 8008,
+          "newLaidBirths": 4621,
+          "ctrlAtShock": 383,
+          "ctrlEnd": 4478,
+          "ctrlPeak": 8377,
+          "capped": false,
+          "ratioShock": 0.4908616187989556,
+          "ratioEnd": 0.9620366234926306
+        },
+        {
+          "seed": 110,
+          "popPre": 379,
+          "popAfter": 183,
+          "removedFrac": 0.5171503957783641,
+          "removalTicks": 2,
+          "popEnd": 4097,
+          "broodAtShock": 406,
+          "peak": 7720,
+          "newLaidBirths": 4381,
+          "ctrlAtShock": 380,
+          "ctrlEnd": 4385,
+          "ctrlPeak": 8149,
+          "capped": false,
+          "ratioShock": 0.48157894736842105,
+          "ratioEnd": 0.9343215507411631
+        }
+      ]
+    },
+    {
+      "name": "inherit-genes",
+      "rulesVersion": 9,
+      "pass": true,
+      "passRule": "every seed: with one founder gene set, each first-generation child is within the mutation bound of it (traits 0.25 x rate, weights 1.0 x rate, unused genes 0) and some genes changed; with mutation off, every gene of every new child (>= 20) equals that gene of one of two earlier ants, and some child needs both",
+      "clauses": {
+        "mutationBounded": true,
+        "mutationHappens": true,
+        "fromParents": true,
+        "twoParents": true
+      },
+      "summary": "1083 first-generation children, 0 genes out of bounds; 2000 later children, 0 without two parents, 2000 needing both",
+      "metrics": {
+        "outside": 0,
+        "orphans": 0
+      },
+      "perSeed": [
+        {
+          "seed": 101,
+          "children": 98,
+          "outside": 0,
+          "changed": 6566,
+          "tested": 200,
+          "orphans": 0,
+          "mixed": 200
+        },
+        {
+          "seed": 102,
+          "children": 110,
+          "outside": 0,
+          "changed": 7370,
+          "tested": 200,
+          "orphans": 0,
+          "mixed": 200
+        },
+        {
+          "seed": 103,
+          "children": 111,
+          "outside": 0,
+          "changed": 7437,
+          "tested": 200,
+          "orphans": 0,
+          "mixed": 200
+        },
+        {
+          "seed": 104,
+          "children": 115,
+          "outside": 0,
+          "changed": 7705,
+          "tested": 200,
+          "orphans": 0,
+          "mixed": 200
+        },
+        {
+          "seed": 105,
+          "children": 112,
+          "outside": 0,
+          "changed": 7504,
+          "tested": 200,
+          "orphans": 0,
+          "mixed": 200
+        },
+        {
+          "seed": 106,
+          "children": 115,
+          "outside": 0,
+          "changed": 7705,
+          "tested": 200,
+          "orphans": 0,
+          "mixed": 200
+        },
+        {
+          "seed": 107,
+          "children": 104,
+          "outside": 0,
+          "changed": 6968,
+          "tested": 200,
+          "orphans": 0,
+          "mixed": 200
+        },
+        {
+          "seed": 108,
+          "children": 111,
+          "outside": 0,
+          "changed": 7437,
+          "tested": 200,
+          "orphans": 0,
+          "mixed": 200
+        },
+        {
+          "seed": 109,
+          "children": 106,
+          "outside": 0,
+          "changed": 7102,
+          "tested": 200,
+          "orphans": 0,
+          "mixed": 200
+        },
+        {
+          "seed": 110,
+          "children": 101,
+          "outside": 0,
+          "changed": 6767,
+          "tested": 200,
+          "orphans": 0,
+          "mixed": 200
+        }
+      ]
+    },
+    {
+      "name": "inherit-selection",
+      "rulesVersion": 9,
+      "pass": false,
+      "passRule": "compared at the same mean generation in both arms; only seeds that reached generation 3 with both arms alive count (>= 80% of seeds must reach 3, >= 80% must have both alive, >= 80% must do both); over those seeds: ||mean(dSel) - mean(dCtrl)||_2 >= 0.05; ||mean(dSel)||_2 > 1.5 * ||mean(dCtrl)||_2; >= 80% of all seeds count and match the top-gene sign",
+      "clauses": {
+        "generations": true,
+        "survive": true,
+        "enoughSeeds": true,
+        "shift": false,
+        "beatsRandom": true,
+        "consistent": true
+      },
+      "summary": "at generation 3.08: shift sel=0.018 ctrl=0.003 diff=0.019, top gene speed +0.018 (10/10), seeds counted 10/10 [failed: shift]",
+      "metrics": {
+        "medGen": 3.082130193710327,
+        "usable": 10,
+        "sel": 0.01751496514206944,
+        "ctl": 0.0027397940151366027,
+        "diff": 0.018923784783584443,
+        "topGene": "speed",
+        "meanDiff": [
+          0.017870740814359576,
+          0.0014704667757348467,
+          -0.001622386137168802,
+          0.0025046229207030144,
+          -0.0007273459029239176,
+          -0.0010389707016948747,
+          -0.004962558119953009,
+          -0.0012013462092520966
+        ]
+      },
+      "perSeed": [
+        {
+          "seed": 101,
+          "gen": 3.085308074951172,
+          "dSel": [
+            0.010632932186126709,
+            0.006806313991546631,
+            0.005769610404968262,
+            -0.0038558244705200195,
+            -0.0026693642139434814,
+            0.00018453598022460938,
+            -0.017322003841400146,
+            0.00047856569290161133
+          ],
+          "dCtrl": [
+            -0.006485714183271374,
+            -0.0006117565846901485,
+            0.0012624478212515111,
+            0.002891320098358241,
+            -0.006743012048017832,
+            0.00879566893795658,
+            0.0038496295294166982,
+            0.005883160946778432
+          ],
+          "diff": [
+            0.017118646369398083,
+            0.007418070576236779,
+            0.004507162583716751,
+            -0.0067471445688782605,
+            0.004073647834074351,
+            -0.00861113295773197,
+            -0.021171633370816845,
+            -0.0054045952538768205
+          ],
+          "selAlive": true,
+          "ctrlAlive": true
+        },
+        {
+          "seed": 102,
+          "gen": 3.0413122177124023,
+          "dSel": [
+            0.01408398151397705,
+            -0.004069983959197998,
+            0.0037823915481567383,
+            -0.002237975597381592,
+            0.002973794937133789,
+            0.012356996536254883,
+            -0.006545066833496094,
+            -0.007768094539642334
+          ],
+          "dCtrl": [
+            0.0014960040086597903,
+            -0.004088330295554554,
+            -0.005140958789382366,
+            -0.002184563744248358,
+            -0.0015978525091259188,
+            -0.00008804532604234083,
+            -0.008585991547244043,
+            -0.0017848532596207445
+          ],
+          "diff": [
+            0.01258797750531726,
+            0.000018346336356556137,
+            0.008923350337539104,
+            -0.00005341185313323393,
+            0.004571647446259708,
+            0.012445041862297224,
+            0.002040924713747949,
+            -0.0059832412800215895
+          ],
+          "selAlive": true,
+          "ctrlAlive": true
+        },
+        {
+          "seed": 103,
+          "gen": 3.066105842590332,
+          "dSel": [
+            0.023574650287628174,
+            -0.004041731357574463,
+            0.009805411100387573,
+            -0.006872892379760742,
+            0.0012635290622711182,
+            0.002343893051147461,
+            0.00953209400177002,
+            0.001721799373626709
+          ],
+          "dCtrl": [
+            -0.006111612073787409,
+            -0.0004008845437343256,
+            0.0019922350357308716,
+            -0.0009801129537840847,
+            -0.0023718098472914895,
+            -0.0010792943364092977,
+            -0.0007896223487773302,
+            0.002239219921873925
+          ],
+          "diff": [
+            0.029686262361415583,
+            -0.0036408468138401373,
+            0.007813176064656702,
+            -0.0058927794259766575,
+            0.0036353389095626076,
+            0.0034231873875567587,
+            0.01032171635054735,
+            -0.0005174205482472161
+          ],
+          "selAlive": true,
+          "ctrlAlive": true
+        },
+        {
+          "seed": 104,
+          "gen": 3.0813395977020264,
+          "dSel": [
+            0.01077181100845337,
+            0.014629244804382324,
+            -0.011727601289749146,
+            0.00001531839370727539,
+            -0.0029383599758148193,
+            0.00014668703079223633,
+            -0.007788181304931641,
+            -0.002195417881011963
+          ],
+          "dCtrl": [
+            0.0010643442473914355,
+            -0.0011193666498576782,
+            0.00047631848831602985,
+            -0.0047866844868539316,
+            -0.0037156734703300276,
+            0.0036753956187836057,
+            -0.001981090251392703,
+            -0.0004755140582906048
+          ],
+          "diff": [
+            0.009707466761061934,
+            0.015748611454240002,
+            -0.012203919778065175,
+            0.004802002880561207,
+            0.0007773134945152083,
+            -0.0035287085879913693,
+            -0.0058070910535389375,
+            -0.0017199038227213581
+          ],
+          "selAlive": true,
+          "ctrlAlive": true
+        },
+        {
+          "seed": 105,
+          "gen": 3.120051145553589,
+          "dSel": [
+            0.027208983898162842,
+            0.010306239128112793,
+            -0.0031851530075073242,
+            0.005131125450134277,
+            -0.006335034966468811,
+            -0.0032594799995422363,
+            -0.003603518009185791,
+            -0.003907680511474609
+          ],
+          "dCtrl": [
+            -0.001378248858491471,
+            0.00885983157455561,
+            0.000649070193203094,
+            -0.0016264759617276026,
+            -0.0013508209305300167,
+            0.0003192123766676547,
+            0.005001122769404676,
+            -0.0008349506434954801
+          ],
+          "diff": [
+            0.028587232756654313,
+            0.001446407553557183,
+            -0.0038342232007104182,
+            0.00675760141186188,
+            -0.004984214035938794,
+            -0.003578692376209891,
+            -0.008604640778590467,
+            -0.0030727298679791293
+          ],
+          "selAlive": true,
+          "ctrlAlive": true
+        },
+        {
+          "seed": 106,
+          "gen": 3.1103203296661377,
+          "dSel": [
+            0.026657700538635254,
+            0.007532477378845215,
+            -0.002537667751312256,
+            -0.0019178390502929688,
+            -0.009656935930252075,
+            -0.007191300392150879,
+            0.0004756450653076172,
+            -0.009828329086303711
+          ],
+          "dCtrl": [
+            0.0005622026727341023,
+            -0.001182310457661595,
+            -0.002778491960905183,
+            -0.002274341130847124,
+            0.0006262591934372286,
+            0.0016148661593696767,
+            -0.0008222620585923712,
+            0.00013949513771904787
+          ],
+          "diff": [
+            0.02609549786590115,
+            0.00871478783650681,
+            0.00024082420959292694,
+            0.0003565020805541552,
+            -0.010283195123689304,
+            -0.008806166551520556,
+            0.0012979071238999884,
+            -0.009967824224022759
+          ],
+          "selAlive": true,
+          "ctrlAlive": true
+        },
+        {
+          "seed": 107,
+          "gen": 3.0533642768859863,
+          "dSel": [
+            0.013887405395507812,
+            0.0018225908279418945,
+            -0.0034273862838745117,
+            0.01346355676651001,
+            0.0013641417026519775,
+            -0.0042403340339660645,
+            -0.017742395401000977,
+            0.0017528533935546875
+          ],
+          "dCtrl": [
+            -0.002042374366040045,
+            0.0019798318645107837,
+            0.0010296672573100185,
+            0.00581931676969305,
+            -0.0004865913828204782,
+            0.0037607737595801716,
+            0.0011929518427507002,
+            -0.002910293344129622
+          ],
+          "diff": [
+            0.015929779761547858,
+            -0.00015724103656888921,
+            -0.00445705354118453,
+            0.007644239996816959,
+            0.0018507330854724557,
+            -0.008001107793546236,
+            -0.018935347243751677,
+            0.004663146737684309
+          ],
+          "selAlive": true,
+          "ctrlAlive": true
+        },
+        {
+          "seed": 108,
+          "gen": 3.0589680671691895,
+          "dSel": [
+            0.012957930564880371,
+            -0.0070688724517822266,
+            -0.010709881782531738,
+            0.005976557731628418,
+            -0.0024732202291488647,
+            0.0013789534568786621,
+            -0.003883540630340576,
+            -0.0021268129348754883
+          ],
+          "dCtrl": [
+            -0.004691712206881138,
+            -0.005822511617972981,
+            -0.002589212059862289,
+            0.0029867567179707732,
+            0.003670554526553127,
+            0.002289564026773272,
+            -0.00040204817373357127,
+            -0.002654320084408468
+          ],
+          "diff": [
+            0.01764964277176151,
+            -0.0012463608338092458,
+            -0.008120669722669449,
+            0.0029898010136576447,
+            -0.006143774755701992,
+            -0.0009106105698946099,
+            -0.003481492456607005,
+            0.0005275071495329797
+          ],
+          "selAlive": true,
+          "ctrlAlive": true
+        },
+        {
+          "seed": 109,
+          "gen": 3.107398509979248,
+          "dSel": [
+            0.009189963340759277,
+            -0.01587778329849243,
+            -0.005466818809509277,
+            0.011462092399597168,
+            0.005794107913970947,
+            -0.0058525800704956055,
+            -0.010141134262084961,
+            0.007627010345458984
+          ],
+          "dCtrl": [
+            0.0033297069281436054,
+            -0.003682569057899876,
+            -0.0015090557719579234,
+            -0.000673908532261569,
+            0.001881311163533711,
+            -0.0015208543739532177,
+            0.00267552257327075,
+            -0.00021428104396092884
+          ],
+          "diff": [
+            0.005860256412615672,
+            -0.012195214240592556,
+            -0.003957763037551354,
+            0.012136000931858737,
+            0.003912796750437236,
+            -0.004331725696542388,
+            -0.012816656835355711,
+            0.007841291389419913
+          ],
+          "selAlive": true,
+          "ctrlAlive": true
+        },
+        {
+          "seed": 110,
+          "gen": 3.082920789718628,
+          "dSel": [
+            0.013261854648590088,
+            -0.009652912616729736,
+            -0.004914134740829468,
+            0.01000523567199707,
+            -0.00248602032661438,
+            0.005281269550323486,
+            0.006924152374267578,
+            0.0025783777236938477
+          ],
+          "dCtrl": [
+            -0.002222790929332308,
+            -0.0082510195419917,
+            0.0002206105461831087,
+            0.006951818932289355,
+            0.0021977323076162736,
+            -0.006228938716310806,
+            -0.0006065799766676871,
+            0.0009580700959831434
+          ],
+          "diff": [
+            0.015484645577922396,
+            -0.0014018930747380365,
+            -0.0051347452870125765,
+            0.003053416739707715,
+            -0.0046837526342306535,
+            0.011510208266634292,
+            0.007530732350935265,
+            0.0016203076277107042
+          ],
+          "selAlive": true,
+          "ctrlAlive": true
+        }
+      ]
+    },
+    {
+      "name": "survive",
+      "rulesVersion": 9,
+      "pass": true,
+      "passRule": "default settings, ant limit 5000: after 30 min at least 50 ants in >= 90% seeds; with key 2 = 0 and all food erased at the start, no adults and no brood after 15 min in every seed; food cut at min 8, back (key 2 = 0.4) at min 11: in >= 90% seeds there are ants at min 8, the count drops after the cut, lowest count in min 8-14 <= half of min 8 and count at min 18 >= 2x that lowest (and above 0); no food heap below 1 at any minute",
+      "clauses": {
+        "lives": true,
+        "diesWithoutFood": true,
+        "followsFood": true,
+        "noCrumbs": true
+      },
+      "summary": "30 min: 1609 ants (>=50 in 10/10); no food: 0 adults, 0 brood left; food cut: 1519 -> low 139 -> 1118 (10/10); heaps below 1 seen 0 times",
+      "metrics": {
+        "lived": 10,
+        "followed": 10
+      },
+      "perSeed": [
+        {
+          "seed": 101,
+          "endAlive": 1566,
+          "leftAdults": 0,
+          "leftBrood": 0,
+          "at8": 1468,
+          "low": 144,
+          "end": 1175,
+          "crumbs": 0
+        },
+        {
+          "seed": 102,
+          "endAlive": 1610,
+          "leftAdults": 0,
+          "leftBrood": 0,
+          "at8": 1099,
+          "low": 85,
+          "end": 973,
+          "crumbs": 0
+        },
+        {
+          "seed": 103,
+          "endAlive": 1649,
+          "leftAdults": 0,
+          "leftBrood": 0,
+          "at8": 1410,
+          "low": 133,
+          "end": 1061,
+          "crumbs": 0
+        },
+        {
+          "seed": 104,
+          "endAlive": 1700,
+          "leftAdults": 0,
+          "leftBrood": 0,
+          "at8": 1709,
+          "low": 130,
+          "end": 1235,
+          "crumbs": 0
+        },
+        {
+          "seed": 105,
+          "endAlive": 1576,
+          "leftAdults": 0,
+          "leftBrood": 0,
+          "at8": 1569,
+          "low": 119,
+          "end": 834,
+          "crumbs": 0
+        },
+        {
+          "seed": 106,
+          "endAlive": 1545,
+          "leftAdults": 0,
+          "leftBrood": 0,
+          "at8": 1408,
+          "low": 85,
+          "end": 781,
+          "crumbs": 0
+        },
+        {
+          "seed": 107,
+          "endAlive": 1608,
+          "leftAdults": 0,
+          "leftBrood": 0,
+          "at8": 1682,
+          "low": 201,
+          "end": 1455,
+          "crumbs": 0
+        },
+        {
+          "seed": 108,
+          "endAlive": 1588,
+          "leftAdults": 0,
+          "leftBrood": 0,
+          "at8": 1242,
+          "low": 169,
+          "end": 1641,
+          "crumbs": 0
+        },
+        {
+          "seed": 109,
+          "endAlive": 1722,
+          "leftAdults": 0,
+          "leftBrood": 0,
+          "at8": 1665,
+          "low": 191,
+          "end": 1366,
+          "crumbs": 0
+        },
+        {
+          "seed": 110,
+          "endAlive": 1609,
+          "leftAdults": 0,
+          "leftBrood": 0,
+          "at8": 1892,
+          "low": 167,
+          "end": 853,
+          "crumbs": 0
+        }
+      ]
+    }
+  ],
+  "bench": null
+}
