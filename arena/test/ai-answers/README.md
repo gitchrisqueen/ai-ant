@@ -49,14 +49,16 @@ random setups that brought home less.
 | `claude-3` | 2440.30 | 21 | -22.99 (-25.78 to -20.20) |
 | `default-rules` | 1742.25 | 16 | -45.02 (-48.79 to -41.24) |
 
-- The ten were asked with two slightly different versions of the text.
-- The Codex runs also saw the host's general instructions file.
+**Verdict**, with four ways in which this run left the plan. Each is set out above.
 
-**Verdict.**
+- Eight of the ten were asked with an older rules text.
+- The Codex runs also saw the host's general instructions file.
+- Gemini got one extra line in front of the text.
+- Two of the twelve rows were left out after their scores were known.
 
 - Point 1, passed: 10 of 10 answers became a valid entry without editing (at least 9 are needed).
 - Point 2, passed: the middle one of the ten brought home 3092.20 food, more than 95.8% of the random setups (at least
-  80% are needed).
+  80% are needed). It holds for any ten of the twelve: each of them beats at least 87.5% of the random setups.
 - Point 3: no answer brought home 5% more than `everything-at-maximum`, so nothing here says that an AI plays well.
 
 All ten counted answers brought home more than `default-rules`: 2440.30 to 3201.20 food, against 1742.25.

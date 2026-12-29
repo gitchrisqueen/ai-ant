@@ -297,8 +297,9 @@ export function assembleSingleHtml(parts) {
   for (const { name, source } of setupSources) {
     const id = `./arena/${name}`;
     addMod(id, source, parseModule(id, source).exports);
-    bundle += `  globalThis.__AI_ANT_ARENA_SETUP__ = __mods[${JSON.stringify(id)}];\n`;
   }
+  const last = setupSources.at(-1)?.name;
+  if (last) bundle += `  globalThis.__AI_ANT_ARENA_SETUP__ = __mods["./arena/${last}"];\n`;
   for (const m of modules) {
     addMod(m.id, m.src, m.exports);
   }
