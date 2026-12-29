@@ -1,0 +1,664 @@
+{
+  "engineSha256": "bf188c0a57fb8046d40850ce06f1145ac3bdbe33c843442aaea666d9d4c14b27",
+  "seeds": [
+    660001,
+    660002,
+    660003,
+    660004,
+    660005,
+    660006,
+    660007,
+    660008,
+    660009,
+    660010
+  ],
+  "worlds": [
+    "calm",
+    "moved"
+  ],
+  "ticks": 5400,
+  "randomSeed": 66,
+  "answers": [
+    {
+      "file": "claude-1.txt",
+      "assistant": "claude",
+      "ok": true,
+      "errors": []
+    },
+    {
+      "file": "claude-2.txt",
+      "assistant": "claude",
+      "ok": true,
+      "errors": []
+    },
+    {
+      "file": "claude-3.txt",
+      "assistant": "claude",
+      "ok": true,
+      "errors": []
+    },
+    {
+      "file": "claude-4.txt",
+      "assistant": "claude",
+      "ok": true,
+      "errors": []
+    },
+    {
+      "file": "claude-5.txt",
+      "assistant": "claude",
+      "ok": true,
+      "errors": []
+    },
+    {
+      "file": "codex-1.txt",
+      "assistant": "codex",
+      "ok": true,
+      "errors": []
+    },
+    {
+      "file": "codex-2.txt",
+      "assistant": "codex",
+      "ok": true,
+      "errors": []
+    },
+    {
+      "file": "codex-3.txt",
+      "assistant": "codex",
+      "ok": true,
+      "errors": []
+    },
+    {
+      "file": "codex-4.txt",
+      "assistant": "codex",
+      "ok": true,
+      "errors": []
+    },
+    {
+      "file": "codex-5.txt",
+      "assistant": "codex",
+      "ok": true,
+      "errors": []
+    }
+  ],
+  "point1": {
+    "pass": null,
+    "answers": 10,
+    "assistants": 2,
+    "valid": 10
+  },
+  "point2": {
+    "pass": null,
+    "middleFood": 3075.05,
+    "beatsRandomPercent": 95.83333333333333
+  },
+  "point3": [
+    {
+      "name": "claude-1.txt",
+      "food": 2995,
+      "beatsRandomPercent": 95.83333333333333,
+      "againstMaximum": {
+        "percent": -5.48472607927291,
+        "range": [
+          -8.200704980447172,
+          -2.7687471780986495
+        ]
+      },
+      "playsWell": false
+    },
+    {
+      "name": "claude-2.txt",
+      "food": 2829.35,
+      "beatsRandomPercent": 95.83333333333333,
+      "againstMaximum": {
+        "percent": -10.712257005806613,
+        "range": [
+          -12.740697346751546,
+          -8.683816664861682
+        ]
+      },
+      "playsWell": false
+    },
+    {
+      "name": "claude-3.txt",
+      "food": 2440.3,
+      "beatsRandomPercent": 87.5,
+      "againstMaximum": {
+        "percent": -22.989775309265337,
+        "range": [
+          -25.778745064607932,
+          -20.20080555392274
+        ]
+      },
+      "playsWell": false
+    },
+    {
+      "name": "claude-4.txt",
+      "food": 3007,
+      "beatsRandomPercent": 95.83333333333333,
+      "againstMaximum": {
+        "percent": -5.10603382984095,
+        "range": [
+          -7.126389750937007,
+          -3.0856779087448913
+        ]
+      },
+      "playsWell": false
+    },
+    {
+      "name": "claude-5.txt",
+      "food": 2860.45,
+      "beatsRandomPercent": 95.83333333333333,
+      "againstMaximum": {
+        "percent": -9.730812926028781,
+        "range": [
+          -11.277437342108605,
+          -8.184188509948957
+        ]
+      },
+      "playsWell": false
+    },
+    {
+      "name": "codex-1.txt",
+      "food": 3169.95,
+      "beatsRandomPercent": 100,
+      "againstMaximum": {
+        "percent": 0.036291340570562984,
+        "range": [
+          -2.0830093262097775,
+          2.155592007350904
+        ]
+      },
+      "playsWell": false
+    },
+    {
+      "name": "codex-2.txt",
+      "food": 3201.2,
+      "beatsRandomPercent": 100,
+      "againstMaximum": {
+        "percent": 1.0224690734662962,
+        "range": [
+          -0.9013994625773137,
+          2.9463376095099063
+        ]
+      },
+      "playsWell": false
+    },
+    {
+      "name": "codex-3.txt",
+      "food": 3146.75,
+      "beatsRandomPercent": 95.83333333333333,
+      "againstMaximum": {
+        "percent": -0.6958470083312295,
+        "range": [
+          -2.8427017319236065,
+          1.4510077152611482
+        ]
+      },
+      "playsWell": false
+    },
+    {
+      "name": "codex-4.txt",
+      "food": 3143.1,
+      "beatsRandomPercent": 95.83333333333333,
+      "againstMaximum": {
+        "percent": -0.8110325675334511,
+        "range": [
+          -2.341679086682299,
+          0.719613951615397
+        ]
+      },
+      "playsWell": false
+    },
+    {
+      "name": "codex-5.txt",
+      "food": 3160.95,
+      "beatsRandomPercent": 95.83333333333333,
+      "againstMaximum": {
+        "percent": -0.2477278465034082,
+        "range": [
+          -1.9611880981434582,
+          1.4657324051366416
+        ]
+      },
+      "playsWell": false
+    }
+  ],
+  "ai": [
+    {
+      "name": "claude-1.txt",
+      "food": 2995,
+      "beatsRandomPercent": 95.83333333333333,
+      "againstMaximum": {
+        "percent": -5.48472607927291,
+        "range": [
+          -8.200704980447172,
+          -2.7687471780986495
+        ]
+      }
+    },
+    {
+      "name": "claude-2.txt",
+      "food": 2829.35,
+      "beatsRandomPercent": 95.83333333333333,
+      "againstMaximum": {
+        "percent": -10.712257005806613,
+        "range": [
+          -12.740697346751546,
+          -8.683816664861682
+        ]
+      }
+    },
+    {
+      "name": "claude-3.txt",
+      "food": 2440.3,
+      "beatsRandomPercent": 87.5,
+      "againstMaximum": {
+        "percent": -22.989775309265337,
+        "range": [
+          -25.778745064607932,
+          -20.20080555392274
+        ]
+      }
+    },
+    {
+      "name": "claude-4.txt",
+      "food": 3007,
+      "beatsRandomPercent": 95.83333333333333,
+      "againstMaximum": {
+        "percent": -5.10603382984095,
+        "range": [
+          -7.126389750937007,
+          -3.0856779087448913
+        ]
+      }
+    },
+    {
+      "name": "claude-5.txt",
+      "food": 2860.45,
+      "beatsRandomPercent": 95.83333333333333,
+      "againstMaximum": {
+        "percent": -9.730812926028781,
+        "range": [
+          -11.277437342108605,
+          -8.184188509948957
+        ]
+      }
+    },
+    {
+      "name": "codex-1.txt",
+      "food": 3169.95,
+      "beatsRandomPercent": 100,
+      "againstMaximum": {
+        "percent": 0.036291340570562984,
+        "range": [
+          -2.0830093262097775,
+          2.155592007350904
+        ]
+      }
+    },
+    {
+      "name": "codex-2.txt",
+      "food": 3201.2,
+      "beatsRandomPercent": 100,
+      "againstMaximum": {
+        "percent": 1.0224690734662962,
+        "range": [
+          -0.9013994625773137,
+          2.9463376095099063
+        ]
+      }
+    },
+    {
+      "name": "codex-3.txt",
+      "food": 3146.75,
+      "beatsRandomPercent": 95.83333333333333,
+      "againstMaximum": {
+        "percent": -0.6958470083312295,
+        "range": [
+          -2.8427017319236065,
+          1.4510077152611482
+        ]
+      }
+    },
+    {
+      "name": "codex-4.txt",
+      "food": 3143.1,
+      "beatsRandomPercent": 95.83333333333333,
+      "againstMaximum": {
+        "percent": -0.8110325675334511,
+        "range": [
+          -2.341679086682299,
+          0.719613951615397
+        ]
+      }
+    },
+    {
+      "name": "codex-5.txt",
+      "food": 3160.95,
+      "beatsRandomPercent": 95.83333333333333,
+      "againstMaximum": {
+        "percent": -0.2477278465034082,
+        "range": [
+          -1.9611880981434582,
+          1.4657324051366416
+        ]
+      }
+    }
+  ],
+  "presets": [
+    {
+      "name": "everything-at-maximum",
+      "food": 3168.8,
+      "beatsRandomPercent": 100,
+      "againstMaximum": {
+        "percent": 0,
+        "range": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "name": "default-rules",
+      "food": 1742.25,
+      "beatsRandomPercent": 66.66666666666667,
+      "againstMaximum": {
+        "percent": -45.01861903559707,
+        "range": [
+          -48.79286214971845,
+          -41.24437592147568
+        ]
+      }
+    }
+  ],
+  "randoms": [
+    {
+      "name": "random-1",
+      "food": 221.4,
+      "beatsRandomPercent": 12.5,
+      "againstMaximum": {
+        "percent": -93.0131279979803,
+        "range": [
+          -94.42327866604663,
+          -91.60297732991398
+        ]
+      }
+    },
+    {
+      "name": "random-2",
+      "food": 879.3,
+      "beatsRandomPercent": 50,
+      "againstMaximum": {
+        "percent": -72.25132542287301,
+        "range": [
+          -74.52876452469154,
+          -69.97388632105447
+        ]
+      }
+    },
+    {
+      "name": "random-3",
+      "food": 2456.7,
+      "beatsRandomPercent": 87.5,
+      "againstMaximum": {
+        "percent": -22.472229235041656,
+        "range": [
+          -24.99608287095605,
+          -19.94837559912726
+        ]
+      }
+    },
+    {
+      "name": "random-4",
+      "food": 328.05,
+      "beatsRandomPercent": 20.833333333333332,
+      "againstMaximum": {
+        "percent": -89.64750063115375,
+        "range": [
+          -91.11568323975062,
+          -88.17931802255687
+        ]
+      }
+    },
+    {
+      "name": "random-5",
+      "food": 531.45,
+      "beatsRandomPercent": 29.166666666666668,
+      "againstMaximum": {
+        "percent": -83.228667003282,
+        "range": [
+          -84.7931261858452,
+          -81.66420782071879
+        ]
+      }
+    },
+    {
+      "name": "random-6",
+      "food": 2121.65,
+      "beatsRandomPercent": 79.16666666666667,
+      "againstMaximum": {
+        "percent": -33.045632416056556,
+        "range": [
+          -36.76210899765935,
+          -29.329155834453754
+        ]
+      }
+    },
+    {
+      "name": "random-7",
+      "food": 2214.95,
+      "beatsRandomPercent": 83.33333333333333,
+      "againstMaximum": {
+        "percent": -30.101300176723047,
+        "range": [
+          -32.12806929663828,
+          -28.074531056807814
+        ]
+      }
+    },
+    {
+      "name": "random-8",
+      "food": 134.45,
+      "beatsRandomPercent": 4.166666666666667,
+      "againstMaximum": {
+        "percent": -95.75706892198939,
+        "range": [
+          -96.84666526062047,
+          -94.6674725833583
+        ]
+      }
+    },
+    {
+      "name": "random-9",
+      "food": 200.4,
+      "beatsRandomPercent": 8.333333333333334,
+      "againstMaximum": {
+        "percent": -93.67583943448624,
+        "range": [
+          -94.7978174324977,
+          -92.55386143647478
+        ]
+      }
+    },
+    {
+      "name": "random-10",
+      "food": 542.9,
+      "beatsRandomPercent": 33.333333333333336,
+      "againstMaximum": {
+        "percent": -82.867331481949,
+        "range": [
+          -84.85064093399292,
+          -80.8840220299051
+        ]
+      }
+    },
+    {
+      "name": "random-11",
+      "food": 1251.35,
+      "beatsRandomPercent": 58.333333333333336,
+      "againstMaximum": {
+        "percent": -60.51028780610957,
+        "range": [
+          -63.205377975280314,
+          -57.81519763693883
+        ]
+      }
+    },
+    {
+      "name": "random-12",
+      "food": 992.2,
+      "beatsRandomPercent": 54.166666666666664,
+      "againstMaximum": {
+        "percent": -68.6884625094673,
+        "range": [
+          -71.73920461357031,
+          -65.63772040536429
+        ]
+      }
+    },
+    {
+      "name": "random-13",
+      "food": 376.25,
+      "beatsRandomPercent": 25,
+      "againstMaximum": {
+        "percent": -88.12642009593536,
+        "range": [
+          -89.54708753213559,
+          -86.70575265973517
+        ]
+      }
+    },
+    {
+      "name": "random-14",
+      "food": 2635.15,
+      "beatsRandomPercent": 91.66666666666667,
+      "againstMaximum": {
+        "percent": -16.84075990911386,
+        "range": [
+          -19.3975560461005,
+          -14.283963772127215
+        ]
+      }
+    },
+    {
+      "name": "random-15",
+      "food": 598.05,
+      "beatsRandomPercent": 41.666666666666664,
+      "againstMaximum": {
+        "percent": -81.12692501893461,
+        "range": [
+          -83.09605617099758,
+          -79.15779386687161
+        ]
+      }
+    },
+    {
+      "name": "random-16",
+      "food": 643,
+      "beatsRandomPercent": 45.833333333333336,
+      "againstMaximum": {
+        "percent": -79.70840696793739,
+        "range": [
+          -81.90569182106191,
+          -77.51112211481288
+        ]
+      }
+    },
+    {
+      "name": "random-17",
+      "food": 585.75,
+      "beatsRandomPercent": 37.5,
+      "againstMaximum": {
+        "percent": -81.51508457460238,
+        "range": [
+          -83.14452509941738,
+          -79.88564404978737
+        ]
+      }
+    },
+    {
+      "name": "random-18",
+      "food": 82.05,
+      "beatsRandomPercent": 0,
+      "againstMaximum": {
+        "percent": -97.41069174450895,
+        "range": [
+          -98.4693496397516,
+          -96.35203384926632
+        ]
+      }
+    },
+    {
+      "name": "random-19",
+      "food": 272.75,
+      "beatsRandomPercent": 16.666666666666668,
+      "againstMaximum": {
+        "percent": -91.39264074728604,
+        "range": [
+          -92.47267828319184,
+          -90.31260321138024
+        ]
+      }
+    },
+    {
+      "name": "random-20",
+      "food": 1490.9,
+      "beatsRandomPercent": 62.5,
+      "againstMaximum": {
+        "percent": -52.95064377682403,
+        "range": [
+          -55.79215798189491,
+          -50.10912957175316
+        ]
+      }
+    },
+    {
+      "name": "random-21",
+      "food": 1818.2,
+      "beatsRandomPercent": 70.83333333333333,
+      "againstMaximum": {
+        "percent": -42.62181267356728,
+        "range": [
+          -44.88549855308548,
+          -40.35812679404907
+        ]
+      }
+    },
+    {
+      "name": "random-22",
+      "food": 2045.6,
+      "beatsRandomPercent": 75,
+      "againstMaximum": {
+        "percent": -35.44559454683161,
+        "range": [
+          -40.379755586014134,
+          -30.51143350764908
+        ]
+      }
+    },
+    {
+      "name": "random-23",
+      "food": 1744.95,
+      "beatsRandomPercent": 66.66666666666667,
+      "againstMaximum": {
+        "percent": -44.93341327947488,
+        "range": [
+          -48.74786122319259,
+          -41.11896533575716
+        ]
+      }
+    },
+    {
+      "name": "random-24",
+      "food": 3162.65,
+      "beatsRandomPercent": 95.83333333333333,
+      "againstMaximum": {
+        "percent": -0.19407977783388033,
+        "range": [
+          -2.2557465636080503,
+          1.8675870079402894
+        ]
+      }
+    }
+  ]
+}

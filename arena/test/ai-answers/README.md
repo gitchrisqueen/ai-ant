@@ -30,3 +30,10 @@ Then run, from the repository root, after `./dev wasm`:
 ```bash
 node arena/ai-setup-pass.mjs --out arena/test/ai-answers/result.json
 ```
+- The rules text changed after these answers: it now says when a match is a draw, and one line about food heaps is
+  shorter. Its SHA-256 is now `7c7e0ac1bb235d3b6dd18450347cad4975d96260efd0178fe443b46ce994f085`. No range, option or
+  default changed. All ten answers are still valid, and none was asked again.
+
+[result.json](result.json) holds the run of 2026-12-29 with the default seeds: the engine's SHA-256, every setup and
+every number. `point1.pass` and `point2.pass` are `null`, which is no verdict.
+
