@@ -13,7 +13,6 @@ import {
   sanitizeScriptForHtml,
   loadValidatedArenaEntries,
   collectModules,
-  wrapModule,
   assembleSingleHtml,
   buildSite,
   readVersion,
@@ -290,32 +289,18 @@ test("buildSite picks up a new page module and nested imports without a hand-wri
   );
 });
 
-test("buildSite follows imports after regular expressions containing quotes", async () => {
+test("buildSite never drops an import that stands after other code, such as a regular expression with a quote", async () => {
+  const late = 'import { VAL } from "./helper.js";\n';
+  for (const before of ['const quote = /"/g;\n', "const single = /'/g;\n", "console.log(VAL);\n", "/* a */ const s = `\n`;\n"]) {
+    await withFixture({ "helper.js": 'export const VAL = "ok";\n', "app.js": before + late }, async (opts) => {
+      await assert.rejects(() => buildSite(opts), /Import after other code in \.\/app\.js \(move it to the top\)/);
+    });
+  }
   await withFixture(
-    {
-      "helper.js": 'export const VAL = "ok";\n',
-      "app.js": [
-        'const quote = /"/g;',
-        'import { AI_MODELS } from "./flags.js";',
-        "const single = /'/g;",
-        'import { VAL } from "./helper.js";',
-        'globalThis.__TEST_OUT__ = { AI_MODELS, VAL, q: quote.source, s: single.source };',
-        "",
-      ].join("\n"),
-    },
+    { "helper.js": 'export const VAL = "ok";\n', "app.js": "// one\n/* two\n * three */\n\n" + late + "const quote = /\"/g;\n" },
     async (opts) => {
       await buildSite(opts);
-      const html = readFileSync(opts.singleHtmlPath, "utf8");
-      assert.match(html, /__mods\["\.\/flags\.js"\]/);
-      assert.match(html, /__mods\["\.\/helper\.js"\]/);
-      const script = html.match(/<script>\n([\s\S]*?)\n  <\/script>/)[1];
-      delete globalThis.__TEST_OUT__;
-      try {
-        new Function(script)();
-        assert.deepEqual(globalThis.__TEST_OUT__, { AI_MODELS: false, VAL: "ok", q: '"', s: "'" });
-      } finally {
-        delete globalThis.__TEST_OUT__;
-      }
+      assert.match(readFileSync(opts.singleHtmlPath, "utf8"), /^const \{ VAL \} = __mods\["\.\/helper\.js"\];$/m);
     },
   );
 });
@@ -383,9 +368,11 @@ test("buildSite fails on an unhandled dynamic import, including in template stri
     "const load = (p) => import(p);\n",
     'const s = `${import("./lazy.js")}`;\n',
     '// import("./commented.js")\n',
+    'const load = () => import /* lazy */ ("./lazy.js");\n',
+    'const load = () => import // lazy\n("./lazy.js");\n',
   ]) {
     await withFixture({ "app.js": src }, async (opts) => {
-      await assert.rejects(() => buildSite(opts), /Unsupported dynamic import.*reword/);
+      await assert.rejects(() => buildSite(opts), /Unsupported (dynamic import|import form).*reword/);
     });
   }
 });
@@ -420,15 +407,7 @@ test("collectModules rejects case-clashing module files on case-sensitive filesy
   }
 });
 
-test("wrapModule fails on rewrite count mismatch and assembleSingleHtml fails on bad bundle order", () => {
-  assert.throws(
-    () => wrapModule("./a.js", 'import { x } from "./b.js";\nexport const y = x;\n', ["y"], { imports: 2, exports: 1 }),
-    /Import rewrite mismatch/,
-  );
-  assert.throws(
-    () => wrapModule("./a.js", 'import { x } from "./b.js";\nexport const y = x;\n', ["y"], { imports: 1, exports: 2 }),
-    /Export rewrite mismatch/,
-  );
+test("assembleSingleHtml fails on bad bundle order", () => {
   assert.throws(
     () =>
       assembleSingleHtml({
@@ -452,12 +431,26 @@ test("wrapModule fails on rewrite count mismatch and assembleSingleHtml fails on
   );
 });
 
+test("an exported name that ends in $ is not cut short", async () => {
+  await withFixture(
+    { "dep.js": "const x = 1;\nexport const x$ = x + 1;\n", "app.js": 'import { x } from "./dep.js";\nconsole.log(x);\n' },
+    async (opts) => {
+      await assert.rejects(() => buildSite(opts), /imports "x" from \.\/dep\.js, which does not export it/);
+      assert.deepEqual(collectModules(opts.webDir, "./dep.js")[0].exports, ["x$"]);
+    },
+  );
+});
+
 test("buildSite fails on import or export forms it does not understand, and on circular imports", async () => {
   const badExports = [
     "export default 42;\n",
     "const a = 1;\nexport { a };\n",
     'export * from "./other.js";\n',
     "export const { a } = { a: 1 };\n",
+    "export let a = 1;\n",
+    "export var a = 1;\n",
+    "const a = 1;\nexport const a\u00e9 = 2;\n",
+    "const a = 1;\nexport const a\\u0062 = 2;\n",
   ];
   for (const src of badExports) {
     await withFixture(
