@@ -34,18 +34,20 @@ const GENE_COLORS_DARK = [
   "#89a9d6",
 ];
 
-function setupCanvas(canvas) {
+export function setupCanvas(canvas) {
   const rect = canvas.getBoundingClientRect();
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 2);
   const w = Math.max(120, Math.round(rect.width));
   const h = Math.max(72, Math.round(rect.height));
-  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
+  const pw = Math.round(w * dpr);
+  const ph = Math.round(h * dpr);
+  if (canvas.width !== pw || canvas.height !== ph) {
+    canvas.width = pw;
+    canvas.height = ph;
   }
   const ctx = canvas.getContext("2d");
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  return { ctx, w, h };
+  if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h, dpr };
 }
 
 function drawGrid(ctx, w, h, pad, isDark) {

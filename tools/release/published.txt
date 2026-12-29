@@ -41,6 +41,7 @@ simulation/host.mjs
 simulation/index.html
 simulation/labels.js
 simulation/motion.js
+simulation/nest.js
 simulation/recording.js
 simulation/renderer.js
 simulation/runlog.js
