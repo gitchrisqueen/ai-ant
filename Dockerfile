@@ -1,6 +1,6 @@
 # Blood toolchain for AI_ANT: pinned release archive + clang and wasm-ld.
 # Build is done by ./dev; no sudo or host packages needed, only docker.
-FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 ARG BLOOD_VERSION=0.0.25
 ARG BLOOD_SHA256=0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84
