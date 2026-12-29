@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { parseSeeds, verdict } from "../ai-setup-pass.mjs";
+import { parseDropped, parseSeeds, verdict } from "../ai-setup-pass.mjs";
 import { SETTING_RANGES, checkEntry, createMatch, geneRange, scoreColonies } from "../index.js";
 import { OPTIONS } from "../options.js";
 import { convertAnswer, numbersOf, rulesText, MAX_ANSWER_BYTES } from "../setup.js";
@@ -211,4 +211,11 @@ test("point 2 needs ten playable entries, and the seeds can be passed in", () =>
   for (const bad of ["1,2,3", "1,1,2,3,4,5,6,7,8,9", "a,2,3,4,5,6,7,8,9,10", ""]) {
     assert.throws(() => parseSeeds(bad), /10 different/, bad);
   }
+});
+
+test("a dropped answer is named, and a name that is no answer is an error", () => {
+  const files = ["a-1.txt", "a-2.txt", "b-1.txt"];
+  assert.deepEqual(parseDropped(undefined, files), new Set());
+  assert.deepEqual(parseDropped("a-2.txt,b-1.txt", files), new Set(["a-2.txt", "b-1.txt"]));
+  assert.throws(() => parseDropped("c-1.txt", files), /no answer file/);
 });
