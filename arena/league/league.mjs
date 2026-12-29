@@ -67,9 +67,21 @@ function takenKeys(git, commit) {
   );
 }
 
+// A rename moves entries without changing them: each new file is one that was removed, with the same bytes and mode.
+function onlyRenames(changes) {
+  const removed = changes.filter((change) => change.status === "D").map((change) => change.was);
+  if (removed.length * 2 !== changes.length) return false;
+  return changes.every((change) => {
+    if (change.status === "D") return true;
+    const at = change.status === "A" ? removed.indexOf(`${change.mode} ${change.blob}`) : -1;
+    return at >= 0 && removed.splice(at, 1).length === 1;
+  });
+}
+
 /**
- * Returns the id of the entry to play if the pull request only adds one new entry, and null for an ordinary
- * pull request, which gets the full checks. A new entry mixed with other files is refused.
+ * Returns the id of the entry to play if the pull request adds one new entry and changes nothing else. A pull
+ * request that adds no file under entries/, or only renames entries, is ordinary: null, and it gets the full checks.
+ * Every other pull request that adds a file there is refused.
  * `fork` means the branch is in another repository, so the author may only add to their own folder. A branch
  * here was pushed by someone with write access, who may make a fork's pull request again.
  */
@@ -80,22 +92,22 @@ export function sortPullRequest(base, head, { login = "", fork = false, root = R
     .split("\0");
   const changes = [];
   for (let i = 0; i + 1 < raw.length; i += 2) {
-    const [, mode, , blob, status] = raw[i].split(" ");
-    changes.push({ mode, blob, status, path: raw[i + 1] });
+    const [oldMode, mode, oldBlob, blob, status] = raw[i].slice(1).split(" ");
+    changes.push({ mode, blob, was: `${oldMode} ${oldBlob}`, status, path: raw[i + 1] });
   }
   const inEntries = ({ path }) => /^arena\/league\/entries\//i.test(path);
-  const added = changes.find((change) => inEntries(change) && change.status === "A" && change.mode === "100644");
-  // A removed entry beside an added one is a rename.
-  if (!added || changes.some((change) => inEntries(change) && change.status === "D")) return null;
+  const added = changes.find((change) => inEntries(change) && change.status === "A");
+  if (!added || (changes.every(inEntries) && onlyRenames(changes))) return null;
   if (changes.length !== 1) refuse(ONE_FILE);
 
-  const { blob, path } = added;
+  const { mode, blob, path } = added;
   const found = ENTRY_PATH.exec(path);
   if (!found || found[1] === HOUSE) {
     refuse(`${ONE_FILE} The login is in lower case. The name is 3 to 24 characters of a-z, 0-9 and "-", and does not start or end with "-".`);
   }
   const [, folder, name] = found;
   if (fork && folder !== String(login).toLowerCase()) refuse("The folder must be your own GitHub login in lower case.");
+  if (mode !== "100644") refuse("An entry is a plain file: not a link, not a submodule, not executable.");
 
   if (Number(git("cat-file", "-s", blob)) > MAX_ENTRY_BYTES) refuse(`An entry is at most ${MAX_ENTRY_BYTES} bytes.`);
   const work = mkdtempSync(join(tmpdir(), "ai-ant-entry-"));
@@ -112,8 +124,9 @@ export function sortPullRequest(base, head, { login = "", fork = false, root = R
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
-  const own = git("ls-tree", "-z", "--name-only", `${head}:${ENTRIES}/${folder}`).toString("utf8").split("\0").filter(Boolean);
-  if (own.length > MAX_PER_FOLDER) refuse(`One folder holds at most ${MAX_PER_FOLDER} entries. Change one of yours instead.`);
+  // The merged folder is what the base branch has now, plus the new file.
+  const there = git("ls-tree", "-z", "--name-only", base, "--", `${ENTRIES}/${folder}/`).toString("utf8").split("\0").filter(Boolean);
+  if (there.length + 1 > MAX_PER_FOLDER) refuse(`One folder holds at most ${MAX_PER_FOLDER} entries. Change one of yours instead.`);
   return `${folder}/${name}`;
 }
 
@@ -194,7 +207,9 @@ function loadEngineAt(root, fake) {
 export function readRanking(root = ROOT) {
   try {
     const data = JSON.parse(readFileSync(join(root, "arena", "league", "standings.json"), "utf8"));
-    return Array.isArray(data?.rows) ? data : null;
+    // One bad row, and the file is not used at all.
+    const good = (row) => typeof row?.entry === "string" && row.entry !== "";
+    return Array.isArray(data?.rows) && data.rows.every(good) ? data : null;
   } catch {
     return null;
   }
@@ -203,7 +218,7 @@ export function readRanking(root = ROOT) {
 /** Up to MAX_OPPONENTS: the top of the standings for this engine, then the shipped setups, then other entries. */
 export function opponents(id, setups, standings, sha256) {
   const all = new Map([...setups.house, ...setups.league].map((setup) => [setup.id, setup]));
-  const ranked = standings?.engine?.moduleSha256 === sha256 ? standings.rows.map((row) => row?.entry) : [];
+  const ranked = standings?.engine?.moduleSha256 === sha256 ? standings.rows.map((row) => row.entry) : [];
   return [...new Set([...ranked, ...all.keys()])]
     .filter((other) => other !== id && all.has(other))
     .slice(0, MAX_OPPONENTS)
@@ -217,6 +232,7 @@ export async function playEntry(id, { root = ROOT, jobs = 2, fake = false } = {}
   if (!mine) throw new Error(`No such league entry: ${JSON.stringify(id)}`);
   const engine = await loadEngineAt(root, fake);
   const others = opponents(id, setups, readRanking(root), engine.sha256);
+  if (!others.length) throw new Error(`There is no setup to play against ${JSON.stringify(id)}.`);
   const matches = await playPairs(others.map((other) => [mine, other]), PULL_REQUEST_SEEDS, engine, { jobs, fake, root });
 
   const rows = others.map((other) => {
