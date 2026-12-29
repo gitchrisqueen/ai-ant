@@ -1267,6 +1267,87 @@ body:not(.is-watching) .watch-only {
   display: none;
 }
 
+/* Four rounds: two scores side by side, then a card for each round */
+.arena-rounds {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.arena-rounds[hidden] {
+  display: none;
+}
+.arena-rounds :is(h3, h4, p) {
+  margin: 0;
+}
+.arena-rounds h3 {
+  font-family: var(--font-serif);
+  font-size: 18px;
+}
+.arena-rounds h4 {
+  font-size: 13px;
+}
+.rounds-who {
+  overflow-wrap: anywhere;
+}
+.rounds-who .swatch {
+  margin-right: 5px;
+}
+.rounds-hint {
+  display: block;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.rounds-scores {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.rounds-scores :is(th, td) {
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.rounds-scores thead :is(th) {
+  border-top: 0;
+}
+.rounds-scores td b {
+  display: block;
+  font: 700 22px/1.3 var(--font-mono);
+}
+.rounds-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rounds-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+.rounds-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+.rounds-card button {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
 .arena-fold > summary {
   cursor: pointer;
   min-height: 32px;
@@ -1399,7 +1480,8 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
     display: none;
   }
 
-  .arena-go .primary-btn {
+  .arena-go .primary-btn,
+  #btn-arena-rounds {
     width: 100%;
   }
 

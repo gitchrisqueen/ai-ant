@@ -173,14 +173,18 @@ export function mountArenaViewer(page) {
   let rows = [];
   let fileToken = 0;
 
-  function show({ a, b, spec, recorded = null }, arena) {
+  function show({ a, b, spec, recorded = null, engine = page.engine }, arena) {
     if (page.isStandin) throw new Error(NO_STANDIN);
-    const names = [a.name, b.name];
+    // A round of four names the setups, and a solo round has nobody on the second side.
+    const { letters = ["A", "B"], empty, ...plain } = spec;
+    const solo = empty !== undefined;
+    const names = [a.name, solo ? "No rival" : b.name];
     if (recorded) moduleSha256 ??= arena.sha256Hex(page.moduleBytes);
     let shown = status.textContent; // the last match's line, so that the first report clears it
     // The score large, then what it counts: made once a match
     const cells = names.map((name, i) => {
       el(`watch-name-${i}`).textContent = name;
+      el(`watch-letter-${i}`).textContent = letters[i] ? `${letters[i]}: ` : "";
       const food = document.createElement("b");
       const ants = document.createTextNode("");
       el(`watch-score-${i}`).replaceChildren(food, ants);
@@ -204,9 +208,9 @@ export function mountArenaViewer(page) {
       const score = arena.scoreColonies(stats[0], stats[1]);
       // Nothing to say before either colony has brought food home
       const level = score.foodA || score.foodB ? "Level so far." : "";
-      let text = score.winner === "draw" ? level : standing(score, names);
+      let text = solo ? "" : score.winner === "draw" ? level : standing(score, names, letters);
       if (result) {
-        text = outcome(score, names);
+        text = solo ? `${letters[0]} alone brought home ${Math.round(score.foodA)} food.` : outcome(score, names, letters);
         el("watch-hash").textContent = result.ant_hash;
         el("watch-details").classList.remove("hidden");
         if (recorded) {
@@ -219,9 +223,9 @@ export function mountArenaViewer(page) {
       // The status is read aloud, so it changes only when it says something new.
       if (text !== shown) status.textContent = shown = text;
     };
-    const watch = createWatch(arena, page.engine, a, b, spec, onStep);
+    const watch = createWatch(arena, engine, a, b, plain, onStep);
     current?.watch.cancel();
-    current = { watch, a, b, spec, recorded };
+    current = { watch, a, b, spec, recorded, engine };
     el("watch-verdict").textContent = recorded ? "Replaying a recorded match. At the end the page says whether it went the same way." : "";
     delete el("watch-verdict").dataset.same;
     el("watch-details").classList.add("hidden");
@@ -230,7 +234,9 @@ export function mountArenaViewer(page) {
     foot.classList.remove("hidden");
     watch.report();
 
-    const link = encodeLink(a, b, spec);
+    // A link names a match of two colonies, so a solo round has none.
+    const link = solo ? null : encodeLink(a, b, plain);
+    el("watch-no-link").textContent = solo ? "A round without a rival has no link." : "These setups are too big for a link.";
     linkRow.classList.toggle("hidden", !link);
     el("watch-no-link").classList.toggle("hidden", Boolean(link));
     linkField.value = link ? `${location.href.split("#")[0]}${link}` : "";
@@ -339,5 +345,7 @@ export function mountArenaViewer(page) {
   window.addEventListener("hashchange", openLink);
   openLink();
 
-  return { mountSliders, syncSliders };
+  /** Shows one round on the field: { a, b, spec, engine }. */
+  const watchRound = async (match) => tryShow(match, await page.loadArena(), el("arena-progress"));
+  return { mountSliders, syncSliders, watchRound };
 }

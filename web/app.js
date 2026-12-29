@@ -23,6 +23,7 @@ import { buildWorld, createCheck, parseSeed, readRecording, MAX_FILE_BYTES, SEED
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { mountAiSetup } from "./ai-setup.js";
+import { mountRounds } from "./arena-rounds.js";
 import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
 import { createNestView } from "./nest.js";
 
@@ -1972,6 +1973,7 @@ async function boot() {
   let arenaSetupPromise = null;
   let activeArenaCancel = null;
   let arenaViewer = null;
+  let arenaRounds = null;
 
   function showValidEntry(side, statusEl, entry) {
     statusEl.textContent = `Valid entry: ${entry.name || "Unnamed"} (brain ${entry.brain ?? 0})`;
@@ -2093,8 +2095,21 @@ async function boot() {
               const textarea = side === "a" ? arenaJsonA : arenaJsonB;
               textarea.value = JSON.stringify(entry, null, 2);
               validateArenaJson(textarea, side === "a" ? arenaValidA : arenaValidB);
+              arenaRounds?.reset();
             },
           });
+        }
+        arenaRounds = mountRounds({
+          engine,
+          isStandin: loaded.isStandin,
+          loadArena: tryLoadArenaModule,
+          readSetup: readArenaSetup,
+          watch: (match) => arenaViewer?.watchRound(match),
+          busy: (on) => (btnArenaRun.disabled = btnArenaWatch.disabled = on || loaded.isStandin),
+        });
+        // Results belong to the setups, the seed and the length they were played with.
+        for (const form of [document.querySelector(".arena-grid"), document.getElementById("arena-options")]) {
+          for (const type of ["input", "change"]) form.addEventListener(type, () => arenaRounds.reset());
         }
         arenaJsonA.addEventListener("input", () => validateArenaJson(arenaJsonA, arenaValidA));
         arenaJsonB.addEventListener("input", () => validateArenaJson(arenaJsonB, arenaValidB));

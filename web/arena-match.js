@@ -85,20 +85,24 @@ export function createWatch(arena, engine, a, b, spec, onStep = () => {}) {
   return { world, report, result: () => result, cancel: () => match.cancel() };
 }
 
-const side = (winner, names) => `colony ${winner.toUpperCase()} (${names[winner === "a" ? 0 : 1]})`;
+// `names` and `letters` are by side of the field. The letters differ when setup B stands on the first side.
+const side = (winner, names, letters = ["A", "B"]) => {
+  const at = winner === "a" ? 0 : 1;
+  return `colony ${letters[at]} (${names[at]})`;
+};
 
 /** Who is ahead now. `score` comes from scoreColonies in arena/index.js. */
-export function standing({ winner }, names) {
-  return winner === "draw" ? "Level." : `Ahead: ${side(winner, names)}.`;
+export function standing({ winner }, names, letters) {
+  return winner === "draw" ? "Level." : `Ahead: ${side(winner, names, letters)}.`;
 }
 
 /** Who won and why, by the same rule that scored it. */
-export function outcome({ winner, reason, foodA, foodB }, names) {
+export function outcome({ winner, reason, foodA, foodB }, names, letters) {
   const [a, b] = [Math.round(foodA), Math.round(foodB)];
   if (reason === "both_died") return "Finished: a draw. Both colonies died out.";
   if (winner === "draw") return `Finished: a draw. Both colonies brought home ${a} food.`;
   const why = reason === "both_alive_food" ? `with ${Math.max(a, b)} food brought home to ${Math.min(a, b)}` : "because the other colony died out";
-  return `Finished: ${side(winner, names)} wins, ${why}.`;
+  return `Finished: ${side(winner, names, letters)} wins, ${why}.`;
 }
 
 /** Whether a finished match is the recorded one: the hash decides, and the recorded scores must agree. */
