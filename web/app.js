@@ -15,7 +15,7 @@ import {
 } from "./engine.js";
 import { applyActions } from "./strategist-apply.js";
 import { AI_MODELS } from "./flags.js";
-import { createCamera, MAX_ZOOM } from "./camera.js";
+import { createCamera, createFollow, followView, isTwoFingerDrag, MAX_ZOOM } from "./camera.js";
 import { strokePoints } from "./stroke.js";
 import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay } from "./runlog.js";
@@ -205,6 +205,7 @@ async function boot() {
     state.worldTick = 0;
     state.selectedAntId = -1;
     fieldFull.textContent = "";
+    followNote.textContent = "";
     state.history = [];
     state.stratHistory = [];
     state.lastSampleTick = -1;
@@ -708,6 +709,47 @@ async function boot() {
     }
   }
 
+  // --- Following the inspected ant (camera.js decides; nothing of it is saved or sent to the engine) ---
+  const FIELD = { w: WORLD_W, h: WORLD_H };
+  const follow = createFollow();
+  const btnFollow = document.getElementById("btn-follow");
+  const followNote = document.getElementById("follow-note");
+
+  btnFollow.addEventListener("click", () => {
+    if (follow.wanted) follow.letGo();
+    else follow.start();
+  });
+
+  // An ant that is no longer drawn and has no genes to read has died. Ids are never used again in a
+  // world, and every new world starts with no ant inspected, so no other ant can take its place.
+  function antDied(id) {
+    state.selectedAntId = -1;
+    inspEmpty.textContent = `Ant #${id} died. Click another ant to inspect it.`;
+    updateInspectorUI(null);
+    const stopped = follow.update(-1, camera.zoom);
+    followNote.textContent = `Ant ${id} died.`;
+    fieldStatus.textContent = stopped ? `Ant ${id} died. ${stopped}` : `Ant ${id} died.`;
+  }
+
+  // Once per drawn frame
+  function updateFollow(rec) {
+    const said = follow.update(state.selectedAntId, camera.zoom);
+    if (said) fieldStatus.textContent = said;
+    const shown = state.selectedAntId > 0 && camera.zoom > 1;
+    const label = follow.wanted ? "Stop following" : "Follow ant";
+    if (btnFollow.textContent !== label) btnFollow.textContent = label;
+    if (btnFollow.classList.contains("hidden") === shown) {
+      if (!shown && document.activeElement === btnFollow) canvas.focus({ preventScroll: true });
+      btnFollow.classList.toggle("hidden", !shown);
+    }
+    if (!rec || !follow.active) return;
+    const { view } = camera;
+    const next = followView(rec, view, camera.zoom, FIELD, Boolean(prefersReducedMotion?.matches));
+    if (next.x === view.x && next.y === view.y) return;
+    centreOn(next.x + next.w / 2, next.y + next.h / 2);
+    if (!fieldCursor.classList.contains("hidden")) showCursor();
+  }
+
   document.getElementById("btn-clear-inspector").addEventListener("click", () => {
     state.selectedAntId = -1;
     inspEmpty.textContent = "Click any ant on the field to inspect its state and inherited genes.";
@@ -980,13 +1022,16 @@ async function boot() {
       const nest = nestLabelAt(wx, wy);
       if (nest) {
         camera.zoomAt(0.5, 0.5, 4 / camera.zoom);
+        follow.letGo();
         centreOn(nest.x, nest.y);
         viewChanged();
         return "nest";
       }
       const id = pickAntAt(wx, wy);
       state.selectedAntId = id;
+      followNote.textContent = "";
       if (id > 0) {
+        follow.start();
         updateInspectorUI(findSelectedAntRecord());
         showInspector();
       } else {
@@ -1026,6 +1071,7 @@ async function boot() {
   let lastPaintTime = 0;
   let spaceHeld = false;
   let spaceUsed = false;
+  let dragFrom = null; // where a drag or a two-finger gesture began
 
   function paintAt(point) {
     applyCanvasTool(point.x, point.y);
@@ -1050,8 +1096,10 @@ async function boot() {
     pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     if (pointers.size > 1) {
       gesture = "pinch";
+      dragFrom = spread();
     } else if (middle || spaceHeld || state.tool === "pan") {
       gesture = "pan";
+      dragFrom = { x: ev.clientX, y: ev.clientY };
       spaceUsed = true;
       canvas.classList.add("is-panning");
     } else if (ev.pointerType === "touch") {
@@ -1080,6 +1128,7 @@ async function boot() {
       const before = spread();
       pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       const after = spread();
+      if (isTwoFingerDrag(dragFrom, after)) follow.letGo();
       camera.pan((after.x - before.x) / rect.width, (after.y - before.y) / rect.height);
       const at = fieldFraction(after.x, after.y);
       if (before.gap > 0) camera.zoomAt(at.fx, at.fy, after.gap / before.gap);
@@ -1088,6 +1137,7 @@ async function boot() {
     }
     pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     if (gesture === "pan") {
+      if (Math.hypot(ev.clientX - dragFrom.x, ev.clientY - dragFrom.y) > 3) follow.letGo();
       camera.pan((ev.clientX - last.x) / rect.width, (ev.clientY - last.y) / rect.height);
       viewChanged();
     } else if (gesture === "tap" && state.tool !== "inspect" && Math.hypot(ev.clientX - tapStart.x, ev.clientY - tapStart.y) > 8) {
@@ -1191,8 +1241,19 @@ async function boot() {
     else if (accepted === false && state.tool === "wall") fieldStatus.textContent = `No wall ${where}: it was refused. A wall cannot cover a nest.`;
     else if (accepted === false && state.tool === "food") fieldStatus.textContent = `No food added ${where}: it was refused.`;
     else if (state.tool !== "inspect") fieldStatus.textContent = `${TOOL_DONE[state.tool]} ${where}.`;
-    else if (state.selectedAntId > 0) fieldStatus.textContent = `Ant ${state.selectedAntId} selected. Its details are in the Ant Inspector.`;
+    else if (state.selectedAntId > 0) {
+      const said = follow.update(state.selectedAntId, camera.zoom);
+      fieldStatus.textContent = `Ant ${state.selectedAntId} selected. ${said || "Its details are in the Ant Inspector."}`;
+    }
     else fieldStatus.textContent = `No ant ${where}.`;
+  }
+
+  function revealCursor() {
+    const { x, y } = camera.view;
+    camera.reveal(cursor.x, cursor.y);
+    if (camera.view.x !== x || camera.view.y !== y) follow.letGo();
+    showCursor();
+    viewChanged();
   }
 
   canvas.addEventListener("keydown", (ev) => {
@@ -1204,9 +1265,7 @@ async function boot() {
       const from = { ...cursor };
       cursor.x = clamp(cursor.x + arrow[0] * step, 0, WORLD_W);
       cursor.y = clamp(cursor.y + arrow[1] * step, 0, WORLD_H);
-      camera.reveal(cursor.x, cursor.y);
-      showCursor();
-      viewChanged();
+      revealCursor();
       if (enterHeld && state.tool !== "inspect") {
         // A long step would leave gaps in a wall, so fill the way there. Food is placed once.
         const parts = state.tool === "food" ? 1 : Math.ceil(step / state.brushValue);
@@ -1217,9 +1276,7 @@ async function boot() {
       } else fieldStatus.textContent = `Cursor at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}.`;
     } else if (ev.key === "Enter") {
       ev.preventDefault();
-      camera.reveal(cursor.x, cursor.y);
-      showCursor();
-      viewChanged();
+      revealCursor();
       if (!ev.repeat) useToolAtCursor();
       enterHeld = true;
     }
@@ -2523,6 +2580,10 @@ async function boot() {
       return;
     }
     const selectedRec = findSelectedAntRecord();
+    if (!selectedRec && state.selectedAntId > 0 && !state.world.readGenes(state.selectedAntId, inspectorGenes)) {
+      antDied(state.selectedAntId);
+    }
+    updateFollow(selectedRec); // before drawing, so that this frame already holds the ant
 
     const renderStart = performance.now();
     renderer.render({
@@ -2702,6 +2763,7 @@ async function boot() {
     viewChanged();
     inspEmpty.textContent = "Click any ant on the field to inspect its state and inherited genes.";
     updateInspectorUI(null);
+    followNote.textContent = "";
     readAllBuffers();
     updateStatsUI();
     updateCharts();
