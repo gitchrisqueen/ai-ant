@@ -41,5 +41,5 @@ The test sets key 9 = 2 itself, before the first step. One colony per world, bot
   with no living ant fails this.
 - **The colony lives.** At the default key 3, at least 50 ants are alive at the end in at least 90% of seeds.
 
-`inherit-selection` was removed: it never passed, and one queen replaces that rule. Key 9 = 0 and 1 (workers
-breed) still work in the engine, but no scenario now checks that they give different results.
+`inherit-selection` was removed: it never passed, and one queen replaces that rule. The engine no longer has the
+rule in which workers bred.
