@@ -1796,6 +1796,14 @@ button.term-link:hover:not(:disabled) {
   display: none;
 }
 
+/* Shows or hides a panel, so it is marked but not filled like a chosen tool */
+.nest-toggle[aria-pressed="true"] {
+  background: var(--btn-bg);
+  color: var(--ink);
+  border-color: var(--ink);
+  box-shadow: inset 0 -3px 0 var(--ink);
+}
+
 .nest-close {
   font-size: 12px;
   padding: 2px 8px;
@@ -1806,6 +1814,7 @@ button.term-link:hover:not(:disabled) {
   margin: 0;
   font-size: 12px;
   line-height: 1.4;
+  max-width: 60ch;
   color: var(--muted);
 }
 
@@ -1881,12 +1890,14 @@ button.term-link:hover:not(:disabled) {
 
 /* Running text keeps a readable measure */
 .field-help,
-.touch-help,
+.touch-help {
+  max-width: 60ch;
+}
+
 .arena-slider-note,
 .arena-lead,
 #arena-replay p,
 #inheritance-note,
-.nest-note,
 .glossary dd {
   max-width: 70ch;
 }
