@@ -88,18 +88,19 @@ test("countAntsAtHome counts only state 2 per colony", () => {
   assert.deepEqual(countAntsAtHome(buf, 0), [0, 0]);
 });
 
-test("readColonyNest and formatNestSummary show queen while adults exist, match colony card rounding, and omit guessed laying status", () => {
-  // Full colony (e.g. 2 adults, 347 stored food, 0 eggs) must NOT claim "queen laying"
+test("readColonyNest and formatNestSummary match colony card rounding, omit queen state, and omit guessed laying status", () => {
+  // Full colony (e.g. 2 adults, 347 stored food, 0 eggs) must NOT claim "queen laying" or carry queen state
   const fullStats = new Float32Array(20);
   fullStats[1] = 2;
   fullStats[5] = 347;
   const full = readColonyNest(fullStats, 2);
-  assert.deepEqual(full, { alive: 2, eggs: 0, larvae: 0, pupae: 0, stored: 347, atHome: 2, queen: true });
+  assert.deepEqual(full, { alive: 2, eggs: 0, larvae: 0, pupae: 0, stored: 347, atHome: 2 });
+  assert.equal("queen" in full, false, "readColonyNest carries no queen condition or state");
   const fullSummary = formatNestSummary("Colony A", full);
   assert.doesNotMatch(fullSummary, /laying|resting/i);
   assert.equal(fullSummary, "Colony A nest: 347 stored food, 0 eggs, 0 larvae, 0 pupae, 2 ants at home.");
 
-  // Low food with living adults: queen is still shown, no "resting" or "low food" guess, and stored food rounds like Math.round(stats[5])
+  // Low food with living adults: no "resting" or "low food" guess, and stored food rounds like Math.round(stats[5])
   const lowStats = new Float32Array(20);
   lowStats[1] = 85;
   lowStats[2] = 1;
@@ -107,7 +108,6 @@ test("readColonyNest and formatNestSummary show queen while adults exist, match 
   lowStats[4] = 4;
   lowStats[5] = 9.6;
   const low = readColonyNest(lowStats, 1);
-  assert.equal(low.queen, true);
   assert.equal(low.stored, Math.round(lowStats[5]));
   assert.equal(
     formatNestSummary("Colony B", low),
@@ -127,7 +127,7 @@ test("readColonyNest and formatNestSummary show queen while adults exist, match 
   broodOnly[2] = 3;
   broodOnly[5] = 15;
   const noAdults = readColonyNest(broodOnly, 0);
-  assert.equal(noAdults.queen, false);
+  assert.equal("queen" in noAdults, false);
   assert.equal(
     formatNestSummary("Colony A", noAdults),
     "Colony A nest: no living adults; 15 stored food, 3 eggs, 0 larvae, 0 pupae, 0 ants at home.",
@@ -136,7 +136,7 @@ test("readColonyNest and formatNestSummary show queen while adults exist, match 
   // Dead colony: no adults and no brood
   const emptyStats = new Float32Array(20);
   const dead = readColonyNest(emptyStats, 0);
-  assert.equal(dead.queen, false);
+  assert.equal("queen" in dead, false);
   assert.equal(
     formatNestSummary("Colony A", dead),
     "Colony A nest: empty (no adults or brood); 0 stored food, 0 eggs, 0 larvae, 0 pupae, 0 ants at home.",
@@ -172,7 +172,7 @@ test("readSavedOpen and writeSavedOpen guard read and write of only the two save
   assert.doesNotThrow(() => writeSavedOpen(null, false));
 });
 
-test("drawNestCrossSection draws 1-to-1 marks up to 40, caps at 40, uses roundRect, distinguishes colonies, and draws a static queen", () => {
+test("drawNestCrossSection draws 1-to-1 marks up to 40, caps at 40 with plain count text, uses roundRect for chambers, distinguishes colonies, and always draws a fixed queen", () => {
   const makeColony = (n, alive = 100) => ({
     alive,
     stored: n,
@@ -180,7 +180,6 @@ test("drawNestCrossSection draws 1-to-1 marks up to 40, caps at 40, uses roundRe
     larvae: n,
     pupae: n,
     atHome: n,
-    queen: alive > 0,
   });
 
   const drawCallsFor = (colony, colonyIndex = 0, isDark = false) => {
@@ -194,17 +193,15 @@ test("drawNestCrossSection draws 1-to-1 marks up to 40, caps at 40, uses roundRe
   const r40 = drawCallsFor(makeColony(40));
   const r120 = drawCallsFor(makeColony(120));
 
+  assert.equal("queen" in r0.plan, false, "plan carries no queen condition or state");
   assert.equal(r17.plan.food.shown, 17);
   assert.equal(r40.plan.food.shown, 40);
   assert.equal(r120.plan.food.shown, 40);
   assert.equal(r120.plan.food.overflow, true);
 
-  // Uses Canvas roundRect for chambers and overflow badges
-  assert.ok(r0.calls.filter((c) => c[0] === "roundRect").length >= 6, "chambers use roundRect");
-  assert.ok(
-    r120.calls.filter((c) => c[0] === "roundRect").length > r0.calls.filter((c) => c[0] === "roundRect").length,
-    "overflow badges use roundRect",
-  );
+  // Uses Canvas roundRect for the 6 chambers and plain text (no badge rect) for overflow counts
+  assert.equal(r0.calls.filter((c) => c[0] === "roundRect").length, 6, "6 chambers use roundRect");
+  assert.equal(r120.calls.filter((c) => c[0] === "roundRect").length, 6, "overflow uses plain count text, no badge roundRect");
 
   // Shape draw count grows strictly from 0 -> 17 -> 40, then stays identical from 40 -> 120
   const ellipses = (res) => res.calls.filter((c) => c[0] === "ellipse").length;
@@ -223,17 +220,17 @@ test("drawNestCrossSection draws 1-to-1 marks up to 40, caps at 40, uses roundRe
   assert.equal(colB.calls.some((c) => c[0] === "setLineDash"), true);
   assert.ok(ellipses(colB) > ellipses(colA), "Colony B draws oval marks on queen and ants");
 
-  // Queen is drawn statically while adults exist (even at low food, with no "low food" label)
+  // Queen is drawn statically as a fixed part of the picture, regardless of food or adult count
   const lowFood = drawCallsFor(makeColony(3, 2), 0, false);
   const lowTexts = lowFood.calls.filter((c) => c[0] === "fillText").map((c) => c[1]);
   assert.equal(lowTexts.includes("low food"), false, "no guessed low-food label");
   const repeatDraw = drawCallsFor(makeColony(3, 2), 0, false);
   assert.deepEqual(lowFood.calls, repeatDraw.calls, "queen and marks draw statically with no pulse");
 
-  // Zero adults shows "no adults" and draws no queen ellipses
+  // Zero adults still draws the fixed queen identically and never writes "no adults" on canvas
   const dead = drawCallsFor(makeColony(0, 0), 0, false);
-  assert.equal(ellipses(dead), 0, "no queen drawn when alive === 0");
-  assert.ok(dead.calls.some((c) => c[0] === "fillText" && c[1] === "no adults"));
+  assert.deepEqual(dead.calls, r0.calls, "queen is always drawn as a fixed part of the picture");
+  assert.equal(dead.calls.some((c) => c[0] === "fillText" && c[1] === "no adults"), false);
 });
 
 test("createNestView manages open/close, keyboard Escape consumption, focus restoration, repeat guard, blocked storage, 1 vs 2 colonies, and throttling", () => {
@@ -332,11 +329,12 @@ test("createNestView manages open/close, keyboard Escape consumption, focus rest
   assert.equal(stageCol.classList.contains("has-nest"), true);
   assert.equal(toggleBtn.getAttribute("aria-expanded"), "true");
 
-  // Note states plainly that the picture is an illustration and the engine has no tunnels
+  // Note states plainly that the picture is an illustration, has no tunnels, and the queen is drawn as an illustration
   const noteEl = panel.children[1];
   assert.equal(noteEl.textContent, ILLUSTRATION_NOTE);
   assert.match(noteEl.textContent, /Illustration/i);
   assert.match(noteEl.textContent, /no tunnels/i);
+  assert.match(noteEl.textContent, /queen is drawn as an illustration/i);
 
   const stats0 = new Float32Array(20);
   stats0[1] = 40;
@@ -403,4 +401,102 @@ test("createNestView manages open/close, keyboard Escape consumption, focus rest
   view.toggle();
   assert.equal(view.isOpen(), false);
   assert.equal(doc.activeElement, outsideEl, "closing via toggle() while focus is outside does not steal focus");
+});
+
+test("createNestView defers building cards and canvases until first opening when saved closed", () => {
+  const createdTags = [];
+  const makeEl = (tag) => {
+    const attrs = new Map();
+    const listeners = new Map();
+    const classes = new Set();
+    return {
+      tagName: tag.toUpperCase(),
+      className: "",
+      textContent: "",
+      hidden: false,
+      children: [],
+      width: 0,
+      height: 0,
+      ownerDocument: null,
+      classList: {
+        toggle(c, force) {
+          if (force === undefined) {
+            if (classes.has(c)) classes.delete(c);
+            else classes.add(c);
+          } else if (force) classes.add(c);
+          else classes.delete(c);
+        },
+        contains: (c) => classes.has(c),
+      },
+      append(...nodes) {
+        for (const n of nodes) this.children.push(n);
+      },
+      contains(target) {
+        if (!target) return false;
+        if (target === this) return true;
+        return this.children.some((c) => typeof c.contains === "function" && c.contains(target));
+      },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute: (k) => attrs.get(k) ?? null,
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      dispatch(type, ev = {}) {
+        const event = { preventDefault() {}, stopPropagation() {}, ...ev };
+        for (const fn of listeners.get(type) || []) fn(event);
+        return event;
+      },
+      focus() {},
+      getBoundingClientRect() { return { width: 264, height: 172 }; },
+      getContext() { return makeMockCtx().ctx; },
+    };
+  };
+
+  const doc = {
+    activeElement: null,
+    createElement(tag) {
+      createdTags.push(tag.toLowerCase());
+      const el = makeEl(tag);
+      el.ownerDocument = doc;
+      return el;
+    },
+    createTextNode(t) { return { textContent: t }; },
+  };
+
+  const panel = makeEl("section");
+  panel.ownerDocument = doc;
+  const toggleBtn = makeEl("button");
+  toggleBtn.ownerDocument = doc;
+  const stageCol = makeEl("section");
+  stageCol.ownerDocument = doc;
+  const savedClosed = new Map([[STORAGE_KEY, "0"]]);
+  const storage = {
+    getItem: (k) => (savedClosed.has(k) ? savedClosed.get(k) : null),
+    setItem: (k, v) => savedClosed.set(k, String(v)),
+  };
+
+  const view = createNestView({ panel, toggleBtn, stageCol, storage });
+  assert.equal(view.isOpen(), false);
+  assert.equal(panel.hidden, true);
+  assert.equal(panel.children.length, 0, "panel stays empty while closed");
+  assert.equal(createdTags.filter((t) => t === "canvas").length, 0, "no canvases created before first opening");
+
+  const stats0 = new Float32Array(20);
+  const stats1 = new Float32Array(20);
+  const ants = new Float32Array(0);
+  assert.equal(view.update({ now: 1000, stats0, stats1, antsBuf: ants, antCount: 0, hasColony1: true, isDark: false, force: true }), false);
+  assert.equal(createdTags.filter((t) => t === "canvas").length, 0, "update while closed creates no canvases");
+
+  // First opening builds both cards and canvases once
+  toggleBtn.dispatch("click");
+  assert.equal(view.isOpen(), true);
+  assert.equal(panel.hidden, false);
+  assert.equal(createdTags.filter((t) => t === "canvas").length, 2, "first opening creates both canvases");
+  assert.equal(view.update({ now: 2000, stats0, stats1, antsBuf: ants, antCount: 0, hasColony1: true, isDark: false, force: true }), true);
+
+  // Closing and reopening reuses the built canvases
+  toggleBtn.dispatch("click");
+  toggleBtn.dispatch("click");
+  assert.equal(createdTags.filter((t) => t === "canvas").length, 2, "subsequent openings reuse canvases");
 });

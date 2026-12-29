@@ -1986,8 +1986,10 @@ async function boot() {
       if (!ev.repeat) nestView.toggle();
     }
     else if (ev.key === "Escape") {
-      state.selectedAntId = -1;
-      updateInspectorUI(null);
+      if (!ev.repeat) {
+        state.selectedAntId = -1;
+        updateInspectorUI(null);
+      }
     } else if (ev.key === "[") {
       setSpeed(state.speed === 16 ? 4 : 1);
     } else if (ev.key === "]") {

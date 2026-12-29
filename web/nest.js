@@ -9,7 +9,7 @@ export const MAX_MARKS = 40;
 export const REDRAW_INTERVAL_MS = 250; // at most 4 redraws per second
 export const STORAGE_KEY = "ai-ant:nest-view-open";
 export const ILLUSTRATION_NOTE =
-  "Illustration from engine counts — the engine models each nest as one point, with no tunnels. Up to 40 marks shown per chamber.";
+  "Illustration from engine counts — the engine models each nest as one point, with no tunnels. The queen is drawn as an illustration; up to 40 marks shown per chamber.";
 
 const TAU = Math.PI * 2;
 const TOP_PAD = 16;
@@ -25,7 +25,6 @@ const PALETTES = {
     chamberEdge: "#a69b86",
     label: "#5d574c",
     ink: "#24211b",
-    badgeBg: "#f6f3ec",
     colA: "#7a2508",
     colB: "#0a3a5e",
     ovalB: "#cfe6f5",
@@ -48,7 +47,6 @@ const PALETTES = {
     chamberEdge: "#3e483e",
     label: "#9da297",
     ink: "#e8e4d8",
-    badgeBg: "#191d19",
     colA: "#ffb27a",
     colB: "#8fd3ff",
     ovalB: "#0a3a5e",
@@ -88,28 +86,9 @@ function gridSlots(cols, rows, angleScale = 0) {
   return slots;
 }
 
-// Food grains pile up from the chamber floor in 5 staggered rows: 10 + 9 + 8 + 7 + 6 = 40.
-function pileSlots() {
-  const rowCounts = [10, 9, 8, 7, 6];
-  const slots = [];
-  let idx = 0;
-  for (let r = 0; r < rowCounts.length; r++) {
-    const n = rowCounts[r];
-    const rowWidth = (n / 10) * 0.84;
-    const left = 0.5 - rowWidth / 2;
-    const y = 0.88 - r * 0.17;
-    for (let c = 0; c < n; c++) {
-      const x = left + (c / (n - 1)) * rowWidth;
-      slots.push({ x, y: y + Math.cos(idx * 2.3) * 0.025, angle: Math.sin(idx * 1.9) * 0.45 });
-      idx++;
-    }
-  }
-  return slots;
-}
-
 export const SLOTS = {
   atHome: gridSlots(10, 4, 0.28),
-  food: pileSlots(),
+  food: gridSlots(10, 4, 0.45),
   eggs: gridSlots(8, 5, 0.35),
   larvae: gridSlots(8, 5),
   pupae: gridSlots(8, 5, 0.2),
@@ -153,7 +132,7 @@ export function readColonyNest(stats, antsAtHome) {
   // Matches the colony card's Math.round(stats[5]) rounding for stored food.
   const stored = stats ? Math.max(0, Math.round(stats[5] || 0)) : 0;
   const atHome = Math.max(0, Math.round(antsAtHome || 0));
-  return { alive, eggs, larvae, pupae, stored, atHome, queen: alive > 0 };
+  return { alive, eggs, larvae, pupae, stored, atHome };
 }
 
 export function planChamberMarks(count) {
@@ -183,12 +162,22 @@ function boxPx(box, w, h) {
   return { x: box.x * w, y: box.y * h, w: box.w * w, h: box.h * h };
 }
 
+function chamberBoxes(w, h) {
+  return {
+    atHome: boxPx(CHAMBERS.atHome, w, h),
+    food: boxPx(CHAMBERS.food, w, h),
+    queen: boxPx(CHAMBERS.queen, w, h),
+    eggs: boxPx(CHAMBERS.eggs, w, h),
+    larvae: boxPx(CHAMBERS.larvae, w, h),
+    pupae: boxPx(CHAMBERS.pupae, w, h),
+  };
+}
+
 function innerBox(box, padX = 4) {
   return { x: box.x + padX, y: box.y + TOP_PAD, w: Math.max(8, box.w - padX * 2), h: Math.max(4, box.h - TOP_PAD - 3) };
 }
 
-function drawBackdrop(ctx, w, h, colonyIndex, isDark) {
-  const pal = isDark ? PALETTES.dark : PALETTES.light;
+function drawBackdrop(ctx, w, h, boxes, colonyIndex, pal) {
   const colColor = colonyIndex === 1 ? pal.colB : pal.colA;
   const surfY = Math.round(h * 0.11);
 
@@ -225,12 +214,7 @@ function drawBackdrop(ctx, w, h, colonyIndex, isDark) {
   ctx.stroke();
   ctx.restore();
 
-  const home = boxPx(CHAMBERS.atHome, w, h);
-  const food = boxPx(CHAMBERS.food, w, h);
-  const queen = boxPx(CHAMBERS.queen, w, h);
-  const eggs = boxPx(CHAMBERS.eggs, w, h);
-  const larvae = boxPx(CHAMBERS.larvae, w, h);
-  const pupae = boxPx(CHAMBERS.pupae, w, h);
+  const { atHome: home, food, queen, eggs, larvae, pupae } = boxes;
 
   const tw = Math.max(5, Math.min(8, w * 0.024));
   const tunnels = [
@@ -344,18 +328,9 @@ function drawRestingAnts(ctx, box, shown, color, ovalColor, isColonyB) {
   ctx.stroke();
 }
 
-function drawQueen(ctx, box, colonyIndex, hasQueen, pal) {
+function drawQueen(ctx, box, colonyIndex, pal) {
   const cx = box.x + box.w * 0.5;
   const cy = box.y + box.h * 0.63;
-  if (!hasQueen) {
-    ctx.fillStyle = pal.label;
-    ctx.font = '10px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("no adults", cx, cy);
-    return;
-  }
-
   const colColor = colonyIndex === 1 ? pal.colB : pal.colA;
   const scale = Math.min(1.15, Math.max(0.75, box.w / 112));
   ctx.save();
@@ -440,72 +415,44 @@ function drawLarvae(ctx, box, shown, pal) {
   ctx.stroke();
 }
 
-function drawChamberCount(ctx, box, markPlan, accentColor, pal) {
-  const text = String(markPlan.total);
+function drawChamberCount(ctx, box, markPlan, pal) {
   ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-  if (!markPlan.overflow) {
-    ctx.fillStyle = pal.label;
-    ctx.textAlign = "right";
-    ctx.textBaseline = "top";
-    ctx.fillText(text, box.x + box.w - 4, box.y + 3);
-    return;
-  }
-  // Above 40: show a numeric badge with the count.
-  const metrics = ctx.measureText(text);
-  const bw = Math.max(16, Math.ceil((metrics?.width ?? text.length * 5.5) + 7));
-  const bh = 12;
-  const bx = box.x + box.w - bw - 2.5;
-  const by = box.y + 2;
-
-  ctx.beginPath();
-  ctx.roundRect(bx, by, bw, bh, 3);
-  ctx.fillStyle = pal.badgeBg;
-  ctx.fill();
-  ctx.strokeStyle = accentColor;
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
-  ctx.fillStyle = pal.ink;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, bx + bw / 2, by + bh / 2 + 0.5);
+  ctx.fillStyle = markPlan.overflow ? pal.ink : pal.label;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "top";
+  ctx.fillText(String(markPlan.total), box.x + box.w - 4, box.y + 3);
 }
 
 export function drawNestCrossSection(ctx, w, h, colonyIndex, colony, isDark) {
   const pal = isDark ? PALETTES.dark : PALETTES.light;
   const colColor = colonyIndex === 1 ? pal.colB : pal.colA;
   const plan = {
-    queen: colony.alive > 0,
     atHome: planChamberMarks(colony.atHome),
     food: planChamberMarks(colony.stored),
     eggs: planChamberMarks(colony.eggs),
     larvae: planChamberMarks(colony.larvae),
     pupae: planChamberMarks(colony.pupae),
   };
+  const boxes = chamberBoxes(w, h);
 
-  drawBackdrop(ctx, w, h, colonyIndex, isDark);
+  drawBackdrop(ctx, w, h, boxes, colonyIndex, pal);
 
-  const homeBox = boxPx(CHAMBERS.atHome, w, h);
-  drawRestingAnts(ctx, homeBox, plan.atHome.shown, colColor, pal.ovalB, colonyIndex === 1);
-  drawChamberCount(ctx, homeBox, plan.atHome, colColor, pal);
+  drawRestingAnts(ctx, boxes.atHome, plan.atHome.shown, colColor, pal.ovalB, colonyIndex === 1);
+  drawChamberCount(ctx, boxes.atHome, plan.atHome, pal);
 
-  const foodBox = boxPx(CHAMBERS.food, w, h);
-  drawOvals(ctx, foodBox, SLOTS.food, plan.food.shown, 2.6, 1.7, pal.foodFill, pal.foodEdge, 0.8);
-  drawChamberCount(ctx, foodBox, plan.food, pal.foodEdge, pal);
+  drawOvals(ctx, boxes.food, SLOTS.food, plan.food.shown, 2.6, 1.7, pal.foodFill, pal.foodEdge, 0.8);
+  drawChamberCount(ctx, boxes.food, plan.food, pal);
 
-  drawQueen(ctx, boxPx(CHAMBERS.queen, w, h), colonyIndex, plan.queen, pal);
+  drawQueen(ctx, boxes.queen, colonyIndex, pal);
 
-  const eggsBox = boxPx(CHAMBERS.eggs, w, h);
-  drawOvals(ctx, eggsBox, SLOTS.eggs, plan.eggs.shown, 1.9, 1.15, pal.eggFill, pal.eggEdge, 0.7);
-  drawChamberCount(ctx, eggsBox, plan.eggs, colColor, pal);
+  drawOvals(ctx, boxes.eggs, SLOTS.eggs, plan.eggs.shown, 1.9, 1.15, pal.eggFill, pal.eggEdge, 0.7);
+  drawChamberCount(ctx, boxes.eggs, plan.eggs, pal);
 
-  const larvaeBox = boxPx(CHAMBERS.larvae, w, h);
-  drawLarvae(ctx, larvaeBox, plan.larvae.shown, pal);
-  drawChamberCount(ctx, larvaeBox, plan.larvae, colColor, pal);
+  drawLarvae(ctx, boxes.larvae, plan.larvae.shown, pal);
+  drawChamberCount(ctx, boxes.larvae, plan.larvae, pal);
 
-  const pupaeBox = boxPx(CHAMBERS.pupae, w, h);
-  drawOvals(ctx, pupaeBox, SLOTS.pupae, plan.pupae.shown, 2.35, 1.3, pal.pupaFill, pal.pupaEdge, 0.7, pal.pupaEnd);
-  drawChamberCount(ctx, pupaeBox, plan.pupae, colColor, pal);
+  drawOvals(ctx, boxes.pupae, SLOTS.pupae, plan.pupae.shown, 2.35, 1.3, pal.pupaFill, pal.pupaEdge, 0.7, pal.pupaEnd);
+  drawChamberCount(ctx, boxes.pupae, plan.pupae, pal);
 
   return plan;
 }
@@ -541,25 +488,35 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }
   }
 
   panel.textContent = "";
-  const header = el(doc, "div", "nest-head");
-  const closeBtn = el(doc, "button", "nest-close", "Close");
-  closeBtn.type = "button";
-  closeBtn.setAttribute("aria-label", "Close nest view");
-  header.append(el(doc, "h2", "nest-title", "Inside the nest"), closeBtn);
-
-  const note = el(doc, "p", "nest-note", ILLUSTRATION_NOTE);
-  const grid = el(doc, "div", "nest-grid");
-  const cards = [buildColonyCard(doc, 0, "Colony A"), buildColonyCard(doc, 1, "Colony B")];
-  grid.append(cards[0].card, cards[1].card);
-  panel.append(header, note, grid);
-
   let open = readSavedOpen(store);
+  let grid = null;
+  let cards = null;
   let lastDrawMs = -Infinity;
   let dirty = true;
   let lastHasColony1 = null;
   const homeCounts = [0, 0];
 
+  function ensureBuilt() {
+    if (cards) return;
+    const header = el(doc, "div", "nest-head");
+    const closeBtn = el(doc, "button", "nest-close", "Close");
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", "Close nest view");
+    closeBtn.addEventListener("click", () => {
+      setOpen(false);
+      toggleBtn?.focus?.();
+    });
+    header.append(el(doc, "h2", "nest-title", "Inside the nest"), closeBtn);
+
+    const note = el(doc, "p", "nest-note", ILLUSTRATION_NOTE);
+    grid = el(doc, "div", "nest-grid");
+    cards = [buildColonyCard(doc, 0, "Colony A"), buildColonyCard(doc, 1, "Colony B")];
+    grid.append(cards[0].card, cards[1].card);
+    panel.append(header, note, grid);
+  }
+
   function syncOpenUI() {
+    if (open) ensureBuilt();
     panel.hidden = !open;
     if (stageCol) stageCol.classList.toggle("has-nest", open);
     if (toggleBtn) {
@@ -581,10 +538,6 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }
   }
 
   toggleBtn?.addEventListener("click", () => setOpen(!open));
-  closeBtn.addEventListener("click", () => {
-    setOpen(false);
-    toggleBtn?.focus?.();
-  });
   panel.addEventListener("keydown", (ev) => {
     if (ev.key !== "Escape") return;
     ev.preventDefault();
@@ -604,7 +557,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }
     }
     if (!ctx) return false;
 
-    const stateKey = `${w}x${h}@${dpr}:${isDark ? 1 : 0}:${colony.alive}:${colony.stored}:${colony.eggs}:${colony.larvae}:${colony.pupae}:${colony.atHome}`;
+    const stateKey = `${w}x${h}@${dpr}:${isDark ? 1 : 0}:${colony.stored}:${colony.eggs}:${colony.larvae}:${colony.pupae}:${colony.atHome}`;
     if (!force && stateKey === cardObj.lastStateKey) return false;
     cardObj.lastStateKey = stateKey;
 

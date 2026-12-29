@@ -1339,7 +1339,16 @@ button.term-link:hover:not(:disabled) {
     gap: 6px;
   }
 
-  .nest-toggle,
+  .nest-toggle {
+    position: relative;
+  }
+
+  .nest-toggle::after {
+    content: "";
+    position: absolute;
+    inset: -11px 0 -10px;
+  }
+
   .nest-close {
     min-height: 44px;
   }
