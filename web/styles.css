@@ -1169,6 +1169,12 @@ button.term-link:hover:not(:disabled) {
   margin: 2px 0 0;
 }
 
+/* The term a label opened stays marked, also after a tap. */
+.glossary > div:focus {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   *,
