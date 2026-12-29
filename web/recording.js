@@ -139,7 +139,7 @@ export function readRecording(text, size) {
 // A colony link is a saved file after `#`, without the strategist's log.
 const LINK_PREFIX = "#colony=";
 const MAX_LINK_CHARS = 8000;
-const MAX_LINK_TICKS = 30 * 60 * 60; // one simulated hour: a link is replayed as soon as it is opened
+export const MAX_LINK_TICKS = 30 * 60 * 60; // one simulated hour: a link is replayed as soon as it is opened
 
 /** The part of an address that replays this run, or null if the run is too long for one. */
 export function encodeColonyLink({ strategists: _log, ...saved }) {
@@ -167,17 +167,19 @@ export function decodeColonyLink(hash, size) {
  * Replay a recording in a world of its own, a slice at a time, to see that it still ends on its hash.
  * step(maxTicks, expired) returns { done, ok, tick, why }. It also stops between two commands once
  * `expired()` is true. `why` names a setting this engine refuses. cancel() frees the world.
+ * With `keep`, a world that ends on the hash is handed over as `world`, and is the caller's to free.
  */
-export function createCheck(engine, saved, size) {
+export function createCheck(engine, saved, size, keep = false) {
   let world = buildWorld(engine, saved.start, size);
   const replay = createReplay(saved.commands, saved.endTick);
   const noDigging = "it turns on digging, which this engine does not do";
   const unbuilt = world ? "" : saved.start.keys[21] ? noDigging : "this engine refuses its start settings";
   let tick = 0;
   const finish = (ok, why = unbuilt) => {
-    world?.free();
+    const copy = ok && keep ? world : undefined;
+    if (!copy) world?.free();
     world = null;
-    return { done: true, ok, tick, why };
+    return { done: true, ok, tick, why, world: copy };
   };
   return {
     step(maxTicks, expired = () => false) {

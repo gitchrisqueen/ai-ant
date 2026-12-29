@@ -1903,8 +1903,29 @@ button.term-link:hover:not(:disabled) {
   border: 1px solid var(--border);
 }
 
-.break-chart.hidden {
+.break-chart.hidden,
+.break-legend.hidden {
   display: none;
+}
+
+.break-legend {
+  flex-basis: 100%;
+}
+
+.break-line {
+  display: inline-block;
+  width: 18px;
+  margin-right: 6px;
+  border-top: 2px solid #6b5e12;
+  vertical-align: middle;
+}
+
+.break-line.is-left {
+  border-top: 2px dashed var(--muted);
+}
+
+:root[data-theme="dark"] .break-line:not(.is-left) {
+  border-top-color: #d8c65a;
 }
 
 .break-note {
