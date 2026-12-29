@@ -267,7 +267,8 @@ export async function loadValidatedArenaEntries(arenaDir) {
  * Assemble the self-contained single HTML string using safe JSON escaping,
  * script-tag sanitization, and function-callback `.replace()` (so `$&`/`$'` are never expanded).
  */
-export function assembleSingleHtml({ htmlTemplate, cssText, hostSource, wasmBytes, arenaSource, arenaEntries, modules }) {
+export function assembleSingleHtml(parts) {
+  const { htmlTemplate, cssText, hostSource, wasmBytes, arenaSource, arenaEntries, setupSources = [], modules } = parts;
   let bundle = "(() => {\n  const __mods = Object.create(null);\n";
   const seenIds = new Map();
   const addMod = (id, src, exports) => {
@@ -291,6 +292,12 @@ export function assembleSingleHtml({ htmlTemplate, cssText, hostSource, wasmByte
     if (arenaEntries && arenaEntries.length > 0) {
       bundle += `  globalThis.__AI_ANT_ARENA_ENTRIES__ = ${safeJsonForScript(arenaEntries)};\n`;
     }
+  }
+  // In order: each file imports only the ones before it, or nothing. The last one is the page's way in.
+  for (const { name, source } of setupSources) {
+    const id = `./arena/${name}`;
+    addMod(id, source, parseModule(id, source).exports);
+    bundle += `  globalThis.__AI_ANT_ARENA_SETUP__ = __mods[${JSON.stringify(id)}];\n`;
   }
   for (const m of modules) {
     addMod(m.id, m.src, m.exports);
@@ -382,6 +389,9 @@ export function stampAi(html, aiModels) {
     .replace(/(<p[^>]*id="strat-env-note"[^>]*>)[^<]*(<\/p>)/, `$1${AI_OFF_NOTE}$2`);
 }
 
+// The rules text for an AI assistant and the converter of its answer, in the order they import each other.
+const AI_SETUP_FILES = ["options.js", "setup.js"];
+
 // Without these the published files hold nothing that can fetch a model or its runtime.
 const AI_ONLY_FILES = ["strategist/worker.js", "strategist/adapters", "strategist/sensible.js"];
 
@@ -442,10 +452,17 @@ export async function buildSite(options = {}) {
   }
 
   const { arenaSource, arenaEntries } = await loadValidatedArenaEntries(arenaDir);
+  const setupSources = [];
   if (arenaSource) {
-    // Only the module the browser imports. The rest of arena/ is command-line tooling for Node.
+    // Only the modules the browser imports. The rest of arena/ is command-line tooling for Node.
     mkdirSync(join(simulationDir, "arena"), { recursive: true });
     cpSync(join(arenaDir, "index.js"), join(simulationDir, "arena", "index.js"));
+    for (const name of AI_SETUP_FILES) {
+      const source = join(arenaDir, name);
+      if (!existsSync(source)) continue;
+      cpSync(source, join(simulationDir, "arena", name));
+      setupSources.push({ name, source: readFileSync(source, "utf8") });
+    }
     if (arenaEntries.length > 0) {
       writeFileSync(join(simulationDir, "arena-entries.json"), JSON.stringify(arenaEntries, null, 2), "utf8");
     }
@@ -470,6 +487,7 @@ export async function buildSite(options = {}) {
     wasmBytes,
     arenaSource,
     arenaEntries,
+    setupSources,
     modules,
   });
 
