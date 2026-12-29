@@ -60,9 +60,10 @@ export const SETTINGS = Object.freeze([
   {
     id: "digging", term: "digging", name: "Digging", kind: "world", key: 21,
     range: [0, 3], choices: [0, 1, 2, 3], start: 0, step: 1, outside: "refused", scope: WORLD, when: START, low: 0, high: 1,
-    means: "Whether ants dig their own nest. 0 is off and 1 is on. 2 and 3 are only for tests.",
-    watch: "Look at the nest view. New tunnels show there.",
-    works: ["crew-hold"],
+    means: "Whether ants dig their own nest. 0 is off and 1 is on. The page starts new colonies with it on. "
+      + "Matches and the measured runs have it off. 2 and 3 are only for tests.",
+    watch: "Look for new tunnels in the nest view. Its button restarts with digging on or off.",
+    works: ["crew-hold", "nest-view"],
   },
   {
     id: "crew-hold", term: "crew-hold", name: "Hold the crew", kind: "world", key: 22,
@@ -205,14 +206,15 @@ export const SETTINGS = Object.freeze([
   {
     id: "food-tool", term: "food-tool", name: "Add food", kind: "tool", input: 1,
     range: [1, 65536], start: 96, step: 1, outside: "refused-below-cut-above", scope: WORLD, when: ANY,
-    means: "Puts a heap of food where you click. The value is the number of food units.",
+    means: "Puts a heap of food where you click. The value is the number of food units. "
+      + "The field holds at most 256 food heaps.",
     watch: "Look for ants that find the new heap.",
     works: ["brush"],
   },
   {
     id: "wall-tool", term: "wall-tool", name: "Add wall", kind: "tool", input: 2,
     range: [4, 200], start: 24, step: 1, outside: "cut", scope: WORLD, when: ANY,
-    means: "Puts a round piece of wall where you click. The value is its reach from the middle. A wall over a nest is refused.",
+    means: "Puts a round piece of wall where you click. The value is its reach from the middle. A wall over a nest is refused. The field holds at most 256 walls.",
     watch: "Look for ants that go round it.",
     works: ["brush"],
   },
@@ -276,5 +278,19 @@ export const SETTINGS = Object.freeze([
     means: "A link carries one setup for each colony. A setup holds a name, a brain, genes and colony settings.",
     watch: "Read the setup text of each colony before a match.",
     works: ["rules", "network"],
+  },
+  {
+    id: "nest-view", term: "nest-view", name: "Nest view", kind: "view",
+    range: null, start: null, scope: "Your view", when: ANY,
+    means: "Shows the inside of one nest. When the ants dig, plus and minus zoom in. Fit shows the whole nest.",
+    watch: "Look for the queen, the food and the young.",
+    works: ["digging", "follow-ant"],
+  },
+  {
+    id: "follow-ant", term: "follow-ant", name: "Follow ant", kind: "view",
+    range: null, start: null, scope: "Your view", when: ANY,
+    means: "Keeps the inspected ant in view once you zoom in. Stop following lets go. Moving the view by hand also lets go.",
+    watch: "Look at where the ant goes and what it does there.",
+    works: ["nest-view"],
   },
 ].map(Object.freeze));

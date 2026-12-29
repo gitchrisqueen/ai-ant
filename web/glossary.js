@@ -90,6 +90,8 @@ export const GLOSSARY = [
       setting("erase-tool"),
       setting("remove-ants-tool"),
       setting("wipe-scent-tool"),
+      setting("nest-view"),
+      setting("follow-ant"),
     ],
   },
   {

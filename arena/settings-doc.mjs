@@ -14,6 +14,7 @@ const GROUPS = [
   ["trait", "Traits"],
   ["brain", "Brains"],
   ["tool", "Tools"],
+  ["view", "Looking around"],
   ["link", "Values a link can carry"],
 ];
 
@@ -27,6 +28,21 @@ const NOT_MEASURED = [
   "Two colonies, other field sizes and longer runs.",
   `These entries: ${GUIDE.filter((e) => !e.measured && e.id !== "rules").map((e) => e.name).join(", ")}.`,
 ];
+
+// The pass test of issue 76, point 5. The questions and the answer key are in docs/settings-pass-test.md.
+const PASS_TEST = `## Pass test with AI assistants
+
+Run on 2026-12-29 with the \`settings.json\` of commit \`bdac966\`. Each assistant got that file and ten questions.
+
+| Assistant | Correct |
+|---|---|
+| Claude Sonnet | 10 of 10 |
+| Codex | 10 of 10 |
+| Gemini | 10 of 10 |
+
+The [ten questions and the answer key](settings-pass-test.md) are kept with this guide.
+The file has changed since then. The test was not run again.
+`;
 
 export function guideJson() {
   return `${JSON.stringify(
@@ -92,7 +108,8 @@ Engine file (SHA-256): \`${MEASURED.engine}\`.
 
 ${NOT_MEASURED.map((line) => `- ${line}`).join("\n")}
 
-${groups}`;
+${groups}
+${PASS_TEST}`;
 }
 
 export const FILES = [

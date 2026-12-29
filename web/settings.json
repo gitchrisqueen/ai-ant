@@ -7,7 +7,7 @@
   "Pairs of settings.",
   "Values between the tested ones.",
   "Two colonies, other field sizes and longer runs.",
-  "These entries: Who breeds, Seed, Number of colonies, Network weights (59 genes), Add food, Add wall, Erase, Remove ants, Wipe scent, Brush size / food amount, Ticks, Most ants, World settings in a link, Entry."
+  "These entries: Who breeds, Seed, Number of colonies, Network weights (59 genes), Add food, Add wall, Erase, Remove ants, Wipe scent, Brush size / food amount, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant."
  ],
  "tryThisFirst": [
   "New food appearing",
@@ -56,18 +56,20 @@
   "Temperature": "From 0 to 1, starting at 0.65. Cold slows ants and young. Heat speeds ants a little and slows young. Egg laying does not change.",
   "Who breeds": "One queen in each colony lays every egg, and workers never breed. It is always 2, which means one queen.",
   "Brush size / food amount": "How far the wall and erase tools reach on the field. A food click adds four times this number.",
-  "Digging": "Whether ants dig their own nest. 0 is off and 1 is on. 2 and 3 are only for tests.",
+  "Digging": "Whether ants dig their own nest. 0 is off and 1 is on. The page starts new colonies with it on. Matches and the measured runs have it off. 2 and 3 are only for tests.",
   "Hold the crew": "Only for tests. At 1, no ant ages or eats, and no egg is laid or hatches.",
   "Recording": "The starting settings and every change you or the strategist made, each with its tick. Replay runs them again; a saved file can be loaded back.",
   "Saved hash": "A number worked out from the whole state of the world. If a replay ends on the same one, it matches the recording.",
   "Strategist (Colony A)": "An optional helper that changes colony A’s three settings about every 5 seconds. Off does nothing, Scripted follows fixed rules, AI model runs a language model in your browser.",
   "Rules": "A brain of written instructions, adjusted by the trait genes of the ant. Colony A starts with it.",
   "Neural network": "A brain of 10 inputs, 4 middle units and 3 outputs. Its numbers are genes. Colony B starts with it.",
-  "Add food": "Puts a heap of food where you click. The value is the number of food units.",
-  "Add wall": "Puts a round piece of wall where you click. The value is its reach from the middle. A wall over a nest is refused.",
+  "Add food": "Puts a heap of food where you click. The value is the number of food units. The field holds at most 256 food heaps.",
+  "Add wall": "Puts a round piece of wall where you click. The value is its reach from the middle. A wall over a nest is refused. The field holds at most 256 walls.",
   "Erase": "Removes walls and food near your click. Nests stay. The value is how far it reaches.",
   "Remove ants": "Removes the ants near your click. They count as deaths. The value is how far it reaches.",
   "Wipe scent": "Removes scent near your click, for both colonies. The value is how far it reaches. Ants that lay scent put the trail back, often within seconds. Ants also know the way home without scent.",
+  "Nest view": "Shows the inside of one nest. When the ants dig, plus and minus zoom in. Fit shows the whole nest.",
+  "Follow ant": "Keeps the inspected ant in view once you zoom in. Stop following lets go. Moving the view by hand also lets go.",
   "Entry": "A link carries one setup for each colony. A setup holds a name, a brain, genes and colony settings.",
   "Match": "Two entries’ colonies in one world, sharing the food, for a set number of ticks.",
   "Score": "A colony that is alive beats one that has died out. If both live, the one that delivered more food wins. A win is 1 point, a draw 0.5.",
@@ -419,7 +421,7 @@
    "kind": "world",
    "engine": "key 21",
    "linkValues": [],
-   "means": "Whether ants dig their own nest. 0 is off and 1 is on. 2 and 3 are only for tests.",
+   "means": "Whether ants dig their own nest. 0 is off and 1 is on. The page starts new colonies with it on. Matches and the measured runs have it off. 2 and 3 are only for tests.",
    "range": [
     0,
     3
@@ -433,9 +435,10 @@
    "down": "It already starts at its lowest tested value.",
    "compared": null,
    "costs": "No trade-off showed in these runs.",
-   "watch": "Look at the nest view. New tunnels show there.",
+   "watch": "Look for new tunnels in the nest view. Its button restarts with digging on or off.",
    "worksWith": [
-    "Hold the crew"
+    "Hold the crew",
+    "Nest view"
    ],
    "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes.",
    "lowAgainstHigh": "no clear effect",
@@ -1649,7 +1652,7 @@
    "kind": "tool",
    "engine": "tool 1",
    "linkValues": [],
-   "means": "Puts a heap of food where you click. The value is the number of food units.",
+   "means": "Puts a heap of food where you click. The value is the number of food units. The field holds at most 256 food heaps.",
    "range": [
     1,
     65536
@@ -1678,7 +1681,7 @@
    "kind": "tool",
    "engine": "tool 2",
    "linkValues": [],
-   "means": "Puts a round piece of wall where you click. The value is its reach from the middle. A wall over a nest is refused.",
+   "means": "Puts a round piece of wall where you click. The value is its reach from the middle. A wall over a nest is refused. The field holds at most 256 walls.",
    "range": [
     4,
     200
@@ -1936,6 +1939,59 @@
    "worksWith": [
     "Rules",
     "Neural network"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "nest-view",
+   "name": "Nest view",
+   "term": "nest-view",
+   "kind": "view",
+   "engine": null,
+   "linkValues": [],
+   "means": "Shows the inside of one nest. When the ants dig, plus and minus zoom in. Fit shows the whole nest.",
+   "range": null,
+   "start": null,
+   "rangeText": null,
+   "outside": null,
+   "appliesTo": "Your view",
+   "when": "At any time",
+   "up": null,
+   "down": null,
+   "compared": null,
+   "costs": null,
+   "watch": "Look for the queen, the food and the young.",
+   "worksWith": [
+    "Digging",
+    "Follow ant"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "follow-ant",
+   "name": "Follow ant",
+   "term": "follow-ant",
+   "kind": "view",
+   "engine": null,
+   "linkValues": [],
+   "means": "Keeps the inspected ant in view once you zoom in. Stop following lets go. Moving the view by hand also lets go.",
+   "range": null,
+   "start": null,
+   "rangeText": null,
+   "outside": null,
+   "appliesTo": "Your view",
+   "when": "At any time",
+   "up": null,
+   "down": null,
+   "compared": null,
+   "costs": null,
+   "watch": "Look at where the ant goes and what it does there.",
+   "worksWith": [
+    "Nest view"
    ],
    "howWeKnow": "Not measured.",
    "lowAgainstHigh": null,

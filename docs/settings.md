@@ -36,7 +36,7 @@ Engine file (SHA-256): `bf188c0a57fb8046d40850ce06f1145ac3bdbe33c843442aaea666d9
 - Pairs of settings.
 - Values between the tested ones.
 - Two colonies, other field sizes and longer runs.
-- These entries: Who breeds, Seed, Number of colonies, Network weights (59 genes), Add food, Add wall, Erase, Remove ants, Wipe scent, Brush size / food amount, Ticks, Most ants, World settings in a link, Entry.
+- These entries: Who breeds, Seed, Number of colonies, Network weights (59 genes), Add food, Add wall, Erase, Remove ants, Wipe scent, Brush size / food amount, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant.
 
 ## World settings
 
@@ -138,7 +138,7 @@ One queen in each colony lays every egg, and workers never breed. It is always 2
 
 ### Digging
 
-Whether ants dig their own nest. 0 is off and 1 is on. 2 and 3 are only for tests.
+Whether ants dig their own nest. 0 is off and 1 is on. The page starts new colonies with it on. Matches and the measured runs have it off. 2 and 3 are only for tests.
 
 - **Id:** `digging`, key 21
 - **Range:** 0 to 3. It starts at 0.
@@ -147,8 +147,8 @@ Whether ants dig their own nest. 0 is off and 1 is on. 2 and 3 are only for test
 - **Turn it up:** At 1: no clear effect.
 - **Turn it down:** It already starts at its lowest tested value.
 - **Costs:** No trade-off showed in these runs.
-- **Watch for:** Look at the nest view. New tunnels show there.
-- **Works together with:** Hold the crew
+- **Watch for:** Look for new tunnels in the nest view. Its button restarts with digging on or off.
+- **Works together with:** Hold the crew, Nest view
 - **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes.
 
 | Run | Ants alive | Food brought home | Deaths |
@@ -514,7 +514,7 @@ A brain of 10 inputs, 4 middle units and 3 outputs. Its numbers are genes. Colon
 
 ### Add food
 
-Puts a heap of food where you click. The value is the number of food units.
+Puts a heap of food where you click. The value is the number of food units. The field holds at most 256 food heaps.
 
 - **Id:** `food-tool`, tool 1
 - **Range:** 1 to 65536. It starts at 96.
@@ -529,7 +529,7 @@ Puts a heap of food where you click. The value is the number of food units.
 
 ### Add wall
 
-Puts a round piece of wall where you click. The value is its reach from the middle. A wall over a nest is refused.
+Puts a round piece of wall where you click. The value is its reach from the middle. A wall over a nest is refused. The field holds at most 256 walls.
 
 - **Id:** `wall-tool`, tool 2
 - **Range:** 4 to 200. It starts at 24.
@@ -593,6 +593,28 @@ How far the wall and erase tools reach on the field. A food click adds four time
 - **Works together with:** Add food, Add wall, Erase
 - **How we know:** Not measured.
 
+## Looking around
+
+### Nest view
+
+Shows the inside of one nest. When the ants dig, plus and minus zoom in. Fit shows the whole nest.
+
+- **Id:** `nest-view`
+- **Applies to:** Your view. At any time.
+- **Watch for:** Look for the queen, the food and the young.
+- **Works together with:** Digging, Follow ant
+- **How we know:** Not measured.
+
+### Follow ant
+
+Keeps the inspected ant in view once you zoom in. Stop following lets go. Moving the view by hand also lets go.
+
+- **Id:** `follow-ant`
+- **Applies to:** Your view. At any time.
+- **Watch for:** Look at where the ant goes and what it does there.
+- **Works together with:** Nest view
+- **How we know:** Not measured.
+
 ## Values a link can carry
 
 ### Ticks
@@ -648,3 +670,16 @@ A link carries one setup for each colony. A setup holds a name, a brain, genes a
 - **Watch for:** Read the setup text of each colony before a match.
 - **Works together with:** Rules, Neural network
 - **How we know:** Not measured.
+
+## Pass test with AI assistants
+
+Run on 2026-12-29 with the `settings.json` of commit `bdac966`. Each assistant got that file and ten questions.
+
+| Assistant | Correct |
+|---|---|
+| Claude Sonnet | 10 of 10 |
+| Codex | 10 of 10 |
+| Gemini | 10 of 10 |
+
+The [ten questions and the answer key](settings-pass-test.md) are kept with this guide.
+The file has changed since then. The test was not run again.

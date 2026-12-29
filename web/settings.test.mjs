@@ -185,6 +185,23 @@ test("each tool takes and refuses the sizes the guide says", () => {
   }
 });
 
+test("the field takes as many walls and food heaps as the guide says, each kind on its own", () => {
+  const large = { width: 1024, height: 640 };
+  for (const [id, kind, size] of [["wall-tool", 2, 4], ["food-tool", 1, 1]]) {
+    const limit = Number(by(id).means.match(/at most (\d+)/)[1]);
+    const w = world(large);
+    let placed = 0;
+    // The top rows of the field are clear of both nests.
+    for (let i = 0; i < 2 * limit && w.input(by(id).input, 8 + (i % 100) * 10, 8 + Math.floor(i / 100) * 10, size); i++) placed++;
+    const things = new Float32Array(5 * 600);
+    const count = w.readThings(things);
+    const held = upTo(count).filter((i) => things[i * 5] === kind && things[i * 5 + 4] !== -2).length;
+    w.free();
+    assert.ok(placed > 0 && placed <= limit, `${id}: placed ${placed}`);
+    assert.equal(held, limit, id);
+  }
+});
+
 test("the starting values and link values take and refuse what the guide says", () => {
   const [seedLow, seedHigh] = by("seed").range;
   assert.deepEqual([seedLow, seedHigh, seedLow - 1, seedHigh + 1].map((n) => parseSeed(n) !== null), [true, true, false, false]);
@@ -376,24 +393,25 @@ const OURS = {
 const EVERYDAY = new Set(`
 a about above accepts actions add adds adjusted adult adults again ages ahead alive all allowed along already
 also always amount an and angle another any appear appearing appears are around as at average b back because
-before below bend both box breed breeds bright brings brought brush but by can carries carry chance change
-changes chart chooses circle circles clear click closely cold comes coming compare compared compares cost
-costs count counts crew cross cut cuts deaths died difference differences dig digging direction disappears
-distance do does double drifts each eat eats effect else end ends energy engine entry erase every everything
-fade fading far fast faster fed fewer field file files find first fixed follow food for founders four from
-full get gets give go gone grow growing half halves happens has hatches heap heaps heat high highest hold
-holds home hour how if in inputs inside instructions is it its keep know laid larger largest lasts lay laying
-lays leave leaves left less limits little living long longer look looking loops lose low lowest many means
-measured middle minute minutes more most much multiplies name near nearest never new next no none not nothing
-number numbers of off often on one only or ordinary our out outputs outside over own paired piece pointer pull
-put puts raised random rate reach reaches read real recording recordings refuse refused refuses remove removes
+before below bend both box breed breeds bright brings brought brush but button by can carries carry chance
+change changes chart chooses circle circles clear click closely cold comes coming compare compared compares
+cost costs count counts crew cross cut cuts deaths died difference differences dig digging direction
+disappears distance do does double drifts each eat eats effect else end ends energy engine entry erase every
+everything fade fading far fast faster fed fewer field file files find first fit fixed follow following food
+for founders four from full get gets give go goes gone grow growing half halves hand happens has hatches have
+heap heaps heat high highest hold holds home hour how if in inputs inside inspected instructions is it its
+keep keeps know laid larger largest lasts lay laying lays leave leaves left less lets limits little living
+long longer look looking loops lose low lowest many matches means measured middle minus minute minutes more
+most moving much multiplies name near nearest never new next no none not nothing number numbers of off often
+on once one only or ordinary our out outputs outside over own page paired piece plus pointer pull put puts
+raised random rate reach reaches read real recording recordings refuse refused refuses remove removes restarts
 rests result round run runs same seconds see seeds sees sensing separate sets settings share sharply show
 showed shows side simulated size slider slowly slows small smells so soon source species speed speeds spread
-start started starting starts starve stay stays steers step still stops stored straight strength strong
+start started starting starts starve stay stays steers step still stop stops stored straight strength strong
 strongly tab takes temperature ten test tested tests text than that the their there these they this time times
 tired to together tools toward trade tries tunnels turn two typed under units use uses value variation vary
 view walk walking wall walls wander warmer way weights well were what when where whether which while who whole
-wide widely winner wipe with within without workers works world written you young your
+wide widely winner wipe with within without workers works world written you young your zoom
 `.split(/\s+/));
 
 test("no entry uses a word that the Glossary does not explain", () => {
