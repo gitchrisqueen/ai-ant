@@ -232,3 +232,42 @@ test "spider: with digging on too, the same seed gives the same world after 3000
     assert stats[23] > 0.0f32
     assert ant_free(a) && ant_free(b)
 }
+
+test "spider: inside a wall it only moves out, and into no other wall" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert spider_release(mut w, 104.0f32, 30.0f32)
+    // A wall drawn over it, and a second one behind it.
+    assert apply_input(mut w, 2u32, 112.0f32, 30.0f32, 11.0f32)
+    assert apply_input(mut w, 2u32, 97.0f32, 30.0f32, 6.0f32)
+    rebuild_thing_grids(mut w)
+    // Deeper into the first wall.
+    assert !spider_walk(mut w, 0u64, 0.0f32, 2.4f32)
+    // Out of the first wall, but into the second.
+    assert !spider_walk(mut w, 0u64, std.f32.PI, 2.4f32)
+    // Out of the first wall and clear of the second.
+    assert spider_walk(mut w, 0u64, std.f32.TAU * 0.25f32, 2.4f32)
+}
+
+test "spider: resting ants do not change an outside ant's courage" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 20u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    for i in 0u64..20u64 {
+        w.ant_x[i] = 128.0f32
+        w.ant_y[i] = 80.0f32
+        w.ant_state[i] = STATE_NEST
+    }
+    w.ant_state[0] = STATE_SEARCH
+    assert spider_release(mut w, 20.0f32, 20.0f32)
+    spider_tick(mut w)
+    let among = courage(w, 0u64)
+    for i in 1u64..20u64 {
+        w.ant_x[i] = 240.0f32
+    }
+    spider_tick(mut w)
+    assert courage(w, 0u64) == among
+}
