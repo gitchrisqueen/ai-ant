@@ -1,0 +1,256 @@
+namespace antcore
+
+// Key 9 = 2: one queen lays every egg and workers never breed (docs/contract.md).
+
+@budget(max_heap_allocs: 0)
+priv fn queen_step_no_alloc(mut w: World) {
+    step_one_tick(mut w)
+}
+
+test "queen: key 9 = 2 only before the first step, and a refused call changes nothing" {
+    let h = ant_new(5u32, 256u32, 160u32, 200u32, 1u32, 0u32, 0u32)
+    assert ant_step(h, 1u32) == 1u32
+    let before = ant_hash(h)
+    assert !ant_set(h, 0u32, 9u32, 2.0f32)
+    assert ant_hash(h) == before
+    assert ant_set(h, 0u32, 9u32, 1.0f32)
+    assert ant_free(h)
+
+    let q = ant_new(5u32, 256u32, 160u32, 400u32, 1u32, 0u32, 0u32)
+    assert ant_set(q, 0u32, 9u32, 2.0f32)
+    let start = ant_hash(q)
+    // A world with a queen keeps it.
+    assert !ant_set(q, 0u32, 9u32, 0.0f32)
+    assert !ant_set(q, 0u32, 9u32, 1.0f32)
+    assert !ant_set(q, 0u32, 9u32, 3.0f32)
+    assert !ant_set(q, 0u32, 9u32, 1.5f32)
+    assert ant_hash(q) == start
+    assert ant_set(q, 0u32, 9u32, 2.0f32)
+    assert ant_hash(q) == start
+    assert ant_free(q)
+}
+
+test "queen: ant_read_queen gives three separate draws and refuses wrong arguments" {
+    let out = Vec.filled<f32>(216u64, -9.0f32)
+    let off = ant_new(5u32, 256u32, 160u32, 200u32, 1u32, 1u32, 1u32)
+    assert ant_read_queen(off, 0u32, mut out) == 0u32
+    assert ant_set(off, 0u32, 9u32, 1.0f32)
+    assert ant_read_queen(off, 0u32, mut out) == 0u32
+    assert ant_free(off)
+
+    let h = ant_new(5u32, 256u32, 160u32, 400u32, 1u32, 1u32, 1u32)
+    assert ant_set(h, 0u32, 9u32, 2.0f32)
+    let short = Vec.filled<f32>(215u64, -9.0f32)
+    assert ant_read_queen(h, 1u32, mut out) == 0u32
+    assert ant_read_queen(h, 0u32, mut short) == 0u32
+    assert ant_read_queen(0u64, 0u32, mut out) == 0u32
+    for i in 0u64..215u64 { assert short[i] == -9.0f32 }
+    for i in 0u64..216u64 { assert out[i] == -9.0f32 }
+    assert ant_read_queen(h, 0u32, mut out) == 1u32
+    let ab = false
+    let am = false
+    let bm = false
+    for k in 0u64..72u64 {
+        if out[k] != out[72u64 + k] { ab = true }
+        if out[k] != out[144u64 + k] { am = true }
+        if out[72u64 + k] != out[144u64 + k] { bm = true }
+    }
+    assert ab && am && bm
+    assert ant_free(h)
+    assert ant_read_queen(h, 0u32, mut out) == 0u32
+    assert !ant_set(h, 0u32, 9u32, 2.0f32)
+}
+
+test "queen: same seed gives the same world, and batched steps equal single steps" {
+    let a = ant_new(11u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32)
+    assert ant_set(a, 0u32, 9u32, 2.0f32)
+    let b = ant_new(11u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32)
+    assert ant_set(b, 0u32, 9u32, 2.0f32)
+    let c = ant_new(12u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32)
+    assert ant_set(c, 0u32, 9u32, 2.0f32)
+    assert ant_hash(a) == ant_hash(b)
+    assert ant_hash(a) != ant_hash(c)
+    assert ant_step(a, 600u32) == 600u32
+    for _ in 0u32..600u32 {
+        let _ = ant_step(b, 1u32)
+    }
+    assert ant_hash(a) == ant_hash(b)
+    assert ant_free(a)
+    assert ant_free(b)
+    assert ant_free(c)
+}
+
+test "queen: keys 3, 8, 9 and founder genes give the same world in any order" {
+    let genes = Vec.filled<f32>(72u64, 0.5f32)
+    let a = ant_new(9u32, 256u32, 160u32, 200u32, 1u32, 0u32, 0u32)
+    assert ant_set(a, 0u32, 9u32, 2.0f32)
+    assert ant_set(a, 0u32, 3u32, 0.5f32)
+    assert ant_set(a, 0u32, 8u32, 40.0f32)
+    assert ant_set_founder(a, 0u32, genes)
+    let b = ant_new(9u32, 256u32, 160u32, 200u32, 1u32, 0u32, 0u32)
+    assert ant_set_founder(b, 0u32, genes)
+    assert ant_set(b, 0u32, 8u32, 40.0f32)
+    assert ant_set(b, 0u32, 3u32, 0.5f32)
+    assert ant_set(b, 0u32, 9u32, 2.0f32)
+    assert ant_hash(a) == ant_hash(b)
+    assert ant_free(a)
+    assert ant_free(b)
+}
+
+test "queen: founder genes fill all three sets" {
+    let genes = Vec.filled<f32>(72u64, 0.25f32)
+    let h = ant_new(3u32, 256u32, 160u32, 400u32, 1u32, 0u32, 0u32)
+    assert ant_set(h, 0u32, 9u32, 2.0f32)
+    assert ant_set_founder(h, 0u32, genes)
+    let out = Vec.filled<f32>(216u64, 0.0f32)
+    assert ant_read_queen(h, 0u32, mut out) == 1u32
+    for i in 0u64..216u64 {
+        let k = i % 72u64
+        assert out[i] == (if k < 67u64 { 0.25f32 } else { 0.0f32 })
+    }
+    assert ant_free(h)
+}
+
+test "queen: the hash covers her three sets" {
+    let .Some(w) = world_new(7u32, 64u32, 64u32, 40u32, 2u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert apply_set(mut w, 0u32, 9u32, 2.0f32)
+    let base = compute_hash(w)
+    for i in [0u64, 72u64, 144u64, 216u64, 431u64] {
+        let old = w.queen_genes[i]
+        w.queen_genes[i] = old + 0.5f32
+        assert compute_hash(w) != base
+        w.queen_genes[i] = old
+    }
+    assert compute_hash(w) == base
+}
+
+// True when every gene of `child` is the average of that gene in M and in A or B.
+priv fn is_daughter(w: World, colony: u32, genes: [f32]) -> bool {
+    let a = colony.to_u64() * QUEEN_FLOATS
+    for k in 0u64..GENES {
+        let m = w.queen_genes[a + 2u64 * GENES + k]
+        let from_a = (w.queen_genes[a + k] + m) * 0.5f32
+        let from_b = (w.queen_genes[a + GENES + k] + m) * 0.5f32
+        if genes[k] != from_a && genes[k] != from_b { return false }
+    }
+    true
+}
+
+test "queen: with mutation off every worker gene is the average of one queen value and the mate's" {
+    let .Some(w) = world_new(21u32, 64u32, 64u32, 300u32, 2u32, 1u32, 1u32) else {
+        assert false
+        return
+    }
+    assert apply_set(mut w, 0u32, 3u32, 0.0f32)
+    assert apply_set(mut w, 0u32, 9u32, 2.0f32)
+    for i in 0u64..w.alive.to_u64() {
+        let c = w.ant_colony[i].to_u32()
+        assert is_daughter(w, c, w.ant_genes.view_of()[i * GENES..i * GENES + GENES])
+    }
+    let from_a = false
+    let from_b = false
+    for _ in 0u32..50u32 {
+        let n = w.brood_count.to_u64()
+        lay_egg(mut w, 1u32)
+        assert is_daughter(w, 1u32, w.brood_genes.view_of()[n * GENES..n * GENES + GENES])
+        assert w.brood_gen[n] == 0u32
+        let m = w.queen_genes[QUEEN_FLOATS + 2u64 * GENES]
+        if w.brood_genes[n * GENES] == (w.queen_genes[QUEEN_FLOATS] + m) * 0.5f32 { from_a = true }
+        if w.brood_genes[n * GENES] == (w.queen_genes[QUEEN_FLOATS + GENES] + m) * 0.5f32 { from_b = true }
+    }
+    assert from_a && from_b
+}
+
+test "queen: workers never breed, so her sets never change and no step allocates" {
+    let .Some(w) = world_new(31u32, 256u32, 160u32, 200u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert apply_set(mut w, 0u32, 9u32, 2.0f32)
+    let before = Vec.filled<f32>(QUEEN_FLOATS, 0.0f32)
+    assert read_queen_into(w, 0u32, mut before) == 1u32
+    // Workers that could not be daughters, all with full delivery records.
+    for i in 0u64..w.alive.to_u64() {
+        w.ant_deliv_recent[i] = 100u16
+        for k in 0u64..GENES {
+            w.ant_genes[i * GENES + k] = 1.0f32
+        }
+    }
+    w.mutation_rate = 0.0f32
+    // Five minutes with a full store: every ant of the start dies of age, and daughters replace them.
+    for _ in 0u32..9000u32 {
+        w.food_stored[0] = 5000.0f64
+        queen_step_no_alloc(mut w)
+    }
+    assert w.total_births[0] > 400u32
+    assert w.highest_gen[0] == 0u32
+    for k in 0u64..QUEEN_FLOATS { assert w.queen_genes[k] == before[k] }
+    for b in 0u64..w.brood_count.to_u64() {
+        assert is_daughter(w, 0u32, w.brood_genes.view_of()[b * GENES..b * GENES + GENES])
+    }
+}
+
+// These two seeds give the same random state: one mixes to 0, which mix32 replaces with the
+// value the other mixes to. With food and ants erased, their worlds hash the same.
+priv fn queen_twin(seed: u32) -> Option<World> {
+    let .Some(w) = world_new(seed, 256u32, 160u32, 200u32, 1u32, 0u32, 0u32) else {
+        return .None
+    }
+    let _ = apply_input(mut w, 3u32, 128.0f32, 80.0f32, 4000.0f32)
+    let _ = apply_input(mut w, 4u32, 128.0f32, 80.0f32, 4000.0f32)
+    .Some(move w)
+}
+
+priv fn same_genes(a: World, b: World) -> bool {
+    if a.alive != b.alive { return false }
+    for k in 0u64..a.alive.to_u64() * GENES {
+        if a.ant_genes[k] != b.ant_genes[k] { return false }
+    }
+    true
+}
+
+test "queen: worlds with the same hash get the same queen and daughters" {
+    let .Some(a) = queen_twin(2_779_058_740u32) else {
+        assert false
+        return
+    }
+    let .Some(b) = queen_twin(808_703_951u32) else {
+        assert false
+        return
+    }
+    assert a.alive == 0u32
+    assert compute_hash(a) == compute_hash(b)
+    assert apply_set(mut a, 0u32, 9u32, 2.0f32)
+    assert apply_set(mut b, 0u32, 9u32, 2.0f32)
+    for k in 0u64..QUEEN_FLOATS { assert a.queen_genes[k] == b.queen_genes[k] }
+    assert compute_hash(a) == compute_hash(b)
+    // Ant places still come from the seed, so only the genes are compared here.
+    assert apply_set(mut a, 0u32, 8u32, 30.0f32)
+    assert apply_set(mut b, 0u32, 8u32, 30.0f32)
+    assert a.alive == 30u32
+    assert same_genes(a, b)
+}
+
+test "queen: drawing her and the first daughters does not move the world's random state" {
+    let .Some(w) = world_new(5u32, 256u32, 160u32, 200u32, 2u32, 1u32, 1u32) else {
+        assert false
+        return
+    }
+    let rng = w.rng
+    assert apply_set(mut w, 0u32, 9u32, 2.0f32)
+    assert apply_set(mut w, 0u32, 3u32, 0.4f32)
+    assert apply_set(mut w, 1u32, 8u32, 40.0f32)
+    assert w.rng == rng
+}
+
+test "queen: ant_read_queen writes 216 floats into a longer slice and leaves the rest" {
+    let h = ant_new(5u32, 256u32, 160u32, 200u32, 1u32, 0u32, 0u32)
+    assert ant_set(h, 0u32, 9u32, 2.0f32)
+    let out = Vec.filled<f32>(218u64, -9.0f32)
+    assert ant_read_queen(h, 0u32, mut out) == 1u32
+    assert out[216] == -9.0f32 && out[217] == -9.0f32
+    assert ant_free(h)
+}

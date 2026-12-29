@@ -108,7 +108,7 @@ Each is shown with a plain sentence and compared with the same colony with one r
 
 | # | Step | Passes when |
 |---|---|---|
-| 1 | **One queen**: key 9 = 2, the page's default | 10 seeds, 6 minutes: no average gene moves over 0.005; ants and food within 20% of today; `survive` passes |
+| 1 | **One queen**: key 9 = 2, the page's default. Built in the engine, **not yet the default** | 10 seeds, 6 minutes: no average gene moves over 0.005; ants and food within 20% of today; `survive` passes |
 | 2 | **Lab on the command line** | The worked example repeats. A against A says "can't tell" in 18 of 20 seed sets |
 | 3 | **Lab page and link** | A newcomer repeats the example in 5 minutes. The link gives the same numbers |
 | 4 | **A nest splits**, dead queens replaced | Tests in `founding.md` |
