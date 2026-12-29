@@ -15,7 +15,7 @@
 // equal sets: each daughter colony's numbers are bred here, not inside the engine.
 //
 // Usage:
-//   node scenarios/valleys.mjs [--jobs N] [--out scenarios/valleys-results.json] [--wasm build/ant.wasm]
+//   node scenarios/valleys.mjs [--jobs N] [--out build/valleys-results.json] [--wasm build/ant.wasm]
 
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -600,7 +600,7 @@ function parseArgs(argv) {
   const args = {
     jobs: 1,
     wasmPath: path.join(REPO_ROOT, "build", "ant.wasm"),
-    out: path.join(REPO_ROOT, "scenarios", "valleys-results.json"),
+    out: path.join(REPO_ROOT, "build", "valleys-results.json"),
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];

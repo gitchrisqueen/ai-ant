@@ -26,7 +26,7 @@ The owner changed the order on 2026-12-29: every open issue is worked on, the pa
 
 1. **Inheritance.** One queen lays every egg. The older rule, which made the best food carriers into parents, never passed its test, `inherit-selection`: it needed a change of 0.05 and reached 0.0189 ([saved result](../scenarios/launch-results-v9.json), seeds 101 to 110). It was removed.
 2. **The underground nest.** Ants dig their own tunnels ([issue 28](https://github.com/gitchrisqueen/ai-ant/issues/28)), then places for brood and food ([issue 29](https://github.com/gitchrisqueen/ai-ant/issues/29)), then water ([issue 30](https://github.com/gitchrisqueen/ai-ant/issues/30)).
-3. **Jobs.** Each ant decides when to leave the nest ([issue 22](https://github.com/gitchrisqueen/ai-ant/issues/22)). Built and tested on 2026-12-29. It failed its test and was not added: see [`jobs.md`](jobs.md).
+3. **Jobs.** Each ant decides when to leave the nest ([issue 22](https://github.com/gitchrisqueen/ai-ant/issues/22)).
 4. **One predator** ([issue 18](https://github.com/gitchrisqueen/ai-ant/issues/18)).
 5. **Rain and leaves** ([issue 23](https://github.com/gitchrisqueen/ai-ant/issues/23)).
 
