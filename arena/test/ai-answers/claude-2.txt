@@ -1,0 +1,4 @@
+{ "name": "swift-steady",
+  "body": { "speed": 1, "sense_distance": 0.7, "sense_angle": 0.5, "turn": 0.7, "wander": 0.22, "scent_laid": 0.7, "scent_pull": 0.7, "trail": 0.8 },
+  "start": { "foragers": 0.5, "scent": 1.1, "brood": 0.5 },
+  "why": "Speed costs no energy, so top speed gets more searching and hauling from each ant's life, with sharper turning to keep trails. Half the adults forage to claim heaps early without risking too many to starvation, and full brood speed replaces losses." }
