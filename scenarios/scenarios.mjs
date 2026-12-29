@@ -1,0 +1,1412 @@
+// Emergence and contract scenarios for AI_ANT.
+// Pass rules are stated up front before observing engine results; never loosen
+// a pass rule to make a failing scenario pass.
+
+import {
+  ANT_STATE,
+  ANT_STRIDE,
+  DEFAULT_HEIGHT,
+  DEFAULT_WIDTH,
+  GENES,
+  INPUT,
+  SETTING,
+  THING_KIND,
+  STAT,
+  STATS_LEN,
+} from "./host.mjs";
+import {
+  assertAddFood,
+  assertAddWalls,
+  assertEraseAllFood,
+  assertEraseFoodAt,
+  assertNoSpawnedFood,
+  placedOrSpawnedHeaps,
+  assertScentFieldPresent,
+  assertScentFieldZero,
+  assertSet,
+  assertTrackedDeliveries,
+  makeTracker,
+  findNest,
+  fmt,
+  getAlive,
+  getDelivered,
+  l2Norm,
+  mean,
+  median,
+  pickFoodSite,
+  pickTwoFoodSites,
+  readAllThings,
+  readStatsOrThrow,
+  sampleCorridors,
+} from "./lib.mjs";
+
+// Bumped whenever scenario pass rules or intervention checks change so old and
+// new results are never mixed.
+export const RULES_VERSION = 9;
+
+export const FULL_SEEDS = Object.freeze([
+  101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
+]);
+
+export const QUICK_SEEDS = Object.freeze([101, 102, 103]);
+
+const GENE_NAMES = [
+  "speed",
+  "senseDist",
+  "senseAngle",
+  "turnRate",
+  "wander",
+  "scentLaid",
+  "scentPull",
+  "trailLeave",
+];
+
+// Full runs use the contract default 1024x640 world; --quick uses 512x320 (4x
+// fewer field cells) so the entire suite + benchmark finishes well under 30 s.
+function worldDims(quick) {
+  return quick
+    ? { width: 512, height: 320, foodDist: 130, margin: 48, wallHalf: 60 }
+    : {
+        width: DEFAULT_WIDTH,
+        height: DEFAULT_HEIGHT,
+        foodDist: 200,
+        margin: 80,
+        wallHalf: 90,
+      };
+}
+
+// Every scenario is runSeed (one seed, may run in its own worker) plus
+// aggregate (all seeds -> named clauses). It passes only if every clause holds.
+function scenario({ name, passRule, runSeed, aggregate }) {
+  const finish = (perSeed) => {
+    const { clauses, summary, metrics } = aggregate(perSeed);
+    const failed = Object.keys(clauses).filter((k) => !clauses[k]);
+    return {
+      name,
+      rulesVersion: RULES_VERSION,
+      pass: failed.length === 0,
+      passRule,
+      clauses,
+      summary: failed.length ? `${summary} [failed: ${failed.join(", ")}]` : summary,
+      metrics,
+      perSeed,
+    };
+  };
+  return {
+    name,
+    passRule,
+    runSeed,
+    finish,
+    run(engine, { seeds = FULL_SEEDS, quick = false } = {}) {
+      return finish(seeds.map((seed) => runSeed(engine, seed, quick)));
+    },
+  };
+}
+
+const atLeast = (perSeed, share, test) =>
+  perSeed.filter(test).length >= Math.ceil(perSeed.length * share);
+
+function createOrThrow(engine, opts) {
+  const w = engine.create(opts);
+  if (!w) {
+    throw new Error(`engine.create failed for options ${JSON.stringify(opts)}`);
+  }
+  return w;
+}
+
+// ---------------------------------------------------------------------------
+// 0. determinism: step(N) == N * step(1) and repeat-run hash identity
+// ---------------------------------------------------------------------------
+export const determinismScenario = scenario({
+  name: "determinism",
+  passRule:
+    "100% of seeds: batch step(N) matches N single step(1) hashes bit-for-bit, repeat run matches, hash != 0n",
+  runSeed(engine, seed, quick) {
+      const { width, height, foodDist, margin } = worldDims(quick);
+      const preTicks = quick ? 40 : 120;
+      const postTicks = quick ? 60 : 180;
+      const opts = { seed, width, height, maxAnts: 500, colonies: 1 };
+
+      // World A: batched steps
+      const a = createOrThrow(engine, opts);
+      let site;
+      let ticksA;
+      let hashA;
+      try {
+        const nest = findNest(a, 0);
+        site = pickFoodSite(nest, a.width, a.height, foodDist, margin);
+        a.step(preTicks);
+        assertAddFood(a, site.x, site.y, 150, "determinism food A");
+        assertSet(a, 0, SETTING.SCENT_STRENGTH, 1.2, "SCENT_STRENGTH");
+        ticksA = a.step(postTicks);
+        hashA = a.hash();
+      } finally {
+        a.free();
+      }
+
+      // World B: N single steps
+      const b = createOrThrow(engine, opts);
+      let ticksB = 0;
+      let hashB;
+      try {
+        for (let i = 0; i < preTicks; i++) b.step(1);
+        assertAddFood(b, site.x, site.y, 150, "determinism food B");
+        assertSet(b, 0, SETTING.SCENT_STRENGTH, 1.2, "SCENT_STRENGTH");
+        for (let i = 0; i < postTicks; i++) ticksB = b.step(1);
+        hashB = b.hash();
+      } finally {
+        b.free();
+      }
+
+      // World C: repeat batched run
+      const c = createOrThrow(engine, opts);
+      let hashC;
+      try {
+        c.step(preTicks);
+        assertAddFood(c, site.x, site.y, 150, "determinism food C");
+        assertSet(c, 0, SETTING.SCENT_STRENGTH, 1.2, "SCENT_STRENGTH");
+        c.step(postTicks);
+        hashC = c.hash();
+      } finally {
+        c.free();
+      }
+
+      const batchOk = hashA === hashB && ticksA === ticksB && ticksA === preTicks + postTicks;
+      const repeatOk = hashA === hashC;
+      const nonZero = hashA !== 0n;
+      return {
+        seed,
+        hashBatch: hashA.toString(16),
+        hashSingle: hashB.toString(16),
+        hashRepeat: hashC.toString(16),
+        pass: batchOk && repeatOk && nonZero,
+      };
+  },
+  aggregate(perSeed) {
+    const passed = perSeed.filter((r) => r.pass).length;
+    return {
+      clauses: { identical: passed === perSeed.length },
+      summary: `${passed}/${perSeed.length} seeds match batch, single-step and repeat hashes (first hash=0x${perSeed[0].hashBatch})`,
+      metrics: { passed },
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// 1. trail: one food source, ants concentrate on nest-food path vs scent=0
+// ---------------------------------------------------------------------------
+export const trailScenario = scenario({
+  name: "trail",
+  passRule:
+    "median corridorShare(scent) >= 1.5x control AND delta >= +0.05; scent > control in >= 80% of seeds; median foodDelivered(scent) > 0",
+  runSeed(engine, seed, quick) {
+    const { width, height, foodDist, margin } = worldDims(quick);
+    const totalTicks = quick ? 1800 : 2700;
+    const sampleStart = Math.floor(totalTicks / 2);
+    const sampleEvery = 60;
+    const corridorHalfWidth = quick ? 35 : 45;
+    const maxAnts = 1000;
+    const antsBuf = new Float32Array(maxAnts * ANT_STRIDE);
+    const statsBuf = new Float32Array(STATS_LEN);
+
+    const runOne = (seed, scentStrength) => {
+      const w = createOrThrow(engine, {
+        seed,
+        width,
+        height,
+        maxAnts,
+        colonies: 1,
+      });
+      try {
+        assertSet(w, 0, SETTING.START_ADULTS, 200, "START_ADULTS", statsBuf);
+        assertSet(w, 0, SETTING.FOOD_SPAWN, 0, "FOOD_SPAWN");
+        assertSet(w, 0, SETTING.SCENT_STRENGTH, scentStrength, "SCENT_STRENGTH");
+        const nest = findNest(w, 0);
+        assertEraseAllFood(w, "trail clear starting food");
+        const food = pickFoodSite(nest, w.width, w.height, foodDist, margin);
+        assertAddFood(w, food.x, food.y, 20000, "trail single food source");
+
+        const corridor = [
+          { ax: nest.x, ay: nest.y, bx: food.x, by: food.y, halfWidth: corridorHalfWidth },
+        ];
+
+        w.step(sampleStart);
+        if (scentStrength === 0) {
+          assertScentFieldZero(w, 0);
+        }
+        let totalOutside = 0;
+        let totalInCorridor = 0;
+        for (let t = sampleStart; t < totalTicks; t += sampleEvery) {
+          const s = sampleCorridors(w, antsBuf, corridor, 0);
+          totalOutside += s.outside;
+          totalInCorridor += s.hits[0];
+          w.step(sampleEvery);
+        }
+        const sLast = sampleCorridors(w, antsBuf, corridor, 0);
+        totalOutside += sLast.outside;
+        totalInCorridor += sLast.hits[0];
+
+        if (scentStrength === 0) {
+          assertScentFieldZero(w, 0);
+        } else {
+          assertScentFieldPresent(w, 0);
+        }
+        assertNoSpawnedFood(w, 1, "trail FOOD_SPAWN=0");
+
+        readStatsOrThrow(w, 0, statsBuf);
+        const delivered = statsBuf[STAT.TOTAL_FOOD_DELIVERED];
+        const alive = statsBuf[STAT.ANTS_ALIVE];
+
+        return {
+          corridorShare: totalOutside > 0 ? totalInCorridor / totalOutside : 0,
+          delivered,
+          alive,
+        };
+      } finally {
+        w.free();
+      }
+    };
+
+    const treated = runOne(seed, 1.0);
+    const control = runOne(seed, 0.0);
+    return {
+      seed,
+      scentShare: treated.corridorShare,
+      noScentShare: control.corridorShare,
+      delta: treated.corridorShare - control.corridorShare,
+      scentDelivered: treated.delivered,
+      noScentDelivered: control.delivered,
+      beat: treated.corridorShare > control.corridorShare,
+    };
+  },
+  aggregate(perSeed) {
+    const medScent = median(perSeed.map((r) => r.scentShare));
+    const medCtrl = median(perSeed.map((r) => r.noScentShare));
+    const medDelta = median(perSeed.map((r) => r.delta));
+    const medDeliv = median(perSeed.map((r) => r.scentDelivered));
+    const medCtrlDeliv = median(perSeed.map((r) => r.noScentDelivered));
+    const ratio = medCtrl > 0 ? medScent / medCtrl : medScent > 0 ? Infinity : 0;
+    const wins = perSeed.filter((r) => r.beat).length;
+    return {
+      clauses: {
+        concentration: medScent >= 1.5 * medCtrl && medScent - medCtrl >= 0.05,
+        wins: atLeast(perSeed, 0.8, (r) => r.beat),
+        delivers: medDeliv > 0,
+      },
+      summary:
+        `corridor med ${fmt(medScent * 100, 1)}% vs ctrl ${fmt(medCtrl * 100, 1)}% ` +
+        `(${fmt(ratio, 2)}x, delta ${fmt(medDelta * 100, 1)}pp), wins ${wins}/${perSeed.length}, ` +
+        `deliv med ${fmt(medDeliv, 0)} vs ${fmt(medCtrlDeliv, 0)}`,
+      metrics: { medScent, medCtrl, medDelta, ratio, wins, medDeliv, medCtrlDeliv },
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// 2. reroute: wall across busy trail hurts deliveries, then deliveries recover
+// ---------------------------------------------------------------------------
+export const rerouteScenario = scenario({
+  name: "reroute",
+  passRule:
+    "med pre >= 15/30s; wall crosses the trail (med band >= 10%, >= 5% in >= 80% seeds); no ant crosses the wall line within the wall, checked every tick, and med intrusion < 2%; drop vs paired no-wall control (med <= 70%, lower in >= 80% seeds); deliveries go round the wall ends (>= 90% of late deliveries, >= 10/30s, in >= 80% seeds); late deliveries >= 35% of the no-wall control in >= 80% seeds; med late > drop; rebound against the control in >= 80% seeds",
+  runSeed(engine, seed, quick) {
+    const { width, height, foodDist, margin, wallHalf } = worldDims(quick);
+    const winTicks = 900; // 30 simulated seconds
+    const dropWinTicks = 450;
+    const preEnd = quick ? 1800 : 2700;
+    const preMeasureStart = preEnd - winTicks;
+    const postDuration = quick ? 2700 : 3600;
+    const lateTicks = quick ? 900 : 1800;
+    const sampleEvery = 60;
+    const wallRadius = 14;
+    const maxAnts = 1000;
+    const antsBuf = new Float32Array(maxAnts * ANT_STRIDE);
+    const statsBuf = new Float32Array(STATS_LEN);
+
+    const setupWorld = (seed) => {
+      const w = createOrThrow(engine, {
+        seed,
+        width,
+        height,
+        maxAnts,
+        colonies: 1,
+      });
+      try {
+        assertSet(w, 0, SETTING.START_ADULTS, 200, "START_ADULTS", statsBuf);
+        assertSet(w, 0, SETTING.FOOD_SPAWN, 0, "FOOD_SPAWN");
+        const nest = findNest(w, 0);
+        assertEraseAllFood(w, "reroute clear starting food");
+        const food = pickFoodSite(nest, w.width, w.height, foodDist, margin);
+        assertAddFood(w, food.x, food.y, 25000, "reroute food source");
+        return { w, nest, food };
+      } catch (err) {
+        w.free();
+        throw err;
+      }
+    };
+
+    const buildWallSpecs = (nest, food, w) => {
+      const dx = food.x - nest.x;
+      const dy = food.y - nest.y;
+      const len = Math.hypot(dx, dy);
+      const px = -dy / len;
+      const py = dx / len;
+      const mx = (nest.x + food.x) / 2;
+      const my = (nest.y + food.y) / 2;
+      const stepDist = 16;
+      const walls = [];
+      for (let off = -wallHalf; off <= wallHalf; off += stepDist) {
+        const wx = mx + px * off;
+        const wy = my + py * off;
+        if (wx >= 32 && wx <= w.width - 32 && wy >= 32 && wy <= w.height - 32) {
+          walls.push({ x: wx, y: wy, r: wallRadius });
+        }
+      }
+      return walls;
+    };
+
+    const { w, nest, food } = setupWorld(seed);
+    let treated;
+    try {
+      const walls = buildWallSpecs(nest, food, w);
+      const expectedWalls = Math.floor((2 * wallHalf) / 16) + 1;
+      if (walls.length !== expectedWalls) {
+        throw new Error(
+          `Intervention failed: reroute wall is incomplete (${walls.length}/${expectedWalls} circles fit inside the world)`,
+        );
+      }
+      // Wall frame: u runs from nest to food, v runs along the wall.
+      const len = Math.hypot(food.x - nest.x, food.y - nest.y);
+      const ux = (food.x - nest.x) / len;
+      const uy = (food.y - nest.y) / len;
+      const mx = (nest.x + food.x) / 2;
+      const my = (nest.y + food.y) / 2;
+      const uOf = (a) => (a.x - mx) * ux + (a.y - my) * uy;
+      const vOf = (a) => (a.x - mx) * -uy + (a.y - my) * ux;
+      const vs = walls.map(vOf);
+      const vMin = Math.min(...vs) - wallRadius;
+      const vMax = Math.max(...vs) + wallRadius;
+      const bandR2 = (wallRadius + 8) ** 2;
+      const innerR2 = (wallRadius - 2) ** 2;
+      const nearWall = (a, r2) => walls.some((c) => (a.x - c.x) ** 2 + (a.y - c.y) ** 2 < r2);
+
+      w.step(preMeasureStart);
+      const dPreStart = getDelivered(w, 0, statsBuf);
+      let preOut = 0;
+      let preBand = 0;
+      for (let t = 0; t < winTicks; t += sampleEvery) {
+        w.step(sampleEvery);
+        const n = w.readAnts(antsBuf);
+        for (let i = 0; i < n; i++) {
+          const o = i * ANT_STRIDE;
+          if (Math.round(antsBuf[o + 3]) === ANT_STATE.NEST) continue;
+          preOut++;
+          if (nearWall({ x: antsBuf[o], y: antsBuf[o + 1] }, bandR2)) preBand++;
+        }
+      }
+      const dAtWall = getDelivered(w, 0, statsBuf);
+
+      assertAddWalls(w, walls, "reroute barrier wall");
+
+      // Every tick from here: a tick moves an ant far less than the wall is thick.
+      const tracker = makeTracker(w, maxAnts);
+      let through = 0;
+      let outside = 0;
+      let inside = 0;
+      let deliveries = 0;
+      let lateDeliveries = 0;
+      let lateRound = 0;
+      let dDropEnd = dAtWall;
+      let dLateStart = dAtWall;
+      for (let t = 1; t <= postDuration; t++) {
+        const late = t > postDuration - lateTicks;
+        tracker.tick((p, c) => {
+          if (p.state === ANT_STATE.SEARCHING && c.state === ANT_STATE.CARRYING) c.mark = false;
+          if (c.state !== ANT_STATE.NEST) {
+            outside++;
+            if (nearWall(c, innerR2)) inside++;
+          }
+          const u0 = uOf(p);
+          const u1 = uOf(c);
+          // An ant already under the wall when it lands is pushed out on the first tick.
+          const pushedOut = t === 1 && nearWall(p, (wallRadius + 1.5) ** 2);
+          if (u0 < 0 !== u1 < 0 && !pushedOut) {
+            const v = vOf(p) + (u0 / (u0 - u1)) * (vOf(c) - vOf(p));
+            if (v >= vMin && v <= vMax) through++;
+            else if (c.state === ANT_STATE.CARRYING) c.mark = true;
+          }
+          if (p.state === ANT_STATE.CARRYING && c.state !== ANT_STATE.CARRYING) {
+            deliveries++;
+            if (late) {
+              lateDeliveries++;
+              if (p.mark === true) lateRound++;
+            }
+          }
+        });
+        if (t === dropWinTicks) dDropEnd = getDelivered(w, 0, statsBuf);
+        if (t === postDuration - lateTicks) dLateStart = getDelivered(w, 0, statsBuf);
+      }
+      const dEnd = getDelivered(w, 0, statsBuf);
+      assertTrackedDeliveries(deliveries, dEnd - dAtWall, tracker.lostCarriers, "reroute");
+      assertNoSpawnedFood(w, 1, "reroute FOOD_SPAWN=0");
+      treated = {
+        preRate: dAtWall - dPreStart,
+        dAtWall,
+        band: preOut > 0 ? preBand / preOut : 0,
+        dropRate: ((dDropEnd - dAtWall) / dropWinTicks) * winTicks,
+        postRate: ((dEnd - dLateStart) / lateTicks) * winTicks,
+        roundRate: (lateRound / lateTicks) * winTicks,
+        roundShare: lateDeliveries > 0 ? lateRound / lateDeliveries : 0,
+        through,
+        intrusion: outside > 0 ? inside / outside : 0,
+      };
+    } finally {
+      w.free();
+    }
+
+    const { w: ctrl } = setupWorld(seed);
+    let ctrlDropRate;
+    let ctrlPostRate;
+    try {
+      ctrl.step(preEnd);
+      const cAtWall = getDelivered(ctrl, 0, statsBuf);
+      if (cAtWall !== treated.dAtWall) {
+        throw new Error(
+          `Control failed: seed ${seed} no-wall world delivered ${cAtWall} by the wall tick, treated world ${treated.dAtWall}`,
+        );
+      }
+      ctrl.step(dropWinTicks);
+      ctrlDropRate = ((getDelivered(ctrl, 0, statsBuf) - cAtWall) / dropWinTicks) * winTicks;
+      ctrl.step(postDuration - dropWinTicks - lateTicks);
+      const cLate = getDelivered(ctrl, 0, statsBuf);
+      ctrl.step(lateTicks);
+      ctrlPostRate = ((getDelivered(ctrl, 0, statsBuf) - cLate) / lateTicks) * winTicks;
+      assertNoSpawnedFood(ctrl, 1, "reroute control FOOD_SPAWN=0");
+    } finally {
+      ctrl.free();
+    }
+
+    return {
+      seed,
+      ...treated,
+      ctrlDropRate,
+      ctrlPostRate,
+      dropVsCtrl: ctrlDropRate > 0 ? treated.dropRate / ctrlDropRate : 1,
+      postVsCtrl: ctrlPostRate > 0 ? treated.postRate / ctrlPostRate : 0,
+    };
+  },
+  aggregate(perSeed) {
+    const med = (k) => median(perSeed.map((r) => r[k]));
+    const count = (test) => perSeed.filter(test).length;
+    const n = perSeed.length;
+    const through = perSeed.reduce((a, r) => a + r.through, 0);
+    const wentRound = (r) => r.roundShare >= 0.9 && r.roundRate >= 10;
+    const floor = (r) => r.ctrlPostRate > 0 && r.postRate >= 0.35 * r.ctrlPostRate;
+    const rebound = (r) => r.postRate > r.dropRate && r.postVsCtrl > r.dropVsCtrl;
+    return {
+      clauses: {
+        busyBefore: med("preRate") >= 15,
+        wallOnTrail: med("band") >= 0.1 && atLeast(perSeed, 0.8, (r) => r.band >= 0.05),
+        noPassThrough: through === 0 && med("intrusion") < 0.02,
+        drop: med("dropVsCtrl") <= 0.7 && atLeast(perSeed, 0.8, (r) => r.dropRate < r.ctrlDropRate),
+        wentRound: atLeast(perSeed, 0.8, wentRound),
+        floorVsControl: atLeast(perSeed, 0.8, floor),
+        recovery: med("postRate") > med("dropRate"),
+        rebound: atLeast(perSeed, 0.8, rebound),
+      },
+      summary:
+        `pre ${fmt(med("preRate"), 0)}/30s (band ${fmt(med("band") * 100, 1)}%) -> drop ${fmt(med("dropRate"), 0)} vs ctrl ${fmt(med("ctrlDropRate"), 0)} -> ` +
+        `late ${fmt(med("postRate"), 1)} vs ctrl ${fmt(med("ctrlPostRate"), 0)} (${fmt(med("postVsCtrl") * 100, 1)}%), ` +
+        `went round ${fmt(med("roundShare") * 100, 1)}% (${count(wentRound)}/${n}), through-wall crossings ${through}, ` +
+        `floor ${count(floor)}/${n}, rebound ${count(rebound)}/${n}`,
+      metrics: { medPre: med("preRate"), medPostVsCtrl: med("postVsCtrl"), through },
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// 3. switch: food moves from A to B, traffic moves with it AND scent beats scent=0
+// ---------------------------------------------------------------------------
+export const switchScenario = scenario({
+  name: "switch",
+  passRule:
+    "path share flips A->B (A>B before and B>A after in >= 80% seeds, med differences >= 5pp; med post deliveries >= 15) and beats scent=0 on share of B (med and paired gain >= +10pp, wins >= 80%); completed B trips after the switch >= 50% of the earlier A trip rate in >= 80% seeds; completed B trips >= 1.5x the scent=0 control (median ratio, and in >= 80% seeds)",
+  runSeed(engine, seed, quick) {
+    const { width, height, foodDist, margin } = worldDims(quick);
+    const phase1End = quick ? 1800 : 2700;
+    const phase1SampleStart = phase1End - 900;
+    const phase2Duration = quick ? 2700 : 3600;
+    const phase2SampleDur = quick ? 900 : 1200;
+    const phase2SampleStart = phase1End + phase2Duration - phase2SampleDur;
+    const end = phase1End + phase2Duration;
+    const sampleEvery = 60;
+    const corridorHalfWidth = quick ? 35 : 45;
+    const maxAnts = 1000;
+    const antsBuf = new Float32Array(maxAnts * ANT_STRIDE);
+    const statsBuf = new Float32Array(STATS_LEN);
+
+    const runArm = (scentStrength) => {
+      const w = createOrThrow(engine, { seed, width, height, maxAnts, colonies: 1 });
+      try {
+        assertSet(w, 0, SETTING.START_ADULTS, 200, "START_ADULTS", statsBuf);
+        assertSet(w, 0, SETTING.FOOD_SPAWN, 0, "FOOD_SPAWN");
+        assertSet(w, 0, SETTING.SCENT_STRENGTH, scentStrength, "SCENT_STRENGTH");
+        const nest = findNest(w, 0);
+        assertEraseAllFood(w, "switch clear starting food");
+        const sites = pickTwoFoodSites(nest, w.width, w.height, foodDist, margin);
+        const [siteA, siteB] = sites;
+        assertAddFood(w, siteA.x, siteA.y, 20000, "switch food A");
+        const corridors = sites.map((s) => ({
+          ax: nest.x, ay: nest.y, bx: s.x, by: s.y, halfWidth: corridorHalfWidth, pad: 15,
+        }));
+
+        const tracker = makeTracker(w, maxAnts);
+        const share = [{ out: 0, a: 0, b: 0 }, { out: 0, a: 0, b: 0 }];
+        const trips = { a1: 0, b2: 0 };
+        let deliveries = 0;
+        let delivAtSwitch = 0;
+        for (let t = 0; t < end; t++) {
+          if (t === phase1End) {
+            delivAtSwitch = getDelivered(w, 0, statsBuf);
+            assertEraseFoodAt(w, siteA.x, siteA.y, 60, "switch erase food A");
+            assertAddFood(w, siteB.x, siteB.y, 20000, "switch add food B");
+          }
+          const phase = t >= phase1SampleStart && t < phase1End ? 0 : t >= phase2SampleStart ? 1 : -1;
+          if (phase >= 0 && (t - phase1SampleStart) % sampleEvery === 0) {
+            const s = sampleCorridors(w, antsBuf, corridors, 0);
+            share[phase].out += s.outside;
+            share[phase].a += s.hits[0];
+            share[phase].b += s.hits[1];
+          }
+          tracker.tick((p, c) => {
+            if (p.state === ANT_STATE.SEARCHING && c.state === ANT_STATE.CARRYING) {
+              // The heap a load came from is the nearer site.
+              const d = sites.map((s) => Math.hypot(c.x - s.x, c.y - s.y));
+              c.mark = d[0] <= d[1] ? "a" : "b";
+            }
+            if (p.state === ANT_STATE.CARRYING && c.state !== ANT_STATE.CARRYING) {
+              deliveries++;
+              if (phase === 0 && p.mark === "a") trips.a1++;
+              if (phase === 1 && p.mark === "b") trips.b2++;
+            }
+          });
+        }
+        if (scentStrength === 0) assertScentFieldZero(w, 0);
+        else assertScentFieldPresent(w, 0);
+        assertNoSpawnedFood(w, 1, "switch FOOD_SPAWN=0");
+        const delivered = getDelivered(w, 0, statsBuf);
+        assertTrackedDeliveries(deliveries, delivered, tracker.lostCarriers, "switch");
+        const sh = (x, k) => (x.out > 0 ? x[k] / x.out : 0);
+        return {
+          shareA1: sh(share[0], "a"),
+          shareB1: sh(share[0], "b"),
+          shareA2: sh(share[1], "a"),
+          shareB2: sh(share[1], "b"),
+          tripsA1: (trips.a1 / (phase1End - phase1SampleStart)) * 900,
+          tripsB2: (trips.b2 / phase2SampleDur) * 900,
+          delivAfter: delivered - delivAtSwitch,
+        };
+      } finally {
+        w.free();
+      }
+    };
+
+    const scent = runArm(1.0);
+    const ctrl = runArm(0.0);
+    return {
+      seed,
+      ...scent,
+      ctrlShareB2: ctrl.shareB2,
+      ctrlTripsB2: ctrl.tripsB2,
+      ctrlDelivAfter: ctrl.delivAfter,
+      gain: scent.shareB2 - ctrl.shareB2,
+      tripRatio: ctrl.tripsB2 > 0 ? scent.tripsB2 / ctrl.tripsB2 : scent.tripsB2 > 0 ? Infinity : 0,
+    };
+  },
+  aggregate(perSeed) {
+    const med = (k) => median(perSeed.map((r) => r[k]));
+    const diffBefore = median(perSeed.map((r) => r.shareA1 - r.shareB1));
+    const diffAfter = median(perSeed.map((r) => r.shareB2 - r.shareA2));
+    return {
+      clauses: {
+        pathOnA: diffBefore >= 0.05 && atLeast(perSeed, 0.8, (r) => r.shareA1 > r.shareB1),
+        pathMovesToB: diffAfter >= 0.05 && atLeast(perSeed, 0.8, (r) => r.shareB2 > r.shareA2),
+        delivers: med("delivAfter") >= 15,
+        scentShare:
+          med("shareB2") - med("ctrlShareB2") >= 0.1 && med("gain") >= 0.1 && atLeast(perSeed, 0.8, (r) => r.gain > 0),
+        tripsMove: atLeast(perSeed, 0.8, (r) => r.tripsA1 > 0 && r.tripsB2 >= 0.5 * r.tripsA1),
+        scentTrips: med("tripRatio") >= 1.5 && atLeast(perSeed, 0.8, (r) => r.tripRatio >= 1.5),
+      },
+      summary:
+        `trips/30s A before ${fmt(med("tripsA1"), 0)} -> B after ${fmt(med("tripsB2"), 0)} vs noScent ${fmt(med("ctrlTripsB2"), 0)} (${fmt(med("tripRatio"), 2)}x); ` +
+        `B path share ${fmt(med("shareB2") * 100, 1)}% vs noScent ${fmt(med("ctrlShareB2") * 100, 1)}%`,
+      metrics: { diffBefore, diffAfter, medTripRatio: med("tripRatio") },
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// 4. growth: with food colony grows, without food it shrinks
+// ---------------------------------------------------------------------------
+// Ant ids and their last seen energy and age, to tell hunger deaths from old age.
+function readLives(w, buf) {
+  const n = w.readAnts(buf);
+  const map = new Map();
+  for (let i = 0; i < n; i++) {
+    const o = i * ANT_STRIDE;
+    map.set(buf[o + 7], { age: buf[o + 5], energy: buf[o + 6] });
+  }
+  return map;
+}
+
+/** Deaths between two samples `every` ticks apart, and how many were hunger. */
+function countDeaths(before, now, every) {
+  let deaths = 0;
+  let hunger = 0;
+  for (const [id, a] of before) {
+    if (now.has(id)) continue;
+    deaths++;
+    // Out of energy within one sample, and not at the end of its life.
+    if (a.energy <= every / 1800 + 1e-4 && a.age < 0.98) hunger++;
+  }
+  return { deaths, hunger };
+}
+
+const foodInHeaps = (w) =>
+  readAllThings(w)
+    .filter((t) => t.kind === THING_KIND.FOOD)
+    .reduce((a, t) => a + t.size, 0);
+
+export const growthScenario = scenario({
+  name: "growth",
+  passRule:
+    "fed >= 1.5x start in >= 80% seeds (med >= 150), births in every fed seed; alive = births - deaths, food from heaps = delivered + carried + lost with ants (a dead ant drops its load as a new heap; past the drop limit it is lost), and food eaten (start store + delivered - stored) never below one load per birth nor above brood plus adult refills, at every sample; a foodless colony of 3000: the store empties in every seed, no births 45 s after it did, hunger is >= 5% of later deaths and >= 10x its share in the fed colony (>= 80% seeds), alive 180 s after empty <= 50% of alive at empty (>= 80% seeds); a foodless colony of 100 ends <= 0.5x start in >= 80% seeds (med <= 50); fed > starved in all seeds",
+  runSeed(engine, seed, quick) {
+    const { width, height, foodDist, margin } = worldDims(quick);
+    const startAdults = 100;
+    const ticks = quick ? 5400 : 7200;
+    const every = 30;
+    const afterEmpty = 5400; // 180 s
+    const maxAnts = 2000;
+    const famineAdults = 3000;
+    const famineLimit = 6000;
+    const statsBuf = new Float32Array(STATS_LEN);
+    const antsBuf = new Float32Array(maxAnts * ANT_STRIDE);
+    const famineBuf = new Float32Array(famineLimit * ANT_STRIDE);
+    const stats = (w) => Array.from(readStatsOrThrow(w, 0, statsBuf));
+
+    const fed = createOrThrow(engine, { seed, width, height, maxAnts, colonies: 1 });
+    let fedOut;
+    try {
+      assertSet(fed, 0, SETTING.START_ADULTS, startAdults, "START_ADULTS", statsBuf);
+      // No spawned food, so every load can be traced to the two heaps.
+      assertSet(fed, 0, SETTING.FOOD_SPAWN, 0, "FOOD_SPAWN");
+      const nest = findNest(fed, 0);
+      assertEraseAllFood(fed, "growth fed clear starting food");
+      const [s1, s2] = pickTwoFoodSites(nest, fed.width, fed.height, Math.min(150, foodDist), margin);
+      assertAddFood(fed, s1.x, s1.y, 20000, "growth fed food 1");
+      assertAddFood(fed, s2.x, s2.y, 20000, "growth fed food 2");
+      const s0 = stats(fed);
+      const heaps0 = foodInHeaps(fed);
+      let prev = s0;
+      let antTicks = 0;
+      const violations = [];
+      let fedLives = readLives(fed, antsBuf);
+      let fedDeaths = 0;
+      let fedHunger = 0;
+      for (let t = every; t <= ticks; t += every) {
+        fed.step(every);
+        const x = stats(fed);
+        const living = readLives(fed, antsBuf);
+        const d = countDeaths(fedLives, living, every);
+        fedDeaths += d.deaths;
+        fedHunger += d.hunger;
+        fedLives = living;
+        const births = x[STAT.TOTAL_BIRTHS] - s0[STAT.TOTAL_BIRTHS];
+        antTicks += (Math.max(prev[STAT.ANTS_ALIVE], x[STAT.ANTS_ALIVE]) + x[STAT.TOTAL_BIRTHS] - prev[STAT.TOTAL_BIRTHS]) * every;
+        const eaten = s0[STAT.FOOD_STORED] + x[STAT.TOTAL_FOOD_DELIVERED] - x[STAT.FOOD_STORED];
+        const brood = x[STAT.EGGS] + x[STAT.LARVAE] + x[STAT.PUPAE];
+        // A full tank drains in at least 1800 ticks and costs 0.25 food to refill.
+        const maxEaten = births + brood + 0.25 * (startAdults + antTicks / 1800);
+        const lost =
+          heaps0 - foodInHeaps(fed) - x[STAT.TOTAL_FOOD_DELIVERED] - x[STAT.ANTS_CARRYING];
+        if (x[STAT.ANTS_ALIVE] !== x[STAT.TOTAL_BIRTHS] - x[STAT.TOTAL_DEATHS]) violations.push(`tick ${t}: alive`);
+        if (eaten < births - 1) violations.push(`tick ${t}: eaten ${fmt(eaten, 1)} < births ${births}`);
+        if (eaten > maxEaten + 1) violations.push(`tick ${t}: eaten ${fmt(eaten, 1)} > ${fmt(maxEaten, 1)}`);
+        if (lost < 0 || lost > x[STAT.TOTAL_DEATHS]) violations.push(`tick ${t}: heaps lost ${lost}`);
+        prev = x;
+      }
+      assertNoSpawnedFood(fed, 2, "growth fed FOOD_SPAWN=0");
+      fedOut = {
+        fedStart: s0[STAT.ANTS_ALIVE],
+        fedEnd: prev[STAT.ANTS_ALIVE],
+        fedBirths: prev[STAT.TOTAL_BIRTHS] - s0[STAT.TOTAL_BIRTHS],
+        violations: violations.length,
+        fedHungerShare: fedDeaths > 0 ? fedHunger / fedDeaths : 0,
+        firstViolation: violations[0] ?? null,
+      };
+    } finally {
+      fed.free();
+    }
+
+    const noFood = (adults, limit, label) => {
+      const w = createOrThrow(engine, { seed, width, height, maxAnts: limit, colonies: 1 });
+      try {
+        assertSet(w, 0, SETTING.START_ADULTS, adults, "START_ADULTS", statsBuf);
+        assertSet(w, 0, SETTING.FOOD_SPAWN, 0, "FOOD_SPAWN");
+        assertEraseAllFood(w, label);
+        return w;
+      } catch (err) {
+        w.free();
+        throw err;
+      }
+    };
+
+    const starved = noFood(startAdults, maxAnts, "growth starved clear all food");
+    let starvedStart;
+    let starvedEnd;
+    try {
+      starvedStart = getAlive(starved, 0, statsBuf);
+      starved.step(ticks);
+      starvedEnd = getAlive(starved, 0, statsBuf);
+      assertNoSpawnedFood(starved, 0, "growth starved FOOD_SPAWN=0");
+    } finally {
+      starved.free();
+    }
+
+    // A small colony dies of old age before it has eaten its store, so hunger
+    // is measured on a large one that does empty it.
+    const famine = noFood(famineAdults, famineLimit, "growth famine clear all food");
+    try {
+      let lives = readLives(famine, famineBuf);
+      let emptyTick = null;
+      let aliveAtEmpty = 0;
+      let birthsLate = null;
+      let deaths = 0;
+      let hunger = 0;
+      let aliveAfter = null;
+      let t = 0;
+      while (emptyTick === null ? t < ticks : t < emptyTick + afterEmpty) {
+        famine.step(every);
+        t += every;
+        const x = stats(famine);
+        const now = readLives(famine, famineBuf);
+        if (emptyTick !== null && t <= emptyTick + afterEmpty) {
+          const d = countDeaths(lives, now, every);
+          deaths += d.deaths;
+          hunger += d.hunger;
+        }
+        lives = now;
+        if (emptyTick === null && x[STAT.FOOD_STORED] < 1) {
+          emptyTick = t;
+          aliveAtEmpty = x[STAT.ANTS_ALIVE];
+        }
+        if (emptyTick !== null) {
+          if (birthsLate === null && t >= emptyTick + 1350) birthsLate = x[STAT.TOTAL_BIRTHS];
+          if (t === emptyTick + afterEmpty) aliveAfter = x[STAT.ANTS_ALIVE];
+        }
+      }
+      assertNoSpawnedFood(famine, 0, "growth famine FOOD_SPAWN=0");
+      return {
+        seed,
+        ...fedOut,
+        starvedStart,
+        starvedEnd,
+        emptyTick,
+        aliveAtEmpty,
+        aliveAfter,
+        birthsAfterEmpty: birthsLate === null ? null : stats(famine)[STAT.TOTAL_BIRTHS] - birthsLate,
+        hungerShare: deaths > 0 ? hunger / deaths : 0,
+      };
+    } finally {
+      famine.free();
+    }
+  },
+  aggregate(perSeed) {
+    const med = (k) => median(perSeed.map((r) => r[k]));
+    const violations = perSeed.reduce((a, r) => a + r.violations, 0);
+    const first = perSeed.find((r) => r.firstViolation)?.firstViolation;
+    return {
+      clauses: {
+        fedGrows: med("fedEnd") >= 150 && atLeast(perSeed, 0.8, (r) => r.fedEnd >= 1.5 * r.fedStart),
+        fedBirths: perSeed.every((r) => r.fedBirths > 0),
+        accounting: violations === 0,
+        storeEmpties: perSeed.every((r) => r.emptyTick !== null),
+        birthsStop: perSeed.every((r) => r.birthsAfterEmpty === 0),
+        hungerKills: atLeast(perSeed, 0.8, (r) => r.hungerShare >= 0.05 && r.hungerShare >= 10 * r.fedHungerShare),
+        collapses: atLeast(perSeed, 0.8, (r) => r.aliveAfter !== null && r.aliveAfter <= 0.5 * r.aliveAtEmpty),
+        starvedShrinks: med("starvedEnd") <= 50 && atLeast(perSeed, 0.8, (r) => r.starvedEnd <= 0.5 * r.starvedStart),
+        fedBeatsStarved: perSeed.every((r) => r.fedEnd > r.starvedEnd),
+      },
+      summary:
+        `fed med ${fmt(med("fedEnd"), 0)} (births ${fmt(med("fedBirths"), 0)}, accounting violations ${violations}${first ? `, first: ${first}` : ""}) vs ` +
+        `starved med ${fmt(med("starvedEnd"), 0)}; store empty at tick ${fmt(med("emptyTick") ?? NaN, 0)} with ${fmt(med("aliveAtEmpty"), 0)} alive -> ${fmt(med("aliveAfter") ?? NaN, 0)}, hunger ${fmt(med("hungerShare") * 100, 1)}% of deaths (fed ${fmt(med("fedHungerShare") * 100, 1)}%)`,
+      metrics: { medFed: med("fedEnd"), medStarved: med("starvedEnd"), violations },
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// 5. shock: remove ~half the ants, test whether population recovers
+// ---------------------------------------------------------------------------
+function removeHalfAnts(world, antsBuf, statsBuf, nest) {
+  const popPre = getAlive(world, 0, statsBuf);
+  if (popPre <= 1) {
+    throw new Error(`Intervention failed: shock cannot remove half of popPre=${popPre}`);
+  }
+  const targetAlive = Math.round(popPre * 0.5);
+  const radii = [40, 25, 16, 10, 6, 3, 1.5];
+
+  for (let round = 0; round < 30; round++) {
+    const alive = getAlive(world, 0, statsBuf);
+    if (alive <= targetAlive) break;
+    const need = alive - targetAlive;
+    const count = world.readAnts(antsBuf);
+    if (count === 0) break;
+
+    const list = [];
+    for (let i = 0; i < count; i++) {
+      const o = i * ANT_STRIDE;
+      if (Math.round(antsBuf[o + 4]) !== 0) continue;
+      const x = antsBuf[o];
+      const y = antsBuf[o + 1];
+      const state = Math.round(antsBuf[o + 3]);
+      const dist = Math.hypot(x - nest.x, y - nest.y);
+      list.push({ x, y, outside: state !== ANT_STATE.NEST ? 1 : 0, dist });
+    }
+    if (list.length === 0) break;
+
+    list.sort((a, b) => b.outside - a.outside || b.dist - a.dist);
+
+    const budget = need + Math.max(2, Math.floor(popPre * 0.03));
+    const chosen = [];
+    let estRemoved = 0;
+
+    for (const cand of list) {
+      if (chosen.length >= 6 || estRemoved >= need) break;
+      if (chosen.some((c) => Math.hypot(cand.x - c.x, cand.y - c.y) <= c.r + 16)) continue;
+
+      let bestR = radii[radii.length - 1];
+      let bestHits = 0;
+      for (const r of radii) {
+        let hits = 0;
+        for (const other of list) {
+          if (Math.hypot(other.x - cand.x, other.y - cand.y) <= r) hits++;
+        }
+        if (hits <= budget - estRemoved) {
+          bestR = r;
+          bestHits = hits;
+          break;
+        }
+        bestHits = hits;
+      }
+      if (estRemoved > 0 && estRemoved + bestHits > budget) continue;
+      chosen.push({ x: cand.x, y: cand.y, r: bestR });
+      estRemoved += bestHits;
+    }
+
+    if (chosen.length === 0) {
+      if (!world.input(INPUT.REMOVE_ANTS, list[0].x, list[0].y, 2)) {
+        throw new Error("Intervention failed: input(REMOVE_ANTS) returned false");
+      }
+    } else {
+      for (const c of chosen) {
+        if (!world.input(INPUT.REMOVE_ANTS, c.x, c.y, c.r)) {
+          throw new Error("Intervention failed: input(REMOVE_ANTS) returned false");
+        }
+      }
+    }
+    world.step(1);
+  }
+
+  const popAfter = getAlive(world, 0, statsBuf);
+  if (popAfter >= popPre) {
+    throw new Error(
+      `Intervention failed: REMOVE_ANTS did not reduce population (pre=${popPre}, after=${popAfter})`,
+    );
+  }
+  const removedFrac = (popPre - popAfter) / popPre;
+  if (removedFrac < 0.35 || removedFrac > 0.75) {
+    throw new Error(
+      `Intervention failed: REMOVE_ANTS removed ${fmt(removedFrac * 100, 1)}% (pre=${popPre}, after=${popAfter}), need 35% to 75%`,
+    );
+  }
+  return {
+    popPre,
+    popAfter,
+    removedFrac,
+  };
+}
+
+export const shockScenario = scenario({
+  name: "shock",
+  passRule:
+    "removedFrac in [0.35, 0.75] in every seed; median popEnd/popPre >= 0.85; net regrowth in >= 80% seeds; 0 extinctions; against a paired run without removal (ant limit 20000; neither run's ants plus brood ever reaches 98% of it): shocked <= 65% of control right after in >= 80% seeds, ends >= 75% of control (median) and closes the gap by >= 0.1 in >= 80% seeds; births from brood laid after the shock (births since shock minus brood present at shock) >= half the ants removed in >= 80% seeds",
+  runSeed(engine, seed, quick) {
+    const { width, height, foodDist, margin } = worldDims(quick);
+    const preTicks = quick ? 1800 : 3600;
+    const recoverTicks = quick ? 3600 : 5400;
+    // The engine's largest. Laying has no other cap, and the unshocked colony
+    // reaches about 11,000 ants plus brood by the end.
+    const maxAnts = 20000;
+    const antsBuf = new Float32Array(maxAnts * ANT_STRIDE);
+    const statsBuf = new Float32Array(STATS_LEN);
+
+    const setup = () => {
+      const w = createOrThrow(engine, { seed, width, height, maxAnts, colonies: 1 });
+      try {
+        assertSet(w, 0, SETTING.START_ADULTS, 150, "START_ADULTS", statsBuf);
+        assertSet(w, 0, SETTING.FOOD_SPAWN, 0.5, "FOOD_SPAWN");
+        const nest = findNest(w, 0);
+        const [s1, s2] = pickTwoFoodSites(nest, w.width, w.height, Math.min(160, foodDist), margin);
+        assertAddFood(w, s1.x, s1.y, 20000, "shock food 1");
+        assertAddFood(w, s2.x, s2.y, 20000, "shock food 2");
+        w.step(preTicks);
+        return { w, nest };
+      } catch (err) {
+        w.free();
+        throw err;
+      }
+    };
+    const stats = (w) => Array.from(readStatsOrThrow(w, 0, statsBuf));
+    /** Steps the recovery and returns the most ants plus brood seen in it. */
+    const recover = (w) => {
+      let peak = 0;
+      for (let t = 0; t <= recoverTicks; t += 30) {
+        if (t > 0) w.step(30);
+        const x = stats(w);
+        peak = Math.max(peak, x[STAT.ANTS_ALIVE] + x[STAT.EGGS] + x[STAT.LARVAE] + x[STAT.PUPAE]);
+      }
+      return peak;
+    };
+
+    const { w, nest } = setup();
+    let run;
+    try {
+      const t0 = stats(w)[STAT.TICK];
+      const shock = removeHalfAnts(w, antsBuf, statsBuf, nest);
+      const after = stats(w);
+      const peak = recover(w);
+      const end = stats(w);
+      const brood = after[STAT.EGGS] + after[STAT.LARVAE] + after[STAT.PUPAE];
+      run = {
+        ...shock,
+        removalTicks: after[STAT.TICK] - t0,
+        popEnd: end[STAT.ANTS_ALIVE],
+        broodAtShock: brood,
+        peak,
+        // Lower bound: at most all brood present at the shock hatched later.
+        newLaidBirths: end[STAT.TOTAL_BIRTHS] - after[STAT.TOTAL_BIRTHS] - brood,
+      };
+    } finally {
+      w.free();
+    }
+
+    const { w: ctrl } = setup();
+    try {
+      const ctrlPre = getAlive(ctrl, 0, statsBuf);
+      if (ctrlPre !== run.popPre) {
+        throw new Error(`Control failed: seed ${seed} has ${ctrlPre} ants before the shock, treated world ${run.popPre}`);
+      }
+      ctrl.step(run.removalTicks);
+      const ctrlAtShock = getAlive(ctrl, 0, statsBuf);
+      const ctrlPeak = recover(ctrl);
+      const ctrlEnd = getAlive(ctrl, 0, statsBuf);
+      return {
+        seed,
+        ...run,
+        ctrlAtShock,
+        ctrlEnd,
+        ctrlPeak,
+        capped: Math.max(run.peak, ctrlPeak) >= 0.98 * maxAnts,
+        ratioShock: run.popAfter / ctrlAtShock,
+        ratioEnd: ctrlEnd > 0 ? run.popEnd / ctrlEnd : 0,
+      };
+    } finally {
+      ctrl.free();
+    }
+  },
+  aggregate(perSeed) {
+    const med = (k) => median(perSeed.map((r) => r[k]));
+    const rec = median(perSeed.map((r) => r.popEnd / r.popPre));
+    return {
+      clauses: {
+        regains: rec >= 0.85,
+        regrows: atLeast(perSeed, 0.8, (r) => r.popEnd > r.popAfter),
+        survives: perSeed.every((r) => r.popEnd > 0),
+        controlUncapped: perSeed.every((r) => !r.capped),
+        hurt: atLeast(perSeed, 0.8, (r) => r.ratioShock <= 0.65),
+        catchesUp: med("ratioEnd") >= 0.75 && atLeast(perSeed, 0.8, (r) => r.ratioEnd >= r.ratioShock + 0.1),
+        newBrood: atLeast(perSeed, 0.8, (r) => r.newLaidBirths >= 0.5 * (r.popPre - r.popAfter)),
+      },
+      summary:
+        `pre ${fmt(med("popPre"), 0)} -> shock ${fmt(med("popAfter"), 0)} -> end ${fmt(med("popEnd"), 0)} vs no-shock ${fmt(med("ctrlEnd"), 0)} ` +
+        `(${fmt(med("ratioShock") * 100, 0)}% -> ${fmt(med("ratioEnd") * 100, 0)}% of control), births from later brood >= ${fmt(med("newLaidBirths"), 0)}, peak ants+brood ${fmt(Math.max(...perSeed.map((r) => Math.max(r.peak, r.ctrlPeak))), 0)}`,
+      metrics: { medRec: rec, medRatioEnd: med("ratioEnd"), medNewLaid: med("newLaidBirths") },
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// 6. inherit: mean genes move under selection vs random-parent control (key 9 = 1)
+// ---------------------------------------------------------------------------
+function genesOf(w, id) {
+  const g = new Float32Array(GENES);
+  return w.readGenes(id, g) === 1 ? g : null;
+}
+
+/** Steps and records the genes of every ant the first time it is seen. */
+function watchBirths(w, buf, known, ticks, onNew) {
+  for (let t = 0; t < ticks; t += 30) {
+    w.step(30);
+    const n = w.readAnts(buf);
+    for (let i = 0; i < n; i++) {
+      const id = buf[i * ANT_STRIDE + 7];
+      if (known.has(id)) continue;
+      const g = genesOf(w, id);
+      if (!g) throw new Error(`readGenes(${id}) failed for a living ant`);
+      known.set(id, g);
+      onNew?.(id, g);
+    }
+  }
+}
+
+/** Two adults whose genes, taken one by one, give exactly the child's. */
+export function findParents(child, pool) {
+  for (const m of pool) {
+    const miss = [];
+    for (let k = 0; k < child.length; k++) if (child[k] !== m[k]) miss.push(k);
+    if (miss.length === 0) return { found: true, mixed: false };
+    if (miss.length > child.length / 2 + 8) continue;
+    if (pool.some((f) => miss.every((k) => child[k] === f[k]))) return { found: true, mixed: true };
+  }
+  return { found: false, mixed: false };
+}
+
+export const inheritGenesScenario = scenario({
+  name: "inherit-genes",
+  passRule:
+    "every seed: with one founder gene set, each first-generation child is within the mutation bound of it (traits 0.25 x rate, weights 1.0 x rate, unused genes 0) and some genes changed; with mutation off, every gene of every new child (>= 20) equals that gene of one of two earlier ants, and some child needs both",
+  runSeed(engine, seed, quick) {
+    const { width, height, foodDist, margin } = worldDims(quick);
+    const maxAnts = 1000;
+    const rate = 0.2;
+    const statsBuf = new Float32Array(STATS_LEN);
+    const antsBuf = new Float32Array(maxAnts * ANT_STRIDE);
+    const setup = (mutation, founder) => {
+      const w = createOrThrow(engine, { seed, width, height, maxAnts, colonies: 1 });
+      try {
+        assertSet(w, 0, SETTING.START_ADULTS, 100, "START_ADULTS", statsBuf);
+        assertSet(w, 0, SETTING.FOOD_SPAWN, 0, "FOOD_SPAWN");
+        assertSet(w, 0, SETTING.MUTATION_RATE, mutation, "MUTATION_RATE");
+        if (founder && !w.setFounder(0, founder)) {
+          throw new Error("Intervention failed: setFounder returned false");
+        }
+        const nest = findNest(w, 0);
+        const sites = pickTwoFoodSites(nest, w.width, w.height, Math.min(150, foodDist), margin);
+        for (const x of sites) assertAddFood(w, x.x, x.y, 20000, "inherit food");
+        return w;
+      } catch (err) {
+        w.free();
+        throw err;
+      }
+    };
+
+    // Part 1: identical founders, so the only source of change is mutation.
+    const probe = createOrThrow(engine, { seed, width, height, maxAnts, colonies: 1 });
+    let founder;
+    try {
+      const n = probe.readAnts(antsBuf);
+      founder = n > 0 ? genesOf(probe, antsBuf[7]) : null;
+    } finally {
+      probe.free();
+    }
+    if (!founder) throw new Error("Setup failed: could not read a founder's genes");
+
+    let children = 0;
+    let outside = 0;
+    let changed = 0;
+    let w = setup(rate, founder);
+    try {
+      const known = new Map();
+      const n = w.readAnts(antsBuf);
+      for (let i = 0; i < n; i++) {
+        const id = antsBuf[i * ANT_STRIDE + 7];
+        const g = genesOf(w, id);
+        if (g.some((v, k) => v !== founder[k])) throw new Error("Intervention failed: setFounder did not change the adults");
+        known.set(id, g);
+      }
+      const check = (id, g) => {
+        children++;
+        for (let k = 0; k < GENES; k++) {
+          const d = Math.abs(g[k] - founder[k]);
+          const bound = k < 8 ? 0.25 * rate : k < 67 ? rate : 0;
+          if (d > bound + 1e-5) outside++;
+          if (d > 0) changed++;
+        }
+      };
+      // Eggs need 1200 ticks to hatch, so births in the 1200 ticks after the
+      // first one come from eggs laid while only founders were adults.
+      let waited = 0;
+      while (children === 0 && waited < 3600) {
+        watchBirths(w, antsBuf, known, 30, check);
+        waited += 30;
+      }
+      watchBirths(w, antsBuf, known, 1170, check);
+    } finally {
+      w.free();
+    }
+
+    // Part 2: make parents differ, switch mutation off, then check crossover.
+    w = setup(0.5, null);
+    try {
+      const known = new Map();
+      watchBirths(w, antsBuf, known, 3600);
+      assertSet(w, 0, SETTING.MUTATION_RATE, 0, "MUTATION_RATE");
+      let minStore = Infinity;
+      const stored = () => readStatsOrThrow(w, 0, statsBuf)[STAT.FOOD_STORED];
+      // Wait until all brood laid under mutation has hatched.
+      for (let t = 0; t < 3600; t += 300) {
+        watchBirths(w, antsBuf, known, 300);
+        minStore = Math.min(minStore, stored());
+      }
+      if (minStore < 1) throw new Error("Setup failed: the store ran empty, so old brood may still be waiting");
+      const later = [];
+      watchBirths(w, antsBuf, known, 1800, (id, g) => later.push(g));
+      const pool = [...known.values()].filter((g) => !later.includes(g));
+      let orphans = 0;
+      let mixed = 0;
+      for (const child of later.slice(0, 200)) {
+        const r = findParents(child, pool);
+        if (!r.found) orphans++;
+        if (r.mixed) mixed++;
+      }
+      return { seed, children, outside, changed, tested: Math.min(later.length, 200), orphans, mixed };
+    } finally {
+      w.free();
+    }
+  },
+  aggregate(perSeed) {
+    const sum = (k) => perSeed.reduce((a, r) => a + r[k], 0);
+    return {
+      clauses: {
+        mutationBounded: perSeed.every((r) => r.children > 0 && r.outside === 0),
+        mutationHappens: perSeed.every((r) => r.changed > 0),
+        fromParents: perSeed.every((r) => r.tested >= 20 && r.orphans === 0),
+        twoParents: perSeed.every((r) => r.mixed > 0),
+      },
+      summary:
+        `${sum("children")} first-generation children, ${sum("outside")} genes out of bounds; ` +
+        `${sum("tested")} later children, ${sum("orphans")} without two parents, ${sum("mixed")} needing both`,
+      metrics: { outside: sum("outside"), orphans: sum("orphans") },
+    };
+  },
+});
+
+export const inheritScenario = scenario({
+  name: "inherit-selection",
+  passRule:
+    "compared at the same mean generation in both arms; only seeds that reached generation 3 with both arms alive count (>= 80% of seeds must reach 3, >= 80% must have both alive, >= 80% must do both); over those seeds: ||mean(dSel) - mean(dCtrl)||_2 >= 0.05; ||mean(dSel)||_2 > 1.5 * ||mean(dCtrl)||_2; >= 80% of all seeds count and match the top-gene sign",
+  runSeed(engine, seed, quick) {
+    const { width, height, foodDist, margin } = worldDims(quick);
+    const ticks = quick ? 5400 : 12000;
+    const every = 300;
+    const maxAnts = 1000;
+    const statsBuf = new Float32Array(STATS_LEN);
+
+    const runArm = (randomParents) => {
+      const w = createOrThrow(engine, { seed, width, height, maxAnts, colonies: 1 });
+      try {
+        assertSet(w, 0, SETTING.START_ADULTS, 100, "START_ADULTS", statsBuf);
+        assertSet(w, 0, SETTING.FOOD_SPAWN, 0.4, "FOOD_SPAWN");
+        assertSet(w, 0, SETTING.MUTATION_RATE, 0.15, "MUTATION_RATE");
+        assertSet(w, 0, SETTING.RANDOM_PARENTS, randomParents, "RANDOM_PARENTS");
+        const nest = findNest(w, 0);
+        const [s1, s2] = pickTwoFoodSites(nest, w.width, w.height, foodDist, margin);
+        assertAddFood(w, s1.x, s1.y, 20000, "inherit food 1");
+        assertAddFood(w, s2.x, s2.y, 20000, "inherit food 2");
+        const sample = () => {
+          const x = readStatsOrThrow(w, 0, statsBuf);
+          return {
+            gen: x[STAT.MEAN_GENERATION],
+            alive: x[STAT.ANTS_ALIVE],
+            genes: Array.from(x.subarray(STAT.GENE_0, STAT.GENE_7 + 1)),
+          };
+        };
+        const series = [sample()];
+        for (let t = 0; t < ticks; t += every) {
+          w.step(every);
+          series.push(sample());
+        }
+        return series;
+      } finally {
+        w.free();
+      }
+    };
+
+    const sel = runArm(0);
+    const ctrl = runArm(1);
+    const end = (s) => s[s.length - 1];
+    if (end(sel).genes.every((v, i) => v === end(ctrl).genes[i])) {
+      throw new Error(`Intervention failed: seed ${seed} RANDOM_PARENTS=1 left the mean genes identical to RANDOM_PARENTS=0`);
+    }
+    const top = (s) => Math.max(...s.filter((x) => x.alive > 0).map((x) => x.gen));
+    const gen = Math.min(top(sel), top(ctrl));
+    // Genes where the arm first reaches `gen`, between the two samples around it.
+    const shiftAt = (s) => {
+      const i = s.findIndex((x) => x.gen >= gen);
+      const b = s[i];
+      const a = i > 0 ? s[i - 1] : b;
+      const f = b.gen > a.gen ? (gen - a.gen) / (b.gen - a.gen) : 1;
+      return b.genes.map((v, k) => a.genes[k] + f * (v - a.genes[k]) - s[0].genes[k]);
+    };
+    const dSel = shiftAt(sel);
+    const dCtrl = shiftAt(ctrl);
+    return {
+      seed,
+      gen,
+      dSel,
+      dCtrl,
+      diff: dSel.map((v, i) => v - dCtrl[i]),
+      selAlive: end(sel).alive > 0,
+      ctrlAlive: end(ctrl).alive > 0,
+    };
+  },
+  aggregate(perSeed) {
+    // A seed that died or never got far enough says nothing about selection,
+    // so it is dropped before any shift is computed.
+    const usable = perSeed.filter((r) => r.gen >= 3 && r.selAlive && r.ctrlAlive);
+    const avg = (k) => GENE_NAMES.map((_, g) => mean(usable.map((r) => r[k][g])));
+    const meanSel = avg("dSel");
+    const meanCtrl = avg("dCtrl");
+    const meanDiff = avg("diff");
+    const sel = l2Norm(meanSel);
+    const ctl = l2Norm(meanCtrl);
+    const diff = l2Norm(meanDiff);
+    let top = 0;
+    for (let g = 1; g < 8; g++) if (Math.abs(meanDiff[g]) > Math.abs(meanDiff[top])) top = g;
+    const sign = Math.sign(meanDiff[top]);
+    const same = sign === 0 ? 0 : usable.filter((r) => Math.sign(r.diff[top]) === sign).length;
+    const medGen = median(perSeed.map((r) => r.gen));
+    return {
+      clauses: {
+        generations: medGen >= 3 && atLeast(perSeed, 0.8, (r) => r.gen >= 3),
+        survive: atLeast(perSeed, 0.8, (r) => r.selAlive && r.ctrlAlive),
+        enoughSeeds: usable.length >= Math.ceil(perSeed.length * 0.8),
+        shift: diff >= 0.05,
+        beatsRandom: sel > 1.5 * ctl,
+        consistent: same >= Math.ceil(perSeed.length * 0.8),
+      },
+      summary:
+        `at generation ${fmt(medGen, 2)}: shift sel=${fmt(sel, 3)} ctrl=${fmt(ctl, 3)} diff=${fmt(diff, 3)}, ` +
+        `top gene ${GENE_NAMES[top]} ${meanDiff[top] >= 0 ? "+" : ""}${fmt(meanDiff[top], 3)} (${same}/${perSeed.length}), seeds counted ${usable.length}/${perSeed.length}`,
+      metrics: { medGen, usable: usable.length, sel, ctl, diff, topGene: GENE_NAMES[top], meanDiff },
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// 7. survive: docs/survival.md (proto/design, aca49f2): default settings
+// ---------------------------------------------------------------------------
+export const surviveScenario = scenario({
+  name: "survive",
+  passRule:
+    "default settings, ant limit 5000: after 30 min at least 50 ants in >= 90% seeds; with key 2 = 0 and all food erased at the start, no adults and no brood after 15 min in every seed; food cut at min 8, back (key 2 = 0.4) at min 11: in >= 90% seeds there are ants at min 8, the count drops after the cut, lowest count in min 8-14 <= half of min 8 and count at min 18 >= 2x that lowest (and above 0); no food heap below 1 at any minute",
+  runSeed(engine, seed, quick) {
+    const minute = quick ? 180 : 1800; // quick: a tenth of the time, a smoke test
+    const statsBuf = new Float32Array(STATS_LEN);
+    const world = () =>
+      createOrThrow(engine, { seed, width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT, maxAnts: 5000, colonies: 1 });
+    const heaps = (w) => readAllThings(w).filter((t) => t.kind === THING_KIND.FOOD);
+    let crumbs = 0;
+    /** Steps `minutes`, calling onMinute after each, and counts heaps below 1. */
+    const run = (w, minutes, onMinute) => {
+      for (let m = 1; m <= minutes; m++) {
+        w.step(minute);
+        crumbs += heaps(w).filter((t) => t.size < 1).length;
+        onMinute?.(m, getAlive(w, 0, statsBuf));
+      }
+    };
+
+    let w = world();
+    let endAlive;
+    try {
+      run(w, 30);
+      endAlive = getAlive(w, 0, statsBuf);
+    } finally {
+      w.free();
+    }
+
+    let leftAdults;
+    let leftBrood;
+    w = world();
+    try {
+      assertSet(w, 0, SETTING.FOOD_SPAWN, 0, "FOOD_SPAWN");
+      assertEraseAllFood(w, "survive no-food start");
+      run(w, 15);
+      assertNoSpawnedFood(w, 0, "survive FOOD_SPAWN=0");
+      const x = readStatsOrThrow(w, 0, statsBuf);
+      leftAdults = x[STAT.ANTS_ALIVE];
+      leftBrood = x[STAT.EGGS] + x[STAT.LARVAE] + x[STAT.PUPAE];
+    } finally {
+      w.free();
+    }
+
+    w = world();
+    try {
+      run(w, 8);
+      const at8 = getAlive(w, 0, statsBuf);
+      let low = at8;
+      assertSet(w, 0, SETTING.FOOD_SPAWN, 0, "FOOD_SPAWN");
+      assertEraseAllFood(w, "survive food cut");
+      run(w, 3, (_, alive) => (low = Math.min(low, alive)));
+      assertNoSpawnedFood(w, 0, "survive food cut");
+      assertSet(w, 0, SETTING.FOOD_SPAWN, 0.4, "FOOD_SPAWN");
+      let foodBack = false;
+      let end = 0;
+      run(w, 7, (m, alive) => {
+        if (m <= 3) low = Math.min(low, alive);
+        foodBack ||= placedOrSpawnedHeaps(w).length > 0;
+        end = alive;
+      });
+      if (!foodBack) {
+        throw new Error("Intervention failed: no food appeared after FOOD_SPAWN=0.4");
+      }
+      return { seed, endAlive, leftAdults, leftBrood, at8, low, end, crumbs };
+    } finally {
+      w.free();
+    }
+  },
+  aggregate(perSeed) {
+    const med = (k) => median(perSeed.map((r) => r[k]));
+    const lived = (r) => r.endAlive >= 50;
+    const followed = (r) =>
+      r.at8 > 0 && r.low < r.at8 && r.low <= 0.5 * r.at8 && r.end >= 2 * r.low && r.end > 0;
+    const count = (test) => perSeed.filter(test).length;
+    const n = perSeed.length;
+    return {
+      clauses: {
+        lives: atLeast(perSeed, 0.9, lived),
+        diesWithoutFood: perSeed.every((r) => r.leftAdults === 0 && r.leftBrood === 0),
+        followsFood: atLeast(perSeed, 0.9, followed),
+        noCrumbs: perSeed.every((r) => r.crumbs === 0),
+      },
+      summary:
+        `30 min: ${fmt(med("endAlive"), 0)} ants (>=50 in ${count(lived)}/${n}); no food: ${fmt(med("leftAdults"), 0)} adults, ${fmt(med("leftBrood"), 0)} brood left; ` +
+        `food cut: ${fmt(med("at8"), 0)} -> low ${fmt(med("low"), 0)} -> ${fmt(med("end"), 0)} (${count(followed)}/${n}); heaps below 1 seen ${perSeed.reduce((a, r) => a + r.crumbs, 0)} times`,
+      metrics: { lived: count(lived), followed: count(followed) },
+    };
+  },
+});
+
+export const ALL_SCENARIOS = [
+  determinismScenario,
+  trailScenario,
+  rerouteScenario,
+  switchScenario,
+  growthScenario,
+  shockScenario,
+  inheritGenesScenario,
+  inheritScenario,
+  surviveScenario,
+];

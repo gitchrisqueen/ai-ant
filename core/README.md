@@ -1,0 +1,22 @@
+# core
+
+The engine and the ant brains, written in Blood and built to `build/ant.wasm` with no imports.
+
+| File | What it holds |
+|---|---|
+| `main.blood` | The WebAssembly exports listed in the [contract](../docs/contract.md) |
+| `world.blood` | World state, seeded random numbers, start settings, hash |
+| `step.blood` | One tick: sense, move, pick up, scent, life cycle |
+| `brain.blood` | Decisions, starting genes and inheritance |
+| `engine_tests.blood`, `brain_tests.blood` | Unit tests |
+| `package.blood` | Package name and the exported symbol pattern |
+
+From the repository root:
+
+```bash
+./dev check   # type and ownership check
+./dev test    # unit tests
+./dev wasm    # writes build/ant.wasm
+```
+
+The page, the Arena and the behaviour tests all depend on these exports, through [`scenarios/host.mjs`](../scenarios/host.mjs).

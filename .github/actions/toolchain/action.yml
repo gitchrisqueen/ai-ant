@@ -1,0 +1,35 @@
+name: toolchain
+description: Provide the Blood toolchain image that ./dev uses, from the cache when it is there.
+inputs:
+  save:
+    description: "'true' saves a freshly built image to the cache"
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - id: cache
+      # actions/cache v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ${{ runner.temp }}/toolchain.tar
+        key: toolchain-${{ runner.os }}-${{ hashFiles('Dockerfile') }}
+    - name: Load or build the image
+      shell: bash
+      env:
+        HIT: ${{ steps.cache.outputs.cache-hit }}
+      run: |
+        if [ "$HIT" = "true" ]; then
+          docker load --input "$RUNNER_TEMP/toolchain.tar"
+        else
+          docker build --tag "$AI_ANT_IMAGE" .
+        fi
+    - name: Pack the image for the cache
+      if: inputs.save == 'true' && steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: docker save --output "$RUNNER_TEMP/toolchain.tar" "$AI_ANT_IMAGE"
+    - if: inputs.save == 'true' && steps.cache.outputs.cache-hit != 'true'
+      # actions/cache v6.1.0
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ${{ runner.temp }}/toolchain.tar
+        key: ${{ steps.cache.outputs.cache-primary-key }}

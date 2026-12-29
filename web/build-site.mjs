@@ -1,0 +1,437 @@
+#!/usr/bin/env node
+// Builds build/site/ (the home page, with the simulation under simulation/) and a self-contained
+// build/ai-ant.html of the simulation alone, which opens directly from disk (file://).
+// Zero external dependencies; uses only Node built-ins.
+
+import {
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  cpSync,
+  existsSync,
+  rmSync,
+  readdirSync,
+  statSync,
+} from "node:fs";
+import { resolve, dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { execFileSync } from "node:child_process";
+
+import { buildHome } from "./home/build-home.mjs";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(__dirname, "..");
+
+/**
+ * Serialize a JS value as JSON that is safe to embed inside an HTML <script> tag.
+ * Escapes every `<` as `\u003c`, `>` as `\u003e`, `&` as `\u0026`, and JS line separators
+ * so no HTML closing tag (`</script`, `<!--`, `-->`) can ever appear raw.
+ */
+export function safeJsonForScript(value) {
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
+/**
+ * Escape inline CSS for safe placement inside an HTML <style> element.
+ */
+export function escapeInlineStyle(css) {
+  return css.replace(/<\/style(?=[\s/>]|$)/gi, "<\\/style");
+}
+
+// Cleanly rewrite `<script` / `</script` / `<!--` for HTML5 script-data safety without breaking valid JS syntax.
+export function sanitizeScriptForHtml(code) {
+  // Replace every case-insensitive `</script` (regardless of trailing `>`, space, `/`, tab, newline)
+  // with `<\/script` and every `<!--` with `<\!--` so HTML5 never terminates or double-escapes <script>.
+  return code
+    .replace(/<\/(script)(?=[\s/>]|$)/gi, "<\\/$1")
+    .replace(/<!--/g, "<\\!--");
+}
+
+// Verify whether a compiled .wasm file actually implements the full engine contract
+// (distinguishing core/ from the placeholder smoke/antcore wasm).
+export async function checkEngineWasm(wasmFile) {
+  if (!existsSync(wasmFile)) return null;
+  try {
+    const bytes = readFileSync(wasmFile);
+    const mod = await WebAssembly.compile(bytes);
+    if (WebAssembly.Module.imports(mod).length > 0) return null;
+    const names = new Set(WebAssembly.Module.exports(mod).map((e) => e.name));
+    const required = [
+      "memory",
+      "blood_alloc",
+      "ant_new",
+      "ant_free",
+      "ant_step",
+      "ant_read_ants",
+      "ant_read_things",
+      "ant_read_field",
+      "ant_read_stats",
+      "ant_read_genes",
+      "ant_input",
+      "ant_set",
+      "ant_set_founder",
+      "ant_hash",
+    ];
+    for (const r of required) {
+      if (!names.has(r)) return null;
+    }
+    return bytes;
+  } catch {
+    return null;
+  }
+}
+
+// Convert one of our clean ES modules (or scenarios/host.mjs / arena/index.js) into an inline IIFE
+// registered on __mods[id], so build/ai-ant.html runs cleanly over file:// with zero CORS errors.
+export function wrapModule(id, source, exportNames) {
+  let code = source.replace(
+    /^import\s+\{([^}]+)\}\s+from\s+["'](\.[^"']+)["'];?\s*$/gm,
+    (_m, specifiers, fromPath) => {
+      const cleaned = specifiers
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((s) => {
+          const asMatch = s.match(/^(\w+)\s+as\s+(\w+)$/);
+          return asMatch ? `${asMatch[1]}: ${asMatch[2]}` : s;
+        })
+        .join(", ");
+      return `const { ${cleaned} } = __mods[${JSON.stringify(fromPath)}];`;
+    }
+  );
+
+  code = code.replace(/^export\s+(async\s+function|function|const|let|var|class)\s+/gm, "$1 ");
+
+  const exportsObj = exportNames.length > 0 ? `{ ${exportNames.join(", ")} }` : "{}";
+  return `  __mods[${JSON.stringify(id)}] = (() => {\n${code}\n    return ${exportsObj};\n  })();\n`;
+}
+
+/**
+ * Load and validate every preset JSON file in `entriesDir` through Arena's `checkEntry`
+ * (passing the raw text so the 16 KiB size limit is enforced before JSON.parse).
+ * Throws on any invalid or malformed entry file.
+ */
+export async function loadValidatedArenaEntries(arenaDir) {
+  const indexPath = join(arenaDir, "index.js");
+  if (!existsSync(indexPath)) return { arenaSource: null, arenaEntries: [] };
+
+  const arenaSource = readFileSync(indexPath, "utf8");
+  const arenaMod = await import(pathToFileURL(indexPath).href);
+  if (typeof arenaMod.checkEntry !== "function") {
+    throw new Error(`Arena module ${indexPath} does not export checkEntry`);
+  }
+
+  const arenaEntries = [];
+  const entriesDir = join(arenaDir, "entries");
+  if (existsSync(entriesDir)) {
+    for (const file of readdirSync(entriesDir).sort()) {
+      if (!file.endsWith(".json")) continue;
+      const fullPath = join(entriesDir, file);
+      const rawText = readFileSync(fullPath, "utf8");
+      const checked = arenaMod.checkEntry(rawText);
+      if (!checked || checked.ok !== true) {
+        const reason = checked?.error || (Array.isArray(checked?.errors) ? checked.errors.join("; ") : "invalid entry");
+        throw new Error(`Invalid Arena preset ${file}: ${reason}`);
+      }
+      arenaEntries.push(checked.entry);
+    }
+  }
+  return { arenaSource, arenaEntries };
+}
+
+/**
+ * Assemble the self-contained single HTML string using safe JSON escaping,
+ * script-tag sanitization, and function-callback `.replace()` (so `$&`/`$'` are never expanded).
+ */
+export function assembleSingleHtml({ htmlTemplate, cssText, hostSource, wasmBytes, arenaSource, arenaEntries, modules }) {
+  let bundle = "(() => {\n  const __mods = Object.create(null);\n";
+  if (hostSource && wasmBytes) {
+    bundle += wrapModule("./host.mjs", hostSource, ["loadEngine"]);
+    bundle += '  globalThis.__AI_ANT_HOST_LOAD_ENGINE__ = __mods["./host.mjs"].loadEngine;\n';
+    bundle += `  globalThis.__AI_ANT_WASM_B64__ = ${safeJsonForScript(wasmBytes.toString("base64"))};\n`;
+  }
+  if (arenaSource) {
+    const arenaExports = ["checkEntry", "playMatch", "runTournament"];
+    if (/^export\s+(?:async\s+)?function\s+createMatch\b/m.test(arenaSource)) {
+      arenaExports.push("createMatch");
+    }
+    bundle += wrapModule("./arena/index.js", arenaSource, arenaExports);
+    bundle += '  globalThis.__AI_ANT_ARENA_MODULE__ = __mods["./arena/index.js"];\n';
+    if (arenaEntries && arenaEntries.length > 0) {
+      bundle += `  globalThis.__AI_ANT_ARENA_ENTRIES__ = ${safeJsonForScript(arenaEntries)};\n`;
+    }
+  }
+  for (const m of modules) {
+    bundle += wrapModule(m.id, m.src, m.exports);
+  }
+  bundle += "})();\n";
+
+  const safeBundle = sanitizeScriptForHtml(bundle);
+  // What goes into the page must still parse, so check it after escaping
+  new Function(safeBundle);
+  const safeCss = escapeInlineStyle(cssText);
+
+  // Use function callbacks so `$&`, `$'`, `` $` ``, and `$$` inside bundle/CSS are NEVER expanded!
+  return htmlTemplate
+    .replace(/<link\s+rel="stylesheet"\s+href="\.\/styles\.css"\s*\/?>/, () => `<style>\n${safeCss}\n  </style>`)
+    .replace(/<script\s+type="module"\s+src="\.\/app\.js"><\/script>/, () => `<script>\n${safeBundle}\n  </script>`);
+}
+
+/** Version and commit from the environment, else "dev" and the short git commit if git can say. */
+export function readVersion(env = process.env, root = ROOT) {
+  let commit = env.AI_ANT_COMMIT || "";
+  if (!commit) {
+    try {
+      commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], {
+        cwd: root,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+    } catch {
+      // No git, or not a checkout
+    }
+  }
+  return { version: env.AI_ANT_VERSION || "dev", commit };
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+export function stampVersion(html, { version, commit }) {
+  const title = commit ? ` title="commit ${escapeHtml(commit)}"` : "";
+  return html.replace(
+    /<span id="app-version" class="engine-badge" hidden>dev<\/span>/,
+    // An unreleased build shows no badge. A release shows its version.
+    (badge) =>
+      version === "dev" ? badge : `<span id="app-version" class="engine-badge"${title}>${escapeHtml(version)}</span>`,
+  );
+}
+
+/**
+ * Point the header's licence link at what was built. The site links the copied file. The single file
+ * has no neighbour to link to, so it carries the text. With no LICENSE there is no link to show.
+ */
+export function stampLicence(html, licence, { inline = false } = {}) {
+  return html.replace(/<a id="licence-link"[^>]*>([^<]*)<\/a>/, (link, label) => {
+    if (!licence) return "";
+    if (!inline) return link;
+    return `<details class="licence-link"><summary>${label}</summary><pre>${escapeHtml(licence)}</pre></details>`;
+  });
+}
+
+// Notes for developers, tests, package manifests and the strategist's test bench are not part
+// of the published site. The bench is for local runs against web/ itself.
+function isPublished(path) {
+  return !/(\.md|\.test\.m?js|(^|[\\/])package\.json|[\\/]strategist[\\/]bench\.html)$|[\\/]test$/.test(path);
+}
+
+export const AI_OFF_NOTE = "The AI adviser is being tested and can be tried from a local copy.";
+
+/** With AI models off: no button to start one, and one line that says why. */
+export function stampAi(html, aiModels) {
+  if (aiModels) return html;
+  return html
+    .replace(/\s*<button[^>]*data-strat-mode="ai"[^>]*>[^<]*<\/button>/g, "")
+    .replace(/(<p[^>]*id="strat-env-note"[^>]*>)[^<]*(<\/p>)/, `$1${AI_OFF_NOTE}$2`);
+}
+
+// Without these the published files hold nothing that can fetch a model or its runtime.
+const AI_ONLY_FILES = ["strategist/worker.js", "strategist/adapters", "strategist/sensible.js"];
+
+function copyWebToSite(webDir, siteDir) {
+  rmSync(siteDir, { recursive: true, force: true });
+  mkdirSync(siteDir, { recursive: true });
+
+  for (const entry of readdirSync(webDir)) {
+    // home/ is the source of the home page, which buildHome writes to the site's root.
+    if (entry === "build-site.mjs" || entry === "home" || !isPublished(entry)) continue;
+    const src = join(webDir, entry);
+    const dst = join(siteDir, entry);
+    const st = statSync(src);
+    if (st.isDirectory()) {
+      cpSync(src, dst, { recursive: true, filter: isPublished });
+    } else {
+      cpSync(src, dst);
+    }
+  }
+}
+
+export async function buildSite(options = {}) {
+  const webDir = options.webDir || resolve(ROOT, "web");
+  const buildDir = options.buildDir || resolve(ROOT, "build");
+  const siteDir = options.siteDir || resolve(buildDir, "site");
+  const singleHtmlPath = options.singleHtmlPath || resolve(buildDir, "ai-ant.html");
+  const hostPath =
+    options.hostPath ||
+    (process.env.AI_ANT_HOST_MJS ? resolve(process.env.AI_ANT_HOST_MJS) : resolve(ROOT, "scenarios", "host.mjs"));
+  const wasmPath =
+    options.wasmPath || (process.env.AI_ANT_WASM ? resolve(process.env.AI_ANT_WASM) : resolve(buildDir, "ant.wasm"));
+  const arenaDir =
+    options.arenaDir || (process.env.AI_ANT_ARENA_DIR ? resolve(process.env.AI_ANT_ARENA_DIR) : resolve(ROOT, "arena"));
+
+  // Off unless asked for, so a plain build is safe to publish.
+  const aiModels = options.aiModels ?? process.env.AI_ANT_AI_MODELS === "1";
+  const flagsSource = `export const AI_MODELS = ${aiModels};\n`;
+
+  mkdirSync(buildDir, { recursive: true });
+  rmSync(siteDir, { recursive: true, force: true });
+  const simulationDir = join(siteDir, "simulation");
+  copyWebToSite(webDir, simulationDir);
+  writeFileSync(join(simulationDir, "flags.js"), flagsSource, "utf8");
+  if (!aiModels) {
+    for (const path of AI_ONLY_FILES) rmSync(join(simulationDir, path), { recursive: true, force: true });
+  }
+
+  let hostSource = null;
+  if (existsSync(hostPath)) {
+    // Copy scenarios/host.mjs verbatim without editing it
+    cpSync(hostPath, join(simulationDir, "host.mjs"));
+    hostSource = readFileSync(hostPath, "utf8");
+  }
+
+  const wasmBytes = await checkEngineWasm(wasmPath);
+  if (wasmBytes) {
+    writeFileSync(join(simulationDir, "ant.wasm"), wasmBytes);
+  }
+
+  const { arenaSource, arenaEntries } = await loadValidatedArenaEntries(arenaDir);
+  if (arenaSource) {
+    // Only the module the browser imports. The rest of arena/ is command-line tooling for Node.
+    mkdirSync(join(simulationDir, "arena"), { recursive: true });
+    cpSync(join(arenaDir, "index.js"), join(simulationDir, "arena", "index.js"));
+    if (arenaEntries.length > 0) {
+      writeFileSync(join(simulationDir, "arena-entries.json"), JSON.stringify(arenaEntries, null, 2), "utf8");
+    }
+  }
+
+  const version = options.version || readVersion();
+  writeFileSync(join(simulationDir, "version.json"), `${JSON.stringify(version)}\n`, "utf8");
+  const licencePath = options.licencePath || resolve(ROOT, "LICENSE");
+  const licence = existsSync(licencePath) ? readFileSync(licencePath, "utf8") : "";
+  if (licence) writeFileSync(join(simulationDir, "LICENSE.txt"), licence, "utf8");
+  const template = stampAi(stampVersion(readFileSync(join(webDir, "index.html"), "utf8"), version), aiModels);
+  writeFileSync(join(simulationDir, "index.html"), stampLicence(template, licence), "utf8");
+  buildHome({ siteDir, root: ROOT, wasmBytes, commit: version.commit, licence });
+  const htmlTemplate = stampLicence(template, licence, { inline: true });
+  const cssText = readFileSync(join(webDir, "styles.css"), "utf8");
+  const modules = [
+    {
+      id: "./standin.js",
+      src: readFileSync(join(webDir, "standin.js"), "utf8"),
+      exports: ["loadEngine"],
+    },
+    {
+      id: "./engine.js",
+      src: readFileSync(join(webDir, "engine.js"), "utf8"),
+      exports: [
+        "initEngine",
+        "WORLD_W",
+        "WORLD_H",
+        "FIELD_W",
+        "FIELD_H",
+        "ANT_STRIDE",
+        "THING_STRIDE",
+        "STATS_LEN",
+        "GENES_LEN",
+        "MAX_THINGS",
+      ],
+    },
+    { id: "./sheets.js", src: readFileSync(join(webDir, "sheets.js"), "utf8"), exports: ["SHEETS"] },
+    { id: "./gl.js", src: readFileSync(join(webDir, "gl.js"), "utf8"), exports: ["createProgram", "uniforms"] },
+    {
+      id: "./motion.js",
+      src: readFileSync(join(webDir, "motion.js"), "utf8"),
+      exports: ["createMotion", "antLength", "PACKED", "STRIDE_SHARE", "MAX_PHASE_STEP"],
+    },
+    { id: "./ground.js", src: readFileSync(join(webDir, "ground.js"), "utf8"), exports: ["createGroundPass"] },
+    {
+      id: "./food.js",
+      src: readFileSync(join(webDir, "food.js"), "utf8"),
+      exports: ["createFoodPass", "layHeaps", "heapRadius", "MAX_GRAINS", "GRAIN_FLOATS"],
+    },
+    { id: "./labels.js", src: readFileSync(join(webDir, "labels.js"), "utf8"), exports: ["createLabels"] },
+    { id: "./ants.js", src: readFileSync(join(webDir, "ants.js"), "utf8"), exports: ["createAntPass"] },
+    {
+      id: "./renderer.js",
+      src: readFileSync(join(webDir, "renderer.js"), "utf8"),
+      exports: ["createRenderer"],
+    },
+    {
+      id: "./strategist-apply.js",
+      src: readFileSync(join(webDir, "strategist-apply.js"), "utf8"),
+      exports: ["applyActions", "STRATEGIST_TOOLS"],
+    },
+    {
+      id: "./glossary.js",
+      src: readFileSync(join(webDir, "glossary.js"), "utf8"),
+      exports: ["renderGlossary", "GLOSSARY", "GLOSSARY_IDS"],
+    },
+    {
+      id: "./stroke.js",
+      src: readFileSync(join(webDir, "stroke.js"), "utf8"),
+      exports: ["strokePoints"],
+    },
+    {
+      id: "./camera.js",
+      src: readFileSync(join(webDir, "camera.js"), "utf8"),
+      exports: ["createCamera", "MAX_ZOOM"],
+    },
+    {
+      id: "./runlog.js",
+      src: readFileSync(join(webDir, "runlog.js"), "utf8"),
+      exports: ["createRunLog", "createReplay", "runCommand"],
+    },
+    {
+      id: "./recording.js",
+      src: readFileSync(join(webDir, "recording.js"), "utf8"),
+      exports: ["buildWorld", "createCheck", "parseSeed", "readRecording", "MAX_FILE_BYTES", "SEED_MESSAGE"],
+    },
+    {
+      id: "./charts.js",
+      src: readFileSync(join(webDir, "charts.js"), "utf8"),
+      exports: ["GENE_LABELS", "drawPopulationChart", "drawGenesChart", "getGeneColor"],
+    },
+    { id: "./flags.js", src: flagsSource, exports: ["AI_MODELS"] },
+    {
+      id: "./app.js",
+      src: readFileSync(join(webDir, "app.js"), "utf8"),
+      exports: [],
+    },
+  ];
+
+  const singleHtml = assembleSingleHtml({
+    htmlTemplate,
+    cssText,
+    hostSource,
+    wasmBytes,
+    arenaSource,
+    arenaEntries,
+    modules,
+  });
+
+  writeFileSync(singleHtmlPath, singleHtml, "utf8");
+  return { aiModels, siteDir, singleHtmlPath, singleHtmlBytes: Buffer.byteLength(singleHtml), hostSource, wasmBytes, arenaEntries };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  buildSite()
+    .then((res) => {
+      const modeLabel =
+        res.hostSource && res.wasmBytes
+          ? `real WebAssembly engine (${res.wasmBytes.byteLength} bytes) + host.mjs`
+          : "JavaScript stand-in (core/ or scenarios/host.mjs not present)";
+      console.log(`AI models: ${res.aiModels ? "ON (do not publish this build)" : "off"}`);
+      console.log(`wrote ${res.siteDir}`);
+      console.log(`wrote ${res.singleHtmlPath} (${res.singleHtmlBytes} bytes) [${modeLabel}]`);
+    })
+    .catch((err) => {
+      console.error(err?.message || err);
+      process.exit(1);
+    });
+}

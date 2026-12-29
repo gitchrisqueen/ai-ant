@@ -1,0 +1,306 @@
+namespace antcore
+
+// Placing a wall: refused over a nest; ants under it are pushed to the nearest free place
+// they can reach in a straight line without passing through an older wall.
+
+priv const PUSH_GAP: f32 = 0.075
+
+priv struct Push {
+    // The ant's place before the push.
+    ax: f32
+    ay: f32
+    // The new wall.
+    nx: f32
+    ny: f32
+    nr: f32
+    // Best place found so far.
+    found: bool
+    best: f32
+    x: f32
+    y: f32
+}
+
+// The walls that can matter: those joined to the new wall through overlaps. A free place
+// nearer than any other is always reached without meeting a wall outside this cluster.
+priv struct Cluster {
+    walls: Vec<u16>
+    count: u64
+    // Points where two circles, or a circle and the edge, cross (and the world's corners)
+    // that lie outside every wall: x, y pairs. The same for every ant.
+    verts: Vec<f32>
+}
+
+// True if the straight path a-b comes within WALL_SKIN of a wall of the cluster.
+priv fn cluster_blocked(w: World, c: Cluster, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
+    let dx = bx - ax
+    let dy = by - ay
+    let len2 = dx * dx + dy * dy
+    let inv = if len2 > 0.0f32 { 1.0f32 / len2 } else { 0.0f32 }
+    for k in 0u64..c.count {
+        let ti = c.walls[k].to_u64()
+        let rr = w.thing_size[ti] + WALL_SKIN
+        let ex = w.thing_x[ti] - ax
+        let ey = w.thing_y[ti] - ay
+        let t = clamp_f32((ex * dx + ey * dy) * inv, 0.0f32, 1.0f32)
+        let px = t * dx - ex
+        let py = t * dy - ey
+        if px * px + py * py < rr * rr { return true }
+    }
+    false
+}
+
+// Offer (x, y) as a place for the ant. Ties go to the smaller x, then y, so the order of
+// walls never matters.
+priv fn try_place(w: World, c: Cluster, mut p: Push, x: f32, y: f32) {
+    if !(x >= 2.0f32 && x <= w.w_f - 2.0f32 && y >= 2.0f32 && y <= w.h_f - 2.0f32) { return }
+    let dx = x - p.ax
+    let dy = y - p.ay
+    let d = dx * dx + dy * dy
+    if p.found {
+        if d > p.best { return }
+        if d == p.best && (x > p.x || (x == p.x && y >= p.y)) { return }
+    }
+    let ndx = x - p.nx
+    let ndy = y - p.ny
+    let nr = p.nr + WALL_SKIN
+    if ndx * ndx + ndy * ndy < nr * nr { return }
+    if cluster_blocked(w, c, p.ax, p.ay, x, y) { return }
+    p.found = true
+    p.best = d
+    p.x = x
+    p.y = y
+}
+
+// Walls of the cluster come first; index count is the new wall.
+priv fn push_circle(w: World, c: Cluster, p: Push, k: u64) -> (f32, f32, f32) {
+    if k < c.count {
+        let ti = c.walls[k].to_u64()
+        (w.thing_x[ti], w.thing_y[ti], w.thing_size[ti] + PUSH_GAP)
+    } else {
+        (p.nx, p.ny, p.nr + PUSH_GAP)
+    }
+}
+
+// Keeps (x, y) as a vertex if an ant could stand there.
+priv fn keep_vertex(w: World, mut c: Cluster, p: Push, x: f32, y: f32) {
+    if !(x >= 2.0f32 && x <= w.w_f - 2.0f32 && y >= 2.0f32 && y <= w.h_f - 2.0f32) { return }
+    let ndx = x - p.nx
+    let ndy = y - p.ny
+    let nr = p.nr + WALL_SKIN
+    if ndx * ndx + ndy * ndy < nr * nr { return }
+    if cluster_blocked(w, c, x, y, x, y) { return }
+    c.verts.push(x)
+    c.verts.push(y)
+}
+
+priv fn find_cluster(w: World, p: Push) -> Cluster {
+    let c = Cluster {
+        walls: Vec.filled<u16>(MAX_THINGS, 0u16)
+        count: 0u64
+        verts: Vec.filled<f32>(0u64, 0.0f32)
+    }
+    let taken = Vec.filled<u8>(MAX_THINGS, 0u8)
+    // Grow from the new wall (seed count), then from each wall taken.
+    let seed: u64 = 0u64
+    while seed <= c.count {
+        let (sx, sy, sr) = if seed == 0u64 {
+            (p.nx, p.ny, p.nr)
+        } else {
+            let ti = c.walls[seed - 1u64].to_u64()
+            (w.thing_x[ti], w.thing_y[ti], w.thing_size[ti])
+        }
+        for k in 0u64..w.wall_count.to_u64() {
+            if taken[k] != 0u8 { continue }
+            let ti = w.wall_indices[k].to_u64()
+            let dx = w.thing_x[ti] - sx
+            let dy = w.thing_y[ti] - sy
+            let reach = w.thing_size[ti] + sr + 4.0f32 * PUSH_GAP
+            if dx * dx + dy * dy <= reach * reach {
+                taken[k] = 1u8
+                c.walls[c.count] = w.wall_indices[k]
+                c.count += 1u64
+            }
+        }
+        seed += 1u64
+    }
+
+    let lo: f32 = 2.0f32
+    let hx = w.w_f - 2.0f32
+    let hy = w.h_f - 2.0f32
+    keep_vertex(w, mut c, p, lo, lo)
+    keep_vertex(w, mut c, p, lo, hy)
+    keep_vertex(w, mut c, p, hx, lo)
+    keep_vertex(w, mut c, p, hx, hy)
+    for i in 0u64..c.count + 1u64 {
+        let (cx, cy, r) = push_circle(w, c, p, i)
+        // Where this circle meets the edges.
+        for edge in [lo, hx] {
+            let dx = edge - cx
+            let h2 = r * r - dx * dx
+            if h2 >= 0.0f32 {
+                let h = h2.sqrt()
+                keep_vertex(w, mut c, p, edge, cy - h)
+                keep_vertex(w, mut c, p, edge, cy + h)
+            }
+        }
+        for edge in [lo, hy] {
+            let dy = edge - cy
+            let h2 = r * r - dy * dy
+            if h2 >= 0.0f32 {
+                let h = h2.sqrt()
+                keep_vertex(w, mut c, p, cx - h, edge)
+                keep_vertex(w, mut c, p, cx + h, edge)
+            }
+        }
+        // Where this circle meets the other circles.
+        for j in i + 1u64..c.count + 1u64 {
+            let (ox, oy, or) = push_circle(w, c, p, j)
+            let dx = ox - cx
+            let dy = oy - cy
+            let d2 = dx * dx + dy * dy
+            if d2 <= 1.0e-6f32 || d2 > (r + or) * (r + or) || d2 < (r - or) * (r - or) { continue }
+            let d = d2.sqrt()
+            let along = (r * r - or * or + d2) / (2.0f32 * d)
+            let h2 = r * r - along * along
+            let h = if h2 > 0.0f32 { h2.sqrt() } else { 0.0f32 }
+            let ux = dx / d
+            let uy = dy / d
+            keep_vertex(w, mut c, p, cx + ux * along - uy * h, cy + uy * along + ux * h)
+            keep_vertex(w, mut c, p, cx + ux * along + uy * h, cy + uy * along - ux * h)
+        }
+    }
+    c
+}
+
+// Every point that can be the nearest free one lies on a circle (straight out from its
+// centre), at a vertex, beside an edge, or on the edge of the shadow an older wall casts.
+// A circle farther off than the best place found cannot do better and is skipped.
+priv fn find_free_place(w: World, c: Cluster, mut p: Push) {
+    let lo: f32 = 2.0f32
+    let hx = w.w_f - 2.0f32
+    let hy = w.h_f - 2.0f32
+    // The nearest edge of the world, for an ant beside it.
+    try_place(w, c, mut p, lo, p.ay)
+    try_place(w, c, mut p, hx, p.ay)
+    try_place(w, c, mut p, p.ax, lo)
+    try_place(w, c, mut p, p.ax, hy)
+
+    // Straight out from each centre (any direction if the ant sits on it), the new wall first.
+    let count = c.count + 1u64
+    for k in 0u64..count {
+        let i = count - 1u64 - k
+        let (cx, cy, r) = push_circle(w, c, p, i)
+        let ex = p.ax - cx
+        let ey = p.ay - cy
+        let e = (ex * ex + ey * ey).sqrt()
+        if p.found && (e - r) * (e - r) > p.best { continue }
+        if e > 1.0e-4f32 {
+            try_place(w, c, mut p, cx + ex / e * r, cy + ey / e * r)
+        } else {
+            try_place(w, c, mut p, cx + r, cy)
+            try_place(w, c, mut p, cx - r, cy)
+            try_place(w, c, mut p, cx, cy + r)
+            try_place(w, c, mut p, cx, cy - r)
+        }
+    }
+
+    let v: u64 = 0u64
+    while v + 1u64 < c.verts.len() {
+        try_place(w, c, mut p, c.verts[v], c.verts[v + 1u64])
+        v += 2u64
+    }
+
+    // Past the side of an older wall, onto the new one.
+    for i in 0u64..c.count {
+        let (cx, cy, r) = push_circle(w, c, p, i)
+        let ex = p.ax - cx
+        let ey = p.ay - cy
+        let e = (ex * ex + ey * ey).sqrt()
+        if e <= r { continue }
+        // A wall beyond the best place cannot shade anything nearer.
+        if p.found && (e - r) * (e - r) > p.best { continue }
+        let ti = c.walls[i].to_u64()
+        let s = (w.thing_size[ti] + 2.0f32 * WALL_SKIN) / e
+        let co = (1.0f32 - s * s).sqrt()
+        let ux = -ex / e
+        let uy = -ey / e
+        for side in [s, -s] {
+            let vx = ux * co - uy * side
+            let vy = uy * co + ux * side
+            // Where the ray from the ant leaves the new wall.
+            let fx = p.ax - p.nx
+            let fy = p.ay - p.ny
+            let b = fx * vx + fy * vy
+            let nr = p.nr + PUSH_GAP
+            let disc = b * b - (fx * fx + fy * fy - nr * nr)
+            if disc >= 0.0f32 {
+                let t = disc.sqrt() - b
+                if t > 0.0f32 {
+                    try_place(w, c, mut p, p.ax + vx * t, p.ay + vy * t)
+                }
+            }
+        }
+    }
+}
+
+// Adds a wall, or returns false and changes nothing.
+priv fn add_wall(mut w: World, x: f32, y: f32, r: f32) -> bool {
+    if (w.thing_count - w.drop_count).to_u64() >= MAX_THINGS { return false }
+    for c in 0u64..w.colonies.to_u64() {
+        let dx = x - w.nest_x[c]
+        let dy = y - w.nest_y[c]
+        let gap = r + NEST_RADIUS
+        if dx * dx + dy * dy < gap * gap { return false }
+    }
+    if w.things_dirty {
+        rebuild_thing_grids(mut w)
+    }
+
+    // Find every place first (kept in per-tick scratch), so a refusal moves nobody.
+    let alive = w.alive.to_u64()
+    let under = r + WALL_SKIN
+    let probe = Push {
+        ax: 0.0f32
+        ay: 0.0f32
+        nx: x
+        ny: y
+        nr: r
+        found: false
+        best: 0.0f32
+        x: 0.0f32
+        y: 0.0f32
+    }
+    let cluster: Option<Cluster> = .None
+    for i in 0u64..alive {
+        let dx = w.ant_x[i] - x
+        let dy = w.ant_y[i] - y
+        w.ant_act_scent[i] = w.ant_x[i]
+        w.dep_amt[i] = w.ant_y[i]
+        if dx * dx + dy * dy < under * under {
+            let p = Push {
+                ax: w.ant_x[i]
+                ay: w.ant_y[i]
+                nx: x
+                ny: y
+                nr: r
+                found: false
+                best: 0.0f32
+                x: 0.0f32
+                y: 0.0f32
+            }
+            if cluster.is_none() {
+                cluster = .Some(find_cluster(w, probe))
+            }
+            let .Some(c) = cluster else { return false }
+            find_free_place(w, c, mut p)
+            if !p.found { return false }
+            w.ant_act_scent[i] = p.x
+            w.dep_amt[i] = p.y
+        }
+    }
+    for i in 0u64..alive {
+        w.ant_x[i] = w.ant_act_scent[i]
+        w.ant_y[i] = w.dep_amt[i]
+    }
+    add_thing(mut w, THING_WALL, x, y, r, -1i8)
+}

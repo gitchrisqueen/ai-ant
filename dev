@@ -1,22 +1,31 @@
 #!/usr/bin/env bash
-# One command for the Blood toolchain: ./dev check | test | wasm | smoke | all
+# One command for the Blood toolchain and site build: ./dev check | test | wasm | smoke | site | bench | all
 # Runs blood inside the pinned docker image (see Dockerfile). Needs docker and node.
+# Containers get at most 3 CPUs and 4 GB; change that with AI_ANT_CPUS and AI_ANT_MEMORY.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
 IMAGE="${AI_ANT_IMAGE:-ai-ant-blood:0.0.25}"
-PKG_DIR="smoke/antcore"   # placeholder package; change when the real one exists
 OUT="build/ant.wasm"
+# Container limits. The CPU default never asks for more than Docker has, or docker run refuses to start.
+# The Blood release is built for x86-64 only; other machines run it by emulation.
+PLATFORM="linux/amd64"
+CPUS="${AI_ANT_CPUS:-}"
+MEMORY="${AI_ANT_MEMORY:-4g}"
 
 toolchain() {
   if [[ -z "$(docker images -q "$IMAGE")" ]]; then
-    docker build -t "$IMAGE" .
+    docker build --platform "$PLATFORM" -t "$IMAGE" .
   fi
 }
 
 blood() {
   toolchain
-  docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w "/work/$PKG_DIR" "$IMAGE" blood "$@"
+  if [[ -z "$CPUS" ]]; then
+    CPUS="$(docker info --format '{{.NCPU}}')"
+    if (( CPUS > 3 )); then CPUS=3; fi
+  fi
+  docker run --rm --platform "$PLATFORM" --cpus "$CPUS" --memory "$MEMORY" --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work/core "$IMAGE" blood "$@"
 }
 
 cmd_check() { blood check; }
@@ -27,8 +36,15 @@ cmd_wasm()  {
   echo "wrote $OUT ($(wc -c < "$OUT") bytes)"
 }
 cmd_smoke() {
-  [[ -f "$OUT" ]] || cmd_wasm
+  cmd_wasm
   node smoke/smoke.mjs "$OUT"
+}
+cmd_bench() {
+  node bench/build.mjs
+}
+cmd_site() {
+  cmd_wasm
+  node web/build-site.mjs
 }
 
 case "${1:-}" in
@@ -36,6 +52,8 @@ case "${1:-}" in
   test)  cmd_test ;;
   wasm)  cmd_wasm ;;
   smoke) cmd_smoke ;;
-  all)   cmd_check; cmd_test; cmd_wasm; cmd_smoke ;;
-  *) echo "usage: ./dev check|test|wasm|smoke|all" >&2; exit 2 ;;
+  site)  cmd_site ;;
+  bench) cmd_bench ;;
+  all)   cmd_check; cmd_test; cmd_smoke; node web/build-site.mjs ;;
+  *) echo "usage: ./dev check|test|wasm|smoke|site|bench|all" >&2; exit 2 ;;
 esac

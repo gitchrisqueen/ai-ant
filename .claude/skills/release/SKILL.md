@@ -1,0 +1,215 @@
+---
+name: release
+description: How versions, releases and the Pages site work here, and how to undo one. Use for release failures, rollbacks, the baseline tag or enabling Pages.
+---
+
+# Releases
+
+`.github/workflows/release.yml` runs once a day and on demand. It releases only when there is a
+releasable commit since the newest `v*` tag and the `ci` run for the head of `main` succeeded.
+It creates a tag and a GitHub Release, then attaches `ai-ant.html` and `ai-ant.html.sha256`.
+It never pushes commits to `main`.
+
+## First launch, in order
+
+The owner does each step, and waits for it to finish before the next.
+
+1. Merge the launch pull request. Wait for the `ci` run on `main` to succeed: without it nothing deploys.
+2. Create the baseline tag `v0.1.0` and its GitHub Release, on the commit that passed `ci` and is still the head
+   of `main`. Without a tag the workflow stops, so it cannot release `1.0.0` by accident; without the release
+   it fails.
+
+   ```bash
+   sha="$(gh run list --workflow ci.yml --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha')"
+   git fetch origin &&
+     test "$sha" = "$(git rev-parse origin/main)" &&
+     git tag v0.1.0 "$sha" &&
+     git push origin v0.1.0 &&
+     gh release create v0.1.0 --verify-tag --title v0.1.0 --notes "Baseline for version numbers." ||
+     echo "STOPPED. If ci for the head of main has not succeeded yet, wait and run this again."
+   ```
+
+3. Make the repository public. Only the owner does this.
+4. Straight away, before anyone is told about it: turn on private vulnerability reporting (Settings, Code
+   security; `SECURITY.md` relies on it), and under Settings, Actions, General choose **Require approval for
+   all external contributors** for workflow runs.
+5. Settings, Pages, Source: **GitHub Actions**.
+6. `gh variable set PAGES_ENABLED --body true`
+7. Deploy the baseline: "Start a release run and watch it", with `tag=v0.1.0`.
+8. Check all of it. The first command must print `success`, each `curl` `200` (allow a few minutes), and the
+   release must list `ai-ant.html` and `ai-ant.html.sha256`.
+
+   ```bash
+   gh run view "${run:?}" --json jobs --jq '.jobs[] | select(.name == "pages") | .conclusion'
+   curl -s -o /dev/null -w '%{http_code}\n' https://gitchrisqueen.github.io/ai-ant/
+   curl -s -o /dev/null -w '%{http_code}\n' https://gitchrisqueen.github.io/ai-ant/simulation/
+   gh release view v0.1.0 --json assets --jq '.assets[].name'
+   ```
+
+9. Change the release schedule in `release.yml` to hourly, through a pull request.
+
+The play and home links in the README answer `404` until step 7 has succeeded. Share the repository after step 8.
+
+## Start a release run and watch it
+
+Set `tag` to an existing tag to rebuild and deploy it, or leave it empty for a release by hand. Then paste the
+rest. It finds the run this command started: from the address that newer `gh` versions print, and otherwise as
+the only newer run of that name.
+
+```bash
+tag=
+```
+
+```bash
+title="rebuild $tag"
+test -n "$tag" || title=release
+before="$(gh run list --workflow release.yml --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
+out="$(gh workflow run release.yml --ref main -f tag="$tag" 2>&1)"
+echo "$out"
+run="$(echo "$out" | grep -oE 'actions/runs/[0-9]+' | grep -oE '[0-9]+$')"
+test -n "$run" || sleep 10
+test -n "$run" || run="$(gh run list --workflow release.yml --event workflow_dispatch --limit 20 --json databaseId,displayTitle --jq "[.[] | select(.databaseId > $before and .displayTitle == \"$title\")] | if length == 1 then .[0].databaseId else empty end")"
+gh run watch "${run:?no single run found: look at gh run list --workflow release.yml}" --exit-status
+```
+
+## Release by hand
+
+Start a run with an empty `tag`, as above. A green run does **not** mean something was released. Read what
+`precheck` decided (also on the run's summary page):
+
+```bash
+gh run view "${run:?}" --log | grep -E 'Releasing from|No release:|Releases are paused'
+```
+
+Only "Releasing from" releases. Then check that the newest release has the new tag and both files:
+
+```bash
+gh release view --json tagName,assets --jq '.tagName, .assets[].name'
+```
+
+## Versions
+
+| Commit title | While 0.x | From 1.0 |
+|---|---|---|
+| `fix:`, `perf:`, `revert:` | patch | patch |
+| `feat:` | minor | minor |
+| `!` or `BREAKING CHANGE` | **minor** | major |
+| `docs:`, `ci:`, `chore:`, `build:`, `refactor:`, `test:`, `style:` | none | none |
+
+Going to 1.0.0 is a deliberate act: tag `v1.0.0` by hand.
+Check the rules with `npm ci --ignore-scripts --prefix tools/release && bash tools/release/dry-run.sh`
+(needs Node 26.13 or later, as the release job does). It works in throwaway clones and creates nothing.
+
+## A tag without a release
+
+If publishing fails after the tag is pushed, that run fails, and so does every later run until the release
+exists. Check the tag first, and create the release only if the last command lists a successful run:
+
+```bash
+git fetch origin --tags
+sha="$(git rev-parse 'vX.Y.Z^{commit}')"
+git merge-base --is-ancestor "$sha" origin/main && echo "on main"
+gh run list --workflow ci.yml --branch main --event push --commit "$sha" --status success
+```
+
+```bash
+gh release create vX.Y.Z --verify-tag --generate-notes
+```
+
+Then start a run with `tag=vX.Y.Z` to attach the files. The same repairs a release with a file missing:
+only missing files are added, and nothing attached is ever replaced.
+
+## Pages
+
+The site has the home page at <https://gitchrisqueen.github.io/ai-ant/> and the simulation at
+<https://gitchrisqueen.github.io/ai-ant/simulation/>. Both links work only while Pages is on. A Pages site is public
+even while the repository is private. It is on when Settings, Pages, Source is **GitHub Actions** and the
+repository variable `PAGES_ENABLED` is `true`. The next release then deploys.
+`tools/release/check-site.mjs` refuses to publish a file that is not listed in `tools/release/published.txt`,
+a listed file that is missing, or a page with the AI models switched on.
+
+**Does the plan allow it?** GitHub's documentation says Pages works from private repositories on GitHub Pro,
+Team and Enterprise, and only from public ones on the Free plan
+([plan note](https://github.com/github/docs/blob/main/data/reusables/gated-features/pages.md)).
+This repository has an active branch ruleset while private, which also needs a paid plan
+([ruleset note](https://github.com/github/docs/blob/main/data/reusables/gated-features/repo-rules.md)),
+so Pages should be available. That is an inference: the plan itself was not read, on 2026-12-28.
+Publishing a Pages site privately needs Enterprise Cloud
+([visibility](https://github.com/github/docs/blob/main/content/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site.md)),
+so expect this site to be public.
+
+## Roll back the site
+
+The older tag's commit needs a successful `ci` run on `main` that GitHub still lists.
+
+1. Pause releases, so that none can deploy over the rollback. Runs for a given tag still work.
+
+   ```bash
+   gh variable set RELEASES_PAUSED --body true
+   ```
+
+2. Cancel every release run that has not finished, then list again until nothing is printed:
+
+   ```bash
+   gh run list --workflow release.yml --limit 20 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' |
+     while read -r id; do gh run cancel "$id"; done
+   gh run list --workflow release.yml --limit 20 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId'
+   ```
+
+3. "Start a release run and watch it", with `tag=vOLDER`.
+4. Check that it deployed, and that the live site is the older version. A skipped `pages` job means nothing
+   changed.
+
+   ```bash
+   gh run view "${run:?}" --json jobs --jq '.jobs[] | select(.name == "pages") | .conclusion'
+   curl -s https://gitchrisqueen.github.io/ai-ant/simulation/version.json
+   ```
+
+5. Open an issue, so that the paused state is visible:
+
+   ```bash
+   gh issue create --title "Rollback in progress: releases are paused" \
+     --body "RELEASES_PAUSED is true, so nothing new is released. Resume as in .claude/skills/release/SKILL.md."
+   ```
+
+**Resume** (the repository owner, once the fix is merged and `ci` is green on `main`), then close the issue:
+
+```bash
+gh variable set RELEASES_PAUSED --body false
+gh variable list
+```
+
+The next run releases a `fix:` or `revert:` commit. To not wait for it, release by hand.
+
+## Other undo
+
+- **Withdraw a release:** do steps 1 and 2 of the rollback, then `gh release delete vX.Y.Z --cleanup-tag`.
+  Revert the bad change through a pull request, then resume. The next release can reuse the deleted number.
+- **Turn Pages off:** set `PAGES_ENABLED` to anything else. That stops new deploys but leaves the site up.
+  To take it down, unpublish it in Settings, Pages.
+
+## Who watches this
+
+The repository owner. A failed scheduled run is red on the Actions tab, and GitHub notifies whoever last
+changed the schedule line, or re-enabled the workflow, according to their notification settings
+([GitHub's rule](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs)).
+
+```bash
+gh run list --workflow release.yml --limit 5
+gh variable list
+```
+
+A green `precheck` with "No release: …" in the job summary is normal. "Releases are paused" means a rollback is
+still open. A red `precheck` means:
+
+| The error says | Read |
+|---|---|
+| Tag has no GitHub Release | "A tag without a release" |
+| `ci` has not succeeded on main, for a given tag | "Roll back the site": the tag's commit needs a successful run |
+| The given tag is not a version tag, or a `git` command failed | Check the tag name with `git ls-remote --tags origin` |
+| Anything else, such as an API error | Run it again. If it stays, read the step's log |
+
+## Notes
+
+- The schedule is daily while the repository is private, to save Actions minutes. Make it hourly when public.
+- GitHub stops scheduled workflows in an inactive public repository after 60 days.

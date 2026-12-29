@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI_ANT: an ant colony simulator in your browser</title>
+  <meta name="description" content="{{DESCRIPTION}}">
+  <link rel="canonical" href="{{URL}}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="AI_ANT">
+  <meta property="og:url" content="{{URL}}">
+  <meta property="og:title" content="AI_ANT: an ant colony simulator in your browser">
+  <meta property="og:description" content="{{DESCRIPTION}}">
+  <meta property="og:image" content="{{URL}}share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{{SHARE_ALT}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="AI_ANT: an ant colony simulator in your browser">
+  <meta name="twitter:description" content="{{DESCRIPTION}}">
+  <meta name="twitter:image" content="{{URL}}share.jpg">
+  <meta name="twitter:image:alt" content="{{SHARE_ALT}}">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="{{PANEL_LIGHT}}">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="{{PANEL_DARK}}">
+  <link rel="icon" href="{{ICON}}">
+  <script type="application/ld+json">{{STRUCTURED_DATA}}</script>
+  <style>
+{{CSS}}
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="bar">
+    <p class="brand">AI_ANT <span class="badge">{{STAGE}}</span></p>
+    <a href="{{REPO}}">Source code</a>
+  </header>
+
+  <main id="main">
+    <div class="hero">
+      <div class="hero-words">
+        <h1>Grow an ant colony in your browser.</h1>
+        <p class="actions">
+          <a class="button primary" href="./simulation/">Start the simulation</a>
+          <a class="button" href="{{REPO}}">Read the source code</a>
+        </p>
+        <p class="small">No sign-up. The picture is a recording. Press “Start the simulation” to run your own colony.</p>
+      </div>
+
+      <!-- data-autoplay="yes": the recording plays by itself (never with reduced motion or data saving).
+           data-autoplay="no": it waits for the button. This attribute is the only switch. -->
+      <figure class="shot" data-autoplay="yes">
+        <div class="frame">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="{{HERO_DARK_SET}}" sizes="(min-width: 960px) 610px, (min-width: 640px) 720px, 100vw">
+            <img id="still" src="./media/hero-light.webp" srcset="{{HERO_LIGHT_SET}}" sizes="(min-width: 960px) 610px, (min-width: 640px) 720px, 100vw" width="1280" height="798" fetchpriority="high" alt="Ant nest B, a ring with scent trails leading away from it. Many small ants walk along the trails, some carrying seeds. Yellow heaps of seeds and a grey wall lie nearby.">
+          </picture>
+          <video id="demo" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" width="960" height="600"></video>
+          <button id="demo-button" type="button" hidden>Play recording</button>
+        </div>
+        <figcaption>One colony in a real run of the simulator, zoomed in.</figcaption>
+      </figure>
+    </div>
+
+    <section aria-labelledby="what">
+      <h2 id="what">What is it?</h2>
+      <p>A small pretend world where ants find food and carry it home, leaving scent for others to follow.</p>
+      <ul class="key" role="list">
+        <li><span class="icon nest" aria-hidden="true"></span>Nest, A or B</li>
+        <li><span class="icon food" aria-hidden="true"></span>Food: seeds</li>
+        <li><span class="icon scent" aria-hidden="true"></span>Scent: orange A, blue B</li>
+        <li><span class="icon wall" aria-hidden="true"></span>Wall</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="do">
+      <h2 id="do">What can I do here?</h2>
+      <div class="cards">
+        <figure class="card wide">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="{{FIELD_DARK_SET}}" sizes="(min-width: 1072px) 1040px, calc(100vw - 32px)">
+            <img src="./media/field-light.webp" srcset="{{FIELD_LIGHT_SET}}" sizes="(min-width: 1072px) 1040px, calc(100vw - 32px)" width="1280" height="798" loading="lazy" alt="The whole world seen from above: nests A and B, each with its own colour of scent trails, yellow heaps of seeds, and a grey wall drawn between them.">
+          </picture>
+          <figcaption><strong>Add food, draw walls, remove ants.</strong></figcaption>
+        </figure>
+        <figure class="card">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="./media/compare-dark.webp">
+            <img src="./media/compare-light.webp" width="{{COMPARE_W}}" height="{{COMPARE_H}}" loading="lazy" alt="The colony panel: colony A runs on Rules, colony B runs on Neural network, and each shows its own ant, food and brood counts.">
+          </picture>
+          <figcaption><strong>Compare two brains.</strong> Hand-written rules against a tiny neural network.</figcaption>
+        </figure>
+        <figure class="card">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="./media/close-dark.webp">
+            <img src="./media/close-light.webp" width="800" height="499" loading="lazy" alt="A close view of a trail: each ant has a head, body and six legs, and several carry a seed.">
+          </picture>
+          <figcaption><strong>Zoom in.</strong> Pinch or scroll to see single ants.</figcaption>
+        </figure>
+        <figure class="card">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="./media/arena-dark.webp">
+            <img src="./media/arena-light.webp" width="{{ARENA_W}}" height="{{ARENA_H}}" loading="lazy" alt="The Arena: a choice of two colony setups, a seed number, a match length and a Run match button.">
+          </picture>
+          <figcaption><strong>Run an Arena match.</strong> Same map, same result every time.</figcaption>
+        </figure>
+      </div>
+      <p class="actions"><a class="button primary" href="./simulation/">Start the simulation</a></p>
+    </section>
+
+    <section aria-labelledby="interesting">
+      <h2 id="interesting">No ant has a plan</h2>
+      <p>With the rules brain, every ant repeats one choice:</p>
+      <ol class="decide">
+        <li><strong>Carrying food?</strong> Head home, nudged by scent.</li>
+        <li><strong>Else, food in sight?</strong> Turn to it.</li>
+        <li><strong>Else</strong> turn to the stronger scent.</li>
+      </ol>
+
+      <h3>Tested, and what still fails</h3>
+      <p><strong>{{PASSED}} of {{TOTAL}} behaviour tests pass</strong> (<time datetime="{{STATUS_DATE}}">{{STATUS_DATE}}</time>). {{STATUS_NOTE}}</p>
+{{FAILING}}
+      <details>
+        <summary>Show the {{PASSED}} that pass</summary>
+        <ul class="tests" role="list">
+{{PASSING}}
+        </ul>
+      </details>
+      <p><a class="tap" href="{{BLOB}}/scenarios/scenarios.mjs">How each test decides</a></p>
+    </section>
+
+    <section aria-labelledby="made">
+      <h2 id="made">How it is made</h2>
+      <ol class="flow" role="list">
+        <li><strong>Blood</strong> runs the world</li>
+        <li><strong>WebAssembly</strong> takes it to your browser</li>
+        <li><strong>JavaScript</strong> draws it</li>
+      </ol>
+      <p>The engine is written in <a href="https://github.com/anomalyco/blood">Blood</a> (<a href="https://blood-lang.org">blood-lang.org</a>), a new language from Anomaly. <strong>Blood is pre-alpha</strong>; we use version {{BLOOD_VERSION}}.</p>
+      <dl class="facts">
+{{BLOOD_FACTS}}
+      </dl>
+
+      <details class="code">
+        <summary>Blood code: how an ant turns</summary>
+        <pre role="region" tabindex="0" aria-label="Blood code: how an ant chooses where to turn"><code>{{CODE_TURN}}</code></pre>
+        <p><a class="tap" href="{{BLOB}}/core/brain.blood#L{{TURN_LINE}}">core/brain.blood on GitHub</a></p>
+      </details>
+      <details class="code">
+        <summary>Blood code: how scent fades</summary>
+        <pre role="region" tabindex="0" aria-label="Blood code: how scent trails fade and spread"><code>{{CODE_FADE}}</code></pre>
+        <p><a class="tap" href="{{BLOB}}/core/step.blood#L{{FADE_LINE}}">core/step.blood on GitHub</a></p>
+        <p class="small">Code colours: MIT, © 2026 Anomaly. <a class="tap" href="https://github.com/anomalyco/blood/blob/{{GRAMMAR_COMMIT}}/editors/textmate/blood.tmLanguage.json">Blood’s TextMate grammar</a></p>
+      </details>
+    </section>
+
+    <section aria-labelledby="join">
+      <h2 id="join">Join in</h2>
+      <ul class="join" role="list">
+        <li><a href="{{REPO}}/issues">Report a problem</a></li>
+        <li><a href="{{BLOB}}/arena/README.md">Write an Arena setup</a></li>
+        <li><a href="{{BLOB}}/docs/design.md">Designs not built yet</a></li>
+      </ul>
+      <p class="actions"><a class="button primary" href="./simulation/">Start the simulation</a></p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Made by <a class="tap" href="https://christopherqueenconsulting.com">Christopher Queen</a></p>
+    <p>{{LICENCE}}No cookies, no analytics.</p>
+  </footer>
+
+  <script>
+{{SCRIPT}}
+  </script>
+</body>
+</html>

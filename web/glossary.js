@@ -1,0 +1,103 @@
+// The words the simulation page uses, in one place. A label here is exactly as the page shows it.
+// Every fact comes from core/*.blood, docs/contract.md, arena/index.js or web/app.js.
+
+const term = (id, label, text) => ({ id, label, text });
+
+export const GLOSSARY = [
+  {
+    group: "Colony",
+    terms: [
+      term("colony", "Colony A / Colony B", "Two ant families in one world, each with its own nest and scent trails. They share the food."),
+      term("ants", "Ants", "Adult ants alive in the colony now, inside the nest or out. Eggs, larvae and pupae are not counted."),
+      term("carrying", "Carrying", "Adult ants that have a load of food with them right now. One load is 1 unit of food. If the ant dies, the load drops where it died, or joins the food heap it is on. If the field has no room for another heap, the load is lost."),
+      term("delivered", "Delivered", "Loads of food the colony’s ants have brought into the nest since this world started. It only goes up."),
+      term("stored", "Stored", "Units of food in the nest now. Adults and larvae eat from it, and the queen lays faster when there is more."),
+      term("brood", "Brood (E/L/P)", "Young ants as eggs, larvae and pupae. At the starting temperature they last 10, 18 and 12 seconds. A larva needs 1 unit of food, and dies after 60 seconds with none."),
+      term("gen", "Gen (avg/max)", "Generation: the first ants are 0, and a child is one more than its older-generation parent. Shown as the average of living adults, then the highest ever hatched."),
+      term("tuning", "Colony A tuning (foragers, scent, brood)", "Three settings for colony A only: how many ants go out, how strong their scent is, and how much food the larvae get."),
+      term("outside", "Share outside nest", "The share of living adults the colony tries to keep out looking for food, from 0 to 1. Tired ants still go home."),
+      term("scent-strength", "Scent strength", "Multiplies how much scent colony A’s ants lay, from 0 (none) to 2 (double)."),
+      term("brood-food", "Food fed to brood", "From 0 to 1. At 0.5 or more larvae eat at full speed, below that more slowly, and at 0 they starve."),
+    ],
+  },
+  {
+    group: "Ant",
+    terms: [
+      term("ant-id", "Ant ID", "A number that tells one ant from another in this world."),
+      term("colony-brain", "Colony / Brain", "Which colony the ant belongs to, and whether it decides by rules or by a neural network."),
+      term("activity", "Activity", "Searching (out, looking for food), Carrying food (taking a load home) or Inside nest (resting)."),
+      term("age-energy", "Age / Energy", "Age is how much of its own life span the ant has used: each lives 90 to 150 seconds. Energy at 100% lasts 60 seconds outside or 120 inside at the starting temperature; at 0% the ant dies."),
+      term("genes", "Mean trait genes (0–7)", "Genes are numbers an ant inherits from two parents. The first eight are traits from 0 to 1, listed below. The chart shows the colony’s average."),
+      term("speed-gene", "Speed", "A gene: how fast the ant can walk."),
+      term("sense-distance", "Sensing distance", "A gene: how far ahead the ant senses."),
+      term("sense-angle", "Sensing angle", "A gene: how widely to each side the ant senses."),
+      term("turn-rate", "Turn rate", "A gene: how sharply the ant can turn."),
+      term("wander", "Wander", "A gene: how much the ant’s heading drifts at random."),
+      term("scent-laid", "Scent laid", "A gene: how strong a trail the ant can leave."),
+      term("scent-pull", "Pull toward scent", "A gene: how strongly a rules ant steers along a trail. Neural network ants do not use it."),
+      term("trail-amount", "Trail amount", "A gene: how much of its trail a rules ant chooses to leave. Neural network ants do not use it."),
+      term("weights", "Network weights (59 genes)", "The numbers inside a neural network brain, each from -4 to 4. “mean |w|” and “max |w|” are their average and largest size, ignoring the sign."),
+    ],
+  },
+  {
+    group: "World",
+    terms: [
+      term("tick", "tick", "One step of the simulation. 30 ticks are one simulated second. The clock beside it shows minutes and seconds."),
+      term("speed", "1× / 4× / 16×", "Simulation speed: how many times faster than normal time. A slow device may not keep up."),
+      term("seed", "Seed", "A whole number from 1 to 4294967295 that sets all the world’s chance. The same seed, settings and actions give the same run."),
+      term("scent", "Scent trails", "Smells ants leave on the ground, like real pheromone. Searching ants lay home scent and carrying ants lay food scent. Ants follow only their own colony’s."),
+      term("fading", "Scent fading", "How fast scent disappears, from 0 (never) to 1. At the starting 0.04 it halves in about 29 seconds."),
+      term("new-food", "New food appearing", "How often a new heap appears, from 0 (never) to 1. No more appear while there are 16."),
+      term("mutation", "Mutation rate", "How much a child’s genes can differ from its parents’, from 0 (not at all) to 1."),
+      term("temperature", "Temperature", "From 0 to 1, starting at 0.65. Cold slows ants and young. Heat speeds ants a little and slows young. Egg laying does not change."),
+      term("parents", "Parent selection", "Which adults become parents. Best food carriers: those that delivered most in the last 60 seconds. Random adults: anyone, the control for comparison."),
+      term("brush", "Brush size / food amount", "The reach of the wall and erasing tools in world units (the field is 1024 by 640). A food click adds four times this number."),
+      term("recording", "Recording", "The starting settings and every change you or the strategist made, each with its tick. Replay runs them again; a saved file can be loaded back."),
+      term("hash", "Saved hash", "A number worked out from the whole state of the world. If a replay ends on the same one, it matches the recording."),
+      term("strategist", "Strategist (Colony A)", "An optional helper that changes colony A’s three settings about every 5 seconds. Off does nothing, Scripted follows fixed rules, AI model runs a language model in your browser."),
+    ],
+  },
+  {
+    group: "Brains",
+    terms: [
+      term("rules", "Rules", "A brain of hand-written instructions, adjusted by the ant’s trait genes."),
+      term("network", "Neural network", "A brain of 10 inputs, 4 middle units and 3 outputs. Its numbers are genes, so they are inherited and can mutate."),
+    ],
+  },
+  {
+    group: "Arena",
+    terms: [
+      term("entry", "Entry", "A small JSON file describing a colony: a name, an author, its brain, and optionally its genes and settings. It holds data only, no code."),
+      term("match", "Match", "Two entries’ colonies in one world, sharing the food, for a set number of ticks."),
+      term("score", "Score", "A colony that is alive beats one that has died out. If both live, the one that delivered more food wins. A win is 1 point, a draw 0.5."),
+      term("ticks", "Ticks", "How long a match lasts, from 300 to 36000 ticks. 3600 ticks are two simulated minutes."),
+    ],
+  },
+  {
+    group: "Technical",
+    terms: [
+      term("webgl", "WebGL2", "The browser’s way of drawing with the graphics chip. “software” means the processor is doing that work. “Canvas 2D” is the simpler fallback drawing."),
+      term("fps", "fps", "Frames per second: how often the picture is redrawn. It is not the simulation speed."),
+      term("webassembly", "WebAssembly", "The compact program format in which the simulation engine runs inside your browser."),
+      term("webgpu", "WebGPU", "A newer browser graphics feature. The AI model strategist needs it."),
+      term("blood", "Blood", "The young programming language the engine and ant brains are written in."),
+    ],
+  },
+];
+
+export const GLOSSARY_IDS = GLOSSARY.flatMap((g) => g.terms.map((t) => t.id));
+
+/** Fill `root` with one heading and one <dl> per group. */
+export function renderGlossary(root) {
+  const doc = root.ownerDocument;
+  const make = (tag, text, props = {}) => Object.assign(doc.createElement(tag), { textContent: text, ...props });
+  for (const { group, terms } of GLOSSARY) {
+    const list = make("dl", "", { className: "glossary" });
+    for (const { id, label, text } of terms) {
+      const entry = make("div", "", { id: `term-${id}`, tabIndex: -1 });
+      entry.append(make("dt", label), make("dd", text));
+      list.append(entry);
+    }
+    root.append(make("h3", group), list);
+  }
+}

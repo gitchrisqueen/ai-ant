@@ -1,0 +1,320 @@
+#!/usr/bin/env bash
+# Serves build/site/ on 127.0.0.1 (random free port) and opens the browser on macOS and Linux.
+# Ctrl+C stops the server. Falls back to build/ai-ant.html if unbuilt and Docker is unavailable.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+SITE_DIR="build/site"
+SINGLE_HTML="build/ai-ant.html"
+
+open_target() {
+  local target="$1"
+  case "$(uname -s)" in
+    Darwin)
+      open "$target"
+      ;;
+    Linux)
+      if command -v xdg-open >/dev/null 2>&1; then
+        xdg-open "$target" >/dev/null 2>&1 &
+      elif command -v gio >/dev/null 2>&1; then
+        gio open "$target" >/dev/null 2>&1 &
+      elif [[ -n "${BROWSER:-}" ]]; then
+        "$BROWSER" "$target" >/dev/null 2>&1 &
+      else
+        echo "Open in your browser: $target"
+      fi
+      ;;
+    *)
+      echo "Open in your browser: $target"
+      ;;
+  esac
+}
+
+docker_available() {
+  command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1
+}
+
+need_build=0
+if [[ "${1:-}" == "--rebuild" || ! -f "$SITE_DIR/simulation/index.html" ]]; then
+  need_build=1
+fi
+
+if [[ "$need_build" -eq 1 ]]; then
+  if [[ -f "core/package.blood" ]] && ! docker_available; then
+    if [[ -f "$SITE_DIR/index.html" ]]; then
+      echo "Docker is not available, so this serves the site that is already built."
+      need_build=0
+    fi
+  fi
+fi
+
+if [[ "$need_build" -eq 1 ]]; then
+  if [[ -f "core/package.blood" ]] && ! docker_available; then
+    echo "The site is not built yet and Docker is not available to compile core/."
+    if [[ -f "$SINGLE_HTML" ]]; then
+      open_target "$PWD/$SINGLE_HTML"
+      exit 0
+    elif [[ -f "ai-ant.html" ]]; then
+      open_target "$PWD/ai-ant.html"
+      exit 0
+    fi
+    exit 1
+  fi
+  ./dev site # AI models stay off unless AI_ANT_AI_MODELS=1 is set
+fi
+
+if [[ ! -d "$SITE_DIR" || ! -f "$SITE_DIR/index.html" ]]; then
+  echo "The site is not built yet and build/site/ is missing."
+  if [[ -f "$SINGLE_HTML" ]]; then
+    open_target "$PWD/$SINGLE_HTML"
+    exit 0
+  fi
+  exit 1
+fi
+
+# Prefer Node (already used by ./dev) or fall back to Python 3 stdlib — zero installs.
+if command -v node >/dev/null 2>&1; then
+  exec node -e '
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
+
+const root = path.resolve(process.argv[1]);
+const noOpen = process.env.AI_ANT_NO_OPEN === "1";
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".wasm": "application/wasm",
+  ".webp": "image/webp",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".svg": "image/svg+xml",
+  ".txt": "text/plain; charset=utf-8",
+};
+
+// Status and file for a request. The Python server below follows the same rules in the same order.
+function resolve(url) {
+  let pathname;
+  try {
+    pathname = decodeURIComponent(url.split(/[?#]/)[0]);
+  } catch {
+    return [400];
+  }
+  if (!pathname.startsWith("/") || pathname.includes("\0")) return [400];
+  if (pathname === "/") pathname = "/index.html";
+  const wanted = path.resolve(root, "." + pathname);
+  if (!wanted.startsWith(root + path.sep)) return [403];
+  let real;
+  try {
+    real = fs.realpathSync(wanted);
+  } catch {
+    return [404];
+  }
+  // A link inside the site must not lead out of it.
+  if (!real.startsWith(fs.realpathSync(root) + path.sep)) return [403];
+  if (fs.statSync(real).isFile()) return [200, real];
+  // A folder with a page answers with that page, as GitHub Pages does.
+  const index = path.join(real, "index.html");
+  if (!fs.existsSync(index)) return [404];
+  if (!pathname.endsWith("/") && wanted !== root) return [301, pathname + "/"];
+  return resolve(url.split(/[?#]/)[0].replace(/\/?$/, "/index.html"));
+}
+
+// One byte range, which is what Safari asks for before it plays a video.
+function slice(header, size) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header || "");
+  if (!m || (!m[1] && !m[2])) return null;
+  const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+  const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  return start <= end ? [start, end] : null;
+}
+
+const server = http.createServer((req, res) => {
+  const allowed = req.method === "GET" || req.method === "HEAD";
+  const [status, file] = allowed ? resolve(req.url) : [405];
+  let body = Buffer.from(`${status}\n`);
+  let type = "text/plain; charset=utf-8";
+  const headers = { "Cache-Control": "no-store" };
+  let code = status;
+  if (status === 200) {
+    body = fs.readFileSync(file);
+    type = MIME[path.extname(file).toLowerCase()] || "application/octet-stream";
+    headers["Accept-Ranges"] = "bytes";
+    const range = slice(req.headers.range, body.length);
+    if (range) {
+      code = 206;
+      headers["Content-Range"] = `bytes ${range[0]}-${range[1]}/${body.length}`;
+      body = body.subarray(range[0], range[1] + 1);
+    }
+  }
+  if (status === 301) headers.Location = encodeURI(file);
+  res.writeHead(code, { ...headers, "Content-Type": type, "Content-Length": body.length });
+  res.end(req.method === "HEAD" ? undefined : body);
+});
+
+function openUrl(url) {
+  if (noOpen) return;
+  const opener = process.platform === "darwin" ? "open" : process.env.BROWSER || "xdg-open";
+  const child = spawn(opener, [url], { stdio: "ignore", detached: true });
+  // A machine with no opener still serves; the visitor opens the printed address.
+  child.on("error", () => console.log(`Open ${url} in your browser.`));
+  child.unref();
+}
+
+server.listen(0, "127.0.0.1", () => {
+  const { port } = server.address();
+  const home = `http://127.0.0.1:${port}/`;
+  const url = fs.existsSync(path.join(root, "simulation", "index.html")) ? `${home}simulation/` : home;
+  console.log(`Serving ${root} at ${url} (Ctrl+C to stop)`);
+  if (url !== home) console.log(`The home page is at ${home}`);
+  openUrl(url);
+});
+
+const stop = () => {
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 1500).unref();
+};
+process.on("SIGINT", stop);
+process.on("SIGTERM", stop);
+' "$SITE_DIR"
+elif command -v python3 >/dev/null 2>&1; then
+  exec python3 -c '
+import http.server, os, platform, re, signal, subprocess, sys, urllib.parse
+
+root = os.path.abspath(sys.argv[1])
+no_open = os.environ.get("AI_ANT_NO_OPEN") == "1"
+
+MIME = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".mjs": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".wasm": "application/wasm",
+    ".webp": "image/webp",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".mp4": "video/mp4",
+    ".webm": "video/webm",
+    ".svg": "image/svg+xml",
+    ".txt": "text/plain; charset=utf-8",
+}
+
+# The same rules, in the same order, as the Node server above.
+def resolve(url):
+    if re.search("%(?![0-9A-Fa-f]{2})", url.split("?")[0].split("#")[0]):
+        return 400, None  # decodeURIComponent refuses a bad escape, so this does too
+    try:
+        pathname = urllib.parse.unquote(url.split("?")[0].split("#")[0], errors="strict")
+    except UnicodeDecodeError:
+        return 400, None
+    if not pathname.startswith("/") or "\0" in pathname:
+        return 400, None
+    if pathname == "/":
+        pathname = "/index.html"
+    wanted = os.path.normpath(root + "/." + pathname)
+    if not wanted.startswith(root + os.sep):
+        return 403, None
+    if not os.path.exists(wanted):
+        return 404, None
+    real = os.path.realpath(wanted)
+    # A link inside the site must not lead out of it.
+    if not real.startswith(os.path.realpath(root) + os.sep):
+        return 403, None
+    if os.path.isfile(real):
+        return 200, real
+    # A folder with a page answers with that page, as GitHub Pages does.
+    if not os.path.isfile(os.path.join(real, "index.html")):
+        return 404, None
+    if not pathname.endswith("/") and wanted != root:
+        return 301, pathname + "/"
+    bare = url.split("?")[0].split("#")[0]
+    return resolve(bare + ("" if bare.endswith("/") else "/") + "index.html")
+
+# One byte range, which is what Safari asks for before it plays a video.
+def byte_range(header, size):
+    m = re.fullmatch("bytes=([0-9]*)-([0-9]*)", header or "")
+    if not m or not (m[1] or m[2]):
+        return None
+    start = int(m[1]) if m[1] else max(0, size - int(m[2]))
+    end = min(int(m[2]), size - 1) if m[1] and m[2] else size - 1
+    return (start, end) if start <= end else None
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def reply(self, status, file=None):
+        body = f"{status}\n".encode()
+        kind = "text/plain; charset=utf-8"
+        code, extra = status, {}
+        if status == 200:
+            with open(file, "rb") as handle:
+                body = handle.read()
+            kind = MIME.get(os.path.splitext(file)[1].lower(), "application/octet-stream")
+            extra["Accept-Ranges"] = "bytes"
+            found = byte_range(self.headers.get("Range"), len(body))
+            if found:
+                code = 206
+                extra["Content-Range"] = f"bytes {found[0]}-{found[1]}/{len(body)}"
+                body = body[found[0] : found[1] + 1]
+        if status == 301:
+            extra["Location"] = urllib.parse.quote(file, safe="/;,?:@&=+$-_.!~*()#")
+        self.send_response(code)
+        for name, value in extra.items():
+            self.send_header(name, value)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def do_GET(self):
+        self.reply(*resolve(self.path))
+
+    do_HEAD = do_GET
+
+    def do_POST(self):
+        self.reply(405)
+
+    do_PUT = do_DELETE = do_PATCH = do_OPTIONS = do_POST
+
+    def log_message(self, format, *args):
+        pass
+
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+port = server.server_address[1]
+home = f"http://127.0.0.1:{port}/"
+url = home + "simulation/" if os.path.isfile(os.path.join(root, "simulation", "index.html")) else home
+print(f"Serving {root} at {url} (Ctrl+C to stop)", flush=True)
+if url != home:
+    print(f"The home page is at {home}", flush=True)
+
+if not no_open:
+    opener = "open" if platform.system() == "Darwin" else os.environ.get("BROWSER") or "xdg-open"
+    try:
+        subprocess.Popen([opener, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        print(f"Open {url} in your browser.", flush=True)
+
+def handle_sig(_signum, _frame):
+    sys.exit(0)
+
+signal.signal(signal.SIGINT, handle_sig)
+signal.signal(signal.SIGTERM, handle_sig)
+try:
+    server.serve_forever()
+except (KeyboardInterrupt, SystemExit):
+    server.server_close()
+' "$SITE_DIR"
+else
+  echo "Neither Node nor Python 3 is installed to serve build/site/; opening build/ai-ant.html instead."
+  if [[ -f "$SINGLE_HTML" ]]; then
+    open_target "$PWD/$SINGLE_HTML"
+  fi
+fi

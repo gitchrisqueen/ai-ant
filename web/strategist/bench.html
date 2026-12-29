@@ -1,0 +1,241 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategist bench</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 16px; }
+  pre { white-space: pre-wrap; background: #8881; padding: 1rem; }
+  #summary { white-space: pre; overflow-x: auto; }
+</style>
+<h1>Strategist bench</h1>
+<p>Loads one model with WebGPU, asks it about a fixed set of colony situations and counts how many answers are
+  among those written down beforehand. It tries every way of asking in one go, which takes several minutes.
+  Nothing is downloaded until you press the button.</p>
+<p id="what">Checking…</p>
+<button id="go" type="button" disabled>Download and run</button>
+<pre id="summary" hidden></pre>
+<pre id="out"></pre>
+<script type="module">
+import * as S from "./index.js";
+import { SITUATIONS, scoreAnswers, advisorLetters } from "./sensible.js";
+
+const query = new URLSearchParams(location.search);
+
+// Not in models.json on purpose: this page is how the candidate gets tried before any switch.
+const CANDIDATE = "qwen3.5-candidate";
+const id = query.get("model") || S.manifest.defaultModelId;
+if (id === CANDIDATE) {
+  const base = S.getModelEntry();
+  S.manifest.models.push({
+    ...base,
+    id: CANDIDATE,
+    name: "Qwen3.5 0.8B (candidate)",
+    model: "Qwen3.5-0.8B",
+    source: "onnx-community/Qwen3.5-0.8B-ONNX-OPT",
+    revision: "9a4c21d8f724176b0a7edaaed36303044451886e",
+    downloadBytes: 602728905,
+    alternate: { dtype: "q4", downloadBytes: 666378110 },
+  });
+}
+
+// ?dtype=q4 loads the 32-bit version of the same model.
+let modelId = id;
+if (query.get("dtype") === "q4") {
+  const base = S.getModelEntry(id);
+  modelId = `${id}-q4`;
+  S.manifest.models.push({
+    ...base,
+    id: modelId,
+    name: `${base.name} q4`,
+    version: "q4",
+    downloadBytes: base.alternate.downloadBytes,
+    alternate: undefined,
+    needs: { ...base.needs, webgpuFeatures: [] },
+    promptFormat: { ...base.promptFormat, dtypeWebgpu: "q4" },
+  });
+}
+
+// Each run is one way of asking. `rows` are the summary rows read from its records.
+const RUNS = [
+  {
+    method: "six-letters-baseline",
+    rows: [
+      ["six letters, baseline removed", "letter"],
+      ["six letters", "plainLetter"],
+    ],
+  },
+  { method: "yes-no", rows: [["yes/no per action", "letter"]] },
+  { method: "two-way", rows: [["two-way, both orders", "letter"]] },
+];
+
+const out = document.getElementById("out");
+const summary = document.getElementById("summary");
+const go = document.getElementById("go");
+const what = document.getElementById("what");
+const print = (line) => {
+  out.textContent += line + "\n";
+  console.log(line);
+};
+const seconds = (ms) => `${(ms / 1000).toFixed(2)} s`;
+const megabytes = (bytes) => `${(bytes / 1e6).toFixed(1)} MB`;
+const tokens = (top) =>
+  (top ?? []).map((t) => `${JSON.stringify(t.token)} ${Number(t.score).toFixed(2)}`).join(", ") || "-";
+const numbers = (values) =>
+  values ? Object.entries(values).map(([k, v]) => `${k}=${Number(v).toFixed(2)}`).join(" ") : "-";
+
+function printHealth(health) {
+  if (!health) return print("\nHealth check: did not run");
+  print(
+    `\nHealth check: ${health.healthy ? "PASS" : "FAIL"}, ${health.passes} of ${health.total} short answers in ` +
+      `the top 5, ${health.decisionPasses} of ${health.decisionTotal} decision prompts answered with a letter, ` +
+      `${health.nonFinite} non-finite scores`
+  );
+  for (const c of health.cases) {
+    const wanted = c.allowed ? "an offered letter first" : `"${c.expect}" in top 5`;
+    print(`\n  ${c.name}: expected ${wanted}: ${c.first ? "first" : c.inTop ? "in top 5, not first" : "MISSING"}`);
+    print(`  prompt: ${JSON.stringify(c.prompt)}`);
+    print(`  scores read at token index ${c.readIndex} (the last of ${c.inputTokens})`);
+    print(`  NaN ${c.nonFinite.nan}, infinite ${c.nonFinite.inf}; top 5: ${tokens(c.top)}`);
+  }
+}
+
+function table(rows) {
+  const width = Math.max(...rows.map((r) => r[0].length));
+  return rows.map(([name, ...rest]) => `${name.padEnd(width)}  ${rest.join("  ")}`).join("\n");
+}
+
+let entry;
+try {
+  entry = S.getModelEntry(modelId);
+  const availability = await S.checkAvailability(modelId);
+  if (!availability.available) throw new Error(availability.reason);
+  // Whatever the model claims to need, this bench only measures WebGPU.
+  if (!(await navigator.gpu?.requestAdapter())) {
+    throw new Error("Not available: this browser has no usable WebGPU adapter.");
+  }
+  what.textContent =
+    `${entry.name}, weights ${entry.promptFormat.dtypeWebgpu}: ${megabytes(entry.downloadBytes)} from ` +
+    `huggingface.co/${entry.source} at ${entry.revision}, unless this browser already has it.`;
+  go.disabled = false;
+} catch (err) {
+  what.textContent = err.message;
+  print(err.message);
+}
+
+go.addEventListener("click", async () => {
+  go.disabled = true;
+  out.textContent = "";
+  summary.hidden = true;
+  let record = null;
+  let strategist;
+  let health = null;
+  try {
+    const adapter = await navigator.gpu.requestAdapter();
+    print(`Model: ${entry.name} @ ${entry.revision}, weights ${entry.promptFormat.dtypeWebgpu}`);
+    print(`Browser: ${navigator.userAgent}`);
+    const gpu = adapter.info ?? {};
+    print(`GPU: ${gpu.vendor || "?"} ${gpu.architecture || ""} ${gpu.description || ""}`.trim());
+    strategist = await S.createStrategist({
+      modelId,
+      allowUnhealthy: true, // the page reports the check itself
+      timeoutMs: 600000,
+      onDecision: (d) => (record = d),
+      onStatus: (s) => {
+        if (s.health) health = s.health;
+        if (s.state === "disposed") return; // keep the final message and its link
+        if (s.state === "stopped" || s.state === "error" || s.state === "reloading") print(`status: ${s.message}`);
+        else if (s.message) what.textContent = s.message;
+      },
+    });
+    const loading = performance.now();
+    await strategist.load();
+    print(`Load time (includes any download and the health check): ${seconds(performance.now() - loading)}`);
+    printHealth(health);
+
+    if (health && !health.healthy && query.get("force") !== "1") {
+      what.textContent = "The model failed the health check, so its answers are not scored. ";
+      if (entry.alternate) {
+        const link = document.createElement("a");
+        const next = new URLSearchParams(query);
+        next.set("dtype", entry.alternate.dtype);
+        link.href = `?${next}`;
+        link.textContent =
+          `Open the ${entry.alternate.dtype} version (a further ${megabytes(entry.alternate.downloadBytes)}, ` +
+          "downloaded only when you press its button)";
+        what.append(link);
+      }
+      print("\nStopped: add force=1 to the address to score it anyway.");
+      return;
+    }
+
+    const rows = [];
+    for (const run of RUNS) {
+      const answers = run.rows.map(() => []);
+      let total = 0;
+      for (const [i, s] of SITUATIONS.entries()) {
+        record = null;
+        what.textContent = `${run.rows[0][0]}: situation ${i + 1} of ${SITUATIONS.length}`;
+        const start = performance.now();
+        await strategist.decide(s.stats, s.history, { method: run.method });
+        const took = performance.now() - start;
+        total += took;
+        // After a timeout the worker reloads; wait for it so the next answer is real.
+        if (record?.error === "decision timed out") await strategist.load();
+
+        const invalid = record?.valid ? "" : ` | INVALID (${record?.error})`;
+        print(`\n${run.rows[0][0]} | ${s.name} | ${seconds(took)}${invalid}`);
+        print(`  ${S.describeColony(s.stats, s.history)}`);
+        print(`  accepted ${s.accept.join(" ")}, never ${s.never.join(" ")}`);
+        run.rows.forEach(([label, key], r) => {
+          const letter = record?.[key] ?? null;
+          answers[r][i] = letter ? [letter] : [];
+          print(`  ${label}: ${letter ?? "none"}`);
+        });
+        print(`  values: ${numbers(record?.raw?.values ?? record?.raw?.scores)}`);
+        if (record?.raw?.baseline) print(`  baseline: ${numbers(record.raw.baseline)}`);
+        print(`  top tokens, unrestricted: ${tokens(record?.raw?.top)}`);
+        if (i === 0) print(`  first prompt: ${JSON.stringify(record?.raw?.prompt ?? "")}`);
+      }
+      run.rows.forEach(([label], r) => {
+        const score = scoreAnswers(answers[r]);
+        const given = answers[r].map((a) => a[0] ?? "-").join("");
+        rows.push({ label, ...score, answers: given, time: total / SITUATIONS.length });
+      });
+    }
+
+    const advisor = SITUATIONS.map((s) => advisorLetters(s.stats, s.history));
+    const rules = scoreAnswers(advisor);
+    const oneLetter = Math.max(...S.LETTERS.map((l) => scoreAnswers(SITUATIONS.map(() => [l])).n));
+    const lines = [["method", "sensible", "never-answers", "seconds each", "answers in order"]];
+    const line = (label, score, time, answers) =>
+      lines.push([
+        label,
+        `${score.n} of ${score.of}`.padEnd(8),
+        String(score.never).padEnd(13),
+        time.padEnd(12),
+        answers,
+      ]);
+    for (const r of rows) line(r.label, r, (r.time / 1000).toFixed(2), r.answers);
+    line("plain rule-based advisor", rules, "0", advisor.map((a) => a.join("")).join(" "));
+    const best = Math.max(...rows.map((r) => r.n));
+    const verdict =
+      best > rules.n
+        ? `Best model method: ${best} of ${rules.of}, above the rule-based advisor (${rules.n}).`
+        : `No model method beats the plain rule-based advisor (${best} of ${rules.of} against ${rules.n}). ` +
+          "Use Scripted.";
+    summary.textContent =
+      `${table(lines)}\n\nBest score from always answering one letter: ${oneLetter} of ${rules.of}.\n` +
+      "The advisor changes up to three settings at once; it counts if one is accepted and none is a never-answer.\n" +
+      verdict;
+    summary.hidden = false;
+    print(`\n${summary.textContent}`);
+    what.textContent = "Done.";
+    print("Done.");
+  } catch (err) {
+    print(`FAILED: ${err.message}`);
+  } finally {
+    strategist?.dispose();
+    go.disabled = false;
+  }
+});
+</script>

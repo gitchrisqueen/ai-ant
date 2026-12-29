@@ -1,0 +1,43 @@
+// Names the changed files that decide what is checked, built or published, so that a person reads them.
+// Usage: git diff --no-renames --name-only -z BASE...HEAD | node .github/scripts/needs-read.mjs
+// Product source (the engine, the page) is not listed: it is what gets checked, not what does the checking.
+import { appendFileSync, readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+const RULES = [
+  /^\.github\//, // workflows, actions, check scripts, this list, lint settings
+  /^tools\/release\//, // release config, pre-check, site checks, their lockfile
+  /^(dev|LICENSE|THIRD-PARTY-NOTICES\.md)$/, // the build command, and the notices published with the site
+  /(^|\/)[^/]*Dockerfile[^/]*$|(^|\/)\.dockerignore$/,
+  /(^|\/)(package(-lock)?\.json|package\.blood|\.npmrc|[^/]*\.lockb?|[^/]*-lock\.(json|yaml))$/,
+  /(^|\/)(build|bake)[^/]*\.(mjs|cjs|js|py|sh)$/, // web/build-site.mjs and other builders
+  /^arena\/(index\.js|loader\.mjs)$/, // run by the site build, and by the real-engine test
+  /^(smoke\/|scenarios\/[^/]*\.mjs$)/, // smoke test, scenario runner, rules and loader
+  /(^|\/)test\/|\.test\.(mjs|cjs|js)$/,
+  /(^|\/)[^/]*\.config\.(mjs|cjs|js|json)$/,
+  /(^|\/)\.(gitignore|gitattributes|gitmodules|gitleaksignore|gitleaks\.toml|markdownlint[^/]*)$/,
+];
+
+export const needsRead = (path) => RULES.some((rule) => rule.test(path));
+
+function main() {
+  // A file name is text from the pull request: no control characters reach the log or the summary.
+  const files = readFileSync(0, "utf8")
+    .split("\0")
+    .filter((path) => path && needsRead(path))
+    .map((path) => path.replace(/[\x00-\x1f\x7f`]/g, "?"));
+  if (files.length === 0) return;
+  console.log("::warning title=Read before merging::This pull request changes the checks or the build. A person has to read those changes.");
+  const summary = [
+    "### Read before merging",
+    "This pull request changes files that decide what gets checked, built or published. A green check does not vouch for them.",
+    "```text",
+    ...files,
+    "```",
+    "",
+  ].join("\n");
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+  else console.log(summary);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

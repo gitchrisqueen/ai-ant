@@ -1,0 +1,437 @@
+// Shared WebAssembly loader for AI_ANT (runs in Node and browsers; no Node-only APIs).
+// Implements the "One JavaScript loader" section of docs/contract.md.
+
+export const GENES = 72;
+export const ANT_STRIDE = 8;
+export const THING_STRIDE = 5;
+export const MAX_THINGS = 256;
+export const STATS_LEN = 20;
+// docs/contract.md, "Extra stats": 20 floats, or 23 when there is room.
+const STATS_LEN_EXTRA = 23;
+export const FIELD_CELL = 4;
+export const DEFAULT_WIDTH = 1024;
+export const DEFAULT_HEIGHT = 640;
+export const TICKS_PER_SECOND = 30;
+
+export const BRAIN = Object.freeze({
+  RULES: 0,
+  NET: 1,
+});
+
+export const ANT_STATE = Object.freeze({
+  SEARCHING: 0,
+  CARRYING: 1,
+  NEST: 2,
+});
+
+export const THING_KIND = Object.freeze({
+  FOOD: 1,
+  WALL: 2,
+  NEST: 3,
+});
+
+export const FIELD_CHANNEL = Object.freeze({
+  FOOD: 0,
+  HOME: 1,
+});
+
+export const INPUT = Object.freeze({
+  ADD_FOOD: 1,
+  ADD_WALL: 2,
+  ERASE: 3,
+  REMOVE_ANTS: 4,
+  WIPE_SCENT: 5,
+});
+
+export const SETTING = Object.freeze({
+  SCENT_FADE: 1,
+  FOOD_SPAWN: 2,
+  MUTATION_RATE: 3,
+  TEMPERATURE: 4,
+  FORAGER_SHARE: 5,
+  SCENT_STRENGTH: 6,
+  BROOD_FEED: 7,
+  START_ADULTS: 8,
+  RANDOM_PARENTS: 9,
+});
+
+export const STAT = Object.freeze({
+  TICK: 0,
+  ANTS_ALIVE: 1,
+  EGGS: 2,
+  LARVAE: 3,
+  PUPAE: 4,
+  FOOD_STORED: 5,
+  TOTAL_BIRTHS: 6,
+  TOTAL_DEATHS: 7,
+  MEAN_GENERATION: 8,
+  HIGHEST_GENERATION: 9,
+  TOTAL_FOOD_DELIVERED: 10,
+  GENE_0: 11,
+  GENE_1: 12,
+  GENE_2: 13,
+  GENE_3: 14,
+  GENE_4: 15,
+  GENE_5: 16,
+  GENE_6: 17,
+  GENE_7: 18,
+  ANTS_CARRYING: 19,
+});
+
+export const GENE = Object.freeze({
+  SPEED: 0,
+  SENSE_DIST: 1,
+  SENSE_ANGLE: 2,
+  TURN_RATE: 3,
+  WANDER: 4,
+  SCENT_LAID: 5,
+  SCENT_PULL: 6,
+  TRAIL_LEAVE: 7,
+});
+
+export const REQUIRED_FUNCTION_EXPORTS = Object.freeze([
+  "blood_alloc",
+  "ant_new",
+  "ant_free",
+  "ant_step",
+  "ant_read_ants",
+  "ant_read_things",
+  "ant_read_field",
+  "ant_read_stats",
+  "ant_read_genes",
+  "ant_input",
+  "ant_set",
+  "ant_set_founder",
+  "ant_hash",
+]);
+
+export const REQUIRED_MEMORY_EXPORTS = Object.freeze(["memory"]);
+
+function toByteSource(bytes) {
+  if (bytes instanceof ArrayBuffer || ArrayBuffer.isView(bytes)) {
+    return bytes;
+  }
+  throw new TypeError(
+    "loadEngine expects WebAssembly module bytes (Uint8Array, ArrayBufferView, or ArrayBuffer) or a WebAssembly.Module",
+  );
+}
+
+/**
+ * Validates that a WebAssembly.Module declares zero imports and exports
+ * memory, blood_alloc, and every required ant_* function from docs/contract.md.
+ */
+export function validateModule(mod) {
+  if (!(mod instanceof WebAssembly.Module)) {
+    throw new TypeError("validateModule expects a WebAssembly.Module");
+  }
+
+  const imports = WebAssembly.Module.imports(mod);
+  if (imports.length > 0) {
+    const names = imports.map((imp) => `${imp.module}.${imp.name}`).join(", ");
+    throw new Error(
+      `Refusing WebAssembly module with ${imports.length} import(s): ${names}`,
+    );
+  }
+
+  const exportKinds = new Map();
+  for (const exp of WebAssembly.Module.exports(mod)) {
+    exportKinds.set(exp.name, exp.kind);
+  }
+
+  const missing = [];
+  for (const name of REQUIRED_MEMORY_EXPORTS) {
+    const kind = exportKinds.get(name);
+    if (kind !== "memory") {
+      missing.push(kind ? `${name} (expected memory, got ${kind})` : name);
+    }
+  }
+  for (const name of REQUIRED_FUNCTION_EXPORTS) {
+    const kind = exportKinds.get(name);
+    if (kind !== "function") {
+      missing.push(kind ? `${name} (expected function, got ${kind})` : name);
+    }
+  }
+
+  if (missing.length > 0) {
+    throw new Error(
+      `Refusing WebAssembly module missing required export(s): ${missing.join(", ")}`,
+    );
+  }
+
+  return mod;
+}
+
+/**
+ * Computes field grid dimensions for a world size (width and height divide by 4).
+ */
+export function fieldSize(width = DEFAULT_WIDTH, height = DEFAULT_HEIGHT) {
+  const cols = Math.floor(width / FIELD_CELL);
+  const rows = Math.floor(height / FIELD_CELL);
+  return { cols, rows, cells: cols * rows };
+}
+
+/**
+ * Maps a 20-float stats array from world.readStats into named fields.
+ */
+export function parseStats(f32) {
+  if (!f32 || f32.length < STATS_LEN) {
+    return null;
+  }
+  return {
+    tick: f32[STAT.TICK],
+    antsAlive: f32[STAT.ANTS_ALIVE],
+    eggs: f32[STAT.EGGS],
+    larvae: f32[STAT.LARVAE],
+    pupae: f32[STAT.PUPAE],
+    foodStored: f32[STAT.FOOD_STORED],
+    totalBirths: f32[STAT.TOTAL_BIRTHS],
+    totalDeaths: f32[STAT.TOTAL_DEATHS],
+    meanGeneration: f32[STAT.MEAN_GENERATION],
+    highestGeneration: f32[STAT.HIGHEST_GENERATION],
+    totalFoodDelivered: f32[STAT.TOTAL_FOOD_DELIVERED],
+    meanGenes: [
+      f32[STAT.GENE_0],
+      f32[STAT.GENE_1],
+      f32[STAT.GENE_2],
+      f32[STAT.GENE_3],
+      f32[STAT.GENE_4],
+      f32[STAT.GENE_5],
+      f32[STAT.GENE_6],
+      f32[STAT.GENE_7],
+    ],
+    antsCarrying: f32[STAT.ANTS_CARRYING],
+  };
+}
+
+function isNonNegInt(n) {
+  return Number.isInteger(n) && n >= 0 && n <= 0xffffffff;
+}
+
+/**
+ * Loads, validates, and instantiates the AI_ANT WebAssembly engine from bytes.
+ * Throws if the module has any imports or lacks any required export.
+ */
+export async function loadEngine(bytes) {
+  const mod =
+    bytes instanceof WebAssembly.Module
+      ? bytes
+      : await WebAssembly.compile(toByteSource(bytes));
+  validateModule(mod);
+
+  const instance = new WebAssembly.Instance(mod, {});
+  const e = instance.exports;
+
+  if (typeof e.__wasm_call_ctors === "function") {
+    e.__wasm_call_ctors();
+  }
+
+  let scratchPtr = 0;
+  let scratchCap = 0;
+
+  function ensureScratch(byteLength) {
+    const needed = Math.max(16, byteLength | 0);
+    if (needed <= scratchCap && scratchPtr !== 0) {
+      return scratchPtr;
+    }
+    const allocBytes = Math.max(needed, scratchCap * 2, 4096);
+    const ptr = e.blood_alloc(allocBytes, 16) >>> 0;
+    if (ptr === 0) {
+      throw new Error(`blood_alloc(${allocBytes}, 16) failed`);
+    }
+    scratchPtr = ptr;
+    scratchCap = allocBytes;
+    return scratchPtr;
+  }
+
+  function create(options = {}) {
+    const {
+      seed = 1,
+      width = DEFAULT_WIDTH,
+      height = DEFAULT_HEIGHT,
+      maxAnts = 5000,
+      colonies = 1,
+      brain0 = BRAIN.RULES,
+      brain1 = BRAIN.RULES,
+    } = options;
+
+    if (
+      !Number.isFinite(seed) ||
+      !isNonNegInt(width) ||
+      !isNonNegInt(height) ||
+      !isNonNegInt(maxAnts) ||
+      !isNonNegInt(colonies) ||
+      !isNonNegInt(brain0) ||
+      !isNonNegInt(brain1)
+    ) {
+      return null;
+    }
+
+    const rawHandle = e.ant_new(
+      seed >>> 0,
+      width >>> 0,
+      height >>> 0,
+      maxAnts >>> 0,
+      colonies >>> 0,
+      brain0 >>> 0,
+      brain1 >>> 0,
+    );
+    const handle = BigInt.asUintN(64, rawHandle);
+    if (handle === 0n) {
+      return null;
+    }
+
+    let freed = false;
+
+    return {
+      width,
+      height,
+      maxAnts,
+      colonies,
+      seed: seed >>> 0,
+
+      step(n = 1) {
+        if (freed) return 0;
+        return e.ant_step(handle, n >>> 0) >>> 0;
+      },
+
+      readAnts(f32) {
+        if (!(f32 instanceof Float32Array)) {
+          throw new TypeError("readAnts expects a Float32Array");
+        }
+        if (freed) return 0;
+        const ptr = ensureScratch(f32.byteLength);
+        const count = e.ant_read_ants(handle, ptr, f32.length) >>> 0;
+        const floats = Math.min(count * ANT_STRIDE, f32.length);
+        if (floats > 0) {
+          f32.set(new Float32Array(e.memory.buffer, ptr, floats));
+        }
+        return count;
+      },
+
+      readThings(f32) {
+        if (!(f32 instanceof Float32Array)) {
+          throw new TypeError("readThings expects a Float32Array");
+        }
+        if (freed) return 0;
+        const ptr = ensureScratch(f32.byteLength);
+        const count = e.ant_read_things(handle, ptr, f32.length) >>> 0;
+        const floats = Math.min(count * THING_STRIDE, f32.length);
+        if (floats > 0) {
+          f32.set(new Float32Array(e.memory.buffer, ptr, floats));
+        }
+        return count;
+      },
+
+      readField(colony, channel, u8) {
+        if (!(u8 instanceof Uint8Array)) {
+          throw new TypeError("readField expects a Uint8Array");
+        }
+        if (freed) return 0;
+        const ptr = ensureScratch(u8.byteLength);
+        const count =
+          e.ant_read_field(
+            handle,
+            colony >>> 0,
+            channel >>> 0,
+            ptr,
+            u8.length,
+          ) >>> 0;
+        const bytesRead = Math.min(count, u8.length);
+        if (bytesRead > 0) {
+          u8.set(new Uint8Array(e.memory.buffer, ptr, bytesRead));
+        }
+        return count;
+      },
+
+      readStats(colony, f32) {
+        if (!(f32 instanceof Float32Array)) {
+          throw new TypeError("readStats expects a Float32Array");
+        }
+        if (freed) return 0;
+        const ptr = ensureScratch(f32.byteLength);
+        const count =
+          e.ant_read_stats(handle, colony >>> 0, ptr, f32.length) >>> 0;
+        if (count > 0) {
+          // The engine writes the three extra stats only if all of them fit.
+          const floats =
+            f32.length >= STATS_LEN_EXTRA
+              ? STATS_LEN_EXTRA
+              : Math.min(STATS_LEN, f32.length);
+          f32.set(new Float32Array(e.memory.buffer, ptr, floats));
+        }
+        return count;
+      },
+
+      readGenes(id, f32) {
+        if (!(f32 instanceof Float32Array)) {
+          throw new TypeError("readGenes expects a Float32Array");
+        }
+        if (freed) return 0;
+        const ptr = ensureScratch(f32.byteLength);
+        const count = e.ant_read_genes(handle, id >>> 0, ptr, f32.length) >>> 0;
+        if (count > 0) {
+          const floats = Math.min(GENES, f32.length);
+          f32.set(new Float32Array(e.memory.buffer, ptr, floats));
+        }
+        return count;
+      },
+
+      input(kind, x, y, value) {
+        if (freed) return false;
+        return (
+          e.ant_input(
+            handle,
+            kind >>> 0,
+            Math.fround(x),
+            Math.fround(y),
+            Math.fround(value),
+          ) !== 0
+        );
+      },
+
+      set(colony, key, value) {
+        if (freed) return false;
+        return (
+          e.ant_set(
+            handle,
+            colony >>> 0,
+            key >>> 0,
+            Math.fround(value),
+          ) !== 0
+        );
+      },
+
+      setFounder(colony, f32) {
+        if (freed) return false;
+        if (f32 == null || typeof f32.length !== "number") {
+          throw new TypeError("setFounder expects a Float32Array or number array");
+        }
+        const len = f32.length >>> 0;
+        const ptr = ensureScratch(len * 4);
+        if (len > 0) {
+          const dst = new Float32Array(e.memory.buffer, ptr, len);
+          for (let i = 0; i < len; i++) {
+            dst[i] = f32[i];
+          }
+        }
+        return e.ant_set_founder(handle, colony >>> 0, ptr, len) !== 0;
+      },
+
+      hash() {
+        if (freed) return 0n;
+        return BigInt.asUintN(64, e.ant_hash(handle));
+      },
+
+      free() {
+        if (freed) return false;
+        freed = true;
+        return e.ant_free(handle) !== 0;
+      },
+    };
+  }
+
+  return {
+    module: mod,
+    create,
+  };
+}

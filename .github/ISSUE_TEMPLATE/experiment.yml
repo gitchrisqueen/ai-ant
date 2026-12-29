@@ -1,0 +1,35 @@
+name: Experiment result
+description: A result that others can repeat
+title: "result: "
+body:
+  - type: textarea
+    id: finding
+    attributes:
+      label: What did you find, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+    validations:
+      required: true
+  - type: input
+    id: module
+    attributes:
+      label: SHA-256 of build/ant.wasm
+    validations:
+      required: true
+  - type: textarea
+    id: repeat
+    attributes:
+      label: Command, seeds and settings
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or results file
+      render: text
+    validations:
+      required: true
