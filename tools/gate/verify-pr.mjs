@@ -19,7 +19,8 @@ Chrome, and checks them first. CHROME names the browser when it is not "google-c
 CHROME_FLAGS adds flags: root on Linux needs CHROME_FLAGS=--no-sandbox.
 With an engine change it takes about 10 minutes. Send the output to a file and read the end of it.
 Fetches the pull request head into a temporary worktree and lays its product files over main. Main's
-build, unit tests, scenarios, baseline, defaults check and browser check then judge them.
+build, unit tests, scenarios, baseline, defaults check and browser check then judge them. A new Arena entry also
+plays its matches.
 Exit 0: passed, and the last lines name the head and the base it checked. Any other exit: do not merge.
 New test files of the pull request are not run here; its CI runs them.
 
@@ -184,9 +185,10 @@ function inspect(number, recovery, depth) {
     refuse("the branch does not hold the head of main. Update it first.");
   }
   // Main's lane rule, as CI has it: a new Arena entry is never mixed with other files. A pure revert may mix.
+  let entry = null; // the new entry, whose matches must run
   if (!revert) {
     try {
-      sortPullRequest(main, head, { root: ROOT });
+      entry = sortPullRequest(main, head, { root: ROOT });
     } catch (err) {
       refuse(err.message);
     }
@@ -207,7 +209,7 @@ function inspect(number, recovery, depth) {
     console.log(`published files change; the site check holds the build to the new list:\n  ${delta.map((l) => JSON.stringify(l)).join("\n  ")}`);
   }
   if (checks.length) console.log(`read before merging, not judged here:\n${checks.map((c) => `  ${JSON.stringify(c.path)}`).join("\n")}`);
-  return { main, head, revert, files: changes, overlay };
+  return { main, head, revert, entry, files: changes, overlay };
 }
 
 /** What the tree holds now: its .git file, HEAD, and every tracked file as the index has it. */
@@ -266,7 +268,7 @@ function program(command, args, options, limit) {
   });
 }
 
-async function judge({ main, head, revert, files, overlay }, work, limit) {
+async function judge({ main, head, revert, entry, files, overlay }, work, limit) {
   const tree = join(work, "tree");
   git("worktree", "add", "--quiet", "--detach", tree, main);
   let pinned = pin(tree);
@@ -304,6 +306,7 @@ async function judge({ main, head, revert, files, overlay }, work, limit) {
   if (!built) refuse("the engine build left no build/ant.wasm");
   await step("site build", "node", ["web/build-site.mjs"], { env });
   await step("unit tests of main", "node", [".github/scripts/run-tests.mjs"]);
+  if (entry) await step(`matches of the new entry ${entry}`, "node", ["arena/league/league.mjs", "play", entry, "--jobs", "2"]);
   if (engine) {
     const args = [oldWasm, "build/ant.wasm", "--old-root", ROOT, "--new-root", tree, ...(revert ? ["--revert"] : [])];
     await step("defaults unchanged", "node", ["tools/gate/defaults-check.mjs", ...args]);

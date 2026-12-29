@@ -317,6 +317,17 @@ process.exit(existsSync("arena/exit.txt") ? Number(readFileSync("arena/exit.txt"
   "scenarios/check-baseline.mjs": "\n",
   "tools/gate/browser-check.mjs": "\n",
   ".gitignore": "build/\n",
+  "core/defaults.json": '{ "defaultsVersion": 1 }\n',
+  "arena/loader.mjs": `import { existsSync, readFileSync } from "node:fs";
+import { sha256Hex } from "./index.js";
+import { loadEngine } from "./test/fake_module.mjs";
+export async function loadArenaEngine() {
+  const entry = new URL("./league/entries/octo/a-colony.json", import.meta.url);
+  if (existsSync(entry) && readFileSync(entry, "utf8").includes("FAILPLAY")) throw new Error("the matches failed");
+  const sha256 = sha256Hex("stand-in");
+  return { module: { ...(await loadEngine()), sha256 }, sha256 };
+}
+`,
 };
 
 function setUp() {
@@ -326,7 +337,9 @@ function setUp() {
   git("config", "user.email", "test@example.invalid");
   git("config", "commit.gpgsign", "false");
   const real = ["verify-pr.sh", "verify-pr.mjs", "behaviour-needed.mjs", "revert.mjs"].map((name) => `tools/gate/${name}`);
-  const league = ["league/league.mjs", "cli.mjs", "index.js", "loader.mjs", "package.json"].map((name) => `arena/${name}`);
+  const league = ["league/league.mjs", "cli.mjs", "index.js", "package.json", "worker.mjs", "test/fake_module.mjs", "entries/default-rules.json"].map(
+    (name) => `arena/${name}`,
+  );
   for (const path of [...real, ...league, ".github/scripts/needs-read.mjs", ".github/scripts/run-tests.mjs", "scenarios/host.mjs"]) {
     cpSync(path, join(work, path), { recursive: true });
   }
@@ -426,6 +439,16 @@ test("the gate refuses a new Arena entry mixed with any other file, as CI does",
     assert.match(out, /REFUSED: An Arena pull request changes exactly one file/, other);
   }
   gate({ files: { [ENTRY]: ENTRY_TEXT }, passes: true });
+});
+
+test("the gate plays the matches of a new entry, and passes only after they ran", () => {
+  const out = gate({ files: { [ENTRY]: ENTRY_TEXT }, passes: true });
+  const played = out.indexOf("### Arena: octo/a-colony");
+  assert.ok(played > 0 && out.includes("6 matches"), out);
+  assert.ok(out.indexOf("PASSED head") > played, out);
+
+  const failed = gate({ files: { [ENTRY]: JSON.stringify({ ...JSON.parse(ENTRY_TEXT), notes: "FAILPLAY" }) } });
+  assert.match(failed, /REFUSED: failed: matches of the new entry octo\/a-colony/);
 });
 
 /** The script of one step of ci.yml. */
