@@ -8,5 +8,5 @@ Read `../AGENTS.md` first.
 - `build-site.mjs` finds page modules and their exports by following static imports from `app.js`,
   so adding a module does not touch the build script.
 - Insert entry names and notes with `textContent`, never `innerHTML`.
-- No network requests except a model download the visitor asks for.
+- No network requests to other sites.
 - Check in a browser at desktop and phone widths, in light and dark.
