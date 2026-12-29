@@ -27,35 +27,79 @@ export function spiderSpan(antLen) {
 }
 
 /**
- * Tracks live and recently killed spiders from engine reads, drives their walking/striking/dying
- * poses, and formats the single plain-English status line with numbers from the engine.
+ * Reads spider creatures, ant moods (only once a spider has appeared), and spider kills
+ * (only when a visible spider disappeared, avoiding an extra full-world scan every frame).
+ */
+export function readWorldSpiders(world, { prevCount = 0, prevKills = 0, everSeen = false, creaturesBuf, moodsBuf }) {
+  if (!world || typeof world.readCreatures !== "function") {
+    return { count: 0, spiderKills: 0, everSeen: false, hasMoods: false };
+  }
+  const count = world.readCreatures(creaturesBuf);
+  const nextSeen = everSeen || count > 0;
+  const spiderKills =
+    count < prevCount && typeof world.readSpiderKills === "function" ? world.readSpiderKills() : prevKills;
+  let hasMoods = false;
+  if (nextSeen && typeof world.readMoods === "function") {
+    const mn = world.readMoods(moodsBuf);
+    for (let i = 0; i < mn; i++) {
+      if (moodsBuf[i] > 0) {
+        hasMoods = true;
+        break;
+      }
+    }
+  }
+  return { count, spiderKills, everSeen: nextSeen, hasMoods };
+}
+
+/**
+ * Tracks live and recently killed spiders from engine reads without per-frame allocations,
+ * drives walking/striking/dying poses, formats on-screen status, and emits discrete
+ * screen-reader announcements only on real state changes.
  */
 export function createSpiderTracker() {
-  let live = [];
-  let dying = [];
+  const blankLive = () => ({ x: 0, y: 0, heading: 0, health: 0, state: 0, holders: 0, eaten: 0, walkPhase: 0.15, strikeTicks: 0, fought: false });
+  const blankDying = () => ({ x: 0, y: 0, heading: 0, diedTick: 0 });
+  let live = Array.from({ length: MAX_CREATURES }, blankLive);
+  let next = Array.from({ length: MAX_CREATURES }, blankLive);
+  const dying = Array.from({ length: MAX_CREATURES }, blankDying);
+  const used = new Uint8Array(MAX_CREATURES);
+  const gone = new Array(MAX_CREATURES);
+  let liveLen = 0;
+  let dyingLen = 0;
   let lastTick = -1;
   let lastEpoch = -1;
   let lastSpiderKills = 0;
-  let lastOutcome = null;
+  let lastOutcome = "";
+  let pendingAnnouncement = "";
 
   function reset(tick, epoch, spiderKills) {
-    live = [];
-    dying = [];
+    liveLen = 0;
+    dyingLen = 0;
     lastTick = tick;
     lastEpoch = epoch;
     lastSpiderKills = spiderKills;
-    lastOutcome = null;
+    lastOutcome = "";
+    pendingAnnouncement = "";
   }
 
   return {
     update({ creatures, count = 0, spiderKills = 0, tick = 0, epoch = 0, reducedMotion = false }) {
       const kills = Math.max(0, Math.round(spiderKills));
       if (epoch !== lastEpoch || tick < lastTick) reset(tick, epoch, kills);
-      const dt = Math.max(0, tick - lastTick);
-      const used = new Uint8Array(live.length);
-      const next = [];
+      if (count === 0 && liveLen === 0 && dyingLen === 0) {
+        lastTick = tick;
+        lastSpiderKills = kills;
+        return;
+      }
 
-      for (let i = 0; i < count; i++) {
+      const dt = Math.max(0, tick - lastTick);
+      const n = Math.min(count, MAX_CREATURES);
+      used.fill(0, 0, liveLen);
+      let nextLen = 0;
+      let newReleases = 0;
+      let fightStarted = false;
+
+      for (let i = 0; i < n; i++) {
         const o = i * CREATURE_STRIDE;
         const x = creatures[o + 1];
         const y = creatures[o + 2];
@@ -64,10 +108,11 @@ export function createSpiderTracker() {
         const state = Math.round(creatures[o + 5]);
         const holders = Math.max(0, Math.round(creatures[o + 6]));
         const eaten = Math.max(0, Math.round(creatures[o + 7]));
+        const fighting = state === 2 || holders > 0;
 
         let best = -1;
         let bestD2 = 42 * 42;
-        for (let j = 0; j < live.length; j++) {
+        for (let j = 0; j < liveLen; j++) {
           if (used[j]) continue;
           const dx = live[j].x - x;
           const dy = live[j].y - y;
@@ -78,71 +123,131 @@ export function createSpiderTracker() {
           }
         }
 
+        const dst = next[nextLen++];
+        dst.x = x;
+        dst.y = y;
+        dst.heading = heading;
+        dst.health = health;
+        dst.state = state;
+        dst.holders = holders;
+        dst.eaten = eaten;
         if (best >= 0) {
           used[best] = 1;
           const prev = live[best];
           const moved = Math.hypot(x - prev.x, y - prev.y);
-          const walkPhase = dt > 0 && !reducedMotion ? (prev.walkPhase + Math.min(moved / 14, 0.35)) % 1 : prev.walkPhase;
-          let strikeTicks = prev.strikeTicks;
-          if (eaten > prev.eaten) strikeTicks = 14;
-          else if (dt > 0) strikeTicks = Math.max(0, strikeTicks - dt);
-          next.push({
-            x, y, heading, health, state, holders, eaten,
-            lastHolders: holders > 0 ? holders : prev.lastHolders,
-            walkPhase,
-            strikeTicks,
-          });
+          dst.walkPhase = dt > 0 && !reducedMotion ? (prev.walkPhase + Math.min(moved / 14, 0.35)) % 1 : prev.walkPhase;
+          dst.strikeTicks = eaten > prev.eaten ? 14 : dt > 0 ? Math.max(0, prev.strikeTicks - dt) : prev.strikeTicks;
+          dst.fought = prev.fought || fighting;
+          if (fighting && !prev.fought) fightStarted = true;
         } else {
-          next.push({
-            x, y, heading, health, state, holders, eaten,
-            lastHolders: holders,
-            walkPhase: 0.15,
-            strikeTicks: 0,
-          });
+          dst.walkPhase = 0.15;
+          dst.strikeTicks = 0;
+          dst.fought = fighting;
+          newReleases++;
         }
       }
 
-      const gone = [];
-      for (let j = 0; j < live.length; j++) {
-        if (!used[j]) gone.push(live[j]);
+      let goneLen = 0;
+      for (let j = 0; j < liveLen; j++) {
+        if (!used[j]) gone[goneLen++] = live[j];
       }
-      if (gone.length > 0) {
-        gone.sort((a, b) => a.health - b.health);
+
+      let killedNow = 0;
+      let leftNow = 0;
+      if (goneLen > 0) {
+        // Insertion sort small array (at most 8) by health ascending, zero allocations
+        for (let i = 1; i < goneLen; i++) {
+          const item = gone[i];
+          let j = i - 1;
+          while (j >= 0 && gone[j].health > item.health) {
+            gone[j + 1] = gone[j];
+            j--;
+          }
+          gone[j + 1] = item;
+        }
         const killedDelta = Math.max(0, kills - lastSpiderKills);
-        for (let k = 0; k < gone.length; k++) {
+        for (let k = 0; k < goneLen; k++) {
           const s = gone[k];
           if (k < killedDelta) {
-            dying.push({ x: s.x, y: s.y, heading: s.heading, diedTick: tick, holders: s.lastHolders, eaten: s.eaten });
-            if (dying.length > MAX_CREATURES) dying.shift();
-            lastOutcome = { kind: "killed", holders: s.lastHolders, eaten: s.eaten, tick };
+            killedNow++;
+            if (dyingLen < MAX_CREATURES) {
+              const slot = dying[dyingLen++];
+              slot.x = s.x;
+              slot.y = s.y;
+              slot.heading = s.heading;
+              slot.diedTick = tick;
+            } else {
+              // Overwrite oldest dying slot in place
+              let oldest = 0;
+              for (let m = 1; m < dyingLen; m++) {
+                if (dying[m].diedTick < dying[oldest].diedTick) oldest = m;
+              }
+              const slot = dying[oldest];
+              slot.x = s.x;
+              slot.y = s.y;
+              slot.heading = s.heading;
+              slot.diedTick = tick;
+            }
+            lastOutcome = "killed";
           } else {
-            lastOutcome = { kind: "left", eaten: s.eaten, tick };
+            leftNow++;
+            lastOutcome = "left";
           }
         }
       }
 
       const fadeLimit = reducedMotion ? 90 : 180;
-      dying = dying.filter((d) => tick - d.diedTick <= fadeLimit);
+      let write = 0;
+      for (let i = 0; i < dyingLen; i++) {
+        if (tick - dying[i].diedTick <= fadeLimit) {
+          if (write !== i) {
+            const dst = dying[write];
+            const src = dying[i];
+            dst.x = src.x;
+            dst.y = src.y;
+            dst.heading = src.heading;
+            dst.diedTick = src.diedTick;
+          }
+          write++;
+        }
+      }
+      dyingLen = write;
+
+      const swap = live;
       live = next;
+      next = swap;
+      liveLen = nextLen;
+
+      // Announce only discrete real changes, never per-tick health/holder ticks
+      if (killedNow > 0) pendingAnnouncement = "Spider killed by ants.";
+      else if (leftNow > 0) pendingAnnouncement = "Spider left the field.";
+      else if (newReleases > 0) pendingAnnouncement = liveLen === 1 ? "Spider released." : `Spider released. ${liveLen} spiders on the field.`;
+      else if (fightStarted) pendingAnnouncement = "Ants are fighting the spider.";
+
       lastTick = tick;
       lastEpoch = epoch;
       lastSpiderKills = kills;
     },
 
     get liveCount() {
-      return live.length;
+      return liveLen;
     },
     get dyingCount() {
-      return dying.length;
+      return dyingLen;
     },
     get outcome() {
       return lastOutcome;
+    },
+    takeAnnouncement() {
+      const msg = pendingAnnouncement;
+      pendingAnnouncement = "";
+      return msg;
     },
 
     pack(span, tick, reducedMotion, out) {
       const scale = span / 32;
       let n = 0;
-      for (let i = 0; i < dying.length && n < MAX_SPIDER_INSTANCES; i++) {
+      for (let i = 0; i < dyingLen && n < MAX_SPIDER_INSTANCES; i++) {
         const d = dying[i];
         const age = Math.max(0, tick - d.diedTick);
         const curl = reducedMotion ? 1 : Math.min(1, age / 14);
@@ -158,7 +263,7 @@ export function createSpiderTracker() {
         out[w + 7] = -alpha;
         n++;
       }
-      for (let i = 0; i < live.length && n < MAX_SPIDER_INSTANCES; i++) {
+      for (let i = 0; i < liveLen && n < MAX_SPIDER_INSTANCES; i++) {
         const s = live[i];
         let strike = 0;
         if (s.strikeTicks > 0) strike = 1;
@@ -179,7 +284,7 @@ export function createSpiderTracker() {
       return n;
     },
 
-    refusalMessage(count = live.length) {
+    refusalMessage(count = liveLen) {
       if (count === 1) return "A spider is already on the field.";
       if (count > 1) return `No more spiders can be released: ${count} are already on the field.`;
       return "No spider was released there.";
@@ -188,7 +293,7 @@ export function createSpiderTracker() {
     statusText({ isStandin = false, refusedMessage = "" } = {}) {
       if (isStandin) return "Release spider is off: the JavaScript stand-in has no spider.";
       if (refusedMessage) return refusedMessage;
-      if (live.length === 1) {
+      if (liveLen === 1) {
         const s = live[0];
         const hp = Math.round(s.health * 100);
         const detail =
@@ -200,21 +305,19 @@ export function createSpiderTracker() {
         const eatenPart = s.eaten > 0 ? `, ${s.eaten} ${s.eaten === 1 ? "ant" : "ants"} killed` : "";
         return `Spider: ${hp}% health, ${detail}${eatenPart}.`;
       }
-      if (live.length > 1) {
-        const minHp = Math.min(...live.map((s) => Math.round(s.health * 100)));
-        const totalHolders = live.reduce((sum, s) => sum + s.holders, 0);
-        const fightPart = totalHolders > 0 ? `, ${totalHolders} ${totalHolders === 1 ? "ant" : "ants"} biting` : "";
-        return `${live.length} spiders on the field (lowest health ${minHp}%)${fightPart}.`;
-      }
-      if (lastOutcome) {
-        if (lastOutcome.kind === "killed") {
-          const by = lastOutcome.holders > 0 ? `${lastOutcome.holders} ${lastOutcome.holders === 1 ? "ant" : "ants"}` : "ants";
-          const lost = lastOutcome.eaten > 0 ? ` (${lastOutcome.eaten} ${lastOutcome.eaten === 1 ? "ant" : "ants"} lost)` : "";
-          return `Spider killed by ${by}${lost}.`;
+      if (liveLen > 1) {
+        let minHp = 100;
+        let totalHolders = 0;
+        for (let i = 0; i < liveLen; i++) {
+          const hp = Math.round(live[i].health * 100);
+          if (hp < minHp) minHp = hp;
+          totalHolders += live[i].holders;
         }
-        const lost = lastOutcome.eaten > 0 ? ` (${lastOutcome.eaten} ${lastOutcome.eaten === 1 ? "ant" : "ants"} killed)` : "";
-        return `Spider left the field${lost}.`;
+        const fightPart = totalHolders > 0 ? `, ${totalHolders} ${totalHolders === 1 ? "ant" : "ants"} biting` : "";
+        return `${liveLen} spiders on the field (lowest health ${minHp}%)${fightPart}.`;
       }
+      if (lastOutcome === "killed") return "Spider killed by ants.";
+      if (lastOutcome === "left") return "Spider left the field.";
       return "";
     },
   };

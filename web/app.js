@@ -22,7 +22,7 @@ import { strokePoints } from "./stroke.js";
 import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay } from "./runlog.js";
 import { buildWorld, createCheck, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
-import { createRenderer, createSpiderTracker } from "./renderer.js";
+import { createRenderer, createSpiderTracker, readWorldSpiders } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
 import { createNestView } from "./nest.js";
@@ -112,6 +112,7 @@ async function boot() {
   const moodsBuf = new Uint8Array(maxAntsCap);
   const spiderTracker = createSpiderTracker();
   const spiderStatus = document.getElementById("spider-status");
+  const spiderAnnounce = document.getElementById("spider-announce");
   let spiderRefused = "";
   let spiderRefusedUntil = 0;
   const field0Food = new Uint8Array(FIELD_W * FIELD_H);
@@ -221,6 +222,9 @@ async function boot() {
     fieldFull.textContent = "";
     spiderRefused = "";
     spiderRefusedUntil = 0;
+    spiderAnnounce.textContent = "";
+    state.lastCreatureCount = 0;
+    state.lastSpiderKills = 0;
     state.spiderEverSeen = false;
     state.hasMoods = false;
     state.history = [];
@@ -255,26 +259,17 @@ async function boot() {
     if (state.colonies === 2) {
       w.readStats(1, stats1);
     }
-    if (typeof w.readCreatures === "function") {
-      state.lastCreatureCount = w.readCreatures(creaturesBuf);
-      state.lastSpiderKills = typeof w.readSpiderKills === "function" ? w.readSpiderKills() : 0;
-      if (state.lastCreatureCount > 0) state.spiderEverSeen = true;
-      let anyMood = false;
-      if (state.spiderEverSeen && typeof w.readMoods === "function") {
-        const mn = w.readMoods(moodsBuf);
-        for (let i = 0; i < mn; i++) {
-          if (moodsBuf[i] > 0) {
-            anyMood = true;
-            break;
-          }
-        }
-      }
-      state.hasMoods = anyMood;
-    } else {
-      state.lastCreatureCount = 0;
-      state.lastSpiderKills = 0;
-      state.hasMoods = false;
-    }
+    const spiders = readWorldSpiders(w, {
+      prevCount: state.lastCreatureCount,
+      prevKills: state.lastSpiderKills,
+      everSeen: state.spiderEverSeen,
+      creaturesBuf,
+      moodsBuf,
+    });
+    state.lastCreatureCount = spiders.count;
+    state.lastSpiderKills = spiders.spiderKills;
+    state.spiderEverSeen = spiders.everSeen;
+    state.hasMoods = spiders.hasMoods;
     spiderTracker.update({
       creatures: creaturesBuf,
       count: state.lastCreatureCount,
@@ -351,12 +346,14 @@ async function boot() {
     }
   }
 
-  function updateSpiderStatus() {
+  function updateSpiderStatus({ announce = true } = {}) {
     const activeRefusal =
       spiderRefused && (state.paused || state.frozen || performance.now() < spiderRefusedUntil) ? spiderRefused : "";
     if (spiderRefused && !activeRefusal) spiderRefused = "";
     const text = state.watch ? "" : spiderTracker.statusText({ isStandin: loaded.isStandin, refusedMessage: activeRefusal });
     if (spiderStatus.textContent !== text) spiderStatus.textContent = text;
+    const spoken = spiderTracker.takeAnnouncement();
+    if (announce && spoken && !state.watch && !loaded.isStandin) spiderAnnounce.textContent = spoken;
   }
 
   function updateStatsUI() {
@@ -990,7 +987,7 @@ async function boot() {
     camera.pan((view.x + view.w / 2 - x) / view.w, (view.y + view.h / 2 - y) / view.h);
   }
 
-  function applyCanvasTool(wx, wy) {
+  function applyCanvasTool(wx, wy, { announce = true } = {}) {
     if (!state.world) return;
     if (state.tool === "inspect") {
       const nest = nestLabelAt(wx, wy);
@@ -1013,6 +1010,7 @@ async function boot() {
     }
     if (state.tool === "spider") {
       if (loaded.isStandin) return false;
+      fieldFull.textContent = "";
       const ok = command({ type: "input", kind: 6, x: wx, y: wy, value: 1 });
       if (ok) {
         spiderRefused = "";
@@ -1022,8 +1020,9 @@ async function boot() {
         readAllBuffers();
         spiderRefused = spiderTracker.refusalMessage(state.lastCreatureCount);
         spiderRefusedUntil = performance.now() + 5000;
+        if (announce) spiderAnnounce.textContent = spiderRefused;
       }
-      updateSpiderStatus();
+      updateSpiderStatus({ announce });
       return ok;
     }
     const kind = TOOL_TO_KIND[state.tool];
@@ -1213,15 +1212,15 @@ async function boot() {
       fieldStatus.textContent = "Move tool: drag the field, or move the cursor to the edge.";
       return;
     }
-    const accepted = applyCanvasTool(cursor.x, cursor.y);
+    const accepted = applyCanvasTool(cursor.x, cursor.y, { announce: false });
     if (sheetWants) focusSheet(); // by keyboard there is no click to wait for
     const where = `at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}`;
     if (accepted === "nest") fieldStatus.textContent = "Zoomed in on the nest. Press 0 for the whole field.";
     else if (accepted === "missed") fieldStatus.textContent = `No ants ${where}: none were removed.`;
+    else if (accepted === false && state.tool === "spider") fieldStatus.textContent = spiderRefused || "No spider was released there.";
     else if (accepted === false && fieldFull.textContent) fieldStatus.textContent = FIELD_FULL;
     else if (accepted === false && state.tool === "wall") fieldStatus.textContent = `No wall ${where}: it was refused. A wall cannot cover a nest.`;
     else if (accepted === false && state.tool === "food") fieldStatus.textContent = `No food added ${where}: it was refused.`;
-    else if (accepted === false && state.tool === "spider") fieldStatus.textContent = spiderRefused || "No spider was released there.";
     else if (state.tool !== "inspect") fieldStatus.textContent = `${TOOL_DONE[state.tool]} ${where}.`;
     else if (state.selectedAntId > 0) fieldStatus.textContent = `Ant ${state.selectedAntId} selected. Its details are in the Ant Inspector.`;
     else fieldStatus.textContent = `No ant ${where}.`;
@@ -2738,6 +2737,12 @@ async function boot() {
   function redrawAll() {
     state.worldEpoch++;
     loadToken++;
+    spiderRefused = "";
+    spiderRefusedUntil = 0;
+    state.lastCreatureCount = 0;
+    state.lastSpiderKills = 0;
+    state.spiderEverSeen = false;
+    state.hasMoods = false;
     camera.reset();
     viewChanged();
     inspEmpty.textContent = "Click any ant on the field to inspect its state and inherited genes.";
