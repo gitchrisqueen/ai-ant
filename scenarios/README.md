@@ -10,6 +10,8 @@ The behaviour tests, the speed benchmark, and the one WebAssembly loader.
 | `run.mjs` | Runs the tests and the benchmark |
 | `launch-results-v9.json` | The full run behind the root README's table: rules version 9, 10 seeds |
 | `launch-bench.json` | The step-time run the home page quotes |
+| `valleys.mjs` | The Valleys experiment: choosing whole colonies, with a random-parent control. CI does not run it |
+| `valleys.test.mjs` | Repeatability and control tests for `valleys.mjs` |
 | `bench.mjs` | Tick time at several colony sizes |
 | `fit/fit_founder.py` | Recreates the starting network weights in `core/brain.blood` |
 
