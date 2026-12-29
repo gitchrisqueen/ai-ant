@@ -1,4 +1,5 @@
 // One scoring trial on the real engine: worlds, measurements, goals and the formula. Used by refit.mjs.
+import { MAX_THINGS, THING_STRIDE } from "../../scenarios/host.mjs";
 import { DECIDE_TICKS, nestRules } from "./rules.mjs";
 
 export const WIDTH = 640, HEIGHT = 400, CAP = 1500, SAMPLE = 30;
@@ -15,7 +16,7 @@ export function random(seed) { // mulberry32, as in arena/tune.mjs
   };
 }
 
-const things = new Float32Array(1280);
+const things = new Float32Array(MAX_THINGS * THING_STRIDE);
 function eachFood(world, f) {
   const n = world.readThings(things), list = [];
   for (let i = 0; i < n; i++) if (things[i * 5] === 1) list.push([...things.subarray(i * 5 + 1, i * 5 + 4)]);

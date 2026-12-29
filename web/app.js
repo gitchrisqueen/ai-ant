@@ -11,19 +11,21 @@ import {
   THING_STRIDE,
   STATS_LEN,
   GENES_LEN,
+  MAX_HEAPS,
   MAX_THINGS,
+  MAX_WALLS,
 } from "./engine.js";
 import { applyActions } from "./strategist-apply.js";
 import { AI_MODELS } from "./flags.js";
-import { createCamera, MAX_ZOOM } from "./camera.js";
+import { createCamera, createFollow, followView, isTwoFingerDrag, MAX_ZOOM } from "./camera.js";
 import { strokePoints } from "./stroke.js";
 import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay } from "./runlog.js";
-import { buildWorld, createCheck, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
+import { buildWorld, createCheck, parseSeed, readRecording, withDigging, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { mountAiSetup } from "./ai-setup.js";
-import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
+import { GENE_LABELS, drawPopulationChart, createKinds } from "./charts.js";
 import { createNestView } from "./nest.js";
 
 const TICK_MS = 1000 / 30;
@@ -77,7 +79,6 @@ async function boot() {
     btnTheme.textContent = theme === "dark" ? "Light" : "Dark";
     // The spoken name holds the visible word (WCAG 2.5.3)
     btnTheme.setAttribute("aria-label", `${btnTheme.textContent} theme`);
-    renderGeneLegend();
     if (typeof updateNest === "function") updateNest(true);
   }
 
@@ -145,6 +146,7 @@ async function boot() {
     // The engine's own defaults (core/world.blood). Keys 5 to 7 are set on colony A only, so any
     // other number here would start the two colonies unequal.
     keys: { 1: 0.04, 2: 0.4, 3: 0.1, 4: 0.65, 5: 0.35, 6: 1.0, 7: 0.5, 9: 2 },
+    dig: true, // what the world on screen does, for the nest panel's button
     selectedAntId: -1,
     worldTick: 0, // as last returned by the engine
     run: null, // start settings, accepted commands and strategist logs since the last restart
@@ -176,7 +178,9 @@ async function boot() {
   let loadToken = 0; // a restart or another file abandons a recording still being checked
   let parked = null; // the living colony, kept as it was while a match is on the field
 
-  function createFreshWorld(customStartAdults) {
+  // A new colony digs (key 21) from before its first step, whatever the last one did. The stand-in cannot.
+  // "Restart without digging" and a replay say otherwise, and an Arena match never digs.
+  function createFreshWorld(customStartAdults, dig = !loaded.isStandin) {
     endFastStart();
     if (state.watch) return state.watch.restart(); // R restarts the match on the field
     if (state.world) {
@@ -191,12 +195,13 @@ async function boot() {
       brain0: state.brain0,
       brain1: state.brain1,
       adults: customStartAdults ?? state.startAdults,
-      keys: { ...state.keys },
+      keys: withDigging(state.keys, dig),
     };
     const w = buildWorld(engine, start, worldSize());
     if (!w) {
       throw new Error("Engine failed to create world.");
     }
+    state.dig = dig;
     state.replay = null;
     showTips(); // a restart during a replay brings the first steps back
     // What was said about the last world goes with it. The stand-in's line says why loading is off, and stays.
@@ -206,7 +211,9 @@ async function boot() {
     state.world = w;
     state.worldTick = 0;
     state.selectedAntId = -1;
+    inspEmpty.textContent = INSPECT_HINT; // no word of an ant of the old world
     fieldFull.textContent = "";
+    followNote.textContent = "";
     state.history = [];
     state.stratHistory = [];
     state.lastSampleTick = -1;
@@ -218,6 +225,7 @@ async function boot() {
     sampleHistoryIfNeeded(true);
     updateStatsUI();
     updateCharts();
+    updateKinds(true);
     updateNest(true);
   }
 
@@ -247,23 +255,12 @@ async function boot() {
     const tick = Math.round(stats0[0]);
     if (!force && tick - state.lastSampleTick < 30) return;
     state.lastSampleTick = tick;
-
-    const g0 = new Float32Array(8);
-    const g1 = state.colonies === 2 ? new Float32Array(8) : null;
-    for (let i = 0; i < 8; i++) {
-      g0[i] = stats0[11 + i];
-      if (g1) g1[i] = stats1[11 + i];
-    }
     state.history.push({
       tick,
       pop0: stats0[1],
       pop1: state.colonies === 2 ? stats1[1] : 0,
       food0: stats0[5],
       food1: state.colonies === 2 ? stats1[5] : 0,
-      gen0: stats0[8],
-      gen1: state.colonies === 2 ? stats1[8] : 0,
-      genes0: g0,
-      genes1: g1,
     });
     if (state.history.length > HISTORY_LIMIT) state.history.shift();
 
@@ -335,30 +332,23 @@ async function boot() {
   }
 
   const chartPopCanvas = document.getElementById("chart-pop");
-  const chartGenesCanvas = document.getElementById("chart-genes");
-  const selectGeneColony = document.getElementById("select-gene-colony");
-  const geneLegend = document.getElementById("gene-legend");
-
-  function renderGeneLegend() {
-    const isDark = theme === "dark";
-    geneLegend.innerHTML = "";
-    for (let i = 0; i < GENE_LABELS.length; i++) {
-      const span = document.createElement("span");
-      span.className = "legend-item";
-      const sw = document.createElement("span");
-      sw.className = "legend-line";
-      sw.style.background = getGeneColor(i, isDark);
-      span.appendChild(sw);
-      span.appendChild(document.createTextNode(GENE_LABELS[i]));
-      geneLegend.appendChild(span);
-    }
-  }
-
   function updateCharts() {
     const isDark = theme === "dark";
     drawPopulationChart(chartPopCanvas, state.history, state.colonies === 2, isDark);
-    const colIdx = state.colonies === 2 ? Number(selectGeneColony.value) : 0;
-    drawGenesChart(chartGenesCanvas, state.history, colIdx, isDark);
+  }
+
+  // What kind of ants each colony has (charts.js reads and draws them)
+  const kinds = createKinds(document.getElementById("kind-rows"), maxAntsCap);
+  function updateKinds(force = false) {
+    const brains = [state.brain0, state.brain1].slice(0, state.colonies);
+    const frame = { world: state.world, ants: antsBuf, count: state.lastAntCount, brains };
+    kinds.update(frame, { open: chartsSection.open, force });
+  }
+  // The stand-in has no queen and its workers breed, so there is no mark and the bars can move
+  if (loaded.isStandin) {
+    document.getElementById("legend-kind-queen").classList.add("hidden");
+    document.getElementById("kind-note").textContent =
+      "Each bar holds about 9 in 10 of a colony’s ants. This stand-in has no queen: workers breed, so the bars can move as new generations hatch.";
   }
 
   // The charts are under the field, open where there is room beside each other
@@ -367,15 +357,40 @@ async function boot() {
   function openCharts() {
     chartsSection.open = wideScreen.matches;
     updateCharts();
+    if (state.world) updateKinds(true);
   }
   wideScreen.addEventListener("change", openCharts);
-  chartsSection.addEventListener("toggle", () => updateCharts());
+  chartsSection.addEventListener("toggle", () => {
+    updateCharts();
+    if (state.world) updateKinds(true);
+  });
+
+  const follow = createFollow(); // of the inspected ant, for the field and the nest picture
 
   // Side-view nest cutaway beside the field
   const nestView = createNestView({
     panel: document.getElementById("nest-panel"),
     toggleBtn: document.getElementById("btn-nest-view"),
     stageCol: document.querySelector(".stage-col"),
+    // One follow state for the field and the nest picture
+    follow,
+    // A press on an ant in the nest picture inspects it, as on the field.
+    onPick: (id) => {
+      if (id <= 0) {
+        fieldStatus.textContent = "No ant there in the nest.";
+        return;
+      }
+      fieldStatus.textContent = `Ant ${id} selected.`;
+      state.selectedAntId = id;
+      followNote.textContent = "";
+      follow.start();
+      updateInspectorUI(findSelectedAntRecord());
+      // On a narrower screen the details are a sheet at the foot, which would cover the ant that is followed.
+      if (wideScreen.matches) showInspector();
+      updateNest(true);
+    },
+    // Digging is set before a colony's first step, so the choice starts a new one.
+    onDig: (dig) => createFreshWorld(undefined, dig),
     onToggle: () => {
       syncCanvasSize();
       updateNest(true);
@@ -386,13 +401,20 @@ async function boot() {
     if (!state.world || !nestView.isOpen()) return;
     nestView.update({
       now,
+      world: state.world,
+      selectedId: state.selectedAntId,
+      selectedColony: findSelectedAntRecord()?.colony ?? -1,
+      reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
+      version: state.version,
+      // The stand-in cannot dig, and a watched match takes no changes.
+      canDig: !loaded.isStandin && !state.watch,
+      digging: state.dig,
       stats0,
       stats1,
       antsBuf,
       antCount: state.lastAntCount,
       hasColony1: state.colonies === 2,
       isDark: theme === "dark",
-      version: state.version,
       force,
     });
   }
@@ -453,7 +475,10 @@ async function boot() {
       const back = [giveBack, btnSettings, document.getElementById("btn-menu")].find((el) => el?.getClientRects().length);
       back?.focus({ preventScroll: true });
     }
-    if (!open) giveBack = null;
+    if (!open) {
+      giveBack = null;
+      document.getElementById("sheet-status").textContent = "";
+    }
   }
   btnSettings.addEventListener("click", () => {
     setSettings(settings.hidden);
@@ -571,6 +596,7 @@ async function boot() {
 
   // --- Ant Inspector ---
   const inspEmpty = document.getElementById("inspector-empty");
+  const INSPECT_HINT = "Click any ant on the field to inspect its state and inherited genes.";
   const inspDetail = document.getElementById("inspector-detail");
   const inspId = document.getElementById("insp-id");
   const inspColony = document.getElementById("insp-colony");
@@ -633,6 +659,7 @@ async function boot() {
       return;
     }
     inspEmpty.classList.add("hidden");
+    inspEmpty.textContent = INSPECT_HINT; // a dead ant's message ends with the next live one
     inspDetail.classList.remove("hidden");
     inspId.textContent = `#${rec.id}`;
     const brainKind = rec.colony === 0 ? state.brain0 : state.brain1;
@@ -661,9 +688,71 @@ async function boot() {
     }
   }
 
+  // --- Following the inspected ant (camera.js decides; nothing of it is saved or sent to the engine) ---
+  const FIELD = { w: WORLD_W, h: WORLD_H };
+  const btnFollow = document.getElementById("btn-follow");
+  const followNote = document.getElementById("follow-note");
+  const sheetStatus = document.getElementById("sheet-status");
+
+  const zoomGroup = btnFollow.parentElement;
+  const stageFrame = canvas.parentElement;
+  btnFollow.addEventListener("click", () => {
+    if (follow.wanted) follow.letGo();
+    else follow.start();
+    updateNest(true);
+  });
+  // The closest look there is at the inspected ant, in either picture
+  const followZoom = () => Math.max(camera.zoom, nestView.followZoom());
+
+  // An ant that is no longer drawn and has no genes to read has died. Ids are never used again in a
+  // world, and every new world starts with no ant inspected, so no other ant can take its place.
+  function antDied(id) {
+    state.selectedAntId = -1;
+    inspEmpty.textContent = `Ant #${id} died. Click another ant to inspect it.`;
+    updateInspectorUI(null);
+    const stopped = follow.update(-1, camera.zoom);
+    followNote.textContent = `Ant ${id} died.`;
+    fieldStatus.textContent = stopped ? `Ant ${id} died. ${stopped}` : `Ant ${id} died.`;
+    // The page behind an open sheet is inert, and nothing said there is heard.
+    sheetStatus.textContent = inerted.length ? `Ant ${id} died.` : "";
+  }
+
+  // Once per drawn frame
+  function updateFollow(rec) {
+    const zoom = followZoom();
+    const said = follow.update(state.selectedAntId, zoom);
+    if (said) fieldStatus.textContent = said;
+    // An open sheet makes the stage inert: hide the button there, since a press could not reach it. The sheet has
+    // "Deselect ant", and the button is back when the sheet closes if the ant is still followed.
+    const stageInert = inerted.length > 0;
+    const shown = state.selectedAntId > 0 && zoom > 1 && !stageInert;
+    // One picture follows at a time, and the one button stands by it: the nest's while it shows the ant close
+    // and is on screen (or the field is not zoomed), else the field's.
+    const nestLeads = nestView.followZoom() > 1 && (camera.zoom <= 1 || nestView.onScreen());
+    // Below desktop width the inspector is a sheet over the tools, so the field's button stands on the field.
+    const home = nestLeads ? nestView.followSlot() : wideScreen.matches ? zoomGroup : stageFrame;
+    if (btnFollow.parentElement !== home) {
+      const focused = document.activeElement === btnFollow;
+      home.append(btnFollow);
+      if (focused) btnFollow.focus({ preventScroll: true });
+    }
+    const label = follow.wanted ? "Stop following" : "Follow ant";
+    if (btnFollow.textContent !== label) btnFollow.textContent = label;
+    if (btnFollow.classList.contains("hidden") === shown) {
+      if (!shown && !stageInert && document.activeElement === btnFollow) canvas.focus({ preventScroll: true });
+      btnFollow.classList.toggle("hidden", !shown);
+    }
+    if (!rec || !follow.active || nestLeads) return;
+    const { view } = camera;
+    const next = followView(rec, view, camera.zoom, FIELD, Boolean(prefersReducedMotion?.matches));
+    if (next.x === view.x && next.y === view.y) return;
+    centreOn(next.x + next.w / 2, next.y + next.h / 2);
+    if (!fieldCursor.classList.contains("hidden")) showCursor();
+  }
+
   document.getElementById("btn-clear-inspector").addEventListener("click", () => {
     state.selectedAntId = -1;
-    inspEmpty.textContent = "Click any ant on the field to inspect its state and inherited genes.";
+    inspEmpty.textContent = INSPECT_HINT;
     updateInspectorUI(null);
   });
 
@@ -675,6 +764,7 @@ async function boot() {
   const btnCol1 = document.getElementById("btn-col-1");
   const btnCol2 = document.getElementById("btn-col-2");
   const legendPopB = document.getElementById("legend-pop-b");
+  const legendKindB = document.getElementById("legend-kind-b");
 
   function setPaused(p) {
     const over = Boolean(state.watch?.over); // a finished match cannot go on
@@ -745,8 +835,7 @@ async function boot() {
     elC1.block.classList.toggle("hidden", n === 1);
     lines[1].row.classList.toggle("hidden", n === 1);
     legendPopB.classList.toggle("hidden", n === 1);
-    selectGeneColony.disabled = n === 1;
-    if (n === 1) selectGeneColony.value = "0";
+    legendKindB.classList.toggle("hidden", n === 1);
   }
 
   function setColonyCount(n) {
@@ -765,8 +854,6 @@ async function boot() {
     state.brain1 = Number(selectBrain1.value);
     createFreshWorld();
   });
-
-  selectGeneColony.addEventListener("change", () => updateCharts());
 
   document.getElementById("select-scent-view").addEventListener("change", (e) => {
     state.scentMode = e.target.value;
@@ -909,7 +996,7 @@ async function boot() {
   function nests() {
     const found = [];
     for (let o = 0; o < state.lastThingCount * THING_STRIDE; o += THING_STRIDE) {
-      if (thingsBuf[o] === 3) found.push({ x: thingsBuf[o + 1], y: thingsBuf[o + 2], r: thingsBuf[o + 3] });
+      if (thingsBuf[o] === 3) found.push({ x: thingsBuf[o + 1], y: thingsBuf[o + 2], r: thingsBuf[o + 3], colony: thingsBuf[o + 4] < 0.5 ? 0 : 1 });
     }
     return found;
   }
@@ -929,21 +1016,39 @@ async function boot() {
     camera.pan((view.x + view.w / 2 - x) / view.w, (view.y + view.h / 2 - y) / view.h);
   }
 
+  function showNest(colony) {
+    nestView.show(colony);
+    updateNest(true);
+  }
+
   function applyCanvasTool(wx, wy) {
     if (!state.world) return;
     if (state.tool === "inspect") {
       const nest = nestLabelAt(wx, wy);
       if (nest) {
+        showNest(nest.colony);
         camera.zoomAt(0.5, 0.5, 4 / camera.zoom);
+        follow.letGo();
         centreOn(nest.x, nest.y);
         viewChanged();
         return "nest";
       }
+      // The middle of a nest has its door: it opens the panel on that nest.
+      const door = nests().find((n) => Math.hypot(wx - n.x, wy - n.y) <= n.r / 2);
+      if (door) {
+        showNest(door.colony);
+        return "door";
+      }
       const id = pickAntAt(wx, wy);
       state.selectedAntId = id;
+      followNote.textContent = "";
       if (id > 0) {
+        follow.start();
         updateInspectorUI(findSelectedAntRecord());
-        showInspector();
+        // Below desktop width the inspector is a dialog that leaves the page behind it dead, "Stop following"
+        // included. Zoomed in, the view follows the ant instead; the details stay under Settings.
+        updateNest(true);
+        if (followZoom() === 1 || !sheetScreen.matches) showInspector();
       } else {
         inspEmpty.textContent = "No ant right there. Click closer to a moving ant.";
         updateInspectorUI(null);
@@ -957,19 +1062,24 @@ async function boot() {
     const removes = state.tool === "remove-ants";
     const ants = removes ? state.world.readAnts(antsBuf) : 0;
     const ok = command({ type: "input", kind, x: wx, y: wy, value: val });
-    fieldFull.textContent = !ok && fieldIsFull() ? FIELD_FULL : "";
+    fieldFull.textContent = ok ? "" : fullMessage(state.tool);
     // Removing counts only when there were ants to remove
     const missed = ok && removes && state.world.readAnts(antsBuf) >= ants;
     if (ok && !missed) toolUsed(state.tool);
     return missed ? "missed" : ok;
   }
 
-  // Dropped loads do not count: they give up their place to anything else.
-  function fieldIsFull() {
-    let kept = 0;
+  // Why a refused tool could not add more: its own kind is full. Dropped loads are counted apart.
+  function fullMessage(tool) {
+    const full = { wall: [MAX_WALLS, "walls"], food: [MAX_HEAPS, "food heaps"] }[tool];
+    if (!full) return "";
+    const [limit, name] = full;
+    let count = 0;
     const n = state.world.readThings(thingsBuf);
-    for (let i = 0; i < n; i++) if (thingsBuf[i * THING_STRIDE + 4] !== -2) kept++;
-    return kept >= MAX_THINGS;
+    for (let o = 0; o < n * THING_STRIDE; o += THING_STRIDE) {
+      if (thingsBuf[o] === TOOL_TO_KIND[tool] && thingsBuf[o + 4] !== -2) count++;
+    }
+    return count >= limit ? `The field already has ${limit} ${name}. Erase some first.` : "";
   }
 
   // One gesture at a time: "paint" uses the tool, "tap" waits to see whether a touch is a tap,
@@ -981,6 +1091,7 @@ async function boot() {
   let lastPaintTime = 0;
   let spaceHeld = false;
   let spaceUsed = false;
+  let dragFrom = null; // where a drag or a two-finger gesture began
 
   function paintAt(point) {
     applyCanvasTool(point.x, point.y);
@@ -1005,8 +1116,10 @@ async function boot() {
     pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     if (pointers.size > 1) {
       gesture = "pinch";
+      dragFrom = spread();
     } else if (middle || spaceHeld || state.tool === "pan") {
       gesture = "pan";
+      dragFrom = { x: ev.clientX, y: ev.clientY };
       spaceUsed = true;
       canvas.classList.add("is-panning");
     } else if (ev.pointerType === "touch") {
@@ -1035,6 +1148,7 @@ async function boot() {
       const before = spread();
       pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       const after = spread();
+      if (isTwoFingerDrag(dragFrom, after)) follow.letGo();
       camera.pan((after.x - before.x) / rect.width, (after.y - before.y) / rect.height);
       const at = fieldFraction(after.x, after.y);
       if (before.gap > 0) camera.zoomAt(at.fx, at.fy, after.gap / before.gap);
@@ -1043,6 +1157,7 @@ async function boot() {
     }
     pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     if (gesture === "pan") {
+      if (Math.hypot(ev.clientX - dragFrom.x, ev.clientY - dragFrom.y) > 3) follow.letGo();
       camera.pan((ev.clientX - last.x) / rect.width, (ev.clientY - last.y) / rect.height);
       viewChanged();
     } else if (gesture === "tap" && state.tool !== "inspect" && Math.hypot(ev.clientX - tapStart.x, ev.clientY - tapStart.y) > 8) {
@@ -1113,7 +1228,6 @@ async function boot() {
   const fieldCursor = document.getElementById("field-cursor");
   const fieldStatus = document.getElementById("field-status");
   const fieldFull = document.getElementById("field-full");
-  const FIELD_FULL = `The field is full: it holds ${MAX_THINGS} walls, food heaps and nests. Erase something first.`;
   const cursor = { x: WORLD_W / 2, y: WORLD_H / 2 };
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const TOOL_DONE = { food: "Food added", wall: "Wall added", erase: "Erased", "remove-ants": "Ants removed", "wipe-scent": "Scent wiped" };
@@ -1142,12 +1256,24 @@ async function boot() {
     const where = `at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}`;
     if (accepted === "nest") fieldStatus.textContent = "Zoomed in on the nest. Press 0 for the whole field.";
     else if (accepted === "missed") fieldStatus.textContent = `No ants ${where}: none were removed.`;
-    else if (accepted === false && fieldFull.textContent) fieldStatus.textContent = FIELD_FULL;
+    else if (accepted === "door") fieldStatus.textContent = "The nest view shows this nest.";
+    else if (accepted === false && fieldFull.textContent) fieldStatus.textContent = fieldFull.textContent;
     else if (accepted === false && state.tool === "wall") fieldStatus.textContent = `No wall ${where}: it was refused. A wall cannot cover a nest.`;
     else if (accepted === false && state.tool === "food") fieldStatus.textContent = `No food added ${where}: it was refused.`;
     else if (state.tool !== "inspect") fieldStatus.textContent = `${TOOL_DONE[state.tool]} ${where}.`;
-    else if (state.selectedAntId > 0) fieldStatus.textContent = `Ant ${state.selectedAntId} selected. Its details are in the Ant Inspector.`;
+    else if (state.selectedAntId > 0) {
+      const said = follow.update(state.selectedAntId, followZoom());
+      fieldStatus.textContent = `Ant ${state.selectedAntId} selected. ${said || "Its details are in the Ant Inspector."}`;
+    }
     else fieldStatus.textContent = `No ant ${where}.`;
+  }
+
+  function revealCursor() {
+    const { x, y } = camera.view;
+    camera.reveal(cursor.x, cursor.y);
+    if (camera.view.x !== x || camera.view.y !== y) follow.letGo();
+    showCursor();
+    viewChanged();
   }
 
   canvas.addEventListener("keydown", (ev) => {
@@ -1159,9 +1285,7 @@ async function boot() {
       const from = { ...cursor };
       cursor.x = clamp(cursor.x + arrow[0] * step, 0, WORLD_W);
       cursor.y = clamp(cursor.y + arrow[1] * step, 0, WORLD_H);
-      camera.reveal(cursor.x, cursor.y);
-      showCursor();
-      viewChanged();
+      revealCursor();
       if (enterHeld && state.tool !== "inspect") {
         // A long step would leave gaps in a wall, so fill the way there. Food is placed once.
         const parts = state.tool === "food" ? 1 : Math.ceil(step / state.brushValue);
@@ -1172,9 +1296,7 @@ async function boot() {
       } else fieldStatus.textContent = `Cursor at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}.`;
     } else if (ev.key === "Enter") {
       ev.preventDefault();
-      camera.reveal(cursor.x, cursor.y);
-      showCursor();
-      viewChanged();
+      revealCursor();
       if (!ev.repeat) useToolAtCursor();
       enterHeld = true;
     }
@@ -1287,16 +1409,17 @@ async function boot() {
     state.brain1 = start.brain1;
     selectBrain0.value = String(start.brain0);
     selectBrain1.value = String(start.brain1);
-    for (const [key, value] of Object.entries(start.keys)) showKey(Number(key), value);
+    for (const [key, value] of Object.entries(start.keys)) if (key !== "21") showKey(Number(key), value);
   }
 
   function startReplay(saved) {
     for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
     showStart(saved.start);
-    createFreshWorld(saved.start.adults);
+    const dig = saved.start.keys[21] === 1; // a file without the key was made without digging
+    createFreshWorld(saved.start.adults, dig);
     state.run.strategists = saved.strategists;
     state.replay = Object.assign(createReplay(saved.commands, saved.endTick), { hash: saved.hash, saved });
-    runStatus.textContent = `Replaying ${saved.commands.length} commands up to tick ${saved.endTick}.`;
+    runStatus.textContent = `Replaying ${saved.commands.length} commands up to tick ${saved.endTick}.${dig ? "" : " It was made without digging."}`;
     showTips();
     setPaused(false);
     advanceReplay();
@@ -2304,6 +2427,7 @@ async function boot() {
     else if (ev.key === "5") setTool("remove-ants");
     else if (ev.key === "6") setTool("wipe-scent");
     else if (ev.key === "7") setTool("pan");
+    else if (inerted.length && ["+", "=", "-", "_", "0"].includes(ev.key)) return; // the field is behind a dialog
     else if (ev.key === "+" || ev.key === "=") zoomBy(1.5);
     else if (ev.key === "-" || ev.key === "_") zoomBy(1 / 1.5);
     else if (ev.key === "0") btnZoomReset.click();
@@ -2439,6 +2563,7 @@ async function boot() {
     engineBadge.textContent = "Engine stopped. Reload the page.";
     engineBadge.classList.add("is-standin");
     engineBadge.hidden = false;
+    nestView.halt();
     console.error(err);
   }
 
@@ -2505,6 +2630,10 @@ async function boot() {
       return;
     }
     const selectedRec = findSelectedAntRecord();
+    if (!selectedRec && state.selectedAntId > 0 && !state.world.readGenes(state.selectedAntId, inspectorGenes)) {
+      antDied(state.selectedAntId);
+    }
+    updateFollow(selectedRec); // before drawing, so that this frame already holds the ant
 
     const renderStart = performance.now();
     renderer.render({
@@ -2559,6 +2688,7 @@ async function boot() {
       sampleHistoryIfNeeded(false);
       updateStatsUI();
       updateCharts();
+      updateKinds();
       drawOverview();
       if (selectedRec || state.selectedAntId > 0) {
         updateInspectorUI(selectedRec);
@@ -2586,6 +2716,7 @@ async function boot() {
       }
       updateStatsUI();
       updateCharts();
+      updateKinds(true);
       updateNest(true);
       return state.worldTick;
     },
@@ -2680,11 +2811,13 @@ async function boot() {
     loadToken++;
     camera.reset();
     viewChanged();
-    inspEmpty.textContent = "Click any ant on the field to inspect its state and inherited genes.";
+    inspEmpty.textContent = INSPECT_HINT;
     updateInspectorUI(null);
+    followNote.textContent = "";
     readAllBuffers();
     updateStatsUI();
     updateCharts();
+    updateKinds(true);
   }
 
   function showMatch(world, [brain0, brain1], restart) {
