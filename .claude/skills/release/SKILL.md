@@ -5,12 +5,14 @@ description: How versions, releases and the Pages site work here, how to undo on
 
 # Releases
 
-`.github/workflows/release.yml` runs once a day and on demand. It releases only when there is a
+`.github/workflows/release.yml` runs every hour (at minute 17) and on demand. It releases only when there is a
 releasable commit since the newest `v*` tag, the `ci` run for the head of `main` succeeded, and no issue
 labelled `stop` is open (see "Merges and the `stop` label").
 It creates a tag and a GitHub Release, then attaches `ai-ant.html` and `ai-ant.html.sha256`. After the site
 is deployed, it also attaches the site files as `ai-ant-site.tar.gz`.
 It never pushes commits to `main`.
+A run with nothing new to release also finishes the newest release if it stopped halfway: see
+"A half-done release".
 
 ## First launch, in order
 
@@ -47,8 +49,6 @@ The owner does each step, and waits for it to finish before the next.
    curl -s -o /dev/null -w '%{http_code}\n' https://gitchrisqueen.github.io/ai-ant/simulation/
    gh release view v0.1.0 --json assets --jq '.assets[].name'
    ```
-
-9. Change the release schedule in `release.yml` to hourly, through a pull request.
 
 The play and home links in the README answer `404` until step 7 has succeeded. Share the repository after step 8.
 
@@ -106,10 +106,30 @@ Going to 1.0.0 is a deliberate act: tag `v1.0.0` by hand.
 Check the rules with `npm ci --ignore-scripts --prefix tools/release && bash tools/release/dry-run.sh`
 (needs Node 26.13 or later, as the release job does). It works in throwaway clones and creates nothing.
 
+## A half-done release
+
+The next run without a tag finishes the newest release. You do not have to start it. It builds the tag again,
+deploys it, makes the GitHub Release if it is missing, and adds only the missing files. Nothing attached is
+replaced. It does this only when all of these hold:
+
+- There is nothing new to release. A new release comes first. The older one then stays as it is.
+- The newest release lacks `ai-ant.html` or `ai-ant.html.sha256`, or, while Pages is on, `ai-ant-site.tar.gz`.
+- The workflow made it: the release and its files are from `github-actions[bot]`. A tag without a release counts
+  only if semantic-release left its note (`refs/notes/semantic-release-vX.Y.Z`).
+- `ai-ant-site.tar.gz` is not attached. It is attached only after a deploy, so a release that has it was live.
+  No run without a tag deploys it again.
+- No run named `rebuild` for another tag was started after the release. That is how an older version is put back.
+- `RELEASES_PAUSED` is not `true`, no `stop` issue is open, and `ci` succeeded on `main` for the tag's commit.
+
+Each attached file is compared with its recorded digest first. A difference fails the run and changes nothing.
+If finishing fails, the next hour tries again, and each try can build and deploy. To end that, set
+`RELEASES_PAUSED` to `true`, or open a `stop` issue.
+
 ## A tag without a release
 
-If publishing fails after the tag is pushed, that run fails, and so does every later run until the release
-exists. Check the tag first, and create the release only if the last command lists a successful run:
+If publishing fails after the tag is pushed, the next run finishes it ("A half-done release"). When it cannot,
+the run fails with "has no GitHub Release", and so does every later run until the release exists. Then check the
+tag first, and create the release only if the last command lists a successful run:
 
 ```bash
 git fetch origin --tags
@@ -129,11 +149,15 @@ gh api 'repos/{owner}/{repo}/labels/stop' --jq .name && gh issue list --label st
 gh release create vX.Y.Z --verify-tag --generate-notes
 ```
 
-Then start a run with `tag=vX.Y.Z` to attach the files. The same repairs a release with a file missing:
+Then start a run with `tag=vX.Y.Z` to attach the files: a run without a tag does not finish a release that a
+person made. The same repairs a release with a file missing:
 only missing files are added, and nothing attached is ever replaced. If the site of that release was already
 deployed, read "Files missing after the site was deployed" first.
 
 ## Files missing after the site was deployed
+
+The next hourly run also does this, from a new build ("A half-done release"). To keep the bytes that were built
+first, act before that run, or pause releases.
 
 If `pages` succeeded and `assets` failed or was cancelled, do not start a named-tag run first. It builds again,
 deploys the site again and attaches the rebuilt bytes. Run only the `assets` job of the original run. It uses
@@ -183,8 +207,8 @@ is a run with `tag=vX.Y.Z`. It deploys the site again, from a new build.
   are attached, and right before the Pages deploy. This also happens when failed jobs are run again.
 - Held in `release` ("Not releasing"): nothing was created. A later run releases once the issue is closed.
 - "Held in assets" or "Held in pages": the tag and the GitHub Release exist, but no file is attached or the site
-  stays as it was. No later run finishes that release by itself. If `pages` succeeded, follow "Files missing
-  after the site was deployed" once the issue is closed. Otherwise, once the issue is closed, a person does:
+  stays as it was. Once the issue is closed, the next run finishes it ("A half-done release"). When that does not
+  apply, and `pages` succeeded, follow "Files missing after the site was deployed". Otherwise a person does:
   "Start a release run and watch it", with `tag=vX.Y.Z`. That run attaches what is missing and deploys. Then check
   the `pages` result and the live version with the commands in step 4 of "Roll back the site".
 - Starting a run with the tag does **not** finish the release when:
@@ -194,8 +218,8 @@ is a run with `tag=vX.Y.Z`. It deploys the site again, from a new build.
     nothing, although `pages` can still deploy.
 - A run for a named tag does not ask the label, so a rollback works while a `stop` issue is open.
   It also deploys a release that was held. So while the issue is open, name only a tag that was live before.
-- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: finishing a
-  half-done release and an outside watcher. The last good site is put back by hand: nothing does it by itself.
+- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: an outside
+  watcher. The last good site is put back by hand: nothing does it by itself.
 
 ## When the live check is red
 
@@ -336,7 +360,8 @@ gh variable set RELEASES_PAUSED --body false
 gh variable list
 ```
 
-The next run releases a `fix:` or `revert:` commit. To not wait for it, release by hand.
+The next run releases a `fix:` or `revert:` commit. To not wait for it, release by hand. A version that you
+rolled back from is not pushed again by a run without a tag.
 
 ## Other undo
 
@@ -372,5 +397,5 @@ A red `live` job means the deploy went through, but the live site failed its che
 
 ## Notes
 
-- The schedule is daily while the repository is private, to save Actions minutes. Make it hourly when public.
+- The schedule is hourly. A run with nothing to do runs only `precheck`: no Docker build and no `npm ci`.
 - GitHub stops scheduled workflows in an inactive public repository after 60 days.

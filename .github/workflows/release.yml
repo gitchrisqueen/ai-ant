@@ -5,9 +5,8 @@ run-name: ${{ inputs.tag && format('rebuild {0}', inputs.tag) || 'release' }}
 
 on:
   schedule:
-    # Once a day while the repository is private: an hourly pre-check would bill about 720 minutes a month.
-    # When the repository is public, change this to hourly: "17 * * * *".
-    - cron: "17 5 * * *"
+    # Every hour, away from minute 0, when GitHub is busiest. A run with nothing to do ends after the pre-check.
+    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       tag:
@@ -45,6 +44,7 @@ jobs:
       should_release: ${{ steps.check.outputs.should_release }}
       sha: ${{ steps.check.outputs.sha }}
       tag: ${{ steps.check.outputs.tag }}
+      create: ${{ steps.check.outputs.create }}
     steps:
       # actions/checkout v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -64,6 +64,7 @@ jobs:
           # "none" is not a version tag, so a restore without a tag stops here and releases nothing.
           GIVEN_TAG: ${{ inputs.tag || (inputs.restore && 'none') || '' }}
           RELEASES_PAUSED: ${{ vars.RELEASES_PAUSED }}
+          PAGES_ENABLED: ${{ vars.PAGES_ENABLED }}
         run: node tools/release/precheck.mjs
 
   release:
@@ -284,8 +285,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.release.outputs.tag || needs.precheck.outputs.tag }}
           PAGES: ${{ needs.pages.result }}
+          CREATE: ${{ needs.precheck.outputs.create }}
         run: |
           set -euo pipefail
+          # Set when an earlier run pushed the tag and stopped before it made the GitHub Release.
+          if [ "${CREATE:-}" = true ]; then
+            if ! draft="$(gh release view "$TAG" --json isDraft --jq .isDraft)"; then
+              gh release create "$TAG" --verify-tag --generate-notes
+            elif [ "$draft" != false ]; then
+              echo "::error::$TAG has a draft release. A person has to publish or delete it."
+              exit 1
+            fi
+          fi
           if ! names="$(gh release view "$TAG" --json assets --jq '.assets[].name')"; then
             echo "::error::$TAG has no GitHub Release, so nothing can be attached"
             exit 1
