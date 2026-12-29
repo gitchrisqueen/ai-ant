@@ -39,14 +39,6 @@ const TOOL_TO_KIND = {
 };
 
 const COMING_MODES = {
-  "one-brain": {
-    title: "One Brain — planned",
-    desc: "Watch a single ant’s sensors, weights, and steering decisions live as it follows trails and carries food home.",
-  },
-  "build-brain": {
-    title: "Build a Brain — planned",
-    desc: "Tune trait genes or edit neural network weights directly and test your colony against the baseline.",
-  },
   "break-colony": {
     title: "Break the Colony — planned",
     desc: "Stress-test foraging resilience with mazes, sudden droughts, scent wipes, and cold snaps.",
