@@ -219,3 +219,102 @@ test "every ant belongs to one hill across births and deaths" {
     assert total_slot_reuses > 100u64
     assert total_slot_col_changes > 20u64
 }
+
+// Calls the laying and hatching steps directly, so it does not depend on which ant is the parent.
+test "an egg and the ant hatched from it belong to the hill that laid it" {
+    for colony in 0u32..2u32 {
+        let cu = colony.to_u64()
+        let other = 1u64 - cu
+        // Once through lay_egg, once through the queen's laying timer inside a step.
+        for through_step in 0u32..2u32 {
+            let .Some(w) = world_new(7u32, 128u32, 96u32, 40u32, 2u32, 0u32, 0u32) else {
+                assert false
+                return
+            }
+            // Few starting ants, so there is room to lay and to hatch.
+            for c in 0u32..2u32 {
+                assert set_colony_start_adults(mut w, c, 5u32)
+            }
+            w.food_rate = 0.0f32
+            w.brood_count = 0u32
+            w.food_stored[cu] = 100.0f64
+            w.food_stored[other] = 0.0f64
+            if through_step == 0u32 {
+                lay_egg(mut w, colony)
+            } else {
+                w.lay_timer[cu] = LAY_COST
+                step_one_tick(mut w)
+            }
+            assert w.brood_count == 1u32
+            assert w.brood_stage[0] == BROOD_EGG
+            assert w.brood_colony[0] == colony.to_u8()
+
+            // Ripen that egg into a pupa that is ready, and let one tick hatch it.
+            w.food_stored[cu] = 0.0f64
+            w.brood_stage[0] = BROOD_PUPA
+            w.brood_timer[0] = 360.0f32
+            let new_id = w.next_ant_id
+            let births = w.total_births[cu]
+            let other_births = w.total_births[other]
+            step_one_tick(mut w)
+
+            let found: u32 = 0u32
+            for i in 0u64..w.alive.to_u64() {
+                if w.ant_id[i] == new_id {
+                    assert w.ant_colony[i] == colony.to_u8()
+                    found += 1u32
+                }
+            }
+            assert found == 1u32
+            assert w.total_births[cu] == births + 1u32
+            assert w.total_births[other] == other_births
+        }
+    }
+}
+
+test "no ant changes hill between any two ticks" {
+    let ants_buf = Vec.filled<f32>((MEMBERSHIP_MAX_ANTS + 1u64) * ANT_RECORD_FLOATS, 0.0f32)
+    let id_colony = Vec.filled<u8>(MEMBERSHIP_ID_CAP, MEMBERSHIP_UNSEEN)
+    let id_last_round = Vec.filled<u32>(MEMBERSHIP_ID_CAP, 0u32)
+    let slot_last_id = Vec.filled<u32>(MEMBERSHIP_MAX_ANTS + 1u64, 0u32)
+    let slot_last_col = Vec.filled<u8>(MEMBERSHIP_MAX_ANTS + 1u64, MEMBERSHIP_UNSEEN)
+    let max_seen_id: u64 = 0u64
+    let rechecked: u64 = 0u64
+    let slot_reuses: u64 = 0u64
+    let slot_col_changes: u64 = 0u64
+
+    let max_ants = 32u32
+    let h = ant_new(11u32, 128u32, 96u32, max_ants, 2u32, 0u32, 1u32)
+    assert h != 0u64
+    for c in 0u32..2u32 {
+        assert ant_set(h, c, 8u32, 6.0f32)
+        assert ant_set(h, c, 7u32, 1.0f32)
+    }
+    assert ant_set(h, 0u32, 2u32, 1.0f32)
+    assert ant_set(h, 0u32, 4u32, 0.65f32)
+
+    let births: [f32; 2] = [0.0f32, 0.0f32]
+    let deaths: [f32; 2] = [0.0f32, 0.0f32]
+    let stats_buf = Vec.filled<f32>(STATS_FLOATS, 0.0f32)
+    for tick in 0u32..3600u32 {
+        assert ant_step(h, 1u32) == tick + 1u32
+        let n = ant_read_ants(h, mut ants_buf)
+        let _ = check_ants_membership(
+            n, 2u32, max_ants, tick + 1u32,
+            ants_buf,
+            mut id_colony, mut id_last_round, mut slot_last_id, mut slot_last_col,
+            mut max_seen_id, mut rechecked, mut slot_reuses, mut slot_col_changes,
+        )
+    }
+    for c in 0u32..2u32 {
+        assert ant_read_stats(h, c, mut stats_buf) == 1u32
+        births[c.to_u64()] = stats_buf[6]
+        deaths[c.to_u64()] = stats_buf[7]
+    }
+    // Both hills saw ants born and ants die while every tick was watched.
+    for c in 0u64..2u64 {
+        assert births[c] > 6.0f32
+        assert deaths[c] > 0.0f32
+    }
+    assert ant_free(h)
+}
