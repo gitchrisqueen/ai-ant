@@ -100,6 +100,22 @@ pub fn ant_read_queen(handle: u64, colony: u32, mut out: [f32]) -> u32 {
     read_queen_into(w, colony, mut out[0u64..len])
 }
 
+@export("ant_read_nest")
+pub fn ant_read_nest(handle: u64, colony: u32, mut out: [u8]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    read_nest_into(w, colony, mut out[0u64..len])
+}
+
+@export("ant_read_nest_ants")
+pub fn ant_read_nest_ants(handle: u64, colony: u32, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    read_nest_ants_into(w, colony, mut out[0u64..len])
+}
+
 @export("ant_input")
 pub fn ant_input(handle: u64, kind: u32, x: f32, y: f32, value: f32) -> bool {
     let .Some(w) = std.hot.try_box_take<World>(handle) else { return false }
@@ -397,6 +413,18 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
         // One queen is the only rule: accept 2 before the first step as a no-op.
         return w.tick == 0u32 && value == 2.0f32
     }
+    if key == 21u32 {
+        if w.tick != 0u32 || !(value == 0.0f32 || value == 1.0f32 || value == 2.0f32 || value == 3.0f32) {
+            return false
+        }
+        dig_start(mut w, value.to_u32())
+        return true
+    }
+    if key == 22u32 {
+        if w.tick != 0u32 || !(value == 0.0f32 || value == 1.0f32) { return false }
+        w.dig.held = value == 1.0f32
+        return true
+    }
     if key == 13u32 {
         return spider_set_fight(mut w, value)
     }
@@ -523,6 +551,8 @@ priv fn compute_hash(w: World) -> u64 {
     for idx in 0u64..total_field {
         h = hash_f32(h, w.field[idx])
     }
+    // With keys 21 and 22 at 0 the hash is that of an engine without digging.
+    if w.dig.mode != DIG_OFF || w.dig.held { h = dig_hash(w, h) }
     // With no spider ever and key 13 as it starts, the hash is that of an engine without predators.
     if w.spider.hashed { h = spider_hash(w, h) }
     h
