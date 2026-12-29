@@ -200,7 +200,7 @@ async function boot() {
   const breakLegend = document.getElementById("break-legend");
   const meterStats = new Float32Array(STATS_LEN);
   const breakMode = new URLSearchParams(location.search).get("mode") === "break-the-colony";
-  const BREAK_IDLE = "See how long the food takes to come back.";
+  const BREAK_IDLE = "See what it costs in food, against a copy left alone.";
   let twin = null; // the same colony, left alone, while the comparison runs
   let cutAsked = false; // the cut waits for the next whole second
   let cutting = false; // the cut's own commands, which do not end the comparison

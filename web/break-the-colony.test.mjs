@@ -1,4 +1,4 @@
-// Break the colony: the cut and the measure of how long food takes to come back. Needs build/ant.wasm.
+// Break the colony: the cut, and the food compared with a copy of the world left alone. Needs build/ant.wasm.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
