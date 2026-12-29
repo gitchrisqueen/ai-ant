@@ -54,11 +54,13 @@ At most **8** at once. A bite takes 1 health per second.
 | Seeks | Nearest ant outside, within 70 | Nest with 100+ adults | Busy trail, 80+ from nests | Free spot, 100+ from nests |
 | Units per tick | Wanders 1.0, dashes 2.4 | 0.9, less 12% per holder, at least 15% | 0.7, then sits | Still; pit radius 10 |
 | Eats | Lone ant every 2 s | 1 brood a second; none with 8+ holders | 1 ant per 0.8 s, within 14 | 1 ant per 3 s; catches 90% entering |
-| Strikes 1 holder a second, 90% hits | Kills | Injures | None | None |
-| Health; most holders | 80; 24 | 200; 16 | None; 30 | None; 0 |
+| Strikes 1 holder a second, 90% hits (spider: replaced¹) | Kills | Injures | None | None |
+| Health; most holders | 80¹; 24 | 200; 16 | None; 30 | None; 0 |
 | Threat | 0.9 | 0.8 | 1.0 | Unseen; ants react to alarm |
 | Leaves after | 8 ants, 90 s, or under 35% health with under 6 holders | 40 brood†, 60 s, or under 30% with under 8 | 120 ant-seconds of bites, 40 ants, 60 s | 12 ants, 90 s |
 | Body, a food heap | 40 | 60 | None | None |
+
+¹ Replaced for the built spider by the numbers in [contract.md](contract.md): health 50, one strike every 2 s.
 
 **Group sizes (model).** Attacking within 4 seconds, 8 or fewer ants all die, 12 usually drive the spider off, 16 kill it and lose 5 to 8. A trail of 80 always won, losing about 4. Against the beetle, 10 resting ants usually lost 40 brood, 15 drove it off, 20 killed it.
 
@@ -126,7 +128,7 @@ ant_read_defence(handle: u64, colony: u32, mut out: [f32]) -> u32
   // predators killed, food raided, food lost, biting, fleeing, mean gene 67
 ```
 
-States: 0 roaming, 1 hunting, 2 feeding, 3 held, 4 leaving. Events: 1 arrived, 2 ant killed, 3 predator killed, 4 driven off, 5 brood eaten, 6 food raided, 7 queen killed.
+States: 0 roaming, 1 hunting, 2 feeding, 3 held, 4 leaving (spider: replaced by [contract.md](contract.md): 0 wandering, 1 hunting, 2 held). Events: 1 arrived, 2 ant killed, 3 predator killed, 4 driven off, 5 brood eaten, 6 food raided, 7 queen killed.
 
 **Tick order:** rules 1 to 3 override turn and speed after `decide`. After movement, add up all bites, then apply them together. Then predators act, then pick-up.
 

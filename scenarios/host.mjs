@@ -415,6 +415,15 @@ export async function loadEngine(bytes) {
         return count;
       },
 
+      // Spiders the ants have killed in this world: stats slot 23. 0 from an engine without it.
+      readSpiderKills() {
+        if (freed) return 0;
+        const ptr = ensureScratch(24 * 4);
+        new Float32Array(e.memory.buffer, ptr, 24).fill(0);
+        if (!e.ant_read_stats(handle, 0, ptr, 24)) return 0;
+        return new Float32Array(e.memory.buffer, ptr, 24)[23];
+      },
+
       // One byte per ant, in the order of readAnts.
       readMoods(u8) {
         if (!(u8 instanceof Uint8Array)) {
