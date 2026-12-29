@@ -13,10 +13,12 @@ import {
   SLIDERS_INVALID_MSG,
   defaultGenesForBrain,
   formatSliderValue,
-  readSliderState,
+  sliderValuesFromEntry,
   applySliderChange,
 } from "./arena-view.js";
 
+// What app.js does with a setup: the entry check, then the three values it shows.
+const slidersOf = (raw) => sliderValuesFromEntry(arena.checkEntry(raw).entry);
 const readPreset = (name) => readFileSync(new URL(`../arena/entries/${name}.json`, import.meta.url), "utf8");
 
 function parseBloodFloatArray(source, name) {
@@ -62,26 +64,14 @@ test("web gene and setting defaults match core/brain.blood and core/world.blood"
   assert.deepEqual(netGenes.slice(67), [0, 0, 0, 0, 0]);
 });
 
-test("reading sliders from presets and custom JSON never modifies text and preserves defaults", () => {
-  const rules = readSliderState(arena, readPreset("default-rules"));
-  assert.equal(rules.valid, true);
-  assert.equal(rules.entry.genes, undefined);
-  assert.deepEqual(rules.values, DEFAULT_SLIDER_VALUES);
-
-  const net = readSliderState(arena, readPreset("default-network"));
-  assert.equal(net.valid, true);
-  assert.equal(net.entry.genes, undefined);
-  assert.deepEqual(net.values, DEFAULT_SLIDER_VALUES);
-
-  const trail = readSliderState(arena, readPreset("trail-harvesters"));
-  assert.equal(trail.valid, true);
-  assert.deepEqual(trail.values, { speed: 0.55, outside: 0.75, brood: 0.55 });
+test("the sliders show the values of a setup, or the engine's defaults", () => {
+  assert.deepEqual(slidersOf(readPreset("default-rules")), DEFAULT_SLIDER_VALUES);
+  assert.deepEqual(slidersOf(readPreset("default-network")), DEFAULT_SLIDER_VALUES);
+  assert.deepEqual(slidersOf(readPreset("trail-harvesters")), { speed: 0.55, outside: 0.75, brood: 0.55 });
 
   const precise = JSON.parse(readPreset("trail-harvesters"));
   precise.genes[0] = 0.6123;
-  const readPrecise = readSliderState(arena, JSON.stringify(precise));
-  assert.equal(readPrecise.valid, true);
-  assert.equal(readPrecise.values.speed, 0.6123);
+  assert.equal(slidersOf(JSON.stringify(precise)).speed, 0.6123);
   assert.equal(formatSliderValue(0.6123), "0.6123");
   assert.equal(formatSliderValue(0.6), "0.60");
   assert.equal(formatSliderValue(NaN), "—");
@@ -103,10 +93,6 @@ test("invalid or hostile setups never throw and are never overwritten", () => {
   ];
 
   for (const raw of badInputs) {
-    const read = readSliderState(arena, raw);
-    assert.equal(read.valid, false);
-    assert.equal(read.values, null);
-
     const edited = applySliderChange(arena, raw, "speed", 0.9);
     assert.equal(edited.ok, false);
     assert.equal(edited.text, raw);
@@ -223,7 +209,6 @@ test("page removes unbuilt brain modes and wires accessible Arena labels, status
     assert.equal(html.includes(`for="arena-json-${side}">${label} setup (JSON)</label>`), true);
     assert.equal(html.includes(`id="arena-sliders-${side}" aria-describedby="arena-sliders-status-${side}"`), true);
     assert.equal(html.includes(`id="arena-sliders-status-${side}" class="status-line arena-sliders-status" role="status" aria-live="polite"`), true);
-    assert.equal(html.includes(`id="arena-genes-note-${side}"`), true);
     for (const key of ["speed", "outside", "brood"]) {
       const id = `arena-slider-${side}-${key}`;
       assert.equal(html.includes(`id="${id}"`), true, `missing input #${id}`);

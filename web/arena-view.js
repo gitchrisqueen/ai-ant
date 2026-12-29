@@ -67,20 +67,12 @@ function safeCheckEntry(arena, rawText) {
   }
 }
 
-/** Reads the three slider values from setup JSON without modifying it and without throwing. */
-export function readSliderState(arena, rawText) {
-  const checked = safeCheckEntry(arena, rawText);
-  return checked
-    ? { valid: true, entry: checked.entry, values: sliderValuesFromEntry(checked.entry) }
-    : { valid: false, entry: null, values: null };
-}
-
 /**
  * Applies one slider move directly to the parsed original setup object and writes it back with
  * JSON.stringify(next, null, 2). Invalid setups are never overwritten and never throw.
  */
 export function applySliderChange(arena, rawText, key, rawValue) {
-  const fail = { ok: false, entry: null, values: null, text: rawText };
+  const fail = { ok: false, entry: null, text: rawText };
   if (!SLIDER_KEYS.includes(key) || typeof rawValue !== "number" || !Number.isFinite(rawValue)) return fail;
   const checked = safeCheckEntry(arena, rawText);
   if (!checked) return fail;
@@ -103,7 +95,7 @@ export function applySliderChange(arena, rawText, key, rawValue) {
   }
   const text = JSON.stringify(next, null, 2);
   const verified = safeCheckEntry(arena, text);
-  return verified ? { ok: true, entry: verified.entry, values: sliderValuesFromEntry(verified.entry), text } : fail;
+  return verified ? { ok: true, entry: verified.entry, text } : fail;
 }
 
 /**
@@ -131,7 +123,6 @@ export function mountArenaViewer(page) {
       {
         textarea: el(`arena-json-${side}`),
         statusEl: el(`arena-sliders-status-${side}`),
-        genesNote: el(`arena-genes-note-${side}`),
         sliders: Object.fromEntries(SLIDER_KEYS.map((k) => [k, el(`arena-slider-${side}-${k}`)])),
         outputs: Object.fromEntries(SLIDER_KEYS.map((k) => [k, el(`arena-val-${side}-${k}`)])),
       },
@@ -148,7 +139,6 @@ export function mountArenaViewer(page) {
       ui.outputs[k].textContent = values ? formatSliderValue(values[k]) : "—";
     }
     if (ui.statusEl) ui.statusEl.textContent = values ? "" : SLIDERS_INVALID_MSG;
-    if (ui.genesNote) ui.genesNote.classList.toggle("hidden", !entry || Array.isArray(entry.genes));
   }
 
   let slidersMounted = false;
