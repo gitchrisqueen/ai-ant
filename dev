@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One command for the Blood toolchain and site build: ./dev check | test | wasm | smoke | site | bench | all
+# One command for the Blood toolchain and site build: ./dev check | lint | test | wasm | smoke | site | bench | all
 # Runs blood inside the pinned docker image (see Dockerfile). Needs docker and node.
 # Containers get at most 3 CPUs and 4 GB; change that with AI_ANT_CPUS and AI_ANT_MEMORY.
 set -euo pipefail
@@ -29,6 +29,7 @@ blood() {
 }
 
 cmd_check() { blood check; }
+cmd_lint()  { blood lint --json | node .github/scripts/check-blood-lint.mjs; }
 cmd_test()  { blood test; }
 cmd_wasm()  {
   mkdir -p build
@@ -49,11 +50,12 @@ cmd_site() {
 
 case "${1:-}" in
   check) cmd_check ;;
+  lint)  cmd_lint ;;
   test)  cmd_test ;;
   wasm)  cmd_wasm ;;
   smoke) cmd_smoke ;;
   site)  cmd_site ;;
   bench) cmd_bench ;;
-  all)   cmd_check; cmd_test; cmd_smoke; node web/build-site.mjs ;;
-  *) echo "usage: ./dev check|test|wasm|smoke|site|bench|all" >&2; exit 2 ;;
+  all)   cmd_check; cmd_lint; cmd_test; cmd_smoke; node web/build-site.mjs ;;
+  *) echo "usage: ./dev check|lint|test|wasm|smoke|site|bench|all" >&2; exit 2 ;;
 esac
