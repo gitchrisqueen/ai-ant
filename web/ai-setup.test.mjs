@@ -10,7 +10,7 @@ import { mountAiSetup } from "./ai-setup.js";
 const page = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const IDS = ["", "-copy", "-rules", "-answer", "-use", "-out"];
 
-function stage({ clipboard } = {}) {
+function stage({ clipboard, isStandin } = {}) {
   const nodes = new Map();
   const node = () => {
     const listeners = {};
@@ -32,7 +32,7 @@ function stage({ clipboard } = {}) {
   globalThis.document = { getElementById: get, createElement: node };
   Object.defineProperty(globalThis, "navigator", { value: { clipboard }, configurable: true });
   globalThis.fetch = () => assert.fail("no network request");
-  mountAiSetup({ setup, checkEntry, useEntry: (side, entry) => used.push([side, entry]) });
+  mountAiSetup({ setup, checkEntry, isStandin, useEntry: (side, entry) => used.push([side, entry]) });
   return { get, used };
 }
 
@@ -60,6 +60,16 @@ test("a good answer is used, and its name and reason are shown as text", () => {
   assert.match(out, /speed 0\.9, sense_distance 0\.55/);
   assert.match(out, /Left out, so the default is used: sense_distance/);
   assert.equal(get("arena-select-b").children[0].textContent, `${html} (from your AI)`);
+});
+
+test("with the stand-in, an answer is only checked: no one is told to press Watch match", () => {
+  const { get, used } = stage({ isStandin: true });
+  get("arena-ai-answer-a").value = '{ "name": "keen" }';
+  get("arena-ai-use-a").fire("click");
+  assert.equal(used.length, 1);
+  const out = get("arena-ai-out-a").textContent;
+  assert.match(out, /“keen” is a valid setup, now in Colony A\. It cannot be played: the ant engine did not load\./);
+  assert.doesNotMatch(out, /Watch match/);
 });
 
 test("a refused answer changes nothing and says what to send back", () => {

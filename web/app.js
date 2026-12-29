@@ -2088,6 +2088,7 @@ async function boot() {
           mountAiSetup({
             setup: aiSetup,
             checkEntry: mod.checkEntry,
+            isStandin: loaded.isStandin,
             useEntry: (side, entry) => {
               const textarea = side === "a" ? arenaJsonA : arenaJsonB;
               textarea.value = JSON.stringify(entry, null, 2);

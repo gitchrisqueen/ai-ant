@@ -1,8 +1,11 @@
 // In each colony's setup fold: copy the rules for an AI assistant, and use the answer it gives.
 // The answer and every name in it are a stranger's text, so they only ever go in as text. Nothing is sent anywhere.
 
-/** `setup` is arena/setup.js. `useEntry(side, entry)` puts the entry into that colony's setup. */
-export function mountAiSetup({ setup, checkEntry, useEntry }) {
+/**
+ * `setup` is arena/setup.js. `useEntry(side, entry)` puts the entry into that colony's setup.
+ * `isStandin`: the engine did not load, so no match can be played.
+ */
+export function mountAiSetup({ setup, checkEntry, useEntry, isStandin = false }) {
   const el = (id) => document.getElementById(id);
   for (const side of ["a", "b"]) {
     const colony = side.toUpperCase();
@@ -45,7 +48,10 @@ export function mountAiSetup({ setup, checkEntry, useEntry }) {
       own.textContent = `${entry.name} (from your AI)`;
       picker.append(own);
       picker.value = "ai";
-      const lines = [`Loaded “${entry.name}” into Colony ${colony}. Press Watch match.`, `Numbers: ${setup.numbersOf(entry).join(", ")}.`];
+      const loaded = isStandin
+        ? `“${entry.name}” is a valid setup, now in Colony ${colony}. It cannot be played: the ant engine did not load.`
+        : `Loaded “${entry.name}” into Colony ${colony}. Press Watch match.`;
+      const lines = [loaded, `Numbers: ${setup.numbersOf(entry).join(", ")}.`];
       if (defaulted.length) lines.push(`Left out, so the default is used: ${defaulted.join(", ")}.`);
       if (entry.notes) lines.push(`The AI’s reason: ${entry.notes}`);
       say("good", lines.join("\n"));
