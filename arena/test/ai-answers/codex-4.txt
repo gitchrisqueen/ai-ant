@@ -1,0 +1,19 @@
+{
+  "name": "Velocity Swarm",
+  "body": {
+    "speed": 1,
+    "sense_distance": 1,
+    "sense_angle": 0.55,
+    "turn": 0.95,
+    "wander": 0.22,
+    "scent_laid": 0.9,
+    "scent_pull": 0.78,
+    "trail": 0.9
+  },
+  "start": {
+    "foragers": 0.88,
+    "scent": 1.35,
+    "brood": 0.5
+  },
+  "why": "Maximum speed and detection range let a large foraging force discover and empty heaps quickly. Strong trails recruit nearby ants while moderate wandering keeps scouts exploring for fresh food."
+}

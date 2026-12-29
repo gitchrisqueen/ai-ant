@@ -484,6 +484,14 @@ function oval(ctx, x, y, rx, ry, angle, fill, edge) {
   ctx.stroke();
 }
 
+// The room labels are cards of the page: its panel, ink and border colours, read from the style sheet.
+function cardColours(doc, T) {
+  const root = doc.documentElement;
+  const css = root && typeof getComputedStyle === "function" ? getComputedStyle(root) : null;
+  const read = (name, without) => css?.getPropertyValue(name).trim() || without;
+  return { fill: read("--panel", T.ring), text: read("--ink", T.ringEdge), edge: read("--border", T.ringEdge) };
+}
+
 function drawRooms(ctx, doc, colony, rooms, theme, dpr) {
   const T = THEMES[theme], b = colony.index === 1 ? 1 : 0;
   const x0 = rooms.x * dpr, y0 = rooms.y * dpr, w = rooms.w * dpr, h = rooms.h * dpr;
@@ -494,6 +502,7 @@ function drawRooms(ctx, doc, colony, rooms, theme, dpr) {
   ctx.fillRect(x0, y0, rooms.upright ? 4 * dpr : w, rooms.upright ? h : 4 * dpr);
   const font = (rooms.upright ? rooms.w < 130 : rooms.w < 420) ? 16 : 14;
   const labels = roomLabels(colony);
+  const card = cardColours(doc, T);
   const cw = rooms.upright ? w : w / 3, ch = rooms.upright ? h / 3 : h;
   const unit = dpr * Math.min(1.5, Math.max(1, Math.min(cw, ch) / (dpr * 80)));
   ctx.textAlign = "center";
@@ -541,9 +550,12 @@ function drawRooms(ctx, doc, colony, rooms, theme, dpr) {
     }
     // The label, on a card so that it reads on any soil
     const wide = Math.min(cw - 4 * dpr, ctx.measureText(labels[room])?.width + 12 * dpr || cw - 8 * dpr);
-    ctx.fillStyle = T.ring;
+    ctx.fillStyle = card.fill;
     ctx.fillRect(cx - wide / 2, top + 4 * dpr, wide, (font + 4) * dpr);
-    ctx.fillStyle = T.ringEdge;
+    ctx.strokeStyle = card.edge;
+    ctx.lineWidth = dpr;
+    ctx.strokeRect(cx - wide / 2, top + 4 * dpr, wide, (font + 4) * dpr);
+    ctx.fillStyle = card.text;
     ctx.fillText(labels[room], cx, top + 4 * dpr + ((font + 4) * dpr) / 2 + dpr);
   }
 }

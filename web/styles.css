@@ -119,6 +119,7 @@ input[type="range"] {
   width: 100%;
   accent-color: var(--accent-a);
   cursor: pointer;
+  background: transparent; /* the browser's own white or grey is no colour of the page */
 }
 
 /* Top header bar */
@@ -1950,6 +1951,41 @@ button.term-link:hover:not(:disabled) {
   display: none;
 }
 
+.nest-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.nest-hint[hidden] {
+  display: none;
+}
+
+/* Settings takes width from the stage: tighten, so that the nest's heading and "Nest view" keep their rows. */
+@media (min-width: 1025px) {
+  .workspace.has-settings .nest-head {
+    column-gap: 4px;
+  }
+
+  .workspace.has-settings .nest-switch button {
+    padding-inline: 6px;
+  }
+
+  .workspace.has-settings .field-tools {
+    column-gap: 8px;
+  }
+
+  .workspace.has-settings .field-tools .tool-btn {
+    gap: 4px;
+    padding-inline: 5px;
+  }
+
+  .workspace.has-settings .brush-row {
+    width: 96px;
+  }
+}
+
 .nest-zoom {
   position: absolute;
   right: 6px;
@@ -1960,6 +1996,26 @@ button.term-link:hover:not(:disabled) {
 
 .nest-zoom button {
   white-space: nowrap;
+}
+
+/* "Ant N died": on the field, clear of the small map at the foot, readable on any ground. */
+.stage-frame > #follow-note {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  max-width: calc(100% - 12px);
+  margin: 0;
+  padding: 4px 8px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+.stage-frame > #follow-note:empty {
+  display: none;
 }
 
 .stage-frame > #btn-follow {
@@ -2085,6 +2141,7 @@ button.term-link:hover:not(:disabled) {
 
   .first-steps p,
   .first-steps strong,
+  .nest-hint,
   .nest-note {
     font-size: 16px;
   }
@@ -2098,4 +2155,18 @@ button.term-link:hover:not(:disabled) {
     order: 1;
     margin-left: auto;
   }
+}
+
+/* No line of running text longer than 80 characters: an average letter is narrower than "ch". */
+#kind-note,
+#field-help,
+#inheritance-note,
+.nest-note,
+.nest-hint {
+  max-width: 60ch;
+}
+
+/* The keyboard help is the longest run of text, with the narrowest letters. */
+#field-help {
+  max-width: 58ch;
 }

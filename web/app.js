@@ -375,7 +375,7 @@ async function boot() {
     // A press on an ant in the nest picture inspects it, as on the field.
     onPick: (id) => {
       if (id <= 0) {
-        fieldStatus.textContent = "No ant there in the nest.";
+        fieldStatus.textContent = "No ant here.";
         return;
       }
       fieldStatus.textContent = `Ant ${id} selected.`;
@@ -388,7 +388,11 @@ async function boot() {
       updateNest(true);
     },
     // Digging is set before a colony's first step, so the choice starts a new one.
-    onDig: (dig) => createFreshWorld(undefined, dig),
+    onDig: (dig) => {
+      createFreshWorld(undefined, dig);
+      follow.update(-1, 1); // its "Stopped following." must not take the place of what is said next
+      fieldStatus.textContent = `The colony started again from the beginning. The ants ${dig ? "dig" : "do not dig"}.`;
+    },
     onToggle: () => {
       syncCanvasSize();
       updateNest(true);
@@ -709,7 +713,9 @@ async function boot() {
     inspEmpty.textContent = `Ant #${id} died. Click another ant to inspect it.`;
     updateInspectorUI(null);
     const stopped = follow.update(-1, camera.zoom);
-    followNote.textContent = `Ant ${id} died.`;
+    // On the field, where "Stop following" stood: the reason it is gone, and what to do next.
+    const press = window.matchMedia("(pointer: coarse)").matches ? "Tap" : "Click";
+    followNote.textContent = `Ant ${id} died. ${press} another ant to follow it.`;
     fieldStatus.textContent = stopped ? `Ant ${id} died. ${stopped}` : `Ant ${id} died.`;
     // The page behind an open sheet is inert, and nothing said there is heard.
     sheetStatus.textContent = inerted.length ? `Ant ${id} died.` : "";
@@ -763,6 +769,7 @@ async function boot() {
   const btnCol2 = document.getElementById("btn-col-2");
   const legendPopB = document.getElementById("legend-pop-b");
   const legendKindB = document.getElementById("legend-kind-b");
+  const legendKindOrder = document.getElementById("legend-kind-order");
 
   function setPaused(p) {
     const over = Boolean(state.watch?.over); // a finished match cannot go on
@@ -834,6 +841,7 @@ async function boot() {
     lines[1].row.classList.toggle("hidden", n === 1);
     legendPopB.classList.toggle("hidden", n === 1);
     legendKindB.classList.toggle("hidden", n === 1);
+    legendKindOrder.classList.toggle("hidden", n === 1);
   }
 
   function setColonyCount(n) {
@@ -1039,8 +1047,8 @@ async function boot() {
       }
       const id = pickAntAt(wx, wy);
       state.selectedAntId = id;
-      followNote.textContent = "";
       if (id > 0) {
+        followNote.textContent = "";
         follow.start();
         updateInspectorUI(findSelectedAntRecord());
         // Below desktop width the inspector is a dialog that leaves the page behind it dead, "Stop following"
