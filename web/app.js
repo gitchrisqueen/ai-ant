@@ -22,7 +22,7 @@ import { createRunLog, createReplay } from "./runlog.js";
 import { buildWorld, createCheck, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
-import { GENE_LABELS, drawPopulationChart, traitSpread, queenMark, traitUsed } from "./charts.js";
+import { GENE_LABELS, drawPopulationChart, createKinds } from "./charts.js";
 import { createNestView } from "./nest.js";
 
 const TICK_MS = 1000 / 30;
@@ -329,80 +329,18 @@ async function boot() {
     drawPopulationChart(chartPopCanvas, state.history, state.colonies === 2, isDark);
   }
 
-  // What kind of ants each colony has: one row per trait, one bar per colony
-  const KIND_SAMPLE = 200;
-  const kindIds = new Float32Array(maxAntsCap);
-  const kindGenes = new Float32Array(GENES_LEN);
-  const kindQueen = new Float32Array(3 * GENES_LEN);
-  const kindSamples = GENE_LABELS.map(() => new Float32Array(KIND_SAMPLE));
-  const kindScratch = new Float32Array(KIND_SAMPLE);
-  let lastKindsMs = 0;
-
-  function addTo(parent, tag, className, text = "") {
-    const node = document.createElement(tag);
-    node.className = className;
-    node.textContent = text;
-    parent.append(node);
-    return node;
-  }
-  const kindRows = GENE_LABELS.map((label) => {
-    const row = addTo(document.getElementById("kind-rows"), "li", "kind-row");
-    addTo(row, "span", "kind-name", label);
-    const track = addTo(row, "span", "kind-track");
-    track.setAttribute("aria-hidden", "true");
-    const colonies = ["a", "b"].map((x) => ({
-      bar: addTo(track, "span", `kind-bar ${x}`),
-      mark: addTo(track, "span", `kind-mark ${x}`),
-      off: addTo(track, "span", `kind-off ${x}`, `not used by ${x.toUpperCase()}`),
-    }));
-    return { colonies, text: addTo(row, "span", "visually-hidden") };
-  });
-
-  // Reading genes ant by ant costs a little, so: once a second, and only while the section is open
+  // What kind of ants each colony has (charts.js reads and draws them)
+  const kinds = createKinds(document.getElementById("kind-rows"), maxAntsCap);
   function updateKinds(force = false) {
-    const now = performance.now();
-    if (!chartsSection.open || (!force && now - lastKindsMs < 1000)) return;
-    lastKindsMs = now;
-    const said = kindRows.map(() => []);
-    for (let c = 0; c < 2; c++) {
-      const present = c < state.colonies;
-      const brain = c === 0 ? state.brain0 : state.brain1;
-      let ants = 0;
-      for (let i = 0; present && i < state.lastAntCount; i++) {
-        const o = i * ANT_STRIDE;
-        if ((antsBuf[o + 4] < 0.5 ? 0 : 1) === c) kindIds[ants++] = antsBuf[o + 7];
-      }
-      const wanted = Math.min(KIND_SAMPLE, ants);
-      let got = 0;
-      for (let j = 0; j < wanted; j++) {
-        if (!state.world.readGenes(kindIds[Math.floor((j * ants) / wanted)], kindGenes)) continue;
-        for (let k = 0; k < kindSamples.length; k++) kindSamples[k][got] = kindGenes[k];
-        got++;
-      }
-      const queen = present && state.world.readQueen(c, kindQueen) ? kindQueen : null;
-      kindRows.forEach(({ colonies }, k) => {
-        const used = traitUsed(k, brain);
-        const spread = present && used ? traitSpread(kindSamples[k].subarray(0, got), kindScratch) : null;
-        const mark = used ? queenMark(queen, k) : null;
-        const { bar, mark: tick, off } = colonies[c];
-        bar.classList.toggle("hidden", !spread);
-        tick.classList.toggle("hidden", mark === null);
-        off.classList.toggle("hidden", !present || used);
-        if (spread) {
-          bar.style.left = `${spread[0] * 100}%`;
-          bar.style.width = `${(spread[1] - spread[0]) * 100}%`;
-        }
-        if (mark !== null) tick.style.left = `${mark * 100}%`;
-        const name = `colony ${"AB"[c]}`;
-        if (present && !used) said[k].push(`not used by ${name}`);
-        else if (spread) said[k].push(`${name} ${spread[0].toFixed(2)} to ${spread[1].toFixed(2)}`);
-      });
-    }
-    // The text is rewritten only when it changes, so a screen reader is not told the same twice
-    kindRows.forEach(({ text }, k) => {
-      const sentence = said[k].length ? `: ${said[k].join(", ")}.` : "";
-      if (text.textContent !== sentence) text.textContent = sentence;
-    });
+    const brains = [state.brain0, state.brain1].slice(0, state.colonies);
+    const frame = { world: state.world, ants: antsBuf, count: state.lastAntCount, brains };
+    kinds.update(frame, { open: chartsSection.open, force });
+  }
+  // The stand-in has no queen and its workers breed, so there is no mark and the bars can move
+  if (loaded.isStandin) {
+    document.getElementById("legend-kind-queen").classList.add("hidden");
+    document.getElementById("kind-note").textContent =
+      "Each bar holds about 9 in 10 of a colony’s ants. This stand-in has no queen: workers breed, so the bars can move as new generations hatch.";
   }
 
   // The charts are under the field, open where there is room beside each other

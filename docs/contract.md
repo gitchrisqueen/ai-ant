@@ -97,6 +97,8 @@ ant_read_field(handle: u64, colony: u32, channel: u32, mut out: [u8]) -> u32
 ant_read_stats(handle: u64, colony: u32, mut out: [f32]) -> u32
 ant_read_genes(handle: u64, ant_id: u32, mut out: [f32]) -> u32
 ant_read_queen(handle: u64, colony: u32, mut out: [f32]) -> u32
+ant_read_nest(handle: u64, colony: u32, mut out: [u8]) -> u32
+ant_read_nest_ants(handle: u64, colony: u32, mut out: [f32]) -> u32
 ant_input(handle: u64, kind: u32, x: f32, y: f32, value: f32) -> bool
 ant_set(handle: u64, colony: u32, key: u32, value: f32) -> bool
 ant_set_founder(handle: u64, colony: u32, genes: [f32]) -> bool
@@ -144,8 +146,35 @@ ant_hash(handle: u64) -> u64
 | 7 | Share of food fed to brood, per colony | 0 to 1 |
 | 8 | Adults at the start, per colony, default 100. Only before the first step | 1 to 10,000 |
 | 9 | Who breeds, whole world: only 2 (one queen) is accepted, before the first step, as a no-op; every other value and any call after the first step is refused and changes nothing | 2 |
+| 21 | Digging, whole world, only before the first step, default 0: 1 on; 2 and 3 are test controls (every ant always wants to dig; no ant senses another) | 0, 1, 2, 3 |
+| 22 | Hold the crew for tests, whole world, only before the first step, default 0: nobody ages, eats, lays or hatches, and so nobody dies of these. A visitor can still remove ants | 0, 1 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
+
+## Digging (keys 21 and 22)
+
+The nest is a layer of its own. It has its own random numbers and never changes energy, food, laying or foraging, so every ant on the field stands where it stands with digging off. The rules are simplified and their numbers are ours, not measured on ants. The page does not use it.
+
+**Slab:** one per colony, 192 cells wide and 128 high. Rows 0 to 43 are air and rows 44 to 127 are soil. A new nest has a starter shaft under column 96, 3 cells wide and 5 deep: the entrance.
+
+**Who is in it:** an ant whose state is *nest* comes into a random cell of the entrance with an empty memory. An ant that goes out to forage, or dies, leaves the slab at once. A grain in its jaws then counts as carried away. At most 2,000 ants of one colony are in the slab, and a cell counts at most 255; the others wait outside it. Food, brood and the queen are only counted.
+
+**One move:** at the end of every tick, half of the ants in the slab move, chosen by ant id.
+
+- **Crowding.** An ant keeps a slow average, over about 512 moves, of the other ants in its cell and the 8 around it, at most 8. Above 3.8 it wants to dig.
+- **Fresh faces.** A bite has the chance `1 + 1000 * f * f / (f * f + 25)` in 1024, where `f` is the cells around it that were dug in the last 3,000 moves.
+- **Down first.** Sideways that chance is 300/1024 of itself, and upward 30/1024.
+- **Keep the walls.** A bite has one single opening around it, and no open cell within 5 cells ahead, and ahead to either side.
+- **Room.** An ant without a grain does not walk into a cell with 2 ants. One with a grain squeezes past.
+- **Grains.** An ant with a grain follows each cell's count of steps to the entrance, climbs out, walks away from the entrance and drops the grain on the heap, then walks back. It waits on the heap while the entrance cell it walks to holds 2 ants. Loose soil rolls until no column of the heap differs by more than 1 from the column two away, which is a slope of 1 in 2. A grain that rolls off the slab is carried away.
+
+Cells dug are always the grains in the heaps, carried away and in jaws together.
+
+**Reads:** `ant_read_nest` writes 24,576 bytes, 128 rows of 192 from the top: 0 soil, 1 open, 2 air, 3 loose soil. It returns that count. It returns 0 and writes nothing if the handle or colony is wrong, key 21 is 0, or the slice is shorter. `ant_read_nest_ants` writes 5 floats per ant in the slab: id, column, row, direction (0 is up, then clockwise in eighths), flags (1 has a grain, 2 on the heap). It returns how many whole records it wrote.
+
+**Hash:** with keys 21 and 22 at 0, `ant_hash` adds nothing and no nest memory is reserved. Otherwise it also covers the two keys and, with digging on, the whole nest.
+
+**If digging misbehaves:** key 21 is 0 unless a caller sets it, and the engine itself never sets it. So first check that the caller set key 21 before the first step. It cannot be switched off in a running world. Start the world again without key 21 to compare: the field must be the same. `ant_read_nest` and `ant_read_nest_ants` show the cells and the ants. The totals of cells dug, grains carried away and ants in the slab have no read of their own; the unit tests in `core/dig_tests.blood` check them. An ant that waits outside a crowded nest is normal and harms nothing: it still eats, ages and forages by the same rules. To take digging out, find its commit with `git log --oneline -3 -- core/dig.blood`, then run `git revert <that SHA>` on a new branch and open a pull request.
 
 **Helper ranges:** `rng_u01` maps any 32-bit unsigned word to a float from 0 up to, not including, 1 (`0 <= v < 1`). `wrap_tau` maps any finite angle in radians to a float from 0 to 2π inclusive (`0 <= v <= 2π`; a tiny negative angle plus 2π rounds to 2π in 32-bit float).
 
@@ -217,7 +246,7 @@ Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). Th
 
 - Opens straight into a running colony. No start screen.
 - Controls: pause, speed (1, 4, 16), restart, seed, brain for each colony, tools to add food, wall, erase, remove ants, wipe scent, and sliders for keys 1 to 4.
-- Shows population and food over time, what kind of ants each colony has (one bar per trait that holds 9 in 10 of its ants, with a mark for what the queen and her mate pass on), and who breeds. Generation is shown only when it is above 0, which happens only in the JavaScript stand-in. A recording, results file or match link whose key 9 is not 2 is refused: it was made when workers bred. A results file or match link that does not name key 9 runs with one queen; for a results file of another engine build the page says it could not check the result. A recording ends on its saved hash only in an engine build with the same `ant_hash`, so other recordings are refused. Click an ant to see its genes.
+- Shows population and food over time, what kind of ants each colony has (one bar per trait that holds about 9 in 10 of its ants, with a mark for what the queen and her mate pass on before mutation), and who breeds. Generation is shown only when it is above 0, which happens only in the JavaScript stand-in. A recording, results file or match link whose key 9 is not 2 is refused: it was made when workers bred. A results file or match link that does not name key 9 runs with one queen; for a results file of another engine build the page says it could not check the result. A recording ends on its saved hash only in an engine build with the same `ant_hash`, so other recordings are refused. Click an ant to see its genes.
 - While an ant is inspected and the field is zoomed in, the view follows it and keeps it near the middle, up to the edge of the field. A button beside the zoom buttons stops and resumes this; moving the view by hand stops it, zooming does not. It ends when the ant is deselected or dies, and on Restart. With reduced motion the view jumps in steps. Nothing about it is saved in a recording.
 - Mode menu: **Living Colony** opens by default. The other modes are **Arena** and **Glossary**. If `arena/index.js` is present, Arena opens a simple page: pick two entries or paste one, then run the match for the score, or watch it on the field with both names and live scores. A watched match takes no changes, so it ends on the same `ant_hash` as a run one. A row of a results file can be watched, and the page says whether its final hash and score match the record. A match whose seed and setups fit a short address can be opened by that link.
 - `./dev site` builds `build/site/` and one self-contained file, `build/ai-ant.html`, with the module inside it. `./play` opens it.
@@ -231,7 +260,7 @@ Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). Th
 export async function loadEngine(bytes)  // throws if the module has imports or lacks an export
 // engine.create({ seed, width, height, maxAnts, colonies, brain0, brain1 }) returns a world or null
 // world: step(n), readAnts(f32), readThings(f32), readField(colony, channel, u8), readStats(colony, f32),
-//        readGenes(id, f32), readQueen(colony, f32), input(kind, x, y, value), set(colony, key, value), setFounder(colony, f32),
+//        readGenes(id, f32), readQueen(colony, f32), readNest(colony, u8), readNestAnts(colony, f32), input(kind, x, y, value), set(colony, key, value), setFounder(colony, f32),
 //        hash(), free()
 ```
 
