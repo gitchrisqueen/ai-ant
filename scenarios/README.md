@@ -75,7 +75,17 @@ line's numbers are in [`valleys-results.json`](valleys-results.json).
 | Far line beats near line on far food | 13 of 20 | 16 | **fail** |
 
 The main rule needs both near and far food to pass, so it **failed**. We do not claim that the colonies evolved or
-adapted to their place.
+adapted to their place: this run gives no evidence that colonies adapt to their valley.
+
+To repeat it, from the repository root:
+
+```
+./dev wasm
+node scenarios/valleys.mjs --jobs 3 --out build/valleys-results.json
+```
+
+The seeds and settings are fixed in the script, so the numbers should match the saved file; the time stamp and run
+time will differ. The saved run used module `b09320f8b6cf...` and took 1151 seconds on a shared 8-core machine.
 
 A first start of this run was cut off when the session running it ended. It had printed its header line and no
 line results. The numbers above are from one complete rerun of the same commit, module and seeds.
