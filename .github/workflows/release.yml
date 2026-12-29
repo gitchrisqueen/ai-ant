@@ -280,7 +280,8 @@ jobs:
     needs: [precheck, release, pages]
     if: ${{ !cancelled() && needs.pages.result == 'success' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # 601 s wait + 3 checks of 122 s + 2 pauses of 60 s = 1087 s, and 240 s of setup: 1327 s, under 23 minutes.
+    timeout-minutes: 23
     permissions:
       contents: read
     env:

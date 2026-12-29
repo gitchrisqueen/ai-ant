@@ -1,8 +1,12 @@
-// The live-site check, with stand-ins for the site, the browser and the clock. No network and no Chrome.
+// The live-site check, with stand-ins for the site, the browser and the clock. The last tests use a real Chrome
+// against small local servers.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { test } from "node:test";
-import { liveCheck, NOT_READY } from "./live-check.mjs";
+import { check } from "../gate/browser-check.mjs";
+import { liveCheck, served } from "./live-check.mjs";
 
 const SHA = "abc1234".padEnd(40, "0");
 const OLD = { version: "0.1.0", commit: "fff0000" };
@@ -35,21 +39,20 @@ function run({ sites, results = [[]], waitSeconds = 600, tag = "v0.2.0" }) {
 test("it waits for the new version, then runs the browser check with it", async () => {
   const answer = await run({ sites: [OLD, { error: "HTTP 404" }, NEW] });
   assert.equal(answer.ok, true, answer.message);
-  assert.deepEqual(answer.asked, [{ version: "0.2.0" }]);
+  assert.deepEqual(answer.asked, [{ version: "0.2.0", commit: "abc1234", readyMark: true }]);
   assert.equal(answer.seconds, 30);
 });
 
 test("an old version after the limit is NOT UPDATED, and the browser is not started", async () => {
   const answer = await run({ sites: [OLD], waitSeconds: 120 });
   assert.equal(answer.ok, false);
-  assert.match(answer.message, /^NOT UPDATED: after 2 minutes .* It has version 0\.1\.0, commit fff0000\./);
-  assert.match(answer.message, /tag=v0\.2\.0/);
+  assert.match(answer.message, /^NOT UPDATED: after 2 minutes, .* the site has version 0\.1\.0, commit fff0000; see /);
   assert.equal(answer.seconds, 120);
   assert.deepEqual(answer.asked, []);
 });
 
 test("the same version number from another commit, or without one, is not the new site", async () => {
-  for (const commit of ["fff0000", ""]) {
+  for (const commit of ["fff0000", "", "abc", "abc123", "ABC1234", "abc1234x"]) {
     const answer = await run({ sites: [{ version: "0.2.0", commit }], waitSeconds: 15 });
     assert.match(answer.message, /^NOT UPDATED/);
   }
@@ -58,7 +61,7 @@ test("the same version number from another commit, or without one, is not the ne
 test("the right version with a broken page is BROKEN, after three attempts", async () => {
   const answer = await run({ sites: [NEW], results: [["http://x/ai-ant/: uncaught: Error"]] });
   assert.equal(answer.ok, false);
-  assert.match(answer.message, /^BROKEN: .* failed 3 times/);
+  assert.match(answer.message, /^BROKEN: .* failed 3 time\(s\)/);
   assert.equal(answer.asked.length, 3);
   assert.equal(answer.seconds, 120);
 });
@@ -68,14 +71,110 @@ test("one failure that passes on a later attempt is a pass", async () => {
   assert.equal(answer.ok, true, answer.message);
 });
 
-test("only the baseline is excused from the ready mark, and from nothing else", async () => {
-  const unready = `http://x/ai-ant/: ${NOT_READY}`;
-  const baseline = { sites: [{ version: "0.1.0", commit: "abc1234" }], tag: "v0.1.0" };
-  assert.equal((await run({ ...baseline, results: [[unready]] })).ok, true);
-  assert.equal((await run({ ...baseline, results: [[unready, "request failed"]] })).ok, false);
-  assert.equal((await run({ sites: [NEW], results: [[unready]] })).ok, false);
-  const browser = readFileSync(new URL("../gate/browser-check.mjs", import.meta.url), "utf8");
-  assert.ok(browser.includes(`\`\${url}: ${NOT_READY}\``), "the browser check words this line differently now");
+test("a browser that never starts is CHECK DID NOT RUN, not BROKEN", async () => {
+  const answer = await run({ sites: [NEW], results: [new Error("Chrome did not start: no such file")] });
+  assert.equal(answer.ok, false);
+  assert.match(answer.message, /^CHECK DID NOT RUN/);
+  assert.equal(answer.asked.length, 3);
+});
+
+test("only the baseline is excused from the ready mark", async () => {
+  const baseline = await run({ sites: [{ version: "0.1.0", commit: "abc1234" }], tag: "v0.1.0" });
+  assert.equal(baseline.asked[0].readyMark, false);
+  assert.equal((await run({ sites: [NEW] })).asked[0].readyMark, true);
+});
+
+test("each read of version.json is limited by the time that is left", async () => {
+  let clock = 0;
+  const limits = [];
+  await liveCheck({
+    base: "http://x/",
+    tag: "v0.2.0",
+    sha: SHA,
+    waitSeconds: 20,
+    read: async (base, timeout) => (limits.push(timeout), OLD),
+    sleep: async (ms) => (clock += ms),
+    now: () => clock,
+    log: () => {},
+  });
+  assert.deepEqual(limits, [15_000, 5000, 1000]);
+});
+
+// --- against local servers ---
+
+const skip = spawnSync(process.env.CHROME || "google-chrome", ["--version"]).status !== 0 && !process.env.CI && "no Chrome on this machine";
+
+const HOME = '<!doctype html><link rel="icon" href="data:,"><script>document.documentElement.dataset.ready = "yes";</script>';
+const SIMULATION = `<!doctype html><link rel="icon" href="data:,"><canvas id="colony-canvas" width="200" height="100"></canvas>
+<button id="btn-pause">Pause</button><script>
+const pen = document.getElementById("colony-canvas").getContext("2d");
+pen.fillRect(50, 25, 40, 30);
+let tick = 0, paused = false, step = (n) => n;
+fetch("./s.wasm").then((r) => r.arrayBuffer()).then((b) => { step = new WebAssembly.Instance(new WebAssembly.Module(b)).exports.ant_step; });
+setInterval(() => { if (!paused) tick += step(1); }, 20);
+document.getElementById("btn-pause").onclick = () => { paused = !paused; };
+window.__AI_ANT__ = { getInfo: () => ({ isStandin: false, tick }) };
+</script>`;
+// (module (func (export "ant_step") (param i32) (result i32) local.get 0))
+const WASM = Buffer.from("0061736d0100000001060160017f017f03020100070c0108616e745f7374657000000a0601040020000b", "hex");
+const FILES = {
+  "/": [HOME, "text/html"],
+  "/simulation/": [SIMULATION, "text/html"],
+  "/simulation/s.wasm": [WASM, "application/wasm"],
+  "/simulation/version.json": ['{"version":"0.2.0","commit":"abc1234"}', "application/json"],
+};
+
+/** A good site under /ai-ant/. `moved` sends the addresses it accepts to the same file under /other/. */
+async function site(moved, use) {
+  const server = createServer((request, response) => {
+    const [, prefix, path] = new URL(request.url, "http://x").pathname.match(/^\/(ai-ant|other)(\/.*)$/) ?? [];
+    if (prefix === "ai-ant" && moved(path, request.url)) return response.writeHead(302, { location: `/other${path}` }).end();
+    const [body, type] = FILES[path] ?? [];
+    response.writeHead(body ? 200 : 404, { "content-type": type ?? "text/plain" }).end(body);
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  try {
+    return await use(`http://127.0.0.1:${server.address().port}/ai-ant/`);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
+const expect = { version: "0.2.0", commit: "abc1234" };
+
+test("a redirected version.json is not read", async () => {
+  await site((path) => path.endsWith("version.json"), async (base) => assert.ok((await served(base, 5000)).error));
+});
+
+test("browser check: the local site passes as it is", { skip }, async () => {
+  await site(() => false, async (base) => assert.deepEqual(await check(base, expect), []));
+});
+
+test("browser check: a redirected page or version.json is a problem", { skip }, async () => {
+  const cases = [
+    [(path) => path === "/", /\/ai-ant\/: ended on another address, .*\/other\/$/m],
+    [(path) => path === "/simulation/", /simulation\/: ended on another address, .*\/other\/simulation\/$/m],
+    [(path) => path.endsWith("version.json"), /Failed to fetch/],
+  ];
+  for (const [moved, problem] of cases) {
+    await site(moved, async (base) => assert.match((await check(base, expect)).join("\n"), problem));
+  }
+});
+
+test("a browser that gets another commit than the read did fails the check", { skip }, async () => {
+  // The read asks with a query and gets the new file; the browser asks without one and gets the cached one.
+  await site(() => false, async (base) => {
+    const answer = await liveCheck({
+      base,
+      tag: "v0.2.0",
+      sha: "def5678".padEnd(40, "0"),
+      waitSeconds: 1,
+      read: async () => ({ version: "0.2.0", commit: "def5678" }),
+      log: () => {},
+    });
+    assert.match(answer.message, /^BROKEN/);
+  });
 });
 
 test("the job runs after a successful deploy only, with read access and values from env", () => {

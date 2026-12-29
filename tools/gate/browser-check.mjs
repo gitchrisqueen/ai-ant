@@ -4,6 +4,7 @@
 // --serve serves that folder under /ai-ant/ on 127.0.0.1 first. CHROME names another Chrome.
 // CHROME_FLAGS adds flags, for a machine where Chrome's sandbox cannot start.
 // The home page says it is ready with data-ready on <html>. The whole check has one deadline.
+// A page must end on the address that was asked for, apart from query and hash: a redirect is a problem.
 import { spawn } from "node:child_process";
 import { createReadStream, mkdtempSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -233,7 +234,12 @@ async function open(chrome, url, problems) {
   if (errorText) problems.push(`${url}: ${errorText}`);
   else if (!(await until(() => loaded))) problems.push(`${url}: the page did not finish loading`);
   const capture = async (clip) => (await chrome.send("Page.captureScreenshot", { format: "png", clip }, sessionId)).data;
-  return { evaluate, until, capture, close: () => chrome.send("Target.closeTarget", { targetId }) };
+  const stayed = async () => {
+    const asked = new URL(url);
+    const ended = await evaluate("location.origin + location.pathname");
+    if (ended !== asked.origin + asked.pathname) problems.push(`${url}: ended on another address, ${ended}`);
+  };
+  return { evaluate, until, capture, stayed, close: () => chrome.send("Target.closeTarget", { targetId }) };
 }
 
 async function simulation(page, url, expect, problems) {
@@ -244,7 +250,7 @@ async function simulation(page, url, expect, problems) {
   if (isStandin !== false) report("it runs the JavaScript stand-in, not the WebAssembly engine");
   const seen = () => page.evaluate("window.__WASM_SEEN__");
 
-  const built = await page.evaluate('fetch("./version.json", { cache: "no-store" }).then((r) => r.json())');
+  const built = await page.evaluate('fetch("./version.json", { cache: "no-store", redirect: "error" }).then((r) => r.json())');
   if (expect.version && built.version !== expect.version) report(`version is ${built.version}, expected ${expect.version}`);
   if (expect.commit && built.commit !== expect.commit) {
     report(`built from commit ${built.commit || "(none)"}, expected ${expect.commit}`);
@@ -277,7 +283,10 @@ async function simulation(page, url, expect, problems) {
   if (!(await rises(paused))) report("Resume did not start the clock again");
 }
 
-/** Returns the list of problems. An empty list is a pass. */
+/**
+ * Returns the list of problems. An empty list is a pass. It throws when the browser did not start.
+ * `expect.readyMark: false` is for a home page published without data-ready: it is given a few seconds instead.
+ */
 export async function check(base, expect, deadline = 120_000) {
   if (!expect.version && !expect.commit) throw new Error("name the expected version or commit");
   const root = base.endsWith("/") ? base : `${base}/`;
@@ -286,14 +295,17 @@ export async function check(base, expect, deadline = 120_000) {
   let url = root;
   try {
     const home = await open(chrome, url, problems);
-    if (!(await home.until(() => home.evaluate("Boolean(document.documentElement.dataset.ready)")))) {
+    if (expect.readyMark === false) await wait(5000);
+    else if (!(await home.until(() => home.evaluate("Boolean(document.documentElement.dataset.ready)")))) {
       problems.push(`${url}: the home page never said it was ready`);
     }
+    await home.stayed();
     await home.close();
     url = new URL("simulation/", root).href;
     const page = await open(chrome, url, problems);
     await simulation(page, url, expect, problems);
     await wait(500);
+    await page.stayed();
   } catch (err) {
     problems.push(`${url}: ${chrome.expired() || err.message}`);
   } finally {

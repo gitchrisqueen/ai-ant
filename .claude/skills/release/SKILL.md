@@ -162,23 +162,56 @@ to 10 minutes for `simulation/version.json` to name the deployed version and com
 `tools/gate/browser-check.mjs` there, up to three times. It only reads. A red `live` job leaves the tag, the
 GitHub Release, its files and the site as they are, and nothing is put back by itself.
 
-**It proves**, at that moment and from a GitHub runner, that the site served that version and commit, the home
-page said it was ready, and the simulation ran the WebAssembly engine, drew the colony, paused and resumed,
-with no page error or failed request.
+**It proves**, at that moment and from a GitHub runner, that the site served that version and commit at its own
+addresses, the home page said it was ready, and the simulation ran the WebAssembly engine, drew the colony,
+paused and resumed, with no page error or failed request.
 
 **It does not prove** that the site still works later, or that every browser, screen or visitor sees the same.
 It does not check the Arena, the AI models, the downloaded `ai-ant.html` or the look of a page. When the same
 tag is deployed again, it cannot tell the new deploy from the old one. It does not run when `pages` was skipped
-or failed. The check comes from `main`, so an older tag is held to today's check. One exception: the home page of `v0.1.0` has no "ready" mark, so that one line of
-the check is not required for `v0.1.0`. Its home page is still opened, and errors and failed requests count.
+or failed. The check comes from `main`, so an older tag is held to today's check. One exception: the home page
+of `v0.1.0` has no "ready" mark, so the mark is not required there. That page is still opened, and errors and
+failed requests count.
 
-Read the `::error::` line of the job, then open the site.
+### What to do
 
-- `NOT UPDATED` and the site works: run the failed job again (`gh run rerun "${run:?}" --failed`). If it is red
-  again, "Start a release run and watch it", with `tag=vX.Y.Z` of the version that should be live.
-- `BROKEN` or `NOT UPDATED`, and the site is broken: "Roll back the site", with the last good tag.
-- `BROKEN` and the site works for you: read the problems listed above the error, then run the failed job again.
-  If it is red again, treat the site as broken.
+1. Find which version should be live now: the one of the latest successful `pages` job. A `live` job of an older
+   run, run again after a newer deploy, says `NOT UPDATED` although nothing is wrong. This prints the time, run
+   and title of that job:
+
+   ```bash
+   gh run list --workflow release.yml --limit 30 --json databaseId --jq '.[].databaseId' |
+     while read -r id; do
+       gh run view "$id" --json databaseId,displayTitle,jobs --jq '. as $run | .jobs[] | select(.name == "pages" and .conclusion == "success") | "\(.completedAt) \($run.databaseId) \($run.displayTitle)"'
+     done | sort | tail -n 1
+   ```
+
+   A title `rebuild vX.Y.Z` names the version. For `release`, read it from that run's log:
+
+   ```bash
+   gh run view "${latest:?set latest to that run number}" --log | grep -m1 -oE 'TAG: v[0-9.]+'
+   ```
+
+2. Read the `::error::` line of the red job and the problems above it. Open the site.
+3. To run the check again, run only the `live` job. Do not use `--failed`: it can also run `assets` again, which
+   may write to the release. Set `run` to the number of the red run:
+
+   ```bash
+   job="$(gh run view "${run:?}" --json jobs --jq '.jobs[] | select(.name == "live") | .databaseId')"
+   gh run rerun --job "${job:?}"
+   ```
+
+| The job says | Meaning | Do |
+|---|---|---|
+| `NOT UPDATED` | The expected build was not served | If a newer version should be live, nothing. Else run `live` again. If it stays, "Start a release run and watch it" with the tag that should be live |
+| `CHECK DID NOT RUN` | No browser started on the runner | Run `live` again. This says nothing about the site: never roll back for it |
+| `BROKEN` | The browser check found problems | Run `live` again |
+
+A problem that says `built from commit` or `version is` means the browser got another build than
+`version.json` named, often a cached copy. Wait 10 minutes before running again.
+
+**Roll back** ("Roll back the site", with the last good tag) only when a person or an agent has seen the live
+site broken, or `BROKEN` came from two separate runs of the job with the same problem.
 
 ## Pages
 
