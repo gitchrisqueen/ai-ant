@@ -36,8 +36,9 @@ node .github/scripts/check-docs.mjs     # links in the documents
 ## Pull requests
 
 - Give the title the form `fix: what changed` or `feat(web): what changed`. It sets the version number.
-- The `blood` check must pass.
-- A change to the checks, the build or publishing also needs a person to read it.
+- The `blood` and `behaviour` checks must pass.
+- A change to the checks, the build or publishing is also read by an independent reviewer, a person or an agent.
+  Do not mix it with product code.
 - A pull request from a fork is never merged on green CI alone, because a fork can change the checks
   themselves. A person or a reviewing agent first reads the diff of the workflows, scripts, `dev` and `Dockerfile`.
 - Say what you ran and what still does not work.

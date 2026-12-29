@@ -137,7 +137,7 @@ Inherit-selection failed, so do not claim that colonies evolve.
 
 <!-- /behaviour-results -->
 
-CI runs the build, the unit tests and the determinism test. It reports a quick run of the other behaviour tests and does not enforce them.
+CI runs the build, the unit tests and a browser check of the built pages. When the engine, the scenarios or the Arena change, it also runs all behaviour tests and compares them with [the baseline](scenarios/baseline.json).
 
 ## Limits
 
