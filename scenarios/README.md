@@ -10,6 +10,8 @@ The behaviour tests, the speed benchmark, and the one WebAssembly loader.
 | `run.mjs` | Runs the tests and the benchmark |
 | `launch-results-v9.json` | The full run behind the root README's table: rules version 9, 10 seeds |
 | `launch-bench.json` | The step-time run the home page quotes |
+| `valleys.mjs` | The Valleys experiment: choosing whole colonies, with a random-parent control. CI does not run it |
+| `valleys.test.mjs` | Repeatability and control tests for `valleys.mjs` |
 | `bench.mjs` | Tick time at several colony sizes |
 | `fit/fit_founder.py` | Recreates the starting network weights in `core/brain.blood` |
 
@@ -43,3 +45,27 @@ The test sets key 9 = 2 itself, before the first step. One colony per world, bot
 
 `inherit-selection` was removed: it never passed, and one queen replaces that rule. The engine no longer has the
 rule in which workers bred.
+
+## `dig-size` and `dig-branches`: ants dig a nest
+
+Both rules are from [issue 28](https://github.com/gitchrisqueen/ai-ant/issues/28). One colony per world,
+key 5 = 0 (no ant forages), key 22 = 1 (the crew is held), 24,000 ticks, default settings otherwise. The ten
+fixed seeds 101 to 110 are the worlds 1001 to 1010. A smoke run uses 2,400 ticks. Cells dug do not count the
+starter shaft. An engine that refuses key 21 fails both.
+
+`dig-size` needs all four:
+
+- **Size grows, then stops.** With 50, 100, 200 and 400 ants, the least-squares slope of ln(cells dug) on
+  ln(ants) is 0.8 to 1.2, and the nest grows less than 5% from tick 18,000 to 24,000 at every ant count.
+  At least 8 of 10 seeds pass both.
+- **Control, no senses (key 21 = 3).** The same test passes in fewer than 8 seeds.
+- **Control, always digging (key 21 = 2).** The same test passes in fewer than 8 seeds.
+- **The population is held.** Every run ends with the ants it started with.
+
+`dig-branches` needs all three. A nest is branched if it has at least 2 side arms. An arm is a dead end that you
+walk back at least 10 cells from before you meet the way to a deeper dead end. Of equally deep dead ends,
+one counts as the deeper, so the deepest dead end of a nest is never counted.
+
+- At least 8 of 10 nests with 400 ants are branched.
+- At most 3 of 10 nests with 50 ants are branched.
+- Every run ends with the ants it started with.

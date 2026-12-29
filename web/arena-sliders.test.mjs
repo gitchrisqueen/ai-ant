@@ -204,8 +204,16 @@ test("page removes unbuilt brain modes and wires accessible Arena labels, status
     assert.equal(html.includes(forbidden), false, `index.html should not contain ${forbidden}`);
     assert.equal(app.includes(forbidden), false, `app.js should not contain ${forbidden}`);
   }
-  assert.equal(html.includes('data-mode="break-colony"'), true);
-  assert.equal(html.includes("So for now higher is better."), true);
+  // Every way into the page leads to something: the Living Colony, the Arena and the Glossary are there, and a
+  // mode that is not built (Break the Colony, while the page still shows it) says so on its button.
+  const modes = [...html.matchAll(/<button[^>]*data-mode="([^"]+)"[^>]*>([\s\S]*?)<\/button>/g)];
+  for (const id of ["living", "arena", "glossary"]) assert.ok(modes.some(([, mode]) => mode === id), `no ${id} button`);
+  for (const [, mode, inner] of modes) {
+    if (!["living", "arena", "glossary"].includes(mode)) assert.match(inner, /planned/i, `${mode} does not say it is planned`);
+  }
+  // The advice about the sliders says where it comes from.
+  assert.match(html, /40 test matches/);
+  assert.match(html, /higher is better/i);
   // The word "genes" appears only after Ant walking speed has written them.
   assert.equal(html.includes("&ldquo;genes&rdquo;"), false);
   assert.match(html, /<p id="arena-genes-note"[^>]*><\/p>/);
