@@ -174,7 +174,7 @@ It is listed as a known failure because ants on the engine of today turn round i
 ## nurses
 
 The pass test of [issue 71](https://github.com/gitchrisqueen/ai-ant/issues/71), written before the engine had
-nurses, with the issue's limits. Keys 23 (bodies have a price) and 24 (nurses) at 1, the default colony alone on
+nurses, with the issue's limits. Key 24 at 1, the default colony alone on
 640 x 400 for 7,200 ticks, worlds 1101 to 1110, shares outside (key 5) of 0.1, 0.25, 0.35, 0.5, 0.7 and 1.
 **Near**: six heaps of 40 on a ring of 70 to 135 and one more every 8 s. **Far**: one heap of 6,000, 230 units
 left or right. A run is scored `food^0.4 x adults^0.4 x lives^0.2`; the best share is the one with the highest
@@ -188,7 +188,9 @@ mean score over the seeds.
 | `defaultGrows` | At share 0.35, more adults at the end than at the start on average, in both worlds |
 | `defaultLives` | At share 0.35, the colony is alive at the end in 10 of 10 |
 
-It is listed as a known failure because the engine has no nurses yet, and no price for bodies, which the
-issue's test switches on.
+The first version also switched on body price (key 23), as the issue's test does. Body price failed its own
+test and was not added, so nurses is judged without it.
+
+It is listed as a known failure because the engine has no nurses yet.
 
 The issue also asks that key 24 off keeps every `ant_hash`. The pull request's hash comparison covers that.
