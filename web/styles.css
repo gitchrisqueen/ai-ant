@@ -1314,6 +1314,10 @@ body:not(.is-watching) .watch-only {
 }
 .rounds-scores thead :is(th) {
   border-top: 0;
+  font-size: 12px;
+}
+.rounds-scores thead th:first-child {
+  width: 36%;
 }
 .rounds-scores td b {
   display: block;

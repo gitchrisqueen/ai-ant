@@ -226,6 +226,8 @@ export function mountArenaViewer(page) {
     const watch = createWatch(arena, engine, a, b, plain, onStep);
     current?.watch.cancel();
     current = { watch, a, b, spec, recorded, engine };
+    // The field marks its two sides A and B, whichever setup stands there.
+    el("watch-swapped").textContent = letters[0] === "B" ? "The setups have swapped sides: on the field, the nest marked A runs setup B." : "";
     el("watch-verdict").textContent = recorded ? "Replaying a recorded match. At the end the page says whether it went the same way." : "";
     delete el("watch-verdict").dataset.same;
     el("watch-details").classList.add("hidden");

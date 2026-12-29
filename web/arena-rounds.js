@@ -110,10 +110,11 @@ export function tally([first, second, soloA, soloB], reference) {
 
 const whole = (n) => (n === null ? "—" : Math.round(n).toLocaleString("en-US"));
 const percent = (share) => `${Math.round(Math.abs(share) * 100)}%`;
-const costText = (share) => {
-  if (share === null) return "—";
-  if (Math.round(share * 100) === 0) return "nothing";
-  return share > 0 ? percent(share) : `none: ${percent(share)} better`;
+// How the score with the rival differs from the score alone: "−2%" is what the rival cost.
+const change = (cost) => {
+  if (cost === null) return "—";
+  const share = Math.round(-cost * 100);
+  return `${share > 0 ? "+" : share < 0 ? "−" : ""}${Math.abs(share)}%`;
 };
 
 const node = (tag, className, ...children) => {
@@ -145,7 +146,7 @@ export function renderRounds(box, { names, seed, ticks, results, reference, watc
     node("tbody", "",
       line("Alone", "rounds 3 and 4", ["a", "b"].map((key) => node("b", "", whole(scores.alone[key])))),
       line("Against each other", "rounds 1 and 2", against),
-      line("The rival cost", "of the score alone", ["a", "b"].map((key) => node("b", "", costText(scores.cost[key])))),
+      line("With a rival", "against alone, same side", ["a", "b"].map((key) => node("b", "", change(scores.cost[key])))),
     ),
   );
   const cards = results.map((result, i) => {
