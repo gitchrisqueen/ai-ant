@@ -81,3 +81,28 @@ A first start of this run was cut off when the session running it ended. It had 
 line results. The numbers above are from one complete rerun of the same commit, module and seeds.
 
 Even a pass would not be natural selection: we pick the winners, as a breeder does.
+
+`inherit-selection` was removed: it never passed, and one queen replaces that rule. Key 9 = 0 and 1 (workers
+breed) still work in the engine, but no scenario now checks that they give different results.
+
+## `dig-size` and `dig-branches`: ants dig a nest
+
+Both rules are from [issue 28](https://github.com/gitchrisqueen/ai-ant/issues/28). One colony per world,
+key 5 = 0 (no ant forages), key 22 = 1 (the crew is held), 24,000 ticks, default settings otherwise. The ten
+fixed seeds 101 to 110 are the worlds 1001 to 1010. A smoke run uses 2,400 ticks. Cells dug do not count the
+starter shaft. An engine that refuses key 21 fails both.
+
+`dig-size` needs all four:
+
+- **Size grows, then stops.** With 50, 100, 200 and 400 ants, the least-squares slope of ln(cells dug) on
+  ln(ants) is 0.8 to 1.2, and the nest grows less than 5% from tick 18,000 to 24,000 at every ant count.
+  At least 8 of 10 seeds pass both.
+- **Control, no senses (key 21 = 3).** The same test passes in fewer than 8 seeds.
+- **Control, always digging (key 21 = 2).** The same test passes in fewer than 8 seeds.
+- **The population is held.** Every run ends with the ants it started with.
+
+`dig-branches` needs both. A nest is branched if it has at least 2 side arms. An arm is a dead end that you
+walk back at least 10 cells from before you meet the way to a deeper dead end.
+
+- At least 8 of 10 nests with 400 ants are branched.
+- At most 3 of 10 nests with 50 ants are branched.

@@ -10,6 +10,8 @@ import {
   DEFAULT_WIDTH,
   GENES,
   INPUT,
+  NEST_COLS,
+  NEST_ROWS,
   SETTING,
   THING_KIND,
   STAT,
@@ -33,6 +35,8 @@ import {
   getDelivered,
   mean,
   median,
+  nestSideArms,
+  nestSize,
   pickFoodSite,
   pickTwoFoodSites,
   readAllThings,
@@ -42,7 +46,7 @@ import {
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 10;
+export const RULES_VERSION = 11;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
@@ -1438,6 +1442,136 @@ export const queenScenario = scenario({
   },
 });
 
+// ---------------------------------------------------------------------------
+// Digging (issue 28). Written before the engine could dig.
+// ---------------------------------------------------------------------------
+// Key 21: 1 digging, 2 control (every ant always wants to dig), 3 control (no ant
+// senses another). Key 22 = 1 holds the crew: nobody ages, eats, dies, lays or hatches.
+const DIG = 1;
+const DIG_ALWAYS = 2;
+const DIG_BLIND = 3;
+const DIG_SIZES = [50, 100, 200, 400];
+// The ten fixed seeds 101 to 110 are the worlds 1001 to 1010.
+const DIG_SEED_OFFSET = 900;
+const DIG_TICKS = 24000;
+const QUICK_DIG_TICKS = 2400;
+
+/** One nest of `ants` ants. Null if the engine refuses to dig. */
+function digNest(engine, seed, quick, mode, ants) {
+  const w = createOrThrow(engine, { seed: seed + DIG_SEED_OFFSET, width: 256, height: 160, maxAnts: ants, colonies: 1 });
+  try {
+    if (!w.set(0, 21, mode)) return null;
+    assertSet(w, 0, 22, 1, "HELD_CREW");
+    assertSet(w, 0, SETTING.FORAGER_SHARE, 0, "FORAGER_SHARE");
+    assertSet(w, 0, SETTING.START_ADULTS, ants, "START_ADULTS");
+    const ticks = quick ? QUICK_DIG_TICKS : DIG_TICKS;
+    const cells = new Uint8Array(NEST_COLS * NEST_ROWS);
+    const size = () => {
+      if (w.readNest(0, cells) !== cells.length) throw new Error("readNest returned no nest");
+      return nestSize(cells);
+    };
+    w.step((ticks / 4) * 3);
+    const before = size();
+    w.step(ticks / 4);
+    const end = size();
+    return { size: end, growth: end / before - 1, arms: nestSideArms(cells), alive: getAlive(w) };
+  } finally {
+    w.free();
+  }
+}
+
+/** Slope of ln(size) on ln(ants) by least squares. */
+function logSlope(nests) {
+  const x = DIG_SIZES.map(Math.log);
+  const y = nests.map((n) => Math.log(Math.max(1, n.size)));
+  const mx = mean(x);
+  const my = mean(y);
+  return x.reduce((a, v, i) => a + (v - mx) * (y[i] - my), 0) / x.reduce((a, v) => a + (v - mx) ** 2, 0);
+}
+
+const sizePasses = (nests) => {
+  const slope = logSlope(nests);
+  return slope >= 0.8 && slope <= 1.2 && nests.every((n) => n.growth < 0.05);
+};
+
+const span = (values, digits) =>
+  `${fmt(median(values), digits)} (${fmt(Math.min(...values), digits)} to ${fmt(Math.max(...values), digits)})`;
+
+const refused = (perSeed, clauses) => ({
+  clauses: Object.fromEntries(clauses.map((name) => [name, false])),
+  summary: `the engine does not dig: it refused key 21 in ${perSeed.filter((r) => r.refused).length}/${perSeed.length} seeds`,
+  metrics: {},
+});
+
+export const digSizeScenario = scenario({
+  name: "dig-size",
+  passRule:
+    "one colony, population held at 50, 100, 200 and 400 ants, 24000 ticks, seeds 1001 to 1010: the slope of ln(cells dug) on ln(ants) is 0.8 to 1.2 and growth in the last quarter is under 5% at all four counts, in >= 80% seeds; the same test fails (< 80% seeds) when no ant senses another, and when every ant always wants to dig",
+  runSeed(engine, seed, quick) {
+    const runs = {};
+    for (const [name, mode] of [["dig", DIG], ["blind", DIG_BLIND], ["always", DIG_ALWAYS]]) {
+      runs[name] = [];
+      for (const ants of DIG_SIZES) {
+        const nest = digNest(engine, seed, quick, mode, ants);
+        if (!nest) return { seed, refused: true };
+        runs[name].push({ ants, ...nest });
+      }
+    }
+    return { seed, ...runs };
+  },
+  aggregate(perSeed) {
+    const names = ["sizeGrowsThenStops", "blindControlFails", "alwaysControlFails", "populationHeld"];
+    if (perSeed.some((r) => r.refused)) return refused(perSeed, names);
+    const passed = (key) => perSeed.filter((r) => sizePasses(r[key])).length;
+    const need = Math.ceil(perSeed.length * 0.8);
+    const held = perSeed.every((r) => ["dig", "blind", "always"].every((k) => r[k].every((n) => n.alive === n.ants)));
+    const slopes = perSeed.map((r) => logSlope(r.dig));
+    const sizes = DIG_SIZES.map((ants, i) => {
+      const cells = perSeed.map((r) => r.dig[i].size);
+      const growth = perSeed.map((r) => r.dig[i].growth * 100);
+      return `${ants} ants: ${span(cells, 0)} cells, last quarter ${span(growth, 1)}%`;
+    });
+    return {
+      clauses: {
+        sizeGrowsThenStops: passed("dig") >= need,
+        blindControlFails: passed("blind") < need,
+        alwaysControlFails: passed("always") < need,
+        populationHeld: held,
+      },
+      summary:
+        `size test ${passed("dig")}/${perSeed.length}, slope ${span(slopes, 2)}; controls: no senses ${passed("blind")}/${perSeed.length}, ` +
+        `always digging ${passed("always")}/${perSeed.length} (slope ${span(perSeed.map((r) => logSlope(r.always)), 2)}); ${sizes.join("; ")}`,
+      metrics: { passed: passed("dig"), blind: passed("blind"), always: passed("always"), slope: median(slopes) },
+    };
+  },
+});
+
+export const digBranchesScenario = scenario({
+  name: "dig-branches",
+  passRule:
+    "one colony, population held, 24000 ticks, seeds 1001 to 1010: a nest is branched if it has at least 2 side arms of 10 cells or more; branched in >= 80% seeds with 400 ants and in <= 30% seeds with 50 ants",
+  runSeed(engine, seed, quick) {
+    const small = digNest(engine, seed, quick, DIG, 50);
+    const large = small && digNest(engine, seed, quick, DIG, 400);
+    return large ? { seed, small, large } : { seed, refused: true };
+  },
+  aggregate(perSeed) {
+    if (perSeed.some((r) => r.refused)) return refused(perSeed, ["largeNestsBranch", "smallNestsDoNot"]);
+    const branched = (key) => perSeed.filter((r) => r[key].arms >= 2).length;
+    const n = perSeed.length;
+    return {
+      clauses: {
+        largeNestsBranch: branched("large") >= Math.ceil(n * 0.8),
+        smallNestsDoNot: branched("small") <= Math.floor(n * 0.3),
+      },
+      summary:
+        `branched: ${branched("large")}/${n} with 400 ants (side arms ${span(perSeed.map((r) => r.large.arms), 0)}), ` +
+        `${branched("small")}/${n} with 50 ants (side arms ${span(perSeed.map((r) => r.small.arms), 0)})`,
+      metrics: { large: branched("large"), small: branched("small") },
+    };
+  },
+});
+
 export const ALL_SCENARIOS = [
   determinismScenario,
   trailScenario,
@@ -1448,4 +1582,6 @@ export const ALL_SCENARIOS = [
   inheritGenesScenario,
   surviveScenario,
   queenScenario,
+  digSizeScenario,
+  digBranchesScenario,
 ];
