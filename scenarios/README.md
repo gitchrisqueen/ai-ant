@@ -169,9 +169,9 @@ square. It is taken over windows of two minutes, without the first.
 | `offIsOff` | Key 30 set to 1 and back to 0 gives the `ant_hash` of 0, and 1 gives another, in 10 of 10 |
 | `oneColonySame` | A world with one colony has the same `ant_hash` with 0 and with 1, in 10 of 10 |
 
-**Why 80%.** On worlds 2001 to 2004 the engine without the rule shared 16% to 25% of the ground, 20% on average,
-with a standard deviation of 3.5 points between worlds. Two means of 20 worlds then differ by chance by about 1.1
-points (one standard error). A fall of 20% is 4 points, more than three standard errors.
+**Why 80%.** On worlds 2001 to 2004, at the length of this test, the engine without the rule shared 12% to 19% of
+the ground, 15% on average, with a standard deviation of 3.2 points between worlds. Two means of 20 worlds then
+differ by chance by about 1 point (one standard error). A fall of 20% is 3 points, three standard errors.
 
 **Why 5 to 15.** A fair coin gives fewer than 5 or more than 15 heads in 20 throws in 1.2% of cases.
 
