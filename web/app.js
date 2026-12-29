@@ -1710,30 +1710,43 @@ async function boot() {
   const btnArenaWatch = document.getElementById("btn-arena-watch");
   const arenaProgress = document.getElementById("arena-progress");
   let arenaSetupDone = false;
+  let arenaSetupPromise = null;
   let activeArenaCancel = null;
+  let arenaViewer = null;
+
+  function showValidEntry(side, statusEl, entry) {
+    statusEl.textContent = `Valid entry: ${entry.name || "Unnamed"} (brain ${entry.brain ?? 0})`;
+    arenaViewer?.syncSliders(side, entry);
+  }
 
   function validateArenaJson(textarea, statusEl) {
+    const side = textarea === arenaJsonA ? "a" : "b";
     const rawText = textarea.value;
+    let entry = null;
     if (arenaModule && typeof arenaModule.checkEntry === "function") {
       // Pass raw text directly to checkEntry so its 16 KiB limit runs BEFORE JSON.parse.
-      const res = arenaModule.checkEntry(rawText);
+      let res;
+      try {
+        res = arenaModule.checkEntry(rawText);
+      } catch {
+        res = { ok: false, error: "Entry rejected by checkEntry()." };
+      }
       if (!res || res.ok === false) {
         const msg = (res && (res.error || (Array.isArray(res.errors) && res.errors.join("; ")) || res.message)) || "Entry rejected by checkEntry().";
         statusEl.textContent = `Invalid: ${msg}`;
-        return null;
+      } else {
+        entry = res.entry || JSON.parse(rawText);
       }
-      const entry = res.entry || JSON.parse(rawText);
-      statusEl.textContent = `Valid entry: ${entry.name || "Unnamed"} (brain ${entry.brain ?? 0})`;
-      return entry;
+    } else {
+      try {
+        entry = JSON.parse(rawText);
+      } catch (err) {
+        statusEl.textContent = `JSON error: ${err.message}`;
+      }
     }
-    try {
-      const parsed = JSON.parse(rawText);
-      statusEl.textContent = `Valid entry: ${parsed.name || "Unnamed"} (brain ${parsed.brain ?? 0})`;
-      return parsed;
-    } catch (err) {
-      statusEl.textContent = `JSON error: ${err.message}`;
-      return null;
-    }
+    if (entry) showValidEntry(side, statusEl, entry);
+    else arenaViewer?.syncSliders(side, null);
+    return entry;
   }
 
   // The two entries, seed and length in the Arena form, or null with the reason shown
@@ -1767,127 +1780,134 @@ async function boot() {
       arenaControls.classList.add("hidden");
       return;
     }
+    if (!arenaSetupDone) {
+      arenaStatus.textContent = "Loading Arena setups…";
+      arenaControls.classList.add("hidden");
+      arenaSetupPromise ??= (async () => {
+        const presets = await loadArenaPresets(mod);
+        for (const [sel, ta, defIdx] of [
+          [arenaSelA, arenaJsonA, 0],
+          [arenaSelB, arenaJsonB, Math.min(1, presets.length - 1)],
+        ]) {
+          sel.innerHTML = "";
+          presets.forEach((entry, idx) => {
+            const opt = document.createElement("option");
+            opt.value = String(idx);
+            opt.textContent = `${entry.name || `Entry ${idx + 1}`} (${entry.brain === 1 ? "Network" : "Rules"})`;
+            sel.appendChild(opt);
+          });
+          sel.value = String(defIdx);
+          ta.value = JSON.stringify(presets[defIdx], null, 2);
+          sel.addEventListener("change", () => {
+            const picked = presets[Number(sel.value)];
+            if (picked) {
+              ta.value = JSON.stringify(picked, null, 2);
+              validateArenaJson(ta, ta === arenaJsonA ? arenaValidA : arenaValidB);
+            }
+          });
+        }
+        arenaViewer?.mountSliders(mod, (side, entry) =>
+          showValidEntry(side, side === "a" ? arenaValidA : arenaValidB, entry),
+        );
+        arenaJsonA.addEventListener("input", () => validateArenaJson(arenaJsonA, arenaValidA));
+        arenaJsonB.addEventListener("input", () => validateArenaJson(arenaJsonB, arenaValidB));
+        validateArenaJson(arenaJsonA, arenaValidA);
+        validateArenaJson(arenaJsonB, arenaValidB);
+
+        btnArenaCancel.addEventListener("click", () => {
+          if (typeof activeArenaCancel === "function") activeArenaCancel();
+        });
+
+        btnArenaRun.addEventListener("click", async () => {
+          if (loaded.isStandin) return;
+          const setup = readArenaSetup();
+          if (!setup) return;
+          const { a: entryA, b: entryB, seed, ticks } = setup;
+
+          let cancelled = false;
+          let matchHandle = null;
+          activeArenaCancel = () => {
+            cancelled = true;
+            if (matchHandle && typeof matchHandle.cancel === "function") {
+              try {
+                matchHandle.cancel();
+              } catch {
+                // Ignore cancel errors
+              }
+            }
+          };
+
+          btnArenaRun.disabled = btnArenaWatch.disabled = true;
+          btnArenaCancel.classList.remove("hidden");
+          arenaOutput.classList.remove("hidden");
+          arenaOutput.textContent = "Running match…";
+          arenaProgress.textContent = `0 / ${ticks} ticks (0%)`;
+
+          try {
+            let result;
+            // Show "Running" before the world is built
+            await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+            if (typeof mod.createMatch === "function" && !cancelled) {
+              matchHandle = mod.createMatch(engine, entryA, entryB, { seed, ticks, maxAnts: ARENA_MAX_ANTS });
+              await nextTurn(); // building the world and running it are separate turns
+              while (!cancelled) {
+                const start = performance.now();
+                let prog;
+                do {
+                  prog = matchHandle.step(ARENA_CHUNK_TICKS);
+                } while (!prog.done && performance.now() - start < ARENA_BUDGET_MS);
+                const doneTicks = prog?.ticksDone ?? 0;
+                const totalTicks = prog?.ticksTotal ?? ticks;
+                const pct = totalTicks > 0 ? Math.min(100, Math.round((doneTicks / totalTicks) * 100)) : 0;
+                arenaProgress.textContent = `${doneTicks} / ${totalTicks} ticks (${pct}%)`;
+                if (prog?.done) break;
+                await nextTurn();
+              }
+              if (cancelled) {
+                arenaProgress.textContent = "Match cancelled.";
+                arenaOutput.textContent = "Match cancelled by user.";
+                return;
+              }
+              result = matchHandle.result();
+            } else {
+              // Synchronous fallback while arena/index.js createMatch is landing
+              await new Promise((r) => setTimeout(r, 0));
+              if (cancelled) {
+                arenaProgress.textContent = "Match cancelled.";
+                arenaOutput.textContent = "Match cancelled by user.";
+                return;
+              }
+              result = await mod.playMatch(engine, entryA, entryB, { seed, ticks, maxAnts: ARENA_MAX_ANTS });
+              arenaProgress.textContent = `${ticks} / ${ticks} ticks (100%)`;
+            }
+
+            arenaOutput.textContent = JSON.stringify(
+              result,
+              (_k, v) => (typeof v === "bigint" ? `0x${v.toString(16)}` : v),
+              2
+            );
+            if (result && result.a && result.b) {
+              arenaProgress.textContent = `Done: ${result.a.name} (${result.a.score}) vs ${result.b.name} (${result.b.score}) — hash ${result.ant_hash}`;
+            }
+          } catch (err) {
+            arenaProgress.textContent = "Match failed.";
+            arenaOutput.textContent = `Match failed: ${err && err.message ? err.message : String(err)}`;
+          } finally {
+            activeArenaCancel = null;
+            btnArenaRun.disabled = btnArenaWatch.disabled = loaded.isStandin;
+            btnArenaCancel.classList.add("hidden");
+          }
+        });
+        arenaSetupDone = true;
+      })();
+      await arenaSetupPromise;
+    }
     // The stand-in does not match the engine's hashes, so its scores would mean nothing.
     arenaStatus.textContent = loaded.isStandin
       ? "Scored matches are off: the page is running its JavaScript stand-in, not the WebAssembly engine. You can still check entries below."
       : "Ready. Pick two colonies below, or paste your own setups.";
     btnArenaRun.disabled = btnArenaWatch.disabled = loaded.isStandin;
     arenaControls.classList.remove("hidden");
-
-    if (!arenaSetupDone) {
-      arenaSetupDone = true;
-      const presets = await loadArenaPresets(mod);
-      for (const [sel, ta, defIdx] of [
-        [arenaSelA, arenaJsonA, 0],
-        [arenaSelB, arenaJsonB, Math.min(1, presets.length - 1)],
-      ]) {
-        sel.innerHTML = "";
-        presets.forEach((entry, idx) => {
-          const opt = document.createElement("option");
-          opt.value = String(idx);
-          opt.textContent = `${entry.name || `Entry ${idx + 1}`} (${entry.brain === 1 ? "Network" : "Rules"})`;
-          sel.appendChild(opt);
-        });
-        sel.value = String(defIdx);
-        ta.value = JSON.stringify(presets[defIdx], null, 2);
-        sel.addEventListener("change", () => {
-          const picked = presets[Number(sel.value)];
-          if (picked) {
-            ta.value = JSON.stringify(picked, null, 2);
-            validateArenaJson(ta, ta === arenaJsonA ? arenaValidA : arenaValidB);
-          }
-        });
-      }
-      arenaJsonA.addEventListener("input", () => validateArenaJson(arenaJsonA, arenaValidA));
-      arenaJsonB.addEventListener("input", () => validateArenaJson(arenaJsonB, arenaValidB));
-      validateArenaJson(arenaJsonA, arenaValidA);
-      validateArenaJson(arenaJsonB, arenaValidB);
-
-      btnArenaCancel.addEventListener("click", () => {
-        if (typeof activeArenaCancel === "function") activeArenaCancel();
-      });
-
-      btnArenaRun.addEventListener("click", async () => {
-        if (loaded.isStandin) return;
-        const setup = readArenaSetup();
-        if (!setup) return;
-        const { a: entryA, b: entryB, seed, ticks } = setup;
-
-        let cancelled = false;
-        let matchHandle = null;
-        activeArenaCancel = () => {
-          cancelled = true;
-          if (matchHandle && typeof matchHandle.cancel === "function") {
-            try {
-              matchHandle.cancel();
-            } catch {
-              // Ignore cancel errors
-            }
-          }
-        };
-
-        btnArenaRun.disabled = btnArenaWatch.disabled = true;
-        btnArenaCancel.classList.remove("hidden");
-        arenaOutput.classList.remove("hidden");
-        arenaOutput.textContent = "Running match…";
-        arenaProgress.textContent = `0 / ${ticks} ticks (0%)`;
-
-        try {
-          let result;
-          // Show "Running" before the world is built
-          await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
-          if (typeof mod.createMatch === "function" && !cancelled) {
-            matchHandle = mod.createMatch(engine, entryA, entryB, { seed, ticks, maxAnts: ARENA_MAX_ANTS });
-            await nextTurn(); // building the world and running it are separate turns
-            while (!cancelled) {
-              const start = performance.now();
-              let prog;
-              do {
-                prog = matchHandle.step(ARENA_CHUNK_TICKS);
-              } while (!prog.done && performance.now() - start < ARENA_BUDGET_MS);
-              const doneTicks = prog?.ticksDone ?? 0;
-              const totalTicks = prog?.ticksTotal ?? ticks;
-              const pct = totalTicks > 0 ? Math.min(100, Math.round((doneTicks / totalTicks) * 100)) : 0;
-              arenaProgress.textContent = `${doneTicks} / ${totalTicks} ticks (${pct}%)`;
-              if (prog?.done) break;
-              await nextTurn();
-            }
-            if (cancelled) {
-              arenaProgress.textContent = "Match cancelled.";
-              arenaOutput.textContent = "Match cancelled by user.";
-              return;
-            }
-            result = matchHandle.result();
-          } else {
-            // Synchronous fallback while arena/index.js createMatch is landing
-            await new Promise((r) => setTimeout(r, 0));
-            if (cancelled) {
-              arenaProgress.textContent = "Match cancelled.";
-              arenaOutput.textContent = "Match cancelled by user.";
-              return;
-            }
-            result = await mod.playMatch(engine, entryA, entryB, { seed, ticks, maxAnts: ARENA_MAX_ANTS });
-            arenaProgress.textContent = `${ticks} / ${ticks} ticks (100%)`;
-          }
-
-          arenaOutput.textContent = JSON.stringify(
-            result,
-            (_k, v) => (typeof v === "bigint" ? `0x${v.toString(16)}` : v),
-            2
-          );
-          if (result && result.a && result.b) {
-            arenaProgress.textContent = `Done: ${result.a.name} (${result.a.score}) vs ${result.b.name} (${result.b.score}) — hash ${result.ant_hash}`;
-          }
-        } catch (err) {
-          arenaProgress.textContent = "Match failed.";
-          arenaOutput.textContent = `Match failed: ${err && err.message ? err.message : String(err)}`;
-        } finally {
-          activeArenaCancel = null;
-          btnArenaRun.disabled = btnArenaWatch.disabled = loaded.isStandin;
-          btnArenaCancel.classList.add("hidden");
-        }
-      });
-    }
   }
 
   // The glossary is something to look up, so leaving it puts the visitor back where they were.
@@ -2359,7 +2379,7 @@ async function boot() {
   syncCanvasSize();
   createFreshWorld();
   placeCharts();
-  mountArenaViewer({
+  arenaViewer = mountArenaViewer({
     engine,
     moduleBytes: loaded.moduleBytes,
     isStandin: loaded.isStandin,

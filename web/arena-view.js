@@ -28,20 +28,17 @@ export const DEFAULT_NETWORK_WEIGHTS = Object.freeze([
   0.001, -0.2892, 1.6645,
 ]);
 
-export const DEFAULT_SLIDER_VALUES = Object.freeze({
-  speed: 0.6,
-  outside: 0.35,
-  brood: 0.5,
-});
+export const DEFAULT_SLIDER_VALUES = Object.freeze({ speed: 0.6, outside: 0.35, brood: 0.5 });
+export const SLIDERS_INVALID_MSG = "Fix the setup to use the sliders";
 
 const SLIDER_KEYS = ["speed", "outside", "brood"];
+const hasOwn = (obj, key) => Boolean(obj && Object.prototype.hasOwnProperty.call(obj, key));
 
 /** All 72 starting genes for a setup that has none: rules uses 64 zeros, network keeps its starting weights. */
 export function defaultGenesForBrain(brain) {
-  if (brain === 1) {
-    return [...DEFAULT_TRAIT_GENES, ...DEFAULT_NETWORK_WEIGHTS, 0, 0, 0, 0, 0];
-  }
-  return [...DEFAULT_TRAIT_GENES, ...new Array(64).fill(0)];
+  return brain === 1
+    ? [...DEFAULT_TRAIT_GENES, ...DEFAULT_NETWORK_WEIGHTS, 0, 0, 0, 0, 0]
+    : [...DEFAULT_TRAIT_GENES, ...new Array(64).fill(0)];
 }
 
 /** Formats a slider readout without hiding extra decimals from hand-edited JSON. */
@@ -49,6 +46,15 @@ export function formatSliderValue(value) {
   if (typeof value !== "number" || !Number.isFinite(value)) return "—";
   const rounded = Math.round(value * 100) / 100;
   return Math.abs(value - rounded) < 1e-9 ? (Object.is(rounded, -0) ? 0 : rounded).toFixed(2) : String(value);
+}
+
+/** Extracts the three slider values from a validated entry object. */
+export function sliderValuesFromEntry(entry) {
+  return {
+    speed: Array.isArray(entry.genes) ? entry.genes[0] : DEFAULT_SLIDER_VALUES.speed,
+    outside: hasOwn(entry.settings, "5") ? entry.settings["5"] : DEFAULT_SLIDER_VALUES.outside,
+    brood: hasOwn(entry.settings, "7") ? entry.settings["7"] : DEFAULT_SLIDER_VALUES.brood,
+  };
 }
 
 function safeCheckEntry(arena, rawText) {
@@ -61,203 +67,49 @@ function safeCheckEntry(arena, rawText) {
   }
 }
 
-function normalizeSliderNumber(rawValue) {
-  const clamped = rawValue < 0 ? 0 : rawValue > 1 ? 1 : rawValue;
-  const rounded = Math.round(clamped * 100) / 100;
-  return Object.is(rounded, -0) ? 0 : rounded;
-}
-
-function formatEntryJson(entry) {
-  const lines = [
-    `  "format": ${JSON.stringify(entry.format)}`,
-    `  "name": ${JSON.stringify(entry.name)}`,
-    `  "author": ${JSON.stringify(entry.author)}`,
-    `  "brain": ${JSON.stringify(entry.brain)}`,
-  ];
-  if (Array.isArray(entry.genes)) {
-    const rows = [];
-    for (let i = 0; i < entry.genes.length; i += 8) {
-      rows.push(`    ${entry.genes.slice(i, i + 8).join(", ")}`);
-    }
-    lines.push(`  "genes": [\n${rows.join(",\n")}\n  ]`);
-  }
-  if (entry.settings && Object.keys(entry.settings).length > 0) {
-    const sLines = Object.keys(entry.settings)
-      .sort()
-      .map((k) => `    ${JSON.stringify(k)}: ${JSON.stringify(entry.settings[k])}`);
-    lines.push(`  "settings": {\n${sLines.join(",\n")}\n  }`);
-  }
-  if (entry.notes !== undefined) {
-    lines.push(`  "notes": ${JSON.stringify(entry.notes)}`);
-  }
-  return `{\n${lines.join(",\n")}\n}`;
-}
-
 /** Reads the three slider values from setup JSON without modifying it and without throwing. */
 export function readSliderState(arena, rawText) {
   const checked = safeCheckEntry(arena, rawText);
-  if (!checked) return { valid: false, entry: null, values: null };
-  const { entry } = checked;
-  const hasSetting = (k) => Boolean(entry.settings && Object.prototype.hasOwnProperty.call(entry.settings, k));
-  return {
-    valid: true,
-    entry,
-    values: {
-      speed: Array.isArray(entry.genes) ? entry.genes[0] : DEFAULT_SLIDER_VALUES.speed,
-      outside: hasSetting("5") ? entry.settings["5"] : DEFAULT_SLIDER_VALUES.outside,
-      brood: hasSetting("7") ? entry.settings["7"] : DEFAULT_SLIDER_VALUES.brood,
-    },
-  };
+  return checked
+    ? { valid: true, entry: checked.entry, values: sliderValuesFromEntry(checked.entry) }
+    : { valid: false, entry: null, values: null };
 }
 
 /**
- * Applies one slider move to a valid setup and returns `{ ok, entry, values, text }`.
- * Invalid setups are never overwritten and never throw.
+ * Applies one slider move directly to the parsed original setup object and writes it back with
+ * JSON.stringify(next, null, 2). Invalid setups are never overwritten and never throw.
  */
 export function applySliderChange(arena, rawText, key, rawValue) {
-  if (!SLIDER_KEYS.includes(key) || typeof rawValue !== "number" || !Number.isFinite(rawValue)) {
-    return { ok: false, entry: null, values: null, text: rawText };
+  const fail = { ok: false, entry: null, values: null, text: rawText };
+  if (!SLIDER_KEYS.includes(key) || typeof rawValue !== "number" || !Number.isFinite(rawValue)) return fail;
+  const checked = safeCheckEntry(arena, rawText);
+  if (!checked) return fail;
+  let next;
+  try {
+    next = JSON.parse(rawText);
+  } catch {
+    return fail;
   }
-  const state = readSliderState(arena, rawText);
-  if (!state.valid) {
-    return { ok: false, entry: null, values: null, text: rawText };
-  }
-  const value = normalizeSliderNumber(rawValue);
-  const next = {
-    format: state.entry.format,
-    name: state.entry.name,
-    author: state.entry.author,
-    brain: state.entry.brain,
-  };
+  const clamped = rawValue < 0 ? 0 : rawValue > 1 ? 1 : rawValue;
+  const rounded = Math.round(clamped * 100) / 100;
+  const value = Object.is(rounded, -0) ? 0 : rounded;
   if (key === "speed") {
-    next.genes = Array.isArray(state.entry.genes) ? state.entry.genes.slice() : defaultGenesForBrain(state.entry.brain);
+    if (!Array.isArray(next.genes)) next.genes = defaultGenesForBrain(checked.entry.brain);
     next.genes[0] = value;
-  } else if (Array.isArray(state.entry.genes)) {
-    next.genes = state.entry.genes.slice();
-  }
-  if (key === "outside" || key === "brood") {
+  } else {
     const settingKey = key === "outside" ? "5" : "7";
-    next.settings = { ...(state.entry.settings || {}), [settingKey]: value };
-  } else if (state.entry.settings) {
-    next.settings = { ...state.entry.settings };
+    if (!next.settings || typeof next.settings !== "object" || Array.isArray(next.settings)) next.settings = {};
+    next.settings[settingKey] = value;
   }
-  if (state.entry.notes !== undefined) {
-    next.notes = state.entry.notes;
-  }
-  const text = formatEntryJson(next);
+  const text = JSON.stringify(next, null, 2);
   const verified = safeCheckEntry(arena, text);
-  if (!verified) {
-    return { ok: false, entry: null, values: null, text: rawText };
-  }
-  return {
-    ok: true,
-    entry: verified.entry,
-    values: { ...state.values, [key]: value },
-    text,
-  };
-}
-
-function mountArenaSliders(el, page) {
-  let arenaMod = null;
-  let arenaPromise = null;
-  const getArena = () => {
-    if (arenaMod) return Promise.resolve(arenaMod);
-    arenaPromise ??= Promise.resolve(page.loadArena()).then((mod) => {
-      if (mod) arenaMod = mod;
-      else arenaPromise = null;
-      return mod;
-    });
-    return arenaPromise;
-  };
-
-  for (const side of ["a", "b"]) {
-    const select = el(`arena-select-${side}`);
-    const textarea = el(`arena-json-${side}`);
-    const validEl = el(`arena-valid-${side}`);
-    const sliders = {
-      speed: el(`arena-slider-${side}-speed`),
-      outside: el(`arena-slider-${side}-outside`),
-      brood: el(`arena-slider-${side}-brood`),
-    };
-    const outputs = {
-      speed: el(`arena-val-${side}-speed`),
-      outside: el(`arena-val-${side}-outside`),
-      brood: el(`arena-val-${side}-brood`),
-    };
-    if (!textarea || SLIDER_KEYS.some((k) => !sliders[k] || !outputs[k])) continue;
-
-    let writing = false;
-    let syncToken = 0;
-
-    const renderReadState = (state) => {
-      for (const k of SLIDER_KEYS) {
-        sliders[k].disabled = !state.valid;
-        if (state.valid) {
-          sliders[k].value = String(state.values[k]);
-          outputs[k].textContent = formatSliderValue(state.values[k]);
-        } else {
-          outputs[k].textContent = "—";
-        }
-      }
-    };
-
-    const syncFromText = () => {
-      if (writing) return;
-      const run = (arena) => {
-        if (!arena || writing) return;
-        renderReadState(readSliderState(arena, textarea.value));
-      };
-      if (arenaMod) {
-        run(arenaMod);
-      } else {
-        const token = ++syncToken;
-        getArena().then((arena) => {
-          if (token === syncToken) run(arena);
-        });
-      }
-    };
-
-    const onSliderInput = (key) => {
-      const apply = (arena) => {
-        if (!arena) return;
-        const updated = applySliderChange(arena, textarea.value, key, Number(sliders[key].value));
-        if (!updated.ok) {
-          renderReadState(readSliderState(arena, textarea.value));
-          return;
-        }
-        for (const k of SLIDER_KEYS) {
-          outputs[k].textContent = formatSliderValue(updated.values[k]);
-        }
-        writing = true;
-        try {
-          textarea.value = updated.text;
-          textarea.dispatchEvent(new Event("input", { bubbles: true }));
-        } finally {
-          writing = false;
-        }
-      };
-      if (arenaMod) apply(arenaMod);
-      else getArena().then(apply);
-    };
-
-    for (const k of SLIDER_KEYS) {
-      sliders[k].addEventListener("input", () => onSliderInput(k));
-    }
-    textarea.addEventListener("input", syncFromText);
-    if (select) {
-      select.addEventListener("change", () => queueMicrotask(syncFromText));
-    }
-    if (validEl && typeof MutationObserver !== "undefined") {
-      const observer = new MutationObserver(() => syncFromText());
-      observer.observe(validEl, { childList: true, characterData: true, subtree: true });
-    }
-    if (textarea.value.length > 0) syncFromText();
-  }
+  return verified ? { ok: true, entry: verified.entry, values: sliderValuesFromEntry(verified.entry), text } : fail;
 }
 
 /**
  * `page` is what app.js gives: engine, moduleBytes, isStandin, loadArena(), readSetup() (the two entries, seed and
  * ticks of the form, or null), showMatch(world, brains, restart), hideMatch(), openArena(), finish().
+ * Returns `{ mountSliders(arena, onEntry), syncSliders(side, entry) }`.
  */
 export function mountArenaViewer(page) {
   const el = (id) => document.getElementById(id);
@@ -273,7 +125,52 @@ export function mountArenaViewer(page) {
   const NO_STANDIN = "A match cannot be watched: the ant engine did not load, so the page runs a simpler stand-in. Reload the page or try a recent browser.";
   const clock = (tick) => `${Math.floor(tick / 1800)}:${String(Math.floor(tick / 30) % 60).padStart(2, "0")}`; // 30 ticks a second
 
-  mountArenaSliders(el, page);
+  const sideUi = Object.fromEntries(
+    ["a", "b"].map((side) => [
+      side,
+      {
+        textarea: el(`arena-json-${side}`),
+        statusEl: el(`arena-sliders-status-${side}`),
+        genesNote: el(`arena-genes-note-${side}`),
+        sliders: Object.fromEntries(SLIDER_KEYS.map((k) => [k, el(`arena-slider-${side}-${k}`)])),
+        outputs: Object.fromEntries(SLIDER_KEYS.map((k) => [k, el(`arena-val-${side}-${k}`)])),
+      },
+    ]),
+  );
+
+  function syncSliders(side, entry) {
+    const ui = sideUi[side];
+    if (!ui || SLIDER_KEYS.some((k) => !ui.sliders[k] || !ui.outputs[k])) return;
+    const values = entry ? sliderValuesFromEntry(entry) : null;
+    for (const k of SLIDER_KEYS) {
+      ui.sliders[k].disabled = !values;
+      if (values) ui.sliders[k].value = String(values[k]);
+      ui.outputs[k].textContent = values ? formatSliderValue(values[k]) : "—";
+    }
+    if (ui.statusEl) ui.statusEl.textContent = values ? "" : SLIDERS_INVALID_MSG;
+    if (ui.genesNote) ui.genesNote.classList.toggle("hidden", !entry || Array.isArray(entry.genes));
+  }
+
+  let slidersMounted = false;
+  function mountSliders(arena, onEntry) {
+    if (slidersMounted) return;
+    slidersMounted = true;
+    for (const side of ["a", "b"]) {
+      const ui = sideUi[side];
+      if (!ui.textarea || SLIDER_KEYS.some((k) => !ui.sliders[k])) continue;
+      for (const k of SLIDER_KEYS) {
+        ui.sliders[k].addEventListener("input", () => {
+          const updated = applySliderChange(arena, ui.textarea.value, k, Number(ui.sliders[k].value));
+          if (!updated.ok) {
+            syncSliders(side, null);
+            return;
+          }
+          ui.textarea.value = updated.text;
+          onEntry(side, updated.entry);
+        });
+      }
+    }
+  }
 
   let current = null; // { watch, a, b, spec, recorded }
   let moduleSha256 = null; // of the loaded engine, worked out for the first recorded match
@@ -426,4 +323,6 @@ export function mountArenaViewer(page) {
   }
   window.addEventListener("hashchange", openLink);
   openLink();
+
+  return { mountSliders, syncSliders };
 }

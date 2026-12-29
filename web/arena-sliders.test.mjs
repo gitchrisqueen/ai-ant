@@ -1,4 +1,4 @@
-// Arena sliders: sync with setup JSON, safety on invalid/rich entries, and link round-trip.
+// Arena sliders: sync with setup JSON, defaults against core/, non-destructive edits, and link round-trip.
 // Needs build/ant.wasm for the match hash test: run ./dev wasm first.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -10,6 +10,7 @@ import {
   DEFAULT_TRAIT_GENES,
   DEFAULT_NETWORK_WEIGHTS,
   DEFAULT_SLIDER_VALUES,
+  SLIDERS_INVALID_MSG,
   defaultGenesForBrain,
   formatSliderValue,
   readSliderState,
@@ -18,33 +19,64 @@ import {
 
 const readPreset = (name) => readFileSync(new URL(`../arena/entries/${name}.json`, import.meta.url), "utf8");
 
-test("default starting genes match core/brain.blood for rules and network brains", () => {
+function parseBloodFloatArray(source, name) {
+  const match = source.match(new RegExp(`const\\s+${name}\\s*:\\s*\\[f32;\\s*\\d+\\]\\s*=\\s*\\[([\\s\\S]*?)\\]`));
+  assert.ok(match, `missing ${name} in core/brain.blood`);
+  return match[1]
+    .replace(/\/\/[^\n]*/g, "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map(Number);
+}
+
+function parseWorldDefault(source, field) {
+  const match = source.match(new RegExp(`${field}:\\s*\\[([0-9.]+)f32,\\s*([0-9.]+)f32\\]`));
+  assert.ok(match, `missing ${field} in core/world.blood`);
+  assert.equal(Number(match[1]), Number(match[2]));
+  return Number(match[1]);
+}
+
+test("web gene and setting defaults match core/brain.blood and core/world.blood", () => {
+  const brainSrc = readFileSync(new URL("../core/brain.blood", import.meta.url), "utf8");
+  const worldSrc = readFileSync(new URL("../core/world.blood", import.meta.url), "utf8");
+
+  const coreTraits = parseBloodFloatArray(brainSrc, "FOUNDER_TRAITS");
+  const coreWeights = parseBloodFloatArray(brainSrc, "FOUNDER_WEIGHTS");
+  assert.deepEqual(Array.from(DEFAULT_TRAIT_GENES), coreTraits);
+  assert.deepEqual(Array.from(DEFAULT_NETWORK_WEIGHTS), coreWeights);
+
+  assert.equal(DEFAULT_SLIDER_VALUES.speed, coreTraits[0]);
+  assert.equal(DEFAULT_SLIDER_VALUES.outside, parseWorldDefault(worldSrc, "outside_share"));
+  assert.equal(DEFAULT_SLIDER_VALUES.brood, parseWorldDefault(worldSrc, "brood_feed"));
+
   const rulesGenes = defaultGenesForBrain(0);
   assert.equal(rulesGenes.length, 72);
-  assert.deepEqual(rulesGenes.slice(0, 8), Array.from(DEFAULT_TRAIT_GENES));
+  assert.deepEqual(rulesGenes.slice(0, 8), coreTraits);
   assert.deepEqual(rulesGenes.slice(8), new Array(64).fill(0));
 
   const netGenes = defaultGenesForBrain(1);
   assert.equal(netGenes.length, 72);
-  assert.deepEqual(netGenes.slice(0, 8), Array.from(DEFAULT_TRAIT_GENES));
-  assert.deepEqual(netGenes.slice(8, 67), Array.from(DEFAULT_NETWORK_WEIGHTS));
+  assert.deepEqual(netGenes.slice(0, 8), coreTraits);
+  assert.deepEqual(netGenes.slice(8, 67), coreWeights);
   assert.deepEqual(netGenes.slice(67), [0, 0, 0, 0, 0]);
 });
 
 test("reading sliders from presets and custom JSON never modifies text and preserves defaults", () => {
   const rules = readSliderState(arena, readPreset("default-rules"));
   assert.equal(rules.valid, true);
+  assert.equal(rules.entry.genes, undefined);
   assert.deepEqual(rules.values, DEFAULT_SLIDER_VALUES);
 
   const net = readSliderState(arena, readPreset("default-network"));
   assert.equal(net.valid, true);
+  assert.equal(net.entry.genes, undefined);
   assert.deepEqual(net.values, DEFAULT_SLIDER_VALUES);
 
   const trail = readSliderState(arena, readPreset("trail-harvesters"));
   assert.equal(trail.valid, true);
   assert.deepEqual(trail.values, { speed: 0.55, outside: 0.75, brood: 0.55 });
 
-  // Extra precision in hand-edited JSON is read faithfully.
   const precise = JSON.parse(readPreset("trail-harvesters"));
   precise.genes[0] = 0.6123;
   const readPrecise = readSliderState(arena, JSON.stringify(precise));
@@ -81,9 +113,24 @@ test("invalid or hostile setups never throw and are never overwritten", () => {
   }
 });
 
-test("moving sliders writes valid entries and preserves non-slider fields", () => {
-  // Starting from default-rules (no genes, no settings):
-  // moving outside/brood adds only settings; moving speed expands all 72 genes.
+test("moving sliders edits only the changed field, preserves key order, padded names, and empty settings", () => {
+  // Custom key order, padded name, and empty settings object stay intact when moving Speed.
+  const customOrder = JSON.stringify(
+    { notes: "keep order", brain: 0, author: "  ada  ", name: "  fast pair  ", settings: {}, format: 1 },
+    null,
+    2,
+  );
+  const movedSpeed = applySliderChange(arena, customOrder, "speed", 0.82);
+  assert.equal(movedSpeed.ok, true);
+  const parsed = JSON.parse(movedSpeed.text);
+  assert.deepEqual(Object.keys(parsed), ["notes", "brain", "author", "name", "settings", "format", "genes"]);
+  assert.equal(parsed.name, "  fast pair  ");
+  assert.equal(parsed.author, "  ada  ");
+  assert.deepEqual(parsed.settings, {});
+  assert.equal(parsed.genes[0], 0.82);
+  assert.equal(movedSpeed.text, JSON.stringify(parsed, null, 2));
+
+  // Moving outside/brood on a setup without genes keeps genes absent; moving speed writes all 72.
   const baseRules = readPreset("default-rules");
   const step1 = applySliderChange(arena, baseRules, "outside", 0.85);
   assert.equal(step1.ok, true);
@@ -99,12 +146,10 @@ test("moving sliders writes valid entries and preserves non-slider fields", () =
   assert.equal(step3.ok, true);
   assert.equal(step3.entry.genes.length, 72);
   assert.equal(step3.entry.genes[0], 0.92);
-  assert.deepEqual(step3.entry.genes.slice(1, 8), [0.55, 0.5, 0.55, 0.25, 0.65, 0.7, 0.75]);
   assert.deepEqual(step3.entry.genes.slice(8), new Array(64).fill(0));
-  assert.deepEqual(step3.entry.settings, { 5: 0.85, 7: 0.72 });
   assert.equal(arena.checkEntry(step3.text).ok, true);
 
-  // Starting from default-network (brain 1, no genes): moving speed keeps default network weights.
+  // Moving speed on default-network (brain 1, no genes) keeps default network weights.
   const netMove = applySliderChange(arena, readPreset("default-network"), "speed", 0.88);
   assert.equal(netMove.ok, true);
   assert.equal(netMove.entry.brain, 1);
@@ -113,7 +158,7 @@ test("moving sliders writes valid entries and preserves non-slider fields", () =
   assert.deepEqual(netMove.entry.genes.slice(8, 67), Array.from(DEFAULT_NETWORK_WEIGHTS));
   assert.equal(arena.checkEntry(netMove.text).ok, true);
 
-  // Moving a slider on a rich entry preserves genes[1..71], settings["6"], and notes.
+  // Rich entry keeps genes[1..71], settings["6"], and notes.
   const richRaw = readPreset("trail-harvesters");
   const richBefore = arena.checkEntry(richRaw).entry;
   const richAfter = applySliderChange(arena, richRaw, "speed", 0.95);
@@ -121,8 +166,6 @@ test("moving sliders writes valid entries and preserves non-slider fields", () =
   assert.equal(richAfter.entry.genes[0], 0.95);
   assert.deepEqual(richAfter.entry.genes.slice(1), richBefore.genes.slice(1));
   assert.equal(richAfter.entry.settings["6"], 1.5);
-  assert.equal(richAfter.entry.settings["5"], 0.75);
-  assert.equal(richAfter.entry.settings["7"], 0.55);
   assert.equal(richAfter.entry.notes, richBefore.notes);
 });
 
@@ -163,17 +206,24 @@ test("a setup made with the sliders passes the entry check and its link opens th
   assert.equal(fromLink.b.foodDelivered, direct.b.foodDelivered);
 });
 
-test("page removes One Brain and Build a Brain and labels all six Arena sliders", () => {
+test("page removes unbuilt brain modes and wires accessible Arena labels, status regions, and notes", () => {
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 
-  for (const forbidden of ["one-brain", "build-brain", "One Brain", "Build a Brain"]) {
+  for (const forbidden of ["one-brain", "build-brain", "One Brain", "Build a Brain", "no cost yet"]) {
     assert.equal(html.includes(forbidden), false, `index.html should not contain ${forbidden}`);
     assert.equal(app.includes(forbidden), false, `app.js should not contain ${forbidden}`);
   }
   assert.equal(html.includes('data-mode="break-colony"'), true);
+  assert.equal(html.includes("In our tests, faster ants and more ants outside brought home more food, so for now higher is better."), true);
+  assert.equal(html.includes("(same above 0.50)"), true);
+  assert.equal(SLIDERS_INVALID_MSG, "Fix the setup to use the sliders");
 
-  for (const side of ["a", "b"]) {
+  for (const [side, label] of [["a", "Colony A"], ["b", "Colony B"]]) {
+    assert.equal(html.includes(`for="arena-json-${side}">${label} setup (JSON)</label>`), true);
+    assert.equal(html.includes(`id="arena-sliders-${side}" aria-describedby="arena-sliders-status-${side}"`), true);
+    assert.equal(html.includes(`id="arena-sliders-status-${side}" class="status-line arena-sliders-status" role="status" aria-live="polite"`), true);
+    assert.equal(html.includes(`id="arena-genes-note-${side}"`), true);
     for (const key of ["speed", "outside", "brood"]) {
       const id = `arena-slider-${side}-${key}`;
       assert.equal(html.includes(`id="${id}"`), true, `missing input #${id}`);

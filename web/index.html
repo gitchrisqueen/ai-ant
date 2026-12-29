@@ -357,13 +357,14 @@
     <p>Two example colonies are already chosen, so you can press <strong>Watch match</strong> and see them play, with pause, speed and zoom. Use the sliders to change a colony without editing JSON, or edit its setup box directly.</p>
     <p id="arena-status" class="note-box">Checking for Arena module…</p>
     <div id="arena-controls" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
-      <p class="status-line arena-slider-note">Faster ants and more ants outside have no cost yet, so higher is simply better today.</p>
+      <p class="status-line arena-slider-note">In our tests, faster ants and more ants outside brought home more food, so for now higher is better.</p>
       <div class="arena-grid">
         <div class="arena-box col-a">
           <strong class="colony-name"><span class="swatch a"></span>Colony A Entry</strong>
           <select id="arena-select-a" aria-label="Pick Colony A entry"></select>
-          <fieldset class="arena-sliders" id="arena-sliders-a">
+          <fieldset class="arena-sliders" id="arena-sliders-a" aria-describedby="arena-sliders-status-a">
             <legend class="visually-hidden">Colony A sliders</legend>
+            <p id="arena-sliders-status-a" class="status-line arena-sliders-status" role="status" aria-live="polite"></p>
             <div class="slider-row">
               <span class="slider-head"><label for="arena-slider-a-speed">Speed</label><output class="slider-val" for="arena-slider-a-speed" id="arena-val-a-speed">0.60</output></span>
               <input type="range" id="arena-slider-a-speed" min="0" max="1" step="0.01" value="0.60">
@@ -373,19 +374,21 @@
               <input type="range" id="arena-slider-a-outside" min="0" max="1" step="0.01" value="0.35">
             </div>
             <div class="slider-row">
-              <span class="slider-head"><label for="arena-slider-a-brood">Food fed to brood</label><output class="slider-val" for="arena-slider-a-brood" id="arena-val-a-brood">0.50</output></span>
+              <span class="slider-head"><span><label for="arena-slider-a-brood">Food fed to brood</label> <span class="slider-hint">(same above 0.50)</span></span><output class="slider-val" for="arena-slider-a-brood" id="arena-val-a-brood">0.50</output></span>
               <input type="range" id="arena-slider-a-brood" min="0" max="1" step="0.01" value="0.50">
             </div>
+            <p id="arena-genes-note-a" class="status-line arena-genes-note hidden">Moving Speed writes one fixed set of genes into the setup. Switch examples and back, or remove &ldquo;genes&rdquo;, to go back.</p>
           </fieldset>
-          <label class="arena-json-label" for="arena-json-a">Setup (JSON)</label>
+          <label class="arena-json-label" for="arena-json-a">Colony A setup (JSON)</label>
           <textarea id="arena-json-a" spellcheck="false"></textarea>
           <p id="arena-valid-a" class="status-line"></p>
         </div>
         <div class="arena-box col-b">
           <strong class="colony-name"><span class="swatch b"></span>Colony B Entry</strong>
           <select id="arena-select-b" aria-label="Pick Colony B entry"></select>
-          <fieldset class="arena-sliders" id="arena-sliders-b">
+          <fieldset class="arena-sliders" id="arena-sliders-b" aria-describedby="arena-sliders-status-b">
             <legend class="visually-hidden">Colony B sliders</legend>
+            <p id="arena-sliders-status-b" class="status-line arena-sliders-status" role="status" aria-live="polite"></p>
             <div class="slider-row">
               <span class="slider-head"><label for="arena-slider-b-speed">Speed</label><output class="slider-val" for="arena-slider-b-speed" id="arena-val-b-speed">0.60</output></span>
               <input type="range" id="arena-slider-b-speed" min="0" max="1" step="0.01" value="0.60">
@@ -395,11 +398,12 @@
               <input type="range" id="arena-slider-b-outside" min="0" max="1" step="0.01" value="0.35">
             </div>
             <div class="slider-row">
-              <span class="slider-head"><label for="arena-slider-b-brood">Food fed to brood</label><output class="slider-val" for="arena-slider-b-brood" id="arena-val-b-brood">0.50</output></span>
+              <span class="slider-head"><span><label for="arena-slider-b-brood">Food fed to brood</label> <span class="slider-hint">(same above 0.50)</span></span><output class="slider-val" for="arena-slider-b-brood" id="arena-val-b-brood">0.50</output></span>
               <input type="range" id="arena-slider-b-brood" min="0" max="1" step="0.01" value="0.50">
             </div>
+            <p id="arena-genes-note-b" class="status-line arena-genes-note hidden">Moving Speed writes one fixed set of genes into the setup. Switch examples and back, or remove &ldquo;genes&rdquo;, to go back.</p>
           </fieldset>
-          <label class="arena-json-label" for="arena-json-b">Setup (JSON)</label>
+          <label class="arena-json-label" for="arena-json-b">Colony B setup (JSON)</label>
           <textarea id="arena-json-b" spellcheck="false"></textarea>
           <p id="arena-valid-b" class="status-line"></p>
         </div>
