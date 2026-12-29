@@ -285,6 +285,9 @@ export async function loadEngine(bytes) {
       return null;
     }
 
+    // Throwaway: run any scenario with key 26 on.
+    if (globalThis.process?.env?.KEY26 === "1" && !e.ant_set(handle, 0, 26, 1)) throw new Error("key 26 refused");
+
     let freed = false;
 
     return {

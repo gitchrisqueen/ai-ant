@@ -24,6 +24,8 @@ priv const WALL_PAD: f32 = 1.5
 priv const WALL_SKIN: f32 = 0.05
 // Headings tried around a blocked ant, as a step through the trig table (32 in a full turn).
 priv const FAN_STEP: u64 = 32
+// Key 26: how far a carrying ant's idea of home drifts, as a multiple of the step it walks.
+priv const HOME_DRIFT: f32 = 8.0
 priv const ANT_RECORD_FLOATS: u64 = 8
 priv const THING_RECORD_FLOATS: u64 = 5
 priv const STATS_FLOATS: u64 = 20
@@ -175,6 +177,10 @@ priv struct World {
     // Wall-following memory per ant (covered by ant_hash)
     ant_wall_side: Vec<i8>
     ant_wall_timer: Vec<u8>
+    // Key 26: where a carrying ant thinks home is, minus where it is (hashed only when on)
+    home_drift: bool
+    ant_err_x: Vec<f32>
+    ant_err_y: Vec<f32>
 
     // Per-tick phase scratch buffers (zero-alloc)
     ant_act_scent: Vec<f32>
@@ -378,6 +384,9 @@ priv fn world_new(
         ant_genes: Vec.filled<f32>(cap * GENES, 0.0f32)
         ant_wall_side: Vec.filled<i8>(cap, 0i8)
         ant_wall_timer: Vec.filled<u8>(cap, 0u8)
+        home_drift: false
+        ant_err_x: Vec.filled<f32>(cap, 0.0f32)
+        ant_err_y: Vec.filled<f32>(cap, 0.0f32)
 
         ant_act_scent: Vec.filled<f32>(cap, 0.0f32)
         ant_near_food: Vec.filled<i16>(cap, -1i16)
@@ -764,6 +773,8 @@ priv fn kill_ant_at(mut w: World, idx: u64) {
         w.ant_gen[idx] = w.ant_gen[last]
         w.ant_wall_side[idx] = w.ant_wall_side[last]
         w.ant_wall_timer[idx] = w.ant_wall_timer[last]
+        w.ant_err_x[idx] = w.ant_err_x[last]
+        w.ant_err_y[idx] = w.ant_err_y[last]
         let dst = idx * GENES
         let src = last * GENES
         for k in 0u64..GENES {

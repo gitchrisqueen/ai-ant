@@ -404,6 +404,11 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
         w.dig.held = value == 1.0f32
         return true
     }
+    if key == 26u32 {
+        if w.tick != 0u32 || !(value == 0.0f32 || value == 1.0f32) { return false }
+        w.home_drift = value == 1.0f32
+        return true
+    }
     false
 }
 
@@ -529,5 +534,12 @@ priv fn compute_hash(w: World) -> u64 {
     }
     // With keys 21 and 22 at 0 the hash is that of an engine without digging.
     if w.dig.mode != DIG_OFF || w.dig.held { h = dig_hash(w, h) }
+    if w.home_drift {
+        h = hash_u64(h, 26u64)
+        for i in 0u64..w.alive.to_u64() {
+            h = hash_f32(h, w.ant_err_x[i])
+            h = hash_f32(h, w.ant_err_y[i])
+        }
+    }
     h
 }

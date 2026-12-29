@@ -235,6 +235,19 @@ priv fn step_one_tick(mut w: World) {
         let ndx = nx_nest - x
         let ndy = ny_nest - y
         let nd2 = ndx * ndx + ndy * ndy
+        let vis_dist = sense_dist * 1.5f32 + 12.0f32
+        if w.home_drift && state == STATE_CARRY {
+            // It senses the nest from as far as it senses food. Farther out it has only its own idea.
+            let see = vis_dist + NEST_RADIUS
+            if nd2 <= see * see {
+                w.ant_err_x[i] = 0.0f32
+                w.ant_err_y[i] = 0.0f32
+            } else {
+                ndx += w.ant_err_x[i]
+                ndy += w.ant_err_y[i]
+                nd2 = ndx * ndx + ndy * ndy
+            }
+        }
         if nd2 > 1.0e-4f32 {
             let inv_nd = 1.0f32 / nd2.sqrt()
             let ux = ndx * inv_nd
@@ -247,7 +260,6 @@ priv fn step_one_tick(mut w: World) {
         }
 
         // Visible food direction (0, 0 when none or when carrying).
-        let vis_dist = sense_dist * 1.5f32 + 12.0f32
         let near_food = if state == STATE_SEARCH { find_nearest_food(w, x, y, vis_dist) } else { -1i32 }
         if near_food >= 0i32 {
             let fi = near_food.to_u64()
@@ -335,6 +347,13 @@ priv fn step_one_tick(mut w: World) {
         let step_d = (0.35f32 + 0.65f32 * a_speed) * top_speed * temp_rate
         let nx = x + nhx * step_d
         let ny = y + nhy * step_d
+        if w.home_drift && state == STATE_CARRY {
+            let drift = 2.0f32 * HOME_DRIFT * step_d
+            w.rng = world_rng_next(w.rng)
+            w.ant_err_x[i] += (rng_u01(w.rng) - 0.5f32) * drift
+            w.rng = world_rng_next(w.rng)
+            w.ant_err_y[i] += (rng_u01(w.rng) - 0.5f32) * drift
+        }
         let bounced = false
         let bhx = nhx
         let bhy = nhy
@@ -554,6 +573,8 @@ priv fn step_one_tick(mut w: World) {
             }
             w.ant_state[ai] = STATE_CARRY
             w.ant_fresh[ai] = 1.0f32
+            w.ant_err_x[ai] = 0.0f32
+            w.ant_err_y[ai] = 0.0f32
             w.ant_wall_timer[ai] = 0u8
             w.ant_wall_side[ai] = 0i8
             let nh = wrap_tau(w.ant_heading[ai] + std.f32.PI)
