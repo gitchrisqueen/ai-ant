@@ -256,11 +256,10 @@ async function simulation(page, url, expect, problems) {
   const report = (text) => problems.push(`${url}: ${text}`);
   if (expect.live) {
     const shown = await page.evaluate(BADGE);
-    // A missing stamp is a fault of the page. Another stamp is another build.
-    if (!shown.version || !shown.commit) report("the page shows no build stamp");
-    else if (shown.version !== expect.version || shown.commit !== expect.commit) {
-      report(`${OTHER_BUILD}the page shows version ${shown.version}, commit ${shown.commit}`);
-    }
+    // A part that is there and differs is another build. A part that is missing is a fault of the page.
+    if ((shown.version && shown.version !== expect.version) || (shown.commit && shown.commit !== expect.commit)) {
+      report(`${OTHER_BUILD}the page shows version ${shown.version || "(none)"}, commit ${shown.commit || "(none)"}`);
+    } else if (!shown.version || !shown.commit) report("the page shows no build stamp");
   }
   if (!(await page.until(() => page.evaluate("Boolean(window.__AI_ANT__)")))) return report("the simulation never started");
   const info = () => page.evaluate("window.__AI_ANT__.getInfo()");

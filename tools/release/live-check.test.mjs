@@ -106,6 +106,9 @@ test("another version, commit or stamp is NOT UPDATED, never BROKEN", async () =
     const answer = await run({ sites: [NEW], results: [[`${at}: ${OTHER_BUILD}the page links commit fff0000`, `${at}: uncaught: Error`]] });
     assert.match(answer.message, /^NOT UPDATED/);
   }
+  // Seen once, it counts for the whole run, also when later attempts fail in another way.
+  const once = [[`http://x/ai-ant/: ${OTHER_BUILD}the page links commit fff0000`], ["http://x/ai-ant/simulation/: the simulation never started"]];
+  assert.match((await run({ sites: [NEW], results: once })).message, /^NOT UPDATED/);
   const claimed = await run({ sites: [NEW], results: [[`http://x/ai-ant/: console error: ${OTHER_BUILD}`]] });
   assert.match(claimed.message, /^BROKEN/);
 });
@@ -209,6 +212,12 @@ test("live: an old page beside a current version.json is another build", { skip 
       ]);
     },
     stale,
+  );
+  const half = { "/simulation/": [simulation("0.1.0", ""), "text/html"] };
+  await site(
+    () => false,
+    async (base) => assert.deepEqual(await check(base, live), [`${base}simulation/: ${OTHER_BUILD}the page shows version 0.1.0, commit (none)`]),
+    half,
   );
 });
 

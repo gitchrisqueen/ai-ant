@@ -175,45 +175,25 @@ failed requests count.
 
 ### What to do
 
-1. Find what is deployed now. This lists the last deploys to the `github-pages` environment, newest first:
+This check alone is never a reason to roll back or to deploy something. It runs in one browser on one machine.
 
-   ```bash
-   gh api 'repos/{owner}/{repo}/deployments?environment=github-pages&per_page=10' --jq '.[] | "\(.id) \(.sha)"' |
-     while read -r id sha; do
-       echo "$sha $(gh api "repos/{owner}/{repo}/deployments/$id/statuses" --jq '.[0] | "\(.state) \(.log_url)"')"
-     done
-   ```
-
-   The deployed one is the first `success` line. A line above it that is still waiting or in progress means: wait.
-   The number after `/runs/` in its address names the run. A run titled `rebuild vX.Y.Z` deployed that tag. A run
-   titled `release` deployed the tag on that line's commit:
-
-   ```bash
-   gh run view "${deployed:?set deployed to that run number}" --json displayTitle --jq .displayTitle
-   git fetch origin --tags && git tag --points-at "${sha:?set sha to that line commit}" --list 'v*'
-   ```
-
-   If this does not give one tag for a `success` deploy, do nothing to the site and open an issue.
-
-2. Read the `::error::` line of the red job and the lines above it. A `live` job older than the deployed one says
-   `NOT UPDATED` although nothing is wrong.
-3. To run the check again, run only the `live` job. Do not use `--failed`: it can also run `assets` again, which
-   may write to the release. Set `run` to the number of the red run:
+1. If a newer release run has deployed since, stop: only the `live` job of the newest deploy counts.
+2. Read the `::error::` line of the red job and the lines above it.
+3. Wait at least 10 minutes and run the check again. Run only the `live` job. Do not use `--failed`: it can also run
+   `assets` again, which may write to the release. Set `run` to the number of the red run:
 
    ```bash
    job="$(gh run view "${run:?}" --json jobs --jq '.jobs[] | select(.name == "live") | .databaseId')"
    gh run rerun --job "${job:?}"
    ```
 
-| The job says | Meaning | Do |
-|---|---|---|
-| `NOT UPDATED` | The browser or `version.json` had another build, often a cached copy | Wait 10 minutes and run `live` again. If it stays, "Start a release run and watch it" with the tag that should be live. Never roll back for it |
-| `CHECK DID NOT RUN` | No browser started on the runner | Run `live` again. Never roll back for it |
-| `BROKEN` | The browser check found problems | Run `live` again, at least 10 minutes later |
+4. If it is red again, open the live site in a browser on another machine and use the simulation.
 
-**Roll back** ("Roll back the site", with the last good tag) only when `BROKEN` came from two runs of the job at
-least 10 minutes apart, on the version that is deployed now, and both list a fault of the page: it does not load,
-a script error, or ants that do not move.
+| The job says | Meaning | If it is red again |
+|---|---|---|
+| `NOT UPDATED` | The browser or `version.json` had another build, often a cached copy | Open an issue with the lines of both runs |
+| `CHECK DID NOT RUN` | No browser started on the runner | Open an issue about the check |
+| `BROKEN` | The browser check found problems | Open an issue with the lines of both runs. If the site is broken in your browser too, follow "Roll back the site" |
 
 ## Pages
 

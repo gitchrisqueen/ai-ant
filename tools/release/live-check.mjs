@@ -81,7 +81,8 @@ export async function liveCheck({
     if (problems.length === 0) return { ok: true, message: `live check passed: ${base} serves ${wanted} and works` };
     ran++;
     // Only the script writes this mark right after the address, so page text cannot claim it.
-    otherBuild = problems.some((problem) => problem.startsWith(`${base}: ${OTHER_BUILD}`) || problem.startsWith(`${base}simulation/: ${OTHER_BUILD}`));
+    // Once seen it counts for the whole run: the browser was getting mixed files.
+    otherBuild ||= problems.some((problem) => problem.startsWith(`${base}: ${OTHER_BUILD}`) || problem.startsWith(`${base}simulation/: ${OTHER_BUILD}`));
     for (const problem of problems) say(`attempt ${attempt} of ${ATTEMPTS}: ${problem}`);
   }
   if (ran === 0) {
