@@ -31,8 +31,3 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
-
-## Downloaded on request
-
-The optional AI models and their runtimes are not part of this repository or the site, and the published page
-does not offer them. A local build that turns them on downloads them only after you agree. Each keeps its own licence. See the table in [README.md](README.md#licence).

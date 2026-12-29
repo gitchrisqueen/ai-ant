@@ -975,7 +975,7 @@ async function boot() {
     for (let o = 0; o < n * THING_STRIDE; o += THING_STRIDE) {
       if (thingsBuf[o] === TOOL_TO_KIND[tool] && thingsBuf[o + 4] !== -2) count++;
     }
-    return count >= limit ? `The field already has ${limit} ${name}. Erase one first.` : "";
+    return count >= limit ? `The field already has ${limit} ${name}. Erase some first.` : "";
   }
 
   // One gesture at a time: "paint" uses the tool, "tap" waits to see whether a touch is a tap,
