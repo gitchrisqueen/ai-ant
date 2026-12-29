@@ -8,5 +8,5 @@ This is a prototype. Only the latest release and the `main` branch get fixes.
 What matters most here:
 
 - An Arena entry or a results file is data from someone else. It must never run as code or be inserted as HTML.
-- The page fetches only its own files and makes no requests to other sites.
+- The page fetches only its own files and makes no requests to other origins.
 - CI cancels a pull request run when a newer one replaces it. Each commit on `main` gets its own run.

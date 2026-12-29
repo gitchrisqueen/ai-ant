@@ -61,10 +61,10 @@ The Arena asks **"who is best?"**. The lab asks **"what does this change do, and
 | 1 | **Rules**: if-then sentences | Nest rules run today; the page has no editor |
 | 2 | **Network**: paste genes trained elsewhere | Works now, brain kind 1 |
 | 3 | **Program**: 64 steps, no loops | `design.md` stage 8 |
-| 4 | **Language model in the page** | Works on a graphics card, for the nest only |
+| 4 | **Language model in the page** | Removed (history below; see `research/browser-ai.md`) |
 | 5 | **Your own program or model, on your computer** | New, below |
 
-**Models choose a letter; they don't write.** On a real graphics card, the default model gave 1 valid JSON answer in 5, at 4 to 23 seconds each. The page now offers six lettered choices instead. Whether it chooses sensibly is not measured. A late or wrong answer means "no change", and the count is shown beside the result.
+**History: in-page models chose a letter, not JSON.** On a real graphics card, the former default model gave 1 valid JSON answer in 5, at 4 to 23 seconds each, so the page was changed to offer six lettered choices instead. The in-page model was later removed (see `research/browser-ai.md`).
 
 **Way 5, both directions:**
 

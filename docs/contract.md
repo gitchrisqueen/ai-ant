@@ -26,7 +26,7 @@ It has to run fast, and it has to be good enough to react to. It doesn't have to
 - Every random number comes from the seed. The same seed and inputs give the same `ant_hash`.
 - A replay is the same start settings plus the ordered list of accepted commands and the tick each was applied at. Commands take effect between ticks. `ant_step(h, N)` gives the same result as N calls of `ant_step(h, 1)`. Random state belongs to one world, and `ant_hash` covers it and the brood. The JavaScript stand-in doesn't have to match the hashes.
 - No memory allocation inside a step after start-up. Fixed-size arrays, one array per field.
-- No network requests from the page.
+- No network requests from the page to other origins.
 - Numbers in text are measured or have a source. Speed numbers below are targets.
 
 ## Brain (Blood)
