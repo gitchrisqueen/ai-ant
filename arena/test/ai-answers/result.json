@@ -116,138 +116,9 @@
     "middleFood": 3092.2,
     "beatsRandomPercent": 95.83333333333333
   },
-  "point3": [
-    {
-      "name": "claude-1.txt",
-      "food": 2995,
-      "beatsRandomPercent": 95.83333333333333,
-      "againstMaximum": {
-        "percent": -5.48472607927291,
-        "range": [
-          -8.200704980447172,
-          -2.7687471780986495
-        ]
-      },
-      "playsWell": false
-    },
-    {
-      "name": "claude-2.txt",
-      "food": 2829.35,
-      "beatsRandomPercent": 95.83333333333333,
-      "againstMaximum": {
-        "percent": -10.712257005806613,
-        "range": [
-          -12.740697346751546,
-          -8.683816664861682
-        ]
-      },
-      "playsWell": false
-    },
-    {
-      "name": "claude-3.txt",
-      "food": 2440.3,
-      "beatsRandomPercent": 87.5,
-      "againstMaximum": {
-        "percent": -22.989775309265337,
-        "range": [
-          -25.778745064607932,
-          -20.20080555392274
-        ]
-      },
-      "playsWell": false
-    },
-    {
-      "name": "claude-4.txt",
-      "food": 3007,
-      "beatsRandomPercent": 95.83333333333333,
-      "againstMaximum": {
-        "percent": -5.10603382984095,
-        "range": [
-          -7.126389750937007,
-          -3.0856779087448913
-        ]
-      },
-      "playsWell": false
-    },
-    {
-      "name": "codex-1.txt",
-      "food": 3169.95,
-      "beatsRandomPercent": 100,
-      "againstMaximum": {
-        "percent": 0.036291340570562984,
-        "range": [
-          -2.0830093262097775,
-          2.155592007350904
-        ]
-      },
-      "playsWell": false
-    },
-    {
-      "name": "codex-2.txt",
-      "food": 3201.2,
-      "beatsRandomPercent": 100,
-      "againstMaximum": {
-        "percent": 1.0224690734662962,
-        "range": [
-          -0.9013994625773137,
-          2.9463376095099063
-        ]
-      },
-      "playsWell": false
-    },
-    {
-      "name": "codex-3.txt",
-      "food": 3146.75,
-      "beatsRandomPercent": 95.83333333333333,
-      "againstMaximum": {
-        "percent": -0.6958470083312295,
-        "range": [
-          -2.8427017319236065,
-          1.4510077152611482
-        ]
-      },
-      "playsWell": false
-    },
-    {
-      "name": "codex-4.txt",
-      "food": 3143.1,
-      "beatsRandomPercent": 95.83333333333333,
-      "againstMaximum": {
-        "percent": -0.8110325675334511,
-        "range": [
-          -2.341679086682299,
-          0.719613951615397
-        ]
-      },
-      "playsWell": false
-    },
-    {
-      "name": "gemini-1.txt",
-      "food": 3084.1,
-      "beatsRandomPercent": 95.83333333333333,
-      "againstMaximum": {
-        "percent": -2.672936127240596,
-        "range": [
-          -5.883245800480192,
-          0.537373545999
-        ]
-      },
-      "playsWell": false
-    },
-    {
-      "name": "gemini-2.txt",
-      "food": 3100.3,
-      "beatsRandomPercent": 95.83333333333333,
-      "againstMaximum": {
-        "percent": -2.1617015905074477,
-        "range": [
-          -4.104744776388234,
-          -0.21865840462666064
-        ]
-      },
-      "playsWell": false
-    }
-  ],
+  "point3": {
+    "playsWell": []
+  },
   "ai": [
     {
       "name": "claude-1.txt",
@@ -260,6 +131,7 @@
           -2.7687471780986495
         ]
       },
+      "playsWell": false,
       "dropped": false
     },
     {
@@ -273,6 +145,7 @@
           -8.683816664861682
         ]
       },
+      "playsWell": false,
       "dropped": false
     },
     {
@@ -286,6 +159,7 @@
           -20.20080555392274
         ]
       },
+      "playsWell": false,
       "dropped": false
     },
     {
@@ -299,6 +173,7 @@
           -3.0856779087448913
         ]
       },
+      "playsWell": false,
       "dropped": false
     },
     {
@@ -312,6 +187,7 @@
           -8.184188509948957
         ]
       },
+      "playsWell": false,
       "dropped": true
     },
     {
@@ -325,6 +201,7 @@
           2.155592007350904
         ]
       },
+      "playsWell": false,
       "dropped": false
     },
     {
@@ -338,6 +215,7 @@
           2.9463376095099063
         ]
       },
+      "playsWell": false,
       "dropped": false
     },
     {
@@ -351,6 +229,7 @@
           1.4510077152611482
         ]
       },
+      "playsWell": false,
       "dropped": false
     },
     {
@@ -364,6 +243,7 @@
           0.719613951615397
         ]
       },
+      "playsWell": false,
       "dropped": false
     },
     {
@@ -377,6 +257,7 @@
           1.4657324051366416
         ]
       },
+      "playsWell": false,
       "dropped": true
     },
     {
@@ -390,6 +271,7 @@
           0.537373545999
         ]
       },
+      "playsWell": false,
       "dropped": false
     },
     {
@@ -403,6 +285,7 @@
           -0.21865840462666064
         ]
       },
+      "playsWell": false,
       "dropped": false
     }
   ],

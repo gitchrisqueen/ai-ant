@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { parseDropped, parseSeeds, verdict } from "../ai-setup-pass.mjs";
+import { middleFood, parseDropped, parseSeeds, verdict } from "../ai-setup-pass.mjs";
 import { SETTING_RANGES, checkEntry, createMatch, geneRange, scoreColonies } from "../index.js";
 import { OPTIONS } from "../options.js";
 import { convertAnswer, numbersOf, rulesText, MAX_ANSWER_BYTES } from "../setup.js";
@@ -84,7 +84,7 @@ test("an answer becomes an entry, with defaults named for what is left out", () 
 test("text and code marks around the JSON are ignored", () => {
   const json = '{ "name": "a", "body": { "speed": 1 } }';
   for (const wrapped of [`\`\`\`json\n${json}\n\`\`\``, `Here is my setup:\n\n${json}\n\nGood luck!`,
-    `I set {speed} high.\n\`\`\`\n${json}\n\`\`\``]) {
+    `I set speed high.\n\`\`\`\n${json}\n\`\`\``]) {
     assert.equal(convert(wrapped).ok, true, wrapped);
   }
 });
@@ -112,8 +112,8 @@ test("hostile answers are refused with a plain reason, or kept as plain text", (
     "broken JSON": ['{ "name": "a", ', /not valid JSON/],
     "no JSON": ["I cannot help with that.", /not valid JSON/],
     "nothing": ["  ", /no answer/],
-    "a list": ["[1, 2]", /not valid JSON/],
-    "200 nested brackets": [`${"[".repeat(200)}${"]".repeat(200)}`, /not valid JSON/],
+    "a list": ["[1, 2]", /not a list/],
+    "200 nested brackets": [`${"[".repeat(200)}${"]".repeat(200)}`, /not a list/],
     "200 brackets inside": [`{"body":{"speed":${"[".repeat(200)}${"]".repeat(200)}}}`, /speed must be a number/],
     "unknown field": [{ colour: 1 }, /unknown field "colour"/],
     "unknown name": [{ body: { colour: 1 } }, /unknown name "colour"/],
@@ -128,6 +128,12 @@ test("hostile answers are refused with a plain reason, or kept as plain text", (
     "long name": [{ name: "x".repeat(65) }, /at most 64 characters/],
     "long why": [{ why: "x".repeat(501) }, /at most 500 characters/],
     "direction characters": [{ name: "a\u202eb" }, /plain text/],
+    "a line break at the end of the name": [{ name: "a\n" }, /plain text/],
+    "a tab before the name": [{ name: "\ta" }, /plain text/],
+    ...Object.fromEntries([0x80, 0x9b, 0x9f, 0x61c, 0x2028, 0x2029].flatMap((code) => [
+      [`U+${code.toString(16)} in the name`, [{ name: `a${String.fromCharCode(code)}` }, /"name".*plain text/]],
+      [`U+${code.toString(16)} in the reason`, [{ why: `a${String.fromCharCode(code)}b` }, /"why".*plain text/]],
+    ])),
   };
   for (const [label, [answer, reason]] of Object.entries(refused)) {
     const out = convert(answer);
@@ -151,9 +157,8 @@ test("brief prints the rules text and setup prints the entry", () => {
       writeFileSync(file, text);
       return spawnSync(process.execPath, [CLI, "setup", file], { encoding: "utf8" });
     };
-    const good = setup('{ "name": "a\\u009b", "body": { "speed": 1 } }');
+    const good = setup('{ "name": "a", "body": { "speed": 1 } }');
     assert.equal(good.status, 0, good.stderr);
-    assert.equal(good.stdout.includes("\u009b"), false, "no raw control character reaches the terminal");
     assert.equal(checkEntry(good.stdout).ok, true);
     assert.match(good.stderr, /Defaults used for: sense_distance/);
     const bad = setup('{ "body": { "speed": 2 } }');
@@ -161,18 +166,23 @@ test("brief prints the rules text and setup prints the entry", () => {
     assert.match(bad.stderr, /speed is 2\./);
     assert.equal(bad.stdout, "");
     assert.match(setup("x".repeat(MAX_ANSWER_BYTES + 1)).stderr, /16 KiB/);
+    assert.match(setup(Buffer.from([0x7b, 0x22, 0xff, 0x22, 0x7d])).stderr, /not valid UTF-8/);
+    const folder = spawnSync(process.execPath, [CLI, "setup", dir], { encoding: "utf8" });
+    assert.equal(folder.status, 1);
+    assert.match(folder.stderr, /not a file/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test("an answer must be one object, not in a list, with no name written twice", () => {
+test("an answer is one object, alone or with text around it, and no name is written twice", () => {
   const refused = {
-    "200 lists around an object": [`${"[".repeat(200)}{}${"]".repeat(200)}`, /not inside a list/],
-    "a list of one object": ['[{ "name": "a" }]', /not inside a list/],
-    "an object later in a list": ['[1, { "name": "a" }]', /not inside a list/],
-    "a fenced object beside another": ['{ "body": { "speed": 9 } }\n```json\n{}\n```', /more than one/],
-    "two objects": ['{ "name": "a" } or { "name": "b" }', /more than one/],
+    "200 lists around an object": [`${"[".repeat(200)}{}${"]".repeat(200)}`, /not a list/],
+    "a list of one object": ['[{ "name": "a" }]', /not a list/],
+    "a single value": ['"speed"', /not a list/],
+    "a fenced object beside another": ['{ "body": { "speed": 9 } }\n```json\n{}\n```', /JSON object alone/],
+    "two objects": ['{ "name": "a" } or { "name": "b" }', /JSON object alone/],
+    "braces in the text around it": ['I set {speed} high: { "name": "a" }', /JSON object alone/],
     "a name twice": ['{ "body": { "speed": 2, "speed": 0.5 } }', /name "speed" is written twice/],
     "a part twice": ['{ "body": {}, "body": {} }', /name "body" is written twice/],
     "a name twice, once escaped": ['{ "name": "a", "n\\u0061me": "b" }', /name "name" is written twice/],
@@ -182,7 +192,10 @@ test("an answer must be one object, not in a list, with no name written twice", 
     assert.equal(out.ok, false, label);
     assert.match(out.errors.join(" "), reason, label);
   }
-  assert.equal(convert('See [1] about {speed}: { "why": "a } \\" { [ b" }').ok, true);
+  for (const fine of ['Speed is in [0, 1) and scent in [0, 2): { "name": "a" }', '] [{"name":"a"}]',
+    'See [1]: { "why": "a } \\" { [ b" }']) {
+    assert.equal(convert(fine).ok, true, fine);
+  }
 });
 
 test("the rules text gives both draws, as the Arena scores them", () => {
@@ -200,9 +213,13 @@ test("an answer that names no gene leaves the founders to the seed, as the slide
   assert.equal(convert({ body: { wander: 0.1 } }).entry.genes[0], 0.6);
 });
 
-test("point 2 needs ten playable entries, and the seeds can be passed in", () => {
+test("point 2 counts one answer that does not play as 0 food, and the seeds can be passed in", () => {
   const nine = { answers: 10, assistants: 3, valid: 9, middleBeats: 100 };
-  assert.deepEqual(verdict(nine), { point1: true, point2: null });
+  assert.deepEqual(verdict(nine), { point1: true, point2: true });
+  assert.deepEqual(verdict({ ...nine, valid: 8 }), { point1: false, point2: null });
+  assert.equal(middleFood([9, 8, 7, 6, 5, 4, 3, 2, 1], 10), 4.5);
+  assert.equal(middleFood([9, 8, 7, 6, 5, 4, 3, 2, 1, 10], 10), 5.5);
+  assert.equal(middleFood([], 0), null);
   assert.deepEqual(verdict({ ...nine, valid: 10 }), { point1: true, point2: true });
   assert.deepEqual(verdict({ ...nine, valid: 10, middleBeats: 79 }), { point1: true, point2: false });
   assert.deepEqual(verdict({ ...nine, valid: 10, assistants: 2 }), { point1: null, point2: null });
