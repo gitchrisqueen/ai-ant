@@ -293,13 +293,24 @@ export function assembleSingleHtml(parts) {
       bundle += `  globalThis.__AI_ANT_ARENA_ENTRIES__ = ${safeJsonForScript(arenaEntries)};\n`;
     }
   }
-  // In order: each file imports only the ones before it, or nothing. The last one is the page's way in.
+  // In order: each file imports only the ones before it, page modules, or nothing. The last one is the page's way in.
+  const early = new Set();
+  const addPageModule = (moduleId) => {
+    const found = modules.find((m) => m.id === moduleId);
+    if (!found || early.has(moduleId)) return;
+    for (const imp of parseModule(found.id, found.src).imports) addPageModule(imp.targetId);
+    addMod(found.id, found.src, found.exports);
+    early.add(moduleId);
+  };
   for (const { name, source } of setupSources) {
     const id = `./arena/${name}`;
-    addMod(id, source, parseModule(id, source).exports);
+    const { imports, exports } = parseModule(id, source);
+    for (const imp of imports) addPageModule(imp.targetId);
+    addMod(id, source, exports);
     bundle += `  globalThis.__AI_ANT_ARENA_SETUP__ = __mods[${JSON.stringify(id)}];\n`;
   }
   for (const m of modules) {
+    if (early.has(m.id)) continue;
     addMod(m.id, m.src, m.exports);
   }
   bundle += "})();\n";
@@ -392,6 +403,11 @@ export function stampAi(html, aiModels) {
 // The rules text for an AI assistant and the converter of its answer, in the order they import each other.
 const AI_SETUP_FILES = ["options.js", "setup.js"];
 
+// In the site the page's modules sit beside arena/, so an arena module's "../web/x.js" becomes "../x.js".
+export function toSiteImports(source) {
+  return source.replace(/^(import\s+\{[^}]+\}\s+from\s+["'])\.\.\/web\//gm, "$1../");
+}
+
 // Without these the published files hold nothing that can fetch a model or its runtime.
 const AI_ONLY_FILES = ["strategist/worker.js", "strategist/adapters", "strategist/sensible.js"];
 
@@ -460,8 +476,9 @@ export async function buildSite(options = {}) {
     for (const name of AI_SETUP_FILES) {
       const source = join(arenaDir, name);
       if (!existsSync(source)) continue;
-      cpSync(source, join(simulationDir, "arena", name));
-      setupSources.push({ name, source: readFileSync(source, "utf8") });
+      const text = toSiteImports(readFileSync(source, "utf8"));
+      writeFileSync(join(simulationDir, "arena", name), text, "utf8");
+      setupSources.push({ name, source: text });
     }
     if (arenaEntries.length > 0) {
       writeFileSync(join(simulationDir, "arena-entries.json"), JSON.stringify(arenaEntries, null, 2), "utf8");
