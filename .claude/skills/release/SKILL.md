@@ -288,7 +288,7 @@ works while a `stop` issue is open and while `RELEASES_PAUSED` is `true`. There 
   first checks the file against the digest that GitHub recorded for it. Only a release whose site was deployed
   by a run that attaches this file has it. See with `gh release view vOLDER --json assets --jq '.assets[].name'`.
 - **Rebuild** (`restore=false`): builds the tag again with the whole toolchain. Use it for a release without that
-  file. `v0.1.0` has none today. A rebuild that deploys also attaches it, and later restores can use it.
+  file. `v0.2.0` and earlier have none today. A rebuild that deploys also attaches it, and later restores can use it.
 
 For both, the older tag's commit needs a successful `ci` run on `main` that GitHub still lists.
 
