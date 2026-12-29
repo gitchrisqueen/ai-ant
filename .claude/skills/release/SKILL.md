@@ -1,16 +1,17 @@
 ---
 name: release
-description: How versions, releases and the Pages site work here, how to undo one, and how to merge while a `stop` issue is open. Use for release failures, rollbacks, recovery merges, the `stop` label, the baseline tag or enabling Pages. Not for ordinary pull request review.
+description: How versions, releases and the Pages site work here, how to undo one, and how to merge while a `stop` issue is open. Use for release failures, a red `precheck`, a half-done release, rollbacks, recovery merges, the `stop` label, the baseline tag or enabling Pages. Not for ordinary pull request review.
 ---
 
 # Releases
 
-`.github/workflows/release.yml` runs once a day and on demand. It releases only when there is a
+`.github/workflows/release.yml` runs every hour (at minute 17) and on demand. It releases only when there is a
 releasable commit since the newest `v*` tag, the `ci` run for the head of `main` succeeded, and no issue
 labelled `stop` is open (see "Merges and the `stop` label").
 It creates a tag and a GitHub Release, then attaches `ai-ant.html` and `ai-ant.html.sha256`. After the site
 is deployed, it also attaches the site files as `ai-ant-site.tar.gz`.
 It never pushes commits to `main`.
+It does not finish a release that stopped halfway. It reports it: see "A half-done release".
 
 ## First launch, in order
 
@@ -48,8 +49,6 @@ The owner does each step, and waits for it to finish before the next.
    gh release view v0.1.0 --json assets --jq '.assets[].name'
    ```
 
-9. Change the release schedule in `release.yml` to hourly, through a pull request.
-
 The play and home links in the README answer `404` until step 7 has succeeded. Share the repository after step 8.
 
 ## Start a release run and watch it
@@ -82,7 +81,7 @@ Start a run with an empty `tag`, as above. A green run does **not** mean somethi
 `precheck` decided (also on the run's summary page):
 
 ```bash
-gh run view "${run:?}" --log | grep -E 'Releasing from|No release:|Releases are paused|stop"'
+gh run view "${run:?}" --log | grep -E 'Releasing from|No release:|Releases are paused|Half-done|stop"'
 ```
 
 Only "Releasing from" releases. Then check that the newest release has the new tag and these files:
@@ -106,10 +105,24 @@ Going to 1.0.0 is a deliberate act: tag `v1.0.0` by hand.
 Check the rules with `npm ci --ignore-scripts --prefix tools/release && bash tools/release/dry-run.sh`
 (needs Node 26.13 or later, as the release job does). It works in throwaway clones and creates nothing.
 
+## A half-done release
+
+A run without a tag looks at the newest tag of the form `vX.Y.Z` on `main`. Other `v*` tags are named and
+ignored. Only that one tag is watched: once a newer release is out, an older half-done one is not found again.
+It is half-done when it has no published GitHub Release, or its release lacks `ai-ant.html` or
+`ai-ant.html.sha256`. `ai-ant-site.tar.gz` is not asked for, because a release made while Pages is off never gets
+it. `precheck` then fails, before anything is built or deployed, and names the section to read. Nothing is
+finished by itself.
+
+When there is a newer releasable commit, the run goes on as usual and only warns, so that a broken release never
+blocks its fix. While releases are paused, nothing is reported. While a `stop` issue is open, only a tag without
+a release fails.
+
 ## A tag without a release
 
-If publishing fails after the tag is pushed, that run fails, and so does every later run until the release
-exists. Check the tag first, and create the release only if the last command lists a successful run:
+If publishing fails after the tag is pushed, that run fails, and later runs fail too until the release exists or
+a newer version is released. A run with `tag=` deploys that tag, so check first that nobody rolled the site back
+on purpose. Check the tag. Publish or create the release only if the last command lists a successful run:
 
 ```bash
 git fetch origin --tags
@@ -125,6 +138,9 @@ then `0`. An error means wait too:
 gh api 'repos/{owner}/{repo}/labels/stop' --jq .name && gh issue list --label stop --state open --json number --jq length
 ```
 
+Look for a draft with `gh release list`. If there is one, publish it with
+`gh release edit vX.Y.Z --draft=false`. If there is none, create the release:
+
 ```bash
 gh release create vX.Y.Z --verify-tag --generate-notes
 ```
@@ -135,22 +151,37 @@ deployed, read "Files missing after the site was deployed" first.
 
 ## Files missing after the site was deployed
 
-If `pages` succeeded and `assets` failed or was cancelled, do not start a named-tag run first. It builds again,
-deploys the site again and attaches the rebuilt bytes. Run only the `assets` job of the original run. It uses
-the files that run built, which are kept for 7 days.
+A run with `tag=` deploys that tag, so check first that nobody rolled the site back on purpose. A file that
+GitHub lists but did not finish uploading is never replaced: delete it first, with
+`gh release delete-asset vX.Y.Z <name>`.
 
-Find the original run, and set `run` to its number:
-
-```bash
-gh run list --workflow release.yml --limit 20 --json databaseId,displayTitle,createdAt,conclusion
-```
-
-Check that its build files are still kept. This must print `false`. A run from before the site file existed
-(`v0.2.0` and earlier) cannot attach one: restore those versions with a rebuild.
+Find the original run. Most hourly runs do nothing, so this lists only the runs that built something: number, time,
+and whether the build files have expired. They are kept for 7 days.
 
 ```bash
-gh api "repos/{owner}/{repo}/actions/runs/${run:?}/artifacts" --jq '.artifacts[] | select(.name == "release-files") | .expired'
+gh release view vX.Y.Z --json publishedAt
+gh api 'repos/{owner}/{repo}/actions/artifacts?name=release-files&per_page=20' --jq '.artifacts[] | [.workflow_run.id, .created_at, .expired] | @tsv'
 ```
+
+Take the first run after the release was published, set `run` to its number, and see how far it came:
+
+```bash
+gh run view "${run:?}" --json jobs --jq '.jobs[] | [.name, .conclusion] | @tsv'
+```
+
+| The original run | Do this |
+|---|---|
+| No such run, because `build` failed or was cancelled | The site was not deployed. Start a run with `tag=vX.Y.Z`, as in "Start a release run and watch it" |
+| `pages` failed or was cancelled | The same |
+| `pages` was skipped because Pages is off, and `assets` failed | Run only the `assets` job again, as below |
+| `pages` succeeded, and `assets` failed or was cancelled | Run only the `assets` job again, as below |
+
+While an issue labelled `stop` is open, wait before a run with `tag=`, as in "A tag without a release".
+
+In the last two cases, do not start a named-tag run first. It builds again, deploys the site again and attaches
+the rebuilt bytes. The `assets` job uses the files that the original run built. If they have expired, a run with
+`tag=vX.Y.Z` is the way left. A run from before the site file existed (`v0.2.0` and earlier) cannot attach one:
+restore those versions with a rebuild.
 
 Find the job, run it again and watch it:
 
@@ -159,14 +190,14 @@ job="$(gh run view "${run:?}" --json jobs --jq '.jobs[] | select(.name == "asset
 gh run rerun --job "${job:?}" && sleep 10 && gh run watch "${run:?}" --exit-status
 ```
 
-Check that the site file is attached. This must print `ai-ant-site.tar.gz` and its digest:
+Check that the files are attached. This must print `ai-ant.html` and `ai-ant.html.sha256`, and also
+`ai-ant-site.tar.gz` if the `pages` job of that run succeeded:
 
 ```bash
-gh release view vX.Y.Z --json assets --jq '.assets[] | select(.name == "ai-ant-site.tar.gz") | .name, .digest'
+gh release view vX.Y.Z --json assets --jq '.assets[] | select(.state == "uploaded") | .name'
 ```
 
-In a run without a tag, an open `stop` issue holds this job too. Once the build files have expired, the way left
-is a run with `tag=vX.Y.Z`. It deploys the site again, from a new build.
+In a run without a tag, an open `stop` issue holds this job too.
 
 ## Merges and the `stop` label
 
@@ -194,8 +225,8 @@ is a run with `tag=vX.Y.Z`. It deploys the site again, from a new build.
     nothing, although `pages` can still deploy.
 - A run for a named tag does not ask the label, so a rollback works while a `stop` issue is open.
   It also deploys a release that was held. So while the issue is open, name only a tag that was live before.
-- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: finishing a
-  half-done release and an outside watcher. The last good site is put back by hand: nothing does it by itself.
+- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: an outside
+  watcher. A half-done release is finished by hand, and the last good site is put back by hand.
 
 ## When the live check is red
 
@@ -221,17 +252,14 @@ than that version. Look at the site in a browser before you decide that it is br
 This check alone is never a reason to roll back or to deploy something. It runs in one browser on one machine.
 
 1. If a newer release run has deployed since, stop: only the `live` job of the newest deploy counts. Set `run`
-   to the number of the red run. This lists the newer runs:
+   to the number of the red run. Most hourly runs do nothing. This looks through the newer runs of the last week
+   and names only those that deployed. It prints nothing if there is none:
 
    ```bash
-   gh run list --workflow release.yml --limit 50 --json databaseId,displayTitle,status,conclusion \
-     --jq ".[] | select(.databaseId > ${run:?})"
-   ```
-
-   Then, for each one, set `newer` to its number. `success` means that it deployed:
-
-   ```bash
-   gh run view "${newer:?}" --json jobs --jq '.jobs[] | select(.name == "pages") | .conclusion'
+   gh run list --workflow release.yml --limit 200 --json databaseId --jq ".[] | select(.databaseId > ${run:?}) | .databaseId" |
+     while read -r newer; do
+       gh run view "$newer" --json jobs --jq ".jobs[] | select(.name == \"pages\" and .conclusion == \"success\") | \"$newer deployed\""
+     done
    ```
 
 2. Read the `::error::` line of the red job and the lines above it.
@@ -336,6 +364,9 @@ gh variable set RELEASES_PAUSED --body false
 gh variable list
 ```
 
+If the rollback cancelled a release halfway, the next hourly run turns red with "Half-done" or "has no GitHub
+Release". That is expected: repair it with the section that the message names.
+
 The next run releases a `fix:` or `revert:` commit. To not wait for it, release by hand.
 
 ## Other undo
@@ -356,6 +387,10 @@ gh run list --workflow release.yml --limit 5
 gh variable list
 ```
 
+A half-done release turns every hourly run red until it is repaired or a newer version is released. Two states stay
+green or only warn: a release with a file missing while a `stop` issue is open, and any half-done release while newer
+releasable commits wait.
+
 A green `precheck` with "No release: …" in the job summary is normal, except that "stopped by open issue" lasts
 until that issue is closed. "Releases are paused" means a rollback is still open. A red `release` job that says
 "Not releasing", or a red `assets` or `pages` job that says "Held in", is in "Merges and the `stop` label". A red `precheck` means:
@@ -363,6 +398,7 @@ until that issue is closed. "Releases are paused" means a rollback is still open
 | The error says | Read |
 |---|---|
 | Tag has no GitHub Release | "A tag without a release" |
+| Half-done | The section that the message names |
 | `ci` has not succeeded on main, for a given tag | "Roll back the site": the tag's commit needs a successful run |
 | No `stop` label, or it cannot be read | "Merges and the `stop` label": create the label if it is missing, else run again |
 | The given tag is not a version tag, or a `git` command failed | Check the tag name with `git ls-remote --tags origin` |
@@ -372,5 +408,7 @@ A red `live` job means the deploy went through, but the live site failed its che
 
 ## Notes
 
-- The schedule is daily while the repository is private, to save Actions minutes. Make it hourly when public.
+- The schedule is hourly. A run with nothing to do runs only `precheck`: no Docker build and no `npm ci`.
+- GitHub keeps one waiting run per group, so a scheduled run can replace a manual run that is still waiting:
+  check that your run started, and start it again if it was cancelled.
 - GitHub stops scheduled workflows in an inactive public repository after 60 days.
