@@ -183,6 +183,7 @@ async function boot() {
 
   const worldSize = () => ({ width: WORLD_W, height: WORLD_H, maxAnts: maxAntsCap });
   let loadToken = 0; // a restart or another file abandons a recording still being checked
+  let parked = null; // the living colony, kept as it was while a match is on the field
 
   function createFreshWorld(customStartAdults) {
     if (state.watch) return state.watch.restart(); // R restarts the match on the field
@@ -464,9 +465,11 @@ async function boot() {
   const legendPopB = document.getElementById("legend-pop-b");
 
   function setPaused(p) {
-    state.paused = p;
-    btnPause.textContent = p ? "Resume" : "Pause";
-    btnPause.setAttribute("aria-pressed", String(p));
+    const over = Boolean(state.watch?.over); // a finished match cannot go on
+    state.paused = p || over;
+    btnPause.textContent = state.paused ? "Resume" : "Pause";
+    btnPause.setAttribute("aria-pressed", String(state.paused));
+    btnPause.disabled = over;
   }
 
   btnPause.addEventListener("click", () => setPaused(!state.paused));
@@ -1227,7 +1230,8 @@ async function boot() {
       }
     }
     slot.instance = null;
-    if (slot.recorder) state.run?.strategists.push(slot.recorder.exportLog());
+    // While a match is on the field, the log belongs to the parked colony
+    if (slot.recorder) (parked ?? state).run?.strategists.push(slot.recorder.exportLog());
     slot.recorder = null;
     slot.appliedLog = [];
     slot.decisionCount = 0;
@@ -1514,7 +1518,7 @@ async function boot() {
   }
 
   function maybePollStrategist(now) {
-    if (state.paused || !state.world) return;
+    if (state.paused || !state.world || state.watch) return;
     for (const slot of stratSlots) {
       const c = slot.colIdx;
       if (!slot.instance || (slot.mode !== "scripted" && slot.mode !== "ai")) continue;
@@ -1898,20 +1902,26 @@ async function boot() {
   }
   document.getElementById("btn-back-glossary").addEventListener("click", closeGlossary);
 
-  function switchMode(mode) {
-    // An Arena match keeps running behind the glossary
-    if (mode !== "arena" && mode !== "glossary" && typeof activeArenaCancel === "function") {
-      activeArenaCancel();
-    }
-    state.activeMode = mode;
+  // A watched match is drawn on the living view, but it belongs to the Arena
+  function markMode() {
+    const shown = state.watch && state.activeMode === "living" ? "arena" : state.activeMode;
     for (const b of modeBtns) {
-      const active = b.dataset.mode === mode;
+      const active = b.dataset.mode === shown;
       b.classList.toggle("is-active", active);
       if (active) {
         b.setAttribute("aria-current", "page");
         document.title = `AI_ANT — ${b.dataset.title}`;
       } else b.removeAttribute("aria-current");
     }
+  }
+
+  function switchMode(mode) {
+    // An Arena match keeps running behind the glossary
+    if (mode !== "arena" && mode !== "glossary" && typeof activeArenaCancel === "function") {
+      activeArenaCancel();
+    }
+    state.activeMode = mode;
+    markMode();
     viewLiving.classList.toggle("hidden", mode !== "living");
     viewComing.classList.toggle("hidden", !(mode in COMING_MODES));
     viewArena.classList.toggle("hidden", mode !== "arena");
@@ -2254,8 +2264,6 @@ async function boot() {
   };
 
   // --- Watching an Arena match on the field (arena-view.js) ---
-  let parked = null; // the living colony, kept as it was while a match is on the field
-
   function redrawAll() {
     state.worldEpoch++;
     loadToken++;
@@ -2269,13 +2277,13 @@ async function boot() {
   }
 
   function showMatch(world, [brain0, brain1], restart) {
-    for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
-    const { world: living, worldTick, run, replay, history, stratHistory, lastSampleTick, colonies, paused } = state;
-    parked ??= { world: living, worldTick, run, replay, history, stratHistory, lastSampleTick, colonies, paused, brain0: state.brain0, brain1: state.brain1 };
+    const { world: living, worldTick, run, replay, history, stratHistory, lastSampleTick, colonies, paused, speed, tool } = state;
+    parked ??= { world: living, worldTick, run, replay, history, stratHistory, lastSampleTick, colonies, paused, speed, tool, brain0: state.brain0, brain1: state.brain1 };
     switchMode("living");
     setTool("inspect");
     Object.assign(state, { watch: { restart }, world, worldTick: 0, run: createRunLog({}), replay: null, history: [], stratHistory: [], brain0, brain1, selectedAntId: -1 });
     document.body.classList.add("is-watching");
+    markMode();
     showColonyCount(2);
     redrawAll();
     sampleHistoryIfNeeded(true);
@@ -2283,13 +2291,23 @@ async function boot() {
   }
 
   function hideMatch() {
-    const { paused, ...living } = parked;
+    const { paused, speed, tool, ...living } = parked;
     parked = null;
     Object.assign(state, living, { watch: null, selectedAntId: -1 });
     document.body.classList.remove("is-watching");
+    markMode();
     showColonyCount(state.colonies);
     redrawAll();
+    setSpeed(speed);
+    setTool(tool);
     setPaused(paused);
+  }
+
+  function finishMatch() {
+    state.watch.over = true;
+    const hadFocus = document.activeElement === btnPause;
+    setPaused(true);
+    if (hadFocus) document.getElementById("btn-watch-restart").focus({ preventScroll: true });
   }
 
   // Start immediately — no start screen!
@@ -2300,13 +2318,14 @@ async function boot() {
   placeCharts();
   mountArenaViewer({
     engine,
+    moduleBytes: loaded.moduleBytes,
     isStandin: loaded.isStandin,
     loadArena: tryLoadArenaModule,
     readSetup: readArenaSetup,
     showMatch,
     hideMatch,
     openArena: () => switchMode("arena"),
-    pause: () => setPaused(true),
+    finish: finishMatch,
   });
   requestAnimationFrame(tickLoop);
 }

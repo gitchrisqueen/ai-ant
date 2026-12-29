@@ -7,7 +7,7 @@ export const MATCH_HEIGHT = 640;
 export const MATCH_MAX_ANTS = 5000;
 export const MAX_WATCH_TICKS = 108000; // one simulated hour
 export const MAX_RESULTS_BYTES = 8 * 1024 * 1024;
-export const MAX_ROWS = 10000;
+export const MAX_ROWS = 5000;
 export const MAX_LINK_CHARS = 8000;
 const MAX_FILE_ENTRIES = 200;
 const LINK_PREFIX = "#match=";
@@ -16,17 +16,13 @@ const STATS = 20;
 const object = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 
-/** The options of a match the page can draw, taken field by field, or an error. */
-function readSpec(raw) {
+/** The options that all matches of a file share, taken field by field, or an error. */
+function readShared(raw) {
   const spec = {
-    seed: raw.seed,
-    ticks: raw.ticks,
     maxAnts: raw.maxAnts ?? MATCH_MAX_ANTS,
     startingAdults: raw.startingAdults ?? null,
     worldSettings: raw.worldSettings ?? {},
   };
-  if (!whole(spec.seed, 0, 0xffffffff)) return { error: "its seed is not valid" };
-  if (!whole(spec.ticks, 1, MAX_WATCH_TICKS)) return { error: `its length is not 1 to ${MAX_WATCH_TICKS} ticks` };
   if (!whole(spec.maxAnts, 2, 20000)) return { error: "its ant limit is not valid" };
   if (spec.startingAdults !== null && !whole(spec.startingAdults, 1, 10000)) {
     return { error: "its starting number of ants is not valid" };
@@ -35,6 +31,25 @@ function readSpec(raw) {
   const valid = ([key, v]) => ["1", "2", "3", "4", "9"].includes(key) && (key === "9" ? v === 0 || v === 1 : typeof v === "number" && v >= 0 && v <= 1);
   if (!object(settings) || !Object.entries(settings).every(valid)) return { error: "its world settings are not valid" };
   return { spec };
+}
+
+/** Why this seed and length cannot be watched, or "". */
+function runError(seed, ticks) {
+  if (!whole(seed, 0, 0xffffffff)) return "its seed is not valid";
+  if (!whole(ticks, 1, MAX_WATCH_TICKS)) return `its length is not 1 to ${MAX_WATCH_TICKS} ticks`;
+  return "";
+}
+
+const SETUP_REFUSED = "a setup in it is refused";
+
+// A hostile setup can make checkEntry throw, and its errors quote the input, so only yes or no is kept.
+function checkSetup(arena, raw) {
+  try {
+    const checked = arena.checkEntry(raw);
+    return checked.ok ? checked : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -73,7 +88,15 @@ export function compareResult(result, recorded) {
   if (result.ant_hash !== recorded.hash) return { same: false, why: "the final world differs" };
   const scores = [result.a.score, result.b.score, result.a.foodDelivered, result.b.foodDelivered];
   const same = [recorded.scoreA, recorded.scoreB, recorded.foodA, recorded.foodB].every((v, i) => v === scores[i]);
-  return same ? { same, why: "" } : { same, why: "the world is the same, but the file's score is different" };
+  if (!same) return { same, why: "the world is the same, but the file's score is different" };
+  if (result.winner !== recorded.winner) return { same: false, why: "the world is the same, but the file's winner is different" };
+  return { same, why: "" };
+}
+
+/** Why a recording cannot be checked against the loaded engine, or "" when both are the same build. */
+export function engineProblem(recorded, loaded) {
+  if (!recorded) return "the file does not say which engine build recorded it";
+  return recorded === loaded ? "" : "the file was recorded with a different engine build";
 }
 
 /** Read the text of an Arena results file. Returns { rows, moduleSha256 } or { error }. */
@@ -97,10 +120,13 @@ export function readResults(arena, text) {
   }
   const setups = new Map();
   for (const item of entries) {
-    const checked = arena.checkEntry(object(item) ? item.entry : null);
-    if (!checked.ok) return refuse(`one of its setups is refused: ${checked.error}`);
+    const checked = checkSetup(arena, object(item) ? item.entry : null);
+    if (!checked) return refuse(SETUP_REFUSED);
     setups.set(checked.hash, checked.entry);
   }
+  // Read once: the file may pad these settings, and copying that for every row would freeze the page.
+  const shared = readShared(matchSettings);
+  if (shared.error) return refuse(shared.error);
   const rows = [];
   for (const [i, m] of matches.entries()) {
     const bad = (why) => refuse(`match ${i + 1}: ${why}`);
@@ -110,11 +136,14 @@ export function readResults(arena, text) {
     if (!a || !b) return bad("its setups are not the ones in the file");
     if (typeof m.ant_hash !== "string" || !/^[0-9a-f]{16}$/.test(m.ant_hash)) return bad("it has no final hash");
     if (![m.scoreA, m.scoreB, m.foodA, m.foodB].every(Number.isFinite)) return bad("it has no score");
-    const read = readSpec({ ...matchSettings, seed: m.seed, ticks: m.ticks });
-    if (read.error) return bad(read.error);
-    rows.push({ a, b, spec: read.spec, recorded: { hash: m.ant_hash, scoreA: m.scoreA, scoreB: m.scoreB, foodA: m.foodA, foodB: m.foodB } });
+    if (!["a", "b", "draw"].includes(m.winner)) return bad("it has no winner");
+    const why = runError(m.seed, m.ticks);
+    if (why) return bad(why);
+    const recorded = { hash: m.ant_hash, winner: m.winner, scoreA: m.scoreA, scoreB: m.scoreB, foodA: m.foodA, foodB: m.foodB };
+    rows.push({ a, b, spec: { seed: m.seed, ticks: m.ticks, ...shared.spec }, recorded });
   }
-  return { rows, moduleSha256: typeof data.moduleSha256 === "string" ? data.moduleSha256 : null };
+  const moduleSha256 = typeof data.moduleSha256 === "string" ? data.moduleSha256 : null;
+  return { rows, moduleSha256 };
 }
 
 const toBase64Url = (text) =>
@@ -147,10 +176,12 @@ export function decodeLink(arena, hash) {
     return refuse("it is damaged or cut short");
   }
   if (!object(data)) return refuse("it holds no match");
-  const read = readSpec(data);
-  if (read.error) return refuse(read.error);
-  const a = arena.checkEntry(data.a);
-  const b = arena.checkEntry(data.b);
-  if (!a.ok || !b.ok) return refuse(`a setup is refused: ${a.error || b.error}`);
-  return { a: a.entry, b: b.entry, spec: read.spec };
+  const why = runError(data.seed, data.ticks);
+  if (why) return refuse(why);
+  const shared = readShared(data);
+  if (shared.error) return refuse(shared.error);
+  const a = checkSetup(arena, data.a);
+  const b = checkSetup(arena, data.b);
+  if (!a || !b) return refuse(SETUP_REFUSED);
+  return { a: a.entry, b: b.entry, spec: { seed: data.seed, ticks: data.ticks, ...shared.spec } };
 }

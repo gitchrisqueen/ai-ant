@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as arena from "../arena/index.js";
 import { loadArenaEngine } from "../arena/loader.mjs";
-import { createWatch, compareResult, readResults, encodeLink, decodeLink, MATCH_MAX_ANTS, MAX_LINK_CHARS } from "./arena-match.js";
+import { createWatch, compareResult, engineProblem, readResults, encodeLink, decodeLink, MATCH_MAX_ANTS, MAX_LINK_CHARS, MAX_ROWS, MAX_RESULTS_BYTES } from "./arena-match.js";
 
 const entry = (name) => arena.checkEntry(readFileSync(new URL(`../arena/entries/${name}.json`, import.meta.url), "utf8")).entry;
 const A = entry("trail-harvesters");
@@ -88,4 +88,80 @@ test("a match link holds the seed and both setups, and a bad one is refused", ()
   const huge = { ...A, genes: Array.from({ length: 72 }, (_, i) => (i > 7 && i < 67 ? -1 / 3 : 0.1234567890123456)) };
   const big = encodeLink(huge, huge, SPEC);
   assert.ok(big === null || big.length <= MAX_LINK_CHARS);
+});
+
+// A results file written by hand, so that reading it needs no match run
+const resultsFile = ({ rows = 1, matchSettings = {}, entries = [A, B] } = {}) => {
+  const hashes = entries.map((e) => arena.checkEntry(e).hash);
+  const match = { aHash: hashes[0], bHash: hashes[1], seed: 1, ticks: 300, winner: "draw", ant_hash: "0".repeat(16), scoreA: 0, scoreB: 0, foodA: 0, foodB: 0 };
+  return {
+    format: 1,
+    matchSettings: { width: 1024, height: 640, ...matchSettings },
+    entries: entries.map((entry) => ({ entry })),
+    matches: Array.from({ length: rows }, () => ({ ...match })),
+  };
+};
+
+test("the largest results file that is read is read in well under a second", () => {
+  const extra = Object.fromEntries(Array.from({ length: 20000 }, (_, i) => [`x${i}`, 0]));
+  const text = JSON.stringify(resultsFile({ rows: MAX_ROWS, matchSettings: extra }));
+  assert.ok(text.length <= MAX_RESULTS_BYTES);
+  const start = performance.now();
+  const read = readResults(arena, text);
+  const ms = performance.now() - start;
+  assert.equal(read.rows?.length, MAX_ROWS);
+  assert.ok(ms < 500, `took ${Math.round(ms)} ms`);
+  assert.match(readResults(arena, JSON.stringify(resultsFile({ rows: MAX_ROWS + 1 }))).error, /matches/);
+});
+
+test("a setup that makes the check throw is refused in plain words", () => {
+  const hostile = JSON.stringify({ ...A, settings: { 5: { toString: 0, valueOf: 0, secretword: 1 } } });
+  // As deep as a link can hold, and far deeper for a file
+  const nested = (depth) => JSON.stringify({ ...A, brain: 0 }).replace('"brain":0', () => `"brain":${"[".repeat(depth)}${"]".repeat(depth)}`);
+  const link = (bad) => `#match=${Buffer.from(`{"seed":1,"ticks":300,"a":${bad},"b":${JSON.stringify(B)}}`).toString("base64url")}`;
+  const file = (bad) => JSON.stringify(resultsFile()).replace(JSON.stringify(A), () => bad);
+  for (const bad of [link(hostile), link(nested(2500))]) assert.ok(bad.length <= MAX_LINK_CHARS);
+  const read = [
+    decodeLink(arena, link(hostile)),
+    decodeLink(arena, link(nested(2500))),
+    readResults(arena, file(hostile)),
+    readResults(arena, file(nested(100000))),
+  ];
+  for (const { error } of read) {
+    assert.match(error, /cannot be used: a setup in it is refused\.$/);
+    assert.ok(!error.includes("secretword"));
+  }
+});
+
+test("a refusal repeats nothing from the input", () => {
+  const link = encodeLink({ ...A, secretword: 1 }, B, SPEC);
+  assert.ok(!decodeLink(arena, link).error.includes("secretword"));
+  const file = resultsFile();
+  file.entries[0].entry = { ...A, secretword: 1 };
+  assert.ok(!readResults(arena, JSON.stringify(file)).error.includes("secretword"));
+});
+
+test("a changed winner is not a match, and the recorded engine hash is kept", async () => {
+  const { module } = await loadArenaEngine();
+  const file = arena.runTournament(module, [A, B], { seeds: [101], ticks: 300, bootstrapSamples: 100 });
+  const replay = (change) => {
+    const copy = structuredClone(file);
+    change(copy);
+    const read = readResults(arena, JSON.stringify(copy));
+    const row = read.rows[0];
+    const watch = createWatch(arena, module, row.a, row.b, row.spec);
+    watch.world.step(row.spec.ticks);
+    const compared = compareResult(watch.result(), row.recorded);
+    watch.cancel();
+    return { ...compared, moduleSha256: read.moduleSha256 };
+  };
+  assert.deepEqual(replay(() => {}), { same: true, why: "", moduleSha256: module.sha256 });
+  assert.equal(replay((f) => { f.matches[0].winner = f.matches[0].winner === "a" ? "b" : "a"; }).same, false);
+  assert.equal(replay((f) => { f.moduleSha256 = 7; }).moduleSha256, null);
+});
+
+test("a recording from another or an unnamed engine build cannot be checked", () => {
+  assert.equal(engineProblem("a".repeat(64), "a".repeat(64)), "");
+  assert.match(engineProblem("b".repeat(64), "a".repeat(64)), /different engine build/);
+  assert.match(engineProblem(null, "a".repeat(64)), /does not say/);
 });

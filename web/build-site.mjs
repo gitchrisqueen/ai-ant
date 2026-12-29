@@ -156,7 +156,7 @@ export function assembleSingleHtml({ htmlTemplate, cssText, hostSource, wasmByte
     bundle += `  globalThis.__AI_ANT_WASM_B64__ = ${safeJsonForScript(wasmBytes.toString("base64"))};\n`;
   }
   if (arenaSource) {
-    const arenaExports = ["checkEntry", "playMatch", "runTournament", "scoreColonies"];
+    const arenaExports = ["checkEntry", "playMatch", "runTournament", "scoreColonies", "sha256Hex"];
     if (/^export\s+(?:async\s+)?function\s+createMatch\b/m.test(arenaSource)) {
       arenaExports.push("createMatch");
     }
@@ -401,7 +401,7 @@ export async function buildSite(options = {}) {
     {
       id: "./arena-match.js",
       src: readFileSync(join(webDir, "arena-match.js"), "utf8"),
-      exports: ["createWatch", "compareResult", "readResults", "encodeLink", "decodeLink", "MAX_RESULTS_BYTES"],
+      exports: ["createWatch", "compareResult", "engineProblem", "readResults", "encodeLink", "decodeLink", "MAX_RESULTS_BYTES"],
     },
     { id: "./arena-view.js", src: readFileSync(join(webDir, "arena-view.js"), "utf8"), exports: ["mountArenaViewer"] },
     {

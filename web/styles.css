@@ -754,7 +754,8 @@ input[type="range"] {
 }
 
 /* A watched Arena match: its bar above the field, and nothing that would change the run */
-.is-watching .edits-run {
+.is-watching .edits-run,
+body:not(.is-watching) .watch-only {
   display: none !important;
 }
 
@@ -770,9 +771,15 @@ input[type="range"] {
 }
 
 .watch-head,
-.watch-sides {
+.watch-sides,
+.watch-actions,
+.watch-link {
   display: flex;
   flex-wrap: wrap;
+}
+
+.watch-head,
+.watch-sides {
   gap: 4px 24px;
   font-variant-numeric: tabular-nums;
 }
@@ -793,9 +800,8 @@ input[type="range"] {
   font-weight: 600;
 }
 
-.watch-actions {
-  display: flex;
-  flex-wrap: wrap;
+.watch-actions,
+.watch-link {
   align-items: center;
   gap: 6px;
 }
@@ -806,10 +812,6 @@ input[type="range"] {
 
 .watch-link {
   flex: 1 1 260px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
 }
 
 .watch-link input {

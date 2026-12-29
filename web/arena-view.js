@@ -4,6 +4,7 @@
 import {
   createWatch,
   compareResult,
+  engineProblem,
   readResults,
   encodeLink,
   decodeLink,
@@ -11,8 +12,8 @@ import {
 } from "./arena-match.js";
 
 /**
- * `page` is what app.js gives: engine, isStandin, loadArena(), readSetup() (the two entries, seed and
- * ticks of the form, or null), showMatch(world, brains, restart), hideMatch(), openArena(), pause().
+ * `page` is what app.js gives: engine, moduleBytes, isStandin, loadArena(), readSetup() (the two entries, seed and
+ * ticks of the form, or null), showMatch(world, brains, restart), hideMatch(), openArena(), finish().
  */
 export function mountArenaViewer(page) {
   const el = (id) => document.getElementById(id);
@@ -28,12 +29,14 @@ export function mountArenaViewer(page) {
   const NO_STANDIN = "Watching is off: the page is running its JavaScript stand-in, not the WebAssembly engine.";
 
   let current = null; // { watch, a, b, spec, recorded }
+  let moduleSha256 = null; // of the loaded engine, worked out for the first recorded match
   let rows = [];
   let fileToken = 0;
 
   function show({ a, b, spec, recorded = null }, arena) {
     if (page.isStandin) throw new Error(NO_STANDIN);
     const names = [a.name, b.name];
+    if (recorded) moduleSha256 ??= arena.sha256Hex(page.moduleBytes);
     let shown = "";
     const onStep = ({ tick, stats, result }) => {
       el("watch-clock").textContent = `seed ${spec.seed} · tick ${tick} of ${spec.ticks}`;
@@ -50,10 +53,15 @@ export function mountArenaViewer(page) {
         text += ` Final hash ${result.ant_hash}.`;
         if (recorded) {
           const { same, why } = compareResult(result, recorded);
-          el("watch-verdict").textContent = same ? "✓ Match: same as the recording." : `✗ No match: ${why}. Recorded hash ${recorded.hash}.`;
-          el("watch-verdict").dataset.same = String(same);
+          const problem = engineProblem(recorded.moduleSha256, moduleSha256);
+          let verdict = same ? "✓ Match: same as the recording." : `✗ No match: ${why}. Recorded hash ${recorded.hash}.`;
+          if (problem) {
+            verdict = `? Not checked: ${problem}. The final world and score here are ${same ? "the same as" : "different from"} the file's.`;
+          }
+          el("watch-verdict").textContent = verdict;
+          el("watch-verdict").dataset.same = problem ? "unknown" : String(same);
         }
-        page.pause();
+        page.finish();
       }
       // The status is read aloud, so it changes only when it says something new.
       if (text !== shown) status.textContent = shown = text;
@@ -115,11 +123,11 @@ export function mountArenaViewer(page) {
         file.size > MAX_RESULTS_BYTES
           ? { error: "This file cannot be used: it is larger than 8 MB." }
           : readResults(arena, await file.text());
-    } catch (err) {
-      read = { error: `This file cannot be used: ${err.message}.` };
+    } catch {
+      read = { error: "This file cannot be used: it could not be read." };
     }
     if (token !== fileToken) return;
-    rows = read.rows ?? [];
+    rows = (read.rows ?? []).map((row) => ({ ...row, recorded: { ...row.recorded, moduleSha256: read.moduleSha256 } }));
     rowSelect.replaceChildren(
       ...rows.map(({ a, b, spec, recorded }, i) => {
         const option = document.createElement("option");
@@ -148,12 +156,6 @@ export function mountArenaViewer(page) {
     tryShow(row, await page.loadArena(), replayStatus);
   }
   btnRow.addEventListener("click", replayRow);
-  rowSelect.addEventListener("dblclick", replayRow);
-  rowSelect.addEventListener("keydown", (ev) => {
-    if (ev.key !== "Enter") return;
-    ev.preventDefault(); // or the same key press goes on to the Pause button, which gets the focus
-    replayRow();
-  });
 
   el("btn-watch-restart").addEventListener("click", async () => current && show(current, await page.loadArena()));
   el("btn-watch-back").addEventListener("click", () => {
