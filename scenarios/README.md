@@ -147,3 +147,34 @@ colonies on the full map, worlds 601 to 610, walls of radius 8, ten minutes.
 
 The issue also asks that a world which never reaches a limit keeps its `ant_hash`. A scenario sees one engine
 only, so the merge gate's default check and the pull request's hash comparison cover that.
+
+## scents-weaken
+
+The pass test of part 1 of [issue 83](https://github.com/gitchrisqueen/ai-ant/issues/83), written before the rule.
+Two colonies on the full map, 10,800 ticks, key 30 at 1 against key 30 at 0. The worlds are 1101 to 1110 and
+1201 to 1210. A smoke run uses 5,400 ticks. An engine that refuses key 30 fails every clause.
+
+Shared ground is measured on the ants, not on the scent, because the rule removes scent by itself. The map is
+divided into squares of 16 units. For each square, take the share of each colony's ants outside the nest that were
+there, and keep the smaller share. The sum is 1 if both colonies spread alike and 0 if they never use the same
+square. It is taken over windows of two minutes, without the first.
+
+| Clause | Holds when |
+|---|---|
+| `lessShared` | The mean shared ground with 1 is at most 80% of that with 0, and it is lower in at least 14 of 20 worlds |
+| `noSideWins` | Two equal colonies: colony 0, which is always on the left, scores 5 to 15 of 20 points |
+| `mirrorIsFair` | 140 ants against 60: the large colony's score on the left and on the right differs by at most 4 of 10 points |
+| `survives` | Colonies with 50 ants or more at the end: at most one fewer than with 0, over all worlds |
+| `foodHolds` | Both colonies together bring home at least 90% of the food they bring home with 0 |
+| `offIsOff` | Key 30 set to 1 and back to 0 gives the `ant_hash` of 0, and 1 gives another, in 10 of 10 |
+| `oneColonySame` | A world with one colony has the same `ant_hash` with 0 and with 1, in 10 of 10 |
+
+**Why 80%.** On worlds 2001 to 2004 the engine without the rule shared 16% to 25% of the ground, 20% on average,
+with a standard deviation of 3.5 points between worlds. Two means of 20 worlds then differ by chance by about 1.1
+points (one standard error). A fall of 20% is 4 points, more than three standard errors.
+
+**Why 5 to 15.** A fair coin gives fewer than 5 or more than 15 heads in 20 throws in 1.2% of cases.
+
+Side and colony number always change together here, because the engine puts colony 0 on the left. A unit test in
+`core/` separates them. A scenario sees one engine only, so the comparison with the engine before the rule is made
+by the merge gate's default check and in the pull request.

@@ -51,7 +51,7 @@ import {
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 13;
+export const RULES_VERSION = 14;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
@@ -1775,6 +1775,167 @@ export const fullMapScenario = scenario({
   },
 });
 
+// ---------------------------------------------------------------------------
+// 14. scents-weaken (issue 83, part 1): two colonies' scents weaken each other. Written before the engine could.
+// ---------------------------------------------------------------------------
+// Key 30: how strongly a foreign scent weakens a scent in the same cell. 0 is off.
+const CLASH_KEY = 30;
+const CLASH_ON = 1;
+// The ten fixed seeds 101 to 110 are the worlds 1101 to 1110 and 1201 to 1210, used by nothing else.
+const CLASH_OFFSETS = [1000, 1100];
+const CLASH_TICKS = 10800;
+const QUICK_CLASH_TICKS = 5400;
+// Ground is compared in windows of two minutes. The first is left out: the colonies have not met yet.
+const CLASH_WINDOW = 3600;
+const QUICK_CLASH_WINDOW = 2700;
+const CLASH_LOOK = 30;
+const CLASH_SQUARE = 16;
+const CLASH_ANTS = 6000;
+// Start ants of the mirrored worlds: the same large and small colony, once on each side.
+const CLASH_LARGE = 140;
+const CLASH_SMALL = 60;
+
+/** The share of ground two colonies have in common: 1 if their ants spread alike, 0 if they never use the same square. */
+export function sharedGround(a, b) {
+  const sum = (v) => v.reduce((x, y) => x + y, 0);
+  const [na, nb] = [sum(a), sum(b)];
+  if (na === 0 || nb === 0) return null;
+  return a.reduce((x, v, i) => x + Math.min(v / na, b[i] / nb), 0);
+}
+
+/** One two-colony world. Null if the engine refuses key 30. */
+function clashWorld(engine, seed, quick, value, starts = null) {
+  const w = createOrThrow(engine, { seed, width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT, maxAnts: CLASH_ANTS, colonies: 2 });
+  try {
+    if (!w.set(0, CLASH_KEY, value)) return null;
+    if (starts) starts.forEach((n, c) => assertSet(w, c, SETTING.START_ADULTS, n, "START_ADULTS"));
+    const cols = DEFAULT_WIDTH / CLASH_SQUARE;
+    const squares = cols * (DEFAULT_HEIGHT / CLASH_SQUARE);
+    const buf = new Float32Array(CLASH_ANTS * ANT_STRIDE);
+    const empty = () => [new Array(squares).fill(0), new Array(squares).fill(0)];
+    const [ticks, window] = quick ? [QUICK_CLASH_TICKS, QUICK_CLASH_WINDOW] : [CLASH_TICKS, CLASH_WINDOW];
+    const shared = [];
+    let used = empty();
+    for (let t = CLASH_LOOK; t <= ticks; t += CLASH_LOOK) {
+      w.step(CLASH_LOOK);
+      const n = w.readAnts(buf);
+      for (let i = 0; i < n; i++) {
+        const o = i * ANT_STRIDE;
+        if (buf[o + 3] === ANT_STATE.NEST) continue;
+        used[buf[o + 4]][Math.floor(buf[o + 1] / CLASH_SQUARE) * cols + Math.floor(buf[o] / CLASH_SQUARE)]++;
+      }
+      if (t % window !== 0) continue;
+      const share = t > window ? sharedGround(...used) : null;
+      if (share !== null) shared.push(share);
+      used = empty();
+    }
+    return {
+      shared: shared.length ? mean(shared) : null,
+      food: [0, 1].map((c) => getDelivered(w, c)),
+      alive: [0, 1].map((c) => getAlive(w, c)),
+    };
+  } finally {
+    w.free();
+  }
+}
+
+/** Points of colony `c`: a living colony beats a dead one, then more food wins. A draw is a half. */
+function clashPoints(run, c) {
+  const o = 1 - c;
+  const [a, b] = [run.alive[c] > 0, run.alive[o] > 0];
+  if (a !== b) return a ? 1 : 0;
+  return run.food[c] === run.food[o] ? 0.5 : run.food[c] > run.food[o] ? 1 : 0;
+}
+
+/** Does a change of key 30 leave no trace? Off after on is as never touched, and one colony never feels it. */
+function clashHashes(engine, seed) {
+  const hash = (colonies, values) => {
+    const w = createOrThrow(engine, { seed, width: 512, height: 320, maxAnts: 500, colonies });
+    try {
+      for (const v of values) if (!w.set(0, CLASH_KEY, v)) return null;
+      w.step(1500);
+      return w.hash();
+    } finally {
+      w.free();
+    }
+  };
+  const off = hash(2, [0]);
+  const one = hash(1, [0]);
+  return {
+    off: off !== null && off === hash(2, [CLASH_ON, 0]),
+    on: off !== null && off !== hash(2, [CLASH_ON]),
+    one: one !== null && one === hash(1, [CLASH_ON]),
+  };
+}
+
+export const scentsWeakenScenario = scenario({
+  name: "scents-weaken",
+  passRule:
+    "two colonies, 1024x640, 10800 ticks, key 30 = 1 against 0, worlds 1101 to 1110 and 1201 to 1210: mean shared ground of the ants falls to <= 80% of that with 0, and is lower in >= 70% of worlds; of the 20 equal worlds colony 0 scores 5 to 15 points; a colony of 140 against one of 60 scores within 4 points of 10 from either side; with 1 at most one colony fewer than with 0 is alive with 50 ants or more, over all worlds, and the food of both together is >= 90%; key 30 back at 0 gives the ant_hash of 0, 1 gives another, and one colony has the same ant_hash with 0 and 1, in every seed",
+  runSeed(engine, seed, quick) {
+    const out = { seed, equal: [], mirrored: [] };
+    for (const offset of CLASH_OFFSETS) {
+      const off = clashWorld(engine, seed + offset, quick, 0);
+      if (!off) return { seed, refused: true };
+      out.equal.push({ off, on: clashWorld(engine, seed + offset, quick, CLASH_ON) });
+    }
+    for (const large of [0, 1]) {
+      const starts = large === 0 ? [CLASH_LARGE, CLASH_SMALL] : [CLASH_SMALL, CLASH_LARGE];
+      const world = seed + CLASH_OFFSETS[0];
+      out.mirrored.push({
+        off: clashWorld(engine, world, quick, 0, starts),
+        on: clashWorld(engine, world, quick, CLASH_ON, starts),
+      });
+    }
+    return { ...out, hashes: clashHashes(engine, seed) };
+  },
+  aggregate(perSeed) {
+    const names = ["lessShared", "noSideWins", "mirrorIsFair", "survives", "foodHolds", "offIsOff", "oneColonySame"];
+    if (perSeed.some((r) => r.refused)) {
+      return {
+        clauses: Object.fromEntries(names.map((name) => [name, false])),
+        summary: `the engine has no such rule: it refused key 30 in ${perSeed.filter((r) => r.refused).length}/${perSeed.length} seeds`,
+        metrics: {},
+      };
+    }
+    const equal = perSeed.flatMap((r) => r.equal);
+    const worlds = [...equal, ...perSeed.flatMap((r) => r.mirrored)];
+    const sum = (values) => values.reduce((a, b) => a + b, 0);
+    // A colony that died out shares no ground, which must not count as success.
+    const met = equal.filter((p) => p.off.shared !== null && p.on.shared !== null);
+    const shared = (k) => mean(met.map((p) => p[k].shared));
+    const lower = met.filter((p) => p.on.shared < p.off.shared).length;
+    const points = (k) => sum(equal.map((p) => clashPoints(p[k], 0)));
+    const large = [0, 1].map((side) => sum(perSeed.map((r) => clashPoints(r.mirrored[side].on, side))));
+    const strong = (k) => sum(worlds.map((p) => p[k].alive.filter((n) => n >= 50).length));
+    const food = (k) => sum(worlds.map((p) => p[k].food[0] + p[k].food[1]));
+    // Of the mirrored worlds' food, how much the small colony brings home.
+    const small = (k) => {
+      const runs = perSeed.flatMap((r) => r.mirrored.map((p, side) => [p[k].food[1 - side], p[k].food[side]]));
+      return sum(runs.map(([s]) => s)) / sum(runs.flat());
+    };
+    const n = perSeed.length;
+    const every = (key) => perSeed.every((r) => r.hashes[key]);
+    return {
+      clauses: {
+        lessShared: met.length === equal.length && shared("on") <= 0.8 * shared("off") && lower >= Math.ceil(0.7 * equal.length),
+        noSideWins: points("on") >= 0.25 * equal.length && points("on") <= 0.75 * equal.length,
+        mirrorIsFair: Math.abs(large[0] - large[1]) <= 0.4 * n,
+        survives: strong("on") >= strong("off") - 1,
+        foodHolds: food("on") >= 0.9 * food("off"),
+        offIsOff: every("off") && every("on"),
+        oneColonySame: every("one"),
+      },
+      summary:
+        `shared ground ${fmt(shared("off") * 100, 1)}% -> ${fmt(shared("on") * 100, 1)}% (lower in ${lower}/${equal.length}); ` +
+        `colony 0 scores ${points("on")}/${equal.length} (${points("off")} without); the large colony ${large[0]}/${n} on the left, ${large[1]}/${n} on the right; ` +
+        `colonies with 50 ants ${strong("off")} -> ${strong("on")} of ${2 * worlds.length}; food ${fmt((food("on") / food("off")) * 100, 1)}%; ` +
+        `the small colony's share of the food ${fmt(small("off") * 100, 1)}% -> ${fmt(small("on") * 100, 1)}%`,
+      metrics: { sharedOff: shared("off"), sharedOn: shared("on"), lower, points: points("on"), large, smallOff: small("off"), smallOn: small("on") },
+    };
+  },
+});
+
 export const ALL_SCENARIOS = [
   determinismScenario,
   trailScenario,
@@ -1789,4 +1950,5 @@ export const ALL_SCENARIOS = [
   digBranchesScenario,
   spiderGroupScenario,
   fullMapScenario,
+  scentsWeakenScenario,
 ];
