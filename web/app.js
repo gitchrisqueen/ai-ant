@@ -2086,7 +2086,18 @@ async function boot() {
   let accumulatorMs = 0;
   let lastUiUpdateMs = 0;
 
+  // A fault leaves the engine's memory half changed, so nothing is read or run after one.
+  let engineFault = false;
+  function stopOnFault(err) {
+    engineFault = true;
+    engineBadge.textContent = "Engine stopped. Reload the page.";
+    engineBadge.classList.add("is-standin");
+    engineBadge.hidden = false;
+    console.error(err);
+  }
+
   function tickLoop(now) {
+    if (engineFault) return;
     requestAnimationFrame(tickLoop);
     const behindGlossary = state.activeMode === "glossary";
     if ((state.activeMode !== "living" && !behindGlossary) || !state.world) {
@@ -2114,7 +2125,11 @@ async function boot() {
           const room = state.replay ? state.replay.room(state.worldTick) : Infinity;
           const runN = Math.min(stepChunk, ticksBudget - ticksDone, room);
           if (runN <= 0) break;
-          state.worldTick = Number(state.world.step(runN));
+          try {
+            state.worldTick = Number(state.world.step(runN));
+          } catch (err) {
+            return stopOnFault(err);
+          }
           state.stale = true;
           ticksDone += runN;
           advanceReplay();
