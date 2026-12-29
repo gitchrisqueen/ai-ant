@@ -82,9 +82,6 @@ line results. The numbers above are from one complete rerun of the same commit, 
 
 Even a pass would not be natural selection: we pick the winners, as a breeder does.
 
-`inherit-selection` was removed: it never passed, and one queen replaces that rule. Key 9 = 0 and 1 (workers
-breed) still work in the engine, but no scenario now checks that they give different results.
-
 ## `dig-size` and `dig-branches`: ants dig a nest
 
 Both rules are from [issue 28](https://github.com/gitchrisqueen/ai-ant/issues/28). One colony per world,
