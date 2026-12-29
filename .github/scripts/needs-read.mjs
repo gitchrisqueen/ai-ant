@@ -1,4 +1,4 @@
-// Names the changed files that decide what is checked, built or published, so that a person reads them.
+// Names the changed files that decide what is checked, built or published, so that someone reads them.
 // Usage: git diff --no-renames --name-only -z BASE...HEAD | node .github/scripts/needs-read.mjs
 // Product source (the engine, the page) is not listed: it is what gets checked, not what does the checking.
 import { appendFileSync, readFileSync } from "node:fs";
@@ -6,7 +6,9 @@ import { pathToFileURL } from "node:url";
 
 const RULES = [
   /^\.github\//, // workflows, actions, check scripts, this list, lint settings
-  /^tools\/release\//, // release config, pre-check, site checks, their lockfile
+  /^tools\/(release|gate)\//, // release config, pre-check, site checks, their lockfile, the merge gate
+  /^scenarios\/baseline\.json$/, // which scenarios must pass
+  /^web\/home\/highlight\.mjs$/, // run by the site build
   /^(dev|LICENSE|THIRD-PARTY-NOTICES\.md)$/, // the build command, and the notices published with the site
   /(^|\/)[^/]*Dockerfile[^/]*$|(^|\/)\.dockerignore$/,
   /(^|\/)(package(-lock)?\.json|package\.blood|\.npmrc|[^/]*\.lockb?|[^/]*-lock\.(json|yaml))$/,
@@ -27,7 +29,7 @@ function main() {
     .filter((path) => path && needsRead(path))
     .map((path) => path.replace(/[\x00-\x1f\x7f`]/g, "?"));
   if (files.length === 0) return;
-  console.log("::warning title=Read before merging::This pull request changes the checks or the build. A person has to read those changes.");
+  console.log("::warning title=Read before merging::This pull request changes the checks or the build. An independent reviewer, a person or an agent, has to read those changes.");
   const summary = [
     "### Read before merging",
     "This pull request changes files that decide what gets checked, built or published. A green check does not vouch for them.",

@@ -46,6 +46,12 @@ const MUST_READ = [
   "scenarios/scenarios.mjs",
   "scenarios/lib.mjs",
   "scenarios/host.mjs",
+  "scenarios/baseline.json",
+  "scenarios/check-baseline.mjs",
+  "tools/gate/verify-pr.sh",
+  "tools/gate/verify-pr.mjs",
+  "tools/gate/browser-check.mjs",
+  "web/home/highlight.mjs",
   "arena/test/fake_module.mjs",
   "web/standin.test.mjs",
   "vite.config.js",
@@ -62,7 +68,7 @@ test("every file that steers the checks, the build or publishing is flagged", ()
 });
 
 test("product source and documents are not flagged", () => {
-  for (const path of ["core/step.blood", "web/app.js", "web/strategist/models.json", "arena/entries/a.json", "docs/design.md", "README.md"]) {
+  for (const path of ["core/step.blood", "web/app.js", "web/strategist/models.json", "arena/entries/a.json", "core/defaults.json", "docs/design.md", "README.md"]) {
     assert.equal(needsRead(path), false, path);
   }
 });
