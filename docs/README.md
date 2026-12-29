@@ -15,6 +15,7 @@ The specification, the designs and the research notes.
 | [`arena-league.md`](arena-league.md) | Proposal, not built: a shared ranking |
 | [`jobs.md`](jobs.md) | Proposal, not built: jobs and body sizes |
 | [`rain-and-litter.md`](rain-and-litter.md) | Proposal, not built: leaves and puddles |
+| [`2009-behaviour.md`](2009-behaviour.md) | What the 2009 Java program did, as far as its [source](../legacy/README.md) shows |
 | [`research/`](research/) | Sourced notes: ants, learning, benchmarks and AI in the browser |
 | `images/` | Pictures used by the root README |
 
