@@ -4,7 +4,11 @@
 export const GENES = 72;
 export const ANT_STRIDE = 8;
 export const THING_STRIDE = 5;
-export const MAX_THINGS = 256;
+// Each kind has its own limit (issue 75), and the list is as long as all of them together, with a nest a colony.
+export const MAX_WALLS = 256;
+export const MAX_HEAPS = 256;
+export const MAX_DROPS = 64;
+export const MAX_THINGS = MAX_WALLS + MAX_HEAPS + MAX_DROPS + 2;
 // The nest of one colony: rows of bytes from the top, and 5 floats per ant in it.
 export const NEST_COLS = 192;
 export const NEST_ROWS = 128;
