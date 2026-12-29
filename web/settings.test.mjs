@@ -300,22 +300,23 @@ const OURS = {
 // Everyday words. A new word goes here only if a reader needs no explanation for it.
 const EVERYDAY = new Set(`
 a about above actions add adds adjusted adult adults again ages ahead alive all allowed along already also
-always amount an and angle another any appear appearing appears are as at average b before below bend both box
-breed breeds bright brings brought brush but by can carries carry chance change changes chart chooses circle
-circles clear click closely cold compare compared costs count crew cross cut cuts deaths dig died digging direction
-disappears distance do does double drifts each eat eats effect end ends energy engine entry erase every fade
-fading far fast faster fed fewer field files find first follow food for four from full get gets give go gone
-grow growing half halves happens has hatches heap heaps heat highest hold holds home hour how if in inputs
-inside instructions is it its keep laid largest lasts lay laying lays leave leaves less limits little living
-long longer look looking loops lose lowest many means measured middle minute minutes more most much multiplies
-name near nearest never new no none not nothing number numbers of off often on one only or our out outputs
-outside over own piece pointer pull puts random rate reach reaches read real refuse refused remove removes
-result round run runs same seconds see seeds sees sensing sets settings share sharply show showed shows side
-simulated size slider slowly slows small smells soon source species speed speeds start started starting starts
-starve stay stays steers step still stops stored straight strength strong strongly tab takes temperature tests
-text that the their there these they this time times tired to together tools toward trade tries tunnels turn
-two under units use uses value view walk walking wall walls wander warmer weights well what when where whether
-which while who whole wide widely winner wipe with workers works world written you young your
+always amount an and angle another any appear appearing appears are as at average b back because before below
+bend both box breed breeds bright brings brought brush but by can carries carry chance change changes chart
+chooses circle circles clear click closely cold comes coming compare compared cost costs count crew cross cut
+cuts deaths died dig digging direction disappears distance do does double drifts each eat eats effect end ends
+energy engine entry erase every fade fading far fast faster fed fewer field files find first follow food for
+four from full get gets give go gone grow growing half halves happens has hatches heap heaps heat highest hold
+holds home hour how if in inputs inside instructions is it its keep know laid largest lasts lay laying lays
+leave leaves less limits little living long longer look looking loops lose lowest many means measured middle
+minute minutes more most much multiplies name near nearest never new next no none not nothing number numbers
+of off often on one only or our out outputs outside over own piece pointer pull puts random rate reach reaches
+read real refuse refused remove removes result round run runs same seconds see seeds sees sensing separate
+sets settings share sharply show showed shows side simulated size slider slowly slows small smells soon source
+species speed speeds start started starting starts starve stay stays steers step still stops stored straight
+strength strong strongly tab takes temperature test tests text that the their there these they this time times
+tired to together tools toward trade tries tunnels turn two under units use uses value view walk walking wall
+walls wander warmer way weights well what when where whether which while who whole wide widely winner wipe
+with within without workers works world written you young your
 `.split(/\s+/));
 
 test("no entry uses a word that the Glossary does not explain", () => {

@@ -234,8 +234,12 @@ export const SETTINGS = Object.freeze([
   {
     id: "wipe-scent-tool", term: "wipe-scent-tool", name: "Wipe scent", kind: "tool", input: 5,
     range: null, above: 0, start: 24, scope: WORLD, when: ANY,
-    means: "Removes scent near your click, for both colonies. The value is how far it reaches.",
-    watch: "Look for ants that lose their trail.",
+    means: "Removes scent near your click, for both colonies. The value is how far it reaches. "
+      + "The trail comes back within seconds, because ants that carry food lay it again on the way home. "
+      + "Ants also know the way home without scent.",
+    watch: "Look for the trail coming back as ants walk home.",
+    known: "In a separate test, one full wipe cost 4 to 5 in 100 of the food of the next minute. "
+      + "Source: https://github.com/gitchrisqueen/ai-ant/issues/74",
     works: ["brush", "scent-fade"],
   },
   {

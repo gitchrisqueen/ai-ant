@@ -61,7 +61,7 @@
   "Add wall": "Puts a round piece of wall where you click. The value is its reach from the middle. A wall over a nest is refused.",
   "Erase": "Removes walls and food near your click. Nests stay. The value is how far it reaches.",
   "Remove ants": "Removes the ants near your click. They count as deaths. The value is how far it reaches.",
-  "Wipe scent": "Removes scent near your click, for both colonies. The value is how far it reaches.",
+  "Wipe scent": "Removes scent near your click, for both colonies. The value is how far it reaches. The trail comes back within seconds, because ants that carry food lay it again on the way home. Ants also know the way home without scent.",
   "Entry": "A link carries one setup for each colony. A setup holds a name, a brain, genes and colony settings.",
   "Match": "Two entries’ colonies in one world, sharing the food, for a set number of ticks.",
   "Score": "A colony that is alive beats one that has died out. If both live, the one that delivered more food wins. A win is 1 point, a draw 0.5.",
@@ -1753,7 +1753,7 @@
    "kind": "tool",
    "engine": "tool 5",
    "linkValues": [],
-   "means": "Removes scent near your click, for both colonies. The value is how far it reaches.",
+   "means": "Removes scent near your click, for both colonies. The value is how far it reaches. The trail comes back within seconds, because ants that carry food lay it again on the way home. Ants also know the way home without scent.",
    "range": null,
    "start": 24,
    "rangeText": "Any number above 0. It starts at 24.",
@@ -1764,12 +1764,12 @@
    "down": null,
    "compared": null,
    "costs": null,
-   "watch": "Look for ants that lose their trail.",
+   "watch": "Look for the trail coming back as ants walk home.",
    "worksWith": [
     "Brush size / food amount",
     "Scent fading"
    ],
-   "howWeKnow": "Not measured.",
+   "howWeKnow": "In a separate test, one full wipe cost 4 to 5 in 100 of the food of the next minute. Source: https://github.com/gitchrisqueen/ai-ant/issues/74",
    "lowAgainstHigh": null,
    "measured": null
   },

@@ -65,7 +65,7 @@ const RUNS = "Measured with 10 seeds: one colony, a small field, 10 simulated mi
 const NOT_MEASURED = "Not measured.";
 
 function howWeKnow(s, row) {
-  const lines = [row ? RUNS : NOT_MEASURED];
+  const lines = [row ? RUNS : s.known ?? NOT_MEASURED];
   if (row && s.gene !== undefined) lines.push("All runs of this trait started from the same genes.");
   if (s.paper) lines.push(`${s.paper.says} Source: https://doi.org/${s.paper.doi}`);
   return lines.join(" ");

@@ -561,15 +561,15 @@ Removes the ants near your click. They count as deaths. The value is how far it 
 
 ### Wipe scent
 
-Removes scent near your click, for both colonies. The value is how far it reaches.
+Removes scent near your click, for both colonies. The value is how far it reaches. The trail comes back within seconds, because ants that carry food lay it again on the way home. Ants also know the way home without scent.
 
 - **Id:** `wipe-scent-tool`, tool 5
 - **Range:** Any number above 0. It starts at 24.
 - **Outside the range:** Any size above 0 works. A size of 0 or less is refused.
 - **Applies to:** The whole world. At any time.
-- **Watch for:** Look for ants that lose their trail.
+- **Watch for:** Look for the trail coming back as ants walk home.
 - **Works together with:** Brush size / food amount, Scent fading
-- **How we know:** Not measured.
+- **How we know:** In a separate test, one full wipe cost 4 to 5 in 100 of the food of the next minute. Source: https://github.com/gitchrisqueen/ai-ant/issues/74
 
 ### Brush size / food amount
 
