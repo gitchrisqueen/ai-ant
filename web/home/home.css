@@ -134,7 +134,7 @@ p, li, dd, figcaption, summary { max-width: 56ch; text-wrap: pretty; }
 .try li { padding: 12px 0; border-bottom: 1px solid var(--border); }
 .try li:first-child { padding-top: 0; }
 .try strong { display: block; font: 600 1.25rem/1.25 var(--font-serif); margin-bottom: 4px; }
-.try p { margin: 8px 0 0; }
+.try > p { margin: 8px 0 0; }
 
 .cards { display: grid; gap: 24px; }
 .card picture img { width: 100%; border: 1px solid var(--border); background: var(--panel); }
@@ -226,8 +226,7 @@ footer p { margin: 0 auto 0.25rem; }
   .hero .shot { margin: 0; }
   /* The heading stands beside its list, as the words stand beside the picture above. */
   .try { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 32px; }
-  .try ol, .try p { grid-column: 2; }
-  .try h2 { grid-row: 1; }
+  .try ol, .try > p { grid-column: 2; }
   .hero h1 { font-size: 2.375rem; }
   .hero h1, .hero .actions, .hero .small { padding: 0; }
 }
