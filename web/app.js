@@ -213,6 +213,7 @@ async function boot() {
       throw new Error("Engine failed to create world.");
     }
     state.replay = null;
+    showTips(); // a restart during a replay brings the first steps back
     state.run = createRunLog(start);
     state.run.strategists = [];
     state.world = w;
@@ -381,17 +382,18 @@ async function boot() {
 
   // One line of numbers per colony under the field
   const lines = [0, 1].map((c) => ({
+    stats: c === 0 ? stats0 : stats1,
     row: document.getElementById(`line-${c}`),
     alive: document.getElementById(`line-${c}-alive`),
     delivered: document.getElementById(`line-${c}-delivered`),
     stored: document.getElementById(`line-${c}-stored`),
   }));
   function updateColonyLines() {
-    [stats0, stats1].forEach((stats, c) => {
-      lines[c].alive.textContent = Math.round(stats[1]);
-      lines[c].delivered.textContent = Math.round(stats[10]);
-      lines[c].stored.textContent = Math.round(stats[5]);
-    });
+    for (const { stats, alive, delivered, stored } of lines) {
+      alive.textContent = Math.round(stats[1]);
+      delivered.textContent = Math.round(stats[10]);
+      stored.textContent = Math.round(stats[5]);
+    }
   }
 
   function updateStatsUI() {
@@ -492,6 +494,18 @@ async function boot() {
   const workspace = document.getElementById("view-living");
 
   let openedByAnt = false; // then Escape on the field closes it again
+  let giveBack = null; // where focus was before it moved into the sheet
+  const sheetScreen = window.matchMedia("(max-width: 1024px)"); // styles.css makes Settings a sheet here
+
+  let sheetWants = false; // an ant opened it, and focus has yet to follow
+
+  // A sheet covers the lower page, so focus goes into it and Tab stays there (see the key handlers below)
+  function focusSheet() {
+    sheetWants = false;
+    if (!sheetScreen.matches || settings.hidden) return;
+    if (!settings.contains(document.activeElement)) giveBack = document.activeElement;
+    settingsTitle.focus({ preventScroll: true });
+  }
 
   function setSettings(open, { remember = true } = {}) {
     openedByAnt = false;
@@ -504,21 +518,30 @@ async function boot() {
       try { window.localStorage.setItem(SETTINGS_KEY, open ? "1" : "0"); } catch {}
     }
     // On a phone the button that opened it is inside the closed menu
-    if (!open && hadFocus) (btnSettings.getClientRects().length ? btnSettings : document.getElementById("btn-menu")).focus();
+    if (!open && hadFocus) {
+      const back = [giveBack, btnSettings, document.getElementById("btn-menu")].find((el) => el?.getClientRects().length);
+      back?.focus({ preventScroll: true });
+    }
+    if (!open) giveBack = null;
   }
   btnSettings.addEventListener("click", () => {
     setSettings(settings.hidden);
     setMenu(false);
     if (settings.hidden) return;
     if (state.activeMode !== "living") switchMode("living");
+    giveBack = btnSettings;
     settingsTitle.focus({ preventScroll: true });
   });
   document.getElementById("btn-settings-close").addEventListener("click", () => setSettings(false));
   window.addEventListener("keydown", (ev) => {
-    if (ev.key !== "Escape" || settings.hidden) return;
-    const at = document.activeElement;
-    if (settings.contains(at) || at === btnSettings) setSettings(false);
-    else if (openedByAnt && at?.id === "colony-canvas") setSettings(false, { remember: false });
+    if (ev.key !== "Tab" || settings.hidden || !sheetScreen.matches || state.activeMode !== "living") return;
+    const stops = [...settings.querySelectorAll("button, input, select, summary, a[href], textarea")]
+      .filter((el) => !el.disabled && el.getClientRects().length);
+    const at = stops.indexOf(document.activeElement);
+    // From the title or from outside, Tab goes to the first stop; past either end it goes round
+    const next = at < 0 ? (ev.shiftKey ? stops.length - 1 : 0) : (at + (ev.shiftKey ? -1 : 1) + stops.length) % stops.length;
+    ev.preventDefault();
+    stops[next]?.focus();
   });
 
   // An ant was picked: its details come into view without the page scrolling
@@ -527,6 +550,8 @@ async function boot() {
       setSettings(true, { remember: false });
       openedByAnt = true;
     }
+    // Not yet: a click or a tap on the field would take focus straight back
+    sheetWants = true;
     const section = document.getElementById("section-inspector");
     section.open = true;
     settings.scrollTop += section.getBoundingClientRect().top - settings.getBoundingClientRect().top - settingsTitle.parentElement.offsetHeight;
@@ -581,14 +606,15 @@ async function boot() {
   }
 
   // Stops the fast start at once and goes to 1×. Does nothing when none is running.
+  // Any pointer or key action stops it here, before the action itself, so that a chosen speed stays.
   function endFastStart() {
     if (fastSince !== null) setSpeed(1);
   }
 
-  // Only a plain first visit: no link to something shared, and nobody who asked for less motion
+  // Only a plain first visit in a tab that is looked at: no link to something shared, and nobody who asked for less motion
   function startFastStart() {
     // The break-the-colony address needs food coming in, so it has the fast start too
-    if (location.hash || (location.search && !breakMode) || prefersReducedMotion?.matches) return;
+    if (location.hash || (location.search && !breakMode) || document.hidden || prefersReducedMotion?.matches) return;
     setSpeed(FAST_SPEED);
     fastSince = performance.now();
     showTips();
@@ -600,6 +626,11 @@ async function boot() {
     // To the field, so that Enter uses the tool; the arrows move the cursor
     canvas.focus({ preventScroll: true });
   });
+  for (const type of ["pointerdown", "keydown", "click"]) {
+    // The button that ends it has its own handler: ended here first, it would act as the next step's button
+    window.addEventListener(type, (ev) => { if (!btnTip.contains(ev.target)) endFastStart(); }, true);
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) endFastStart(); });
   btnTipsHide.addEventListener("click", () => {
     tipsHidden = true;
     try { window.localStorage.setItem(TIPS_KEY, "1"); } catch {}
@@ -715,7 +746,6 @@ async function boot() {
   const legendPopB = document.getElementById("legend-pop-b");
 
   function setPaused(p) {
-    endFastStart();
     const over = Boolean(state.watch?.over); // a finished match cannot go on
     state.paused = p || over;
     btnPause.textContent = state.paused ? "Resume" : "Pause";
@@ -818,7 +848,6 @@ async function boot() {
   const valBrush = document.getElementById("val-brush");
 
   function setTool(t) {
-    endFastStart();
     if (state.watch && t !== "inspect" && t !== "pan") return; // a watched match is not changed
     state.tool = t;
     for (const b of toolBtns) {
@@ -910,7 +939,6 @@ async function boot() {
   // Buttons and keys zoom about the keyboard cursor when it shows. Without it, zooming in goes to the
   // selected ant, else to the nest nearest the middle, so that it never ends on empty ground.
   function zoomBy(factor) {
-    endFastStart();
     const cursorShown = !fieldCursor.classList.contains("hidden");
     const at = cursorShown ? camera.worldToScreen(cursor.x, cursor.y) : { x: 0.5, y: 0.5 };
     let target = null;
@@ -995,9 +1023,12 @@ async function boot() {
     if (!kind) return;
     // For food, value is amount; for others, value is radius
     const val = kind === 1 ? state.brushValue * 4 : state.brushValue;
+    const removes = state.tool === "remove-ants";
+    const ants = removes ? state.world.readAnts(antsBuf) : 0;
     const ok = command({ type: "input", kind, x: wx, y: wy, value: val });
     fieldFull.textContent = !ok && fieldIsFull() ? FIELD_FULL : "";
-    if (ok) toolUsed(state.tool);
+    // Removing counts only when there were ants to remove
+    if (ok && (!removes || state.world.readAnts(antsBuf) < ants)) toolUsed(state.tool);
     return ok;
   }
 
@@ -1036,7 +1067,6 @@ async function boot() {
   }
 
   canvas.addEventListener("pointerdown", (ev) => {
-    endFastStart();
     const middle = ev.pointerType === "mouse" && ev.button === 1;
     if (ev.pointerType === "mouse" && ev.button !== 0 && !middle) return;
     canvas.setPointerCapture(ev.pointerId);
@@ -1176,6 +1206,7 @@ async function boot() {
       return;
     }
     const accepted = applyCanvasTool(cursor.x, cursor.y);
+    if (sheetWants) focusSheet(); // by keyboard there is no click to wait for
     const where = `at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}`;
     if (accepted === "nest") fieldStatus.textContent = "Zoomed in on the nest. Press 0 for the whole field.";
     else if (accepted === false && fieldFull.textContent) fieldStatus.textContent = FIELD_FULL;
@@ -1189,7 +1220,6 @@ async function boot() {
   canvas.addEventListener("keydown", (ev) => {
     if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
     const arrow = ARROWS[ev.key];
-    if (arrow || ev.key === "Enter") endFastStart();
     if (arrow) {
       ev.preventDefault();
       const step = (ev.shiftKey ? 64 : 16) / camera.zoom; // the same distance on screen
@@ -1219,6 +1249,9 @@ async function boot() {
   canvas.addEventListener("keyup", (ev) => {
     if (ev.key === "Enter") enterHeld = false;
   });
+  canvas.addEventListener("click", () => {
+    if (sheetWants) focusSheet();
+  });
   canvas.addEventListener("focus", () => {
     if (canvas.matches(":focus-visible")) showCursor();
   });
@@ -1243,10 +1276,6 @@ async function boot() {
     btnKeyHelp.setAttribute("aria-expanded", String(open));
   }
   btnKeyHelp.addEventListener("click", () => setKeyHelp(btnKeyHelp.getAttribute("aria-expanded") !== "true"));
-  window.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape") setKeyHelp(false);
-  });
-
   // --- Commands, recording and replay ---
   const runStatus = document.getElementById("run-status");
 
@@ -2224,7 +2253,7 @@ async function boot() {
           btnArenaCancel.classList.remove("hidden");
           arenaOutput.classList.remove("hidden");
           arenaOutput.textContent = "Running match…";
-          arenaProgress.textContent = `0 / ${ticks} ticks (0%)`;
+          arenaProgress.textContent = `Running: 0% of ${ticks} ticks`;
 
           try {
             let result;
@@ -2242,7 +2271,9 @@ async function boot() {
                 const doneTicks = prog?.ticksDone ?? 0;
                 const totalTicks = prog?.ticksTotal ?? ticks;
                 const pct = totalTicks > 0 ? Math.min(100, Math.round((doneTicks / totalTicks) * 100)) : 0;
-                arenaProgress.textContent = `${doneTicks} / ${totalTicks} ticks (${pct}%)`;
+                // Read aloud, so it speaks only at each quarter
+                const quarter = `Running: ${Math.floor(pct / 25) * 25}% of ${totalTicks} ticks`;
+                if (arenaProgress.textContent !== quarter) arenaProgress.textContent = quarter;
                 if (prog?.done) break;
                 await nextTurn();
               }
@@ -2399,12 +2430,7 @@ async function boot() {
     else if (ev.key === "n" || ev.key === "N") {
       if (!ev.repeat) nestView.toggle();
     }
-    else if (ev.key === "Escape") {
-      if (!ev.repeat) {
-        state.selectedAntId = -1;
-        updateInspectorUI(null);
-      }
-    } else if (ev.key === "[") {
+    else if (ev.key === "[") {
       setSpeed(state.speed === 16 ? 4 : 1);
     } else if (ev.key === "]") {
       setSpeed(state.speed === 1 ? 4 : 16);
@@ -2442,8 +2468,21 @@ async function boot() {
       else btnMenu.focus({ preventScroll: true });
     });
   }
+  // Escape closes one thing per press, the one on top first. The nest view handles its own.
   window.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape") setMenu(false);
+    if (ev.key !== "Escape" || ev.repeat || ev.defaultPrevented) return;
+    const at = document.activeElement;
+    const inSheet = !settings.hidden && (settings.contains(at) || at === btnSettings);
+    if (topbar.classList.contains("menu-open")) {
+      setMenu(false);
+      if (!at?.getClientRects().length) btnMenu.focus({ preventScroll: true });
+    } else if (btnKeyHelp.getAttribute("aria-expanded") === "true") setKeyHelp(false);
+    else if (inSheet) setSettings(false);
+    else if (openedByAnt && at === canvas) setSettings(false, { remember: false });
+    else if (state.activeMode === "living" && !["INPUT", "TEXTAREA", "SELECT"].includes(at?.tagName)) {
+      state.selectedAntId = -1;
+      updateInspectorUI(null);
+    }
   });
 
   function placeZoom() {
@@ -2468,6 +2507,10 @@ async function boot() {
     } else {
       frame.after(matchFoot, firstSteps, tools, breakBar, quickbar, nest, colonies);
     }
+    // On a phone the modes show under Menu, so they come after it in the page too
+    const modes = document.querySelector(".mode-nav");
+    if (phoneScreen.matches) btnMenu.after(modes);
+    else document.querySelector(".topbar-left").append(modes);
     // Version and licence: the foot of Settings, or the menu on phones
     const about = document.getElementById("about");
     (phoneScreen.matches ? document.querySelector(".transport") : document.querySelector(".settings-foot")).append(about);
@@ -2531,13 +2574,15 @@ async function boot() {
     lastFrameMs = now;
 
     // Fixed 30 ticks/s simulation; drop excess ticks if machine falls behind rather than freezing
-    if (fastSince !== null && (state.worldTick >= FAST_TICKS || performance.now() - fastSince >= FAST_MOST_MS)) endFastStart();
+    // Reduced motion is read here: the page reads it every frame, and a change event did not reach a listener then
+    if (fastSince !== null && (state.worldTick >= FAST_TICKS || performance.now() - fastSince >= FAST_MOST_MS || prefersReducedMotion?.matches)) endFastStart();
     const simStart = performance.now();
     if (!state.paused && !state.frozen) {
       const maxAccum = TICK_MS * state.speed * 2;
       accumulatorMs = Math.min(accumulatorMs + dtMs * state.speed, maxAccum);
 
-      const ticksBudget = Math.floor(accumulatorMs / TICK_MS);
+      let ticksBudget = Math.floor(accumulatorMs / TICK_MS);
+      if (fastSince !== null) ticksBudget = Math.min(ticksBudget, FAST_TICKS - state.worldTick); // not past its end
       const stepChunk = state.speed >= 16 ? 4 : 1;
       let ticksDone = 0;
       try {
