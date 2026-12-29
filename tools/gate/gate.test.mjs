@@ -1,16 +1,18 @@
 // The merge gate's scripts, above all their refusals.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { after, test } from "node:test";
 
 import { compare } from "../../scenarios/check-baseline.mjs";
-import { ALL_SCENARIOS } from "../../scenarios/scenarios.mjs";
+import { ALL_SCENARIOS, FULL_SEEDS } from "../../scenarios/scenarios.mjs";
 import { changedFiles, decide } from "./behaviour-needed.mjs";
 import { check, serve } from "./browser-check.mjs";
 import { firstDifference, verdict } from "./defaults-check.mjs";
+import { sortChanges } from "./verify-pr.mjs";
 
 const temp = mkdtempSync(join(tmpdir(), "ai-ant-gate-test-"));
 after(() => rmSync(temp, { recursive: true, force: true }));
@@ -22,6 +24,8 @@ const write = (root, path, text) => {
 const baseline = JSON.parse(readFileSync("scenarios/baseline.json", "utf8"));
 const report = (change = (results) => results) => ({
   verdict: "full run",
+  seeds: [...FULL_SEEDS],
+  wasmSha256: "abc",
   results: change(Object.entries(baseline.scenarios).map(([name, want]) => ({ name, pass: want === "pass" }))),
 });
 const one = (name, result) => report((all) => all.map((r) => (r.name === name ? { ...r, ...result } : r)));
@@ -31,30 +35,50 @@ test("the baseline names every scenario", () => {
 });
 
 test("the baseline blocks a failed, missing, broken or unlisted scenario", () => {
-  assert.deepEqual(compare(report(), baseline), { problems: [], notices: [] });
-  assert.match(compare(one("trail", { pass: false }), baseline).problems[0], /trail: failed/);
-  assert.match(compare(report((all) => all.filter((r) => r.name !== "shock")), baseline).problems[0], /shock: no result/);
-  assert.match(compare(one("growth", { pass: false, error: "boom" }), baseline).problems[0], /growth: error: boom/);
-  assert.match(compare(one("inherit-selection", { error: "boom" }), baseline).problems[0], /error/);
-  assert.match(compare(report((all) => [...all, { name: "new", pass: true }]), baseline).problems[0], /not in the baseline/);
-  assert.match(compare({ ...report(), verdict: "smoke test, not a verdict" }, baseline).problems[0], /not a full run/);
-  assert.match(compare(one("inherit-selection", { pass: true }), baseline).notices[0], /Raise it/);
+  assert.deepEqual(compare(report(), baseline, "abc"), { problems: [], notices: [] });
+  assert.match(compare(one("trail", { pass: false }), baseline, "abc").problems[0], /trail: failed/);
+  assert.match(compare(report((all) => all.filter((r) => r.name !== "shock")), baseline, "abc").problems[0], /shock: no result/);
+  assert.match(compare(one("growth", { pass: false, error: "boom" }), baseline, "abc").problems[0], /growth: error: boom/);
+  assert.match(compare(one("inherit-selection", { error: "boom" }), baseline, "abc").problems[0], /error/);
+  assert.match(compare(report((all) => [...all, { name: "new", pass: true }]), baseline, "abc").problems[0], /not in the baseline/);
+  assert.match(compare({ ...report(), verdict: "smoke test, not a verdict" }, baseline, "abc").problems[0], /not a full run/);
+  assert.match(compare(one("inherit-selection", { pass: true }), baseline, "abc").notices[0], /Raise it/);
+  assert.match(compare(report(), baseline, "def").problems[0], /another engine module/);
+  assert.match(compare({ ...report(), seeds: [101] }, baseline, "abc").problems[0], /not a full run/);
 });
 
 test("the checker exits 1 without a results file", () => {
   const run = spawnSync(process.execPath, ["scenarios/check-baseline.mjs", join(temp, "none.json")], { encoding: "utf8" });
   assert.equal(run.status, 1);
-  assert.match(run.stdout, /cannot read/);
+  assert.match(run.stdout, /left no complete results/);
 });
 
-test("behaviour runs for the engine, and for everything when the change cannot be listed", () => {
+test("the checker refuses results of an older module", () => {
+  write(temp, "old.json", JSON.stringify(report()));
+  write(temp, "new.wasm", "module");
+  const check = () => spawnSync(process.execPath, ["scenarios/check-baseline.mjs", join(temp, "old.json"), "scenarios/baseline.json", join(temp, "new.wasm")], { encoding: "utf8" });
+  assert.match(check().stdout, /another engine module/);
+  write(temp, "old.json", JSON.stringify({ ...report(), wasmSha256: createHash("sha256").update("module").digest("hex") }));
+  assert.equal(check().status, 0, check().stdout);
+});
+
+test("behaviour runs for the engine, and fails when the change cannot be listed", () => {
   assert.deepEqual(changedFiles("0".repeat(40), "HEAD"), null);
   assert.deepEqual(changedFiles("f".repeat(40), "HEAD"), null);
-  assert.equal(decide(null).engine, true);
+  const cli = spawnSync(process.execPath, ["tools/gate/behaviour-needed.mjs", "f".repeat(40), "HEAD"], { encoding: "utf8" });
+  assert.equal(cli.status, 1);
+  assert.match(cli.stderr, /cannot list/);
   for (const file of ["core/step.blood", "dev", "Dockerfile", "bench/Dockerfile"]) assert.equal(decide([file]).engine, true, file);
   assert.equal(decide(["arena/index.js"]).run, true);
   assert.equal(decide(["scenarios/lib.mjs"]).engine, false);
   assert.equal(decide(["web/app.js", "README.md"]).run, false);
+});
+
+test("CI fails the defaults step when the base cannot be read", () => {
+  const yml = readFileSync(".github/workflows/ci.yml", "utf8");
+  const script = yml.split("- name: Defaults unchanged")[1].split("run: |\n")[1].split("\n      - name:")[0];
+  const run = spawnSync("bash", ["-ec", script], { encoding: "utf8", env: { ...process.env, BASE: "f".repeat(40) } });
+  assert.equal(run.status, 1, run.stdout + run.stderr);
 });
 
 const fakeEngine = (salt) => ({
@@ -75,6 +99,15 @@ test("a changed default needs a higher version and a new reason", () => {
   assert.equal(verdict(difference, before, { defaultsVersion: 2, reason: " " }).ok, false);
   assert.equal(verdict(difference, before, { defaultsVersion: 2, reason: "faster ants" }).ok, true);
   assert.equal(verdict(difference, before, before, true).ok, true);
+  // A version change needs a new reason even when the hashes are equal, and spaces do not make one.
+  assert.equal(verdict(null, before, { defaultsVersion: 2, reason: " first\n " }).ok, false);
+  assert.equal(verdict(null, before, { defaultsVersion: 2, reason: "" }).ok, false);
+  assert.match(verdict(null, before, { defaultsVersion: 2, reason: "tidier" }).message, /version 1 to 2: tidier/);
+});
+
+test("an engine that rejects an input fails the defaults check", () => {
+  const rejects = { create: (options) => ({ ...fakeEngine(() => 0).create(options), input: () => false }) };
+  assert.throws(() => firstDifference(fakeEngine(() => 0), rejects), /rejected input/);
 });
 
 // --- the browser check, against small stand-in sites ---
@@ -82,23 +115,29 @@ test("a changed default needs a higher version and a new reason", () => {
 const hasChrome = spawnSync(process.env.CHROME || "google-chrome", ["--version"]).status === 0;
 const skip = !hasChrome && !process.env.CI && "no Chrome on this machine";
 
-const page = ({ standin = false, extra = "" } = {}) => `<!doctype html><link rel="icon" href="data:,">
+// (module (func (export "ant_step") (param i32) (result i32) local.get 0))
+const WASM = Buffer.from("0061736d0100000001060160017f017f03020100070c0108616e745f7374657000000a0601040020000b", "hex");
+const HOME = '<!doctype html><link rel="icon" href="data:,"><p>home</p><script>document.documentElement.dataset.ready = "yes";</script>';
+
+const page = ({ standin = false, extra = "", engine = true } = {}) => `<!doctype html><link rel="icon" href="data:,">
 <button id="btn-pause">Pause</button><script>
-let tick = 0, paused = false;
-setInterval(() => { if (!paused) tick++; }, 20);
+let tick = 0, paused = false, step = (n) => n;
+${engine ? 'fetch("./s.wasm").then((r) => r.arrayBuffer()).then((b) => { step = new WebAssembly.Instance(new WebAssembly.Module(b)).exports.ant_step; });' : ""}
+setInterval(() => { if (!paused) tick += step(1); }, 20);
 document.getElementById("btn-pause").onclick = () => { paused = !paused; };
 window.__AI_ANT__ = { getInfo: () => ({ isStandin: ${standin}, tick }) };
 ${extra}
 </script>`;
 
-async function problemsOf(name, simulation, expect = { commit: "abc1234" }) {
+async function problemsOf(name, simulation, expect = { commit: "abc1234" }, { home = HOME, deadline } = {}) {
   const site = join(temp, name);
-  write(site, "index.html", '<!doctype html><link rel="icon" href="data:,"><p>home</p>');
+  write(site, "index.html", home);
+  write(site, "simulation/s.wasm", WASM);
   write(site, "simulation/index.html", simulation);
   write(site, "simulation/version.json", '{"version":"dev","commit":"abc1234"}');
   const server = await serve(site);
   try {
-    return (await check(server.url, expect)).join("\n");
+    return (await check(server.url, expect, deadline)).join("\n");
   } finally {
     server.close();
   }
@@ -123,6 +162,21 @@ test("browser check: a missing file, a root path and the wrong build", { skip },
   assert.match(found, /built from commit abc1234, expected fff0000/);
 });
 
+test("browser check: a page that only claims to run the engine", { skip }, async () => {
+  assert.match(await problemsOf("claims", page({ engine: false })), /no WebAssembly engine was seen/);
+});
+
+test("browser check: a shorter or longer commit is another build", { skip }, async () => {
+  assert.match(await problemsOf("short", page(), { commit: "abc12345" }), /built from commit abc1234, expected abc12345/);
+});
+
+test("browser check: a home page that never gets ready, and a page that hangs", { skip }, async () => {
+  const hung = page({ extra: "setTimeout(() => { for (;;); }, 200);" });
+  assert.match(await problemsOf("hangs", hung, undefined, { deadline: 8000 }), /did not finish within 8 s/);
+  const unready = '<!doctype html><link rel="icon" href="data:,">';
+  assert.match(await problemsOf("unready", page(), undefined, { home: unready, deadline: 8000 }), /did not finish within|never said it was ready/);
+});
+
 test("browser check: a clock that stands still", { skip }, async () => {
   assert.match(await problemsOf("still", page({ extra: "paused = true;" })), /tick count does not rise/);
 });
@@ -134,15 +188,50 @@ const work = join(temp, "work");
 const bin = join(temp, "bin");
 const git = (...args) => execFileSync("git", args, { cwd: work, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
+// Small stand-ins for the steps of the gate, so that a whole run fits in a test. The marks in web/app.js
+// make a step misbehave.
+const STUBS = {
+  dev: `#!/usr/bin/env bash
+set -e
+mkdir -p build && echo module > build/ant.wasm
+if grep -q TAMPER web/app.js; then echo "// planted" >> web/build-site.mjs; fi
+if grep -q MOVE web/app.js; then git push --quiet origin HEAD~0:refs/heads/moved && git push --quiet --force origin refs/remotes/origin/later:refs/heads/main; fi
+`,
+  "web/build-site.mjs": `import { mkdirSync, writeFileSync, existsSync } from "node:fs";
+if (process.env.GH_TOKEN || process.env.GITHUB_TOKEN) process.exit(1);
+mkdirSync("build/site", { recursive: true });
+writeFileSync("build/site/index.html", "home");
+if (existsSync("web/extra.js")) writeFileSync("build/site/extra.js", "");
+`,
+  "web/app.test.mjs": `import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+test("app", () => assert.doesNotMatch(readFileSync("web/app.js", "utf8"), /BROKEN/));
+`,
+  "tools/release/prepare-site.mjs": "\n",
+  "tools/release/check-site.mjs": `import { listProblems } from "./list.mjs";
+const found = listProblems("build/site");
+console.log(found.join("\\n"));
+process.exit(found.length ? 1 : 0);
+`,
+  "tools/release/published.txt": "index.html\n",
+  "tools/gate/browser-check.mjs": "\n",
+  ".gitignore": "build/\n",
+};
+
 function setUp() {
   execFileSync("git", ["init", "--quiet", "--bare", "--initial-branch=main", origin]);
   execFileSync("git", ["clone", "--quiet", origin, work], { stdio: "ignore" });
   git("config", "user.name", "test");
   git("config", "user.email", "test@example.invalid");
   git("config", "commit.gpgsign", "false");
-  for (const path of ["tools/gate", ".github/scripts/needs-read.mjs", "scenarios/host.mjs"]) {
+  const real = ["verify-pr.sh", "verify-pr.mjs", "behaviour-needed.mjs", "revert.mjs"].map((name) => `tools/gate/${name}`);
+  for (const path of [...real, ".github/scripts/needs-read.mjs", ".github/scripts/run-tests.mjs", "scenarios/host.mjs"]) {
     cpSync(path, join(work, path), { recursive: true });
   }
+  cpSync("tools/release/check-site.mjs", join(work, "tools/release/list.mjs"));
+  for (const [path, text] of Object.entries(STUBS)) write(work, path, text);
+  chmodSync(join(work, "dev"), 0o755);
   write(work, "web/app.js", "// one\n");
   git("checkout", "--quiet", "-B", "main");
   git("add", ".");
@@ -166,34 +255,73 @@ if (process.argv[2] === "issue") {
 setUp();
 
 /** Makes a pull request head from main with `files`, or with `make`, and runs the gate on it. */
-function gate({ files = {}, make, stop, fork = false, args = [] }) {
+function gate({ files = {}, make, stop, fork = false, args = [], passes = false }) {
   git("checkout", "--quiet", "-B", "pr", "main");
   for (const [path, text] of Object.entries(files)) write(work, path, text);
   make?.();
-  git("add", "-A");
+  git("add", "-A", "-f");
   if (git("status", "--porcelain")) git("commit", "--quiet", "-m", "change");
   const head = git("rev-parse", "HEAD");
   git("push", "--quiet", "--force", "origin", "pr:refs/pull/1/head");
-  git("checkout", "--quiet", "main");
-  const run = spawnSync("bash", ["tools/gate/verify-pr.sh", "1", ...args], {
-    cwd: work,
-    encoding: "utf8",
-    env: {
-      ...process.env,
-      PATH: `${bin}${delimiter}${process.env.PATH}`,
-      FAKE_STOP: stop ?? "",
-      FAKE_PR: JSON.stringify({ headRefOid: head, isCrossRepository: fork, baseRefName: "main", state: "OPEN" }),
-    },
-  });
-  assert.equal(run.status, 1, run.stdout + run.stderr);
-  return run.stderr;
+  git("checkout", "--quiet", "--force", "main");
+  git("clean", "-qfdx");
+  const env = {
+    ...process.env,
+    PATH: `${bin}${delimiter}${process.env.PATH}`,
+    GH_TOKEN: "not-for-steps",
+    FAKE_STOP: stop ?? "",
+    FAKE_PR: JSON.stringify({ headRefOid: head, isCrossRepository: fork, baseRefName: "main", state: "OPEN" }),
+  };
+  // Set by the outer test run; it would change how the inner one reports.
+  delete env.NODE_TEST_CONTEXT;
+  const run = spawnSync("bash", ["tools/gate/verify-pr.sh", "1", ...args], { cwd: work, encoding: "utf8", env });
+  assert.equal(run.status, passes ? 0 : 1, run.stdout + run.stderr);
+  return passes ? run.stdout : run.stderr;
 }
 
-test("the gate refuses a mixed pull request, but lets a test travel with its code", () => {
+test("the gate passes a harmless change and names head and base", () => {
+  const out = gate({ files: { "web/app.js": "// three\n", "web/new.test.mjs": "\n" }, passes: true });
+  assert.match(out, new RegExp(`PASSED head [0-9a-f]{40} base ${git("rev-parse", "main")}`));
+});
+
+test("the gate refuses a mixed pull request", () => {
   assert.match(gate({ files: { "web/app.js": "// three\n", "tools/gate/x.mjs": "\n" } }), /mixes product code/);
   assert.match(gate({ files: { "web/app.js": "// three\n", "scenarios/baseline.json": "{}\n" } }), /mixes product code/);
-  // Passes the sorting and reaches the build, which this throwaway repository does not have.
-  assert.doesNotMatch(gate({ files: { "web/app.js": "// three\n", "web/app.test.mjs": "\n" } }), /mixes/);
+});
+
+test("the gate refuses a step that changes the tree, and runs main's tests on the new code", () => {
+  assert.match(gate({ files: { "web/app.js": "// TAMPER\n" } }), /left "web\/build-site.mjs" different from main/);
+  assert.match(gate({ files: { "web/app.js": "// BROKEN\n" } }), /failed: unit tests of main/);
+});
+
+test("the gate refuses a weakened, deleted or renamed test beside product code", () => {
+  const product = { "web/app.js": "// three\n" };
+  assert.match(gate({ files: { ...product, "web/app.test.mjs": "\n" } }), /changes an existing test.*its own pull request/);
+  assert.match(gate({ files: product, make: () => git("rm", "--quiet", "web/app.test.mjs") }), /changes an existing test/);
+  assert.match(gate({ files: product, make: () => git("mv", "web/app.test.mjs", "web/b.test.mjs") }), /changes an existing test/);
+  assert.throws(() => sortChanges([{ path: "core/a.blood" }, { path: "core/x_tests.blood", status: "M" }]), /existing test/);
+});
+
+test("the gate refuses tracked build output and names that are not UTF-8", () => {
+  assert.match(gate({ files: { "build/scenarios.json": "{}\n" } }), /tracked file under build/);
+  const odd = () => writeFileSync(Buffer.concat([Buffer.from(`${work}/web/`), Buffer.from([0xff])]), "");
+  assert.match(gate({ make: odd }), /not UTF-8/);
+});
+
+test("the gate refuses when main moves during the run", () => {
+  const main = git("rev-parse", "main");
+  git("push", "--quiet", "origin", `${git("commit-tree", "-p", main, "-m", "later", `${main}^{tree}`)}:refs/heads/later`);
+  git("fetch", "--quiet", "origin");
+  assert.match(gate({ files: { "web/app.js": "// MOVE\n" } }), /main moved during the run/);
+  git("push", "--quiet", "--force", "origin", `${main}:refs/heads/main`);
+});
+
+test("the published list may change with the product, only as the site does", () => {
+  const list = "tools/release/published.txt";
+  const added = { "web/extra.js": "\n" };
+  assert.match(gate({ files: added }), /failed: publishable site check/);
+  assert.match(gate({ files: { ...added, [list]: "index.html\nextra.js\nother.js\n" } }), /failed: publishable site check/);
+  assert.match(gate({ files: { ...added, [list]: "index.html\nextra.js\n" }, passes: true }), /"\+extra.js"/);
 });
 
 test("the gate refuses a fork and a branch behind main", () => {
@@ -206,8 +334,19 @@ test("the gate refuses while stopped, or when the label cannot be read", () => {
   const stop = '[{"number":7}]';
   assert.match(gate({ files, stop }), /stopped by open issue #7/);
   assert.match(gate({ files, stop: "unreadable" }), /cannot read the "stop" label/);
-  assert.match(gate({ files, stop, args: ["--recovery"] }), /not a pure revert/);
+  assert.match(gate({ files, stop, args: ["--recovery"] }), /pure revert/);
+  assert.match(gate({ files, args: ["--recovery"] }), /pure revert/);
   const revert = () => git("revert", "--no-edit", "HEAD");
   assert.match(gate({ make: revert, stop }), /stopped by open issue #7/);
-  assert.doesNotMatch(gate({ make: revert, stop, args: ["--recovery"] }), /stopped by/);
+  gate({ make: revert, stop, args: ["--recovery"], passes: true });
+});
+
+test("a proven revert may mix product and guarded files, and all of it is read", () => {
+  write(work, "web/app.js", "// mixed\n");
+  write(work, "tools/release/extra.mjs", "\n");
+  git("add", "-A");
+  git("commit", "--quiet", "-m", "mixed");
+  git("push", "--quiet", "origin", "main");
+  const out = gate({ make: () => git("revert", "--no-edit", "HEAD"), args: ["--recovery"], passes: true });
+  assert.match(out, /read before merging[^]*web\/app.js[^]*PASSED/);
 });

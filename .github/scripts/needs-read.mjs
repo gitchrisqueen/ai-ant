@@ -15,7 +15,7 @@ const RULES = [
   /(^|\/)(build|bake)[^/]*\.(mjs|cjs|js|py|sh)$/, // web/build-site.mjs and other builders
   /^arena\/(index\.js|loader\.mjs)$/, // run by the site build, and by the real-engine test
   /^(smoke\/|scenarios\/[^/]*\.mjs$)/, // smoke test, scenario runner, rules and loader
-  /(^|\/)test\/|\.test\.(mjs|cjs|js)$/,
+  /(^|\/)test\/|\.test\.(mjs|cjs|js)$|_tests?\.blood$/,
   /(^|\/)[^/]*\.config\.(mjs|cjs|js|json)$/,
   /(^|\/)\.(gitignore|gitattributes|gitmodules|gitleaksignore|gitleaks\.toml|markdownlint[^/]*)$/,
 ];

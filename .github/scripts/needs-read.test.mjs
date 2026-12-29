@@ -54,6 +54,7 @@ const MUST_READ = [
   "web/home/highlight.mjs",
   "arena/test/fake_module.mjs",
   "web/standin.test.mjs",
+  "core/engine_tests.blood",
   "vite.config.js",
   ".gitignore",
   ".gitattributes",

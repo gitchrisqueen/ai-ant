@@ -1,17 +1,21 @@
 // Compares a results file of run.mjs with baseline.json. Exit 1 blocks a merge.
-// Usage: node scenarios/check-baseline.mjs [results.json] [baseline.json]
+// Usage: node scenarios/check-baseline.mjs [results.json] [baseline.json] [ant.wasm]
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { FULL_SEEDS } from "./scenarios.mjs";
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-export function compare(report, baseline) {
+export function compare(report, baseline, wasmSha256) {
   const problems = [];
   const notices = [];
-  if (report?.verdict !== "full run" || !Array.isArray(report.results)) {
+  if (report?.verdict !== "full run" || !Array.isArray(report.results) || String(report.seeds) !== String(FULL_SEEDS)) {
     return { problems: ["the results are not a full run with the ten fixed seeds"], notices };
   }
+  if (!wasmSha256 || report.wasmSha256 !== wasmSha256) problems.push("the results are for another engine module than the one under test");
   const expected = Object.entries(baseline.scenarios);
   if (expected.length === 0) problems.push("the baseline lists no scenario");
   for (const [name, want] of expected) {
@@ -31,12 +35,14 @@ export function compare(report, baseline) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [results = join(HERE, "..", "build", "scenarios.json"), baseline = join(HERE, "baseline.json")] = process.argv.slice(2);
+  const build = join(HERE, "..", "build");
+  const [results = join(build, "scenarios.json"), baseline = join(HERE, "baseline.json"), wasm = join(build, "ant.wasm")] = process.argv.slice(2);
   let outcome;
   try {
-    outcome = compare(JSON.parse(readFileSync(results, "utf8")), JSON.parse(readFileSync(baseline, "utf8")));
+    const sha = createHash("sha256").update(readFileSync(wasm)).digest("hex");
+    outcome = compare(JSON.parse(readFileSync(results, "utf8")), JSON.parse(readFileSync(baseline, "utf8")), sha);
   } catch (err) {
-    outcome = { problems: [`cannot read the results or the baseline: ${err.message}`], notices: [] };
+    outcome = { problems: [`the scenario run left no complete results: cannot read them, the baseline or the module: ${err.message}`], notices: [] };
   }
   for (const notice of outcome.notices) console.log(`::notice::${notice}`);
   for (const problem of outcome.problems) console.log(`::error::${problem.replace(/[\r\n]+/g, " ")}`);

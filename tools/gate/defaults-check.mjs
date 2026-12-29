@@ -1,5 +1,6 @@
 // Runs the old and the new engine with default settings and fixed inputs, in one process, and compares
 // their world hashes. A difference needs a higher defaultsVersion, with a new reason, in core/defaults.json.
+// Limitation: it compares world hashes, so a change to what the hash covers can look like a changed default, or hide one.
 // Usage: node tools/gate/defaults-check.mjs <old.wasm> <new.wasm> --old-root DIR --new-root DIR [--revert]
 // --revert: the change is a proven pure revert (revert.mjs), so a difference is expected.
 import { existsSync, readFileSync } from "node:fs";
@@ -30,7 +31,7 @@ function hashes(engine, options, seed) {
   const out = [];
   try {
     for (let tick = 0; tick < TICKS; tick += EVERY) {
-      for (const [at, ...input] of INPUTS) if (at === tick) world.input(...input);
+      for (const [at, ...input] of INPUTS) if (at === tick && !world.input(...input)) throw new Error(`the engine rejected input ${input.join(",")} at tick ${tick}`);
       if (world.step(EVERY) !== tick + EVERY) throw new Error(`the world did not reach tick ${tick + EVERY}`);
       out.push(String(world.hash()));
     }
@@ -64,11 +65,17 @@ export function readDefaults(root) {
 }
 
 export function verdict(difference, before, after, revert = false) {
-  if (!difference) return { ok: true, message: "defaults unchanged: every hash is equal" };
-  if (revert) return { ok: true, message: `hashes differ (${difference}), as a pure revert of a commit on main` };
-  if (after.defaultsVersion > before.defaultsVersion && after.reason.trim() && after.reason !== before.reason) {
-    return { ok: true, message: `defaults changed (${difference}) and declared: version ${after.defaultsVersion}` };
+  const tidy = (text) => text.trim().replace(/\s+/g, " ");
+  const reason = tidy(after.reason);
+  const changed = after.defaultsVersion !== before.defaultsVersion;
+  const version = `version ${before.defaultsVersion} to ${after.defaultsVersion}`;
+  if (changed && (!reason || reason === tidy(before.reason))) {
+    return { ok: false, message: `defaultsVersion changed (${version}) without a new reason in core/defaults.json` };
   }
+  const declared = changed ? `. Declared ${version}: ${reason}` : "";
+  if (!difference) return { ok: true, message: `defaults unchanged: every hash is equal${declared}` };
+  if (revert) return { ok: true, message: `hashes differ (${difference}), as a pure revert of a commit on main${declared}` };
+  if (after.defaultsVersion > before.defaultsVersion) return { ok: true, message: `defaults changed (${difference})${declared}` };
   return {
     ok: false,
     message: `defaults changed (${difference}) without a higher defaultsVersion and a new reason in core/defaults.json (old ${before.defaultsVersion}, new ${after.defaultsVersion})`,
@@ -87,6 +94,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const difference = firstDifference(await loadEngine(readFileSync(oldWasm)), await loadEngine(readFileSync(newWasm)));
   const { ok, message } = verdict(difference, readDefaults(oldRoot), readDefaults(newRoot), args.includes("--revert"));
-  console.log(ok ? message : `::error::${message}`);
+  console.log((ok ? message : `::error::${message}`).replace(/[\r\n]+/g, " "));
   process.exit(ok ? 0 : 1);
 }

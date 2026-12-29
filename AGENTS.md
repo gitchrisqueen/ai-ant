@@ -57,7 +57,10 @@ machine with the toolchain image already built. The first run also builds the im
 ## The `main` branch
 
 - Changes arrive only through a pull request. No force-push and no deletion.
-- The check named `blood` must pass. Keep that job id and name in `ci.yml`.
+- The required checks are `blood` and, from when the repository setting is on, `behaviour`. Keep those job ids
+  and names in `ci.yml`.
+- The repository rule "require branches to be up to date" is to be switched on after the gate merges. Until
+  then the gate alone checks that the branch holds the head of `main`.
 - Review threads must be resolved before merge.
 - Squash merge and keep the pull request title as the commit title: CI checks it.
 - Releases create tags and GitHub Releases. They never push to `main`.
@@ -67,11 +70,16 @@ machine with the toolchain image already built. The first run also builds the im
 - Both checks run the workflow and tests of the pull request itself. So the merging agent also runs
   `tools/gate/verify-pr.sh <number>` from a clean checkout of `main`, and merges only the head it passed.
 - A change to what checks, builds or publishes (the list is `.github/scripts/needs-read.mjs`) is read by an
-  independent reviewing agent before merging, however green it is. The gate does not judge those files, and
-  refuses a pull request that mixes them with product code (tests may go with their code).
-- While an issue labelled `stop` is open, nothing merges but a pure revert (`--recovery`).
-- A pull request from a fork is never merged on green CI alone, because the fork can change the checks
-  themselves. A person or a reviewing agent first reads the diff of the workflows, scripts, `dev` and `Dockerfile`.
+  independent reviewing agent before merging, however green it is. The gate does not judge those files.
+- The gate refuses to mix them with product code. New tests may go with their code. Changing, deleting or
+  renaming an existing test or fixture needs its own pull request, merged first.
+- `tools/release/published.txt` changes with the product change that adds or removes the published file.
+- While an issue labelled `stop` is open, nothing merges but a proven pure revert (`--recovery`). It does not
+  yet halt releases.
+- A pull request from a fork is never merged directly. It is read, then a maintainer makes it again on a
+  branch of this repository and credits the author.
+- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: the live-site
+  check, restoring the last good site, finishing a half-done release, `stop` halting deploys and an outside watcher.
 
 ## Before you say it is done
 

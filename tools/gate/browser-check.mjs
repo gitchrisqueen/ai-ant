@@ -3,6 +3,7 @@
 //        node tools/gate/browser-check.mjs --serve build/site --expect-commit SHA
 // --serve serves that folder under /ai-ant/ on 127.0.0.1 first. CHROME names another Chrome.
 // CHROME_FLAGS adds flags, for a machine where Chrome's sandbox cannot start.
+// The home page says it is ready with data-ready on <html>. The whole check has one deadline.
 import { spawn } from "node:child_process";
 import { createReadStream, mkdtempSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -16,6 +17,34 @@ const TYPES = {
   ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4", ".webm": "video/webm",
 };
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+// Runs before the page's own scripts: counts engine modules instantiated and calls of their step function.
+const WATCH = `(() => {
+  const seen = (window.__WASM_SEEN__ = { instances: 0, steps: 0 });
+  const watch = (instance) => {
+    seen.instances++;
+    const real = instance.exports;
+    if (typeof real.ant_step === "function") {
+      const value = { ...real, ant_step: (...args) => (seen.steps++, real.ant_step(...args)) };
+      Object.defineProperty(instance, "exports", { value });
+    }
+    return instance;
+  };
+  WebAssembly.Instance = class extends WebAssembly.Instance {
+    constructor(...args) {
+      super(...args);
+      watch(this);
+    }
+  };
+  for (const name of ["instantiate", "instantiateStreaming"]) {
+    const real = WebAssembly[name];
+    WebAssembly[name] = async (...args) => {
+      const result = await real(...args);
+      watch(result.instance ?? result);
+      return result;
+    };
+  }
+})()`;
 
 /** Serves `folder` under /ai-ant/, as GitHub Pages does, so that a path from the root fails. */
 export async function serve(folder) {
@@ -38,17 +67,36 @@ export async function serve(folder) {
   return { url: `http://127.0.0.1:${server.address().port}/ai-ant/`, close: () => (server.closeAllConnections(), server.close()) };
 }
 
-async function launch() {
+async function launch(deadline) {
   const profile = mkdtempSync(join(tmpdir(), "ai-ant-chrome-"));
   const extra = (process.env.CHROME_FLAGS ?? "").split(" ").filter(Boolean);
   const child = spawn(
     process.env.CHROME || "google-chrome",
     ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--enable-unsafe-swiftshader", ...extra, "about:blank"],
-    { stdio: ["ignore", "ignore", "pipe"] },
+    // Its own process group, so that its helper processes die with it.
+    { stdio: ["ignore", "ignore", "pipe"], detached: true },
   );
   const exited = new Promise((done) => child.once("close", done));
+  const kill = () => {
+    try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch {
+      // Already gone, or it never started.
+    }
+  };
+  const pending = new Map();
+  let expired = "";
+  const overall = setTimeout(() => {
+    expired = `the browser check did not finish within ${deadline / 1000} s`;
+    kill();
+    for (const { failed } of pending.values()) failed(new Error(expired));
+  }, deadline);
+  const interrupted = () => (kill(), process.exit(130));
+  process.once("SIGINT", interrupted).once("SIGTERM", interrupted);
   const stop = async () => {
-    child.kill();
+    clearTimeout(overall);
+    process.off("SIGINT", interrupted).off("SIGTERM", interrupted);
+    kill();
     await exited;
     rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   };
@@ -76,10 +124,9 @@ async function launch() {
     });
   } catch (err) {
     await stop();
-    throw err;
+    throw expired ? new Error(expired) : err;
   }
   let last = 0;
-  const pending = new Map();
   const listeners = [];
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
@@ -91,7 +138,9 @@ async function launch() {
   };
   return {
     listeners,
+    expired: () => expired,
     send(method, params = {}, sessionId) {
+      if (expired) return Promise.reject(new Error(expired));
       const id = ++last;
       socket.send(JSON.stringify({ id, method, params, sessionId }));
       return new Promise((done, failed) => {
@@ -134,19 +183,22 @@ async function open(chrome, url, problems) {
     }
   });
   for (const domain of ["Page", "Runtime", "Log", "Network"]) await chrome.send(`${domain}.enable`, {}, sessionId);
+  await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: WATCH }, sessionId);
   const evaluate = async (expression) => {
     const { result, exceptionDetails } = await chrome.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, sessionId);
     if (exceptionDetails) throw new Error(exceptionDetails.exception?.description?.split("\n")[0] ?? exceptionDetails.text);
     return result.value;
   };
   const until = async (test, ms = 30_000) => {
-    for (const end = Date.now() + ms; Date.now() < end; await wait(100)) if (await test()) return true;
+    for (const end = Date.now() + ms; Date.now() < end; await wait(100)) {
+      if (chrome.expired()) throw new Error(chrome.expired());
+      if (await test()) return true;
+    }
     return false;
   };
   const { errorText } = await chrome.send("Page.navigate", { url }, sessionId);
   if (errorText) problems.push(`${url}: ${errorText}`);
   else if (!(await until(() => loaded))) problems.push(`${url}: the page did not finish loading`);
-  await wait(1500);
   return { evaluate, until, close: () => chrome.send("Target.closeTarget", { targetId }) };
 }
 
@@ -156,15 +208,22 @@ async function simulation(page, url, expect, problems) {
   const info = () => page.evaluate("window.__AI_ANT__.getInfo()");
   const { isStandin, tick: first } = await info();
   if (isStandin !== false) report("it runs the JavaScript stand-in, not the WebAssembly engine");
+  const seen = () => page.evaluate("window.__WASM_SEEN__");
 
   const built = await page.evaluate('fetch("./version.json", { cache: "no-store" }).then((r) => r.json())');
   if (expect.version && built.version !== expect.version) report(`version is ${built.version}, expected ${expect.version}`);
-  if (expect.commit && !(built.commit && (built.commit.startsWith(expect.commit) || expect.commit.startsWith(built.commit)))) {
+  if (expect.commit && built.commit !== expect.commit) {
     report(`built from commit ${built.commit || "(none)"}, expected ${expect.commit}`);
   }
 
   const rises = (from) => page.until(async () => (await info()).tick > from, 15_000);
+  const before = (await seen()).steps;
   if (!(await rises(first))) return report("the tick count does not rise");
+  const stepping = async () => {
+    const { instances, steps } = await seen();
+    return instances > 0 && steps > before;
+  };
+  if (!(await page.until(stepping, 5000))) report("no WebAssembly engine was seen stepping in the browser");
   const press = () => page.evaluate('document.getElementById("btn-pause").click()');
   await press();
   await wait(300);
@@ -176,22 +235,24 @@ async function simulation(page, url, expect, problems) {
 }
 
 /** Returns the list of problems. An empty list is a pass. */
-export async function check(base, expect) {
+export async function check(base, expect, deadline = 120_000) {
   if (!expect.version && !expect.commit) throw new Error("name the expected version or commit");
   const root = base.endsWith("/") ? base : `${base}/`;
   const problems = [];
-  const chrome = await launch();
+  const chrome = await launch(deadline);
+  let url = root;
   try {
-    const home = await open(chrome, root, problems);
-    await home.close();
-    const url = new URL("simulation/", root).href;
-    const page = await open(chrome, url, problems);
-    try {
-      await simulation(page, url, expect, problems);
-    } catch (err) {
-      problems.push(`${url}: ${err.message}`);
+    const home = await open(chrome, url, problems);
+    if (!(await home.until(() => home.evaluate("Boolean(document.documentElement.dataset.ready)")))) {
+      problems.push(`${url}: the home page never said it was ready`);
     }
+    await home.close();
+    url = new URL("simulation/", root).href;
+    const page = await open(chrome, url, problems);
+    await simulation(page, url, expect, problems);
     await wait(500);
+  } catch (err) {
+    problems.push(`${url}: ${chrome.expired() || err.message}`);
   } finally {
     await chrome.close();
   }

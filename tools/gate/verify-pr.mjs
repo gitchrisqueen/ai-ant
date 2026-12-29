@@ -1,6 +1,6 @@
 // The merge gate: main's tools judge the pull request's product code. See HELP below.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,26 +13,33 @@ const HELP = `usage: tools/gate/verify-pr.sh <pull request number> [--recovery]
 
 Run from a clean checkout of main that equals origin/main. Needs git 2.40+, gh, Node 22, Docker and Chrome.
 Fetches the pull request head into a temporary worktree and lays its product files over main. Main's
-build, scenarios, baseline, defaults check and browser check then judge them. Prints the head it checked.
-Exit 0: passed. Any other exit: do not merge. It does not run the unit tests; the pull request's CI does.
+build, unit tests, scenarios, baseline, defaults check and browser check then judge them.
+Exit 0: passed, and the last lines name the head and the base it checked. Any other exit: do not merge.
+New test files of the pull request are not run here; its CI runs them.
 
-It refuses: a pull request from a fork; a base other than main; a branch without the head of main; a pull
-request that mixes product files with files that .github/scripts/needs-read.mjs names (test files may go
-with product code); symbolic links and submodules; and any open issue labelled "stop", or a label that
-cannot be read.
---recovery  While stopped, allow a pull request that is exactly the revert of one commit on main.
+It refuses: a pull request from a fork; a base other than main; a branch without the head of main, or a
+main that moves during the run; product files mixed with files that .github/scripts/needs-read.mjs names
+(new test files may go with product code, and so may the matching lines of tools/release/published.txt);
+a changed, deleted or renamed test file together with product code; tracked files under build/; symbolic
+links, submodules and file names that are not UTF-8; a step that changes the temporary tree outside
+build/; and any open issue labelled "stop", or a label that cannot be read.
+--recovery  Only for a pull request that is exactly the revert of one commit on main. It may go in while
+            stopped. A proven revert may mix kinds of files, and all of it must be read.
 
 Files that decide checks (needs-read) are never taken from the pull request: an independent reviewer reads them.
 
 What of the pull request runs OUTSIDE the Docker container, on this machine:
   - its WebAssembly module, which has no imports, inside Node;
+  - its product JavaScript, which main's unit tests and site build load into Node with your files and
+    network. GH_TOKEN and GITHUB_TOKEN are removed from the environment; a stored login is still readable;
   - its web pages, inside headless Chrome with Chrome's own sandbox. Those pages can reach the network.
-The engine is compiled inside the container. No script of the pull request is run by Node or the shell here.`;
+This is not a sandbox against a hostile author. It is for pull requests from this repository's own branches.`;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const DOCS = /\.md$|^(docs|\.claude)\//;
-// A test travels with the code it tests. It is still on the read list.
-const TEST = /(^|\/)test\/|\.test\.(mjs|cjs|js)$/;
+// A new test travels with the code it tests. It is still on the read list.
+const TEST = /(^|\/)test\/|\.test\.(mjs|cjs|js)$|_tests?\.blood$/;
+const PUBLISHED = "tools/release/published.txt";
 const GUARDED = /^(\.github|tools|scenarios)\//;
 
 class Refused extends Error {}
@@ -57,17 +64,33 @@ function openStops() {
 }
 
 /** The reasons to refuse that need only the list of changed files. */
-export function sortChanges(changes) {
-  for (const { path, mode } of changes) {
+export function sortChanges(changes, revert = false) {
+  for (const { path, mode, status } of changes) {
     if (mode === "120000" || mode === "160000") refuse(`symbolic link or submodule: ${JSON.stringify(path)}`);
+    if (path.includes("\uFFFD")) refuse(`a file name is not UTF-8: ${JSON.stringify(path)}`);
+    if (status !== "D" && path.startsWith("build/")) refuse(`tracked file under build/: ${JSON.stringify(path)}`);
   }
   const checks = changes.filter(({ path }) => needsRead(path));
-  const guards = checks.filter(({ path }) => !TEST.test(path) || GUARDED.test(path));
   const product = changes.filter(({ path }) => !needsRead(path) && !DOCS.test(path));
-  if (guards.length && product.length) {
-    refuse(`mixes product code (${JSON.stringify(product[0].path)}) with checks or build files (${JSON.stringify(guards[0].path)}). Split it.`);
+  // A revert restores what main already had, so it may mix, and it may take tests back.
+  if (!revert && product.length) {
+    const test = changes.find(({ path, status }) => TEST.test(path) && status !== "A");
+    if (test) {
+      refuse(
+        `changes an existing test (${JSON.stringify(test.path)}) together with product code. Change the test in its own ` +
+          "pull request first, so that it accepts the old and the new behaviour, merge that, then open the product change. " +
+          "If no test can accept both, there is no order in which both pass: ask the owner.",
+      );
+    }
+    const guard = checks.find(({ path }) => path !== PUBLISHED && (!TEST.test(path) || GUARDED.test(path)));
+    if (guard) {
+      refuse(`mixes product code (${JSON.stringify(product[0].path)}) with checks or build files (${JSON.stringify(guard.path)}). Split it.`);
+    }
   }
-  return { checks, overlay: changes.filter(({ path }) => !needsRead(path)) };
+  const overlay = changes.filter(
+    ({ path }) => !needsRead(path) || (path === PUBLISHED && product.length) || (revert && TEST.test(path) && !GUARDED.test(path)),
+  );
+  return { checks: revert ? changes : checks, overlay };
 }
 
 /** Everything that can be refused without building. */
@@ -89,9 +112,8 @@ function inspect(number, recovery) {
 
   const stops = openStops();
   const revert = isPureRevert(main, head, ROOT);
-  if (stops.length && !(recovery && revert)) {
-    refuse(`stopped by open issue ${stops.join(", ")}${recovery ? ", and this is not a pure revert" : ""}`);
-  }
+  if (recovery && !revert) refuse("--recovery is only for a pull request that is a pure revert of one commit on main");
+  if (stops.length && !recovery) refuse(`stopped by open issue ${stops.join(", ")}`);
   try {
     git("merge-base", "--is-ancestor", main, head);
   } catch {
@@ -104,21 +126,44 @@ function inspect(number, recovery) {
     const [, mode, , , status] = raw[i].split(" "); // ":oldmode newmode oldsha newsha status"
     changes.push({ mode, status, path: raw[i + 1] });
   }
-  const { checks, overlay } = sortChanges(changes);
+  const { checks, overlay } = sortChanges(changes, revert);
+  if (overlay.some(({ path }) => path === PUBLISHED)) {
+    const delta = git("diff", "--unified=0", main, head, "--", PUBLISHED)
+      .split("\n")
+      .filter((line) => /^[+-](?![+-])/.test(line));
+    console.log(`published files change; the site check holds the build to the new list:\n  ${delta.map((l) => JSON.stringify(l)).join("\n  ")}`);
+  }
   if (checks.length) console.log(`read before merging, not judged here:\n${checks.map((c) => `  ${JSON.stringify(c.path)}`).join("\n")}`);
   return { main, head, revert, files: changes, overlay };
+}
+
+/** Refuses if anything in `tree` differs from main, apart from the pull request's overlaid files and build output. */
+function untouched(tree, link, overlay) {
+  if (readFileSync(join(tree, ".git"), "utf8") !== link) refuse("a step rewrote the .git file of the temporary tree");
+  const own = new Set(overlay.map(({ path }) => path));
+  const status = run("git", ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignored"], { cwd: tree });
+  const other = status.split("\0").filter(Boolean).map((entry) => entry.slice(3));
+  const found = other.find((path) => !own.has(path) && !path.startsWith("build/"));
+  if (found) refuse(`a step left ${JSON.stringify(found)} different from main in the temporary tree`);
 }
 
 function judge({ main, head, revert, files, overlay }, work) {
   const tree = join(work, "tree");
   git("worktree", "add", "--quiet", "--detach", tree, main);
-  const step = (title, command, args, env = {}) => {
+  const link = readFileSync(join(tree, ".git"), "utf8");
+  const { GH_TOKEN, GITHUB_TOKEN, ...clean } = process.env;
+  let applied = [];
+  const step = (title, command, args, { env = {}, timeout, mayFail = false } = {}) => {
     console.log(`\n== ${title}`);
+    let failed = false;
     try {
-      run(command, args, { cwd: tree, stdio: "inherit", env: { ...process.env, ...env } });
+      run(command, args, { cwd: tree, stdio: "inherit", env: { ...clean, ...env }, timeout });
     } catch {
-      refuse(`failed: ${title}`);
+      failed = true;
     }
+    // Before anything else from the tree runs: the container mounts it writable.
+    untouched(tree, link, applied);
+    if (failed && !mayFail) refuse(`failed: ${title}`);
   };
   const { run: behaviour, engine } = decide(files.map((f) => f.path));
   const oldWasm = join(work, "old.wasm");
@@ -131,23 +176,25 @@ function judge({ main, head, revert, files, overlay }, work) {
   for (const { status, path } of overlay) {
     if (status !== "D") run("git", ["--literal-pathspecs", "checkout", "--quiet", head, "--", path], { cwd: tree });
   }
+  applied = overlay;
   const commit = head.slice(0, 7);
+  const env = { AI_ANT_COMMIT: commit, AI_ANT_VERSION: "dev", AI_ANT_AI_MODELS: "0" };
   if (engine) {
     step("Blood check", "./dev", ["check"]);
     step("Blood tests", "./dev", ["test"]);
   }
-  step("site build", "./dev", ["site"], { AI_ANT_COMMIT: commit, AI_ANT_VERSION: "dev", AI_ANT_AI_MODELS: "0" });
+  step("engine", "./dev", ["wasm"]);
+  step("site build", "node", ["web/build-site.mjs"], { env });
+  step("unit tests of main", "node", [".github/scripts/run-tests.mjs"]);
   if (engine) {
     const args = [oldWasm, "build/ant.wasm", "--old-root", ROOT, "--new-root", tree, ...(revert ? ["--revert"] : [])];
     step("defaults unchanged", "node", ["tools/gate/defaults-check.mjs", ...args]);
   }
   if (behaviour) {
-    console.log("\n== behaviour scenarios, 10 seeds (minutes)");
-    try {
-      run("node", ["scenarios/run.mjs", "--no-bench", "--jobs", "3"], { cwd: tree, stdio: "inherit", timeout: 30 * 60_000 });
-    } catch {
-      // A known failure makes run.mjs exit 1. The baseline decides, and a run that stopped left no results.
-    }
+    rmSync(join(tree, "build", "scenarios.json"), { force: true });
+    // A known failure makes run.mjs exit 1. The baseline decides, and a run that stopped left no results.
+    const options = { mayFail: true, timeout: 30 * 60_000 };
+    step("behaviour scenarios, 10 seeds (minutes)", "node", ["scenarios/run.mjs", "--no-bench", "--jobs", "3"], options);
     step("behaviour baseline", "node", ["scenarios/check-baseline.mjs"]);
   }
   step("publishable site", "node", ["tools/release/prepare-site.mjs", "."]);
@@ -170,12 +217,14 @@ function main() {
     const found = inspect(rest[0], recovery);
     work = mkdtempSync(join(tmpdir(), "ai-ant-gate-"));
     judge(found, work);
-    // Both can change during the minutes the checks take.
+    // All three can change during the minutes the checks take.
     const stops = openStops();
-    if (stops.length && !(recovery && found.revert)) refuse(`stopped by open issue ${stops.join(", ")}`);
+    if (stops.length && !recovery) refuse(`stopped by open issue ${stops.join(", ")}`);
+    git("fetch", "--quiet", "origin", "main");
+    if (git("rev-parse", "FETCH_HEAD") !== found.main) refuse("main moved during the run. Update the branch and run again.");
     const now = gh(["pr", "view", rest[0], "--json", "headRefOid"], `pull request ${rest[0]}`).headRefOid;
     if (now !== found.head) refuse(`the head moved to ${now} during the run`);
-    console.log(`\nPASSED head ${found.head}\nMerge only this head: gh pr merge ${rest[0]} --squash --match-head-commit ${found.head}`);
+    console.log(`\nPASSED head ${found.head} base ${found.main}\nMerge only this head: gh pr merge ${rest[0]} --squash --match-head-commit ${found.head}`);
   } catch (err) {
     console.error(`\nREFUSED: ${err instanceof Refused ? err.message : err.stack}`);
     process.exitCode = 1;
