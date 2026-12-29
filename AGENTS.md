@@ -10,7 +10,7 @@ WebAssembly, a plain JavaScript page, an Arena where setups compete, and behavio
 | `core/` | Engine and brains (Blood) | the built module: `web/`, `arena/`, `scenarios/` |
 | `scenarios/` | Behaviour tests, benchmark, `host.mjs` loader | `web/`, `arena/`, CI |
 | `web/` | Home page (`home/`, at `/`), simulation (at `/simulation/`) and site build | releases, GitHub Pages |
-| `web/strategist/` | Optional AI model for one colony | `web/` |
+| `web/strategist/` | Optional scripted strategist and decision recorder for one colony | `web/` |
 | `arena/` | Entries, matches, ratings | `web/` |
 | `smoke/` | Smoke test of the built engine | `./dev smoke` |
 | `assets/` | Sprite sheets and the script that draws them | `web/` |
@@ -106,7 +106,7 @@ Read the file when its job comes up, whether or not your tool loads skills.
 - `./dev` builds the toolchain image only when the tag is missing. After a `Dockerfile` change,
   set `AI_ANT_IMAGE` to a new tag or remove the old image.
 - `scenarios/` and `arena/` use whatever is in `build/ant.wasm`. Rebuild after engine changes.
-- The strategist does not load from `file://`. Use `./play`, which serves the page.
+- The scripted strategist does not load from `file://`. Use `./play`, which serves the page.
 - `./play` does not rebuild a site that already exists. Use `./play --rebuild` after a change.
 - Graft, a code index tool, is optional and local. Version 0.29.0 found no definitions in `.blood`
   files, so it helps only with the JavaScript. Its `graft/` output is ignored by git.
