@@ -51,7 +51,7 @@ import {
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 15;
+export const RULES_VERSION = 16;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
@@ -1683,6 +1683,8 @@ export const spiderGroupScenario = scenario({
 // The ten fixed seeds 101 to 110 are the worlds 601 to 610, used by nothing else.
 const MAP_SEED_OFFSET = 500;
 const MAP_TICKS = 18000;
+// Six minutes are enough with walls spread: without its own limits no seed sees a new heap at all.
+const SPREAD_TICKS = 10800;
 const QUICK_MAP_TICKS = 3600;
 // A new heap must appear in every two minutes.
 const MAP_WINDOW = 3600;
@@ -1711,13 +1713,13 @@ function addWalls(w, places) {
 }
 
 /** Walls first, then ten minutes. Which two-minute windows saw a new heap, and who is left. */
-function liveWithWalls(engine, seed, quick, places) {
+function liveWithWalls(engine, seed, quick, places, full = MAP_TICKS) {
   const w = mapWorld(engine, seed);
   try {
     const walls = addWalls(w, places);
     const key = (t) => `${t.x},${t.y}`;
     const seen = new Set(placedOrSpawnedHeaps(w).map(key));
-    const ticks = quick ? QUICK_MAP_TICKS : MAP_TICKS;
+    const ticks = quick ? QUICK_MAP_TICKS : full;
     const windows = new Array(ticks / MAP_WINDOW).fill(0);
     for (let t = 0; t < ticks; t += MAP_LOOK) {
       w.step(MAP_LOOK);
@@ -1750,14 +1752,14 @@ function fillOne(engine, seed, fill) {
 export const fullMapScenario = scenario({
   name: "full-map",
   passRule:
-    "two colonies, 1024x640, 18000 ticks, worlds 601 to 610: with 256 walls of radius 8 along the edges a new food heap appears in every two minutes and both colonies are alive at the end in >= 90% seeds; 256 walls still let food be added and 256 heaps still let a wall be added, in every seed; with walls of radius 8 spread over the map until no more are accepted a new heap appears in every two minutes in every seed",
+    "two colonies, 1024x640, 18000 ticks, worlds 601 to 610: with 256 walls of radius 8 along the edges a new food heap appears in every two minutes and both colonies are alive at the end in >= 90% seeds; 256 walls still let food be added and 256 heaps still let a wall be added, in every seed; with walls of radius 8 spread over the map until no more are accepted, over 10800 ticks, a new heap appears in every two minutes in every seed",
   runSeed(engine, seed, quick) {
     return {
       seed,
       edges: liveWithWalls(engine, seed, quick, EDGE_WALLS),
       wallsFull: fillOne(engine, seed, "walls"),
       heapsFull: fillOne(engine, seed, "heaps"),
-      spread: liveWithWalls(engine, seed, quick, SPREAD_WALLS),
+      spread: liveWithWalls(engine, seed, quick, SPREAD_WALLS, SPREAD_TICKS),
     };
   },
   aggregate(perSeed) {

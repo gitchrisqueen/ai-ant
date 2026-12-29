@@ -138,7 +138,8 @@ the engine has no spider yet.
 ## full-map
 
 The pass test of [issue 75](https://github.com/gitchrisqueen/ai-ant/issues/75), written before the fix. Two
-colonies on the full map, worlds 601 to 610, walls of radius 8, ten minutes.
+colonies on the full map, worlds 601 to 610, walls of radius 8: ten minutes with the walls on the edges, six
+with the walls spread.
 
 | Clause | Holds when |
 |---|---|
