@@ -1,5 +1,5 @@
 // Lightweight Canvas 2D scientific instrument charts (no external libraries).
-// Draws population & food over time, plus generation & mean trait genes (0..7) over time.
+// Draws population & food over time, and the numbers behind the trait bars.
 
 export const GENE_LABELS = [
   "Speed",
@@ -10,28 +10,6 @@ export const GENE_LABELS = [
   "Scent laid",
   "Pull toward scent",
   "Trail amount",
-];
-
-const GENE_COLORS_LIGHT = [
-  "#7a2508",
-  "#0a3a5e",
-  "#3b7a38",
-  "#7a5a1e",
-  "#6e4369",
-  "#2f6f5e",
-  "#8c3b3b",
-  "#4c5f7a",
-];
-
-const GENE_COLORS_DARK = [
-  "#ffb27a",
-  "#8fd3ff",
-  "#73cc6e",
-  "#d9b25f",
-  "#c48ebf",
-  "#5cc4a9",
-  "#e07b7b",
-  "#89a9d6",
 ];
 
 export function setupCanvas(canvas) {
@@ -150,43 +128,26 @@ export function drawPopulationChart(canvas, history, hasColony1, isDark) {
   }
 }
 
-export function drawGenesChart(canvas, history, colonyIndex, isDark) {
-  if (!canvas) return;
-  const { ctx, w, h } = setupCanvas(canvas);
-  ctx.clearRect(0, 0, w, h);
-
-  const pad = { left: 28, right: 8, top: 8, bottom: 16 };
-  drawGrid(ctx, w, h, pad, isDark);
-
-  const palette = isDark ? GENE_COLORS_DARK : GENE_COLORS_LIGHT;
-  const key = colonyIndex === 1 ? "genes1" : "genes0";
-
-  for (let g = 0; g < 8; g++) {
-    drawLine(ctx, history, (s) => (s[key] ? s[key][g] : 0), 1.0, w, h, pad, palette[g], false);
-  }
-
-  // Axis labels (0.0 .. 1.0)
-  ctx.fillStyle = isDark ? "#9da297" : "#625c51";
-  ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
-  ctx.textAlign = "right";
-  ctx.textBaseline = "top";
-  ctx.fillText("1.0", pad.left - 4, pad.top - 2);
-  ctx.textBaseline = "middle";
-  ctx.fillText("0.5", pad.left - 4, pad.top + (h - pad.top - pad.bottom) / 2);
-  ctx.textBaseline = "bottom";
-  ctx.fillText("0.0", pad.left - 4, h - pad.bottom + 2);
-
-  if (history.length > 0) {
-    const last = history[history.length - 1];
-    const gen = colonyIndex === 1 ? last.gen1 : last.gen0;
-    ctx.textAlign = "right";
-    ctx.textBaseline = "bottom";
-    // 0 with a queen, so it is left out.
-    if (gen > 0) ctx.fillText(`mean gen ${gen.toFixed(1)}`, w - pad.right, h - 2);
-  }
+/** 5th and 95th percentile of one trait, so the range holds 9 in 10 of the ants. Null without ants. */
+export function traitSpread(samples, scratch = new Float32Array(samples.length)) {
+  const n = samples.length;
+  if (n === 0) return null;
+  scratch.set(samples);
+  const sorted = scratch.subarray(0, n).sort();
+  return [sorted[Math.round(0.05 * (n - 1))], sorted[Math.round(0.95 * (n - 1))]];
 }
 
-export function getGeneColor(index, isDark) {
-  const pal = isDark ? GENE_COLORS_DARK : GENE_COLORS_LIGHT;
-  return pal[index % pal.length];
+/**
+ * Trait k as the queen and her mate pass it on, on average: an egg takes set A or set B, then averages
+ * that with the mate's set M (core/world.blood, queen_child). `queen` is ant_read_queen's A, B, M.
+ */
+export function queenMark(queen, k) {
+  if (!queen) return null;
+  const set = queen.length / 3;
+  return ((queen[k] + queen[set + k]) / 2 + queen[2 * set + k]) / 2;
+}
+
+/** A network decides for itself how to follow and leave scent, so it ignores traits 6 and 7. */
+export function traitUsed(k, brain) {
+  return brain !== 1 || k < 6;
 }

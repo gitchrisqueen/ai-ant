@@ -146,7 +146,7 @@
       </div>
       <!-- Charts -->
       <details class="inst-section" id="section-charts">
-        <summary>Population &amp; Genes Over Time</summary>
+        <summary>Population &amp; Traits</summary>
         <div class="inst-body chart-body">
           <div class="chart-wrap">
             <div class="chart-head">
@@ -162,14 +162,16 @@
 
           <div class="chart-wrap">
             <div class="chart-head">
-              <button type="button" class="term-link" data-term="genes">Mean trait genes (0–7)</button>
-              <select id="select-gene-colony" aria-label="Colony shown on genes chart">
-                <option value="0" selected>Colony A</option>
-                <option value="1">Colony B</option>
-              </select>
+              <button type="button" class="term-link" data-term="genes">What kind of ants are these?</button>
             </div>
-            <canvas id="chart-genes" class="chart-canvas" aria-label="Mean trait genes over time"></canvas>
-            <div id="gene-legend" class="legend-row"></div>
+            <div class="legend-row">
+              <span class="legend-item"><span class="kind-key a"></span>Colony A</span>
+              <span class="legend-item" id="legend-kind-b"><span class="kind-key b"></span>Colony B</span>
+              <span class="legend-item"><span class="kind-key queen"></span>What the queen and her mate pass on</span>
+            </div>
+            <ul id="kind-rows" class="kind-rows"></ul>
+            <div class="kind-axis" aria-hidden="true"><span>0</span><span>0.5</span><span>1</span></div>
+            <p class="kind-note">Each bar holds 9 in 10 of a colony’s ants. One queen lays every egg, so the bars stay where they are. Raise the mutation rate and they widen as new ants hatch.</p>
           </div>
         </div>
       </details>

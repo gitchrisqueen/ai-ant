@@ -22,7 +22,7 @@ import { createRunLog, createReplay } from "./runlog.js";
 import { buildWorld, createCheck, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
-import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
+import { GENE_LABELS, drawPopulationChart, traitSpread, queenMark, traitUsed } from "./charts.js";
 import { createNestView } from "./nest.js";
 
 const TICK_MS = 1000 / 30;
@@ -76,7 +76,6 @@ async function boot() {
     btnTheme.textContent = theme === "dark" ? "Light" : "Dark";
     // The spoken name holds the visible word (WCAG 2.5.3)
     btnTheme.setAttribute("aria-label", `${btnTheme.textContent} theme`);
-    renderGeneLegend();
     if (typeof updateNest === "function") updateNest(true);
   }
 
@@ -217,6 +216,7 @@ async function boot() {
     sampleHistoryIfNeeded(true);
     updateStatsUI();
     updateCharts();
+    updateKinds(true);
     updateNest(true);
   }
 
@@ -246,23 +246,12 @@ async function boot() {
     const tick = Math.round(stats0[0]);
     if (!force && tick - state.lastSampleTick < 30) return;
     state.lastSampleTick = tick;
-
-    const g0 = new Float32Array(8);
-    const g1 = state.colonies === 2 ? new Float32Array(8) : null;
-    for (let i = 0; i < 8; i++) {
-      g0[i] = stats0[11 + i];
-      if (g1) g1[i] = stats1[11 + i];
-    }
     state.history.push({
       tick,
       pop0: stats0[1],
       pop1: state.colonies === 2 ? stats1[1] : 0,
       food0: stats0[5],
       food1: state.colonies === 2 ? stats1[5] : 0,
-      gen0: stats0[8],
-      gen1: state.colonies === 2 ? stats1[8] : 0,
-      genes0: g0,
-      genes1: g1,
     });
     if (state.history.length > HISTORY_LIMIT) state.history.shift();
 
@@ -334,30 +323,85 @@ async function boot() {
   }
 
   const chartPopCanvas = document.getElementById("chart-pop");
-  const chartGenesCanvas = document.getElementById("chart-genes");
-  const selectGeneColony = document.getElementById("select-gene-colony");
-  const geneLegend = document.getElementById("gene-legend");
-
-  function renderGeneLegend() {
-    const isDark = theme === "dark";
-    geneLegend.innerHTML = "";
-    for (let i = 0; i < GENE_LABELS.length; i++) {
-      const span = document.createElement("span");
-      span.className = "legend-item";
-      const sw = document.createElement("span");
-      sw.className = "legend-line";
-      sw.style.background = getGeneColor(i, isDark);
-      span.appendChild(sw);
-      span.appendChild(document.createTextNode(GENE_LABELS[i]));
-      geneLegend.appendChild(span);
-    }
-  }
-
   function updateCharts() {
     const isDark = theme === "dark";
     drawPopulationChart(chartPopCanvas, state.history, state.colonies === 2, isDark);
-    const colIdx = state.colonies === 2 ? Number(selectGeneColony.value) : 0;
-    drawGenesChart(chartGenesCanvas, state.history, colIdx, isDark);
+  }
+
+  // What kind of ants each colony has: one row per trait, one bar per colony
+  const KIND_SAMPLE = 200;
+  const kindIds = new Float32Array(maxAntsCap);
+  const kindGenes = new Float32Array(GENES_LEN);
+  const kindQueen = new Float32Array(3 * GENES_LEN);
+  const kindSamples = GENE_LABELS.map(() => new Float32Array(KIND_SAMPLE));
+  const kindScratch = new Float32Array(KIND_SAMPLE);
+  let lastKindsMs = 0;
+
+  function addTo(parent, tag, className, text = "") {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    parent.append(node);
+    return node;
+  }
+  const kindRows = GENE_LABELS.map((label) => {
+    const row = addTo(document.getElementById("kind-rows"), "li", "kind-row");
+    addTo(row, "span", "kind-name", label);
+    const track = addTo(row, "span", "kind-track");
+    track.setAttribute("aria-hidden", "true");
+    const colonies = ["a", "b"].map((x) => ({
+      bar: addTo(track, "span", `kind-bar ${x}`),
+      mark: addTo(track, "span", `kind-mark ${x}`),
+      off: addTo(track, "span", `kind-off ${x}`, `not used by ${x.toUpperCase()}`),
+    }));
+    return { colonies, text: addTo(row, "span", "visually-hidden") };
+  });
+
+  // Reading genes ant by ant costs a little, so: once a second, and only while the section is open
+  function updateKinds(force = false) {
+    const now = performance.now();
+    if (!chartsSection.open || (!force && now - lastKindsMs < 1000)) return;
+    lastKindsMs = now;
+    const said = kindRows.map(() => []);
+    for (let c = 0; c < 2; c++) {
+      const present = c < state.colonies;
+      const brain = c === 0 ? state.brain0 : state.brain1;
+      let ants = 0;
+      for (let i = 0; present && i < state.lastAntCount; i++) {
+        const o = i * ANT_STRIDE;
+        if ((antsBuf[o + 4] < 0.5 ? 0 : 1) === c) kindIds[ants++] = antsBuf[o + 7];
+      }
+      const wanted = Math.min(KIND_SAMPLE, ants);
+      let got = 0;
+      for (let j = 0; j < wanted; j++) {
+        if (!state.world.readGenes(kindIds[Math.floor((j * ants) / wanted)], kindGenes)) continue;
+        for (let k = 0; k < kindSamples.length; k++) kindSamples[k][got] = kindGenes[k];
+        got++;
+      }
+      const queen = present && state.world.readQueen(c, kindQueen) ? kindQueen : null;
+      kindRows.forEach(({ colonies }, k) => {
+        const used = traitUsed(k, brain);
+        const spread = present && used ? traitSpread(kindSamples[k].subarray(0, got), kindScratch) : null;
+        const mark = used ? queenMark(queen, k) : null;
+        const { bar, mark: tick, off } = colonies[c];
+        bar.classList.toggle("hidden", !spread);
+        tick.classList.toggle("hidden", mark === null);
+        off.classList.toggle("hidden", !present || used);
+        if (spread) {
+          bar.style.left = `${spread[0] * 100}%`;
+          bar.style.width = `${(spread[1] - spread[0]) * 100}%`;
+        }
+        if (mark !== null) tick.style.left = `${mark * 100}%`;
+        const name = `colony ${"AB"[c]}`;
+        if (present && !used) said[k].push(`not used by ${name}`);
+        else if (spread) said[k].push(`${name} ${spread[0].toFixed(2)} to ${spread[1].toFixed(2)}`);
+      });
+    }
+    // The text is rewritten only when it changes, so a screen reader is not told the same twice
+    kindRows.forEach(({ text }, k) => {
+      const sentence = said[k].length ? `: ${said[k].join(", ")}.` : "";
+      if (text.textContent !== sentence) text.textContent = sentence;
+    });
   }
 
   // The charts are under the field, open where there is room beside each other
@@ -366,9 +410,13 @@ async function boot() {
   function openCharts() {
     chartsSection.open = wideScreen.matches;
     updateCharts();
+    if (state.world) updateKinds(true);
   }
   wideScreen.addEventListener("change", openCharts);
-  chartsSection.addEventListener("toggle", () => updateCharts());
+  chartsSection.addEventListener("toggle", () => {
+    updateCharts();
+    if (state.world) updateKinds(true);
+  });
 
   // Side-view nest cutaway beside the field
   const nestView = createNestView({
@@ -674,6 +722,7 @@ async function boot() {
   const btnCol1 = document.getElementById("btn-col-1");
   const btnCol2 = document.getElementById("btn-col-2");
   const legendPopB = document.getElementById("legend-pop-b");
+  const legendKindB = document.getElementById("legend-kind-b");
 
   function setPaused(p) {
     const over = Boolean(state.watch?.over); // a finished match cannot go on
@@ -744,8 +793,7 @@ async function boot() {
     elC1.block.classList.toggle("hidden", n === 1);
     lines[1].row.classList.toggle("hidden", n === 1);
     legendPopB.classList.toggle("hidden", n === 1);
-    selectGeneColony.disabled = n === 1;
-    if (n === 1) selectGeneColony.value = "0";
+    legendKindB.classList.toggle("hidden", n === 1);
   }
 
   function setColonyCount(n) {
@@ -764,8 +812,6 @@ async function boot() {
     state.brain1 = Number(selectBrain1.value);
     createFreshWorld();
   });
-
-  selectGeneColony.addEventListener("change", () => updateCharts());
 
   document.getElementById("select-scent-view").addEventListener("change", (e) => {
     state.scentMode = e.target.value;
@@ -2531,6 +2577,7 @@ async function boot() {
       sampleHistoryIfNeeded(false);
       updateStatsUI();
       updateCharts();
+      updateKinds();
       drawOverview();
       if (selectedRec || state.selectedAntId > 0) {
         updateInspectorUI(selectedRec);
@@ -2558,6 +2605,7 @@ async function boot() {
       }
       updateStatsUI();
       updateCharts();
+      updateKinds(true);
       updateNest(true);
       return state.worldTick;
     },
@@ -2657,6 +2705,7 @@ async function boot() {
     readAllBuffers();
     updateStatsUI();
     updateCharts();
+    updateKinds(true);
   }
 
   function showMatch(world, [brain0, brain1], restart) {
