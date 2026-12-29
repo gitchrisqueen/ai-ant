@@ -1,4 +1,4 @@
-// The Arena's viewer controls: watch a match, replay a row of a results file, open a match link.
+// The Arena's viewer controls: sliders, watch a match, replay a results file, open a match link.
 // app.js draws the match on the normal field. Text from a file or a link only ever goes in as text.
 
 import {
@@ -12,9 +12,99 @@ import {
   MAX_RESULTS_BYTES,
 } from "./arena-match.js";
 
+// Average starting genes from core/brain.blood (FOUNDER_TRAITS and FOUNDER_WEIGHTS)
+// and starting colony settings from core/world.blood (keys "5" and "7").
+export const DEFAULT_TRAIT_GENES = Object.freeze([0.6, 0.55, 0.5, 0.55, 0.25, 0.65, 0.7, 0.75]);
+
+export const DEFAULT_NETWORK_WEIGHTS = Object.freeze([
+  -0.4437, -0.0586, 0.352, -0.0003, -0.0072, 1.7167, 1.7738, 4, -0.0353, -0.0903,
+  -0.352, 0.0586, 0.4438, -0.0003, 0.0072, 1.7167, -1.7739, -4, 0.0353, 0.0903,
+  -0.7574, 0.0446, 0.6963, 0.4214, 0.0868, -0.0164, 0.0062, -2.6207, -0.0014, -0.0604,
+  -0.6961, -0.0446, 0.7572, 0.4213, -0.0868, -0.0164, -0.0062, 2.6178, 0.0014, 0.0358,
+  0.6329, -0.6328, 3.4173, -3.4147,
+  3.4722, 3.4721, 1.8574, 1.8585,
+  0.1625, -0.1625, 0.3095, -0.3097,
+  0.0404, -0.0404, -1.0118, 1.0124,
+  0.001, -0.2892, 1.6645,
+]);
+
+export const DEFAULT_SLIDER_VALUES = Object.freeze({ speed: 0.6, outside: 0.35, brood: 0.5 });
+export const SLIDERS_INVALID_MSG = "Fix the setup to use the sliders";
+export const GENES_ADDED_MSG =
+  "Moving Ant walking speed added a list called “genes” to that colony’s setup text. To go back, delete that whole list there. Picking an example replaces the whole setup.";
+
+const SLIDER_KEYS = ["speed", "outside", "brood"];
+const hasOwn = (obj, key) => Boolean(obj && Object.prototype.hasOwnProperty.call(obj, key));
+
+/** All 72 starting genes for a setup that has none: rules uses 64 zeros, network keeps its starting weights. */
+export function defaultGenesForBrain(brain) {
+  return brain === 1
+    ? [...DEFAULT_TRAIT_GENES, ...DEFAULT_NETWORK_WEIGHTS, 0, 0, 0, 0, 0]
+    : [...DEFAULT_TRAIT_GENES, ...new Array(64).fill(0)];
+}
+
+/** Formats a slider readout without hiding extra decimals from hand-edited JSON. */
+export function formatSliderValue(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+  const rounded = Math.round(value * 100) / 100;
+  return Math.abs(value - rounded) < 1e-9 ? (Object.is(rounded, -0) ? 0 : rounded).toFixed(2) : String(value);
+}
+
+/** Extracts the three slider values from a validated entry object. */
+export function sliderValuesFromEntry(entry) {
+  return {
+    speed: Array.isArray(entry.genes) ? entry.genes[0] : DEFAULT_SLIDER_VALUES.speed,
+    outside: hasOwn(entry.settings, "5") ? entry.settings["5"] : DEFAULT_SLIDER_VALUES.outside,
+    brood: hasOwn(entry.settings, "7") ? entry.settings["7"] : DEFAULT_SLIDER_VALUES.brood,
+  };
+}
+
+function safeCheckEntry(arena, rawText) {
+  if (!arena || typeof arena.checkEntry !== "function" || typeof rawText !== "string") return null;
+  try {
+    const checked = arena.checkEntry(rawText);
+    return checked && checked.ok ? checked : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Applies one slider move directly to the parsed original setup object and writes it back with
+ * JSON.stringify(next, null, 2). Invalid setups are never overwritten and never throw.
+ */
+export function applySliderChange(arena, rawText, key, rawValue) {
+  const fail = { ok: false, entry: null, text: rawText };
+  if (!SLIDER_KEYS.includes(key) || typeof rawValue !== "number" || !Number.isFinite(rawValue)) return fail;
+  const checked = safeCheckEntry(arena, rawText);
+  if (!checked) return fail;
+  let next;
+  try {
+    next = JSON.parse(rawText);
+  } catch {
+    return fail;
+  }
+  const clamped = rawValue < 0 ? 0 : rawValue > 1 ? 1 : rawValue;
+  const rounded = Math.round(clamped * 100) / 100;
+  const value = Object.is(rounded, -0) ? 0 : rounded;
+  const addedGenes = key === "speed" && !Array.isArray(next.genes);
+  if (key === "speed") {
+    if (addedGenes) next.genes = defaultGenesForBrain(checked.entry.brain);
+    next.genes[0] = value;
+  } else {
+    const settingKey = key === "outside" ? "5" : "7";
+    if (!next.settings || typeof next.settings !== "object" || Array.isArray(next.settings)) next.settings = {};
+    next.settings[settingKey] = value;
+  }
+  const text = JSON.stringify(next, null, 2);
+  const verified = safeCheckEntry(arena, text);
+  return verified ? { ok: true, entry: verified.entry, text, addedGenes } : fail;
+}
+
 /**
  * `page` is what app.js gives: engine, moduleBytes, isStandin, loadArena(), readSetup() (the two entries, seed and
  * ticks of the form, or null), showMatch(world, brains, restart), hideMatch(), openArena(), finish().
+ * Returns `{ mountSliders(arena, onEntry), syncSliders(side, entry) }`.
  */
 export function mountArenaViewer(page) {
   const el = (id) => document.getElementById(id);
@@ -29,6 +119,53 @@ export function mountArenaViewer(page) {
   const btnWatch = el("btn-arena-watch");
   const NO_STANDIN = "A match cannot be watched: the ant engine did not load, so the page runs a simpler stand-in. Reload the page or try a recent browser.";
   const clock = (tick) => `${Math.floor(tick / 1800)}:${String(Math.floor(tick / 30) % 60).padStart(2, "0")}`; // 30 ticks a second
+
+  const sideUi = Object.fromEntries(
+    ["a", "b"].map((side) => [
+      side,
+      {
+        textarea: el(`arena-json-${side}`),
+        statusEl: el(`arena-sliders-status-${side}`),
+        sliders: Object.fromEntries(SLIDER_KEYS.map((k) => [k, el(`arena-slider-${side}-${k}`)])),
+        outputs: Object.fromEntries(SLIDER_KEYS.map((k) => [k, el(`arena-val-${side}-${k}`)])),
+      },
+    ]),
+  );
+
+  function syncSliders(side, entry) {
+    const ui = sideUi[side];
+    if (!ui || SLIDER_KEYS.some((k) => !ui.sliders[k] || !ui.outputs[k])) return;
+    const values = entry ? sliderValuesFromEntry(entry) : null;
+    for (const k of SLIDER_KEYS) {
+      ui.sliders[k].disabled = !values;
+      if (values) ui.sliders[k].value = String(values[k]);
+      ui.outputs[k].textContent = values ? formatSliderValue(values[k]) : "—";
+    }
+    if (ui.statusEl) ui.statusEl.textContent = values ? "" : SLIDERS_INVALID_MSG;
+  }
+
+  const genesNote = el("arena-genes-note");
+  let slidersMounted = false;
+  function mountSliders(arena, onEntry) {
+    if (slidersMounted) return;
+    slidersMounted = true;
+    for (const side of ["a", "b"]) {
+      const ui = sideUi[side];
+      if (!ui.textarea || SLIDER_KEYS.some((k) => !ui.sliders[k])) continue;
+      for (const k of SLIDER_KEYS) {
+        ui.sliders[k].addEventListener("input", () => {
+          const updated = applySliderChange(arena, ui.textarea.value, k, Number(ui.sliders[k].value));
+          if (!updated.ok) {
+            syncSliders(side, null);
+            return;
+          }
+          ui.textarea.value = updated.text;
+          if (updated.addedGenes) genesNote.textContent = GENES_ADDED_MSG;
+          onEntry(side, updated.entry);
+        });
+      }
+    }
+  }
 
   let current = null; // { watch, a, b, spec, recorded }
   let moduleSha256 = null; // of the loaded engine, worked out for the first recorded match
@@ -181,4 +318,6 @@ export function mountArenaViewer(page) {
   }
   window.addEventListener("hashchange", openLink);
   openLink();
+
+  return { mountSliders, syncSliders };
 }
