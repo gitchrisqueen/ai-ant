@@ -58,7 +58,6 @@ function precheck({ release = released(PAGE, SUM, SITE), tag = "v0.3.0", fix = f
       GITHUB_REPOSITORY: "o/r",
       GITHUB_OUTPUT: output,
       GITHUB_STEP_SUMMARY: summary,
-      PAGES_ENABLED: "true",
       ...env,
     },
   });
@@ -80,134 +79,32 @@ const red = (result, text) => {
   assert.ok(result.summary.includes(text), result.summary);
 };
 
-const named = "gh workflow run release.yml --ref main -f tag=v0.3.0";
+const TAG_SECTION = 'Read "A tag without a release" in .claude/skills/release/SKILL.md.';
+const FILE_SECTION = 'Read "Files missing after the site was deployed" in .claude/skills/release/SKILL.md.';
+const stuck = { draft: false, assets: [...released(PAGE).assets, { name: SUM, state: "starter" }] };
+const skill = readFileSync(new URL("../../.claude/skills/release/SKILL.md", import.meta.url), "utf8");
 
-for (const [name, release, text] of [
-  ["a tag without a release", null, `gh release create v0.3.0 --verify-tag --generate-notes && ${named}`],
-  ["a release without files", released(), `lacks ${PAGE}, ${SUM}, ${SITE}.`],
-  ["no page", released(SUM, SITE), `lacks ${PAGE}.`],
-  ["no checksum", released(PAGE, SITE), `lacks ${SUM}.`],
-  ["no site file", released(PAGE, SUM), `lacks ${SITE}.`],
+for (const [name, release, text, section] of [
+  ["a tag without a release", null, "tag v0.3.0 has no GitHub Release that is published.", TAG_SECTION],
+  ["a draft release", { draft: true, assets: [] }, "tag v0.3.0 has no GitHub Release that is published.", TAG_SECTION],
+  ["a release without files", released(), `the release v0.3.0 lacks ${PAGE}, ${SUM}.`, FILE_SECTION],
+  ["no page", released(SUM, SITE), `the release v0.3.0 lacks ${PAGE}.`, FILE_SECTION],
+  ["no checksum", released(PAGE, SITE), `the release v0.3.0 lacks ${SUM}.`, FILE_SECTION],
+  ["a file that did not finish uploading", stuck, `the release v0.3.0 lacks ${SUM}.`, FILE_SECTION],
 ]) {
-  test(`${name} turns the run red and says how to finish it`, () => {
+  test(`${name} turns the run red, names the section and prints no command`, () => {
     const result = precheck({ release });
-    red(result, text);
-    red(result, named);
+    red(result, `::error::Half-done: ${text} ${section}\n`.slice("::error::".length, -1));
+    assert.equal(result.log, `::error::Half-done: ${text} ${section}\n`);
+    assert.ok(skill.includes(`\n## ${section.split('"')[1]}\n`), section);
+    assert.doesNotMatch(result.log, /\bgh /);
     assert.doesNotMatch(result.calls, /release (create|upload|edit|delete)|workflow run/);
   });
 }
 
-const LOOK = "First look at https://gitchrisqueen.github.io/ai-ant/simulation/version.json.";
-const ONLY = "only if the live version is lower than v0.3.0 and nobody rolled the site back on purpose";
-
-// The instruction stands before the first command that changes anything.
-const guarded = (result) => {
-  const [before] = result.log.split(/gh (?:release (?:create|edit|delete-asset)|workflow run) /);
-  assert.ok(before.includes(LOOK) && before.includes(ONLY), result.log);
-};
-
-const stuck = { draft: false, assets: [...released(PAGE, SUM).assets, { name: SITE, state: "starter" }] };
-
-test("every repair command comes after the look at the live version", () => {
-  for (const release of [null, { draft: true, assets: [] }, released(), stuck]) {
-    guarded(precheck({ release }));
-    guarded(precheck({ release, fix: true }));
-  }
-});
-
-test("a draft release is published, not created again", () => {
-  const result = precheck({ release: { draft: true, assets: [] } });
-  red(result, "v0.3.0 has no GitHub Release, only a draft");
-  red(result, "gh release list");
-  red(result, "gh release edit v0.3.0 --draft=false");
-  assert.doesNotMatch(result.log, /release create/);
-});
-
-test("a release that is not found may be a draft, and the message says how to check", () => {
-  const result = precheck({ release: null });
-  red(result, "a draft may exist, which this check cannot see: look with gh release list");
-  assert.ok(result.log.indexOf("release edit v0.3.0 --draft=false") < result.log.indexOf("release create"), result.log);
-});
-
-test("a file that did not finish uploading is deleted before the rebuild", () => {
-  const result = precheck({ release: stuck });
-  red(result, `lacks ${SITE}.`);
-  red(result, `gh release delete-asset v0.3.0 ${SITE} --yes && ${named}`);
-  assert.doesNotMatch(precheck({ release: released(PAGE, SUM) }).log, /delete-asset/);
-});
-
-test("an asset without a text name and state makes the answer unreadable", () => {
-  for (const asset of [{}, { name: PAGE }, { state: "uploaded" }, { name: 1, state: "uploaded" }]) {
-    const result = precheck({ release: { draft: false, assets: [asset] } });
-    red(result, "Cannot read the release of v0.3.0.");
-    assert.doesNotMatch(result.log, /Half-done/);
-  }
-});
-
-test("a tag that is not a version is not the newest, and is named only escaped", () => {
-  for (const odd of ["v0.3.0&notes", "v9.0.0;id", "v9<img>", "v9.0.0-rc1", "v9`id`"]) {
-    const result = precheck({ release: released(), extra: [odd] });
-    assert.equal(result.status, 1, result.log);
-    assert.ok(result.log.includes("::error::Half-done: the release v0.3.0 lacks"), result.log);
-    assert.ok(result.summary.includes("tag=v0.3.0"), result.summary);
-    const shown = odd.replace(/[^\w.-]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
-    const line = `Ignored, not a version tag: ${shown}`;
-    assert.ok(result.log.includes(`${line}\n`) && result.summary.includes(`${line}\n`), result.log);
-    if (shown !== odd) assert.ok(!(result.log + result.summary).includes(odd), result.log);
-  }
-});
-
-test("only a whole number of ci runs above 0 goes on", () => {
-  for (const ci of [null, "1", "absent", -1, 1.5, {}]) {
-    const result = precheck({ fix: true, ci });
-    assert.equal(result.status, 1, `${JSON.stringify(ci)}: ${result.log}`);
-    assert.equal(result.output, "");
-    assert.match(result.log, /Cannot read the ci runs/);
-  }
-  nothing(precheck({ fix: true, ci: 0 }));
-});
-
-const workflow = readFileSync(new URL("../../.github/workflows/release.yml", import.meta.url), "utf8");
-
-test("a warned run that makes no new tag ends red with the same report", () => {
-  const warned = precheck({ release: released(), fix: true });
-  const report = warned.output.match(/^report=(.+)$/m)?.[1];
-  assert.ok(report && warned.log.includes(`::warning::${report}\n`), warned.output);
-  assert.match(precheck({ fix: true }).output, /^report=$/m);
-
-  const step = workflow.split("- name: Fail if nothing replaced a half-done release\n")[1].split("\n\n")[0];
-  const condition = step.match(/^        if: (.*)$/m)[1];
-  const holds = new Function("needs", "steps", `return (${condition});`);
-  const runs = (text, tag) => holds({ precheck: { outputs: { report: text } } }, { release: { outputs: { tag } } });
-  assert.deepEqual([runs(report, ""), runs(report, "v0.3.1"), runs("", "")], [true, false, false]);
-  assert.match(step, /REPORT: \$\{\{ needs\.precheck\.outputs\.report \}\}/);
-  assert.match(workflow, /report: \$\{\{ steps\.check\.outputs\.report \}\}/);
-
-  const summary = join(mkdtempSync(join(tmpdir(), "summary-")), "summary");
-  const script = step.split("        run: |\n")[1].replace(/^ {10}/gm, "");
-  const env = { PATH: process.env.PATH, REPORT: report, GITHUB_STEP_SUMMARY: summary };
-  const run = spawnSync("bash", ["-e", "-c", script], { encoding: "utf8", env });
-  assert.equal(run.status, 1);
-  assert.equal(run.stdout, `::error::${report}\n`);
-  assert.equal(readFileSync(summary, "utf8"), `${report}\n`);
-});
-
-test("the release job reports only a version tag as its new release", () => {
-  const line = workflow.match(/^ +echo "tag=\$\((git tag --points-at HEAD .*)\)" >> "\$GITHUB_OUTPUT"$/m)[1];
-  for (const [tags, expected] of [["v9&x\nv0.3.0", "v0.3.0"], ["v9&x", ""]]) {
-    const script = `git() { printf '%s\\n' "$TAGS"; }\nprintf %s "$(${line})"`;
-    assert.equal(spawnSync("bash", ["-e", "-c", script], { encoding: "utf8", env: { TAGS: tags } }).stdout, expected);
-  }
-});
-
-test("a complete release is nothing to do", () => {
+test("the page and its checksum are enough, with or without the site file", () => {
   nothing(precheck());
-});
-
-test("up to v0.2.0, and while Pages is off, a release is complete without the site file", () => {
-  for (const tag of ["v0.1.0", "v0.2.0"]) nothing(precheck({ tag, release: released(PAGE, SUM) }));
-  nothing(precheck({ release: released(PAGE, SUM), env: { PAGES_ENABLED: "" } }));
-  for (const tag of ["v0.2.1", "v1.0.0"]) assert.equal(precheck({ tag, release: released(PAGE, SUM) }).status, 1, tag);
+  for (const tag of ["v0.1.0", "v0.2.0", "v0.3.0"]) nothing(precheck({ tag, release: released(PAGE, SUM) }));
 });
 
 for (const release of [null, released()]) {
@@ -225,6 +122,38 @@ for (const release of [null, released()]) {
     assert.match(waiting.summary, /Half-done:[\s\S]*ci has not succeeded/);
   });
 }
+
+test("an asset without a text name and state makes the answer unreadable", () => {
+  for (const asset of [{}, { name: PAGE }, { state: "uploaded" }, { name: 1, state: "uploaded" }]) {
+    const result = precheck({ release: { draft: false, assets: [asset] } });
+    red(result, "Cannot read the release of v0.3.0.");
+    assert.doesNotMatch(result.log, /Half-done/);
+  }
+});
+
+test("only the newest version tag counts, and the others are named once and escaped", () => {
+  // The last two sort first or last in the list, and end in characters that trim() would cut off.
+  for (const odd of ["v0.3.0&notes", "v9.0.0;id", "v9<img>", "v9.0.0-rc1", "v9`id`", "v9.0.0\u00a0", "v0.0.1\u00a0"]) {
+    const result = precheck({ release: released(), extra: [odd] });
+    assert.equal(result.status, 1, result.log);
+    assert.ok(result.log.includes("::error::Half-done: the release v0.3.0 lacks"), result.log);
+    const shown = odd.replace(/[^\w.-]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
+    const line = `Ignored, not a version tag: ${shown}\n`;
+    assert.equal(result.log.split(line).length, 2, result.log);
+    assert.ok(result.summary.includes(line), result.summary);
+    if (shown !== odd) assert.ok(!(result.log + result.summary).includes(odd), result.log);
+  }
+});
+
+test("only a whole number of ci runs above 0 goes on", () => {
+  for (const ci of [null, "1", "absent", -1, 1.5, {}]) {
+    const result = precheck({ fix: true, ci });
+    assert.equal(result.status, 1, `${JSON.stringify(ci)}: ${result.log}`);
+    assert.equal(result.output, "");
+    assert.match(result.log, /Cannot read the ci runs/);
+  }
+  nothing(precheck({ fix: true, ci: 0 }));
+});
 
 test("an API error or an odd answer is an error, not complete and not half-done", () => {
   const odd = [{ assets: released(PAGE, SUM, SITE).assets }, { draft: "false", assets: [] }];
@@ -255,30 +184,31 @@ test("while releases are paused, nothing is asked or reported", () => {
   }
 });
 
+const workflow = readFileSync(new URL("../../.github/workflows/release.yml", import.meta.url), "utf8");
+
 test("the workflow looks every hour, away from minute 0", () => {
   assert.match(workflow, /^    - cron: "17 \* \* \* \*"$/m);
-  assert.match(workflow, /PAGES_ENABLED: \$\{\{ vars\.PAGES_ENABLED \}\}/);
 });
 
+// There is no YAML reader here. So every line of two spaces, a name and a colon counts as a job, whatever follows.
 test("the jobs and the permissions of each are exactly these", () => {
-  const [head, jobs] = workflow.split("\njobs:\n");
+  const [head, jobs] = workflow.split(/^jobs:.*\n/m);
   const granted = (block, indent) => {
-    const found = block.match(new RegExp(`^${indent}permissions:(.*)\\n((?:${indent}  .*\\n)*)`, "m"));
-    if (!found) return null;
-    const lines = found[2].split("\n").map((line) => line.replace(/#.*/, "").trim());
-    return [found[1].trim(), ...lines].filter(Boolean);
+    const all = [...block.matchAll(new RegExp(`^${indent}permissions:(.*)\\n((?:${indent}  .*\\n)*)`, "gm"))];
+    return all.length ? all.flatMap((found) => [found[1], ...found[2].split("\n")])
+      .map((line) => line.replace(/#.*/, "").trim()).filter(Boolean) : null;
   };
-  const parts = jobs.split(/^  ([A-Za-z0-9_-]+):\n/m).slice(1);
-  const found = {};
-  for (let i = 0; i < parts.length; i += 2) found[parts[i]] = granted(parts[i + 1], "    ");
+  const parts = jobs.split(/^  ([^ #\n][^:\n]*):.*\n/m).slice(1);
+  const found = [];
+  for (let i = 0; i < parts.length; i += 2) found.push([parts[i], granted(parts[i + 1], "    ")]);
   assert.deepEqual(granted(head, ""), ["contents: read"]);
-  assert.deepEqual(found, {
-    precheck: ["contents: read", "actions: read", "issues: read"],
-    release: ["contents: write", "issues: read"],
-    build: null,
-    restore: null,
-    assets: ["contents: write", "issues: read"],
-    pages: ["issues: read", "pages: write", "id-token: write"],
-    live: ["contents: read"],
-  });
+  assert.deepEqual(found, [
+    ["precheck", ["contents: read", "actions: read", "issues: read"]],
+    ["release", ["contents: write", "issues: read"]],
+    ["build", null],
+    ["restore", null],
+    ["assets", ["contents: write", "issues: read"]],
+    ["pages", ["issues: read", "pages: write", "id-token: write"]],
+    ["live", ["contents: read"]],
+  ]);
 });

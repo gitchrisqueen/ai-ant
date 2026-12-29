@@ -5,7 +5,7 @@ run-name: ${{ inputs.tag && format('rebuild {0}', inputs.tag) || 'release' }}
 
 on:
   schedule:
-    # Every hour, away from minute 0, when GitHub is busiest. A run with nothing to do ends after the pre-check.
+    # Every hour, away from minute 0, when GitHub is busiest.
     - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
@@ -44,7 +44,6 @@ jobs:
       should_release: ${{ steps.check.outputs.should_release }}
       sha: ${{ steps.check.outputs.sha }}
       tag: ${{ steps.check.outputs.tag }}
-      report: ${{ steps.check.outputs.report }}
     steps:
       # actions/checkout v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -64,7 +63,6 @@ jobs:
           # "none" is not a version tag, so a restore without a tag stops here and releases nothing.
           GIVEN_TAG: ${{ inputs.tag || (inputs.restore && 'none') || '' }}
           RELEASES_PAUSED: ${{ vars.RELEASES_PAUSED }}
-          PAGES_ENABLED: ${{ vars.PAGES_ENABLED }}
         run: node tools/release/precheck.mjs
 
   release:
@@ -106,16 +104,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           tools/release/node_modules/.bin/semantic-release --extends ./tools/release/release.config.cjs
-          echo "tag=$(git tag --points-at HEAD --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)" >> "$GITHUB_OUTPUT"
-      # The pre-check let this job run although the newest release is half-done. Without a new one it stays so.
-      - name: Fail if nothing replaced a half-done release
-        if: needs.precheck.outputs.report != '' && steps.release.outputs.tag == ''
-        env:
-          REPORT: ${{ needs.precheck.outputs.report }}
-        run: |
-          echo "::error::$REPORT"
-          echo "$REPORT" >> "$GITHUB_STEP_SUMMARY"
-          exit 1
+          echo "tag=$(git tag --points-at HEAD --list 'v*' --sort=-v:refname | head -n 1)" >> "$GITHUB_OUTPUT"
 
   # Builds the tagged code with a read-only token.
   build:

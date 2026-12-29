@@ -107,41 +107,24 @@ Check the rules with `npm ci --ignore-scripts --prefix tools/release && bash too
 
 ## A half-done release
 
-A run without a tag looks at the newest tag of the form `vX.Y.Z` on `main`; other `v*` tags are named and
+A run without a tag looks at the newest tag of the form `vX.Y.Z` on `main`. Other `v*` tags are named and
 ignored. Only that one tag is watched: once a newer release is out, an older half-done one is not found again.
-It is half-done when it has no published GitHub
-Release, or its release lacks `ai-ant.html`, `ai-ant.html.sha256` or `ai-ant-site.tar.gz`. The last one is not
-expected up to `v0.2.0`, or while Pages is off. `precheck` then fails, before anything is built or deployed, and
-says what is missing and how to finish it. Nothing is finished by itself.
+It is half-done when it has no published GitHub Release, or its release lacks `ai-ant.html` or
+`ai-ant.html.sha256`. `ai-ant-site.tar.gz` is not asked for, because a release made while Pages is off never gets
+it. `precheck` then fails, before anything is built or deployed, and names the section to read. Nothing is
+finished by itself.
 
 When there is a newer releasable commit, the run goes on as usual and only warns, so that a broken release never
-blocks its fix. If the release job then makes no new tag, that run ends red with the same report.
-While releases are paused, nothing is reported. While a `stop` issue is open, only a tag without
+blocks its fix. While releases are paused, nothing is reported. While a `stop` issue is open, only a tag without
 a release fails.
-
-Before you run any repair, look at the live `simulation/version.json`. Run the named rebuild only if the live
-version is lower than that tag, and nobody rolled the site back on purpose: a named-tag run deploys that tag.
-Look for `rebuild` runs and for the version that is live:
-
-```bash
-gh run list --workflow release.yml --event workflow_dispatch --limit 10
-gh variable list
-curl -s https://gitchrisqueen.github.io/ai-ant/simulation/version.json
-```
-
-Then take the case below that fits: "A tag without a release", "Files missing after the site was deployed", or,
-if the live version is lower, "Start a release run and watch it" with `tag=vX.Y.Z`.
-
-- A draft Release: find it with `gh release list`, then publish it with `gh release edit vX.Y.Z --draft=false`.
-  Do not create a second one.
-- A file that GitHub lists but did not finish uploading counts as missing. Delete it before the rebuild, with
-  `gh release delete-asset vX.Y.Z <name> --yes`.
 
 ## A tag without a release
 
-If publishing fails after the tag is pushed, that run fails, and later runs fail too ("A half-done release")
-until the release exists or a newer version is released. Look for a draft first, with `gh release list`. Then
-check the tag, and create the release only if the last command lists a successful run:
+If publishing fails after the tag is pushed, that run fails, and later runs fail too until the release exists or
+a newer version is released. Look for a draft first, with `gh release list`: publish a draft with
+`gh release edit vX.Y.Z --draft=false` instead of creating a release. A run with `tag=` deploys that tag, so
+check first that nobody rolled the site back on purpose. Check the tag, and create the release only if the last
+command lists a successful run:
 
 ```bash
 git fetch origin --tags
@@ -166,6 +149,10 @@ only missing files are added, and nothing attached is ever replaced. If the site
 deployed, read "Files missing after the site was deployed" first.
 
 ## Files missing after the site was deployed
+
+A run with `tag=` deploys that tag, so check first that nobody rolled the site back on purpose. A file that
+GitHub lists but did not finish uploading is never replaced: delete it first, with
+`gh release delete-asset vX.Y.Z <name>`.
 
 If `pages` succeeded and `assets` failed or was cancelled, do not start a named-tag run first. It builds again,
 deploys the site again and attaches the rebuilt bytes. Run only the `assets` job of the original run. It uses
@@ -388,6 +375,8 @@ gh run list --workflow release.yml --limit 5
 gh variable list
 ```
 
+A half-done release turns every hourly run red until it is repaired or a newer version is released.
+
 A green `precheck` with "No release: …" in the job summary is normal, except that "stopped by open issue" lasts
 until that issue is closed. "Releases are paused" means a rollback is still open. A red `release` job that says
 "Not releasing", or a red `assets` or `pages` job that says "Held in", is in "Merges and the `stop` label". A red `precheck` means:
@@ -395,7 +384,7 @@ until that issue is closed. "Releases are paused" means a rollback is still open
 | The error says | Read |
 |---|---|
 | Tag has no GitHub Release | "A tag without a release" |
-| Half-done | "A half-done release" |
+| Half-done | The section that the message names |
 | `ci` has not succeeded on main, for a given tag | "Roll back the site": the tag's commit needs a successful run |
 | No `stop` label, or it cannot be read | "Merges and the `stop` label": create the label if it is missing, else run again |
 | The given tag is not a version tag, or a `git` command failed | Check the tag name with `git ls-remote --tags origin` |
