@@ -174,6 +174,8 @@ Cells dug are always the grains in the heaps, carried away and in jaws together.
 
 **Hash:** with keys 21 and 22 at 0, `ant_hash` adds nothing and no nest memory is reserved. Otherwise it also covers the two keys and, with digging on, the whole nest.
 
+**If digging misbehaves:** it runs only in a world where key 21 was set to 1, 2 or 3 before the first step, and it cannot be switched off in a running world. Start the world again without key 21 to compare: the field must be the same. `ant_read_nest` and `ant_read_nest_ants` show the cells and the ants. The totals of cells dug, grains carried away and ants in the slab have no read of their own; the unit tests in `core/dig_tests.blood` check them. An ant that waits outside a crowded nest is normal and harms nothing: it still eats, ages and forages by the same rules.
+
 **Helper ranges:** `rng_u01` maps any 32-bit unsigned word to a float from 0 up to, not including, 1 (`0 <= v < 1`). `wrap_tau` maps any finite angle in radians to a float from 0 to 2π inclusive (`0 <= v <= 2π`; a tiny negative angle plus 2π rounds to 2π in 32-bit float).
 
 **A broken range is a fault.** The engine stops in the middle of a tick and `ant_step` throws, so the memory of that world is half changed and nothing more may be read from it. The page stops drawing and asks for a reload. The browser console shows `RuntimeError: unreachable` with the calls that led to it, but not the helper's name; `./dev test` prints that, as `ensures_violation`. An angle that is not finite would also stop `wrap_tau`, but no caller can produce one: genes and settings that are not finite are refused, and headings and turns are bounded.

@@ -229,6 +229,28 @@ test "dig: the heap is never steeper than 1 in 2" (seed: u64) {
     assert ant_free(h)
 }
 
+test "dig: a grain always comes to rest, on a full heap too" (seed: u64) {
+    let h = dig_world(1u32, 100u32, true)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    let r = seed.to_u32() + 1u32
+    // Many more grains than the heap holds, at every column of the slab.
+    for _ in 0u32..20000u32 {
+        r = world_rng_next(r)
+        dig_drop(mut w.dig, 0u64, (r % 192u32).to_i64())
+    }
+    let lying = 0u32
+    for x in 0u64..NEST_COLS {
+        lying += w.dig.pile[x].to_u32()
+    }
+    assert w.dig.gone[0] > 0u32
+    assert lying + w.dig.gone[0] == 20000u32
+    assert dig_slope_holds(w.dig)
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
 test "dig: an ant back from the heap waits while its shaft cell is full" {
     let h = dig_world(1u32, 100u32, true)
     let taken = std.hot.try_box_take<World>(h)

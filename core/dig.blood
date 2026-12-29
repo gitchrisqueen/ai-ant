@@ -218,6 +218,10 @@ priv fn dig_crater(x: i64) -> i64 {
 
 // Loose soil never floats. It rolls until no column differs by more than 1 from the column two
 // away, and never into the entrance.
+//
+// The loop always ends. A roll outward only moves away from the entrance, so it stops or leaves the
+// slab. A roll inward goes to a lower column that has room; from there neither outward rule holds,
+// so every further roll is again inward and to a lower column.
 priv fn dig_drop(mut g: Dig, c: u64, from: i64) {
     let x = from
     loop {
