@@ -10,6 +10,8 @@ The behaviour tests, the speed benchmark, and the one WebAssembly loader.
 | `run.mjs` | Runs the tests and the benchmark |
 | `launch-results-v9.json` | The full run behind the root README's table: rules version 9, 10 seeds |
 | `launch-bench.json` | The step-time run the home page quotes |
+| `valleys.mjs` | The Valleys experiment: choosing whole colonies, with a random-parent control |
+| `valleys.test.mjs` | Repeatability and control tests for `valleys.mjs` |
 | `bench.mjs` | Tick time at several colony sizes |
 | `fit/fit_founder.py` | Recreates the starting network weights in `core/brain.blood` |
 
@@ -17,6 +19,7 @@ From the repository root, after `./dev wasm`:
 
 ```bash
 node scenarios/run.mjs --no-bench                 # all tests, 10 seeds (minutes)
+node scenarios/valleys.mjs --jobs 3               # Valleys, 20 lines, writes valleys-results.json
 node scenarios/run.mjs --only trail --no-bench    # one test
 node scenarios/run.mjs --quick                    # smoke run, 3 seeds and a small world
 ```
@@ -43,3 +46,19 @@ The test sets key 9 = 2 itself, before the first step. One colony per world, bot
 
 `inherit-selection` was removed: it never passed, and one queen replaces that rule. Key 9 = 0 and 1 (workers
 breed) still work in the engine, but no scenario now checks that they give different results.
+
+## Valleys (`valleys.mjs`)
+
+Ten small colonies live one season. The three with the most stored food found the next ten. The control uses the
+same worlds, seeds and breeding draws, with the three parents drawn by lot. Each colony gets the same food to raise
+its first ants, so faster ants mean fewer ants. The settings come from [`docs/design.md`](../docs/design.md); the
+rest are listed as `CHOICES` in [`valleys.mjs`](valleys.mjs). The pass rule is `PASS_RULE` there: in both near and
+far worlds, the speed gene differs from the control in the same direction in at least 16 of 20 lines. "Adapted to
+this place" also needs each line to do best at home, in at least 16 of 20 lines in each world.
+
+A colony has one queen. All three of her gene sets are the colony's genes, so every worker carries them too.
+Choosing colonies chooses queens. An earlier run, on the engine where workers bred, used line seeds 2001 to 2020.
+It passed the main rule and failed the "best at home" check
+([issue 20](https://github.com/gitchrisqueen/ai-ant/issues/20)). This run uses seeds 3001 to 3020 and the same rule.
+
+Even a pass would not be natural selection: we pick the winners, as a breeder does.
