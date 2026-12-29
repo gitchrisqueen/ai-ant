@@ -5,6 +5,7 @@ import {
   REDRAW_INTERVAL_MS,
   STORAGE_KEY,
   ILLUSTRATION_NOTE,
+  GUIDE_NOTE,
   SLOTS,
   readSavedOpen,
   writeSavedOpen,
@@ -98,7 +99,7 @@ test("readColonyNest and formatNestSummary match colony card rounding, omit quee
   assert.equal("queen" in full, false, "readColonyNest carries no queen condition or state");
   const fullSummary = formatNestSummary("Colony A", full);
   assert.doesNotMatch(fullSummary, /laying|resting/i);
-  assert.equal(fullSummary, "Colony A nest: 347 stored food, 0 eggs, 0 larvae, 0 pupae, 2 ants at home.");
+  assert.equal(fullSummary, "Colony A nest: 347 stored food, 0 eggs, 0 larvae, 0 pupae, 2 ants in the nest.");
 
   // Low food with living adults: no "resting" or "low food" guess, and stored food rounds like Math.round(stats[5])
   const lowStats = new Float32Array(20);
@@ -111,7 +112,7 @@ test("readColonyNest and formatNestSummary match colony card rounding, omit quee
   assert.equal(low.stored, Math.round(lowStats[5]));
   assert.equal(
     formatNestSummary("Colony B", low),
-    "Colony B nest: 10 stored food, 1 egg, 12 larvae, 4 pupae, 1 ant at home.",
+    "Colony B nest: 10 stored food, 1 egg, 12 larvae, 4 pupae, 1 ant in the nest.",
   );
 
   // Fractional stored food uses the same Math.round rounding as the colony card
@@ -130,7 +131,7 @@ test("readColonyNest and formatNestSummary match colony card rounding, omit quee
   assert.equal("queen" in noAdults, false);
   assert.equal(
     formatNestSummary("Colony A", noAdults),
-    "Colony A nest: no living adults; 15 stored food, 3 eggs, 0 larvae, 0 pupae, 0 ants at home.",
+    "Colony A nest: no living adults; 15 stored food, 3 eggs, 0 larvae, 0 pupae, 0 ants in the nest.",
   );
 
   // Dead colony: no adults and no brood
@@ -139,7 +140,7 @@ test("readColonyNest and formatNestSummary match colony card rounding, omit quee
   assert.equal("queen" in dead, false);
   assert.equal(
     formatNestSummary("Colony A", dead),
-    "Colony A nest: empty (no adults or brood); 0 stored food, 0 eggs, 0 larvae, 0 pupae, 0 ants at home.",
+    "Colony A nest: empty (no adults or brood); 0 stored food, 0 eggs, 0 larvae, 0 pupae, 0 ants in the nest.",
   );
 });
 
@@ -332,9 +333,10 @@ test("createNestView manages open/close, keyboard Escape consumption, focus rest
   // Note states plainly that the picture is an illustration, has no tunnels, and the queen is drawn as an illustration
   const noteEl = panel.children[1];
   assert.equal(noteEl.textContent, ILLUSTRATION_NOTE);
-  assert.match(noteEl.textContent, /Illustration/i);
-  assert.match(noteEl.textContent, /no tunnels/i);
-  assert.match(noteEl.textContent, /queen is drawn as an illustration/i);
+  assert.match(noteEl.textContent, /no tunnels or rooms/i);
+  assert.match(noteEl.textContent, /queen are only an illustration/i);
+  assert.doesNotMatch(noteEl.textContent, /engine|one point/i, "plain words for a first-time visitor");
+  assert.equal(panel.children[2].textContent, GUIDE_NOTE);
 
   const stats0 = new Float32Array(20);
   stats0[1] = 40;
@@ -355,7 +357,7 @@ test("createNestView manages open/close, keyboard Escape consumption, focus rest
   assert.equal(view.update({ now: 1000 + REDRAW_INTERVAL_MS * 2 + 20, stats0, stats1, antsBuf: ants, antCount: 2, hasColony1: true, isDark: false }), true);
 
   // Switch to 1 colony hides Colony B card
-  const grid = panel.children[2];
+  const grid = panel.children[3];
   const cardB = grid.children[1];
   assert.equal(cardB.hidden, false);
   view.update({ now: 2000, stats0, stats1, antsBuf: ants, antCount: 2, hasColony1: false, isDark: false, force: true });
@@ -499,4 +501,61 @@ test("createNestView defers building cards and canvases until first opening when
   toggleBtn.dispatch("click");
   toggleBtn.dispatch("click");
   assert.equal(createdTags.filter((t) => t === "canvas").length, 2, "subsequent openings reuse canvases");
+});
+
+test("drawNestCrossSection draws square rooms where the canvas has no roundRect", () => {
+  const { ctx, calls } = makeMockCtx();
+  delete ctx.roundRect;
+  ctx.rect = (x, y, w, h) => { calls.push(["rect", x, y, w, h]); };
+  const colony = { alive: 5, stored: 5, eggs: 5, larvae: 5, pupae: 5, atHome: 5 };
+  assert.doesNotThrow(() => drawNestCrossSection(ctx, 280, 184, 0, colony, false));
+  assert.equal(calls.filter((c) => c[0] === "rect").length, 6);
+});
+
+test("a page without the panel gets a nest view that does nothing", () => {
+  const view = createNestView({ panel: null, toggleBtn: null, stageCol: null, storage: null });
+  view.toggle();
+  view.invalidate();
+  assert.equal(view.isOpen(), false);
+  assert.equal(view.update({ now: 0 }), false);
+});
+
+test("a drawing fault is reported once and turns only the panel off, without changing the saved choice", (t) => {
+  const makeEl = () => {
+    const attrs = new Map();
+    const el = {
+      hidden: false,
+      classList: { toggle() {} },
+      append() {},
+      contains: () => false,
+      setAttribute: (k, v) => attrs.set(k, v),
+      getAttribute: (k) => attrs.get(k) ?? null,
+      addEventListener: (type, fn) => { if (type === "click") el.click = fn; },
+      getBoundingClientRect: () => ({ width: 264, height: 172 }),
+      getContext: () => { throw new Error("no canvas today"); },
+    };
+    return el;
+  };
+  const doc = { createElement: makeEl, createTextNode: (textContent) => ({ textContent }) };
+  const panel = makeEl();
+  panel.ownerDocument = doc;
+  const toggleBtn = makeEl();
+  const saved = new Map([[STORAGE_KEY, "1"]]);
+  const storage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v) };
+  const logged = t.mock.method(console, "error", () => {});
+  const toggles = [];
+  const view = createNestView({ panel, toggleBtn, storage, onToggle: (open) => toggles.push(open) });
+  const frame = { now: 0, stats0: null, stats1: null, antsBuf: null, antCount: 0, hasColony1: false, isDark: false };
+
+  assert.equal(view.update(frame), false);
+  assert.equal(view.update({ ...frame, now: 1000, force: true }), false);
+  assert.equal(logged.mock.callCount(), 1, "one report, not one per frame");
+  assert.equal(panel.hidden, true);
+  assert.equal(toggleBtn.disabled, true);
+  assert.equal(toggleBtn.getAttribute("aria-expanded"), "false");
+  assert.deepEqual(toggles, [false], "the page lays itself out again once");
+  toggleBtn.click();
+  view.toggle();
+  assert.equal(view.isOpen(), false, "it stays off until the page is loaded again");
+  assert.equal(saved.get(STORAGE_KEY), "1");
 });

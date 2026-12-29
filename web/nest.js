@@ -9,7 +9,9 @@ export const MAX_MARKS = 40;
 export const REDRAW_INTERVAL_MS = 250; // at most 4 redraws per second
 export const STORAGE_KEY = "ai-ant:nest-view-open";
 export const ILLUSTRATION_NOTE =
-  "Illustration from engine counts — the engine models each nest as one point, with no tunnels. The queen is drawn as an illustration; up to 40 marks shown per chamber.";
+  "A cutaway picture of each nest, drawn from the live numbers. The real simulation has no tunnels or rooms, so the layout and the queen are only an illustration. Each room shows at most 40 icons.";
+export const GUIDE_NOTE =
+  "Eggs hatch into larvae, grow into pupae, then become ants. Watch the eggs and food change as the colony grows.";
 
 const TAU = Math.PI * 2;
 const TOP_PAD = 16;
@@ -150,7 +152,7 @@ export function formatNestSummary(label, colony) {
     `${colony.eggs} ${plural(colony.eggs, "egg", "eggs")}, ` +
     `${colony.larvae} ${plural(colony.larvae, "larva", "larvae")}, ` +
     `${colony.pupae} ${plural(colony.pupae, "pupa", "pupae")}, ` +
-    `${colony.atHome} ${plural(colony.atHome, "ant", "ants")} at home.`;
+    `${colony.atHome} ${plural(colony.atHome, "ant", "ants")} in the nest.`;
   if (colony.alive === 0) {
     const prefix = colony.eggs + colony.larvae + colony.pupae === 0 ? "empty (no adults or brood)" : "no living adults";
     return `${label} nest: ${prefix}; ${counts}`;
@@ -175,6 +177,12 @@ function chamberBoxes(w, h) {
 
 function innerBox(box, padX = 4) {
   return { x: box.x + padX, y: box.y + TOP_PAD, w: Math.max(8, box.w - padX * 2), h: Math.max(4, box.h - TOP_PAD - 3) };
+}
+
+// Browsers older than 2023 have no roundRect; they get square corners.
+function chamberPath(ctx, b) {
+  if (typeof ctx.roundRect === "function") ctx.roundRect(b.x, b.y, b.w, b.h, 7);
+  else ctx.rect(b.x, b.y, b.w, b.h);
 }
 
 function drawBackdrop(ctx, w, h, boxes, colonyIndex, pal) {
@@ -242,7 +250,7 @@ function drawBackdrop(ctx, w, h, boxes, colonyIndex, pal) {
   ctx.restore();
 
   const chambers = [
-    [home, "At home"],
+    [home, "Ants in the nest"],
     [food, "Food"],
     [queen, "Queen"],
     [eggs, "Eggs"],
@@ -252,7 +260,7 @@ function drawBackdrop(ctx, w, h, boxes, colonyIndex, pal) {
   ctx.lineWidth = 1;
   for (const [b] of chambers) {
     ctx.beginPath();
-    ctx.roundRect(b.x, b.y, b.w, b.h, 7);
+    chamberPath(ctx, b);
     ctx.fillStyle = pal.chamber;
     ctx.fill();
     ctx.strokeStyle = pal.chamberEdge;
@@ -268,7 +276,7 @@ function drawBackdrop(ctx, w, h, boxes, colonyIndex, pal) {
   ctx.fillRect(queen.x + queen.w * 0.35 - tw / 2, queen.y - 1.5, tw, 3.5);
 
   ctx.fillStyle = pal.label;
-  ctx.font = '600 9.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  ctx.font = '600 11px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
   for (const [b, title] of chambers) {
@@ -416,7 +424,7 @@ function drawLarvae(ctx, box, shown, pal) {
 }
 
 function drawChamberCount(ctx, box, markPlan, pal) {
-  ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
   ctx.fillStyle = markPlan.overflow ? pal.ink : pal.label;
   ctx.textAlign = "right";
   ctx.textBaseline = "top";
@@ -481,6 +489,8 @@ function buildColonyCard(doc, colonyIndex, label) {
 }
 
 export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }) {
+  // An old cached page without the panel still runs; it only has no nest view.
+  if (!panel) return { isOpen: () => false, toggle() {}, invalidate() {}, update: () => false };
   const doc = panel.ownerDocument;
   let store = storage;
   if (store === undefined) {
@@ -489,6 +499,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }
 
   panel.textContent = "";
   let open = readSavedOpen(store);
+  let broken = false;
   let grid = null;
   let cards = null;
   let lastDrawMs = -Infinity;
@@ -512,7 +523,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }
     grid = el(doc, "div", "nest-grid");
     cards = [buildColonyCard(doc, 0, "Colony A"), buildColonyCard(doc, 1, "Colony B")];
     grid.append(cards[0].card, cards[1].card);
-    panel.append(header, note, grid);
+    panel.append(header, note, el(doc, "p", "nest-note", GUIDE_NOTE), grid);
   }
 
   function syncOpenUI() {
@@ -527,7 +538,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }
 
   function setOpen(next) {
     const val = Boolean(next);
-    if (val === open) return;
+    if (broken || val === open) return;
     const focusInside = !val && doc.activeElement && panel.contains?.(doc.activeElement);
     open = val;
     writeSavedOpen(store, open);
@@ -535,6 +546,20 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }
     if (focusInside) toggleBtn?.focus?.();
     if (open) dirty = true;
     onToggle?.(open);
+  }
+
+  // The panel is an extra: a fault here is reported once, then the panel stays off
+  // until the page is loaded again, and the simulation goes on. The saved choice is kept.
+  function stopAfterFault(err) {
+    broken = true;
+    open = false;
+    console.error("Nest view stopped after an error:", err);
+    syncOpenUI();
+    if (toggleBtn) {
+      toggleBtn.disabled = true;
+      toggleBtn.title = "Nest view stopped after an error. Reload the page to try again.";
+    }
+    onToggle?.(false);
   }
 
   toggleBtn?.addEventListener("click", () => setOpen(!open));
@@ -565,29 +590,38 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }
     return true;
   }
 
+  function drawFrame({ now, stats0, stats1, antsBuf, antCount, hasColony1, isDark, force = false }) {
+    const mustDraw = force || dirty;
+    if (!mustDraw && now - lastDrawMs < REDRAW_INTERVAL_MS) return false;
+    lastDrawMs = now;
+    dirty = false;
+
+    if (hasColony1 !== lastHasColony1) {
+      lastHasColony1 = hasColony1;
+      cards[1].card.hidden = !hasColony1;
+      grid.classList.toggle("is-single", !hasColony1);
+    }
+
+    countAntsAtHome(antsBuf, antCount, homeCounts);
+    let drew = drawCard(cards[0], readColonyNest(stats0, homeCounts[0]), isDark, mustDraw);
+    if (hasColony1) {
+      drew = drawCard(cards[1], readColonyNest(stats1, homeCounts[1]), isDark, mustDraw) || drew;
+    }
+    return drew;
+  }
+
   return {
     isOpen: () => open,
     toggle: () => setOpen(!open),
     invalidate: () => { dirty = true; },
-    update({ now, stats0, stats1, antsBuf, antCount, hasColony1, isDark, force = false }) {
+    update(frame) {
       if (!open) return false;
-      const mustDraw = force || dirty;
-      if (!mustDraw && now - lastDrawMs < REDRAW_INTERVAL_MS) return false;
-      lastDrawMs = now;
-      dirty = false;
-
-      if (hasColony1 !== lastHasColony1) {
-        lastHasColony1 = hasColony1;
-        cards[1].card.hidden = !hasColony1;
-        grid.classList.toggle("is-single", !hasColony1);
+      try {
+        return drawFrame(frame);
+      } catch (err) {
+        stopAfterFault(err);
+        return false;
       }
-
-      countAntsAtHome(antsBuf, antCount, homeCounts);
-      let drew = drawCard(cards[0], readColonyNest(stats0, homeCounts[0]), isDark, mustDraw);
-      if (hasColony1) {
-        drew = drawCard(cards[1], readColonyNest(stats1, homeCounts[1]), isDark, mustDraw) || drew;
-      }
-      return drew;
     },
   };
 }
