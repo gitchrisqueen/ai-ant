@@ -1627,7 +1627,7 @@ test "drop: past the cap the food is lost, and walls and food can still be added
     } else {
         assert w.drop_count == DROP_CAP && w.thing_count == DROP_CAP + 1u32 + 255u32
         assert apply_input(mut w, 1u32, 500.0f32, 300.0f32, 2.0f32)
-        assert apply_input(mut w, 2u32, 500.0f32, 300.0f32, 4.0f32)
+        assert apply_input(mut w, 2u32, 500.0f32, 100.0f32, 4.0f32)
         assert w.drop_count == DROP_CAP
         test_assert_food_balances(w)
     }
