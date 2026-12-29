@@ -1346,7 +1346,8 @@ button.term-link:hover:not(:disabled) {
   .nest-toggle::after {
     content: "";
     position: absolute;
-    inset: -11px 0 -10px;
+    /* Upwards only half the row gap, or it covers the glossary links above. */
+    inset: -3px 0 -10px;
   }
 
   .nest-close {
