@@ -15,31 +15,32 @@ It never pushes commits to `main`.
 The owner does each step, and waits for it to finish before the next.
 
 1. Merge the launch pull request. Wait for the `ci` run on `main` to succeed: without it nothing deploys.
+2. Create the baseline tag `v0.1.0` and its GitHub Release, on the commit that passed `ci` and is still the head
+   of `main`. Without a tag the workflow stops, so it cannot release `1.0.0` by accident; without the release
+   it fails.
 
    ```bash
-   gh run list --workflow ci.yml --branch main --event push --limit 1
+   sha="$(gh run list --workflow ci.yml --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha')"
+   git fetch origin &&
+     test "$sha" = "$(git rev-parse origin/main)" &&
+     git tag v0.1.0 "$sha" &&
+     git push origin v0.1.0 &&
+     gh release create v0.1.0 --verify-tag --title v0.1.0 --notes "Baseline for version numbers." ||
+     echo "STOPPED. If ci for the head of main has not succeeded yet, wait and run this again."
    ```
 
-2. Tag that commit `v0.1.0` and create its GitHub Release (see "Baseline tag" below).
 3. Make the repository public. Only the owner does this.
 4. Straight away, before anyone is told about it: turn on private vulnerability reporting (Settings, Code
    security; `SECURITY.md` relies on it), and under Settings, Actions, General choose **Require approval for
    all external contributors** for workflow runs.
 5. Settings, Pages, Source: **GitHub Actions**.
 6. `gh variable set PAGES_ENABLED --body true`
-7. Deploy the baseline:
-
-   ```bash
-   gh workflow run release.yml --ref main -f tag=v0.1.0
-   gh run list --workflow release.yml --event workflow_dispatch --limit 1
-   gh run watch RUN_ID --exit-status
-   ```
-
+7. Deploy the baseline: "Start a release run and watch it", with `tag=v0.1.0`.
 8. Check all of it. The first command must print `success`, each `curl` `200` (allow a few minutes), and the
    release must list `ai-ant.html` and `ai-ant.html.sha256`.
 
    ```bash
-   gh run view RUN_ID --json jobs --jq '.jobs[] | select(.name == "pages") | .conclusion'
+   gh run view "${run:?}" --json jobs --jq '.jobs[] | select(.name == "pages") | .conclusion'
    curl -s -o /dev/null -w '%{http_code}\n' https://gitchrisqueen.github.io/ai-ant/
    curl -s -o /dev/null -w '%{http_code}\n' https://gitchrisqueen.github.io/ai-ant/play/
    gh release view v0.1.0 --json assets --jq '.assets[].name'
@@ -48,6 +49,43 @@ The owner does each step, and waits for it to finish before the next.
 9. Change the release schedule in `release.yml` to hourly, through a pull request.
 
 The play and home links in the README answer `404` until step 7 has succeeded. Share the repository after step 8.
+
+## Start a release run and watch it
+
+Set `tag` to an existing tag to rebuild and deploy it, or leave it empty for a release by hand. Then paste the
+rest. It finds the run this command started: from the address that newer `gh` versions print, and otherwise as
+the only newer run of that name.
+
+```bash
+tag=
+```
+
+```bash
+title="rebuild $tag"
+test -n "$tag" || title=release
+before="$(gh run list --workflow release.yml --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
+out="$(gh workflow run release.yml --ref main -f tag="$tag" 2>&1)"
+echo "$out"
+run="$(echo "$out" | grep -oE 'actions/runs/[0-9]+' | grep -oE '[0-9]+$')"
+test -n "$run" || sleep 10
+test -n "$run" || run="$(gh run list --workflow release.yml --event workflow_dispatch --limit 20 --json databaseId,displayTitle --jq "[.[] | select(.databaseId > $before and .displayTitle == \"$title\")] | if length == 1 then .[0].databaseId else empty end")"
+gh run watch "${run:?no single run found: look at gh run list --workflow release.yml}" --exit-status
+```
+
+## Release by hand
+
+Start a run with an empty `tag`, as above. A green run does **not** mean something was released. Read what
+`precheck` decided (also on the run's summary page):
+
+```bash
+gh run view "${run:?}" --log | grep -E 'Releasing from|No release:|Releases are paused'
+```
+
+Only "Releasing from" releases. Then check that the newest release has the new tag and both files:
+
+```bash
+gh release view --json tagName,assets --jq '.tagName, .assets[].name'
+```
 
 ## Versions
 
@@ -61,22 +99,6 @@ The play and home links in the README answer `404` until step 7 has succeeded. S
 Going to 1.0.0 is a deliberate act: tag `v1.0.0` by hand.
 Check the rules with `npm ci --ignore-scripts --prefix tools/release && bash tools/release/dry-run.sh`
 (needs Node 26.13 or later, as the release job does). It works in throwaway clones and creates nothing.
-
-## Baseline tag (once, by the owner)
-
-Without a tag the workflow stops, so it cannot release `1.0.0` by accident. After the workflow is on
-`main`, tag the commit to count from:
-
-```bash
-git fetch origin
-git tag v0.1.0 origin/main
-git push origin v0.1.0
-gh release create v0.1.0 --verify-tag --title v0.1.0 --notes "Baseline for version numbers."
-```
-
-The release is required: the workflow fails while the newest tag has none.
-
-The first automatic release is then `v0.1.1` or `v0.2.0`.
 
 ## A tag without a release
 
@@ -92,22 +114,19 @@ gh run list --workflow ci.yml --branch main --event push --commit "$sha" --statu
 
 ```bash
 gh release create vX.Y.Z --verify-tag --generate-notes
-gh workflow run release.yml --ref main -f tag=vX.Y.Z   # attaches the files
 ```
+
+Then start a run with `tag=vX.Y.Z` to attach the files. The same repairs a release with a file missing:
+only missing files are added, and nothing attached is ever replaced.
 
 ## Pages
 
 The site has the home page at <https://gitchrisqueen.github.io/ai-ant/> and the simulation at
-<https://gitchrisqueen.github.io/ai-ant/play/>. Both links work only while Pages is on.
-`tools/release/check-site.mjs` refuses to publish without both pages or with the AI models switched on.
-
-Pages is off. A Pages site is public even while the repository is private. To turn it on, the owner sets
-Settings, Pages, Source to **GitHub Actions**, then adds the repository variable `PAGES_ENABLED` = `true`.
-The next release deploys. To deploy an existing release now:
-
-```bash
-gh workflow run release.yml --ref main -f tag=v0.1.0
-```
+<https://gitchrisqueen.github.io/ai-ant/play/>. Both links work only while Pages is on. A Pages site is public
+even while the repository is private. It is on when Settings, Pages, Source is **GitHub Actions** and the
+repository variable `PAGES_ENABLED` is `true`. The next release then deploys.
+`tools/release/check-site.mjs` refuses to publish a file that is not listed in `tools/release/published.txt`,
+a listed file that is missing, or a page with the AI models switched on.
 
 **Does the plan allow it?** GitHub's documentation says Pages works from private repositories on GitHub Pro,
 Team and Enterprise, and only from public ones on the Free plan
@@ -119,74 +138,55 @@ Publishing a Pages site privately needs Enterprise Cloud
 ([visibility](https://github.com/github/docs/blob/main/content/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site.md)),
 so expect this site to be public.
 
-## Undo
-
-- **Roll back the site:** see below.
-- **Withdraw a release:** disable the workflow, then `gh release delete vX.Y.Z --cleanup-tag`.
-  Revert the bad change through a pull request, then `gh workflow enable release.yml`.
-  The next release can reuse the deleted number.
-- **Turn Pages off:** set `PAGES_ENABLED` to anything else. That stops new deploys but leaves the site up.
-  To take it down, unpublish it in Settings, Pages.
-- **Assets missing** (the build failed after the release): `gh workflow run release.yml --ref main -f tag=vX.Y.Z`.
-
 ## Roll back the site
 
-Keep this order: a disabled workflow cannot be run. The older tag's commit needs a successful `ci` run on
-`main` that GitHub still lists.
+The older tag's commit needs a successful `ci` run on `main` that GitHub still lists.
 
-1. Start the rollback, noting what existed before it:
-
-   ```bash
-   tag=vOLDER
-   title="rebuild $tag"
-   before="$(gh run list --workflow release.yml --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
-   sha="$(gh api 'repos/{owner}/{repo}/commits/main' --jq .sha)"
-   gh workflow run release.yml --ref main -f tag="$tag"
-   ```
-
-2. Find the run you started: newer than `before`, on that commit of `main`, named for that tag.
+1. Pause releases, so that none can deploy over the rollback. Runs for a given tag still work.
 
    ```bash
-   gh run list --workflow release.yml --event workflow_dispatch --commit "$sha" --limit 20 \
-     --json databaseId,displayTitle,createdAt,url \
-     --jq ".[] | select(.databaseId > $before and .displayTitle == \"$title\")"
+   gh variable set RELEASES_PAUSED --body true
    ```
 
-   Expect exactly one. If there is none, list again after a few seconds. If `main` moved while you
-   started it, leave out `--commit`. If there are two, someone else started the same rollback: take the later one.
-
-3. Wait for that run, by its id, and check that it deployed. A skipped `pages` job means nothing changed.
+2. Cancel every release run that has not finished, then list again until nothing is printed:
 
    ```bash
-   gh run watch RUN_ID --exit-status
-   gh run view RUN_ID --json jobs --jq '.jobs[] | select(.name == "pages") | .conclusion'   # success
+   gh run list --workflow release.yml --limit 20 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' |
+     while read -r id; do gh run cancel "$id"; done
+   gh run list --workflow release.yml --limit 20 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId'
    ```
 
-4. Stop later releases from deploying over it, and cancel any release run still waiting:
+3. "Start a release run and watch it", with `tag=vOLDER`.
+4. Check that it deployed, and that the live site is the older version. A skipped `pages` job means nothing
+   changed.
 
    ```bash
-   gh workflow disable release.yml
-   gh run list --all --workflow release.yml --limit 10 --json databaseId,status,displayTitle --jq '.[] | select(.status != "completed")'
-   gh run cancel RUN_ID   # for each one listed
+   gh run view "${run:?}" --json jobs --jq '.jobs[] | select(.name == "pages") | .conclusion'
+   curl -s https://gitchrisqueen.github.io/ai-ant/play/version.json
    ```
 
-   Open an issue so the paused state is visible, and close it in step 5. While `release.yml` is
-   disabled, no release or deploy runs and no failure is reported:
+5. Open an issue, so that the paused state is visible:
 
    ```bash
    gh issue create --title "Rollback in progress: releases are paused" \
-     --body "release.yml is disabled, so nothing is released or deployed and no failure is reported. Finish with step 5 of 'Roll back the site' in .claude/skills/release/SKILL.md."
+     --body "RELEASES_PAUSED is true, so nothing new is released. Resume as in .claude/skills/release/SKILL.md."
    ```
 
-5. The repository owner resumes releases, once the fix is merged and `ci` is green on `main`:
+**Resume** (the repository owner, once the fix is merged and `ci` is green on `main`), then close the issue:
 
-   ```bash
-   gh workflow enable release.yml
-   gh workflow list                     # `release` is listed again: disabled workflows are not
-   ```
+```bash
+gh variable set RELEASES_PAUSED --body false
+gh variable list
+```
 
-   The next run releases and deploys a `fix:` or `revert:` commit. To not wait for the schedule:
-   `gh workflow run release.yml --ref main`.
+The next run releases a `fix:` or `revert:` commit. To not wait for it, release by hand.
+
+## Other undo
+
+- **Withdraw a release:** do steps 1 and 2 of the rollback, then `gh release delete vX.Y.Z --cleanup-tag`.
+  Revert the bad change through a pull request, then resume. The next release can reuse the deleted number.
+- **Turn Pages off:** set `PAGES_ENABLED` to anything else. That stops new deploys but leaves the site up.
+  To take it down, unpublish it in Settings, Pages.
 
 ## Who watches this
 
@@ -196,17 +196,16 @@ changed the schedule line, or re-enabled the workflow, according to their notifi
 
 ```bash
 gh run list --workflow release.yml --limit 5
+gh variable list
 ```
 
-No new runs at all can mean a rollback is still open: if `gh workflow list` does not list `release`,
-it is disabled. Finish step 5 of "Roll back the site".
-
-A green `precheck` with "No release: …" in the job summary is normal. A red one means:
+A green `precheck` with "No release: …" in the job summary is normal. "Releases are paused" means a rollback is
+still open. A red `precheck` means:
 
 | The error says | Read |
 |---|---|
 | Tag has no GitHub Release | "A tag without a release" |
-| `ci` has not succeeded on main, for a given tag | "Baseline tag" and "Roll back the site": the tag's commit needs a successful run |
+| `ci` has not succeeded on main, for a given tag | "Roll back the site": the tag's commit needs a successful run |
 | The given tag is not a version tag, or a `git` command failed | Check the tag name with `git ls-remote --tags origin` |
 | Anything else, such as an API error | Run it again. If it stays, read the step's log |
 
