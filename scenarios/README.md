@@ -172,3 +172,22 @@ fails because the best scent is 0.5 in Near and Far alike.
 
 The issue also asks that key 23 off keeps every `ant_hash`. A scenario sees one engine only, so the pull
 request's hash comparison covers that.
+
+## nurses
+
+The pass test of [issue 71](https://github.com/gitchrisqueen/ai-ant/issues/71), written before the engine had
+nurses, with the issue's limits. Keys 23 and 24 at 1, the default colony alone, the Near and Far worlds of
+body-price, worlds 1101 to 1110, shares outside (key 5) of 0.1, 0.25, 0.35, 0.5, 0.7 and 1. Score and best
+share are as in body-price.
+
+| Clause | Holds when |
+|---|---|
+| `bestInside` | In both worlds the best share is neither 0.1 nor 1 |
+| `farNotLower` | The best share is at least as high in Far as in Near |
+| `allOutLoses` | In both worlds, share 1 scores at least 10% under the best share in 8 of 10 seeds |
+| `defaultGrows` | At share 0.35, more adults at the end than at the start on average, in both worlds |
+| `defaultLives` | At share 0.35, the colony is alive at the end in 10 of 10 |
+
+It is listed as a known failure because the engine has no nurses yet.
+
+The issue also asks that key 24 off keeps every `ant_hash`. The pull request's hash comparison covers that.
