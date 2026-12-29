@@ -139,6 +139,9 @@ priv struct World {
     scent_strength: [f32; 2]
     brood_feed: [f32; 2]
     start_adults: [u32; 2]
+    // Key 24 (core/nurses.blood), and each colony's larvae that found no nurse in the last tick.
+    nurses: bool
+    waiting: [u32; 2]
     has_founder: [bool; 2]
     founder_genes: Vec<f32>
     // A, B and M of each colony's queen.
@@ -351,6 +354,8 @@ priv fn world_new(
         scent_strength: [1.0f32, 1.0f32]
         brood_feed: [0.50f32, 0.50f32]
         start_adults: [sa0, sa1]
+        nurses: false
+        waiting: [0u32, 0u32]
         has_founder: [false, false]
         founder_genes: Vec.filled<f32>(2u64 * GENES, 0.0f32)
         queen_genes: Vec.filled<f32>(2u64 * QUEEN_FLOATS, 0.0f32)

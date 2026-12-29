@@ -762,6 +762,7 @@ priv fn step_lifecycle(
     }
 
     // 5c. Existing brood development (egg -> larva -> pupa) and collect ready pupae.
+    let care = if w.nurses { care_plan(mut w, existing_brood) } else { Care { past: [0u64, 0u64], left: [0u32, 0u32] } }
     let ready_count: u64 = 0u64
     // Brood marked stage 0 (hatched or starved) is compacted away at the end.
     let gone: u32 = 0u32
@@ -779,7 +780,14 @@ priv fn step_lifecycle(
                 w.brood_timer[b] = nt
             }
         } else if stage == BROOD_LARVA {
-            let feed_scale = clamp_f32(w.brood_feed[cu] * 2.0f32, 0.0f32, 1.0f32)
+            // With nurses, key 7 is ignored: a larva is cared for and eats at full speed, or it waits.
+            let feed_scale = if !w.nurses {
+                clamp_f32(w.brood_feed[cu] * 2.0f32, 0.0f32, 1.0f32)
+            } else if w.brood_food[b] < 1.0f64 && cared_for(mut w, mut care, b) {
+                1.0f32
+            } else {
+                0.0f32
+            }
             if w.brood_food[b] >= 1.0f64 {
                 // Once fed, keep developing without needing more food.
                 w.brood_timer[b] += brood_temp_rate

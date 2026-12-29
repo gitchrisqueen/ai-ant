@@ -253,6 +253,8 @@ priv fn read_stats_into(w: World, colony: u32, mut out: [f32]) -> u32 {
     }
     // Spiders killed in the world, for readers with room for one more.
     if out.len() > STATS_FLOATS_EXTRA { out[STATS_FLOATS_EXTRA] = w.spider.killed.to_f32() }
+    // Larvae of this colony that found no nurse in the last tick: 0 with key 24 off.
+    if out.len() > STATS_FLOATS_EXTRA + 1u64 { out[STATS_FLOATS_EXTRA + 1u64] = w.waiting[cu].to_f32() }
     1u32
 }
 
@@ -428,6 +430,11 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
     if key == 13u32 {
         return spider_set_fight(mut w, value)
     }
+    if key == 24u32 {
+        if w.tick != 0u32 || (value != 0.0f32 && value != 1.0f32) { return false }
+        w.nurses = value == 1.0f32
+        return true
+    }
     false
 }
 
@@ -555,5 +562,11 @@ priv fn compute_hash(w: World) -> u64 {
     if w.dig.mode != DIG_OFF || w.dig.held { h = dig_hash(w, h) }
     // With no spider ever and key 13 at 1, the hash is that of an engine without predators.
     if w.spider.used || !w.spider.may_fight { h = spider_hash(w, h) }
+    // With key 24 off, the hash is that of an engine without nurses.
+    if w.nurses {
+        h = hash_u64(h, 24u64)
+        h = hash_u64(h, w.waiting[0].to_u64())
+        h = hash_u64(h, w.waiting[1].to_u64())
+    }
     h
 }

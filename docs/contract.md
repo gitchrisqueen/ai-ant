@@ -246,6 +246,15 @@ export async function createStrategist({ onStatus })
 
 Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). The page checks every value, applies it to colony 0 only, and ignores anything else. It calls at most once every 5 seconds and never waits for the answer. With no model loaded, nothing else changes.
 
+## Nurses (key 24)
+
+Key 24, whole world, 0 or 1, default 0, only before the first step. At 0 nothing differs from an engine without it, and the hash does not cover it. At 1:
+
+- Each tick a colony can care for `0.4 × resting ants` larvae, rounded down. Resting ants are those in the nest.
+- Larvae that have eaten their 1 food need no care. Of the others, the most grown are cared for first, growth counted in whole ticks, and among equals the earlier place in the brood list.
+- A larva with care eats and grows at full speed; key 7 is ignored. One without care neither eats nor grows, and after 60 s of that without a break it dies, as a larva without food does.
+- Stat 24 (`ant_read_stats` with room for 25) is the number of the colony's larvae that found no nurse in the last tick.
+
 ## The spider
 
 Step 1 of [defence.md](defence.md), made smaller. It lives in `core/spider.blood`.
