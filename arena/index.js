@@ -850,7 +850,6 @@ export function createMatch(module, a, b, options = {}) {
       readField: (colony, channel, out) => world.readField(colony, channel, out),
       readStats: (colony, out) => world.readStats(colony, out),
       readGenes: (id, out) => world.readGenes(id, out),
-      readQueen: (colony, out) => world.readQueen(colony, out),
     },
 
     step(maxTicks = ticksTotal - ticksDone) {

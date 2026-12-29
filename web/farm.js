@@ -572,6 +572,7 @@ export function farmOf(canvas) {
       slab: null, // the part of the frame that shows the soil, in CSS pixels
       nest: null, // the last one drawn
       follow: createFollow(), // the page's own, shared with the field (nest.js)
+      cursor: { x: 0, y: 0, shown: false }, // the keyboard's pointer, in cells
       holds: false, // the close view shows the inspected ant
       grown: { x0: 95, x1: 97, bottom: SURFACE + 4, heapHalf: 0, heapHigh: 0 },
       size: null, // the last measure of the nest
@@ -672,6 +673,7 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
     farm.motion.reset();
     Object.assign(farm.grown, { x0: 95, x1: 97, bottom: SURFACE + 4, heapHalf: 0, heapHigh: 0 });
     farm.holds = false;
+    farm.cursor.shown = false;
     farm.cached.theme = "";
     farm.last = nest.now;
   }
@@ -781,6 +783,20 @@ function drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr, dt) {
     }
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const { cursor } = farm;
+  if (cursor.shown) {
+    const x = (cursor.x - view.x) * ppc, y = (cursor.y - view.y) * ppc;
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.strokeStyle = pass ? T.ring : T.ringEdge;
+      ctx.lineWidth = (pass ? 2 : 4) * dpr;
+      ctx.beginPath();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        ctx.moveTo(x + dx * 4 * dpr, y + dy * 4 * dpr);
+        ctx.lineTo(x + dx * 12 * dpr, y + dy * 12 * dpr);
+      }
+      ctx.stroke();
+    }
+  }
   if (chosen < 0) return;
   const x = (motion.x[chosen] - view.x) * ppc, y = (motion.y[chosen] - view.y) * ppc;
   const r = Math.max(9 * dpr, length * 0.85);
@@ -799,7 +815,7 @@ function drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr, dt) {
  */
 export function attachFarmControls(doc, canvas, frame, changed) {
   const farm = farmOf(canvas);
-  const { camera } = farm;
+  const { camera, cursor } = farm;
   let on = false;
   const group = doc.createElement("div");
   group.className = "nest-zoom";
@@ -819,7 +835,7 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   };
   const out = button("−", "Zoom out of the nest", () => camera.zoomAt(0.5, 0.5, 1 / 1.5));
   const closer = button("+", "Zoom into the nest", () => camera.zoomAt(0.5, 0.5, 1.5));
-  const whole = button("Fit", "Whole nest", () => camera.reset());
+  const whole = button("Fit", "Fit whole nest", () => camera.reset());
   group.hidden = true;
   frame.append(group);
   // One line under the picture: the inspected ant is not in the part of the nest that is shown.
@@ -835,23 +851,44 @@ export function attachFarmControls(doc, canvas, frame, changed) {
     if (farm.holds && camera.zoom > 1) farm.follow.letGo();
   };
 
-  // The ant nearest to a press, within a finger's reach, is the one to inspect.
-  function pickAt(clientX, clientY) {
+  // The ant nearest to a point of the soil, within `reach` CSS pixels, is the one to inspect.
+  function pickCell(x, y, reach) {
     const { nest, view, motion } = farm;
-    if (!nest || !farm.slab) return;
-    const p = at(clientX, clientY);
-    if (p.fy >= 1 || p.fx >= 1) return; // the rooms
     const scale = farm.slab.w / view.w; // CSS pixels per cell
-    let best = 14, found = -1;
+    let best = reach, found = -1;
     for (let o = 0; o < nest.antCount * NEST_ANT_STRIDE; o += NEST_ANT_STRIDE) {
       const k = nest.ants[o] & (SLOTS - 1);
-      const d = Math.hypot((motion.x[k] - view.x) * scale - p.fx * farm.slab.w, (motion.y[k] - view.y) * scale - p.fy * farm.slab.h);
+      const d = Math.hypot(motion.x[k] - x, motion.y[k] - y) * scale;
       if (d < best) {
         best = d;
         found = nest.ants[o];
       }
     }
+    return found;
+  }
+  function pickAt(clientX, clientY) {
+    if (!farm.nest || !farm.slab) return;
+    const p = at(clientX, clientY);
+    if (p.fy >= 1 || p.fx >= 1) return; // the rooms
+    const found = pickCell(farm.view.x + p.fx * farm.view.w, farm.view.y + p.fy * farm.view.h, 14);
     if (found > 0) farm.onPick?.(found);
+  }
+
+  // The keyboard, as on the field: arrows move a pointer, the view comes along at its edge, Enter inspects.
+  function pointTo(dx, dy) {
+    const { base, view } = farm;
+    if (!cursor.shown || cursor.x < view.x || cursor.x > view.x + view.w || cursor.y < view.y || cursor.y > view.y + view.h) {
+      cursor.x = view.x + view.w / 2;
+      cursor.y = view.y + view.h / 2;
+      cursor.shown = true;
+    }
+    if (!dx && !dy) return;
+    cursor.x = clamp(cursor.x + dx, base.x, base.x + base.w);
+    cursor.y = clamp(cursor.y + dy, base.y, base.y + base.h);
+    const edge = (p, from, size) => (p < from + size * 0.1 ? p - size * 0.1 - from : p > from + size * 0.9 ? p - size * 0.9 - from : 0);
+    const x = camera.view.x, y = camera.view.y;
+    camera.pan(-edge(cursor.x, view.x, view.w) / view.w, -edge(cursor.y, view.y, view.h) / view.h);
+    if (camera.view.x !== x || camera.view.y !== y) letGo();
   }
 
   function show() {
@@ -885,9 +922,12 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   canvas.addEventListener("keydown", (ev) => {
     if (!on || ev.altKey || ev.ctrlKey || ev.metaKey) return;
     const arrow = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[ev.key];
-    if (arrow) {
-      letGo();
-      camera.pan(arrow[0] * 0.15, arrow[1] * 0.15);
+    if (arrow && farm.slab) {
+      const step = (farm.view.w / 24) * (ev.shiftKey ? 4 : 1);
+      pointTo(-arrow[0] * step, -arrow[1] * step);
+    } else if (ev.key === "Enter" && farm.nest && farm.slab) {
+      pointTo(0, 0);
+      farm.onPick?.(pickCell(cursor.x, cursor.y, 18));
     }
     else if (ev.key === "+" || ev.key === "=") camera.zoomAt(0.5, 0.5, 1.5);
     else if (ev.key === "-" || ev.key === "_") camera.zoomAt(0.5, 0.5, 1 / 1.5);
@@ -923,6 +963,7 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   };
   canvas.addEventListener("pointerdown", (ev) => {
     if (!on || (ev.pointerType === "mouse" && ev.button !== 0 && ev.button !== 1)) return;
+    cursor.shown = false;
     canvas.setPointerCapture?.(ev.pointerId);
     pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     press = pointers.size === 1 ? { id: ev.pointerId, x: ev.clientX, y: ev.clientY, travel: 0 } : null;
@@ -967,7 +1008,11 @@ export function attachFarmControls(doc, canvas, frame, changed) {
     set(next) {
       on = next;
       group.hidden = !next;
-      if (!next) pointers.clear();
+      if (!next) {
+        pointers.clear();
+        line.textContent = ""; // nothing is followed here any more
+        cursor.shown = false;
+      }
       show();
     },
   };

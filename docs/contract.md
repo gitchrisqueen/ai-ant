@@ -153,7 +153,7 @@ Key 8 and `ant_set_founder` give the same world in either order, and each change
 
 ## Digging (keys 21 and 22)
 
-The nest is a layer of its own. It has its own random numbers and never changes energy, food, laying or foraging, so every ant on the field stands where it stands with digging off. The rules are simplified and their numbers are ours, not measured on ants. The page leaves it off until the visitor turns it on, which starts a new colony. A file without key 21 replays with it off, and the Arena keeps it off.
+The nest is a layer of its own. It has its own random numbers and never changes energy, food, laying or foraging, so every ant on the field stands where it stands with digging off. The rules are simplified and their numbers are ours, not measured on ants. The page turns it on for every new colony in Living Colony; "Restart without digging" starts one without. A recording or file without key 21 replays with it off, and the Arena and the stand-in keep it off.
 
 **Slab:** one per colony, 192 cells wide and 128 high. Rows 0 to 43 are air and rows 44 to 127 are soil. A new nest has a starter shaft under column 96, 3 cells wide and 5 deep: the entrance.
 

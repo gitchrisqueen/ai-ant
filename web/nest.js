@@ -11,8 +11,10 @@ export const MAX_MARKS = 40;
 export const REDRAW_INTERVAL_MS = 250; // at most 4 redraws per second
 export const STORAGE_KEY = "ai-ant:nest-view-open";
 // What stands under the picture is true for the picture shown.
+export const STARTING_NOTE = "The ants are starting to dig from a short starter shaft. The rooms are drawn from the counts.";
+export const TUNNEL_CELLS_DUG = 20; // dug beyond the shaft before the picture speaks of tunnels
 export const NOTE = "A picture drawn from the live counts. The ants do not dig in this run.";
-export const OFFER_NOTE = "A picture drawn from the live counts. The ants are not digging here.";
+export const OFFER_NOTE = "This run has no digging, so the picture is drawn from the live counts.";
 export const FARM_NOTE = "The ants dug these tunnels from a short starter shaft. The rooms are drawn from the counts.";
 export const DIG_ON = "Restart and let the ants dig";
 export const DIG_OFF = "Restart without digging";
@@ -508,7 +510,7 @@ export function drawCutaway(canvas, size, colony) {
 
 export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, onDig, onPick, follow, draw = drawCutaway }) {
   // An old cached page without the panel still runs; it only has no nest view.
-  if (!panel) return { isOpen: () => false, toggle() {}, show() {}, invalidate() {}, halt() {}, followZoom: () => 1, followSlot: () => null, update: () => false };
+  if (!panel) return { isOpen: () => false, toggle() {}, show() {}, invalidate() {}, halt() {}, followZoom: () => 1, followSlot: () => null, onScreen: () => false, update: () => false };
   const doc = panel.ownerDocument;
   let store = storage;
   if (store === undefined) {
@@ -535,6 +537,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   let note = null;
   let digButton = null;
   let digging = false; // the visitor's choice, as the page says it
+  let dug = 0; // cells the ants have dug in the nest shown
   let offered = false; // whether this run could dig
   let soil = null;
   let soilRead = null;
@@ -649,7 +652,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   syncOpenUI();
 
   function showNote() {
-    const text = farm ? FARM_NOTE : offered && !digging ? OFFER_NOTE : NOTE;
+    const text = farm ? (dug < TUNNEL_CELLS_DUG ? STARTING_NOTE : FARM_NOTE) : offered && !digging ? OFFER_NOTE : NOTE;
     if (note.textContent !== text) note.textContent = text;
   }
 
@@ -670,7 +673,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     frame.classList?.toggle("is-farm", next);
     canvas.setAttribute("role", next ? "application" : "img");
     canvas.setAttribute("tabindex", next ? "0" : "-1");
-    canvas.setAttribute("aria-description", next ? "A cut through the soil. Plus and minus zoom, arrow keys move, 0 shows the whole nest." : "");
+    canvas.setAttribute("aria-description", next ? "A cut through the soil. Arrow keys move a pointer and Enter inspects the ant under it. Plus and minus zoom, 0 shows the whole nest." : "");
     controls.set(next);
     lastSummary = lastStateKey = "";
     spokenMs = -Infinity;
@@ -704,6 +707,8 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     if (changed) {
       soil.set(soilRead);
       nest.soilVersion++;
+      dug = measureNest(soil).cells - STARTER_CELLS;
+      if (farm) showNote();
     }
     return true;
   }
@@ -820,6 +825,13 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     followZoom: () => (open && !halted && farm && farmOf(canvas).holds ? farmOf(canvas).camera.zoom : 1),
     /** Where "Stop following" stands while the nest picture shows the ant. */
     followSlot: () => controls?.group ?? null,
+    /** Whether the middle of the nest picture is in the window, with nothing such as the inspector over it. */
+    onScreen() {
+      if (!canvas || typeof document === "undefined") return false;
+      const r = canvas.getBoundingClientRect();
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return Boolean(top) && frame.contains(top);
+    },
     /** After an engine fault: read nothing more from the world, and turn the close view off. */
     halt() {
       halted = true;

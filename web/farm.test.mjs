@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import * as F from "./farm.js";
 import { CELL, NEST_CELLS, NEST_COLS, NEST_ROWS, SURFACE, measureNest, planCrop, createNestMotion } from "./farm.js";
-import { createNestView, FARM_NOTE, NOTE, formatFarmSize, OFFER_NOTE, DIG_ON, DIG_OFF } from "./nest.js";
+import { createNestView, FARM_NOTE, STARTING_NOTE, NOTE, formatFarmSize, OFFER_NOTE, DIG_ON, DIG_OFF } from "./nest.js";
 
 // A slab as the engine starts it: air above, soil below, and a shaft 3 wide and 5 deep.
 function slab() {
@@ -104,8 +105,8 @@ test("the panel shows the farm when the world digs, and the diagram when it does
   view.update({ ...frame, now: 1016 });
   assert.equal(drawn.length, 2, "the ants are drawn every frame");
   assert.equal(world.reads, 1, "the soil is not read every frame");
-  assert.equal(byClass("nest-note").textContent, FARM_NOTE);
-  assert.ok(FARM_NOTE.split(/\s+/).length <= 20);
+  assert.equal(byClass("nest-note").textContent, STARTING_NOTE, "no tunnel yet");
+  assert.ok(FARM_NOTE.split(/\s+/).length <= 20 && STARTING_NOTE.split(/\s+/).length <= 20);
   assert.match(byClass("nest-canvas").getAttribute("aria-label"), /Dug: 0 cells\. With the starter shaft/);
   world.digs = false;
   view.update({ ...frame, now: 2000, force: true });
@@ -158,7 +159,7 @@ test("another world resets the zoom buttons and touch scrolling with the camera"
   assert.equal(canvas.style.touchAction, "none");
   F.drawFarm(canvas, size, { nest: farmNest({ key: 2, now: 500 }), index: 0, dark: false });
   assert.equal(label("Zoom into the nest").disabled, false);
-  assert.equal(label("Whole nest").disabled, true);
+  assert.equal(label("Fit whole nest").disabled, true);
   assert.equal(canvas.style.touchAction, "pan-y");
 });
 
@@ -282,7 +283,7 @@ test("one button offers digging, and the note is true for the picture shown", ()
   button().fire("click");
   world.digs = true;
   view.update({ ...frame, now: 1000, canDig: true, digging: true, force: true });
-  assert.deepEqual([button().textContent, note()], [DIG_OFF, FARM_NOTE]);
+  assert.deepEqual([button().textContent, note()], [DIG_OFF, STARTING_NOTE]);
   button().fire("click");
   assert.deepEqual(asked, [true, false]);
   world.digs = false; // an Arena match or the stand-in
@@ -334,5 +335,68 @@ test("when the followed ant leaves the nest the picture stays and says so", () =
   assert.equal(follow.wanted, false);
   follow.start(); // "Follow ant", the page's one button
   canvas.fire("keydown", { key: "ArrowLeft" });
-  assert.equal(follow.wanted, false);
+  assert.equal(follow.wanted, true, "the pointer moved, the view did not");
+  for (let i = 0; i < 3; i++) canvas.fire("keydown", { key: "ArrowLeft", shiftKey: true });
+  assert.equal(follow.wanted, false, "the view came along");
+});
+
+test("the caption speaks of tunnels once there is one", () => {
+  const { view, world, frame, byClass } = panelWith(() => {});
+  view.update({ ...frame, now: 1000, canDig: true, digging: true });
+  assert.equal(byClass("nest-note").textContent, STARTING_NOTE);
+  const tunnel = slab();
+  for (let y = 5; y < 30; y++) tunnel[(SURFACE + y) * NEST_COLS + 96] = CELL.OPEN;
+  world.readNest = (colony, out) => (out.set(tunnel), NEST_CELLS);
+  view.update({ ...frame, now: 2000, version: 2, canDig: true, digging: true });
+  assert.equal(byClass("nest-note").textContent, FARM_NOTE);
+});
+
+test("by keyboard, a pointer moves over the soil and Enter inspects the ant under it", () => {
+  const { doc, element } = stage();
+  const canvas = element(), frame = element();
+  F.attachFarmControls(doc, canvas, frame, () => {}).set(true);
+  const farm = F.farmOf(canvas);
+  const picked = [];
+  farm.onPick = (id) => picked.push(id);
+  const ants = new Float32Array([7, 0, 0, 4, 0]);
+  const draw = () => F.drawFarm(canvas, size, { nest: farmNest({ ants, antCount: 1 }), index: 0, dark: false });
+  draw();
+  // The ant stands in the middle of the picture, where the pointer first appears.
+  [ants[1], ants[2]] = [Math.floor(farm.view.x + farm.view.w / 2), Math.floor(farm.view.y + farm.view.h / 2)];
+  farm.motion.reset();
+  draw();
+  canvas.fire("keydown", { key: "Enter" });
+  assert.deepEqual(picked, [7]);
+  for (let i = 0; i < 4; i++) canvas.fire("keydown", { key: "ArrowRight", shiftKey: true });
+  canvas.fire("keydown", { key: "Enter" });
+  assert.deepEqual(picked, [7, -1], "nothing there");
+});
+
+test("switching the close view off takes its status line with it", () => {
+  const { doc, element } = stage();
+  const canvas = element(), frame = element();
+  const controls = F.attachFarmControls(doc, canvas, frame, () => {});
+  controls.set(true);
+  F.drawFarm(canvas, size, { nest: farmNest({ selectedId: 7, selectedHere: true }), index: 0, dark: false });
+  assert.notEqual(controls.lines[0].textContent, "");
+  controls.set(false); // an Arena match, or a recording without digging
+  assert.equal(controls.lines[0].textContent, "");
+});
+
+test("the button that reads Fit is named with that word", () => {
+  const { doc, element, label } = stage();
+  F.attachFarmControls(doc, element(), element(), () => {});
+  assert.equal(label("Fit whole nest").textContent, "Fit");
+});
+
+// What only the page's source can show without a browser, as page-limits.test.mjs does.
+const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
+
+test("the stand-in starts without digging, which it would refuse", () => {
+  assert.match(app, /function createFreshWorld\(customStartAdults, dig = !loaded\.isStandin\)/);
+});
+
+test("a new world takes the old death message with it", () => {
+  const fresh = app.slice(app.indexOf("function createFreshWorld"), app.indexOf("function readAllBuffers"));
+  assert.match(fresh, /inspEmpty\.textContent = INSPECT_HINT;/);
 });

@@ -209,7 +209,7 @@ export function createKinds(list, maxAnts) {
         for (let k = 0; k < samples.length; k++) samples[k][got] = genes[k];
         got++;
       }
-      const queen = present && world.readQueen(c, queenGenes) ? queenGenes : null;
+      const queen = present && world.readQueen?.(c, queenGenes) ? queenGenes : null;
       rows.forEach(({ colonies }, k) => {
         const used = traitUsed(k, brains[c]);
         const spread = present && used ? traitSpread(samples[k].subarray(0, got), scratch) : null;

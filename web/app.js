@@ -143,7 +143,7 @@ async function boot() {
     // The engine's own defaults (core/world.blood). Keys 5 to 7 are set on colony A only, so any
     // other number here would start the two colonies unequal.
     keys: { 1: 0.04, 2: 0.4, 3: 0.1, 4: 0.65, 5: 0.35, 6: 1.0, 7: 0.5, 9: 2 },
-    dig: false, // the visitor turns digging on in the nest panel; a recording brings its own
+    dig: true, // what the world on screen does, for the nest panel's button
     selectedAntId: -1,
     worldTick: 0, // as last returned by the engine
     run: null, // start settings, accepted commands and strategist logs since the last restart
@@ -175,7 +175,9 @@ async function boot() {
   let loadToken = 0; // a restart or another file abandons a recording still being checked
   let parked = null; // the living colony, kept as it was while a match is on the field
 
-  function createFreshWorld(customStartAdults) {
+  // A new colony digs (key 21) from before its first step, whatever the last one did. The stand-in cannot.
+  // "Restart without digging" and a replay say otherwise, and an Arena match never digs.
+  function createFreshWorld(customStartAdults, dig = !loaded.isStandin) {
     endFastStart();
     if (state.watch) return state.watch.restart(); // R restarts the match on the field
     if (state.world) {
@@ -190,12 +192,13 @@ async function boot() {
       brain0: state.brain0,
       brain1: state.brain1,
       adults: customStartAdults ?? state.startAdults,
-      keys: withDigging(state.keys, state.dig),
+      keys: withDigging(state.keys, dig),
     };
     const w = buildWorld(engine, start, worldSize());
     if (!w) {
       throw new Error("Engine failed to create world.");
     }
+    state.dig = dig;
     state.replay = null;
     showTips(); // a restart during a replay brings the first steps back
     // What was said about the last world goes with it. The stand-in's line says why loading is off, and stays.
@@ -205,6 +208,7 @@ async function boot() {
     state.world = w;
     state.worldTick = 0;
     state.selectedAntId = -1;
+    inspEmpty.textContent = INSPECT_HINT; // no word of an ant of the old world
     fieldFull.textContent = "";
     followNote.textContent = "";
     state.history = [];
@@ -369,6 +373,11 @@ async function boot() {
     follow,
     // A press on an ant in the nest picture inspects it, as on the field.
     onPick: (id) => {
+      if (id <= 0) {
+        fieldStatus.textContent = "No ant there in the nest.";
+        return;
+      }
+      fieldStatus.textContent = `Ant ${id} selected.`;
       state.selectedAntId = id;
       followNote.textContent = "";
       follow.start();
@@ -378,10 +387,7 @@ async function boot() {
       updateNest(true);
     },
     // Digging is set before a colony's first step, so the choice starts a new one.
-    onDig: (dig) => {
-      state.dig = dig;
-      createFreshWorld();
-    },
+    onDig: (dig) => createFreshWorld(undefined, dig),
     onToggle: () => {
       syncCanvasSize();
       updateNest(true);
@@ -584,6 +590,7 @@ async function boot() {
 
   // --- Ant Inspector ---
   const inspEmpty = document.getElementById("inspector-empty");
+  const INSPECT_HINT = "Click any ant on the field to inspect its state and inherited genes.";
   const inspDetail = document.getElementById("inspector-detail");
   const inspId = document.getElementById("insp-id");
   const inspColony = document.getElementById("insp-colony");
@@ -680,6 +687,7 @@ async function boot() {
   const followNote = document.getElementById("follow-note");
 
   const zoomGroup = btnFollow.parentElement;
+  const stageFrame = canvas.parentElement;
   btnFollow.addEventListener("click", () => {
     if (follow.wanted) follow.letGo();
     else follow.start();
@@ -705,8 +713,11 @@ async function boot() {
     const said = follow.update(state.selectedAntId, zoom);
     if (said) fieldStatus.textContent = said;
     const shown = state.selectedAntId > 0 && zoom > 1;
-    // The one button stands by the picture that holds the ant: the nest's while it shows it close, else the field's.
-    const home = nestView.followZoom() > 1 ? nestView.followSlot() : zoomGroup;
+    // One picture follows at a time, and the one button stands by it: the nest's while it shows the ant close
+    // and is on screen (or the field is not zoomed), else the field's.
+    const nestLeads = nestView.followZoom() > 1 && (camera.zoom <= 1 || nestView.onScreen());
+    // Below desktop width the inspector is a sheet over the tools, so the field's button stands on the field.
+    const home = nestLeads ? nestView.followSlot() : wideScreen.matches ? zoomGroup : stageFrame;
     if (btnFollow.parentElement !== home) {
       const focused = document.activeElement === btnFollow;
       home.append(btnFollow);
@@ -718,7 +729,7 @@ async function boot() {
       if (!shown && document.activeElement === btnFollow) canvas.focus({ preventScroll: true });
       btnFollow.classList.toggle("hidden", !shown);
     }
-    if (!rec || !follow.active) return;
+    if (!rec || !follow.active || nestLeads) return;
     const { view } = camera;
     const next = followView(rec, view, camera.zoom, FIELD, Boolean(prefersReducedMotion?.matches));
     if (next.x === view.x && next.y === view.y) return;
@@ -728,7 +739,7 @@ async function boot() {
 
   document.getElementById("btn-clear-inspector").addEventListener("click", () => {
     state.selectedAntId = -1;
-    inspEmpty.textContent = "Click any ant on the field to inspect its state and inherited genes.";
+    inspEmpty.textContent = INSPECT_HINT;
     updateInspectorUI(null);
   });
 
@@ -1378,17 +1389,17 @@ async function boot() {
     state.brain1 = start.brain1;
     selectBrain0.value = String(start.brain0);
     selectBrain1.value = String(start.brain1);
-    state.dig = start.keys[21] === 1;
     for (const [key, value] of Object.entries(start.keys)) if (key !== "21") showKey(Number(key), value);
   }
 
   function startReplay(saved) {
     for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
     showStart(saved.start);
-    createFreshWorld(saved.start.adults);
+    const dig = saved.start.keys[21] === 1; // a file without the key was made without digging
+    createFreshWorld(saved.start.adults, dig);
     state.run.strategists = saved.strategists;
     state.replay = Object.assign(createReplay(saved.commands, saved.endTick), { hash: saved.hash, saved });
-    runStatus.textContent = `Replaying ${saved.commands.length} commands up to tick ${saved.endTick}.`;
+    runStatus.textContent = `Replaying ${saved.commands.length} commands up to tick ${saved.endTick}.${dig ? "" : " It was made without digging."}`;
     showTips();
     setPaused(false);
     advanceReplay();
@@ -2752,7 +2763,7 @@ async function boot() {
     loadToken++;
     camera.reset();
     viewChanged();
-    inspEmpty.textContent = "Click any ant on the field to inspect its state and inherited genes.";
+    inspEmpty.textContent = INSPECT_HINT;
     updateInspectorUI(null);
     followNote.textContent = "";
     readAllBuffers();

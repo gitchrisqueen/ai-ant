@@ -1982,6 +1982,17 @@ button.term-link:hover:not(:disabled) {
   white-space: nowrap;
 }
 
+.stage-frame > #btn-follow {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+}
+
+.stage-frame > #btn-follow.hidden {
+  display: none;
+}
+
 /* Four buttons must fit over the soil beside the rooms on a phone. */
 @media (max-width: 480px) {
   .nest-zoom {
