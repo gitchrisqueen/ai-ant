@@ -11,26 +11,34 @@ const number = (value) => {
   return Math.round(value);
 };
 
+// "4 to 5" or "3". Anything but two ordered positive whole numbers is a dash.
+function places(range) {
+  const [best, worst] = Array.isArray(range) && range.length === 2 ? range : [];
+  if (!Number.isInteger(best) || !Number.isInteger(worst) || best < 1 || worst < best) return "—";
+  return best === worst ? `${best}` : `${best} to ${worst}`;
+}
+
 /** The texts to show, or null if this is not a standings file. */
 export function readStandings(data) {
   try {
     const { date, engine, rows } = data;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^[0-9a-f]{64}$/.test(engine.moduleSha256) || !rows.length) return null;
+    const texts = rows.map((row) => [
+      places(row.rankRange),
+      String(row.entry),
+      row.entry === FIXED
+        ? `${number(row.elo)} (fixed)`
+        : `${number(row.elo)} (${number(row.eloCi[0])} to ${number(row.eloCi[1])})`,
+      `${number(row.wins)}-${number(row.draws)}-${number(row.losses)}`,
+      `${number(row.meanFood)}`,
+      MADE_WITH.includes(row.madeWith) ? row.madeWith : "not said",
+    ]);
+    // "Made with" is the last column. It is left out while it has nothing to say.
+    const width = texts.some((row) => row.at(-1) !== "not said") ? COLUMNS.length : COLUMNS.length - 1;
     return {
       made: `Made on ${date}. Engine build ${engine.moduleSha256.slice(0, 12)}, defaults ${number(engine.defaultsVersion)}.`,
-      rows: rows.map((row) => {
-        const [best, worst] = row.rankRange.map(number);
-        return [
-          best === worst ? `${best}` : `${best} to ${worst}`,
-          String(row.entry),
-          row.entry === FIXED
-            ? `${number(row.elo)} (fixed)`
-            : `${number(row.elo)} (${number(row.eloCi[0])} to ${number(row.eloCi[1])})`,
-          `${number(row.wins)}-${number(row.draws)}-${number(row.losses)}`,
-          `${number(row.meanFood)}`,
-          MADE_WITH.includes(row.madeWith) ? row.madeWith : "not said",
-        ];
-      }),
+      columns: COLUMNS.slice(0, width),
+      rows: texts.map((row) => row.slice(0, width)),
     };
   } catch {
     return null;
@@ -48,13 +56,13 @@ export function renderStandings(section, shown) {
     return element;
   };
   const head = make("tr", undefined, "row");
-  head.append(...COLUMNS.map((name) => make("th", name, "columnheader")));
+  head.append(...shown.columns.map((name) => make("th", name, "columnheader")));
   const body = make("tbody", undefined, "rowgroup");
   for (const texts of shown.rows) {
     const row = make("tr", undefined, "row");
     texts.forEach((text, i) => {
       const cell = make("td", text, "cell");
-      cell.setAttribute("data-label", COLUMNS[i]);
+      cell.setAttribute("data-label", shown.columns[i]);
       row.append(cell);
     });
     body.append(row);

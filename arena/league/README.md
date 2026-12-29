@@ -16,8 +16,12 @@ An entry is one file, `entries/<login>/<name>.json`, in the format of [the Arena
 The folder is the author's GitHub login in lower case. The name is 3 to 24 characters of `a-z`, `0-9` and `-`.
 One folder holds at most 2 entries.
 
-A pull request that touches `entries/` must change exactly that one file. From a fork, the folder must be the author's own.
-A branch in this repository may use any folder, so that a maintainer can make a fork's pull request again.
+A pull request that only adds one new entry takes the light lane: it is checked and plays its matches. From a fork,
+the folder must be the author's own. A branch in this repository may use any folder, so that a maintainer can make a
+fork's pull request again. A new entry together with any other file is refused.
+
+Changing or removing an entry is an ordinary pull request with the full checks, and it plays no matches.
+The JavaScript tests hold every entry in the repository to the format and to the copy rule.
 
 ## Copies
 
@@ -51,4 +55,4 @@ The standings show it as self-reported. Any other text is shown as `not said`.
 
 ## Not built
 
-Scores against hidden worlds, early stopping, a daily run, a page on the site, and a check for near-copies.
+Scores against hidden worlds, early stopping, a daily run, and a check for near-copies.
