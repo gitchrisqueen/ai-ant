@@ -1064,22 +1064,19 @@ async function boot() {
   // `status` says how it goes. Resolves to true when the replay has started.
   async function checkAndReplay(saved, token, status, what, refusal) {
     const check = createCheck(engine, saved, worldSize());
-    let result = { done: false, tick: 0 };
-    pending.show(status);
-    while (!result.done) {
-      const began = performance.now();
-      const expired = () => performance.now() - began >= 12;
-      do result = check.step(4, expired);
-      while (!result.done && !expired());
-      if (result.done) break;
-      status.textContent = `Checking the ${what}: tick ${result.tick} of ${saved.endTick}.`;
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      if (!pending.current(token)) {
-        check.cancel();
-        return false;
-      }
-    }
-    pending.done();
+    const result = await pending.run(token, status, check, {
+      slice() {
+        const began = performance.now();
+        const expired = () => performance.now() - began >= 12;
+        let next;
+        do next = check.step(4, expired);
+        while (!next.done && !expired());
+        return next;
+      },
+      progress: ({ tick }) => (status.textContent = `Checking the ${what}: tick ${tick} of ${saved.endTick}.`),
+      rest: () => new Promise((resolve) => setTimeout(resolve, 0)),
+    });
+    if (!result) return false;
     if (!result.ok) {
       status.textContent = result.why ? `This ${what} cannot be used: ${result.why}. Nothing was changed.` : refusal;
       return false;

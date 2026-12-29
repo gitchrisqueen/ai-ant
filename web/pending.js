@@ -26,6 +26,25 @@ export function createPending(onChange = () => {}) {
     current: (turn) => turn === token,
     show: (status) => set(status),
     done: () => set(null),
+    /**
+     * Run a check to its end, a slice at a time, for `turn`. Returns its result, or null once the turn is
+     * over. However it ends, the check is freed and, if the turn is still this one, the line is let go.
+     */
+    async run(turn, status, check, { slice, progress, rest }) {
+      set(status);
+      try {
+        while (turn === token) {
+          const result = slice();
+          if (result.done) return result;
+          progress(result);
+          await rest();
+        }
+        return null;
+      } finally {
+        if (turn === token) set(null);
+        check.cancel();
+      }
+    },
     cancel,
     /**
      * A change by the visitor. An accepted one would be lost when a check or a load succeeds, so it ends

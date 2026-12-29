@@ -202,3 +202,24 @@ test("an accepted change ends a turn that has no status line yet, as while a fil
   pending.edit(true);
   assert.equal(pending.current(turn), false);
 });
+
+test("a check that throws is freed and leaves nothing under way", async () => {
+  const busy = [];
+  const pending = createPending((b) => busy.push(b));
+  const turn = pending.claim();
+  let freed = 0;
+  const check = { cancel: () => freed++ };
+  const line = { textContent: "" };
+  const slice = () => {
+    throw new Error("unreachable");
+  };
+  await assert.rejects(pending.run(turn, line, check, { slice, progress() {}, rest() {} }), /unreachable/);
+  assert.equal(freed, 1);
+  assert.equal(busy.at(-1), false);
+  assert.equal(pending.line, null);
+  // an abandoned turn is freed too, and gives no result
+  const old = pending.claim();
+  pending.claim();
+  assert.equal(await pending.run(old, line, check, { slice, progress() {}, rest() {} }), null);
+  assert.equal(freed, 2);
+});
