@@ -213,7 +213,7 @@ Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). Th
 - Opens straight into a running colony. No start screen.
 - Controls: pause, speed (1, 4, 16), restart, seed, brain for each colony, tools to add food, wall, erase, remove ants, wipe scent, and sliders for keys 1 to 4.
 - Shows population, food, generation, and mean genes over time. Click an ant to see its genes.
-- Mode menu: **Living Colony** opens by default. One Brain, Build a Brain, Break the Colony and Arena are listed as coming next. If `arena/index.js` is present, Arena opens a simple page: pick two entries or paste one, run the match, see the score.
+- Mode menu: **Living Colony** opens by default. One Brain, Build a Brain, Break the Colony and Arena are listed as coming next. If `arena/index.js` is present, Arena opens a simple page: pick two entries or paste one, then run the match for the score, or watch it on the field with both names and live scores. A watched match takes no changes, so it ends on the same `ant_hash` as a run one. A row of a results file can be watched, and the page says whether its final hash and score match the record. A match whose seed and setups fit a short address can be opened by that link.
 - `./dev site` builds `build/site/` and one self-contained file, `build/ai-ant.html`, with the module inside it. `./play` opens it.
 - Until the engine lands, build against a JavaScript stand-in with these same exports.
 

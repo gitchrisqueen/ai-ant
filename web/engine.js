@@ -84,6 +84,7 @@ export async function initEngine() {
           engine,
           isStandin: false,
           wasmBytes: wasmPayload.bytes.byteLength,
+          moduleBytes: wasmPayload.bytes,
           source: wasmPayload.source,
         };
       }
