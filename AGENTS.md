@@ -48,7 +48,6 @@ machine with the toolchain image already built. The first run also builds the im
 ## Rules
 
 - `docs/contract.md` is the specification. Change it first, then the code.
-- Check `docs/scope.md` before proposing a new mechanism.
 - A result is fully decided by the seed and inputs. Draw every random number from the world's seed.
 - Never loosen a pass rule to make a test pass. A failing test is a result to report.
 - No invented numbers. A number in text has a source in the repo or a commit.
