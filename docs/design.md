@@ -77,7 +77,7 @@ Each test runs 10 seeds with the mechanism on and off, and needs 8 of 10.
 
 | Order | A visitor sees | Rules | Pass test |
 |---|---|---|---|
-| **1. Job switching** | Remove the foragers, and resting ants replace them | Resting ants leave more readily when carriers return often. Each has its own threshold. Replaces key 5 | Remove half the outside ants, egg laying off. Back to 70% within 20 s; not with switching off |
+| **1. Job switching** | Remove the foragers, and resting ants replace them | Resting ants leave more readily when carriers return often. Each has its own threshold. Replaces key 5 | Remove half the outside ants, egg laying off. Back to 70% within 20 s; not with switching off. **Failed on 2026-12-29:** [result](jobs.md) |
 | **2. No-entry scent** | An emptied trail is closed, not just forgotten | An ant that follows a trail to nothing marks it. Searchers turn away. It lasts about twice as long as food scent | Move the food. Old traffic falls below 20% a quarter sooner, and deliveries don't drop |
 | **3. Weather** | Winter empties the ground, and poor colonies die | Cold slows ants and brood while upkeep goes on. In dry spells, returning carriers recruit less | Colonies below the bill die, those above live; none die with winter off |
 | **4. Brood care** | Nurses gather at hungry larvae | Nest ants feed the nearest hungry larva. Hunger raises the urge to leave | Double the larvae: foraging rises; not with the signal off |

@@ -1,6 +1,10 @@
 # Jobs and body sizes
 
-This is a proposal for [issue 22](https://github.com/gitchrisqueen/ai-ant/issues/22), written 2026-12-28, and nothing in it is built.
+This is a proposal for [issue 22](https://github.com/gitchrisqueen/ai-ant/issues/22), written 2026-12-28. **Section 2 was built and tested on 2026-12-29. It failed, so it was not added.** Nothing else here is built.
+
+> **What happened.** The test asked for two things: after half of the outside ants are removed, resting ants replace them within 20 seconds with the mechanism on, and not with it off. With it on they did, in 10 of 10 seeds. With it off they did too, in 10 of 10, because the engine already sends ants out whenever fewer than a set share are outside. So the test shows no gain. With it on, a colony without food also behaved wrongly: it never emptied its store, and the `growth` test failed.
+>
+> Numbers for each seed: [`jobs-results.json`](../scenarios/jobs-results.json). Code: [`9ff3efc`](https://github.com/gitchrisqueen/ai-ant/commit/9ff3efc56637350828658b4f765dcd82e60e03d1). A second try needs a new "off" case that does not refill the outside ants, fixed before it runs.
 
 **Model** means a small throwaway simulation outside the engine, not kept in the repo. Other numbers are design choices.
 
