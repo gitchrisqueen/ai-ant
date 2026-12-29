@@ -17,7 +17,7 @@ export function releasable(message) {
  * git(args) and api(path, jq) return trimmed text and throw when the command fails.
  * Returns { release, sha, tag, message }. `tag` is set only for a rebuild that was asked for.
  */
-export function decide({ given, repo, git, api }) {
+export function decide({ given, paused, repo, git, api }) {
   // The only job in ci.yml is `blood`, so a successful run is a successful `blood`.
   const passedOnMain = (sha) =>
     api(`repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${sha}&branch=main&event=push&status=success`, ".total_count") !== "0";
@@ -47,6 +47,8 @@ export function decide({ given, repo, git, api }) {
   }
 
   const sha = git(["rev-parse", "HEAD"]);
+  // Set during a rollback, so that no release can deploy over it. A run for a given tag still works.
+  if (paused === "true") return { release: false, sha, tag: "", message: "Releases are paused: a rollback is open." };
   const none = (reason) => ({ release: false, sha, tag: "", message: `No release: ${reason}.` });
   const newest = git(["tag", "--list", "v*", "--merged", "HEAD", "--sort=-v:refname"]).split("\n")[0];
   if (!newest) return none("there is no v* tag yet; the owner creates the baseline tag first");
@@ -63,13 +65,14 @@ const run = (cmd, args) => execFileSync(cmd, args, { encoding: "utf8", stdio: ["
 function main() {
   const result = decide({
     given: process.env.GIVEN_TAG ?? "",
+    paused: process.env.RELEASES_PAUSED,
     repo: process.env.GITHUB_REPOSITORY,
     git: (args) => run("git", args),
     api: (path, jq) => run("gh", ["api", path, "--jq", jq]),
   });
   console.log(result.message);
   // A run that releases nothing is green, so say why where the owner will see it.
-  if (process.env.GITHUB_STEP_SUMMARY && result.message.startsWith("No release:")) {
+  if (process.env.GITHUB_STEP_SUMMARY && !result.release && !result.tag) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${result.message}\n`);
   }
   if (process.env.GITHUB_OUTPUT) {
