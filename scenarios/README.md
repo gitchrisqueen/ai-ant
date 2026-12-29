@@ -148,3 +148,27 @@ colonies on the full map, worlds 601 to 610, walls of radius 8, ten minutes.
 
 The issue also asks that a world which never reaches a limit keeps its `ant_hash`. A scenario sees one engine
 only, so the merge gate's default check and the pull request's hash comparison cover that.
+
+## body-price
+
+The pass test of [issue 70](https://github.com/gitchrisqueen/ai-ant/issues/70), written before the engine had a
+price. One colony on 640 x 400 for 7,200 ticks, worlds 801 to 810, key 23 = 1, no new food but what the world
+adds. **Near** is Meadow: six heaps of 40 on a ring of 70 to 135 and one more every 8 s. **Far** is one heap of
+6,000, 230 units left or right. A run is scored `food^0.4 x adults^0.4 x lives^0.2` (arena-scoring, section 2;
+the reference colony only scales the scores of one world, so it is left out, and so is its cap). The best speed
+or scent of a world is the one with the highest mean score over the seeds.
+
+| Clause | Holds when |
+|---|---|
+| `bestSpeedMoves` | The best speed (0, 0.2 ... 1) is higher in Far than in Near by at least 0.2 |
+| `fastLosesNear` | In Near, speed 1 scores at least 5% under the best speed in 8 of 10 seeds |
+| `fastLosesFar` | In Far, speed 1 scores under the best speed on average |
+| `bestScentMoves` | The best scent (key 6 at 0, 0.5, 1 or 2) is lower in Near than in Far |
+| `strongScentLoses` | In both worlds, scent 2 scores at least 10% under the best in 8 of 10 seeds |
+| `sameHashTwice` | The same seed and setup give the same `ant_hash` twice |
+
+It is listed as a known failure: the engine has no price yet, and with the price built, the issue's test 3
+fails because the best scent is 0.5 in Near and Far alike.
+
+The issue also asks that key 23 off keeps every `ant_hash`. A scenario sees one engine only, so the pull
+request's hash comparison covers that.
