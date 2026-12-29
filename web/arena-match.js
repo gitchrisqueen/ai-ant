@@ -1,0 +1,156 @@
+// A watched Arena match, a results file and a match link. No DOM here, so Node tests it.
+// Files and links come from strangers: sizes are limited and every setup goes through checkEntry.
+// `arena` is the module in arena/index.js.
+
+export const MATCH_WIDTH = 1024;
+export const MATCH_HEIGHT = 640;
+export const MATCH_MAX_ANTS = 5000;
+export const MAX_WATCH_TICKS = 108000; // one simulated hour
+export const MAX_RESULTS_BYTES = 8 * 1024 * 1024;
+export const MAX_ROWS = 10000;
+export const MAX_LINK_CHARS = 8000;
+const MAX_FILE_ENTRIES = 200;
+const LINK_PREFIX = "#match=";
+const STATS = 20;
+
+const object = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+
+/** The options of a match the page can draw, taken field by field, or an error. */
+function readSpec(raw) {
+  const spec = {
+    seed: raw.seed,
+    ticks: raw.ticks,
+    maxAnts: raw.maxAnts ?? MATCH_MAX_ANTS,
+    startingAdults: raw.startingAdults ?? null,
+    worldSettings: raw.worldSettings ?? {},
+  };
+  if (!whole(spec.seed, 0, 0xffffffff)) return { error: "its seed is not valid" };
+  if (!whole(spec.ticks, 1, MAX_WATCH_TICKS)) return { error: `its length is not 1 to ${MAX_WATCH_TICKS} ticks` };
+  if (!whole(spec.maxAnts, 2, 20000)) return { error: "its ant limit is not valid" };
+  if (spec.startingAdults !== null && !whole(spec.startingAdults, 1, 10000)) {
+    return { error: "its starting number of ants is not valid" };
+  }
+  const settings = spec.worldSettings;
+  const valid = ([key, v]) => ["1", "2", "3", "4", "9"].includes(key) && (key === "9" ? v === 0 || v === 1 : typeof v === "number" && v >= 0 && v <= 1);
+  if (!object(settings) || !Object.entries(settings).every(valid)) return { error: "its world settings are not valid" };
+  return { spec };
+}
+
+/**
+ * A match that is stepped from outside. `world` has what the page reads from a world, and refuses
+ * every change, so that watching cannot alter the result. `onStep` gets { tick, stats, result }.
+ */
+export function createWatch(arena, engine, a, b, spec, onStep = () => {}) {
+  const match = arena.createMatch(engine, a, b, { ...spec, width: MATCH_WIDTH, height: MATCH_HEIGHT, keepWorld: true });
+  const stats = [new Float32Array(STATS), new Float32Array(STATS)];
+  let tick = 0;
+  let result = null;
+  function report() {
+    match.world.readStats(0, stats[0]);
+    match.world.readStats(1, stats[1]);
+    onStep({ tick, stats, result });
+  }
+  const world = {
+    ...match.world,
+    step(ticks) {
+      if (!result && ticks > 0) {
+        const progress = match.step(ticks);
+        tick = progress.ticksDone;
+        if (progress.done) result = match.result();
+        report();
+      }
+      return tick;
+    },
+    set: () => false,
+    input: () => false,
+  };
+  return { world, report, result: () => result, cancel: () => match.cancel() };
+}
+
+/** Whether a finished match is the recorded one: the hash decides, and the recorded scores must agree. */
+export function compareResult(result, recorded) {
+  if (result.ant_hash !== recorded.hash) return { same: false, why: "the final world differs" };
+  const scores = [result.a.score, result.b.score, result.a.foodDelivered, result.b.foodDelivered];
+  const same = [recorded.scoreA, recorded.scoreB, recorded.foodA, recorded.foodB].every((v, i) => v === scores[i]);
+  return same ? { same, why: "" } : { same, why: "the world is the same, but the file's score is different" };
+}
+
+/** Read the text of an Arena results file. Returns { rows, moduleSha256 } or { error }. */
+export function readResults(arena, text) {
+  const refuse = (why) => ({ error: `This file cannot be used: ${why}.` });
+  if (text.length > MAX_RESULTS_BYTES) return refuse("it is larger than 8 MB");
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return refuse("it is not JSON");
+  }
+  if (!object(data) || data.format !== 1 || !object(data.matchSettings)) return refuse("it is not an Arena results file");
+  const { matchSettings, entries, matches } = data;
+  if (!Array.isArray(entries) || entries.length > MAX_FILE_ENTRIES) return refuse("its list of setups is missing or too long");
+  if (!Array.isArray(matches) || matches.length === 0 || matches.length > MAX_ROWS) {
+    return refuse(`it must hold 1 to ${MAX_ROWS} matches`);
+  }
+  if (matchSettings.width !== MATCH_WIDTH || matchSettings.height !== MATCH_HEIGHT) {
+    return refuse(`the page can only draw a ${MATCH_WIDTH}×${MATCH_HEIGHT} world; check this file with node arena/cli.mjs verify`);
+  }
+  const setups = new Map();
+  for (const item of entries) {
+    const checked = arena.checkEntry(object(item) ? item.entry : null);
+    if (!checked.ok) return refuse(`one of its setups is refused: ${checked.error}`);
+    setups.set(checked.hash, checked.entry);
+  }
+  const rows = [];
+  for (const [i, m] of matches.entries()) {
+    const bad = (why) => refuse(`match ${i + 1}: ${why}`);
+    if (!object(m)) return bad("it is not a match");
+    const a = setups.get(m.aHash);
+    const b = setups.get(m.bHash);
+    if (!a || !b) return bad("its setups are not the ones in the file");
+    if (typeof m.ant_hash !== "string" || !/^[0-9a-f]{16}$/.test(m.ant_hash)) return bad("it has no final hash");
+    if (![m.scoreA, m.scoreB, m.foodA, m.foodB].every(Number.isFinite)) return bad("it has no score");
+    const read = readSpec({ ...matchSettings, seed: m.seed, ticks: m.ticks });
+    if (read.error) return bad(read.error);
+    rows.push({ a, b, spec: read.spec, recorded: { hash: m.ant_hash, scoreA: m.scoreA, scoreB: m.scoreB, foodA: m.foodA, foodB: m.foodB } });
+  }
+  return { rows, moduleSha256: typeof data.moduleSha256 === "string" ? data.moduleSha256 : null };
+}
+
+const toBase64Url = (text) =>
+  btoa(Array.from(new TextEncoder().encode(text), (byte) => String.fromCharCode(byte)).join(""))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+
+const fromBase64Url = (text) => {
+  const binary = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
+  return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
+};
+
+/** The part of an address that opens this match, or null if it would not be small. Notes are left out. */
+export function encodeLink(a, b, spec) {
+  const bare = ({ notes: _notes, ...entry }) => entry;
+  const link = LINK_PREFIX + toBase64Url(JSON.stringify({ ...spec, a: bare(a), b: bare(b) }));
+  return link.length <= MAX_LINK_CHARS ? link : null;
+}
+
+/** Null if the address names no match, else { a, b, spec } or { error }. */
+export function decodeLink(arena, hash) {
+  if (!hash.startsWith(LINK_PREFIX)) return null;
+  const refuse = (why) => ({ error: `This match link cannot be used: ${why}.` });
+  if (hash.length > MAX_LINK_CHARS) return refuse("it is too long");
+  let data;
+  try {
+    data = JSON.parse(fromBase64Url(hash.slice(LINK_PREFIX.length)));
+  } catch {
+    return refuse("it is damaged or cut short");
+  }
+  if (!object(data)) return refuse("it holds no match");
+  const read = readSpec(data);
+  if (read.error) return refuse(read.error);
+  const a = arena.checkEntry(data.a);
+  const b = arena.checkEntry(data.b);
+  if (!a.ok || !b.ok) return refuse(`a setup is refused: ${a.error || b.error}`);
+  return { a: a.entry, b: b.entry, spec: read.spec };
+}

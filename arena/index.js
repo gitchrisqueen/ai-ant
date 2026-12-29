@@ -682,7 +682,8 @@ function checkMaxAnts(value) {
 /**
  * Create a steppable two-colony match between entry `a` (colony 0) and entry `b` (colony 1).
  * `module` is the engine object returned by loadEngine() from scenarios/host.mjs.
- * Returns { step(maxTicks) -> { done, ticksDone, ticksTotal }, result(), cancel() }.
+ * Returns { step(maxTicks) -> { done, ticksDone, ticksTotal }, result(), cancel(), world }.
+ * `world` only reads, for drawing. With `keepWorld` it stays readable after the last tick, until cancel().
  */
 export function createMatch(module, a, b, options = {}) {
   checkEngineModule(module);
@@ -706,6 +707,7 @@ export function createMatch(module, a, b, options = {}) {
       ? null
       : checkInt("startingAdults", options.startingAdults, 1, 10000);
   const worldSettings = normalizeWorldSettings(options.worldSettings);
+  const keepWorld = options.keepWorld === true;
 
   const setupStartMs = nowMs();
   const world = module.create({
@@ -814,7 +816,7 @@ export function createMatch(module, a, b, options = {}) {
       }
       antHash = formatAntHash(world.hash());
     } finally {
-      freeOnce();
+      if (!keepWorld) freeOnce();
     }
 
     elapsedMs += Math.max(0, nowMs() - finalizeStart);
@@ -857,6 +859,15 @@ export function createMatch(module, a, b, options = {}) {
   }
 
   return {
+    // Reading does not change a world, so a match that is drawn ends like one that is not.
+    world: {
+      readAnts: (out) => world.readAnts(out),
+      readThings: (out) => world.readThings(out),
+      readField: (colony, channel, out) => world.readField(colony, channel, out),
+      readStats: (colony, out) => world.readStats(colony, out),
+      readGenes: (id, out) => world.readGenes(id, out),
+    },
+
     step(maxTicks = ticksTotal - ticksDone) {
       if (cancelled) {
         throw new Error("Match was cancelled.");

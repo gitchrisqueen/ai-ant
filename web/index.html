@@ -35,13 +35,13 @@
           <button type="button" data-speed="16" aria-pressed="false">16×</button>
         </div>
         <button type="button" id="btn-menu" class="menu-btn" aria-expanded="false">Menu</button>
-        <button type="button" id="btn-restart" title="Restart with current seed (R)">Restart</button>
-        <label class="seed-control">
+        <button type="button" id="btn-restart" class="edits-run" title="Restart with current seed (R)">Restart</button>
+        <label class="seed-control edits-run">
           <span>Seed</span>
           <input type="number" id="input-seed" value="1155" min="1" max="4294967295" step="1" aria-describedby="seed-error">
         </label>
-        <span id="seed-error" class="seed-error" role="alert"></span>
-        <button type="button" id="btn-random-seed" title="Pick a random seed and restart">New seed</button>
+        <span id="seed-error" class="seed-error edits-run" role="alert"></span>
+        <button type="button" id="btn-random-seed" class="edits-run" title="Pick a random seed and restart">New seed</button>
         <button type="button" id="btn-theme" aria-label="Dark theme" title="Switch light or dark theme">Dark</button>
       </div>
     </div>
@@ -50,6 +50,21 @@
   <main>
   <div id="view-living" class="workspace">
     <section class="stage-col" aria-label="Colony field">
+      <div id="watch-bar" class="watch-bar hidden" role="group" aria-label="Arena match">
+        <div class="watch-head"><strong>Arena match</strong><span id="watch-clock"></span></div>
+        <div class="watch-sides">
+          <div><span class="swatch a"></span>A: <strong id="watch-name-0"></strong><span id="watch-score-0"></span></div>
+          <div><span class="swatch b"></span>B: <strong id="watch-name-1"></strong><span id="watch-score-1"></span></div>
+        </div>
+        <p id="watch-status" class="watch-text" role="status"></p>
+        <p id="watch-verdict" class="watch-text watch-verdict" role="status"></p>
+        <div class="watch-actions">
+          <label id="watch-link-row" class="watch-link">Link to this match <input type="text" id="watch-link" readonly></label>
+          <p id="watch-no-link" class="status-line hidden">These setups are too big for a link.</p>
+          <button type="button" id="btn-watch-restart">Restart match</button>
+          <button type="button" id="btn-watch-back">Back to Arena</button>
+        </div>
+      </div>
       <div class="stage-frame">
         <canvas id="colony-canvas" width="1024" height="640" tabindex="0" role="application" aria-label="Colony field" aria-describedby="field-help"></canvas>
         <div id="field-cursor" class="field-cursor hidden" aria-hidden="true"></div>
@@ -57,8 +72,8 @@
       </div>
       <div id="quickbar" class="quickbar" role="group" aria-label="Field tools">
         <button type="button" data-tool="inspect" aria-pressed="true">Inspect</button>
-        <button type="button" data-tool="food" aria-pressed="false">Food</button>
-        <button type="button" data-tool="wall" aria-pressed="false">Wall</button>
+        <button type="button" class="edits-run" data-tool="food" aria-pressed="false">Food</button>
+        <button type="button" class="edits-run" data-tool="wall" aria-pressed="false">Wall</button>
         <button type="button" data-tool="pan" aria-pressed="false">Move</button>
       </div>
       <p id="touch-help" class="status-line touch-help">Tap to use the tool. Pinch to zoom, two fingers to move.</p>
@@ -93,19 +108,19 @@
 
     <aside class="instruments" aria-label="Colony controls and instruments">
       <!-- World tools -->
-      <details class="inst-section" open>
+      <details class="inst-section world-tools" open>
         <summary>World Tools</summary>
         <div class="inst-body">
           <div class="tool-grid" role="group" aria-label="Canvas interaction tools">
             <button type="button" class="tool-btn" data-tool="inspect" aria-pressed="true"><span>Inspect ant</span><kbd>1</kbd></button>
-            <button type="button" class="tool-btn" data-tool="food" aria-pressed="false"><span>Add food</span><kbd>2</kbd></button>
-            <button type="button" class="tool-btn" data-tool="wall" aria-pressed="false"><span>Add wall</span><kbd>3</kbd></button>
-            <button type="button" class="tool-btn" data-tool="erase" aria-pressed="false"><span>Erase</span><kbd>4</kbd></button>
-            <button type="button" class="tool-btn" data-tool="remove-ants" aria-pressed="false"><span>Remove ants</span><kbd>5</kbd></button>
-            <button type="button" class="tool-btn" data-tool="wipe-scent" aria-pressed="false"><span>Wipe scent</span><kbd>6</kbd></button>
+            <button type="button" class="tool-btn edits-run" data-tool="food" aria-pressed="false"><span>Add food</span><kbd>2</kbd></button>
+            <button type="button" class="tool-btn edits-run" data-tool="wall" aria-pressed="false"><span>Add wall</span><kbd>3</kbd></button>
+            <button type="button" class="tool-btn edits-run" data-tool="erase" aria-pressed="false"><span>Erase</span><kbd>4</kbd></button>
+            <button type="button" class="tool-btn edits-run" data-tool="remove-ants" aria-pressed="false"><span>Remove ants</span><kbd>5</kbd></button>
+            <button type="button" class="tool-btn edits-run" data-tool="wipe-scent" aria-pressed="false"><span>Wipe scent</span><kbd>6</kbd></button>
             <button type="button" class="tool-btn" data-tool="pan" aria-pressed="false"><span>Move view</span><kbd>7</kbd></button>
           </div>
-          <label class="slider-row">
+          <label class="slider-row edits-run">
             <span class="slider-head"><span>Brush size / food amount</span><span class="slider-val" id="val-brush">24</span></span>
             <input type="range" id="slider-brush" min="8" max="80" step="2" value="24">
           </label>
@@ -116,7 +131,7 @@
       <details class="inst-section" open>
         <summary>Colonies &amp; Brains</summary>
         <div class="inst-body">
-          <div class="colony-mode-row" role="group" aria-label="Number of colonies">
+          <div class="colony-mode-row edits-run" role="group" aria-label="Number of colonies">
             <button type="button" id="btn-col-1" aria-pressed="false">1 colony</button>
             <button type="button" id="btn-col-2" aria-pressed="true">2 colonies (compare)</button>
           </div>
@@ -124,7 +139,7 @@
             <div class="colony-block col-a">
               <div class="colony-head">
                 <span class="colony-name"><span class="swatch a"></span>Colony A</span>
-                <select id="select-brain-0" aria-label="Colony A brain">
+                <select class="edits-run" id="select-brain-0" aria-label="Colony A brain">
                   <option value="0" selected>Rules</option>
                   <option value="1">Neural network</option>
                 </select>
@@ -142,7 +157,7 @@
             <div class="colony-block col-b" id="colony-b-block">
               <div class="colony-head">
                 <span class="colony-name"><span class="swatch b"></span>Colony B</span>
-                <select id="select-brain-1" aria-label="Colony B brain">
+                <select class="edits-run" id="select-brain-1" aria-label="Colony B brain">
                   <option value="0">Rules</option>
                   <option value="1" selected>Neural network</option>
                 </select>
@@ -161,7 +176,7 @@
       </details>
 
       <!-- Environment sliders (keys 1-4 + key 9 control) -->
-      <details class="inst-section">
+      <details class="inst-section edits-run">
         <summary>Environment</summary>
         <div class="inst-body">
           <label class="slider-row">
@@ -257,7 +272,7 @@
       </details>
 
       <!-- Optional Strategists (per colony: Off / Scripted / AI model) -->
-      <details class="inst-section" id="section-strategist">
+      <details class="inst-section edits-run" id="section-strategist">
         <summary>Strategist (Colony A)</summary>
         <div class="inst-body">
           <p class="status-line" id="strat-env-note">Off by default. It steers colony A only. Scripted runs locally; AI model needs WebGPU and downloads 364.6 MB only after you confirm.</p>
@@ -281,7 +296,7 @@
         </div>
       </details>
 
-      <details class="inst-section">
+      <details class="inst-section edits-run">
         <summary>Recording</summary>
         <div class="inst-body">
           <p class="status-line">Keeps what you and the strategist changed since the last restart.</p>
@@ -357,11 +372,23 @@
           <span>Ticks</span>
           <input type="number" id="arena-ticks" value="3600" min="300" max="36000" step="300">
         </label>
-        <button type="button" id="btn-arena-run">Run match</button>
+        <button type="button" id="btn-arena-watch">Watch match</button>
+        <button type="button" id="btn-arena-run">Run match (score only)</button>
         <button type="button" id="btn-arena-cancel" class="hidden">Cancel</button>
         <span id="arena-progress" class="status-line" aria-live="polite"></span>
       </div>
       <div id="arena-output" class="arena-results hidden"></div>
+      <div class="arena-box">
+        <strong>Replay a recorded match</strong>
+        <div class="btn-row">
+          <button type="button" id="btn-arena-open-results">Open results file</button>
+          <input type="file" id="arena-results-file" class="hidden" accept=".json,application/json">
+        </div>
+        <select id="arena-rows" class="arena-rows hidden" size="8" aria-label="Recorded matches"></select>
+        <p id="arena-row-detail" class="status-line"></p>
+        <div class="btn-row"><button type="button" id="btn-arena-replay" class="hidden">Watch this match</button></div>
+        <p id="arena-replay-status" class="status-line" role="status"></p>
+      </div>
     </div>
   </section>
   </main>

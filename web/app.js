@@ -21,6 +21,7 @@ import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay } from "./runlog.js";
 import { buildWorld, createCheck, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
 import { createRenderer } from "./renderer.js";
+import { mountArenaViewer } from "./arena-view.js";
 import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
 
 const TICK_MS = 1000 / 30;
@@ -184,6 +185,7 @@ async function boot() {
   let loadToken = 0; // a restart or another file abandons a recording still being checked
 
   function createFreshWorld(customStartAdults) {
+    if (state.watch) return state.watch.restart(); // R restarts the match on the field
     if (state.world) {
       state.world.free();
       state.world = null;
@@ -556,6 +558,7 @@ async function boot() {
   const valBrush = document.getElementById("val-brush");
 
   function setTool(t) {
+    if (state.watch && t !== "inspect" && t !== "pan") return; // a watched match is not changed
     state.tool = t;
     for (const b of toolBtns) {
       b.setAttribute("aria-pressed", String(b.dataset.tool === t));
@@ -1683,6 +1686,7 @@ async function boot() {
   const arenaOutput = document.getElementById("arena-output");
   const btnArenaRun = document.getElementById("btn-arena-run");
   const btnArenaCancel = document.getElementById("btn-arena-cancel");
+  const btnArenaWatch = document.getElementById("btn-arena-watch");
   const arenaProgress = document.getElementById("arena-progress");
   let arenaSetupDone = false;
   let activeArenaCancel = null;
@@ -1711,6 +1715,28 @@ async function boot() {
     }
   }
 
+  // The two entries, seed and length in the Arena form, or null with the reason shown
+  function readArenaSetup() {
+    const a = validateArenaJson(arenaJsonA, arenaValidA);
+    const b = validateArenaJson(arenaJsonB, arenaValidB);
+    if (!a || !b) return null;
+
+    // Enforce browser tick limit in JavaScript (not only HTML min/max attributes)
+    const ticks = Number(document.getElementById("arena-ticks").value);
+    if (!Number.isFinite(ticks) || !Number.isInteger(ticks) || ticks < ARENA_MIN_TICKS || ticks > ARENA_MAX_TICKS) {
+      arenaProgress.textContent = `Ticks must be an integer between ${ARENA_MIN_TICKS} and ${ARENA_MAX_TICKS}.`;
+      return null;
+    }
+    // Refused, not wrapped: the match must be scored on the seed the visitor sees.
+    const seed = parseSeed(document.getElementById("arena-seed").value);
+    if (seed === null) {
+      arenaProgress.textContent = SEED_MESSAGE;
+      arenaOutput.classList.add("hidden");
+      return null;
+    }
+    return { a, b, seed, ticks };
+  }
+
   async function openArenaView() {
     if (activeArenaCancel) return; // a match is running: leave its controls as they are
     const mod = await tryLoadArenaModule();
@@ -1724,7 +1750,7 @@ async function boot() {
     arenaStatus.textContent = loaded.isStandin
       ? "Scored matches are off: the page is running its JavaScript stand-in, not the WebAssembly engine. You can still check entries below."
       : "Arena ready (running on the WebAssembly engine). Pick two entries or paste JSON below.";
-    btnArenaRun.disabled = loaded.isStandin;
+    btnArenaRun.disabled = btnArenaWatch.disabled = loaded.isStandin;
     arenaControls.classList.remove("hidden");
 
     if (!arenaSetupDone) {
@@ -1762,24 +1788,9 @@ async function boot() {
 
       btnArenaRun.addEventListener("click", async () => {
         if (loaded.isStandin) return;
-        const entryA = validateArenaJson(arenaJsonA, arenaValidA);
-        const entryB = validateArenaJson(arenaJsonB, arenaValidB);
-        if (!entryA || !entryB) return;
-
-        // Enforce browser tick limit in JavaScript (not only HTML min/max attributes)
-        const rawTicks = Number(document.getElementById("arena-ticks").value);
-        if (!Number.isFinite(rawTicks) || !Number.isInteger(rawTicks) || rawTicks < ARENA_MIN_TICKS || rawTicks > ARENA_MAX_TICKS) {
-          arenaProgress.textContent = `Ticks must be an integer between ${ARENA_MIN_TICKS} and ${ARENA_MAX_TICKS}.`;
-          return;
-        }
-        // Refused, not wrapped: the match must be scored on the seed the visitor sees.
-        const seed = parseSeed(document.getElementById("arena-seed").value);
-        if (seed === null) {
-          arenaProgress.textContent = SEED_MESSAGE;
-          arenaOutput.classList.add("hidden");
-          return;
-        }
-        const ticks = rawTicks;
+        const setup = readArenaSetup();
+        if (!setup) return;
+        const { a: entryA, b: entryB, seed, ticks } = setup;
 
         let cancelled = false;
         let matchHandle = null;
@@ -1794,7 +1805,7 @@ async function boot() {
           }
         };
 
-        btnArenaRun.disabled = true;
+        btnArenaRun.disabled = btnArenaWatch.disabled = true;
         btnArenaCancel.classList.remove("hidden");
         arenaOutput.classList.remove("hidden");
         arenaOutput.textContent = "Running match…";
@@ -1851,7 +1862,7 @@ async function boot() {
           arenaOutput.textContent = `Match failed: ${err && err.message ? err.message : String(err)}`;
         } finally {
           activeArenaCancel = null;
-          btnArenaRun.disabled = loaded.isStandin;
+          btnArenaRun.disabled = btnArenaWatch.disabled = loaded.isStandin;
           btnArenaCancel.classList.add("hidden");
         }
       });
@@ -2242,12 +2253,61 @@ async function boot() {
     },
   };
 
+  // --- Watching an Arena match on the field (arena-view.js) ---
+  let parked = null; // the living colony, kept as it was while a match is on the field
+
+  function redrawAll() {
+    state.worldEpoch++;
+    loadToken++;
+    camera.reset();
+    viewChanged();
+    inspEmpty.textContent = "Click any ant on the field to inspect its state and inherited genes.";
+    updateInspectorUI(null);
+    readAllBuffers();
+    updateStatsUI();
+    updateCharts();
+  }
+
+  function showMatch(world, [brain0, brain1], restart) {
+    for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
+    const { world: living, worldTick, run, replay, history, stratHistory, lastSampleTick, colonies, paused } = state;
+    parked ??= { world: living, worldTick, run, replay, history, stratHistory, lastSampleTick, colonies, paused, brain0: state.brain0, brain1: state.brain1 };
+    switchMode("living");
+    setTool("inspect");
+    Object.assign(state, { watch: { restart }, world, worldTick: 0, run: createRunLog({}), replay: null, history: [], stratHistory: [], brain0, brain1, selectedAntId: -1 });
+    document.body.classList.add("is-watching");
+    showColonyCount(2);
+    redrawAll();
+    sampleHistoryIfNeeded(true);
+    setPaused(false);
+  }
+
+  function hideMatch() {
+    const { paused, ...living } = parked;
+    parked = null;
+    Object.assign(state, living, { watch: null, selectedAntId: -1 });
+    document.body.classList.remove("is-watching");
+    showColonyCount(state.colonies);
+    redrawAll();
+    setPaused(paused);
+  }
+
   // Start immediately — no start screen!
   applyTheme(theme);
   viewChanged();
   syncCanvasSize();
   createFreshWorld();
   placeCharts();
+  mountArenaViewer({
+    engine,
+    isStandin: loaded.isStandin,
+    loadArena: tryLoadArenaModule,
+    readSetup: readArenaSetup,
+    showMatch,
+    hideMatch,
+    openArena: () => switchMode("arena"),
+    pause: () => setPaused(true),
+  });
   requestAnimationFrame(tickLoop);
 }
 
