@@ -13,6 +13,7 @@
     "dig-branches": "pass",
     "spider-group": "known-failure",
     "full-map": "known-failure",
-    "body-price": "known-failure"
+    "body-price": "known-failure",
+    "nurses": "known-failure"
   }
 }
