@@ -5,9 +5,8 @@ run-name: ${{ inputs.tag && format('rebuild {0}', inputs.tag) || 'release' }}
 
 on:
   schedule:
-    # Once a day while the repository is private: an hourly pre-check would bill about 720 minutes a month.
-    # When the repository is public, change this to hourly: "17 * * * *".
-    - cron: "17 5 * * *"
+    # Every hour, away from minute 0, when GitHub is busiest.
+    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       tag:

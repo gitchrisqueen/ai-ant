@@ -26,9 +26,9 @@ priv struct Spiders {
     may_fight: bool
     // A spider was released at some time.
     used: bool
-    // Key 13 was changed or a spider was released: ant_hash covers this state from then on.
-    hashed: bool
     count: u64
+    // Some ant was still frightened at the start of this tick.
+    frightened: bool
     // Spiders the ants have killed.
     killed: u32
     // The spiders' own random stream. The world's stream is never drawn from here.
@@ -55,8 +55,8 @@ priv fn spiders_new(seed: u32, max_ants: u64, cells: u64) -> Spiders {
     Spiders {
         may_fight: true
         used: false
-        hashed: false
         count: 0u64
+        frightened: false
         killed: 0u32
         rng: mix32(seed ^ 0x5B1D_E12Fu32)
         x: [0.0f32; 8]
@@ -78,7 +78,6 @@ priv fn spiders_new(seed: u32, max_ants: u64, cells: u64) -> Spiders {
 priv fn spider_set_fight(mut w: World, value: f32) -> bool {
     if w.tick != 0u32 || (value != 0.0f32 && value != 1.0f32) { return false }
     let may = value == 1.0f32
-    if may != w.spider.may_fight { w.spider.hashed = true }
     w.spider.may_fight = may
     true
 }
@@ -86,6 +85,14 @@ priv fn spider_set_fight(mut w: World, value: f32) -> bool {
 priv fn spider_release(mut w: World, x: f32, y: f32) -> bool {
     let s = w.spider.count
     if s >= SPIDERS { return false }
+    // Not inside a wall. The walls are read from the things as they are now: the grid may be out of date.
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] != THING_WALL { continue }
+        let dx = x - w.thing_x[t]
+        let dy = y - w.thing_y[t]
+        let rr = w.thing_size[t] + WALL_SKIN
+        if dx * dx + dy * dy < rr * rr { return false }
+    }
     w.spider.x[s] = x
     w.spider.y[s] = y
     w.spider.heading[s] = 0.0f32
@@ -98,7 +105,6 @@ priv fn spider_release(mut w: World, x: f32, y: f32) -> bool {
     w.spider.state[s] = SPIDER_WANDERS
     w.spider.count = s + 1u64
     w.spider.used = true
-    w.spider.hashed = true
     true
 }
 
@@ -183,15 +189,36 @@ priv fn holds(w: World, s: u64, i: u64) -> bool {
         && spider_dist2(w, s, i) <= SPIDER_REACH * SPIDER_REACH && courage(w, i) >= SPIDER_THREAT
 }
 
-// False, with nothing moved, if the step would take the spider into a wall.
+// Each wall on its own. From outside one, the whole step stays out of it. From inside one (a release there,
+// or a wall drawn over it), the step only leads away from its centre.
+priv fn spider_path_free(w: World, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
+    let dx = bx - ax
+    let dy = by - ay
+    let len2 = dx * dx + dy * dy
+    let inv = if len2 > 0.0f32 { 1.0f32 / len2 } else { 0.0f32 }
+    for wi in 0u64..w.wall_count.to_u64() {
+        let ti = w.wall_indices[wi].to_u64()
+        let rr = w.thing_size[ti] + WALL_SKIN
+        let ex = w.thing_x[ti] - ax
+        let ey = w.thing_y[ti] - ay
+        if ex * ex + ey * ey < rr * rr {
+            if ex * dx + ey * dy > 0.0f32 { return false }
+        } else {
+            let t = clamp_f32((ex * dx + ey * dy) * inv, 0.0f32, 1.0f32)
+            let px = t * dx - ex
+            let py = t * dy - ey
+            if px * px + py * py < rr * rr { return false }
+        }
+    }
+    true
+}
+
+// False, with nothing moved, if a wall forbids the step.
 priv fn spider_walk(mut w: World, s: u64, heading: f32, step: f32) -> bool {
     let ti = trig_index(heading)
     let nx = clamp_f32(w.spider.x[s] + w.cos_lut[ti] * step, 2.0f32, w.w_f - 2.0f32)
     let ny = clamp_f32(w.spider.y[s] + w.sin_lut[ti] * step, 2.0f32, w.h_f - 2.0f32)
-    // The whole step is checked, as for the ants. One that is already inside a wall may walk out.
-    let sx = w.spider.x[s]
-    let sy = w.spider.y[s]
-    if path_blocked(w, sx, sy, nx, ny) && point_hits_wall(w, sx, sy, WALL_SKIN) < 0i32 {
+    if !spider_path_free(w, w.spider.x[s], w.spider.y[s], nx, ny) {
         return false
     }
     w.spider.heading[s] = heading
@@ -244,7 +271,10 @@ priv fn spider_live(mut w: World, s: u64) -> bool {
         for i in 0u64..w.alive.to_u64() {
             if w.ant_state[i] == STATE_NEST { continue }
             let d2 = spider_dist2(w, s, i)
-            if d2 <= best_d2 {
+            // Of two equally near, the lower id: the order of the ant slots must not matter.
+            let nearer = d2 < best_d2
+                || (d2 == best_d2 && (best == w.alive.to_u64() || w.ant_id[i] < w.ant_id[best]))
+            if nearer {
                 best = i
                 best_d2 = d2
             }
@@ -278,20 +308,33 @@ priv fn spider_live(mut w: World, s: u64) -> bool {
         || (w.spider.health[s] < 0.35f32 * SPIDER_HEALTH && holders < 6u32))
 }
 
+// A spider is on the field, or an ant is still running from one.
+priv fn spider_active(w: World) -> bool {
+    w.spider.count > 0u64 || w.spider.frightened
+}
+
 // The spiders move first, so the ants sense where they are now.
 priv fn spider_tick(mut w: World) {
+    // The tick in which the last fright ends still clears the moods; after it there is nothing to do.
+    if !spider_active(w) { return }
+    w.spider.frightened = false
     for n in 0u64..w.spider.near.len() {
         w.spider.near[n] = 0u16
     }
     for i in 0u64..w.alive.to_u64() {
         w.spider.mood[i] = MOOD_CALM
-        if w.spider.fright[i] > 0u8 { w.spider.fright[i] -= 1u8 }
+        if w.spider.fright[i] > 0u8 {
+            w.spider.fright[i] -= 1u8
+            if w.spider.fright[i] > 0u8 { w.spider.frightened = true }
+        }
+        // Resting ants take no part.
+        if w.ant_state[i] == STATE_NEST { continue }
         let cell = near_cell(w, i)
         if w.spider.near[cell] < 65535u16 { w.spider.near[cell] += 1u16 }
     }
     let s = 0u64
     while s < w.spider.count {
-        // The wall grid may be out of date: a new wall, or a thing the last spider's kill or body moved.
+        // The grids may be out of date: a new wall, or things the last spider's kill or body added.
         if w.things_dirty { rebuild_thing_grids(mut w) }
         if spider_live(mut w, s) {
             s += 1u64

@@ -14,6 +14,8 @@ import {
   RAIN,
   GENES,
   INPUT,
+  MAX_HEAPS,
+  MAX_WALLS,
   NEST_COLS,
   NEST_ROWS,
   SETTING,
@@ -29,6 +31,7 @@ import {
   assertEraseAllFood,
   assertEraseFoodAt,
   assertNoSpawnedFood,
+  DROPPED_FOOD,
   placedOrSpawnedHeaps,
   assertScentFieldPresent,
   assertScentFieldZero,
@@ -52,7 +55,7 @@ import {
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 13;
+export const RULES_VERSION = 14;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
@@ -1679,7 +1682,110 @@ export const spiderGroupScenario = scenario({
 });
 
 // ---------------------------------------------------------------------------
-// 13. leaves (docs/rain-and-litter.md, section 3). Written before the engine had a leaf.
+// 13. full-map (issue 75): a full list of one kind leaves room for the others. Written before the fix.
+// ---------------------------------------------------------------------------
+// The ten fixed seeds 101 to 110 are the worlds 601 to 610, used by nothing else.
+const MAP_SEED_OFFSET = 500;
+const MAP_TICKS = 18000;
+const QUICK_MAP_TICKS = 3600;
+// A new heap must appear in every two minutes.
+const MAP_WINDOW = 3600;
+const MAP_LOOK = 150;
+const MAP_WALL_RADIUS = 8;
+
+// Along the top and bottom edges, where they shut nothing in.
+const EDGE_WALLS = Array.from({ length: 256 }, (_, i) => [4 + Math.floor(i / 2) * 8, i % 2 ? 632 : 8]);
+// A 20 by 13 grid over the whole map, in an order that stays spread out wherever it stops.
+const SPREAD_WALLS = Array.from({ length: 260 }, (_, i) => {
+  const k = (i * 97) % 260;
+  return [((k % 20) + 0.5) * 51.2, (Math.floor(k / 20) + 0.5) * (640 / 13)];
+});
+
+const countKind = (w, kind) =>
+  readAllThings(w).filter((t) => t.kind === kind && t.colony !== DROPPED_FOOD).length;
+
+function mapWorld(engine, seed) {
+  return createOrThrow(engine, { seed: seed + MAP_SEED_OFFSET, colonies: 2 });
+}
+
+/** Adds walls at every place that takes one, and returns how many the world holds. */
+function addWalls(w, places) {
+  for (const [x, y] of places) w.input(INPUT.ADD_WALL, x, y, MAP_WALL_RADIUS);
+  return countKind(w, THING_KIND.WALL);
+}
+
+/** Walls first, then ten minutes. Which two-minute windows saw a new heap, and who is left. */
+function liveWithWalls(engine, seed, quick, places) {
+  const w = mapWorld(engine, seed);
+  try {
+    const walls = addWalls(w, places);
+    const key = (t) => `${t.x},${t.y}`;
+    const seen = new Set(placedOrSpawnedHeaps(w).map(key));
+    const ticks = quick ? QUICK_MAP_TICKS : MAP_TICKS;
+    const windows = new Array(ticks / MAP_WINDOW).fill(0);
+    for (let t = 0; t < ticks; t += MAP_LOOK) {
+      w.step(MAP_LOOK);
+      for (const heap of placedOrSpawnedHeaps(w)) {
+        if (!seen.has(key(heap))) windows[Math.floor(t / MAP_WINDOW)]++;
+        seen.add(key(heap));
+      }
+    }
+    return { walls, windows, alive: [getAlive(w, 0), getAlive(w, 1)] };
+  } finally {
+    w.free();
+  }
+}
+
+/** Fill one kind until the engine refuses it, then add the other by hand. */
+function fillOne(engine, seed, fill) {
+  const w = mapWorld(engine, seed);
+  try {
+    if (fill === "walls") {
+      const full = addWalls(w, [...EDGE_WALLS, [512, 40]]);
+      return { full, other: w.input(INPUT.ADD_FOOD, 512, 100, 100) };
+    }
+    for (let i = 0; i < 2 * MAX_HEAPS; i++) w.input(INPUT.ADD_FOOD, 8 + (i % 100) * 10, 40 + Math.floor(i / 100) * 10, 2);
+    return { full: countKind(w, THING_KIND.FOOD), other: w.input(INPUT.ADD_WALL, 512, 600, MAP_WALL_RADIUS) };
+  } finally {
+    w.free();
+  }
+}
+
+export const fullMapScenario = scenario({
+  name: "full-map",
+  passRule:
+    "two colonies, 1024x640, 18000 ticks, worlds 601 to 610: with 256 walls of radius 8 along the edges a new food heap appears in every two minutes and both colonies are alive at the end in >= 90% seeds; 256 walls still let food be added and 256 heaps still let a wall be added, in every seed; with walls of radius 8 spread over the map until no more are accepted a new heap appears in every two minutes in every seed",
+  runSeed(engine, seed, quick) {
+    return {
+      seed,
+      edges: liveWithWalls(engine, seed, quick, EDGE_WALLS),
+      wallsFull: fillOne(engine, seed, "walls"),
+      heapsFull: fillOne(engine, seed, "heaps"),
+      spread: liveWithWalls(engine, seed, quick, SPREAD_WALLS),
+    };
+  },
+  aggregate(perSeed) {
+    const n = perSeed.length;
+    const fed = (r) => r.windows.every((heaps) => heaps > 0);
+    const edges = perSeed.filter((r) => fed(r.edges) && r.edges.alive.every((a) => a > 0)).length;
+    const hand = perSeed.filter(
+      (r) => r.wallsFull.full === MAX_WALLS && r.wallsFull.other && r.heapsFull.full === MAX_HEAPS && r.heapsFull.other,
+    ).length;
+    const spread = perSeed.filter((r) => fed(r.spread)).length;
+    const range = (values) => `${Math.min(...values)} to ${Math.max(...values)}`;
+    return {
+      clauses: { edgeWalls: edges >= Math.ceil(n * 0.9), addByHand: hand === n, spreadWalls: spread === n },
+      summary:
+        `walls on the edges: food and both colonies in ${edges}/${n} (walls taken ${range(perSeed.map((r) => r.edges.walls))}); ` +
+        `one kind full, the other added by hand: ${hand}/${n}; walls spread: a heap every two minutes in ${spread}/${n} ` +
+        `(walls taken ${range(perSeed.map((r) => r.spread.walls))})`,
+      metrics: { edges, hand, spread },
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// 14. leaves (docs/rain-and-litter.md, section 3). Written before the engine had a leaf.
 // ---------------------------------------------------------------------------
 // Key 20: 1 ants push leaves away from themselves, 2 the control, just as hard in random directions.
 const LITTER_KEY = 20;
@@ -1796,5 +1902,6 @@ export const ALL_SCENARIOS = [
   digSizeScenario,
   digBranchesScenario,
   spiderGroupScenario,
+  fullMapScenario,
   leavesScenario,
 ];
