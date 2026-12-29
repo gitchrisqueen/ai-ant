@@ -988,7 +988,7 @@ async function boot() {
     if (slider) slider.value = String(value);
     if (out) out.textContent = value.toFixed(2);
     if (key === 9) {
-      const queen = loaded.isStandin ? "Workers (stand-in engine)" : "One queen";
+      const queen = loaded.isStandin ? "Workers (stand-in engine)" : "One queen (fixed)";
       const who = value === 2 ? queen : value === 1 ? "Workers, at random (old)" : "Workers (old recording)";
       document.getElementById("val-key-9").textContent = who;
     }
