@@ -9,6 +9,8 @@
     "inherit-genes": "pass",
     "survive": "pass",
     "queen": "pass",
+    "dig-size": "known-failure",
+    "dig-branches": "known-failure",
     "spider-group": "known-failure"
   }
 }
