@@ -427,6 +427,8 @@ export async function loadEngine(_bytes, fakeOptions = {}) {
           }
           if (key === 9) {
             if (value !== 0 && value !== 1 && value !== 2) return false;
+            // Queens come or go only before the first step, as in the engine.
+            if (tick > 0 && (value === 2) !== (worldCfg[9] === 2)) return false;
             worldCfg[9] = value;
             return true;
           }

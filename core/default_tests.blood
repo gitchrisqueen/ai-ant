@@ -35,3 +35,14 @@ test "default: once a world with queens has stepped, its workers never breed" {
     assert ant_hash(h) == stepped
     assert ant_free(h)
 }
+
+test "default: once an ant has been removed, the queens stay" {
+    let h = ant_new(5u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32)
+    // Removes every ant, in both colonies.
+    assert ant_input(h, 4u32, 128.0f32, 80.0f32, 1000.0f32)
+    let removed = ant_hash(h)
+    assert !ant_set(h, 0u32, 9u32, 0.0f32)
+    assert !ant_set(h, 0u32, 9u32, 1.0f32)
+    assert ant_hash(h) == removed
+    assert ant_free(h)
+}

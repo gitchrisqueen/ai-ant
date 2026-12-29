@@ -156,7 +156,7 @@ Key 8 and `ant_set_founder` give the same world in either order, and each change
 - Egg cell: each gene from A or B, with the small changes key 3 controls. Worker: the average of the egg cell and M, gene by gene. Workers never breed, so A, B and M never change.
 - Start: A, B and M are three separate founder draws, or all three are the genes given by `ant_set_founder`. The first ants are her daughters.
 - Every ant and egg is generation 0, because all are sisters.
-- A new world has its queens before its first ants. Before the first step, key 9 set to 0 or 1 takes them away, and the first ants get their own founder draws, or the genes of `ant_set_founder`. After the first step, `ant_set` refuses 0 and 1 in a world with a queen.
+- A new world has its queens before its first ants. Before the first step, and while no ant has been removed, key 9 set to 0 or 1 takes them away, and the first ants get their own founder draws, or the genes of `ant_set_founder`. After that, `ant_set` refuses 0 and 1 in a world with a queen.
 - Nothing evolves inside one colony: the daughters differ from each other, but they do not change over generations.
 - Before the first step, keys 3, 8 and 9 and `ant_set_founder` for one colony give the same world in any order. Key 8 for two colonies does not: ant ids are given in call order, so colony 0 then 1 and the reverse give different hashes, with or without a queen.
 - The queen and the first daughters are drawn from the world's random state at tick 0, without moving it. `ant_hash` covers that state and A, B and M.
@@ -188,11 +188,11 @@ These are prototype numbers, not biology. Research will replace them. The engine
 
 **Food count:** food leaves the world only by being eaten, erased (also when a dropped load gives up its place), lost with a dead ant when its load cannot be dropped (64 dropped loads or 256 things already), or as the last part of a heap below 1. Nothing else creates or destroys it.
 
-**Worker breeding (key 9 = 0 or 1, not the default):** two adults of the same colony are the parents, picked from the tenth that delivered most in the last 60 s, rounded up and never fewer than two. A seeded draw breaks ties for the last places. If fewer than two delivered, the missing places are filled by other adults at random. The two are different ants whenever two can be picked. If only one can be picked, it is both parents. The child's genes and generation (highest parent + 1) are made when the egg is laid and stored with it, so a dead parent changes nothing. A colony has died out when it has no adults and no brood.
+**Worker breeding (key 9 = 0 or 1, not the default):** two adults of the same colony are the parents. With 1 they are picked at random from all adults. With 0 they are picked from the tenth that delivered most in the last 60 s, rounded up and never fewer than two. A seeded draw breaks ties for the last places. If fewer than two delivered, the missing places are filled by other adults at random. The two are different ants whenever two can be picked. If only one can be picked, it is both parents. The child's genes and generation (highest parent + 1) are made when the egg is laid and stored with it, so a dead parent changes nothing. A colony has died out when it has no adults and no brood.
 
 ## Life cycle in the prototype
 
-Egg, larva, pupa, adult, death by age or hunger. Times are shortened so a generation passes in about a minute at normal speed.
+Egg, larva, pupa, adult, death by age or hunger. Times are shortened: at the starting temperature and normal speed, a fed egg is an adult after 40 seconds.
 
 **What the page must say:** one queen lays every egg, and workers never breed. Her daughters do not change over generations, so nothing evolves inside one colony. Real colonies evolve through new queens and males, which are not built. Ants inherit genes, not memories.
 
