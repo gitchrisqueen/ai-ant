@@ -62,26 +62,39 @@
     </div>
 
     <section aria-labelledby="what">
-      <h2 id="what">What is it?</h2>
-      <p>A small pretend world where ants find food and carry it home, leaving scent for others to follow. In each colony one queen lays every egg. Workers never breed.</p>
-      <ul class="key" role="list">
-        <li><span class="icon nest" aria-hidden="true"></span>Nest, A or B</li>
-        <li><span class="icon food" aria-hidden="true"></span>Food: seeds</li>
-        <li><span class="icon scent" aria-hidden="true"></span>Scent: orange A, blue B</li>
-        <li><span class="icon wall" aria-hidden="true"></span>Wall</li>
-      </ul>
+      <div class="what-grid">
+        <div class="what-words">
+          <h2 id="what">What is it?</h2>
+          <p>A small pretend world where ants find food and carry it home, leaving scent for others to follow. In each colony one queen lays every egg. Workers never breed.</p>
+        </div>
+        <figure class="labelled">
+          <div class="labelled-frame">
+            <picture>
+              <source media="(prefers-color-scheme: dark)" srcset="{{FIELD_DARK_SET}}" sizes="(min-width: 960px) 610px, calc(100vw - 32px)">
+              <img src="./media/field-light.webp" srcset="{{FIELD_LIGHT_SET}}" sizes="(min-width: 960px) 610px, calc(100vw - 32px)" width="1280" height="799" loading="lazy" alt="The field from above: colony A in orange on the left and colony B in blue on the right, with nests, scent trails leading to yellow heaps of food, and a grey stone wall drawn across a trail.">
+            </picture>
+            <span class="labelled-label at-nest">Nest A</span>
+            <span class="labelled-label at-wall">Wall</span>
+            <span class="labelled-label at-scent">Scent trail</span>
+            <span class="labelled-label at-food">Food</span>
+          </div>
+          <figcaption>From a real run. Colony A is orange, colony B is blue.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section aria-labelledby="try">
+      <h2 id="try">Three things to try</h2>
+      <ol class="try" role="list">
+        <li><strong>Block a trail</strong>Draw a wall across it. Do the ants find a way round?</li>
+        <li><strong>Add food</strong>Put a new heap near a nest. How long until a trail reaches it?</li>
+        <li><strong>Remove ants</strong>Take some away. Does the colony grow back?</li>
+      </ol>
     </section>
 
     <section aria-labelledby="do">
       <h2 id="do">What can I do here?</h2>
       <div class="cards">
-        <figure class="card wide">
-          <picture>
-            <source media="(prefers-color-scheme: dark)" srcset="{{FIELD_DARK_SET}}" sizes="(min-width: 1072px) 1040px, calc(100vw - 32px)">
-            <img src="./media/field-light.webp" srcset="{{FIELD_LIGHT_SET}}" sizes="(min-width: 1072px) 1040px, calc(100vw - 32px)" width="1280" height="798" loading="lazy" alt="The whole world seen from above: nests A and B, each with its own colour of scent trails, yellow heaps of seeds, and a grey wall drawn between them.">
-          </picture>
-          <figcaption><strong>Add food, draw walls, remove ants.</strong></figcaption>
-        </figure>
         <figure class="card">
           <picture>
             <source media="(prefers-color-scheme: dark)" srcset="./media/compare-dark.webp">
@@ -116,7 +129,7 @@
         <li><strong>Else</strong> turn to the stronger scent.</li>
       </ol>
 
-      <h3>Tested, and what still fails</h3>
+      <h3>Tested</h3>
       <p><strong>{{PASSED}} of {{TOTAL}} behaviour tests pass</strong> (<time datetime="{{STATUS_DATE}}">{{STATUS_DATE}}</time>). {{STATUS_NOTE}}</p>
 {{FAILING}}
       <details>
