@@ -57,52 +57,31 @@ const isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v)
 const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 // A field name is the assistant's text: only a short plain one is repeated.
 const label = (key) => (/^[\w .-]{1,40}$/.test(key) ? `"${key}"` : "with an unusual name");
-const NOT_JSON = "The answer is not valid JSON. Send one JSON object only, with straight quotes and no comments or trailing commas.";
-
-const NOT_ONE = "There is more than one JSON object. Send one object only.";
-const IN_LIST = "Send the JSON object itself, not inside a list.";
-
-/** Where the brace opened at `from` closes, or -1. A brace inside a quoted string does not count. */
-function closing(text, from) {
-  let depth = 0;
-  let quoted = false;
-  for (let i = from; i < text.length; i++) {
-    const c = text[i];
-    if (quoted) {
-      if (c === "\\") i++;
-      else if (c === '"') quoted = false;
-    } else if (c === '"') quoted = true;
-    else if (c === "{") depth++;
-    else if (c === "}" && --depth === 0) return i;
-  }
-  return -1;
-}
+const NOT_JSON = "The answer is not valid JSON. Send the JSON object alone, with straight quotes and no comments or trailing commas.";
+const BAD_TEXT = Object.freeze({
+  name: '"name" must be at most 64 characters of plain text on one line.',
+  why: '"why" must be at most 500 characters of plain text.',
+});
+// Characters that are not seen, or that change how text reads. The Arena's check refuses some of the others.
+const UNSEEN = /[\u0080-\u009f\u061c\u2028\u2029]/;
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u061c\u2028\u2029]/;
+const NOT_OBJECT = "Send one JSON object, not a list or a single value.";
 
 /**
- * The one JSON object of an answer, as { json } or { error }. Text and code marks around it are ignored.
- * A pair of braces with no quote inside, like {speed}, is text.
+ * The object of an answer, as { json, answer } or { error }. The whole text is tried first, then the text from the
+ * first `{` to the last `}`, so that words and code marks around the object are left out.
  */
 function unwrap(text) {
-  const found = [];
-  let lists = 0;
-  let inList = false;
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] === "[") lists++;
-    else if (text[i] === "]") lists--;
-    else if (text[i] === "{") {
-      const end = closing(text, i);
-      if (end < 0) return { error: NOT_JSON };
-      const part = text.slice(i, end + 1);
-      if (part.includes('"') || /^\{\s*\}$/.test(part)) {
-        found.push(part);
-        inList ||= lists > 0;
-      }
-      i = end;
+  const whole = text.trim();
+  for (const json of [whole, whole.slice(whole.indexOf("{"), whole.lastIndexOf("}") + 1)]) {
+    try {
+      const answer = JSON.parse(json);
+      return isObject(answer) ? { json, answer } : { error: NOT_OBJECT };
+    } catch {
+      // Not JSON as it stands.
     }
   }
-  if (inList) return { error: IN_LIST };
-  if (found.length > 1) return { error: NOT_ONE };
-  return found.length ? { json: found[0] } : { error: NOT_JSON };
+  return { error: NOT_JSON };
 }
 
 /** A name written twice in one object of valid JSON, or null. JSON.parse would keep the last one without a word. */
@@ -132,14 +111,8 @@ export function convertAnswer(text, checkEntry) {
   if (text.length > MAX_ANSWER_BYTES || new TextEncoder().encode(text).length > MAX_ANSWER_BYTES) {
     return refuse("The answer is longer than 16 KiB. Send only the JSON object.");
   }
-  const { json, error } = unwrap(text);
+  const { json, answer, error } = unwrap(text);
   if (error) return refuse(error);
-  let answer;
-  try {
-    answer = JSON.parse(json);
-  } catch {
-    return refuse(NOT_JSON);
-  }
   const repeated = writtenTwice(json);
   if (repeated !== null) return refuse(`The name ${label(repeated)} is written twice. Write each name once.`);
 
@@ -168,8 +141,11 @@ export function convertAnswer(text, checkEntry) {
       }
     }
   }
-  for (const key of ["name", "why"]) {
-    if (has(answer, key) && typeof answer[key] !== "string") errors.push(`"${key}" must be text in quotes.`);
+  // Checked as sent: trimming would take some of these away without a word.
+  for (const [key, unwanted] of [["name", CONTROL], ["why", UNSEEN]]) {
+    if (!has(answer, key)) continue;
+    if (typeof answer[key] !== "string") errors.push(`"${key}" must be text in quotes.`);
+    else if (unwanted.test(answer[key])) errors.push(BAD_TEXT[key]);
   }
   if (errors.length) return refuse(...errors.slice(0, 8));
 
@@ -188,11 +164,8 @@ export function convertAnswer(text, checkEntry) {
   // The Arena's own check decides, as for every entry.
   const checked = checkEntry(JSON.stringify(entry));
   if (!checked.ok) {
-    const say = {
-      name: '"name" must be at most 64 characters of plain text on one line.',
-      notes: '"why" must be at most 500 characters of plain text.',
-    };
-    return refuse(...new Set(checked.issues.map((i) => say[i.field] ?? "The setup is too large. Use shorter text.")));
+    const say = (field) => BAD_TEXT[field === "notes" ? "why" : field] ?? "The setup is too large. Use shorter text.";
+    return refuse(...new Set(checked.issues.map((i) => say(i.field))));
   }
   return { ok: true, entry: checked.entry, defaulted, errors: [] };
 }

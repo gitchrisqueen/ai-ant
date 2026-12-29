@@ -822,18 +822,34 @@ function printable(text) {
   );
 }
 
+/** The text of an answer file, or { problem }. A regular file only, its size first, strict UTF-8. */
+function readAnswerFile(path) {
+  const tooLong = { problem: "The answer is longer than 16 KiB. Send only the JSON object." };
+  try {
+    const stat = statSync(path);
+    if (!stat.isFile()) return { problem: "The answer file is not a file." };
+    if (stat.size > MAX_ANSWER_BYTES) return tooLong;
+    const bytes = readFileSync(path);
+    if (bytes.length > MAX_ANSWER_BYTES) return tooLong;
+    try {
+      return { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) };
+    } catch {
+      return { problem: "The answer file is not valid UTF-8." };
+    }
+  } catch {
+    return { problem: "The answer file could not be read." };
+  }
+}
+
 function cmdSetup(files) {
   if (files.length !== 1) {
     console.error(`setup takes one answer file.\n\n${USAGE}`);
     process.exitCode = 2;
     return;
   }
-  let text;
-  try {
-    // A file that is too large is not read. A byte that is not UTF-8 becomes a mark that fails the parse or the entry check.
-    text = statSync(files[0]).size > MAX_ANSWER_BYTES ? "x".repeat(MAX_ANSWER_BYTES + 1) : readFileSync(files[0], "utf8");
-  } catch {
-    console.error("The answer file could not be read.");
+  const { text, problem } = readAnswerFile(files[0]);
+  if (problem) {
+    console.error(problem);
     process.exitCode = 1;
     return;
   }
@@ -843,8 +859,8 @@ function cmdSetup(files) {
     process.exitCode = 1;
     return;
   }
-  // JSON.stringify leaves direction and C1 characters as they are; a terminal would act on them.
-  console.log(JSON.stringify(out.entry, null, 2).replace(/[\u007f-\u009f\u061c\u2028-\u202e\u2066-\u2069]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`));
+  // Characters a terminal would act on are refused above, so the entry can be printed as it is.
+  console.log(JSON.stringify(out.entry, null, 2));
   if (out.defaulted.length) console.error(`Defaults used for: ${out.defaulted.join(", ")}`);
 }
 

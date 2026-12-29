@@ -38,11 +38,16 @@ export function parseDropped(csv, files) {
   return dropped;
 }
 
+/** The middle of `answers` answers, of which those with no food in `foods` did not play and count as 0. */
+export function middleFood(foods, answers) {
+  return answers ? median([...foods, ...new Array(answers - foods.length).fill(0)]) : null;
+}
+
 /** Points 1 and 2: true, false, or null where the test cannot be judged. */
 export function verdict({ answers, assistants, valid, middleBeats }) {
   const complete = answers === 10 && assistants >= 3;
-  // Point 2 speaks of the middle one of ten, so it needs ten entries that play.
-  return { point1: complete ? valid >= 9 : null, point2: complete && valid === 10 ? middleBeats >= 80 : null };
+  // With fewer than 9 entries that play, point 1 has failed and point 2 is not judged.
+  return { point1: complete ? valid >= 9 : null, point2: complete && valid >= 9 ? middleBeats >= 80 : null };
 }
 
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -107,10 +112,16 @@ async function main() {
   const measured = answers.filter((a) => a.ok).map((a) => ({ ...row(a.file, a.entry), dropped: a.dropped }));
   const counted = answers.filter((a) => !a.dropped);
   const ai = measured.filter((r) => !r.dropped);
-  const middle = ai.length ? median(ai.map((r) => r.food)) : null;
+  const middle = middleFood(ai.map((r) => r.food), counted.length);
   const middleBeats = middle === null ? null : beats(middle);
   const assistants = new Set(counted.map((a) => a.assistant)).size;
   const judged = verdict({ answers: counted.length, assistants, valid: ai.length, middleBeats });
+  // One line for each measured answer, the dropped ones too. "Plays well" may be said only where `playsWell` is true.
+  const rows = measured.map((r) => {
+    const line = table(r);
+    const { percent, range } = line.againstMaximum;
+    return { ...line, playsWell: percent >= 5 && range[0] > 0, dropped: r.dropped };
+  });
   const result = {
     engineSha256: createHash("sha256").update(wasm).digest("hex"),
     seeds, worlds: WORLDS, ticks: TICKS, randomSeed: RANDOM_SEED,
@@ -119,10 +130,8 @@ async function main() {
     // `pass` is null where the test cannot be judged. The numbers are given either way.
     point1: { pass: judged.point1, answers: counted.length, assistants, valid: ai.length },
     point2: { pass: judged.point2, middleFood: middle, beatsRandomPercent: middleBeats },
-    // "Plays well" may be said of a setup only where this is true.
-    point3: ai.map((r) => ({ ...table(r), playsWell: against(r).percent >= 5 && against(r).range[0] > 0 })),
-    // Every answer that was measured, the dropped ones too.
-    ai: measured.map((r) => ({ ...table(r), dropped: r.dropped })),
+    point3: { playsWell: rows.filter((r) => !r.dropped && r.playsWell).map((r) => r.name) },
+    ai: rows,
     presets: [maximum, fallback].map(table),
     randoms: randoms.map(table),
   };
