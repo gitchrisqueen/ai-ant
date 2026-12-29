@@ -262,6 +262,9 @@ const work = join(temp, "work");
 const bin = join(temp, "bin");
 const git = (...args) => execFileSync("git", args, { cwd: work, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
+// Variables a developer may have set, which no step of the gate may see.
+const HIDDEN = ["SOME_API_KEY", "FAKE_SECRET_TOKEN", "DOCKER_PASSWORD", "DOCKER_AUTH_CONFIG"];
+
 // Small stand-ins for the steps of the gate, so that a whole run fits in a test. The marks in web/app.js
 // make a step misbehave.
 const STUBS = {
@@ -278,7 +281,9 @@ if grep -q TAMPER web/app.js; then echo "// planted" >> web/build-site.mjs; fi
 if grep -q MOVE web/app.js; then git push --quiet origin HEAD~0:refs/heads/moved && git push --quiet --force origin refs/remotes/origin/later:refs/heads/main; fi
 `,
   "web/build-site.mjs": `import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
-if (process.env.GH_TOKEN || process.env.GITHUB_TOKEN || process.env.SOME_API_KEY) process.exit(1);
+const secret = ${JSON.stringify(["GH_TOKEN", "GITHUB_TOKEN", ...HIDDEN])}.find((name) => process.env[name]);
+if (secret) { console.error(secret + " reached a step"); process.exit(1); }
+if (process.env.DOCKER_HOST !== "unix:///stand-in.sock") process.exit(1);
 mkdirSync("build/site/simulation", { recursive: true });
 writeFileSync("build/site/index.html", "home");
 const other = /OTHERWASM/.test(readFileSync("web/app.js", "utf8"));
@@ -373,7 +378,8 @@ function propose({ files = {}, make, stop, fork = false, pr = {}, later, extra =
   const env = {
     ...process.env,
     CHROME: "",
-    SOME_API_KEY: "not-for-steps",
+    ...Object.fromEntries(HIDDEN.map((name) => [name, "x"])),
+    DOCKER_HOST: "unix:///stand-in.sock",
     ...extra,
     FAKE_SEEN: join(temp, "gh-seen"),
     FAKE_LATER: later ? JSON.stringify({ ...answer, ...later }) : "",

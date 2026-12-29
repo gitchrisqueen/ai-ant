@@ -35,8 +35,8 @@ build/ant.wasm; a file name that differs from one on main only in letter case; a
 The reverted commit is looked for in the last 50 commits of main (first parents only). An older one is
 not recognised; --revert-depth N looks at the last N.
 --step-seconds N  The longest one step may take (default 1200; the scenarios get at least 1800).
-The gate's steps see only these variables of yours: PATH, HOME, TMPDIR, LANG, LC_*, TERM, XDG_RUNTIME_DIR,
-CHROME, CHROME_FLAGS and DOCKER_*. AI_ANT_* variables are removed everywhere.
+The gate's steps see only these variables of yours: PATH, HOME, TMPDIR, LANG, LC_*, TERM, CHROME,
+CHROME_FLAGS, DOCKER_HOST, DOCKER_CONFIG and DOCKER_CONTEXT. AI_ANT_* variables are removed everywhere.
 
 Files that decide checks, and the AGENTS.md, CLAUDE.md and .claude/ files that steer agents (needs-read), are never
 taken from the pull request: an independent reviewer reads them.
@@ -59,7 +59,8 @@ const TEST = /(^|\/)test\/|\.test\.(mjs|cjs|js)$|_tests?\.blood$/i;
 const PUBLISHED = "tools/release/published.txt";
 const GUARDED = /^(\.github|tools|scenarios)\//i;
 // What a step may see of the environment. Anything else could be a secret, and steps run the pull request's code.
-const PASSED_ON = /^(PATH|HOME|TMPDIR|LANG|LC_\w+|TERM|XDG_RUNTIME_DIR|CHROME|CHROME_FLAGS|DOCKER_\w+)$/;
+// The DOCKER_ names are listed one by one, because some others hold a password. Docker needs these three to be found.
+const PASSED_ON = /^(PATH|HOME|TMPDIR|LANG|LC_\w+|TERM|CHROME|CHROME_FLAGS|DOCKER_HOST|DOCKER_CONFIG|DOCKER_CONTEXT)$/;
 
 class Refused extends Error {}
 const refuse = (why) => {

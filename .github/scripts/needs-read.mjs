@@ -31,7 +31,7 @@ function main() {
     .filter((path) => path && needsRead(path))
     .map((path) => path.replace(/[\x00-\x1f\x7f`]/g, "?"));
   if (files.length === 0) return;
-  console.log("::warning title=Read before merging::This pull request changes the checks or the build. An independent reviewer, a person or an agent, has to read those changes.");
+  console.log("::warning title=Read before merging::This pull request changes the checks, the build, or what agents are told. An independent reviewer, a person or an agent, has to read those changes.");
   const summary = [
     "### Read before merging",
     "This pull request changes files that decide what gets checked, built or published. A green check does not vouch for them.",
