@@ -20,10 +20,11 @@ import { strokePoints } from "./stroke.js";
 import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay, stepFrame } from "./runlog.js";
 import { createPending } from "./pending.js";
+import { createFoodMeter, planCut, BACK_SHARE, ENOUGH_RATE, GIVE_UP_SECONDS, SECOND } from "./recovery.js";
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
-import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
+import { GENE_LABELS, drawPopulationChart, drawGenesChart, drawRecoveryChart, getGeneColor } from "./charts.js";
 import { createNestView } from "./nest.js";
 
 const TICK_MS = 1000 / 30;
@@ -179,6 +180,15 @@ async function boot() {
   btnCheckStop.addEventListener("click", () => pending.cancel("Stopped. Nothing was changed."));
   let turn = 0; // counts the addresses followed, so that an older one that was still loading gives way
   window.addEventListener("hashchange", () => turn++);
+  // Break the colony: the button, its one line of answer and its chart
+  const breakBar = document.getElementById("break-colony");
+  const btnBreak = document.getElementById("btn-break");
+  const breakResult = document.getElementById("break-result");
+  const breakChart = document.getElementById("break-chart");
+  const meterStats = new Float32Array(STATS_LEN);
+  const breakMode = new URLSearchParams(location.search).get("mode") === "break-the-colony";
+  const BREAK_IDLE = "See how long the food takes to come back.";
+  let cutAsked = false; // the cut waits for the next whole second
   let parked = null; // the living colony, kept as it was while a match is on the field
 
   function createFreshWorld(customStartAdults) {
@@ -208,6 +218,9 @@ async function boot() {
     state.world = w;
     state.worldTick = 0;
     state.selectedAntId = -1;
+    cutAsked = false;
+    noteSecond();
+    showRecovery();
     fieldFull.textContent = "";
     state.history = [];
     state.stratHistory = [];
@@ -221,6 +234,79 @@ async function boot() {
     updateStatsUI();
     updateCharts();
     updateNest(true);
+  }
+
+  // --- Break the colony ---
+  // Said again only when it changes, so that a screen reader hears each answer once
+  function sayBreak(text) {
+    if (breakResult.textContent !== text) breakResult.textContent = text;
+  }
+
+  const foodMeter = () => (state.run.food ??= createFoodMeter());
+
+  // At every whole simulated second of the living colony: note the food, and make a cut that waits
+  function noteSecond() {
+    if (state.watch || state.worldTick % SECOND !== 0) return;
+    let delivered = 0;
+    for (let colony = 0; colony < state.colonies; colony++) {
+      state.world.readStats(colony, meterStats);
+      delivered += meterStats[10];
+    }
+    foodMeter().sample(state.worldTick, delivered);
+    if (cutAsked) makeCut();
+  }
+
+  // False, with the reason shown, when there is not enough food coming in to measure
+  function canMeasure() {
+    const rate = foodMeter().before(foodMeter().latest);
+    if (rate === null) sayBreak("It needs 30 seconds of food coming in first. Nothing was removed.");
+    else if (rate < ENOUGH_RATE) {
+      sayBreak(`Too little food is coming in to measure: ${Math.floor(rate)} per 10 seconds, and it needs ${ENOUGH_RATE}. Nothing was removed.`);
+    } else return true;
+    return false;
+  }
+
+  function makeCut() {
+    cutAsked = false;
+    if (!canMeasure()) return;
+    const plan = planCut(antsBuf, state.world.readAnts(antsBuf));
+    if (!plan.removed) return sayBreak("No ants are outside to remove. Nothing was removed.");
+    foodMeter().cutNow();
+    for (const entry of plan.commands) command(entry);
+    state.run.food.note = `${plan.removed} of ${plan.outside} ants outside removed.`;
+    sayBreak(`${state.run.food.note} Measuring…`);
+    showRecovery();
+  }
+
+  function askCut() {
+    if (state.watch || btnBreak.getAttribute("aria-disabled") === "true" || !canMeasure()) return;
+    cutAsked = true;
+    sayBreak("The cut comes at the next whole second.");
+    setPaused(false);
+    noteSecond();
+    showRecovery();
+  }
+  btnBreak.addEventListener("click", askCut);
+
+  function showRecovery() {
+    if (state.watch) return;
+    const meter = state.run?.food;
+    const cut = meter?.cut;
+    const answer = cut ? meter.result() : null;
+    btnBreak.setAttribute("aria-disabled", String(cutAsked || Boolean(cut && !answer)));
+    breakChart.classList.toggle("hidden", !cut);
+    if (!cut) {
+      if (!meter || meter.latest === 0) sayBreak(BREAK_IDLE);
+      return;
+    }
+    if (answer && !cutAsked) {
+      const back =
+        answer.seconds === null
+          ? `Not back after ${GIVE_UP_SECONDS / 60} minutes.`
+          : `Back to ${BACK_SHARE * 100}% after ${answer.seconds} ${answer.seconds === 1 ? "second" : "seconds"}.`;
+      sayBreak(`${back} ${meter.note} Before: ${Math.round(cut.before)} food per 10 seconds.`);
+    }
+    drawRecoveryChart(breakChart, meter.series(), cut.before, BACK_SHARE, answer?.seconds ?? null, theme === "dark");
   }
 
   function readAllBuffers() {
@@ -357,6 +443,7 @@ async function boot() {
 
   function updateCharts() {
     const isDark = theme === "dark";
+    if (state.run?.food?.cut) showRecovery();
     drawPopulationChart(chartPopCanvas, state.history, state.colonies === 2, isDark);
     const colIdx = state.colonies === 2 ? Number(selectGeneColony.value) : 0;
     drawGenesChart(chartGenesCanvas, state.history, colIdx, isDark);
@@ -500,7 +587,8 @@ async function boot() {
 
   // Only a plain first visit: no link to something shared, and nobody who asked for less motion
   function startFastStart() {
-    if (location.hash || location.search || prefersReducedMotion?.matches) return;
+    // The break-the-colony address needs food coming in, so it has the fast start too
+    if (location.hash || (location.search && !breakMode) || prefersReducedMotion?.matches) return;
     setSpeed(FAST_SPEED);
     fastSince = performance.now();
     showTips();
@@ -1351,6 +1439,7 @@ async function boot() {
     }
     const token = pending.claim();
     linkStatus.closest("details").open = true;
+    setSettings(true, { remember: false }); // the answer and the Stop button are in Settings
     const read = loaded.isStandin
       ? { error: "This colony link cannot be checked: the page is running its JavaScript stand-in. Nothing was changed." }
       : decodeColonyLink(hash, worldSize());
@@ -2372,12 +2461,12 @@ async function boot() {
     const [tools, nest, colonies, quickbar, matchFoot, frame] = ["#field-tools", "#nest-panel", "#colony-strip", "#quickbar", "#watch-foot", ".stage-frame"]
       .map((q) => document.querySelector(q));
     if (phoneScreen.matches) {
-      frame.after(quickbar, matchFoot, firstSteps, nest, colonies, tools);
+      frame.after(quickbar, breakBar, matchFoot, firstSteps, nest, colonies, tools);
     } else if (wideScreen.matches) {
       frame.before(firstSteps);
-      frame.after(nest, matchFoot, tools, quickbar, colonies);
+      frame.after(nest, matchFoot, tools, breakBar, quickbar, colonies);
     } else {
-      frame.after(matchFoot, firstSteps, tools, quickbar, nest, colonies);
+      frame.after(matchFoot, firstSteps, tools, breakBar, quickbar, nest, colonies);
     }
     // Version and licence: the foot of Settings, or the menu on phones
     const about = document.getElementById("about");
@@ -2455,10 +2544,12 @@ async function boot() {
         ticksDone = stepFrame(ticksBudget, {
           advance: advanceReplay,
           paused: () => state.paused,
-          room: () => Math.min(stepChunk, state.replay ? state.replay.room(state.worldTick) : Infinity),
+          // Never past a whole second, where the food is noted
+          room: () => Math.min(stepChunk, SECOND - (state.worldTick % SECOND), state.replay ? state.replay.room(state.worldTick) : Infinity),
           step(ticks) {
             state.worldTick = Number(state.world.step(ticks));
             state.stale = true;
+            noteSecond();
             if (performance.now() - simStart < MAX_FRAME_SIM_MS) return true;
             // Machine is behind: drop remaining accumulated ticks rather than freezing
             accumulatorMs = 0;
@@ -2561,7 +2652,9 @@ async function boot() {
         state.worldTick = Number(state.world.step(Math.min(30, ticks - state.worldTick)));
         readAllBuffers();
         sampleHistoryIfNeeded(false);
+        noteSecond();
       }
+      showRecovery();
       updateStatsUI();
       updateCharts();
       updateNest(true);
@@ -2720,6 +2813,12 @@ async function boot() {
     turn: () => turn,
   });
   followColonyLinks();
+  if (breakMode) {
+    requestAnimationFrame(() => {
+      btnBreak.scrollIntoView({ block: "center" });
+      btnBreak.focus({ preventScroll: true });
+    });
+  }
   requestAnimationFrame(tickLoop);
 }
 

@@ -1885,3 +1885,44 @@ button.term-link:hover:not(:disabled) {
     padding-inline: 8px;
   }
 }
+
+/* Break the colony: the button, one line of answer and its chart */
+.break-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.break-bar p {
+  margin: 0;
+}
+
+#break-result {
+  flex: 1 1 280px;
+  font-size: 15px;
+}
+
+.break-chart {
+  flex-basis: 100%;
+  width: 100%;
+  height: 120px;
+  border: 1px solid var(--border);
+}
+
+.break-chart.hidden {
+  display: none;
+}
+
+.break-note {
+  flex-basis: 100%;
+}
+
+.break-note a {
+  color: inherit;
+}
+
+.break-bar button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
