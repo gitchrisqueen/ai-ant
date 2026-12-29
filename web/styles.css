@@ -1880,7 +1880,8 @@ button.term-link:hover:not(:disabled) {
 }
 
 /* Running text keeps a readable measure */
-.field-help.is-shown,
+.field-help,
+.touch-help,
 .arena-slider-note,
 .arena-lead,
 #arena-replay p,
