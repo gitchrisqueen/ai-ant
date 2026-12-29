@@ -10,6 +10,7 @@ import {
   readResults,
   encodeLink,
   decodeLink,
+  dropMatchAddress,
   MAX_RESULTS_BYTES,
 } from "./arena-match.js";
 
@@ -254,7 +255,7 @@ export function mountArenaViewer(page) {
     current = null;
     bar.classList.add("hidden");
     foot.classList.add("hidden");
-    history.replaceState(null, "", location.pathname + location.search);
+    dropMatchAddress(location, history);
   }
 
   // Shows what went wrong where the visitor is looking.

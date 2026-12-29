@@ -186,6 +186,11 @@ const fromBase64Url = (text) => {
   return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
 };
 
+/** Take a match link out of the address. Any other fragment, such as a colony link, is left alone. */
+export function dropMatchAddress(location, history) {
+  if (location.hash.startsWith(LINK_PREFIX)) history.replaceState(null, "", location.pathname + location.search);
+}
+
 /** The part of an address that opens this match, or null if it would not be small. Notes are left out. */
 export function encodeLink(a, b, spec) {
   const bare = ({ notes: _notes, ...entry }) => entry;

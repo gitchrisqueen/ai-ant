@@ -165,8 +165,8 @@ export function decodeColonyLink(hash, size) {
 
 /**
  * Replay a recording in a world of its own, a slice at a time, to see that it still ends on its hash.
- * step(maxTicks, expired) returns { done, ok, tick, why }. It also stops between two commands once
- * `expired()` is true. `why` names a setting this engine refuses. cancel() frees the world.
+ * step(maxTicks, expired) returns { done, ok, tick, why }. It asks `expired()` after every command and
+ * every tick, and stops once it is true, so that a slice is at most one of them over its time. `why` names a setting this engine refuses. cancel() frees the world.
  */
 export function createCheck(engine, saved, size) {
   let world = buildWorld(engine, saved.start, size);
@@ -192,9 +192,10 @@ export function createCheck(engine, saved, size) {
         }
         if (tick >= saved.endTick) return finish(String(world.hash()) === saved.hash);
         if (tick >= stop) return { done: false, ok: false, tick };
-        const run = Math.min(replay.room(tick), stop - tick);
-        world.step(run);
-        tick += run;
+        // One tick at a time: in a large world four of them can take many times the slice
+        world.step(1);
+        tick += 1;
+        if (expired()) return { done: false, ok: false, tick };
       }
     },
     cancel() {

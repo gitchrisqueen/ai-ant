@@ -21,6 +21,7 @@ import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay, stepFrame } from "./runlog.js";
 import { createPending } from "./pending.js";
 import { createFoodMeter, planCut, COMPARE_SECONDS, ENOUGH_FOOD, SECOND, SMALL_COST } from "./recovery.js";
+import { howFar, leaveLink, linkGood, sayCopied, clockTime, tabStops } from "./link-notice.js";
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
@@ -46,13 +47,6 @@ function formatBytes(n) {
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
   if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
   return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
-}
-
-function formatSimTime(ticks) {
-  const totalSec = Math.floor(ticks / 30);
-  const mins = Math.floor(totalSec / 60);
-  const secs = totalSec % 60;
-  return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
 }
 
 function clamp(v, lo, hi) {
@@ -469,7 +463,7 @@ async function boot() {
   function updateStatsUI() {
     updateColonyLines();
     const tick = Math.round(stats0[0]);
-    metricTime.textContent = `${formatSimTime(tick)} (tick ${tick})`;
+    metricTime.textContent = `${clockTime(tick)} (tick ${tick})`;
     const totalAnts = Math.round(stats0[1]) + (state.colonies === 2 ? Math.round(stats1[1]) : 0);
     metricAnts.textContent = `${totalAnts.toLocaleString()} ants`;
 
@@ -626,8 +620,8 @@ async function boot() {
   document.getElementById("btn-settings-close").addEventListener("click", () => setSettings(false));
   window.addEventListener("keydown", (ev) => {
     if (ev.key !== "Tab" || settings.hidden || !sheetScreen.matches || state.activeMode !== "living") return;
-    const stops = [...settings.querySelectorAll("button, input, select, summary, a[href], textarea")]
-      .filter((el) => !el.disabled && el.getClientRects().length);
+    // The notice is outside the sheet, and its Stop button must be reachable while a link is checked
+    const stops = tabStops(settings, document.getElementById("link-notice"));
     const at = stops.indexOf(document.activeElement);
     // From the title or from outside, Tab goes to the first stop; past either end it goes round
     const next = at < 0 ? (ev.shiftKey ? stops.length - 1 : 0) : (at + (ev.shiftKey ? -1 : 1) + stops.length) % stops.length;
@@ -1478,6 +1472,7 @@ async function boot() {
   async function checkAndReplay(saved, token, status, what, refusal) {
     const check = createCheck(engine, saved, worldSize());
     if (status === linkStatus) status.textContent = `Checking the ${what}…`;
+    const started = performance.now();
     const result = await pending.run(token, status, check, {
       slice() {
         const began = performance.now();
@@ -1489,9 +1484,9 @@ async function boot() {
       },
       // The link's line is read aloud, so it says once that a check runs, and the count goes beside it
       progress({ tick }) {
-        const count = `tick ${tick} of ${saved.endTick}`;
-        if (status === linkStatus) linkProgress.textContent = count;
-        else status.textContent = `Checking the ${what}: ${count}.`;
+        const done = howFar(tick, saved.endTick, performance.now() - started);
+        if (status === linkStatus) linkProgress.textContent = done;
+        else status.textContent = `Checking the ${what}: ${done}.`;
       },
       rest: () => new Promise((resolve) => setTimeout(resolve, 0)),
     });
@@ -1551,22 +1546,13 @@ async function boot() {
       return;
     }
     history.replaceState(null, "", link);
-    const limit = "It opens only if its replay ends on the same world.";
-    try {
-      await navigator.clipboard.writeText(location.href);
-      linkStatus.textContent = `Link copied. ${limit}`;
-    } catch {
-      linkStatus.textContent = `The link is in the address bar now: copy it from there. ${limit}`;
-    }
+    await sayCopied(pending, () => navigator.clipboard.writeText(location.href), linkStatus);
   }
   btnCopyLink.addEventListener("click", copyColonyLink);
 
   async function openColonyLink() {
     const { hash } = location;
-    if (!hash.startsWith("#colony=")) {
-      if (pending.line === linkStatus) pending.cancel(); // the visitor left the link
-      return;
-    }
+    if (leaveLink(pending, linkStatus, hash)) return;
     const token = pending.claim();
     // The sheet on a small screen would keep the keyboard from the notice
     if (sheetScreen.matches && !settings.hidden) setSettings(false, { remember: false });
@@ -1577,7 +1563,7 @@ async function boot() {
     else {
       const refusal = "This colony link does not end on the same world: it was altered, or this engine runs it differently. Nothing was changed.";
       if (await checkAndReplay(read.saved, token, linkStatus, "link", refusal)) {
-        linkStatus.textContent = `This link ends on the same world. Replaying it up to tick ${read.saved.endTick}.`;
+        linkStatus.textContent = linkGood(read.saved.endTick);
       } else if (!pending.current(token)) return;
     }
   }
