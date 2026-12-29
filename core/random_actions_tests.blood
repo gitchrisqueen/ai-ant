@@ -33,7 +33,7 @@ test "random actions on two equal worlds end on the same hash" {
     let field_buf = Vec.filled<u8>(64u64 * 48u64, 0u8)
 
     // Accepted actions over all seeds, indexed by input kind and by setting key.
-    let inputs_ok: [u32; 6] = [0u32; 6]
+    let inputs_ok: [u32; 7] = [0u32; 7]
     let settings_ok: [u32; 10] = [0u32; 10]
     let founders_ok: u32 = 0u32
     let starts_ok: u32 = 0u32
