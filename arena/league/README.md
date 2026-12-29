@@ -1,0 +1,44 @@
+# The Arena league
+
+The first, small part of the [league design](../../docs/arena-league.md). One command, `league.mjs`, with three jobs.
+
+| Command | What it does |
+|---|---|
+| `node arena/league/league.mjs check <base> <head>` | Says which lane a change is in, and whether an entry change is accepted |
+| `node arena/league/league.mjs play <login>/<name>` | The matches an entry pull request plays |
+| `node arena/league/league.mjs standings` | Everyone against everyone, written to `standings.json` and `STANDINGS.md` here |
+
+`play` and `standings` need `build/ant.wasm` (`./dev wasm`). `--jobs <n>` sets the matches at once; the default is 2.
+
+## Entries
+
+An entry is one file, `entries/<login>/<name>.json`, in the format of [the Arena](../README.md).
+The folder is the author's GitHub login in lower case. The name is 3 to 24 characters of `a-z`, `0-9` and `-`.
+One folder holds at most 2 entries.
+
+A pull request that touches `entries/` must change exactly that one file. From a fork, the folder must be the author's own.
+A branch in this repository may use any folder, so that a maintainer can make a fork's pull request again.
+
+## Limits of one entry pull request
+
+- At most 10 opponents, 3 seeds and both sides: 60 matches.
+- Opponents are the top of `standings.json`, then the setups in `arena/entries/`, then other entries by folder and file name.
+  A `standings.json` made by another engine is ignored.
+
+## Standings
+
+Run `standings` by hand after entries are merged, and commit the two files by pull request. Nothing runs it on a timer.
+It plays every match again each time, so results of two engines are never mixed. The same code, entries and engine
+give the same bytes. It has no result cache, and the number of matches grows with the square of the number of setups:
+10 pairs of seed and side for each pair of setups.
+
+A setup is shown as `login/name`. The `name`, `author` and `notes` in its file are never printed or written.
+
+## How an AI is named
+
+An entry may hold one of these lines in `notes`: `made-with: person`, `made-with: ai-assisted`, `made-with: ai`.
+The standings show it as self-reported. Any other text is shown as `not said`.
+
+## Not built
+
+Scores against hidden worlds, early stopping, a daily run, a page on the site, and a check for near-copies.

@@ -1,6 +1,6 @@
 # Arena league: design
 
-Status: proposal, 2026-12-28. Nothing is built. Numbers are **measured** on an 8-core x86_64 machine, **simulated** (a model, not real entries), an **estimate**, or linked. Both scores and the entry format are defined in [`arena-scoring.md`](arena-scoring.md).
+Status: proposal, 2026-12-28. A small first part is built and differs from this design: see [`arena/league/`](../arena/league/README.md). The rest is not. Numbers are **measured** on an 8-core x86_64 machine, **simulated** (a model, not real entries), an **estimate**, or linked. Both scores and the entry format are defined in [`arena-scoring.md`](arena-scoring.md).
 
 ## Decisions
 
