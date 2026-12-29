@@ -33,8 +33,6 @@ priv const STATE_SEARCH: u8 = 0
 priv const STATE_CARRY: u8 = 1
 priv const STATE_NEST: u8 = 2
 
-// Key 9 = 2: one queen lays every egg and workers never breed.
-priv const PARENTS_QUEEN: u32 = 2
 // A queen's gene sets: her own two, A and B, and her mate's one, M.
 priv const QUEEN_SETS: u64 = 3
 priv const QUEEN_FLOATS: u64 = 216
@@ -53,8 +51,6 @@ priv const SPATIAL_SHIFT: u32 = 7
 priv const LAY_COST: f64 = 3000.0
 // Ticks without food after which an unfed larva dies (60 s).
 priv const HUNGER_LIMIT: u16 = 1800
-priv const DELIV_WINDOW: u32 = 1800
-priv const DELIV_WORDS: u64 = 57
 
 @overflow(wrap)
 priv fn world_rng_next(r: u32) -> u32 {
@@ -127,12 +123,11 @@ priv struct World {
     next_ant_id: u32
     alive: u32
 
-    // World settings (keys 1..4, 9)
+    // World settings (keys 1..4)
     scent_fade: f32
     food_rate: f32
     mutation_rate: f32
     temperature: f32
-    parent_mode: u32
     food_spawn_accum: f32
 
     // Per-colony settings & state (fixed 2 colonies)
@@ -142,7 +137,7 @@ priv struct World {
     start_adults: [u32; 2]
     has_founder: [bool; 2]
     founder_genes: Vec<f32>
-    // A, B and M of each colony's queen, used only with one queen (key 9 = 2).
+    // A, B and M of each colony's queen.
     queen_genes: Vec<f32>
 
     nest_x: [f32; 2]
@@ -177,9 +172,6 @@ priv struct World {
     ant_id: Vec<u32>
     ant_gen: Vec<u32>
     ant_genes: Vec<f32>
-    // Exact 1,800-tick rolling delivery memory: running count + 1,800-bit ring (57 u32 words per ant)
-    ant_deliv_recent: Vec<u16>
-    ant_deliv_bits: Vec<u32>
     // Wall-following memory per ant (covered by ant_hash)
     ant_wall_side: Vec<i8>
     ant_wall_timer: Vec<u8>
@@ -343,7 +335,6 @@ priv fn world_new(
         food_rate: 0.40f32
         mutation_rate: 0.10f32
         temperature: 0.65f32
-        parent_mode: PARENTS_QUEEN
         food_spawn_accum: 0.0f32
 
         outside_share: [0.35f32, 0.35f32]
@@ -382,8 +373,6 @@ priv fn world_new(
         ant_id: Vec.filled<u32>(cap, 0u32)
         ant_gen: Vec.filled<u32>(cap, 0u32)
         ant_genes: Vec.filled<f32>(cap * GENES, 0.0f32)
-        ant_deliv_recent: Vec.filled<u16>(cap, 0u16)
-        ant_deliv_bits: Vec.filled<u32>(DELIV_WORDS * cap, 0u32)
         ant_wall_side: Vec.filled<i8>(cap, 0i8)
         ant_wall_timer: Vec.filled<u8>(cap, 0u8)
 
@@ -611,7 +600,6 @@ priv fn spawn_colony_ants(mut w: World, c: u32, count: u32) {
     let nx = w.nest_x[cu]
     let ny = w.nest_y[cu]
     let pos_rng = mix32(w.seed ^ (0x1357_9BDFu32.wrapping_add(c.wrapping_mul(0x9E37_79B9u32))))
-    let cap_u = w.max_ants.to_u64()
 
     for _ in 0u32..count {
         if w.alive >= w.max_ants || w.next_ant_id >= MAX_ANT_ID { break }
@@ -647,12 +635,8 @@ priv fn spawn_colony_ants(mut w: World, c: u32, count: u32) {
         w.ant_fresh[idx] = 1.0f32
         w.ant_id[idx] = w.next_ant_id
         w.ant_gen[idx] = 0u32
-        w.ant_deliv_recent[idx] = 0u16
         w.ant_wall_side[idx] = 0i8
         w.ant_wall_timer[idx] = 0u8
-        for wd in 0u64..DELIV_WORDS {
-            w.ant_deliv_bits[wd * cap_u + idx] = 0u32
-        }
 
         born_daughter(mut w, idx, c, w.next_ant_id)
 
@@ -693,7 +677,6 @@ priv fn set_colony_start_adults(mut w: World, colony: u32, n: u32) -> bool {
 
     // Compact away only this colony's ants, keeping the other colony's order/ids/counts untouched.
     let dst_i: u64 = 0u64
-    let cap_u = w.max_ants.to_u64()
     for src_i in 0u64..w.alive.to_u64() {
         if w.ant_colony[src_i] != col_u8 {
             if dst_i != src_i {
@@ -710,12 +693,8 @@ priv fn set_colony_start_adults(mut w: World, colony: u32, n: u32) -> bool {
                 w.ant_fresh[dst_i] = w.ant_fresh[src_i]
                 w.ant_id[dst_i] = w.ant_id[src_i]
                 w.ant_gen[dst_i] = w.ant_gen[src_i]
-                w.ant_deliv_recent[dst_i] = w.ant_deliv_recent[src_i]
                 w.ant_wall_side[dst_i] = w.ant_wall_side[src_i]
                 w.ant_wall_timer[dst_i] = w.ant_wall_timer[src_i]
-                for wd in 0u64..DELIV_WORDS {
-                    w.ant_deliv_bits[wd * cap_u + dst_i] = w.ant_deliv_bits[wd * cap_u + src_i]
-                }
                 let dg = dst_i * GENES
                 let sg = src_i * GENES
                 for k in 0u64..GENES {
@@ -777,13 +756,8 @@ priv fn kill_ant_at(mut w: World, idx: u64) {
         w.ant_fresh[idx] = w.ant_fresh[last]
         w.ant_id[idx] = w.ant_id[last]
         w.ant_gen[idx] = w.ant_gen[last]
-        w.ant_deliv_recent[idx] = w.ant_deliv_recent[last]
         w.ant_wall_side[idx] = w.ant_wall_side[last]
         w.ant_wall_timer[idx] = w.ant_wall_timer[last]
-        let cap_u = w.max_ants.to_u64()
-        for wd in 0u64..DELIV_WORDS {
-            w.ant_deliv_bits[wd * cap_u + idx] = w.ant_deliv_bits[wd * cap_u + last]
-        }
         let dst = idx * GENES
         let src = last * GENES
         for k in 0u64..GENES {

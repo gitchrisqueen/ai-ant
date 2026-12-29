@@ -1,4 +1,4 @@
 {
-  "defaultsVersion": 2,
-  "reason": "One queen in each colony lays every egg and workers never breed (key 9 = 2)."
+  "defaultsVersion": 3,
+  "reason": "Remove dead worker-breeding state (parent_mode and per-ant delivery history) from world state and ant_hash; default behaviour is unchanged."
 }

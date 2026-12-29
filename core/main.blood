@@ -434,7 +434,6 @@ priv fn compute_hash(w: World) -> u64 {
     h = hash_f32(h, w.food_rate)
     h = hash_f32(h, w.mutation_rate)
     h = hash_f32(h, w.temperature)
-    h = hash_u64(h, w.parent_mode.to_u64())
 
     for c in 0u64..w.colonies.to_u64() {
         h = hash_f32(h, w.outside_share[c])
@@ -446,10 +445,8 @@ priv fn compute_hash(w: World) -> u64 {
                 h = hash_f32(h, w.founder_genes[c * GENES + k])
             }
         }
-        if w.parent_mode == PARENTS_QUEEN {
-            for k in 0u64..QUEEN_FLOATS {
-                h = hash_f32(h, w.queen_genes[c * QUEEN_FLOATS + k])
-            }
+        for k in 0u64..QUEEN_FLOATS {
+            h = hash_f32(h, w.queen_genes[c * QUEEN_FLOATS + k])
         }
         h = hash_u64(h, w.food_stored[c].to_bits())
         h = hash_u64(h, w.total_births[c].to_u64())
@@ -474,13 +471,6 @@ priv fn compute_hash(w: World) -> u64 {
         h = hash_u64(h, w.ant_gen[i].to_u64())
         h = hash_u64(h, w.ant_wall_side[i].to_u64())
         h = hash_u64(h, w.ant_wall_timer[i].to_u64())
-        h = hash_u64(h, w.ant_deliv_recent[i].to_u64())
-        if w.ant_deliv_recent[i] > 0u16 {
-            let cap_u = w.max_ants.to_u64()
-            for wd in 0u64..DELIV_WORDS {
-                h = hash_u64(h, w.ant_deliv_bits[wd * cap_u + i].to_u64())
-            }
-        }
         let gbase = i * GENES
         for k in 0u64..GENES {
             h = hash_f32(h, w.ant_genes[gbase + k])
