@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadEngine } from "../scenarios/host.mjs";
 import { createPending } from "./pending.js";
-import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, readRecording, SETTINGS } from "./recording.js";
+import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, readRecording, SETTINGS, startKeys } from "./recording.js";
 import { createReplay, createRunLog, runCommand, stepFrame } from "./runlog.js";
 
 const engine = await loadEngine(readFileSync(new URL("../build/ant.wasm", import.meta.url)));
@@ -135,7 +135,7 @@ test("the visitor's accepted change ends a check under way", () => {
 test("digging is a setting that a file may leave out, and is refused while the engine has none", () => {
   assert.deepEqual(SETTINGS[21], { lo: 0, hi: 3, whole: true, first: true, missing: 0 });
   const read = (saved) => readRecording(JSON.stringify(saved), size);
-  assert.equal(read(blank).saved.start.keys[21], 0);
+  assert.equal(read(blank).saved.start.keys[21], undefined);
   const digging = (value) => ({ ...blank, start: { ...blank.start, keys: { ...keys, 21: value } } });
   for (const bad of [-1, 4, 1.5, "1"]) assert.match(read(digging(bad)).error, /world settings/, String(bad));
   const set = { type: "set", colony: 0, key: 21, value: 1 };
@@ -222,4 +222,14 @@ test("a check that throws is freed and leaves nothing under way", async () => {
   pending.claim();
   assert.equal(await pending.run(old, line, check, { slice, progress() {}, rest() {} }), null);
   assert.equal(freed, 2);
+});
+
+test("a new world holds a setting from the table only if the loaded engine knows it", () => {
+  const knowing = (digs) => ({ create: () => ({ set: (_colony, key) => key !== 21 || digs, free() {} }) });
+  assert.deepEqual(Object.keys(startKeys(knowing(false), size)), ["1", "2", "3", "4", "5", "6", "7", "9"]);
+  assert.equal(startKeys(knowing(true), size)[21], 0);
+  // what the page starts with is what the engine takes
+  const world = buildWorld(engine, { ...startWith(1), keys: startKeys(engine, size) }, size);
+  assert.ok(world);
+  world.free();
 });

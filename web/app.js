@@ -20,7 +20,7 @@ import { strokePoints } from "./stroke.js";
 import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay, stepFrame } from "./runlog.js";
 import { createPending } from "./pending.js";
-import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
+import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
@@ -151,7 +151,7 @@ async function boot() {
     brushValue: 24,
     // The engine's own defaults (core/world.blood). Keys 5 to 7 are set on colony A only, so any
     // other number here would start the two colonies unequal.
-    keys: { 1: 0.04, 2: 0.4, 3: 0.1, 4: 0.65, 5: 0.35, 6: 1.0, 7: 0.5, 9: 2 },
+    keys: startKeys(engine, { width: WORLD_W, height: WORLD_H, maxAnts: maxAntsCap }),
     selectedAntId: -1,
     worldTick: 0, // as last returned by the engine
     run: null, // start settings, accepted commands and strategist logs since the last restart
@@ -1042,7 +1042,8 @@ async function boot() {
     state.brain1 = start.brain1;
     selectBrain0.value = String(start.brain0);
     selectBrain1.value = String(start.brain1);
-    for (const [key, value] of Object.entries(start.keys)) showKey(Number(key), value);
+    // Only what the loaded engine knows. A file without a setting means the engine's own.
+    for (const key of Object.keys(state.keys)) showKey(Number(key), start.keys[key] ?? SETTINGS[key].missing);
   }
 
   function startReplay(saved) {
@@ -1192,7 +1193,7 @@ async function boot() {
   });
 
   // --- Environment & Colony A sliders (keys 1-7) ---
-  for (const keyNum of [1, 2, 3, 4, 5, 6, 7]) {
+  for (const keyNum of Object.keys(SETTINGS).filter((k) => SETTINGS[k].slider).map(Number)) {
     const sl = document.getElementById(`slider-key-${keyNum}`);
     const out = document.getElementById(`val-key-${keyNum}`);
     if (!sl || !out) continue;
