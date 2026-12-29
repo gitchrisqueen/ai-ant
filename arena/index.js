@@ -35,7 +35,7 @@ export const SETTING_RANGES = Object.freeze({
   6: [0, 2],
   7: [0, 1],
   8: [1, 10000],
-  9: [0, 1],
+  9: [0, 2],
 });
 
 export const DEFAULT_MATCH_OPTIONS = Object.freeze({
@@ -43,7 +43,7 @@ export const DEFAULT_MATCH_OPTIONS = Object.freeze({
   width: 1024,
   height: 640,
   maxAnts: 5000,
-  ticks: 5400, // 180 simulated seconds (1 average adult lifespan, ~3 generations)
+  ticks: 5400, // 180 simulated seconds (1 average adult lifespan)
   startingAdults: null,
   worldSettings: Object.freeze({}),
 });
@@ -575,8 +575,8 @@ export function normalizeWorldSettings(worldSettings) {
     if (Object.prototype.hasOwnProperty.call(worldSettings, key)) {
       const val = worldSettings[key];
       if (key === "9") {
-        if (val !== 0 && val !== 1) {
-          throw new RangeError(`World setting "9" (parent selection) must be 0 or 1 (got ${String(val)}).`);
+        if (val !== 0 && val !== 1 && val !== 2) {
+          throw new RangeError(`World setting "9" (who breeds) must be 0, 1 or 2 (got ${String(val)}).`);
         }
         clean[key] = val;
       } else {
