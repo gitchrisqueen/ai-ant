@@ -4,6 +4,7 @@
 import {
   createWatch,
   replayVerdict,
+  engineProblem,
   standing,
   outcome,
   readResults,
@@ -177,7 +178,8 @@ export function mountArenaViewer(page) {
   function buildWarning(recordedSha256, arena) {
     if (page.isStandin) return "";
     moduleSha256 ??= arena.sha256Hex(page.moduleBytes);
-    return recordedSha256 === moduleSha256 ? "" : "Warning: this file was not recorded with this engine build, so a replay here cannot check it.";
+    const problem = engineProblem(recordedSha256, moduleSha256);
+    return problem && `Warning: ${problem}, so a replay here cannot check it.`;
   }
 
   function show({ a, b, spec, recorded = null }, arena) {
@@ -324,8 +326,10 @@ export function mountArenaViewer(page) {
     if (!hash.startsWith("#match=")) return;
     end(); // a match already on the field makes way
     page.openArena();
+    const turn = page.turn();
     const arena = await page.loadArena();
-    if (!arena) return; // the Arena view says why
+    // Another link was followed while this one loaded
+    if (!arena || turn !== page.turn()) return; // without an arena, the Arena view says why
     const match = decodeLink(arena, hash);
     if (match.error) el("arena-progress").textContent = match.error;
     else tryShow(match, arena, el("arena-progress"));
@@ -333,5 +337,5 @@ export function mountArenaViewer(page) {
   window.addEventListener("hashchange", openLink);
   openLink();
 
-  return { mountSliders, syncSliders };
+  return { mountSliders, syncSliders, endMatch: end };
 }

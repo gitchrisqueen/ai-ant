@@ -27,12 +27,14 @@ export function createReplay(commands, endTick) {
   let next = 0;
   return {
     endTick,
-    /** The commands to set before the world steps past `tick`, in their first order. */
-    due(tick) {
+    /** The commands to set before the world steps past `tick`, in their first order, at most `most` of them. */
+    due(tick, most = Infinity) {
       const out = [];
-      while (next < commands.length && commands[next].tick <= tick) out.push(commands[next++]);
+      while (out.length < most && next < commands.length && commands[next].tick <= tick) out.push(commands[next++]);
       return out;
     },
+    /** Whether a command for `tick` has still to be set. */
+    waiting: (tick) => next < commands.length && commands[next].tick <= tick,
     /** How many ticks may run from `tick` before the next command or the end. */
     room(tick) {
       const stop = next < commands.length ? Math.min(commands[next].tick, endTick) : endTick;
