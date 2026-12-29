@@ -1796,6 +1796,14 @@ button.term-link:hover:not(:disabled) {
   display: none;
 }
 
+/* Shows or hides a panel, so it is marked but not filled like a chosen tool */
+.nest-toggle[aria-pressed="true"] {
+  background: var(--btn-bg);
+  color: var(--ink);
+  border-color: var(--ink);
+  box-shadow: inset 0 -3px 0 var(--ink);
+}
+
 .nest-close {
   font-size: 12px;
   padding: 2px 8px;
@@ -1806,6 +1814,7 @@ button.term-link:hover:not(:disabled) {
   margin: 0;
   font-size: 12px;
   line-height: 1.4;
+  max-width: 60ch;
   color: var(--muted);
 }
 
@@ -1876,5 +1885,41 @@ button.term-link:hover:not(:disabled) {
   .topbar #btn-pause,
   .topbar .menu-btn {
     padding-inline: 8px;
+  }
+}
+
+/* Running text keeps a readable measure */
+.field-help,
+.touch-help {
+  max-width: 60ch;
+}
+
+.arena-slider-note,
+.arena-lead,
+#arena-replay p,
+#inheritance-note,
+.glossary dd {
+  max-width: 70ch;
+}
+
+@media (max-width: 480px) {
+  body {
+    font-size: 16px;
+  }
+
+  .first-steps p,
+  .first-steps strong,
+  .nest-note {
+    font-size: 16px;
+  }
+
+  /* Fast start: the sentence on its own line, then the button on the left and "Then 1×" on the right */
+  .first-steps.is-fast p {
+    flex-basis: 100%;
+  }
+
+  .first-steps.is-fast .tip-count {
+    order: 1;
+    margin-left: auto;
   }
 }
