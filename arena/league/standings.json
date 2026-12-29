@@ -1,0 +1,125 @@
+{
+  "date": "2026-12-29",
+  "engine": {
+    "defaultsVersion": 3,
+    "moduleSha256": "b09320f8b6cff1e919ce96fe2a3e91028f40ca4f8a36659ff738556fb8c9d220"
+  },
+  "match": {
+    "width": 1024,
+    "height": 640,
+    "maxAnts": 5000,
+    "ticks": 5400,
+    "seeds": [
+      101,
+      202,
+      303,
+      404,
+      505,
+      606,
+      707,
+      808,
+      909,
+      1010
+    ],
+    "sidesPerSeed": 2,
+    "played": 200
+  },
+  "confidence": 0.95,
+  "rows": [
+    {
+      "rank": 1,
+      "rankRange": [
+        1,
+        1
+      ],
+      "entry": "house/fast-scouts",
+      "entrySha256": "90029930ec5753ffad6df158774f3dca7a90bcccf516c75101763f9439c9be09",
+      "elo": 2028.3,
+      "eloCi": [
+        1927.8,
+        2135.6
+      ],
+      "wins": 80,
+      "draws": 0,
+      "losses": 0,
+      "meanFood": 2377.73,
+      "madeWith": "not said"
+    },
+    {
+      "rank": 2,
+      "rankRange": [
+        2,
+        2
+      ],
+      "entry": "house/trail-harvesters",
+      "entrySha256": "ecb85a0b69483d9842a3906c8f2f2d391de1ab0df49b9caa3e122698013c2b76",
+      "elo": 1491.4,
+      "eloCi": [
+        1373,
+        1607.8
+      ],
+      "wins": 59,
+      "draws": 0,
+      "losses": 21,
+      "meanFood": 1762.34,
+      "madeWith": "not said"
+    },
+    {
+      "rank": 3,
+      "rankRange": [
+        3,
+        3
+      ],
+      "entry": "house/default-rules",
+      "entrySha256": "8a86b7b2ef69e94a9d4216429974477617c0468a13ebade4ff12567237fe9140",
+      "elo": 1000,
+      "eloCi": [
+        1000,
+        1000
+      ],
+      "wins": 27,
+      "draws": 0,
+      "losses": 53,
+      "meanFood": 1132.91,
+      "madeWith": "not said"
+    },
+    {
+      "rank": 4,
+      "rankRange": [
+        4,
+        5
+      ],
+      "entry": "house/default-network",
+      "entrySha256": "15d5f63e102436953a4fd6b1007c74f81b3434fa7e14a8084d32692b24443351",
+      "elo": 900.7,
+      "eloCi": [
+        803.4,
+        966.6
+      ],
+      "wins": 18,
+      "draws": 0,
+      "losses": 62,
+      "meanFood": 1006.6,
+      "madeWith": "not said"
+    },
+    {
+      "rank": 5,
+      "rankRange": [
+        4,
+        5
+      ],
+      "entry": "house/cautious-keepers",
+      "entrySha256": "80bf377368bcfcd19e38915c8a7dd64e174bb30d741b992f46c8ecb5dc2a74ac",
+      "elo": 878.3,
+      "eloCi": [
+        782.5,
+        956.9
+      ],
+      "wins": 16,
+      "draws": 0,
+      "losses": 64,
+      "meanFood": 971.93,
+      "madeWith": "not said"
+    }
+  ]
+}
