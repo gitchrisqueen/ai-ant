@@ -695,6 +695,10 @@ input[type="range"] {
   margin: 0;
 }
 
+#field-full:empty {
+  display: none;
+}
+
 /* Coming-next / Arena full-panel view */
 .panel-view {
   max-width: 920px;

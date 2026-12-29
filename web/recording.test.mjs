@@ -57,6 +57,9 @@ test("wrong and oversized files are refused", () => {
     "out of range": JSON.stringify({ ...good, commands: [{ type: "set", colony: 0, key: 8, value: 5, tick: 0 }] }),
     "hash": JSON.stringify({ ...good, hash: "0x12" }),
   };
+  // Between the two ways of choosing parents. The engine refuses it, so the page must too.
+  const between = JSON.stringify({ ...good, start: { ...start, keys: { ...start.keys, 9: 0.25 } } });
+  assert.match(readRecording(between, size).error, /world settings/);
   for (const [why, text] of Object.entries(bad)) {
     const read = readRecording(text, size);
     assert.ok(read.error?.includes(why) && read.error.endsWith("Nothing was changed."), `${why}: ${read.error}`);
@@ -68,6 +71,9 @@ test("an altered file fails the check", () => {
   assert.equal(check({ ...good, start: { ...start, seed: 1156 } }), false);
   assert.equal(check({ ...good, commands: good.commands.slice(1) }), false);
   assert.equal(check({ ...good, hash: "1" }), false);
+  // a start setting that the engine refuses gives no world, not a world with the default
+  assert.equal(buildWorld(engine, { ...start, keys: { ...start.keys, 9: 0.25 } }, size), null);
+  assert.equal(buildWorld(engine, { ...start, adults: 9000 }, size), null);
   // a wall on a nest: the engine refuses it
   assert.equal(check({ ...good, commands: [{ type: "input", kind: 2, x: 256, y: 320, value: 24, tick: 0 }] }), false);
 });

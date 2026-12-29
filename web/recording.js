@@ -16,22 +16,27 @@ export function parseSeed(text) {
 
 export const SEED_MESSAGE = `Seed must be a whole number from 1 to ${MAX_SEED}.`;
 
-/** A world with a recording's start settings, or null. `size` is { width, height, maxAnts }. */
+/** A world with a recording's start settings, or null if the engine refuses one. `size` is { width, height, maxAnts }. */
 export function buildWorld(engine, start, size) {
   const { seed, colonies, brain0, brain1 } = start;
   const world = engine.create({ ...size, seed, colonies, brain0, brain1 });
   if (!world) return null;
+  let ok = true;
   if (start.adults !== 100) {
-    for (let colony = 0; colony < colonies; colony++) world.set(colony, 8, start.adults);
+    for (let colony = 0; colony < colonies; colony++) ok = world.set(colony, 8, start.adults) && ok;
   }
-  for (const key of Object.keys(KEY_RANGES)) world.set(0, Number(key), start.keys[key]);
-  return world;
+  for (const key of Object.keys(KEY_RANGES)) ok = world.set(0, Number(key), start.keys[key]) && ok;
+  if (ok) return world;
+  world.free();
+  return null;
 }
 
 const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const within = (v, lo, hi) => typeof v === "number" && v >= lo && v <= hi;
 const object = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-const keyValue = (key, value) => Object.hasOwn(KEY_RANGES, key) && within(value, ...KEY_RANGES[key]);
+// Key 9 picks one of two ways to choose parents, so nothing between 0 and 1 is a setting.
+const keyValue = (key, value) =>
+  Object.hasOwn(KEY_RANGES, key) && (Number(key) === 9 ? whole : within)(value, ...KEY_RANGES[key]);
 
 function startError(start) {
   if (!object(start) || !object(start.keys)) return "it has no start settings";

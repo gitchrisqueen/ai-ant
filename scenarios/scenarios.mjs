@@ -20,6 +20,7 @@ import {
   assertEraseAllFood,
   assertEraseFoodAt,
   assertNoSpawnedFood,
+  placedOrSpawnedHeaps,
   assertScentFieldPresent,
   assertScentFieldZero,
   assertSet,
@@ -1365,7 +1366,7 @@ export const surviveScenario = scenario({
       let end = 0;
       run(w, 7, (m, alive) => {
         if (m <= 3) low = Math.min(low, alive);
-        foodBack ||= heaps(w).length > 0;
+        foodBack ||= placedOrSpawnedHeaps(w).length > 0;
         end = alive;
       });
       if (!foodBack) {

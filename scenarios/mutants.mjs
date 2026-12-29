@@ -2,6 +2,7 @@
 // fails on them. Nothing here is used by a normal run.
 
 import { INPUT, SETTING, STAT, THING_KIND, THING_STRIDE, ANT_STRIDE } from "./host.mjs";
+import { DROPPED_FOOD } from "./lib.mjs";
 
 /** Wraps every new world; `hooks(world)` returns the methods to replace. */
 function mutant(hooks) {
@@ -88,6 +89,24 @@ export const MUTANTS = {
           if (out[o] === THING_KIND.FOOD && Math.hypot(out[o + 1] - fake.x, out[o + 2] - fake.y) < 3) out[o + 3] = fake.v;
         }
         return n;
+      },
+    };
+  }),
+
+  // Food never comes back after a cut, but a dead ant's load lies on the field.
+  onlyDropsReturn: mutant((w) => {
+    let back = false;
+    return {
+      set: (c, key, v) => {
+        if (key !== SETTING.FOOD_SPAWN) return w.set(c, key, v);
+        back = v > 0;
+        return w.set(c, key, 0);
+      },
+      readThings: (out) => {
+        const n = w.readThings(out);
+        if (!back || (n + 1) * THING_STRIDE > out.length) return n;
+        out.set([THING_KIND.FOOD, 40, 40, 1, DROPPED_FOOD], n * THING_STRIDE);
+        return n + 1;
       },
     };
   }),

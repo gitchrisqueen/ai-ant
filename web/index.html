@@ -64,6 +64,7 @@
       <p id="touch-help" class="status-line touch-help">Tap to use the tool. Pinch to zoom, two fingers to move.</p>
       <p id="field-help" class="status-line">The field shows both nests, their ants, food, walls and scent trails. Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 7 choose the tool. Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool.</p>
       <p id="field-status" class="visually-hidden" role="status"></p>
+      <p id="field-full" class="status-line"></p>
       <span id="term-hint" class="visually-hidden">Opens the glossary</span>
       <div class="stage-strip">
         <div class="stage-metrics">
@@ -318,7 +319,7 @@
   <!-- What the words on the page mean. The simulation keeps running behind it. -->
   <section id="view-glossary" class="panel-view hidden">
     <div class="panel-head">
-      <h2>Glossary</h2>
+      <h2 id="glossary-title" tabindex="-1">Glossary</h2>
       <button type="button" id="btn-back-glossary">Back</button>
     </div>
     <p class="note-box">The colony keeps running while you read.</p>

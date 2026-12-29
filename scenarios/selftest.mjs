@@ -11,6 +11,7 @@ import { ALL_SCENARIOS } from "./scenarios.mjs";
 // [mutant, scenario, clauses that must be false]
 const CASES = [
   ["frozenPopulation", "survive", ["diesWithoutFood", "followsFood"]],
+  ["onlyDropsReturn", "survive", /no food appeared/],
   ["splitStepHash", "determinism", ["identical"]],
   ["noScent", "trail", ["concentration"]],
   ["noScent", "switch", ["scentShare", "scentTrips"]],

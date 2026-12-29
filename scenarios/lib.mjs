@@ -246,14 +246,16 @@ export function assertScentFieldPresent(world, colony = 0) {
 /** The colony field of a food heap that is the dropped load of a dead ant (docs/contract.md). */
 export const DROPPED_FOOD = -2;
 
+/** The food heaps that a scenario placed or the world spawned. A dropped load is not new food. */
+export function placedOrSpawnedHeaps(world) {
+  return readAllThings(world).filter((t) => t.kind === THING_KIND.FOOD && t.colony !== DROPPED_FOOD);
+}
+
 /**
  * Verifies that FOOD_SPAWN = 0 held: no more heaps than the scenario placed.
  */
 export function assertNoSpawnedFood(world, placed, label = "FOOD_SPAWN=0") {
-  // Loads dropped by dead ants read as colony -2. They are not new food.
-  const heaps = readAllThings(world).filter(
-    (t) => t.kind === THING_KIND.FOOD && t.colony !== DROPPED_FOOD,
-  ).length;
+  const heaps = placedOrSpawnedHeaps(world).length;
   if (heaps > placed) {
     throw new Error(
       `Intervention failed: ${label} did not take effect (${heaps} food heaps, placed ${placed})`,

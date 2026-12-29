@@ -8,6 +8,7 @@ const STATS_LEN = 20;
 const MAX_THINGS = 256;
 const FOOD_DROPPED = -2;
 const DROP_CAP = 64;
+const MAX_HEAP = 65536;
 const CELL_SIZE = 4;
 const TICKS_PER_SEC = 30;
 const TWO_PI = Math.PI * 2;
@@ -320,8 +321,11 @@ function createWorldInstance(opts) {
       const dx = x - world.thingX[t];
       const dy = y - world.thingY[t];
       const r = foodRadius(world.thingSize[t]);
-      if (dx * dx + dy * dy <= r * r) {
-        world.thingSize[t] += 1;
+      if (dx * dx + dy * dy > r * r) continue;
+      // Only where f32 adds exactly 1, so the food count stays exact.
+      const more = Math.fround(world.thingSize[t] + 1);
+      if (more <= MAX_HEAP && more - world.thingSize[t] === 1) {
+        world.thingSize[t] = more;
         return;
       }
     }
@@ -1181,7 +1185,8 @@ function createWorldInstance(opts) {
           return true;
         }
         case 9:
-          world.parentMode = value >= 0.5 ? 1 : 0;
+          if (value !== 0 && value !== 1) return false;
+          world.parentMode = value;
           return true;
         default:
           return false;

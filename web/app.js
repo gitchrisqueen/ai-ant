@@ -208,6 +208,7 @@ async function boot() {
     state.world = w;
     state.worldTick = 0;
     state.selectedAntId = -1;
+    fieldFull.textContent = "";
     state.history = [];
     state.stratHistory = [];
     state.lastSampleTick = -1;
@@ -689,7 +690,17 @@ async function boot() {
     if (!kind) return;
     // For food, value is amount; for others, value is radius
     const val = kind === 1 ? state.brushValue * 4 : state.brushValue;
-    return command({ type: "input", kind, x: wx, y: wy, value: val });
+    const ok = command({ type: "input", kind, x: wx, y: wy, value: val });
+    fieldFull.textContent = !ok && fieldIsFull() ? FIELD_FULL : "";
+    return ok;
+  }
+
+  // Dropped loads do not count: they give up their place to anything else.
+  function fieldIsFull() {
+    let kept = 0;
+    const n = state.world.readThings(thingsBuf);
+    for (let i = 0; i < n; i++) if (thingsBuf[i * THING_STRIDE + 4] !== -2) kept++;
+    return kept >= MAX_THINGS;
   }
 
   // One gesture at a time: "paint" uses the tool, "tap" waits to see whether a touch is a tap,
@@ -708,14 +719,14 @@ async function boot() {
     lastPaintTime = performance.now();
   }
 
-  // A drag places food by time, and the other tools every half brush. So a fast wall has no gaps
-  // and a slow one does not use up the pieces a world can hold.
+  // A drag places food by time, and the other tools one brush radius apart. The circles then overlap,
+  // so a fast wall has no gaps, and a long one does not use up the pieces a world can hold.
   function paintTo(point) {
     if (state.tool === "food") {
       if (performance.now() - lastPaintTime >= 45) paintAt(point);
       return;
     }
-    for (const next of strokePoints(lastPaint, point, state.brushValue / 2)) paintAt(next);
+    for (const next of strokePoints(lastPaint, point, state.brushValue)) paintAt(next);
   }
 
   canvas.addEventListener("pointerdown", (ev) => {
@@ -768,12 +779,15 @@ async function boot() {
     } else if (gesture === "tap" && state.tool !== "inspect" && Math.hypot(ev.clientX - tapStart.x, ev.clientY - tapStart.y) > 8) {
       gesture = "paint";
       paintAt(tapStart.world);
+      paintTo(canvasToWorld(ev));
     } else if (gesture === "paint" && state.tool !== "inspect") {
       paintTo(canvasToWorld(ev));
     }
   }
 
   function endPointer(ev, cancelled) {
+    // The way to where the pointer was lifted. Food is placed by time, so a slow click would add it twice.
+    if (!cancelled && state.tool !== "food") dragPointer(ev);
     if (!pointers.delete(ev.pointerId)) return;
     if (gesture === "tap" && !cancelled) paintAt(tapStart.world);
     canvas.classList.remove("is-panning");
@@ -828,6 +842,8 @@ async function boot() {
   // --- The field by keyboard ---
   const fieldCursor = document.getElementById("field-cursor");
   const fieldStatus = document.getElementById("field-status");
+  const fieldFull = document.getElementById("field-full");
+  const FIELD_FULL = `The field is full: it holds ${MAX_THINGS} walls, food heaps and nests. Erase something first.`;
   const cursor = { x: WORLD_W / 2, y: WORLD_H / 2 };
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const TOOL_DONE = { food: "Food added", wall: "Wall added", erase: "Erased", "remove-ants": "Ants removed", "wipe-scent": "Scent wiped" };
@@ -853,7 +869,8 @@ async function boot() {
     }
     const accepted = applyCanvasTool(cursor.x, cursor.y);
     const where = `at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}`;
-    if (accepted === false && state.tool === "wall") fieldStatus.textContent = `No wall ${where}: it was refused. A wall cannot cover a nest.`;
+    if (accepted === false && fieldFull.textContent) fieldStatus.textContent = FIELD_FULL;
+    else if (accepted === false && state.tool === "wall") fieldStatus.textContent = `No wall ${where}: it was refused. A wall cannot cover a nest.`;
     else if (accepted === false && state.tool === "food") fieldStatus.textContent = `No food added ${where}: it was refused.`;
     else if (state.tool !== "inspect") fieldStatus.textContent = `${TOOL_DONE[state.tool]} ${where}.`;
     else if (state.selectedAntId > 0) fieldStatus.textContent = `Ant ${state.selectedAntId} selected. Its details are in the Ant Inspector.`;
@@ -874,7 +891,7 @@ async function boot() {
       viewChanged();
       if (enterHeld && state.tool !== "inspect") {
         // A long step would leave gaps in a wall, so fill the way there. Food is placed once.
-        const parts = state.tool === "food" ? 1 : Math.ceil((2 * step) / state.brushValue);
+        const parts = state.tool === "food" ? 1 : Math.ceil(step / state.brushValue);
         for (let i = 1; i < parts; i++) {
           applyCanvasTool(from.x + ((cursor.x - from.x) * i) / parts, from.y + ((cursor.y - from.y) * i) / parts);
         }
@@ -914,11 +931,11 @@ async function boot() {
 
   // Every change the visitor or a strategist makes to the world goes through here.
   function command(entry) {
-    if (state.replay) {
+    const ok = state.run.apply(state.world, state.worldTick, entry);
+    if (ok && state.replay) {
       state.replay = null;
       runStatus.textContent = "Replay stopped because the world was changed.";
     }
-    const ok = state.run.apply(state.world, state.worldTick, entry);
     state.stale = true;
     return ok;
   }
@@ -946,7 +963,8 @@ async function boot() {
     }
     if (state.worldTick >= replay.endTick) {
       const same = String(state.world.hash()) === replay.hash;
-      runStatus.textContent = same
+      if (loaded.isStandin) runStatus.textContent = `Replay finished at tick ${state.worldTick}. The JavaScript stand-in cannot check it.`;
+      else runStatus.textContent = same
         ? `Replay finished at tick ${state.worldTick}: the world matches the recording.`
         : `Replay finished at tick ${state.worldTick}: the world does NOT match the recording.`;
       state.replay = null;
@@ -1040,7 +1058,13 @@ async function boot() {
   }
 
   const inputRun = document.getElementById("input-load-run");
-  document.getElementById("btn-load-run").addEventListener("click", () => inputRun.click());
+  const btnLoadRun = document.getElementById("btn-load-run");
+  // The stand-in's hash leaves out most of the world, so it cannot tell an altered file.
+  if (loaded.isStandin) {
+    btnLoadRun.disabled = true;
+    runStatus.textContent = "Loading is off: the page is running its JavaScript stand-in, which cannot check a recording.";
+  }
+  btnLoadRun.addEventListener("click", () => inputRun.click());
   inputRun.addEventListener("change", () => {
     const file = inputRun.files[0];
     inputRun.value = ""; // so that the same file can be picked again
@@ -1854,7 +1878,8 @@ async function boot() {
     const { mode, scroll, focus } = cameFrom;
     switchMode(mode);
     window.scrollTo(0, scroll);
-    focus?.focus({ preventScroll: true });
+    // On a phone the button that opened the glossary is inside the closed menu.
+    (focus?.getClientRects().length ? focus : btnMenu).focus({ preventScroll: true });
   }
 
   for (const link of document.querySelectorAll("[data-term]")) {
@@ -1961,7 +1986,15 @@ async function boot() {
     btnMenu.setAttribute("aria-expanded", String(open));
   }
   btnMenu.addEventListener("click", () => setMenu(!topbar.classList.contains("menu-open")));
-  for (const button of modeBtns) button.addEventListener("click", () => setMenu(false));
+  for (const button of modeBtns) {
+    button.addEventListener("click", () => {
+      setMenu(false);
+      if (button.getClientRects().length) return;
+      // Closing the menu hid the focused button.
+      if (state.activeMode === "glossary") document.getElementById("glossary-title").focus({ preventScroll: true });
+      else btnMenu.focus({ preventScroll: true });
+    });
+  }
   window.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape") setMenu(false);
   });
