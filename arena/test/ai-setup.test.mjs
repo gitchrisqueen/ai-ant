@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { SETTING_RANGES, checkEntry, createMatch, geneRange } from "../index.js";
 import { OPTIONS } from "../options.js";
-import { convertAnswer, rulesText, MAX_ANSWER_BYTES } from "../setup.js";
+import { convertAnswer, numbersOf, rulesText, MAX_ANSWER_BYTES } from "../setup.js";
 import { loadEngine } from "../../scenarios/host.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -76,6 +76,7 @@ test("an answer becomes an entry, with defaults named for what is left out", () 
   assert.equal(out.entry.genes[0], 0.95);
   assert.deepEqual(out.entry.settings, { 5: 0.35, 6: 1.5, 7: 0.5 });
   assert.equal(out.entry.notes, "Speed is free.");
+  assert.deepEqual(numbersOf(out.entry).slice(0, 2), ["speed 0.95", "sense_distance 0.55"]);
   assert.deepEqual(out.defaulted, OPTIONS.map((o) => o.name).filter((n) => n !== "speed" && n !== "scent"));
 });
 

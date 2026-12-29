@@ -141,3 +141,8 @@ export function convertAnswer(text, checkEntry) {
   }
   return { ok: true, entry: checked.entry, defaulted, errors: [] };
 }
+
+/** The 11 numbers of an entry made by convertAnswer, as "name value" in the table's order. */
+export function numbersOf(entry) {
+  return OPTIONS.map((o) => `${o.name} ${o.gene !== undefined ? entry.genes[o.gene] : entry.settings[o.setting]}`);
+}
