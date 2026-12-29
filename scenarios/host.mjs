@@ -64,6 +64,7 @@ export const SETTING = Object.freeze({
   BROOD_FEED: 7,
   START_ADULTS: 8,
   RANDOM_PARENTS: 9,
+  SCENTS_WEAKEN: 30,
 });
 
 export const STAT = Object.freeze({

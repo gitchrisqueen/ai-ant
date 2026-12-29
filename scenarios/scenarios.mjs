@@ -1778,8 +1778,8 @@ export const fullMapScenario = scenario({
 // ---------------------------------------------------------------------------
 // 14. scents-weaken (issue 83, part 1): two colonies' scents weaken each other. Written before the engine could.
 // ---------------------------------------------------------------------------
-// Key 30: how strongly a foreign scent weakens a scent in the same cell. 0 is off.
-const CLASH_KEY = 30;
+// How strongly a foreign scent weakens a scent in the same cell. 0 is off.
+const CLASH_KEY = SETTING.SCENTS_WEAKEN;
 const CLASH_ON = 1;
 // The ten fixed seeds 101 to 110 are the worlds 1101 to 1110 and 1201 to 1210, used by nothing else.
 const CLASH_OFFSETS = [1000, 1100];
