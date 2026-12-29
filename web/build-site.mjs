@@ -444,6 +444,9 @@ export async function buildSite(options = {}) {
     // Only the module the browser imports. The rest of arena/ is command-line tooling for Node.
     mkdirSync(join(simulationDir, "arena"), { recursive: true });
     cpSync(join(arenaDir, "index.js"), join(simulationDir, "arena", "index.js"));
+    // The league standings the Arena view shows. Without the file the view hides that section.
+    const standings = join(arenaDir, "league", "standings.json");
+    if (existsSync(standings)) cpSync(standings, join(simulationDir, "standings.json"));
     if (arenaEntries.length > 0) {
       writeFileSync(join(simulationDir, "arena-entries.json"), JSON.stringify(arenaEntries, null, 2), "utf8");
     }
