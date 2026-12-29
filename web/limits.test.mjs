@@ -1,0 +1,35 @@
+// The stand-in has the same limit for each kind as the engine (issue 75, docs/contract.md).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { MAX_HEAPS, MAX_WALLS } from "./engine.js";
+import { loadEngine } from "./standin.js";
+
+const options = { seed: 7, width: 1024, height: 640, maxAnts: 100, colonies: 2, brain0: 0, brain1: 0 };
+
+async function fill(kind) {
+  const world = (await loadEngine()).create(options);
+  const things = new Float32Array(1000 * 5);
+  const count = () => {
+    const n = world.readThings(things);
+    let found = 0;
+    for (let o = 0; o < n * 5; o += 5) if (things[o] === kind) found++;
+    return found;
+  };
+  for (let i = 0; i < 600; i++) {
+    // 20 apart: the stand-in adds food closer than 18 to the heap that is there.
+    world.input(kind, 8 + (i % 50) * 20, 20 + Math.floor(i / 50) * 20, kind === 1 ? 2 : 8);
+  }
+  return { world, count: count() };
+}
+
+test("256 walls leave room for food", async () => {
+  const { world, count } = await fill(2);
+  assert.equal(count, MAX_WALLS);
+  assert.equal(world.input(1, 512, 500, 100), true);
+});
+
+test("256 heaps leave room for a wall", async () => {
+  const { world, count } = await fill(1);
+  assert.equal(count, MAX_HEAPS);
+  assert.equal(world.input(2, 512, 600, 8), true);
+});
