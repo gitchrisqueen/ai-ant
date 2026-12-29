@@ -18,9 +18,9 @@ import { AI_MODELS } from "./flags.js";
 import { createCamera, MAX_ZOOM } from "./camera.js";
 import { strokePoints } from "./stroke.js";
 import { renderGlossary } from "./glossary.js";
-import { createRunLog, createReplay } from "./runlog.js";
+import { createRunLog, createReplay, stepFrame } from "./runlog.js";
 import { createPending } from "./pending.js";
-import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
+import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
@@ -144,7 +144,7 @@ async function boot() {
     brushValue: 24,
     // The engine's own defaults (core/world.blood). Keys 5 to 7 are set on colony A only, so any
     // other number here would start the two colonies unequal.
-    keys: { 1: 0.04, 2: 0.4, 3: 0.1, 4: 0.65, 5: 0.35, 6: 1.0, 7: 0.5, 9: 2 },
+    keys: startKeys(engine, { width: WORLD_W, height: WORLD_H, maxAnts: maxAntsCap }),
     selectedAntId: -1,
     worldTick: 0, // as last returned by the engine
     run: null, // start settings, accepted commands and strategist logs since the last restart
@@ -1191,14 +1191,12 @@ async function boot() {
     const replay = state.replay;
     if (!replay) return;
     const began = performance.now();
-    while (replay.waiting(state.worldTick)) {
-      const [entry] = replay.due(state.worldTick, 1);
+    const set = (entry) => {
       state.run.apply(state.world, entry.tick, entry);
       if (entry.type === "set" && entry.colony === 0) showKey(entry.key, entry.value);
       state.stale = true;
-      if (performance.now() - began >= 12) return;
-    }
-    if (state.worldTick >= replay.endTick) {
+    };
+    if (replay.settle(state.worldTick, set, () => performance.now() - began >= 12)) {
       const same = String(state.world.hash()) === replay.hash;
       if (loaded.isStandin) runStatus.textContent = `Replay finished at tick ${state.worldTick}. The JavaScript stand-in cannot check it.`;
       else runStatus.textContent = same
@@ -1242,7 +1240,8 @@ async function boot() {
     state.brain1 = start.brain1;
     selectBrain0.value = String(start.brain0);
     selectBrain1.value = String(start.brain1);
-    for (const [key, value] of Object.entries(start.keys)) showKey(Number(key), value);
+    // Only what the loaded engine knows. A file without a setting means the engine's own.
+    for (const key of Object.keys(state.keys)) showKey(Number(key), start.keys[key] ?? SETTINGS[key].missing);
   }
 
   function startReplay(saved) {
@@ -1265,22 +1264,19 @@ async function boot() {
   // `status` says how it goes. Resolves to true when the replay has started.
   async function checkAndReplay(saved, token, status, what, refusal) {
     const check = createCheck(engine, saved, worldSize());
-    let result = { done: false, tick: 0 };
-    pending.show(status);
-    while (!result.done) {
-      const began = performance.now();
-      const expired = () => performance.now() - began >= 12;
-      do result = check.step(4, expired);
-      while (!result.done && !expired());
-      if (result.done) break;
-      status.textContent = `Checking the ${what}: tick ${result.tick} of ${saved.endTick}.`;
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      if (!pending.current(token)) {
-        check.cancel();
-        return false;
-      }
-    }
-    pending.done();
+    const result = await pending.run(token, status, check, {
+      slice() {
+        const began = performance.now();
+        const expired = () => performance.now() - began >= 12;
+        let next;
+        do next = check.step(4, expired);
+        while (!next.done && !expired());
+        return next;
+      },
+      progress: ({ tick }) => (status.textContent = `Checking the ${what}: tick ${tick} of ${saved.endTick}.`),
+      rest: () => new Promise((resolve) => setTimeout(resolve, 0)),
+    });
+    if (!result) return false;
     if (!result.ok) {
       status.textContent = result.why ? `This ${what} cannot be used: ${result.why}. Nothing was changed.` : refusal;
       return false;
@@ -1301,15 +1297,21 @@ async function boot() {
       runStatus.textContent = "This recording cannot be loaded: the file is larger than 8 MB. Nothing was changed.";
       return;
     }
-    const read = readRecording(await file.text(), worldSize());
-    if (!pending.current(token)) return;
-    if (read.error) {
-      runStatus.textContent = read.error;
-      return;
+    // From here a change by the visitor ends the load and says so
+    pending.show(runStatus);
+    try {
+      const read = readRecording(await file.text(), worldSize());
+      if (!pending.current(token)) return;
+      if (read.error) {
+        runStatus.textContent = read.error;
+        return;
+      }
+      const refusal =
+        "This recording cannot be loaded: replaying it does not end on its saved hash. It was altered, or made by another version. Nothing was changed.";
+      await checkAndReplay(read.saved, token, runStatus, "recording", refusal);
+    } finally {
+      if (pending.current(token)) pending.done();
     }
-    const refusal =
-      "This recording cannot be loaded: replaying it does not end on its saved hash. It was altered, or made by another version. Nothing was changed.";
-    await checkAndReplay(read.saved, token, runStatus, "recording", refusal);
   }
 
   // --- A living colony as a link ---
@@ -1390,7 +1392,7 @@ async function boot() {
   });
 
   // --- Environment & Colony A sliders (keys 1-7) ---
-  for (const keyNum of [1, 2, 3, 4, 5, 6, 7]) {
+  for (const keyNum of Object.keys(SETTINGS).filter((k) => SETTINGS[k].slider).map(Number)) {
     const sl = document.getElementById(`slider-key-${keyNum}`);
     const out = document.getElementById(`val-key-${keyNum}`);
     if (!sl || !out) continue;
@@ -2446,33 +2448,28 @@ async function boot() {
       const maxAccum = TICK_MS * state.speed * 2;
       accumulatorMs = Math.min(accumulatorMs + dtMs * state.speed, maxAccum);
 
-      advanceReplay(); // commands left over from the last frame
-      let ticksBudget = Math.floor(accumulatorMs / TICK_MS);
-      if (ticksBudget > 0) {
-        let ticksDone = 0;
-        const stepChunk = state.speed >= 16 ? 4 : 1;
-        while (ticksDone < ticksBudget) {
-          const room = state.replay ? state.replay.room(state.worldTick) : Infinity;
-          const runN = Math.min(stepChunk, ticksBudget - ticksDone, room);
-          if (runN <= 0) break;
-          try {
-            state.worldTick = Number(state.world.step(runN));
-          } catch (err) {
-            return stopOnFault(err);
-          }
-          state.stale = true;
-          ticksDone += runN;
-          advanceReplay();
-          if (state.paused) break;
-          if (performance.now() - simStart >= MAX_FRAME_SIM_MS) {
+      const ticksBudget = Math.floor(accumulatorMs / TICK_MS);
+      const stepChunk = state.speed >= 16 ? 4 : 1;
+      let ticksDone = 0;
+      try {
+        ticksDone = stepFrame(ticksBudget, {
+          advance: advanceReplay,
+          paused: () => state.paused,
+          room: () => Math.min(stepChunk, state.replay ? state.replay.room(state.worldTick) : Infinity),
+          step(ticks) {
+            state.worldTick = Number(state.world.step(ticks));
+            state.stale = true;
+            if (performance.now() - simStart < MAX_FRAME_SIM_MS) return true;
             // Machine is behind: drop remaining accumulated ticks rather than freezing
             accumulatorMs = 0;
-            break;
-          }
-        }
-        if (accumulatorMs > 0) {
-          accumulatorMs -= ticksDone * TICK_MS;
-        }
+            return false;
+          },
+        });
+      } catch (err) {
+        return stopOnFault(err);
+      }
+      if (accumulatorMs > 0) {
+        accumulatorMs -= ticksDone * TICK_MS;
       }
     }
     const simElapsed = performance.now() - simStart;

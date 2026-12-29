@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadEngine } from "../scenarios/host.mjs";
 import { createPending } from "./pending.js";
-import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, readRecording, SETTINGS } from "./recording.js";
-import { createRunLog } from "./runlog.js";
+import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, readRecording, SETTINGS, startKeys } from "./recording.js";
+import { createReplay, createRunLog, runCommand, stepFrame } from "./runlog.js";
 
 const engine = await loadEngine(readFileSync(new URL("../build/ant.wasm", import.meta.url)));
 const size = { width: 1024, height: 640, maxAnts: 20000 };
@@ -135,7 +135,7 @@ test("the visitor's accepted change ends a check under way", () => {
 test("digging is a setting that a file may leave out, and is refused while the engine has none", () => {
   assert.deepEqual(SETTINGS[21], { lo: 0, hi: 3, whole: true, first: true, missing: 0 });
   const read = (saved) => readRecording(JSON.stringify(saved), size);
-  assert.equal(read(blank).saved.start.keys[21], 0);
+  assert.equal(read(blank).saved.start.keys[21], undefined);
   const digging = (value) => ({ ...blank, start: { ...blank.start, keys: { ...keys, 21: value } } });
   for (const bad of [-1, 4, 1.5, "1"]) assert.match(read(digging(bad)).error, /world settings/, String(bad));
   const set = { type: "set", colony: 0, key: 21, value: 1 };
@@ -158,4 +158,78 @@ test("only known fields pass, so an extra text cannot break Copy link", () => {
   assert.deepEqual(Object.keys(read.commands[0]), ["type", "kind", "x", "y", "value", "tick"]);
   assert.equal(read.start.note, undefined);
   assert.ok(encodeColonyLink(read).startsWith("#colony="));
+});
+
+test("many commands on the last tick end the replay on that tick and its hash, not a step later", () => {
+  const endTick = 40;
+  const source = buildWorld(engine, startWith(3), size);
+  const log = createRunLog(startWith(3));
+  source.step(endTick);
+  for (let i = 0; i < 30; i++) assert.ok(log.apply(source, endTick, { type: "set", colony: 0, key: 5, value: (i % 10) / 10 }));
+  const hash = String(source.hash());
+  source.free();
+
+  const world = buildWorld(engine, startWith(3), size);
+  let replay = createReplay(log.commands, endTick);
+  let tick = 0;
+  let frames = 0;
+  // One command a turn, as when each takes longer than the page's 12 ms
+  const advance = () => {
+    if (!replay?.settle(tick, (command) => assert.ok(runCommand(world, command)), () => true)) return;
+    replay = null;
+  };
+  const paused = () => replay === null;
+  const room = () => (replay ? replay.room(tick) : Infinity);
+  const step = (ticks) => {
+    world.step(ticks);
+    tick += ticks;
+  };
+  while (replay) {
+    stepFrame(4, { advance, paused, room, step });
+    assert.ok(++frames < 200, "the replay ends");
+  }
+  assert.ok(frames > 20, "the last tick was spread over frames");
+  assert.equal(tick, endTick);
+  assert.equal(String(world.hash()), hash);
+  world.free();
+});
+
+test("an accepted change ends a turn that has no status line yet, as while a file is being read", () => {
+  const pending = createPending();
+  const turn = pending.claim();
+  pending.edit(false);
+  assert.ok(pending.current(turn));
+  pending.edit(true);
+  assert.equal(pending.current(turn), false);
+});
+
+test("a check that throws is freed and leaves nothing under way", async () => {
+  const busy = [];
+  const pending = createPending((b) => busy.push(b));
+  const turn = pending.claim();
+  let freed = 0;
+  const check = { cancel: () => freed++ };
+  const line = { textContent: "" };
+  const slice = () => {
+    throw new Error("unreachable");
+  };
+  await assert.rejects(pending.run(turn, line, check, { slice, progress() {}, rest() {} }), /unreachable/);
+  assert.equal(freed, 1);
+  assert.equal(busy.at(-1), false);
+  assert.equal(pending.line, null);
+  // an abandoned turn is freed too, and gives no result
+  const old = pending.claim();
+  pending.claim();
+  assert.equal(await pending.run(old, line, check, { slice, progress() {}, rest() {} }), null);
+  assert.equal(freed, 2);
+});
+
+test("a new world holds a setting from the table only if the loaded engine knows it", () => {
+  const knowing = (digs) => ({ create: () => ({ set: (_colony, key) => key !== 21 || digs, free() {} }) });
+  assert.deepEqual(Object.keys(startKeys(knowing(false), size)), ["1", "2", "3", "4", "5", "6", "7", "9"]);
+  assert.equal(startKeys(knowing(true), size)[21], 0);
+  // what the page starts with is what the engine takes
+  const world = buildWorld(engine, { ...startWith(1), keys: startKeys(engine, size) }, size);
+  assert.ok(world);
+  world.free();
 });

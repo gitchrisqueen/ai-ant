@@ -6,19 +6,31 @@ export const MAX_SEED = 4294967295;
 export const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_COMMANDS = 100000;
 const MAX_TICKS = 30 * 60 * 60 * 10; // ten simulated hours
-// Every setting a run may hold, for its start and for its commands. `whole`: whole numbers only. `first`: set
-// only before the first step. `missing`: the value of a file without the key, which is the engine's own.
+// Every setting a run may hold, for its start and for its commands. `start`: what a new world has. `slider`:
+// the page has a slider for it. `whole`: whole numbers only. `first`: set only before the first step.
+// `missing`: the value of a file without the key, which is the engine's own.
 export const SETTINGS = {
-  1: { lo: 0, hi: 1 },
-  2: { lo: 0, hi: 1 },
-  3: { lo: 0, hi: 1 },
-  4: { lo: 0, hi: 1 },
-  5: { lo: 0, hi: 1 },
-  6: { lo: 0, hi: 2 },
-  7: { lo: 0, hi: 1 },
-  9: { lo: 0, hi: 2, whole: true, first: true },
+  1: { lo: 0, hi: 1, start: 0.04, slider: true },
+  2: { lo: 0, hi: 1, start: 0.4, slider: true },
+  3: { lo: 0, hi: 1, start: 0.1, slider: true },
+  4: { lo: 0, hi: 1, start: 0.65, slider: true },
+  5: { lo: 0, hi: 1, start: 0.35, slider: true },
+  6: { lo: 0, hi: 2, start: 1, slider: true },
+  7: { lo: 0, hi: 1, start: 0.5, slider: true },
+  9: { lo: 0, hi: 2, start: 2, whole: true, first: true },
   21: { lo: 0, hi: 3, whole: true, first: true, missing: 0 }, // digging
 };
+
+/** The settings a new world starts with: every one the loaded engine knows. */
+export function startKeys(engine, size) {
+  const world = engine.create({ ...size, seed: 1, colonies: 1, brain0: 0, brain1: 0 });
+  try {
+    const known = Object.entries(SETTINGS).filter(([k, s]) => s.missing === undefined || world?.set(0, Number(k), s.missing));
+    return Object.fromEntries(known.map(([k, s]) => [k, s.start ?? s.missing]));
+  } finally {
+    world?.free();
+  }
+}
 
 /** A seed as typed, or null if it is not a whole number the engine can hold. */
 export function parseSeed(text) {
@@ -85,7 +97,7 @@ function commandError(c, start, size) {
 
 // Only the known fields go on, so that nothing else in a file reaches a link or a saved run.
 const knownStart = ({ seed, colonies, brain0, brain1, adults, keys }) => {
-  const settings = Object.entries(SETTINGS).map(([k, s]) => [k, keys[k] ?? s.missing]);
+  const settings = Object.keys(SETTINGS).flatMap((k) => (k in keys ? [[k, keys[k]]] : []));
   return { seed, colonies, brain0, brain1, adults, keys: Object.fromEntries(settings) };
 };
 const knownCommand = ({ type, colony, key, kind, x, y, value, tick }) =>
