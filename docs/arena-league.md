@@ -11,6 +11,9 @@ The [budget](#4-budget) below is not built. There is no limit per day and no lim
 - an 8-minute limit on the step that plays them;
 - a maintainer's approval for each run from outside the project.
 
+CI takes the scripts that choose what runs from the base commit. A pull request can still edit `ci.yml` itself, which is
+why the merge gate runs the checks again from `main`.
+
 ## Decisions
 
 1. **Lanes.** The one check, `blood`, sorts pull requests. Exactly one plain file at `arena/league/entries/<your login>/<name>.json` is an Arena pull request. A mix fails.

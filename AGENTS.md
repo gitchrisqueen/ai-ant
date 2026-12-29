@@ -55,7 +55,7 @@ machine with the toolchain image already built. The first run also builds the im
 - No personal data, secrets or private paths.
 - Commit and pull request titles use the conventional form (`feat:`, `fix:`, `docs:` …). They set the version.
 - One builder per folder at a time. Outside your folder, ask for the change.
-- An Arena entry is one file and its own pull request: [CONTRIBUTING.md](CONTRIBUTING.md#arena-entries).
+- A new Arena entry is one file and its own pull request: [CONTRIBUTING.md](CONTRIBUTING.md#arena-entries).
 
 ## The `main` branch
 

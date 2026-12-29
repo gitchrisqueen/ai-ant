@@ -1,5 +1,7 @@
 # Graphics
 
+**Status:** partly built. [Built: steps 1 and 2](#built-steps-1-and-2) says what is in the page and what is not.
+
 Written 2026-12-28 against `0c52914`. **Trial** means a Node script on this busy server with real engine data (seed 1155, tick 4,500), without GPU or browser. **Budgets** are targets, not measurements.
 
 **In short:** keep WebGL2. Ants are lit sprites from sheets our own script makes; shaders draw the rest. Visitors without a GPU get Canvas 2D. `core/` doesn't change.

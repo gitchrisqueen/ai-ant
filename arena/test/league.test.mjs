@@ -55,22 +55,45 @@ function repository(t) {
 
 const refused = (run, pattern) => assert.throws(run, (err) => err instanceof Refused && pattern.test(err.message));
 
-test("one new entry in your own folder is accepted, and so is changing it", (t) => {
+test("one new entry in your own folder takes the light lane", (t) => {
   const { put, sort } = repository(t);
   put(MINE, entry());
-  assert.deepEqual(sort(), { lane: "entry", entry: "octo/my-colony" });
+  assert.equal(sort(), "octo/my-colony");
 });
 
-test("a change without entries is the normal lane", (t) => {
-  const { put, sort } = repository(t);
-  put("README.md", "hello");
-  assert.deepEqual(sort(), { lane: "normal", entry: null });
-});
-
-test("removing your own entry is accepted and plays nothing", (t) => {
-  const { git, sort } = repository(t);
-  git("rm", "-q", "arena/league/entries/other/their-colony.json");
-  assert.deepEqual(sort({ login: "other", fork: true }), { lane: "entry", entry: null });
+test("everything but a new entry is an ordinary pull request", async (t) => {
+  const theirs = "arena/league/entries/other/their-colony.json";
+  const changes = {
+    "no entry at all": ({ put }) => put("README.md", "hello"),
+    "a changed entry": ({ put }) => put(theirs, entry({ author: "other" })),
+    "a changed entry and other files": ({ put }) => (put(theirs, entry()), put("README.md", "hello")),
+    "a removed entry": ({ git }) => git("rm", "-q", theirs),
+    "a renamed entry": ({ root }) => {
+      mkdirSync(join(root, "arena/league/entries/octo"));
+      renameSync(join(root, theirs), join(root, MINE));
+    },
+    "a mode change": ({ root }) => chmodSync(join(root, theirs), 0o755),
+    "a new symbolic link": ({ root }) => {
+      mkdirSync(join(root, "arena/league/entries/octo"));
+      symlinkSync("/etc/passwd", join(root, MINE));
+    },
+    "a link in place of a folder": ({ root }) => symlinkSync("other", join(root, "arena/league/entries/octo")),
+    "a new executable file": ({ root, put }) => (put(MINE, entry()), chmodSync(join(root, MINE), 0o755)),
+    "a submodule": ({ git, base }) => git("update-index", "--add", "--cacheinfo", `160000,${base},${MINE}`),
+  };
+  for (const [what, change] of Object.entries(changes)) {
+    await t.test(what, (sub) => {
+      const repo = repository(sub);
+      change(repo);
+      // The submodule is only in the index, so it is committed without "add".
+      if (what === "a submodule") {
+        repo.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "c");
+        assert.equal(sortPullRequest(repo.base, repo.git("rev-parse", "HEAD"), { root: repo.root }), null);
+      } else {
+        assert.equal(repo.sort(), null);
+      }
+    });
+  }
 });
 
 test("an entry with another file, or two entries, is refused", (t) => {
@@ -87,25 +110,16 @@ test("two entries are refused", (t) => {
   refused(sort, /exactly one file/);
 });
 
-test("a renamed entry is refused", (t) => {
-  const { root, sort } = repository(t);
-  mkdirSync(join(root, "arena/league/entries/octo"));
-  renameSync(join(root, "arena/league/entries/other/their-colony.json"), join(root, MINE));
-  refused(sort, /exactly one file/);
-});
-
-test("a fork cannot change or remove another author's entry", (t) => {
-  const { git, put, sort } = repository(t);
-  put("arena/league/entries/other/their-colony.json", entry({ author: "other" }));
-  refused(sort, /your own GitHub login/);
-  git("rm", "-q", "-f", "arena/league/entries/other/their-colony.json");
+test("a fork cannot add an entry to another author's folder", (t) => {
+  const { put, sort } = repository(t);
+  put("arena/league/entries/other/second.json", entry());
   refused(sort, /your own GitHub login/);
 });
 
 test("a branch in the repository may add an entry for someone else", (t) => {
   const { put, sort } = repository(t);
   put(MINE, entry());
-  assert.equal(sort({ login: "maintainer", fork: false }).entry, "octo/my-colony");
+  assert.equal(sort({ login: "maintainer", fork: false }), "octo/my-colony");
 });
 
 test("path tricks are refused", async (t) => {
@@ -133,33 +147,6 @@ test("path tricks are refused", async (t) => {
       refused(sort, /exactly one file/);
     });
   }
-});
-
-test("a symbolic link is refused", (t) => {
-  const { root, sort } = repository(t);
-  mkdirSync(join(root, "arena/league/entries/octo"));
-  symlinkSync("/etc/passwd", join(root, MINE));
-  refused(sort, /plain file/);
-});
-
-test("a link in place of your folder is refused", (t) => {
-  const { root, sort } = repository(t);
-  symlinkSync("other", join(root, "arena/league/entries/octo"));
-  refused(sort, /exactly one file/);
-});
-
-test("an executable file is refused", (t) => {
-  const { root, put, sort } = repository(t);
-  put(MINE, entry());
-  chmodSync(join(root, MINE), 0o755);
-  refused(sort, /plain file/);
-});
-
-test("a submodule is refused", (t) => {
-  const { git, base, root } = repository(t);
-  git("update-index", "--add", "--cacheinfo", `160000,${base},${MINE}`);
-  git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "c");
-  refused(() => sortPullRequest(base, git("rev-parse", "HEAD"), { root }), /plain file/);
 });
 
 test("a huge file is refused", (t) => {
@@ -196,7 +183,7 @@ test("the command line gives one plain message and exit 1 for a mixed pull reque
   mkdirSync(join(root, "arena", "league"), { recursive: true });
   // The command looks at its own repository, so give the copy of it the test repository.
   for (const file of ["cli.mjs", "index.js", "loader.mjs", "package.json", "league/league.mjs"]) copyFileSync(join(REPO, "arena", file), join(root, "arena", file));
-  const run = spawnSync(process.execPath, [join(root, "arena/league/league.mjs"), "check", base, head], { encoding: "utf8", env: { PATH: process.env.PATH } });
+  const run = spawnSync(process.execPath, [join(root, "arena/league/league.mjs"), "check", base, head], { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH } });
   assert.equal(run.status, 1);
   assert.equal(run.stderr.trim().split("\n").length, 1);
   assert.match(run.stderr, /Split this pull request/);
@@ -217,14 +204,6 @@ test("an exact copy of a shipped setup or of an entry on the base branch is refu
       assert.throws(sort, { message: COPY_REFUSAL });
     });
   }
-});
-
-test("you may change the notes of your own entry", (t) => {
-  const { put, commit, root } = repository(t);
-  put(MINE, entry());
-  const base = commit();
-  put(MINE, entry({ notes: "made-with: ai" }));
-  assert.equal(sortPullRequest(base, commit(), { root }).entry, "octo/my-colony");
 });
 
 test("playKey agrees with the engine", async () => {
@@ -255,6 +234,31 @@ test("madeWith takes only a value from the fixed list", () => {
   assert.equal(madeWith("made-with: ai-assisted"), "ai-assisted");
   assert.equal(madeWith("made-with: <img src=x>"), "not said");
   assert.equal(madeWith(undefined), "not said");
+});
+
+test("a standings file that cannot be used is like no file", async (t) => {
+  const texts = ["not JSON", "null", "{}", '{"rows":5}', '{"rows":[null],"engine":{}}'];
+  for (const text of texts) {
+    await t.test(text, async (sub) => {
+      const { root, put } = repository(sub);
+      put(MINE, entry());
+      put("arena/league/standings.json", text);
+      assert.match(await playEntry("octo/my-colony", { root, fake: true }), /18 matches/);
+    });
+  }
+  await t.test("a folder in its place", async (sub) => {
+    const { root, put } = repository(sub);
+    put(MINE, entry());
+    put("arena/league/standings.json/x", "");
+    assert.match(await playEntry("octo/my-colony", { root, fake: true }), /18 matches/);
+  });
+});
+
+// A changed entry gets the full checks, so this is what holds it to the rules.
+test("every entry in this repository is valid, and no two setups play the same", () => {
+  const { house, league } = readSetups(REPO);
+  const keys = [...house, ...league].map((setup) => playKey(setup.entry));
+  assert.equal(new Set(keys).size, keys.length);
 });
 
 test("standings show no text from a file, and the same input gives the same bytes", async (t) => {

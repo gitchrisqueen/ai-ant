@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { needsRead } from "../../.github/scripts/needs-read.mjs";
+import { sortPullRequest } from "../../arena/league/league.mjs";
 import { decide } from "./behaviour-needed.mjs";
 import { isPureRevert } from "./revert.mjs";
 
@@ -26,7 +27,8 @@ It refuses: a pull request from a fork, closed or in draft; a base other than ma
 main that moves during the run; product files mixed with files that .github/scripts/needs-read.mjs names
 (new test files may go with product code, and so may the matching lines of tools/release/published.txt);
 a changed, deleted or renamed test file together with product code; tracked files under build/; symbolic
-links, submodules and file names that are not UTF-8; a step that moves HEAD of the temporary tree or
+links, submodules and file names that are not UTF-8; a new Arena entry mixed with other files or breaking a
+rule of arena/league/; a step that moves HEAD of the temporary tree or
 changes anything in it outside build/, files of the pull request included; a site whose module is not
 build/ant.wasm; a file name that differs from one on main only in letter case; and any open issue labelled
 "stop", or a label that is missing or cannot be read.
@@ -180,6 +182,14 @@ function inspect(number, recovery, depth) {
     git("merge-base", "--is-ancestor", main, head);
   } catch {
     refuse("the branch does not hold the head of main. Update it first.");
+  }
+  // Main's lane rule, as CI has it: a new Arena entry is never mixed with other files. A pure revert may mix.
+  if (!revert) {
+    try {
+      sortPullRequest(main, head, { root: ROOT });
+    } catch (err) {
+      refuse(err.message);
+    }
   }
 
   const raw = run("git", ["diff", "--no-renames", "--raw", "-z", main, head]).split("\0");

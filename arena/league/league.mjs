@@ -51,8 +51,8 @@ export function playKey({ brain, genes, settings = {} }) {
   ]);
 }
 
-/** The play keys of the shipped setups and of every entry at `commit`, without the file at `own`. */
-function takenKeys(git, commit, own) {
+/** The play keys of the shipped setups and of every entry at `commit`. */
+function takenKeys(git, commit) {
   return new Set(
     git("ls-tree", "-r", "-z", commit, "--", "arena/entries", ENTRIES)
       .toString("utf8")
@@ -60,7 +60,7 @@ function takenKeys(git, commit, own) {
       .flatMap((record) => {
         const [info, path] = record.split("\t");
         const [mode, , blob] = info.split(" ");
-        if (mode !== "100644" || !path.endsWith(".json") || path === own) return [];
+        if (mode !== "100644" || !path.endsWith(".json")) return [];
         const checked = checkEntry(git("cat-file", "blob", blob));
         return checked.ok ? [playKey(checked.entry)] : [];
       }),
@@ -68,8 +68,9 @@ function takenKeys(git, commit, own) {
 }
 
 /**
- * Says which lane a pull request is in: "normal", or "entry" with the id to play (null for a removal).
- * `fork` means the branch is in another repository, so the author may only touch their own folder. A branch
+ * Returns the id of the entry to play if the pull request only adds one new entry, and null for an ordinary
+ * pull request, which gets the full checks. A new entry mixed with other files is refused.
+ * `fork` means the branch is in another repository, so the author may only add to their own folder. A branch
  * here was pushed by someone with write access, who may make a fork's pull request again.
  */
 export function sortPullRequest(base, head, { login = "", fork = false, root = ROOT } = {}) {
@@ -82,18 +83,19 @@ export function sortPullRequest(base, head, { login = "", fork = false, root = R
     const [, mode, , blob, status] = raw[i].split(" ");
     changes.push({ mode, blob, status, path: raw[i + 1] });
   }
-  if (!changes.some(({ path }) => /^arena\/league\/entries(\/|$)/i.test(path))) return { lane: "normal", entry: null };
+  const inEntries = ({ path }) => /^arena\/league\/entries\//i.test(path);
+  const added = changes.find((change) => inEntries(change) && change.status === "A" && change.mode === "100644");
+  // A removed entry beside an added one is a rename.
+  if (!added || changes.some((change) => inEntries(change) && change.status === "D")) return null;
   if (changes.length !== 1) refuse(ONE_FILE);
 
-  const [{ mode, blob, status, path }] = changes;
+  const { blob, path } = added;
   const found = ENTRY_PATH.exec(path);
   if (!found || found[1] === HOUSE) {
     refuse(`${ONE_FILE} The login is in lower case. The name is 3 to 24 characters of a-z, 0-9 and "-", and does not start or end with "-".`);
   }
   const [, folder, name] = found;
   if (fork && folder !== String(login).toLowerCase()) refuse("The folder must be your own GitHub login in lower case.");
-  if (status === "D") return { lane: "entry", entry: null };
-  if (mode !== "100644") refuse("An entry is a plain file: not a link, not a submodule, not executable.");
 
   if (Number(git("cat-file", "-s", blob)) > MAX_ENTRY_BYTES) refuse(`An entry is at most ${MAX_ENTRY_BYTES} bytes.`);
   const work = mkdtempSync(join(tmpdir(), "ai-ant-entry-"));
@@ -106,13 +108,13 @@ export function sortPullRequest(base, head, { login = "", fork = false, root = R
       refuse(`The entry checker refused the file: ${codes}. Run: node arena/cli.mjs check <your file>`);
     }
     const mine = checkEntry(readFileSync(join(work, "entry.json"))).entry;
-    if (takenKeys(git, base, path).has(playKey(mine))) refuse(COPY_REFUSAL);
+    if (takenKeys(git, base).has(playKey(mine))) refuse(COPY_REFUSAL);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
   const own = git("ls-tree", "-z", "--name-only", `${head}:${ENTRIES}/${folder}`).toString("utf8").split("\0").filter(Boolean);
   if (own.length > MAX_PER_FOLDER) refuse(`One folder holds at most ${MAX_PER_FOLDER} entries. Change one of yours instead.`);
-  return { lane: "entry", entry: `${folder}/${name}` };
+  return `${folder}/${name}`;
 }
 
 /** What the author says made the entry: a line "made-with: ai" in its notes. Never checked. */
@@ -188,10 +190,20 @@ function loadEngineAt(root, fake) {
   return loadArenaEngine(fake ? { useFake: true } : { modulePath: join(root, "build", "ant.wasm"), repoRoot: ROOT });
 }
 
+/** The standings file, or null if it is missing or cannot be used. It only decides who is played. */
+export function readRanking(root = ROOT) {
+  try {
+    const data = JSON.parse(readFileSync(join(root, "arena", "league", "standings.json"), "utf8"));
+    return Array.isArray(data?.rows) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Up to MAX_OPPONENTS: the top of the standings for this engine, then the shipped setups, then other entries. */
 export function opponents(id, setups, standings, sha256) {
   const all = new Map([...setups.house, ...setups.league].map((setup) => [setup.id, setup]));
-  const ranked = standings?.engine?.moduleSha256 === sha256 ? standings.rows.map((row) => row.entry) : [];
+  const ranked = standings?.engine?.moduleSha256 === sha256 ? standings.rows.map((row) => row?.entry) : [];
   return [...new Set([...ranked, ...all.keys()])]
     .filter((other) => other !== id && all.has(other))
     .slice(0, MAX_OPPONENTS)
@@ -204,9 +216,7 @@ export async function playEntry(id, { root = ROOT, jobs = 2, fake = false } = {}
   const mine = setups.league.find((setup) => setup.id === id);
   if (!mine) throw new Error(`No such league entry: ${JSON.stringify(id)}`);
   const engine = await loadEngineAt(root, fake);
-  const file = join(root, "arena", "league", "standings.json");
-  const standings = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
-  const others = opponents(id, setups, standings, engine.sha256);
+  const others = opponents(id, setups, readRanking(root), engine.sha256);
   const matches = await playPairs(others.map((other) => [mine, other]), PULL_REQUEST_SEEDS, engine, { jobs, fake, root });
 
   const rows = others.map((other) => {
@@ -314,9 +324,11 @@ async function main(argv) {
   const fake = args.includes("--fake"); // the test stand-in engine
   const [command, ...rest] = args.filter((a) => a !== "--fake");
   if (command === "check" && rest.length === 2) {
-    const sorted = sortPullRequest(rest[0], rest[1], { login: process.env.PR_LOGIN, fork: process.env.PR_FORK === "true" });
-    console.log(sorted.lane === "normal" ? "Not an Arena pull request." : `Arena pull request accepted: ${sorted.entry ?? "an entry is removed"}`);
-    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `lane=${sorted.lane}\nentry=${sorted.entry ?? ""}\n`);
+    // The repository it is run in, so that CI can run the copy of this file from the base commit.
+    const options = { root: process.cwd(), login: process.env.PR_LOGIN, fork: process.env.PR_FORK === "true" };
+    const entry = sortPullRequest(rest[0], rest[1], options);
+    console.log(entry ? `Arena pull request accepted: ${entry}` : "Not a new Arena entry: the full checks apply.");
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `entry=${entry ?? ""}\n`);
   } else if (command === "play" && rest.length === 1 && Number.isInteger(jobs) && jobs > 0) {
     const report = await playEntry(rest[0], { jobs, fake });
     console.log(report);

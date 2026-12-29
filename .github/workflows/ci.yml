@@ -51,8 +51,8 @@ jobs:
         with:
           node-version: "22.23.4"
 
-      # An Arena pull request changes one entry file and nothing else: docs/arena-league.md, arena/league/.
-      # Such a pull request skips the build and test steps below and plays its matches. A mix fails here.
+      # A pull request that only adds one Arena entry skips the build and test steps below and plays its matches.
+      # A new entry mixed with other files fails here. See arena/league/README.md.
       - name: Arena lane
         id: lane
         if: github.event_name == 'pull_request'
@@ -61,7 +61,15 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
           PR_LOGIN: ${{ github.event.pull_request.user.login }}
           PR_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
-        run: node arena/league/league.mjs check "$BASE" "$HEAD"
+        # The script that decides the lane comes from the base commit, so a pull request cannot swap it.
+        run: |
+          lane="$(mktemp -d "$RUNNER_TEMP/lane.XXXXXX")"
+          if git cat-file -e "$BASE:arena/league/league.mjs"; then
+            git archive "$BASE" arena | tar -x -C "$lane"
+            node "$lane/arena/league/league.mjs" check "$BASE" "$HEAD"
+          else
+            echo "The base commit has no league, so the full checks apply."
+          fi
 
       - name: Say when a reviewer has to read the change
         if: github.event_name == 'pull_request'
@@ -119,30 +127,30 @@ jobs:
           node arena/league/league.mjs play "$ENTRY" --jobs 2
 
       - name: Blood check, lint and tests
-        if: steps.lane.outputs.lane != 'entry'
+        if: steps.lane.outputs.entry == ''
         run: |
           ./dev check
           ./dev lint
           ./dev test
 
       - name: WebAssembly build and engine smoke test
-        if: steps.lane.outputs.lane != 'entry'
+        if: steps.lane.outputs.entry == ''
         run: ./dev smoke
 
       - name: Site build
-        if: steps.lane.outputs.lane != 'entry'
+        if: steps.lane.outputs.entry == ''
         run: node web/build-site.mjs
 
       - name: JavaScript tests
-        if: steps.lane.outputs.lane != 'entry'
+        if: steps.lane.outputs.entry == ''
         run: node .github/scripts/run-tests.mjs
 
       - name: Determinism scenario
-        if: steps.lane.outputs.lane != 'entry'
+        if: steps.lane.outputs.entry == ''
         run: node scenarios/run.mjs --only determinism --no-bench
 
       - name: Other behaviour scenarios (reported, not enforced)
-        if: steps.lane.outputs.lane != 'entry'
+        if: steps.lane.outputs.entry == ''
         continue-on-error: true
         timeout-minutes: 3
         run: |
@@ -156,13 +164,13 @@ jobs:
 
       # Last, so that every other check has reported before this one can fail.
       - name: Public build holds only what a browser needs
-        if: steps.lane.outputs.lane != 'entry'
+        if: steps.lane.outputs.entry == ''
         run: |
           node tools/release/prepare-site.mjs .
           node tools/release/check-site.mjs build/site build/ai-ant.html
 
       - name: The built site runs in a real browser
-        if: steps.lane.outputs.lane != 'entry'
+        if: steps.lane.outputs.entry == ''
         timeout-minutes: 3
         run: node tools/gate/browser-check.mjs --serve build/site --expect-commit "$(git rev-parse --short HEAD)"
 
@@ -188,7 +196,14 @@ jobs:
 
       - name: Did the engine, the scenarios or the Arena change?
         id: changes
-        run: node tools/gate/behaviour-needed.mjs "$BASE" HEAD >> "$GITHUB_OUTPUT"
+        # The script that decides this comes from the base commit too. Without it there, everything runs.
+        run: |
+          if git cat-file -e "$BASE:tools/gate/behaviour-needed.mjs"; then
+            git show "$BASE:tools/gate/behaviour-needed.mjs" > "$RUNNER_TEMP/behaviour-needed.mjs"
+            node "$RUNNER_TEMP/behaviour-needed.mjs" "$BASE" HEAD >> "$GITHUB_OUTPUT"
+          else
+            printf 'run=true\nengine=true\n' >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: ./.github/actions/toolchain
         if: steps.changes.outputs.run != 'false'

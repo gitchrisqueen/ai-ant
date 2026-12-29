@@ -6,7 +6,7 @@ Contributions are under the [MIT licence](LICENSE). Please follow the [code of c
 ## Build
 
 You need Bash, Docker and Node.js 22. `./dev` runs the toolchain as `linux/amd64`, so an Apple Silicon Mac
-emulates it, more slowly. Nobody has tested this on a Mac.
+emulates it, more slowly. Nobody has tested that. An Intel Mac [works](https://github.com/gitchrisqueen/ai-ant/issues/3#issuecomment-8187699278).
 
 ```bash
 ./dev all              # check, test, build the engine, smoke test, build the page
@@ -123,13 +123,13 @@ The third command must print `Arena pull request accepted`. Open a pull request 
   repository, with your commit, and names you in it. Your login stays the folder name.
 - The standings are made by hand after entries are merged, so your place does not appear at once.
   The file is `arena/league/STANDINGS.md`, once the first one is made.
-- To change or remove your entry, open a pull request that changes or removes that one file.
+- Changing or removing your entry is an ordinary pull request: all the checks run and no matches are played.
 
 ### Limits
 
 | Limit | Value |
 |---|---|
-| Files changed by the pull request | 1, in your own folder |
+| Files in a new-entry pull request | 1, in your own folder |
 | Entries in one folder | 2 |
 | File size | 16 KiB |
 | File name | 3 to 24 characters of `a-z`, `0-9` and `-`, then `.json`. No `-` first or last |
