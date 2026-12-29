@@ -1,6 +1,7 @@
 // Packs, attaches and restores a site with the release workflow's own commands, against a stand-in for gh.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -186,11 +187,85 @@ test("an unknown tag, no tag and a draft release stop before the deploy", () => 
   assert.match(draft.output, /v0\.2\.0 has no GitHub Release/);
 });
 
+// Swaps the attached site file for one made by `python`, and records its digest, so only its members are wrong.
+function replaceSite({ store, release }, python) {
+  const file = join(store, "v0.2.0", SITE);
+  const script = `import io, sys, tarfile
+def add(archive, name, type=tarfile.REGTYPE, link="", data=b""):
+    info = tarfile.TarInfo(name)
+    info.type, info.linkname, info.size = type, link, len(data)
+    archive.addfile(info, io.BytesIO(data))
+with tarfile.open(sys.argv[1], "w:gz") as archive:
+    add(archive, "index.html", data=b"good")
+${python.replace(/^/gm, "    ")}
+`;
+  execFileSync("python3", ["-I", "-c", script, file]);
+  const meta = release();
+  meta.assets[SITE] = `sha256:${createHash("sha256").update(readFileSync(file)).digest("hex")}`;
+  writeFileSync(join(store, "v0.2.0", "release.json"), JSON.stringify(meta));
+}
+
+for (const [name, python] of [
+  ["a symbolic link to outside", 'add(archive, "leak", tarfile.SYMTYPE, "/etc/hostname")'],
+  ["a symbolic link to inside", 'add(archive, "copy", tarfile.SYMTYPE, "index.html")'],
+  ["a hard link", 'add(archive, "copy", tarfile.LNKTYPE, "index.html")'],
+  ["a path with ..", 'add(archive, "../escaped", data=b"x")'],
+  ["an absolute path", 'add(archive, "/escaped", data=b"x")'],
+  ["a named pipe", 'add(archive, "pipe", tarfile.FIFOTYPE)'],
+]) {
+  test(`an archive with ${name} and a matching digest is refused before anything is unpacked`, () => {
+    const planted = world();
+    replaceSite(planted, python);
+    const result = planted.restore();
+    assert.equal(result.deploys, false);
+    assert.match(result.output, /Refused a link, a special file or an outside path/);
+    assert.equal(existsSync(result.site), false);
+  });
+}
+
+test("an archive of plain files and folders, made the same way, passes", () => {
+  const planted = world();
+  replaceSite(planted, 'add(archive, "a", tarfile.DIRTYPE)\nadd(archive, "a/b..c", data=b"x")');
+  const result = planted.restore();
+  assert.ok(result.deploys, result.output);
+  assert.deepEqual(files(result.site), { "a/b..c": Buffer.from("x"), "index.html": Buffer.from("good") });
+});
+
+// Which jobs a run starts, read from the workflow's own `needs` and `if` lines. As on GitHub, a condition
+// without a status function also needs success from every job before it.
+function ran({ inputs = {}, vars = {}, outputs }) {
+  const needs = {};
+  const before = (name) => {
+    const line = job(name).match(/^    needs: (.*)$/m)?.[1] ?? "";
+    const direct = line.replace(/[[\]\s]/g, "").split(",").filter(Boolean);
+    return [...direct, ...direct.flatMap(before)];
+  };
+  for (const name of ["precheck", "release", "build", "restore", "pages", "assets", "live"]) {
+    const condition = (job(name).match(/^    if: (.*)$/m)?.[1] ?? "true").replace(/^\$\{\{|\}\}$/g, "");
+    const implicit = !condition.includes("cancelled()") && before(name).some((n) => needs[n].result !== "success");
+    const holds = new Function("needs", "inputs", "vars", "github", "cancelled", `return (${condition});`);
+    const runs = !implicit && holds(needs, inputs, vars, { ref: "refs/heads/main" }, () => false);
+    needs[name] = { result: runs ? "success" : "skipped", outputs: outputs[name] ?? {} };
+  }
+  return Object.keys(needs).filter((name) => needs[name].result === "success");
+}
+
+test("each kind of run starts the expected jobs", () => {
+  const on = { PAGES_ENABLED: "true" };
+  const named = { precheck: { should_release: "false", tag: "v0.2.0" } };
+  const normal = { precheck: { should_release: "true", tag: "" }, release: { tag: "v0.3.0" } };
+  assert.deepEqual(ran({ inputs: { tag: "v0.2.0" }, vars: on, outputs: named }), ["precheck", "build", "pages", "assets", "live"]);
+  assert.deepEqual(ran({ inputs: { tag: "v0.2.0", restore: true }, vars: on, outputs: named }), ["precheck", "restore", "pages", "live"]);
+  assert.deepEqual(ran({ vars: on, outputs: normal }), ["precheck", "release", "build", "pages", "assets", "live"]);
+  assert.deepEqual(ran({ outputs: normal }), ["precheck", "release", "build", "assets"]);
+  assert.match(job("assets"), /^    if: \$\{\{ !cancelled\(\) && needs\.build\.result == 'success' \}\}$/m);
+});
+
 test("the workflow deploys a restore only after its checks, without a build or a new permission", () => {
   assert.match(workflow, /GIVEN_TAG: \$\{\{ inputs\.tag \|\| \(inputs\.restore && 'none'\) \|\| '' \}\}/);
   assert.match(job("restore"), /^    needs: precheck\n    if: inputs\.restore\n/);
   assert.doesNotMatch(job("restore"), /permissions:|continue-on-error|actions\/checkout|tools\/|\.\/dev/);
-  assert.ok(job("restore").indexOf("actions/upload-pages-artifact@") > job("restore").indexOf("tar -xzf"));
+  assert.ok(job("restore").indexOf("actions/upload-pages-artifact@") > job("restore").indexOf("archive.extractall("));
   assert.match(job("build"), /if: \$\{\{ !cancelled\(\) && !inputs\.restore && /);
   assert.match(job("pages"), /needs: \[precheck, release, build, restore\]/);
   assert.match(job("pages"), /\(needs\.build\.result == 'success' \|\| needs\.restore\.result == 'success'\) &&/);

@@ -39,7 +39,7 @@ The owner does each step, and waits for it to finish before the next.
 6. `gh variable set PAGES_ENABLED --body true`
 7. Deploy the baseline: "Start a release run and watch it", with `tag=v0.1.0`.
 8. Check all of it. The first command must print `success`, each `curl` `200` (allow a few minutes), and the
-   release must list `ai-ant.html` and `ai-ant.html.sha256`.
+   release must list `ai-ant.html`, `ai-ant.html.sha256` and `ai-ant-site.tar.gz`.
 
    ```bash
    gh run view "${run:?}" --json jobs --jq '.jobs[] | select(.name == "pages") | .conclusion'
@@ -85,7 +85,9 @@ Start a run with an empty `tag`, as above. A green run does **not** mean somethi
 gh run view "${run:?}" --log | grep -E 'Releasing from|No release:|Releases are paused|stop"'
 ```
 
-Only "Releasing from" releases. Then check that the newest release has the new tag and both files:
+Only "Releasing from" releases. Then check that the newest release has the new tag and these files:
+`ai-ant.html`, `ai-ant.html.sha256` and `ai-ant-site.tar.gz`. The last one is expected only when Pages is on and
+the `pages` job succeeded.
 
 ```bash
 gh release view --json tagName,assets --jq '.tagName, .assets[].name'
@@ -128,7 +130,42 @@ gh release create vX.Y.Z --verify-tag --generate-notes
 ```
 
 Then start a run with `tag=vX.Y.Z` to attach the files. The same repairs a release with a file missing:
-only missing files are added, and nothing attached is ever replaced.
+only missing files are added, and nothing attached is ever replaced. If the site of that release was already
+deployed, read "Files missing after the site was deployed" first.
+
+## Files missing after the site was deployed
+
+If `pages` succeeded and `assets` failed or was cancelled, do not start a named-tag run first. It builds again,
+deploys the site again and attaches the rebuilt bytes. Run only the `assets` job of the original run. It uses
+the files that run built, which are kept for 7 days.
+
+Find the original run, and set `run` to its number:
+
+```bash
+gh run list --workflow release.yml --limit 20 --json databaseId,displayTitle,createdAt,conclusion
+```
+
+Check that its build files are still kept. This must print `false`:
+
+```bash
+gh api "repos/{owner}/{repo}/actions/runs/${run:?}/artifacts" --jq '.artifacts[] | select(.name == "release-files") | .expired'
+```
+
+Find the job, run it again and watch it:
+
+```bash
+job="$(gh run view "${run:?}" --json jobs --jq '.jobs[] | select(.name == "assets") | .databaseId')"
+gh run rerun --job "${job:?}" && sleep 10 && gh run watch "${run:?}" --exit-status
+```
+
+Check that the site file is attached. This must print `ai-ant-site.tar.gz` and its digest:
+
+```bash
+gh release view vX.Y.Z --json assets --jq '.assets[] | select(.name == "ai-ant-site.tar.gz") | .name, .digest'
+```
+
+In a run without a tag, an open `stop` issue holds this job too. Once the build files have expired, the way left
+is a run with `tag=vX.Y.Z`. It deploys the site again, from a new build.
 
 ## Merges and the `stop` label
 
@@ -145,7 +182,8 @@ only missing files are added, and nothing attached is ever replaced.
   are attached, and right before the Pages deploy. This also happens when failed jobs are run again.
 - Held in `release` ("Not releasing"): nothing was created. A later run releases once the issue is closed.
 - "Held in assets" or "Held in pages": the tag and the GitHub Release exist, but no file is attached or the site
-  stays as it was. No later run finishes that release by itself. Once the issue is closed, a person does:
+  stays as it was. No later run finishes that release by itself. If `pages` succeeded, follow "Files missing
+  after the site was deployed" once the issue is closed. Otherwise, once the issue is closed, a person does:
   "Start a release run and watch it", with `tag=vX.Y.Z`. That run attaches what is missing and deploys. Then check
   the `pages` result and the live version with the commands in step 4 of "Roll back the site".
 - Starting a run with the tag does **not** finish the release when:

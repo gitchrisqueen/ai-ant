@@ -192,8 +192,20 @@ jobs:
             echo "::error::ai-ant-site.tar.gz of $TAG does not match its recorded digest. Nothing was deployed."
             exit 1
           fi
-          mkdir site
-          tar -xzf fetched/ai-ant-site.tar.gz -C site
+          # The Pages packing step follows links, so only plain files and folders that stay inside are unpacked.
+          # One reader both checks and unpacks, and nothing is written until every member has passed.
+          python3 -I - <<'UNPACK'
+          import os, sys, tarfile
+          with tarfile.open("fetched/ai-ant-site.tar.gz") as archive:
+              members = archive.getmembers()
+              for member in members:
+                  plain = member.isfile() or member.isdir()
+                  if not plain or member.name.startswith("/") or ".." in member.name.split("/"):
+                      print("::error::Refused a link, a special file or an outside path in the archive. Nothing was deployed.")
+                      sys.exit(1)
+              os.mkdir("site")
+              archive.extractall("site", members=members, filter="data")
+          UNPACK
       # actions/upload-pages-artifact v5.0.1
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
         with:
