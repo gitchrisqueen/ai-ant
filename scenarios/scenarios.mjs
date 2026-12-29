@@ -18,6 +18,7 @@ import {
 import {
   assertAddFood,
   assertAddWalls,
+  assertInput,
   assertEraseAllFood,
   assertEraseFoodAt,
   assertNoSpawnedFood,
@@ -42,7 +43,7 @@ import {
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 10;
+export const RULES_VERSION = 11;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
@@ -1438,6 +1439,171 @@ export const queenScenario = scenario({
   },
 });
 
+// ---------------------------------------------------------------------------
+// 9. resting-ants: resting ants replace lost foragers (docs/jobs.md, section 5)
+// ---------------------------------------------------------------------------
+// Engine key 18, job switching: 0 or 1, whole world, only before the first step.
+const JOB_SWITCHING = 18;
+
+/** A new world, with key 18 on if asked, or null if the engine refuses the key. */
+function jobWorld(engine, opts, on) {
+  const w = createOrThrow(engine, opts);
+  if (!on || w.set(0, JOB_SWITCHING, 1)) return w;
+  w.free();
+  return null;
+}
+
+function outsideCount(w, buf) {
+  const n = w.readAnts(buf);
+  let outside = 0;
+  for (let i = 0; i < n; i++) if (Math.round(buf[i * ANT_STRIDE + 3]) !== ANT_STATE.NEST) outside++;
+  return outside;
+}
+
+/**
+ * Removes half of the outside ants, one at a time, with a circle that holds only that ant.
+ * Takes ants past the nest disk first, so that no resting ant goes with them.
+ */
+function removeHalfOutside(w, buf, label) {
+  const nest = findNest(w, 0);
+  const before = w.readAnts(buf);
+  const outside = [];
+  for (let i = 0; i < before; i++) {
+    const o = i * ANT_STRIDE;
+    if (Math.round(buf[o + 3]) === ANT_STATE.NEST) continue;
+    const far = Math.hypot(buf[o] - nest.x, buf[o + 1] - nest.y) > 24;
+    outside.push({ x: buf[o], y: buf[o + 1], id: buf[o + 7], far });
+  }
+  const old = outside.length;
+  // Every other id first, so that the choice does not favour a place or an age.
+  outside.sort((a, b) => b.far - a.far || (a.id % 2) - (b.id % 2) || a.id - b.id);
+  for (const a of outside.slice(0, Math.floor(old / 2))) assertInput(w, INPUT.REMOVE_ANTS, a.x, a.y, 0.01, label);
+  const removed = before - w.readAnts(buf);
+  const left = outsideCount(w, buf);
+  if (old === 0 || old - left < Math.floor(old / 2) || removed > Math.ceil(old * 0.55)) {
+    throw new Error(`Intervention failed: ${label} removed ${removed} ants, ${old} outside before and ${left} after`);
+  }
+  return { old, left, removed };
+}
+
+export const restingAntsScenario = scenario({
+  name: "resting-ants",
+  passRule:
+    "resting ants replace lost foragers, with key 18 (job switching). The engine takes key 18 in every seed. Recovery: 1000 ants, rules brain, ant limit 1000 so that nothing is laid, two heaps of 20000; after 60 s half of the outside ants are removed; the outside count is back to 70% of the number before the removal within 20 s with key 18 on, and not with it off, in >= 80% seeds (quick: 30 s before the removal, small world), and no ant is born in any such run. Page defaults (2 colonies, rules and network brain, 100 ants each, ant limit 20000), 10 minutes, sampled every second over the second half: ants outside are older than resting ants by >= 0.08 of a life span with key 18 on in >= 80% seeds and by < 0.04 with it off in >= 80% seeds; food delivered with key 18 on is >= 90% of off in >= 80% seeds (quick: 1 minute)",
+  runSeed(engine, seed, quick) {
+    const { width, height, foodDist, margin } = worldDims(quick);
+    const ants = 1000;
+    const warmTicks = quick ? 900 : 1800;
+    const windowTicks = 600; // 20 s
+    const longTicks = quick ? 1800 : 18000;
+    const statsBuf = new Float32Array(STATS_LEN);
+    const buf = new Float32Array(20000 * ANT_STRIDE);
+
+    /** One removal. A limit equal to the ants holds laying at zero: there is no free place for an egg. */
+    const recovery = (on, limit) => {
+      const w = jobWorld(engine, { seed, width, height, maxAnts: limit, colonies: 1 }, on);
+      if (!w) return null;
+      try {
+        assertSet(w, 0, SETTING.START_ADULTS, ants, "START_ADULTS", statsBuf);
+        const nest = findNest(w, 0);
+        const [s1, s2] = pickTwoFoodSites(nest, w.width, w.height, Math.min(150, foodDist), margin);
+        assertAddFood(w, s1.x, s1.y, 20000, "resting-ants food 1");
+        assertAddFood(w, s2.x, s2.y, 20000, "resting-ants food 2");
+        w.step(warmTicks);
+        const { old, left, removed } = removeHalfOutside(w, buf, "resting-ants removal");
+        let best = left / old;
+        let backAt = null;
+        for (let t = 30; t <= windowTicks; t += 30) {
+          w.step(30);
+          const ratio = outsideCount(w, buf) / old;
+          best = Math.max(best, ratio);
+          if (backAt === null && ratio >= 0.7) backAt = t / 30;
+        }
+        const born = readStatsOrThrow(w, 0, statsBuf)[STAT.TOTAL_BIRTHS] - ants;
+        return { old, left, removed, best, backAt, born, end: outsideCount(w, buf) / old };
+      } finally {
+        w.free();
+      }
+    };
+
+    /** Ten minutes of the page's own settings. */
+    const long = (on) => {
+      const w = jobWorld(
+        engine,
+        { seed, width, height, maxAnts: 20000, colonies: 2, brain0: BRAIN.RULES, brain1: BRAIN.NET },
+        on,
+      );
+      if (!w) return null;
+      try {
+        const gaps = [];
+        for (let t = 30; t <= longTicks; t += 30) {
+          w.step(30);
+          if (t <= longTicks / 2) continue;
+          const n = w.readAnts(buf);
+          const out = [];
+          const rest = [];
+          for (let i = 0; i < n; i++) {
+            const o = i * ANT_STRIDE;
+            (Math.round(buf[o + 3]) === ANT_STATE.NEST ? rest : out).push(buf[o + 5]);
+          }
+          if (out.length && rest.length) gaps.push(mean(out) - mean(rest));
+        }
+        return {
+          delivered: getDelivered(w, 0, statsBuf) + getDelivered(w, 1, statsBuf),
+          alive: w.readAnts(buf),
+          ageGap: gaps.length ? mean(gaps) : null,
+        };
+      } finally {
+        w.free();
+      }
+    };
+
+    const off = recovery(false, ants);
+    const on = recovery(true, ants);
+    // Not judged: the same removals with room to lay, to show that holding laying at zero is not what decides.
+    const offLaying = recovery(false, 5000);
+    const onLaying = recovery(true, 5000);
+    return { seed, refused: on === null, off, on, offLaying, onLaying, longOff: long(false), longOn: long(true) };
+  },
+  aggregate(perSeed) {
+    const back = (r) => Boolean(r) && r.backAt !== null;
+    const count = (test) => perSeed.filter(test).length;
+    const n = perSeed.length;
+    const gap = (r) => r?.ageGap ?? NaN;
+    const share = (r) => (r.longOn && r.longOff.delivered > 0 ? r.longOn.delivered / r.longOff.delivered : NaN);
+    const med = (values) => {
+      const known = values.filter(Number.isFinite);
+      return known.length ? median(known) : NaN;
+    };
+    const clauses = {
+      engineTakesKey: perSeed.every((r) => !r.refused),
+      layingOff: perSeed.every((r) => r.off.born === 0 && (r.refused || r.on.born === 0)),
+      recoversOnlyWithKey: atLeast(perSeed, 0.8, (r) => back(r.on) && !back(r.off)),
+      outsideOlder: atLeast(perSeed, 0.8, (r) => gap(r.longOn) >= 0.08),
+      noAgeGapWithoutKey: atLeast(perSeed, 0.8, (r) => gap(r.longOff) < 0.04),
+      noHarm: atLeast(perSeed, 0.8, (r) => share(r) >= 0.9),
+    };
+    const metrics = {
+      backOn: count((r) => back(r.on)),
+      backOff: count((r) => back(r.off)),
+      backOnLaying: count((r) => back(r.onLaying)),
+      backOffLaying: count((r) => back(r.offLaying)),
+      medBestOn: med(perSeed.map((r) => r.on?.best)),
+      medBestOff: med(perSeed.map((r) => r.off.best)),
+      medGapOn: med(perSeed.map((r) => gap(r.longOn))),
+      medGapOff: med(perSeed.map((r) => gap(r.longOff))),
+      medDelivered: med(perSeed.map(share)),
+    };
+    const summary =
+      (clauses.engineTakesKey ? "" : "engine refuses key 18; ") +
+      `back to 70% in 20 s: ${metrics.backOn}/${n} on, ${metrics.backOff}/${n} off ` +
+      `(with room to lay ${metrics.backOnLaying}/${n} on, ${metrics.backOffLaying}/${n} off); ` +
+      `outside minus resting age ${fmt(metrics.medGapOn, 3)} on, ${fmt(metrics.medGapOff, 3)} off; ` +
+      `food delivered on/off ${fmt(metrics.medDelivered, 2)}`;
+    return { clauses, summary, metrics };
+  },
+});
+
 export const ALL_SCENARIOS = [
   determinismScenario,
   trailScenario,
@@ -1448,4 +1614,5 @@ export const ALL_SCENARIOS = [
   inheritGenesScenario,
   surviveScenario,
   queenScenario,
+  restingAntsScenario,
 ];

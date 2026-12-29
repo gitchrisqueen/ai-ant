@@ -81,6 +81,15 @@ const RECORDS = [
   ]],
   // One young ant in the whole run, and nothing else wrong.
   ["oneYoung", "queen", ["workersFromQueen"], [{ seed: 1, brains: { rules: ONE_YOUNG, network: ONE_YOUNG } }]],
+  // The slider puts ants back out, ages do not differ and less food comes home.
+  ["sliderOnly", "resting-ants", ["recoversOnlyWithKey", "outsideOlder", "noHarm"], [
+    {
+      seed: 1, refused: false,
+      off: { born: 0, backAt: 1, best: 0.8 }, on: { born: 0, backAt: 1, best: 0.8 },
+      offLaying: { backAt: 1 }, onLaying: { backAt: 1 },
+      longOff: { delivered: 100, ageGap: 0 }, longOn: { delivered: 50, ageGap: 0 },
+    },
+  ]],
 ];
 
 let bad = 0;

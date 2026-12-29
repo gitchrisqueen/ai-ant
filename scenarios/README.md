@@ -43,3 +43,28 @@ The test sets key 9 = 2 itself, before the first step. One colony per world, bot
 
 `inherit-selection` was removed: it never passed, and one queen replaces that rule. Key 9 = 0 and 1 (workers
 breed) still work in the engine, but no scenario now checks that they give different results.
+
+## resting-ants
+
+Resting ants replace lost foragers. It tests engine key 18, job switching, from [`docs/jobs.md`](../docs/jobs.md)
+(section 5). Each clause must hold in at least 8 of 10 seeds unless it says every seed.
+
+| Clause | Passes when |
+|---|---|
+| `engineTakesKey` | Every seed: `ant_set` accepts key 18 before the first step |
+| `layingOff` | Every seed: no ant is born in a recovery run |
+| `recoversOnlyWithKey` | 1,000 ants, half of the outside ants removed after 60 s: the outside count is back to 70% of the old number within 20 s with key 18 on, and not with it off |
+| `outsideOlder` | Page defaults, 10 minutes, second half: outside ants are older than resting ants by at least 0.08 of a life span, key 18 on |
+| `noAgeGapWithoutKey` | The same difference is under 0.04 with key 18 off |
+| `noHarm` | Page defaults, 10 minutes: food delivered with key 18 on is at least 90% of off |
+
+Laying has no key. The recovery runs hold it at zero with an ant limit of 1,000, the number of ants: there is no free
+place for an egg until an ant is gone, and an egg laid after the removal takes 40 s to hatch, longer than the 20 s window.
+The same removals with a limit of 5,000 are run and counted in the summary, not judged.
+
+Page defaults are two colonies of 100 ants, rules brain and network brain, in one world.
+
+With key 18 off, the colony setting for the share outside (key 5, 0.35) fills the gap itself: by its own arithmetic
+it puts about 82% of the old number outside again. So `recoversOnlyWithKey` is expected to fail for as long as that
+setting works this way.
+
