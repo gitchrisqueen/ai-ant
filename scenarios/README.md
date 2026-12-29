@@ -132,7 +132,8 @@ only if the engine counts it: stats slot 23 (`ant_read_stats` with room for 24),
   (`ant_read_moods`) is coming or biting must be within 24 units of a spider (`ant_read_creatures`), and every
   40-ant run must have such an ant. This rests on the moods the engine reports.
 
-An engine without a spider refuses input 6, and every clause fails.
+An engine without a spider refuses input 6, and every clause fails. It is listed as a known failure because
+the engine has no spider yet.
 
 ## full-map
 

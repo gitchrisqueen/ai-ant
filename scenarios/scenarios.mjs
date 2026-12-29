@@ -1590,8 +1590,13 @@ const SPIDER_DISTANCE = 40;
 const SPIDER_TICKS = 2700;
 const SPIDER_SENSE = 24;
 
-/** One colony of `ants` ants and one spider 40 units from the nest. Null if the engine refuses it. */
+// The shared loader keeps these optional, so that it still loads an older engine. This scenario needs them.
+const SPIDER_EXPORTS = ["ant_read_creatures", "ant_read_moods"];
+
+/** One colony of `ants` ants and one spider 40 units from the nest. Null if the engine has no spider. */
 function spiderFight(engine, seed, quick, ants, fight) {
+  const have = new Set(WebAssembly.Module.exports(engine.module).map((x) => x.name));
+  if (!SPIDER_EXPORTS.every((name) => have.has(name))) return null;
   const { width, height } = worldDims(quick);
   const w = createOrThrow(engine, { seed, width, height, maxAnts: ants, colonies: 1 });
   try {
