@@ -753,6 +753,95 @@ input[type="range"] {
   display: none !important;
 }
 
+/* A watched Arena match: its bar above the field, and nothing that would change the run */
+.is-watching .edits-run,
+body:not(.is-watching) .watch-only {
+  display: none !important;
+}
+
+.watch-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.watch-head,
+.watch-sides,
+.watch-actions,
+.watch-link {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.watch-head,
+.watch-sides {
+  gap: 4px 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.watch-sides strong {
+  margin-right: 10px;
+}
+
+.watch-text {
+  margin: 0;
+}
+
+.watch-text:empty {
+  display: none;
+}
+
+.watch-verdict {
+  font-weight: 600;
+}
+
+.watch-actions,
+.watch-link {
+  align-items: center;
+  gap: 6px;
+}
+
+.watch-actions p {
+  margin: 0;
+}
+
+.watch-link {
+  flex: 1 1 260px;
+}
+
+.watch-link input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+#view-arena > p {
+  margin: 0;
+}
+
+#watch-details p {
+  margin: 4px 0 0;
+}
+
+.arena-rows {
+  width: 100%;
+}
+
+#arena-row-detail {
+  overflow-wrap: anywhere;
+}
+
+/* On a touch phone the two tools a match allows are under the field, so the panel would be empty */
+@media (pointer: coarse) and (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .is-watching .world-tools {
+    display: none;
+  }
+}
+
 /* Tablet breakpoint (<= 1024px) */
 @media (max-width: 1024px) {
   .workspace {
@@ -1137,7 +1226,8 @@ button.term-link:hover:not(:disabled) {
 }
 
 .chart-head button.term-link,
-.stage-metrics button.term-link {
+.stage-metrics button.term-link,
+.watch-head button.term-link {
   font-size: inherit;
   font-family: inherit;
 }
@@ -1187,5 +1277,170 @@ button.term-link:hover:not(:disabled) {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Side-view nest cutaway panel */
+.stage-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.nest-toggle {
+  font-size: 12px;
+  padding: 2px 8px;
+  min-height: 26px;
+}
+
+.nest-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.nest-panel[hidden] {
+  display: none;
+}
+
+.nest-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nest-title {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.nest-close {
+  font-size: 12px;
+  padding: 2px 8px;
+  min-height: 26px;
+}
+
+.nest-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.nest-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.nest-grid.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.nest-card {
+  margin: 0;
+  padding: 7px 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-left-width: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nest-card.col-a {
+  border-left-color: var(--accent-a);
+}
+
+.nest-card.col-b {
+  border-left-color: var(--accent-b);
+}
+
+.nest-card[hidden] {
+  display: none;
+}
+
+.nest-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nest-canvas {
+  display: block;
+  width: 100%;
+  height: 172px;
+  border: 1px solid var(--border);
+}
+
+.nest-summary {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 1200px) {
+  .stage-col.has-nest {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 292px;
+    gap: 8px 12px;
+    align-content: start;
+  }
+
+  .stage-col.has-nest > .stage-main {
+    grid-column: 1;
+  }
+
+  .stage-col.has-nest > .nest-panel {
+    grid-column: 2;
+    align-self: start;
+  }
+
+  .stage-col.has-nest > .inst-section {
+    grid-column: 1 / -1;
+  }
+
+  .stage-col.has-nest .nest-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .nest-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (pointer: coarse) and (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .stage-main {
+    gap: 6px;
+  }
+
+  .nest-toggle {
+    position: relative;
+  }
+
+  .nest-toggle::after {
+    content: "";
+    position: absolute;
+    /* Upwards only half the row gap, or it covers the glossary links above. */
+    inset: -3px 0 -10px;
+  }
+
+  .nest-close {
+    min-height: 44px;
   }
 }

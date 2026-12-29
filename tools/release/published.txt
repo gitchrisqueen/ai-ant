@@ -26,6 +26,8 @@ simulation/ant.wasm
 simulation/ants.js
 simulation/app.js
 simulation/arena-entries.json
+simulation/arena-match.js
+simulation/arena-view.js
 simulation/arena/index.js
 simulation/camera.js
 simulation/charts.js
@@ -39,6 +41,7 @@ simulation/host.mjs
 simulation/index.html
 simulation/labels.js
 simulation/motion.js
+simulation/nest.js
 simulation/recording.js
 simulation/renderer.js
 simulation/runlog.js

@@ -6,6 +6,7 @@ The page, in plain JavaScript with no framework.
 |---|---|
 | `index.html`, `styles.css` | Layout and look |
 | `app.js` | Simulation loop, controls, inspector, Arena view |
+| `arena-match.js`, `arena-view.js` | Watching an Arena match, replaying a results file and match links |
 | `renderer.js` | Draws the world with WebGL2 |
 | `charts.js` | Population, food and gene charts |
 | `engine.js` | Loads the engine, or the stand-in when there is no module |

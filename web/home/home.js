@@ -31,7 +31,7 @@
     load();
     video.muted = true;
     // A browser may refuse (iPhone in Low Power Mode does). The button then stays on "Play".
-    video.play()?.catch(label);
+    return video.play()?.catch(label);
   }
 
   video.addEventListener("playing", () => {
@@ -42,7 +42,9 @@
   button.addEventListener("click", () => (video.paused ? play() : video.pause()));
   button.hidden = false;
 
-  if (figure.dataset.autoplay !== "yes" || calm() || saving()) return;
+  // tools/gate/browser-check.mjs waits for this.
+  const ready = () => (document.documentElement.dataset.ready = "yes");
+  if (figure.dataset.autoplay !== "yes" || calm() || saving()) return void ready();
   // Not before the still picture is on screen: the page has loaded, the picture is decoded, a frame
   // has been drawn, and a moment has passed for the screen to show it.
   const loadedPage = new Promise((resolve) => {
@@ -51,5 +53,5 @@
   });
   loadedPage
     .then(() => still.decode?.().catch(() => {}))
-    .then(() => requestAnimationFrame(() => setTimeout(play, 300)));
+    .then(() => requestAnimationFrame(() => setTimeout(() => Promise.resolve(play()).then(ready), 300)));
 })();

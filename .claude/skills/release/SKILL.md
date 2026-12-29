@@ -1,6 +1,6 @@
 ---
 name: release
-description: How versions, releases and the Pages site work here, and how to undo one. Use for release failures, rollbacks, the baseline tag or enabling Pages.
+description: How versions, releases and the Pages site work here, how to undo one, and how to merge while a `stop` issue is open. Use for release failures, rollbacks, recovery merges, the `stop` label, the baseline tag or enabling Pages. Not for ordinary pull request review.
 ---
 
 # Releases
@@ -118,6 +118,16 @@ gh release create vX.Y.Z --verify-tag --generate-notes
 
 Then start a run with `tag=vX.Y.Z` to attach the files. The same repairs a release with a file missing:
 only missing files are added, and nothing attached is ever replaced.
+
+## Merges and the `stop` label
+
+- The required checks are `blood` and, from when the repository setting is on, `behaviour`.
+- A pull request from a fork is never merged directly. It is read, then a maintainer makes it again on a branch
+  and credits the author.
+- While an issue labelled `stop` is open, `tools/gate/verify-pr.sh` passes only a proven pure revert, with
+  `--recovery`. The release workflow does not read the label yet: pause releases with `RELEASES_PAUSED`.
+- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: the live-site
+  check, restoring the last good site, finishing a half-done release, `stop` halting deploys and an outside watcher.
 
 ## Pages
 

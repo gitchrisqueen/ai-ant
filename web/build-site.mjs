@@ -156,7 +156,7 @@ export function assembleSingleHtml({ htmlTemplate, cssText, hostSource, wasmByte
     bundle += `  globalThis.__AI_ANT_WASM_B64__ = ${safeJsonForScript(wasmBytes.toString("base64"))};\n`;
   }
   if (arenaSource) {
-    const arenaExports = ["checkEntry", "playMatch", "runTournament"];
+    const arenaExports = ["checkEntry", "playMatch", "runTournament", "scoreColonies", "sha256Hex"];
     if (/^export\s+(?:async\s+)?function\s+createMatch\b/m.test(arenaSource)) {
       arenaExports.push("createMatch");
     }
@@ -395,9 +395,34 @@ export async function buildSite(options = {}) {
     {
       id: "./charts.js",
       src: readFileSync(join(webDir, "charts.js"), "utf8"),
-      exports: ["GENE_LABELS", "drawPopulationChart", "drawGenesChart", "getGeneColor"],
+      exports: ["GENE_LABELS", "setupCanvas", "drawPopulationChart", "drawGenesChart", "getGeneColor"],
+    },
+    {
+      id: "./nest.js",
+      src: readFileSync(join(webDir, "nest.js"), "utf8"),
+      exports: [
+        "MAX_MARKS",
+        "REDRAW_INTERVAL_MS",
+        "STORAGE_KEY",
+        "ILLUSTRATION_NOTE",
+        "SLOTS",
+        "readSavedOpen",
+        "writeSavedOpen",
+        "countAntsAtHome",
+        "readColonyNest",
+        "planChamberMarks",
+        "formatNestSummary",
+        "drawNestCrossSection",
+        "createNestView",
+      ],
     },
     { id: "./flags.js", src: flagsSource, exports: ["AI_MODELS"] },
+    {
+      id: "./arena-match.js",
+      src: readFileSync(join(webDir, "arena-match.js"), "utf8"),
+      exports: ["createWatch", "replayVerdict", "standing", "outcome", "readResults", "encodeLink", "decodeLink", "MAX_RESULTS_BYTES"],
+    },
+    { id: "./arena-view.js", src: readFileSync(join(webDir, "arena-view.js"), "utf8"), exports: ["mountArenaViewer"] },
     {
       id: "./app.js",
       src: readFileSync(join(webDir, "app.js"), "utf8"),

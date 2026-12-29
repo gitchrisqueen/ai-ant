@@ -21,7 +21,9 @@ import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay } from "./runlog.js";
 import { buildWorld, createCheck, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
 import { createRenderer } from "./renderer.js";
+import { mountArenaViewer } from "./arena-view.js";
 import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
+import { createNestView } from "./nest.js";
 
 const TICK_MS = 1000 / 30;
 const MAX_FRAME_SIM_MS = 22;
@@ -90,6 +92,7 @@ async function boot() {
     // The spoken name holds the visible word (WCAG 2.5.3)
     btnTheme.setAttribute("aria-label", `${btnTheme.textContent} theme`);
     renderGeneLegend();
+    if (typeof updateNest === "function") updateNest(true);
   }
 
   // State
@@ -182,8 +185,10 @@ async function boot() {
 
   const worldSize = () => ({ width: WORLD_W, height: WORLD_H, maxAnts: maxAntsCap });
   let loadToken = 0; // a restart or another file abandons a recording still being checked
+  let parked = null; // the living colony, kept as it was while a match is on the field
 
   function createFreshWorld(customStartAdults) {
+    if (state.watch) return state.watch.restart(); // R restarts the match on the field
     if (state.world) {
       state.world.free();
       state.world = null;
@@ -220,6 +225,7 @@ async function boot() {
     sampleHistoryIfNeeded(true);
     updateStatsUI();
     updateCharts();
+    updateNest(true);
   }
 
   function readAllBuffers() {
@@ -354,6 +360,31 @@ async function boot() {
   }
   wideScreen.addEventListener("change", placeCharts);
 
+  // Side-view nest cutaway beside the field
+  const nestView = createNestView({
+    panel: document.getElementById("nest-panel"),
+    toggleBtn: document.getElementById("btn-nest-view"),
+    stageCol: document.querySelector(".stage-col"),
+    onToggle: () => {
+      syncCanvasSize();
+      updateNest(true);
+    },
+  });
+
+  function updateNest(force = false, now = performance.now()) {
+    if (!state.world || !nestView.isOpen()) return;
+    nestView.update({
+      now,
+      stats0,
+      stats1,
+      antsBuf,
+      antCount: state.lastAntCount,
+      hasColony1: state.colonies === 2,
+      isDark: theme === "dark",
+      force,
+    });
+  }
+
   // --- Ant Inspector ---
   const inspEmpty = document.getElementById("inspector-empty");
   const inspDetail = document.getElementById("inspector-detail");
@@ -462,9 +493,11 @@ async function boot() {
   const legendPopB = document.getElementById("legend-pop-b");
 
   function setPaused(p) {
-    state.paused = p;
-    btnPause.textContent = p ? "Resume" : "Pause";
-    btnPause.setAttribute("aria-pressed", String(p));
+    const over = Boolean(state.watch?.over); // a finished match cannot go on
+    state.paused = p || over;
+    btnPause.textContent = state.paused ? "Resume" : "Pause";
+    btnPause.setAttribute("aria-pressed", String(state.paused));
+    btnPause.disabled = over;
   }
 
   btnPause.addEventListener("click", () => setPaused(!state.paused));
@@ -556,6 +589,7 @@ async function boot() {
   const valBrush = document.getElementById("val-brush");
 
   function setTool(t) {
+    if (state.watch && t !== "inspect" && t !== "pan") return; // a watched match is not changed
     state.tool = t;
     for (const b of toolBtns) {
       b.setAttribute("aria-pressed", String(b.dataset.tool === t));
@@ -1224,7 +1258,8 @@ async function boot() {
       }
     }
     slot.instance = null;
-    if (slot.recorder) state.run?.strategists.push(slot.recorder.exportLog());
+    // While a match is on the field, the log belongs to the parked colony
+    if (slot.recorder) (parked ?? state).run?.strategists.push(slot.recorder.exportLog());
     slot.recorder = null;
     slot.appliedLog = [];
     slot.decisionCount = 0;
@@ -1511,7 +1546,7 @@ async function boot() {
   }
 
   function maybePollStrategist(now) {
-    if (state.paused || !state.world) return;
+    if (state.paused || !state.world || state.watch) return;
     for (const slot of stratSlots) {
       const c = slot.colIdx;
       if (!slot.instance || (slot.mode !== "scripted" && slot.mode !== "ai")) continue;
@@ -1683,6 +1718,7 @@ async function boot() {
   const arenaOutput = document.getElementById("arena-output");
   const btnArenaRun = document.getElementById("btn-arena-run");
   const btnArenaCancel = document.getElementById("btn-arena-cancel");
+  const btnArenaWatch = document.getElementById("btn-arena-watch");
   const arenaProgress = document.getElementById("arena-progress");
   let arenaSetupDone = false;
   let activeArenaCancel = null;
@@ -1711,6 +1747,28 @@ async function boot() {
     }
   }
 
+  // The two entries, seed and length in the Arena form, or null with the reason shown
+  function readArenaSetup() {
+    const a = validateArenaJson(arenaJsonA, arenaValidA);
+    const b = validateArenaJson(arenaJsonB, arenaValidB);
+    if (!a || !b) return null;
+
+    // Enforce browser tick limit in JavaScript (not only HTML min/max attributes)
+    const ticks = Number(document.getElementById("arena-ticks").value);
+    if (!Number.isFinite(ticks) || !Number.isInteger(ticks) || ticks < ARENA_MIN_TICKS || ticks > ARENA_MAX_TICKS) {
+      arenaProgress.textContent = `Ticks must be an integer between ${ARENA_MIN_TICKS} and ${ARENA_MAX_TICKS}.`;
+      return null;
+    }
+    // Refused, not wrapped: the match must be scored on the seed the visitor sees.
+    const seed = parseSeed(document.getElementById("arena-seed").value);
+    if (seed === null) {
+      arenaProgress.textContent = SEED_MESSAGE;
+      arenaOutput.classList.add("hidden");
+      return null;
+    }
+    return { a, b, seed, ticks };
+  }
+
   async function openArenaView() {
     if (activeArenaCancel) return; // a match is running: leave its controls as they are
     const mod = await tryLoadArenaModule();
@@ -1723,8 +1781,8 @@ async function boot() {
     // The stand-in does not match the engine's hashes, so its scores would mean nothing.
     arenaStatus.textContent = loaded.isStandin
       ? "Scored matches are off: the page is running its JavaScript stand-in, not the WebAssembly engine. You can still check entries below."
-      : "Arena ready (running on the WebAssembly engine). Pick two entries or paste JSON below.";
-    btnArenaRun.disabled = loaded.isStandin;
+      : "Ready. Pick two colonies below, or paste your own setups.";
+    btnArenaRun.disabled = btnArenaWatch.disabled = loaded.isStandin;
     arenaControls.classList.remove("hidden");
 
     if (!arenaSetupDone) {
@@ -1762,24 +1820,9 @@ async function boot() {
 
       btnArenaRun.addEventListener("click", async () => {
         if (loaded.isStandin) return;
-        const entryA = validateArenaJson(arenaJsonA, arenaValidA);
-        const entryB = validateArenaJson(arenaJsonB, arenaValidB);
-        if (!entryA || !entryB) return;
-
-        // Enforce browser tick limit in JavaScript (not only HTML min/max attributes)
-        const rawTicks = Number(document.getElementById("arena-ticks").value);
-        if (!Number.isFinite(rawTicks) || !Number.isInteger(rawTicks) || rawTicks < ARENA_MIN_TICKS || rawTicks > ARENA_MAX_TICKS) {
-          arenaProgress.textContent = `Ticks must be an integer between ${ARENA_MIN_TICKS} and ${ARENA_MAX_TICKS}.`;
-          return;
-        }
-        // Refused, not wrapped: the match must be scored on the seed the visitor sees.
-        const seed = parseSeed(document.getElementById("arena-seed").value);
-        if (seed === null) {
-          arenaProgress.textContent = SEED_MESSAGE;
-          arenaOutput.classList.add("hidden");
-          return;
-        }
-        const ticks = rawTicks;
+        const setup = readArenaSetup();
+        if (!setup) return;
+        const { a: entryA, b: entryB, seed, ticks } = setup;
 
         let cancelled = false;
         let matchHandle = null;
@@ -1794,7 +1837,7 @@ async function boot() {
           }
         };
 
-        btnArenaRun.disabled = true;
+        btnArenaRun.disabled = btnArenaWatch.disabled = true;
         btnArenaCancel.classList.remove("hidden");
         arenaOutput.classList.remove("hidden");
         arenaOutput.textContent = "Running match…";
@@ -1851,7 +1894,7 @@ async function boot() {
           arenaOutput.textContent = `Match failed: ${err && err.message ? err.message : String(err)}`;
         } finally {
           activeArenaCancel = null;
-          btnArenaRun.disabled = loaded.isStandin;
+          btnArenaRun.disabled = btnArenaWatch.disabled = loaded.isStandin;
           btnArenaCancel.classList.add("hidden");
         }
       });
@@ -1887,20 +1930,26 @@ async function boot() {
   }
   document.getElementById("btn-back-glossary").addEventListener("click", closeGlossary);
 
-  function switchMode(mode) {
-    // An Arena match keeps running behind the glossary
-    if (mode !== "arena" && mode !== "glossary" && typeof activeArenaCancel === "function") {
-      activeArenaCancel();
-    }
-    state.activeMode = mode;
+  // A watched match is drawn on the living view, but it belongs to the Arena
+  function markMode() {
+    const shown = state.watch && state.activeMode === "living" ? "arena" : state.activeMode;
     for (const b of modeBtns) {
-      const active = b.dataset.mode === mode;
+      const active = b.dataset.mode === shown;
       b.classList.toggle("is-active", active);
       if (active) {
         b.setAttribute("aria-current", "page");
         document.title = `AI_ANT — ${b.dataset.title}`;
       } else b.removeAttribute("aria-current");
     }
+  }
+
+  function switchMode(mode) {
+    // An Arena match keeps running behind the glossary
+    if (mode !== "arena" && mode !== "glossary" && typeof activeArenaCancel === "function") {
+      activeArenaCancel();
+    }
+    state.activeMode = mode;
+    markMode();
     viewLiving.classList.toggle("hidden", mode !== "living");
     viewComing.classList.toggle("hidden", !(mode in COMING_MODES));
     viewArena.classList.toggle("hidden", mode !== "arena");
@@ -1954,9 +2003,14 @@ async function boot() {
     else if (ev.key === "-" || ev.key === "_") zoomBy(1 / 1.5);
     else if (ev.key === "0") btnZoomReset.click();
     else if (ev.key === "r" || ev.key === "R") createFreshWorld();
+    else if (ev.key === "n" || ev.key === "N") {
+      if (!ev.repeat) nestView.toggle();
+    }
     else if (ev.key === "Escape") {
-      state.selectedAntId = -1;
-      updateInspectorUI(null);
+      if (!ev.repeat) {
+        state.selectedAntId = -1;
+        updateInspectorUI(null);
+      }
     } else if (ev.key === "[") {
       setSpeed(state.speed === 16 ? 4 : 1);
     } else if (ev.key === "]") {
@@ -2021,15 +2075,29 @@ async function boot() {
   const resizeObserver = new ResizeObserver(() => {
     syncCanvasSize();
     updateCharts();
+    nestView.invalidate();
   });
   resizeObserver.observe(canvas);
+  const nestPanelEl = document.getElementById("nest-panel");
+  if (nestPanelEl) resizeObserver.observe(nestPanelEl);
 
   // --- Main 30-ticks/s Simulation & Render Loop ---
   let lastFrameMs = performance.now();
   let accumulatorMs = 0;
   let lastUiUpdateMs = 0;
 
+  // A fault leaves the engine's memory half changed, so nothing is read or run after one.
+  let engineFault = false;
+  function stopOnFault(err) {
+    engineFault = true;
+    engineBadge.textContent = "Engine stopped. Reload the page.";
+    engineBadge.classList.add("is-standin");
+    engineBadge.hidden = false;
+    console.error(err);
+  }
+
   function tickLoop(now) {
+    if (engineFault) return;
     requestAnimationFrame(tickLoop);
     const behindGlossary = state.activeMode === "glossary";
     if ((state.activeMode !== "living" && !behindGlossary) || !state.world) {
@@ -2057,7 +2125,11 @@ async function boot() {
           const room = state.replay ? state.replay.room(state.worldTick) : Infinity;
           const runN = Math.min(stepChunk, ticksBudget - ticksDone, room);
           if (runN <= 0) break;
-          state.worldTick = Number(state.world.step(runN));
+          try {
+            state.worldTick = Number(state.world.step(runN));
+          } catch (err) {
+            return stopOnFault(err);
+          }
           state.stale = true;
           ticksDone += runN;
           advanceReplay();
@@ -2110,6 +2182,7 @@ async function boot() {
       timeSec: state.frozen ? state.worldTick / 30 : now * 0.001,
     });
     const renderElapsed = performance.now() - renderStart;
+    updateNest(false, now);
     const totalElapsed = performance.now() - frameStart;
 
     perf.frameTimes.push(totalElapsed);
@@ -2164,6 +2237,7 @@ async function boot() {
       }
       updateStatsUI();
       updateCharts();
+      updateNest(true);
       return state.worldTick;
     },
     snapshot() {
@@ -2208,6 +2282,7 @@ async function boot() {
         avgSimMs: Number(avg(perf.simTimes).toFixed(2)),
         avgRenderMs: Number(avg(perf.renderTimes).toFixed(2)),
         samples: perf.frameTimes.length,
+        nestOpen: nestView.isOpen(),
         theme,
       };
     },
@@ -2242,12 +2317,70 @@ async function boot() {
     },
   };
 
+  // --- Watching an Arena match on the field (arena-view.js) ---
+  function redrawAll() {
+    state.worldEpoch++;
+    loadToken++;
+    camera.reset();
+    viewChanged();
+    inspEmpty.textContent = "Click any ant on the field to inspect its state and inherited genes.";
+    updateInspectorUI(null);
+    readAllBuffers();
+    updateStatsUI();
+    updateCharts();
+  }
+
+  function showMatch(world, [brain0, brain1], restart) {
+    const { world: living, worldTick, run, replay, history, stratHistory, lastSampleTick, colonies, paused, speed, tool } = state;
+    parked ??= { world: living, worldTick, run, replay, history, stratHistory, lastSampleTick, colonies, paused, speed, tool, brain0: state.brain0, brain1: state.brain1 };
+    switchMode("living");
+    setTool("inspect");
+    Object.assign(state, { watch: { restart }, world, worldTick: 0, run: createRunLog({}), replay: null, history: [], stratHistory: [], brain0, brain1, selectedAntId: -1 });
+    document.body.classList.add("is-watching");
+    markMode();
+    showColonyCount(2);
+    redrawAll();
+    sampleHistoryIfNeeded(true);
+    setPaused(false);
+  }
+
+  function hideMatch() {
+    const { paused, speed, tool, ...living } = parked;
+    parked = null;
+    Object.assign(state, living, { watch: null, selectedAntId: -1 });
+    document.body.classList.remove("is-watching");
+    markMode();
+    showColonyCount(state.colonies);
+    redrawAll();
+    setSpeed(speed);
+    setTool(tool);
+    setPaused(paused);
+  }
+
+  function finishMatch() {
+    state.watch.over = true;
+    const hadFocus = document.activeElement === btnPause;
+    setPaused(true);
+    if (hadFocus) document.getElementById("btn-watch-restart").focus({ preventScroll: true });
+  }
+
   // Start immediately — no start screen!
   applyTheme(theme);
   viewChanged();
   syncCanvasSize();
   createFreshWorld();
   placeCharts();
+  mountArenaViewer({
+    engine,
+    moduleBytes: loaded.moduleBytes,
+    isStandin: loaded.isStandin,
+    loadArena: tryLoadArenaModule,
+    readSetup: readArenaSetup,
+    showMatch,
+    hideMatch,
+    openArena: () => switchMode("arena"),
+    finish: finishMatch,
+  });
   requestAnimationFrame(tickLoop);
 }
 
