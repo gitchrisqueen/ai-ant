@@ -166,5 +166,9 @@ or scent of a world is the one with the highest mean score over the seeds.
 | `strongScentLoses` | In both worlds, scent 2 scores at least 10% under the best in 8 of 10 seeds |
 | `sameHashTwice` | The same seed and setup give the same `ant_hash` twice |
 
+It is a known failure because of the issue's test 3: the best scent is 0.5 in both Near and Far, so
+`bestScentMoves` fails (and with the scent weight of 0.5, `strongScentLoses` fails in Near too). The speed
+clauses held in both rounds of the issue's tests.
+
 The issue also asks that key 23 off keeps every `ant_hash`. A scenario sees one engine only, so the pull
 request's hash comparison covers that.
