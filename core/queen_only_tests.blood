@@ -1,0 +1,15 @@
+namespace antcore
+
+// One queen is the only breeding rule (docs/contract.md, key 9).
+
+test "queen only: key 9 refuses 0 and 1 before the first step with unchanged hash" {
+    let q = ant_new(5u32, 256u32, 160u32, 400u32, 1u32, 0u32, 0u32)
+    let start = ant_hash(q)
+    assert !ant_set(q, 0u32, 9u32, 0.0f32)
+    assert ant_hash(q) == start
+    assert !ant_set(q, 0u32, 9u32, 1.0f32)
+    assert ant_hash(q) == start
+    assert ant_set(q, 0u32, 9u32, 2.0f32)
+    assert ant_hash(q) == start
+    assert ant_free(q)
+}

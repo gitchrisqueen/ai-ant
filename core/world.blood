@@ -198,16 +198,6 @@ priv struct World {
     dep_plane: Vec<u8>
     dep_amt: Vec<f32>
 
-    // Parent selection scratch buffers (zero-alloc)
-    cand_idx: Vec<u32>
-    cand_score: Vec<u32>
-    // Parent group per colony, in top_idx from colony * max_ants: `above` sure members,
-    // then `ties` who draw for the remaining `take` places.
-    top_idx: Vec<u32>
-    pool_above: [u32; 2]
-    pool_ties: [u32; 2]
-    pool_take: [u32; 2]
-
     // Brood SoA (fixed capacity = max_ants)
     brood_count: u32
     brood_colony: Vec<u8>
@@ -408,13 +398,6 @@ priv fn world_new(
         dep_cell: Vec.filled<u32>(cap, 0u32)
         dep_plane: Vec.filled<u8>(cap, 0u8)
         dep_amt: Vec.filled<f32>(cap, 0.0f32)
-
-        cand_idx: Vec.filled<u32>(cap, 0u32)
-        cand_score: Vec.filled<u32>(cap, 0u32)
-        top_idx: Vec.filled<u32>(2u64 * cap, 0u32)
-        pool_above: [0u32, 0u32]
-        pool_ties: [0u32, 0u32]
-        pool_take: [0u32, 0u32]
 
         brood_count: 0u32
         brood_colony: Vec.filled<u8>(cap, 0u8)
@@ -623,50 +606,11 @@ priv fn rebirth_daughters(mut w: World) {
     }
 }
 
-// The random stream of the genes of a colony's first ants in a world without a queen.
-priv fn start_gene_seed(seed: u32, c: u32) -> u32 {
-    mix32(seed ^ (0x2468_ACE1u32.wrapping_add(c.wrapping_mul(0x9E37_79B9u32))))
-}
-
-// Genes of an ant that is there at the start of a world without a queen: the founder genes if
-// given, else the next founder draw of the colony's stream.
-priv fn start_genes(mut w: World, idx: u64, c: u32, rand: u32) -> u32 {
-    let cu = c.to_u64()
-    let gbase = idx * GENES
-    if w.has_founder[cu] {
-        for k in 0u64..GENES {
-            w.ant_genes[gbase + k] = w.founder_genes[cu * GENES + k]
-        }
-        return rand
-    }
-    let bkind = if c == 0u32 { w.brain0 } else { w.brain1 }
-    let tmp: [f32; 72] = [0.0f32; 72]
-    let next = founder(bkind, mut tmp, rand)
-    for k in 0u64..GENES {
-        w.ant_genes[gbase + k] = tmp[k]
-    }
-    next
-}
-
-// Before the first step: takes the queens away and gives the ants of the start the genes they
-// have without one. Ants of a colony are stored in the order they were born.
-priv fn remove_queens(mut w: World) {
-    for c in 0u32..w.colonies {
-        let rand = start_gene_seed(w.seed, c)
-        for i in 0u64..w.alive.to_u64() {
-            if w.ant_colony[i].to_u32() == c {
-                rand = start_genes(mut w, i, c, rand)
-            }
-        }
-    }
-}
-
 priv fn spawn_colony_ants(mut w: World, c: u32, count: u32) {
     let cu = c.to_u64()
     let nx = w.nest_x[cu]
     let ny = w.nest_y[cu]
     let pos_rng = mix32(w.seed ^ (0x1357_9BDFu32.wrapping_add(c.wrapping_mul(0x9E37_79B9u32))))
-    let gene_rng = start_gene_seed(w.seed, c)
     let cap_u = w.max_ants.to_u64()
 
     for _ in 0u32..count {
@@ -710,11 +654,7 @@ priv fn spawn_colony_ants(mut w: World, c: u32, count: u32) {
             w.ant_deliv_bits[wd * cap_u + idx] = 0u32
         }
 
-        if w.parent_mode == PARENTS_QUEEN {
-            born_daughter(mut w, idx, c, w.next_ant_id)
-        } else {
-            gene_rng = start_genes(mut w, idx, c, gene_rng)
-        }
+        born_daughter(mut w, idx, c, w.next_ant_id)
 
         w.next_ant_id += 1u32
         w.alive += 1u32

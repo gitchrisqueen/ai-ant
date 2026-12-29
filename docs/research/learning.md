@@ -55,7 +55,7 @@ All timings below are `[measured]` in single-threaded Node.js v22 `Float32Array`
 
 ### Why the prototype's worker-breeding shortcut biases evolution
 
-Since `defaultsVersion` 2 one queen lays every egg by default and workers do not breed. This section is about the earlier rule, which is kept for old recordings and tests.
+One queen lays every egg and workers do not breed. This section is about the earlier worker-breeding rule, which has been removed from the engine.
 
 In `docs/contract.md`, each egg's parents are chosen from the workers that brought home the most food lately (`[contract]`). That is **individual (ant-level) selection inside a genetically heterogeneous colony**.
 
