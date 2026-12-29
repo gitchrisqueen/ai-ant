@@ -32,7 +32,6 @@ simulation/arena/index.js
 simulation/camera.js
 simulation/charts.js
 simulation/engine.js
-simulation/flags.js
 simulation/food.js
 simulation/gl.js
 simulation/glossary.js
@@ -48,12 +47,7 @@ simulation/runlog.js
 simulation/sheets.js
 simulation/standin.js
 simulation/strategist-apply.js
-simulation/strategist/availability.js
-simulation/strategist/choices.js
-simulation/strategist/health.js
 simulation/strategist/index.js
-simulation/strategist/methods.js
-simulation/strategist/models.json
 simulation/strategist/prompt.js
 simulation/strategist/record.js
 simulation/strategist/schema.js

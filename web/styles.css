@@ -870,16 +870,6 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   color: var(--ink);
 }
 
-.strategist-meta {
-  font-size: 12px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  padding: 7px 9px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
 .strat-card {
   background: var(--bg);
   border: 1px solid var(--border);
@@ -1404,12 +1394,6 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
   .stage-col .chart-body {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.source-list {
-  margin: 2px 0 0;
-  padding-left: 16px;
-  overflow-wrap: anywhere;
 }
 
 /* The 2D drawing over a WebGL canvas that did not come back */

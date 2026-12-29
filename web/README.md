@@ -16,7 +16,7 @@ A new world has one queen in each colony: she lays every egg and workers never b
 | `strategist-apply.js` | Applies a strategist's answer and records the commands that took effect |
 | `home/` | The public home page, built at the site root. The simulation above is built under `simulation/` |
 | `build-site.mjs` | Writes `build/site/` and `build/ai-ant.html` |
-| `strategist/` | Optional AI model that steers one colony |
+| `strategist/` | Optional scripted strategist and decision recorder for one colony |
 
 From the repository root:
 
