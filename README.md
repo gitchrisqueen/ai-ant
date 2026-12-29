@@ -1,7 +1,7 @@
 # AI_ANT
 
 **An ant colony you can poke, in your browser.** Ants find food, leave scent, and others follow it.
-Draw a wall across a trail and see what they do.
+Add a wall across a line of ants and see what they do.
 
 **[Start the simulation](https://gitchrisqueen.github.io/ai-ant/simulation/)** · no sign-up
 
