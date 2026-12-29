@@ -11,15 +11,17 @@ The button names below are those of release 0.2.0.
 
 ## Where the controls are
 
-| Control | On a computer | On a phone |
-|---|---|---|
-| **Seed**, **Restart** | Top bar | Press **Menu** |
-| **1×**, **16×**, **Pause**, **Resume** | Top bar | Top bar |
-| **1 colony**, **Ants**, **Delivered** | **Colonies & Brains** | **Colonies & Brains**, below the field |
-| **New food appearing** | Open **Environment** | Open **Environment** |
-| **Add food**, **Add wall** | **World Tools** | **Food** and **Wall**, under the field |
-| **Erase**, **Remove ants** | **World Tools** | **World Tools**, below the field |
-| **Brush size / food amount** | **World Tools** | **World Tools** |
+| Control | Where it is |
+|---|---|
+| **1×**, **16×**, **Pause**, **Resume** | Top bar |
+| **Seed**, **Restart** | Top bar. On a phone, press **Menu** first |
+| **1 colony**, **Ants**, **Delivered** | **Colonies & Brains** |
+| **New food appearing** | Open **Environment** |
+| **Add food**, **Add wall** | **World Tools**. On a phone: **Food** and **Wall**, under the field |
+| **Erase**, **Remove ants** | **World Tools** |
+| **Brush size / food amount** | **World Tools** |
+
+On a phone, **World Tools** and **Colonies & Brains** are below the field.
 
 The clock under the field shows simulated time, as minutes and seconds. Read the times from that clock, not
 from your watch.
