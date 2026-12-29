@@ -59,12 +59,19 @@ test("text from the file stays text", () => {
 });
 
 test("a rank range that is not two ordered places is a dash", () => {
-  const shownFor = (rankRange) => readStandings({ ...real, rows: [{ ...real.rows[0], rankRange }] }).rows[0][0];
+  const shownFor = (rankRange) => readStandings({ ...real, rows: [{ ...real.rows[0], rankRange }, ...real.rows.slice(1)] }).rows[0][0];
   assert.equal(shownFor([4, 5]), "4 to 5");
   assert.equal(shownFor([3, 3]), "3");
   for (const bad of [[], [1], [1, 2, 3], [0, 1], [5, 4], [1.5, 2], ["1", "2"], null, undefined, 7]) {
     assert.equal(shownFor(bad), "—", JSON.stringify(bad));
   }
+});
+
+test("a rank range beyond the number of rows is a dash", () => {
+  const two = (rankRange) => readStandings({ ...real, rows: [{ ...real.rows[0], rankRange }, real.rows[1]] }).rows[0][0];
+  assert.equal(two([1, 2]), "1 to 2");
+  assert.equal(two([1, 3]), "—");
+  assert.equal(two([3, 3]), "—");
 });
 
 test("the Made with column appears only when a row says something", () => {
