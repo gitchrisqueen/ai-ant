@@ -12,8 +12,8 @@ node scenarios/run.mjs --only reroute --no-bench   # one test
 node scenarios/run.mjs --quick --no-bench          # smoke run, about 20 s
 ```
 
-Names: `determinism`, `trail`, `reroute`, `switch`, `growth`, `shock`, `inherit-genes`, `inherit-selection`,
-`survive`.
+Names: `determinism`, `trail`, `reroute`, `switch`, `growth`, `shock`, `inherit-genes`, `survive`,
+`queen`. (`inherit-selection` was removed: it never passed, and one queen replaces that rule.)
 
 ## Reading the result
 

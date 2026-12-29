@@ -86,7 +86,7 @@ test("the sentence about the tests reads right for any number of failures", () =
     "This is a prototype. One test still fails, and nothing here shows that colonies evolve.",
   );
   assert.match(statusNote("Prototype", tests(3)), /3 tests still fail, and nothing here shows/);
-  assert.equal(statusNote("Prototype", tests(0)), "This is a prototype.");
+  assert.equal(statusNote("Prototype", tests(0)), "This is a prototype. Nothing here shows that colonies evolve.");
 });
 
 test("the home page has no engine, no canvas and nothing from another server", async () => {

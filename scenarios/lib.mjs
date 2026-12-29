@@ -410,12 +410,6 @@ export function getDelivered(world, colony = 0, buf = new Float32Array(STATS_LEN
   return buf[STAT.TOTAL_FOOD_DELIVERED];
 }
 
-export function l2Norm(vec) {
-  let s = 0;
-  for (let i = 0; i < vec.length; i++) s += vec[i] * vec[i];
-  return Math.sqrt(s);
-}
-
 /**
  * Follows every ant tick by tick. `onPair(prev, cur)` runs for each ant present
  * before and after one tick; `prev.mark` is free for the caller and is carried

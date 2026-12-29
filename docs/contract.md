@@ -229,7 +229,7 @@ Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). Th
 export async function loadEngine(bytes)  // throws if the module has imports or lacks an export
 // engine.create({ seed, width, height, maxAnts, colonies, brain0, brain1 }) returns a world or null
 // world: step(n), readAnts(f32), readThings(f32), readField(colony, channel, u8), readStats(colony, f32),
-//        readGenes(id, f32), input(kind, x, y, value), set(colony, key, value), setFounder(colony, f32),
+//        readGenes(id, f32), readQueen(colony, f32), input(kind, x, y, value), set(colony, key, value), setFounder(colony, f32),
 //        hash(), free()
 ```
 
