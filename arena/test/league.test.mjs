@@ -1,0 +1,315 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+
+import { playMatch } from "../index.js";
+import { loadArenaEngine } from "../loader.mjs";
+import {
+  COPY_REFUSAL,
+  MAX_OPPONENTS,
+  PULL_REQUEST_SEEDS,
+  Refused,
+  madeWith,
+  opponents,
+  playEntry,
+  playKey,
+  readSetups,
+  sortPullRequest,
+  standings,
+} from "../league/league.mjs";
+
+const REPO = resolve(import.meta.dirname, "..", "..");
+const CLI = join(REPO, "arena", "league", "league.mjs");
+const MINE = "arena/league/entries/octo/my-colony.json";
+const entry = (extra = {}) =>
+  JSON.stringify({ format: 1, name: "my-colony", author: "octo", brain: 0, settings: { 5: 0.4 }, ...extra });
+
+/** A small repository with a base commit: the shipped setups and one merged entry of another author. */
+function repository(t) {
+  const root = mkdtempSync(join(tmpdir(), "ai-ant-league-test-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const put = (path, text) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  const commit = () => {
+    git("add", "-A");
+    git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "c");
+    return git("rev-parse", "HEAD");
+  };
+  git("init", "-q");
+  for (const name of ["default-rules", "fast-scouts"]) {
+    mkdirSync(join(root, "arena", "entries"), { recursive: true });
+    copyFileSync(join(REPO, "arena", "entries", `${name}.json`), join(root, "arena", "entries", `${name}.json`));
+  }
+  put("core/defaults.json", '{ "defaultsVersion": 7 }');
+  put("arena/league/entries/other/their-colony.json", entry({ author: "other", settings: { 5: 0.9 } }));
+  const base = commit();
+  const sort = (options = { login: "Octo", fork: true }) => sortPullRequest(base, commit(), { root, ...options });
+  return { root, git, put, commit, base, sort };
+}
+
+const refused = (run, pattern) => assert.throws(run, (err) => err instanceof Refused && pattern.test(err.message));
+
+test("one new entry in your own folder is accepted, and so is changing it", (t) => {
+  const { put, sort } = repository(t);
+  put(MINE, entry());
+  assert.deepEqual(sort(), { lane: "entry", entry: "octo/my-colony" });
+});
+
+test("a change without entries is the normal lane", (t) => {
+  const { put, sort } = repository(t);
+  put("README.md", "hello");
+  assert.deepEqual(sort(), { lane: "normal", entry: null });
+});
+
+test("removing your own entry is accepted and plays nothing", (t) => {
+  const { git, sort } = repository(t);
+  git("rm", "-q", "arena/league/entries/other/their-colony.json");
+  assert.deepEqual(sort({ login: "other", fork: true }), { lane: "entry", entry: null });
+});
+
+test("an entry with another file, or two entries, is refused", (t) => {
+  const { put, sort } = repository(t);
+  put(MINE, entry());
+  put("core/step.blood", "x");
+  refused(sort, /exactly one file/);
+});
+
+test("two entries are refused", (t) => {
+  const { put, sort } = repository(t);
+  put(MINE, entry());
+  put("arena/league/entries/octo/second.json", entry());
+  refused(sort, /exactly one file/);
+});
+
+test("a renamed entry is refused", (t) => {
+  const { root, sort } = repository(t);
+  mkdirSync(join(root, "arena/league/entries/octo"));
+  renameSync(join(root, "arena/league/entries/other/their-colony.json"), join(root, MINE));
+  refused(sort, /exactly one file/);
+});
+
+test("a fork cannot change or remove another author's entry", (t) => {
+  const { git, put, sort } = repository(t);
+  put("arena/league/entries/other/their-colony.json", entry({ author: "other" }));
+  refused(sort, /your own GitHub login/);
+  git("rm", "-q", "-f", "arena/league/entries/other/their-colony.json");
+  refused(sort, /your own GitHub login/);
+});
+
+test("a branch in the repository may add an entry for someone else", (t) => {
+  const { put, sort } = repository(t);
+  put(MINE, entry());
+  assert.equal(sort({ login: "maintainer", fork: false }).entry, "octo/my-colony");
+});
+
+test("path tricks are refused", async (t) => {
+  const paths = [
+    "arena/league/entries/my-colony.json",
+    "arena/league/entries/octo/deeper/my-colony.json",
+    "arena/league/entries/Octo/my-colony.json",
+    "Arena/League/Entries/octo/my-colony.json",
+    "arena/league/entries/octo/My-Colony.json",
+    "arena/league/entries/octo/my-colony.JSON",
+    "arena/league/entries/octo/my-colony.json.mjs",
+    "arena/league/entries/octo/x.test.mjs",
+    "arena/league/entries/octo/a.json",
+    "arena/league/entries/octo/a-name-that-is-far-too-long.json",
+    "arena/league/entries/octo/$(id).json",
+    "arena/league/entries/octo/x\n::warning::y.json",
+    "arena/league/entries/octo/<b>.json",
+    "arena/league/entries/..%2f/my-colony.json",
+    "arena/league/entries/house/default-rules.json",
+  ];
+  for (const path of paths) {
+    await t.test(JSON.stringify(path), (sub) => {
+      const { put, sort } = repository(sub);
+      put(path, entry());
+      refused(sort, /exactly one file/);
+    });
+  }
+});
+
+test("a symbolic link is refused", (t) => {
+  const { root, sort } = repository(t);
+  mkdirSync(join(root, "arena/league/entries/octo"));
+  symlinkSync("/etc/passwd", join(root, MINE));
+  refused(sort, /plain file/);
+});
+
+test("a link in place of your folder is refused", (t) => {
+  const { root, sort } = repository(t);
+  symlinkSync("other", join(root, "arena/league/entries/octo"));
+  refused(sort, /exactly one file/);
+});
+
+test("an executable file is refused", (t) => {
+  const { root, put, sort } = repository(t);
+  put(MINE, entry());
+  chmodSync(join(root, MINE), 0o755);
+  refused(sort, /plain file/);
+});
+
+test("a submodule is refused", (t) => {
+  const { git, base, root } = repository(t);
+  git("update-index", "--add", "--cacheinfo", `160000,${base},${MINE}`);
+  git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "c");
+  refused(() => sortPullRequest(base, git("rev-parse", "HEAD"), { root }), /plain file/);
+});
+
+test("a huge file is refused", (t) => {
+  const { put, sort } = repository(t);
+  put(MINE, entry({ notes: "x".repeat(5_000_000) }));
+  refused(sort, /at most 16384 bytes/);
+});
+
+test("a bad file is refused with codes only, never its text", (t) => {
+  const { put, sort } = repository(t);
+  put(MINE, '{"format":1,"name":"##[error]hi","author":"a","brain":0,"brain":1,"\\n::warning::":1}');
+  refused(sort, /duplicate_key \(brain\)/);
+  try {
+    sort();
+  } catch (err) {
+    assert.doesNotMatch(err.message, /##|::warning/);
+  }
+});
+
+test("a third entry in one folder is refused", (t) => {
+  const { root, put, commit } = repository(t);
+  put("arena/league/entries/octo/one.json", entry({ settings: { 5: 0.1 } }));
+  put("arena/league/entries/octo/two.json", entry({ settings: { 5: 0.2 } }));
+  const base = commit();
+  put(MINE, entry());
+  refused(() => sortPullRequest(base, commit(), { root }), /at most 2 entries/);
+});
+
+test("the command line gives one plain message and exit 1 for a mixed pull request", (t) => {
+  const { put, commit, base, root } = repository(t);
+  put(MINE, entry());
+  put("notes.txt", "x");
+  const head = commit();
+  mkdirSync(join(root, "arena", "league"), { recursive: true });
+  // The command looks at its own repository, so give the copy of it the test repository.
+  for (const file of ["cli.mjs", "index.js", "loader.mjs", "package.json", "league/league.mjs"]) copyFileSync(join(REPO, "arena", file), join(root, "arena", file));
+  const run = spawnSync(process.execPath, [join(root, "arena/league/league.mjs"), "check", base, head], { encoding: "utf8", env: { PATH: process.env.PATH } });
+  assert.equal(run.status, 1);
+  assert.equal(run.stderr.trim().split("\n").length, 1);
+  assert.match(run.stderr, /Split this pull request/);
+});
+
+test("an exact copy of a shipped setup or of an entry on the base branch is refused", async (t) => {
+  const shipped = JSON.parse(readFileSync(join(REPO, "arena", "entries", "fast-scouts.json"), "utf8"));
+  const copies = {
+    "a shipped setup under another name": { ...shipped, name: "new", author: "me", notes: "mine" },
+    "a merged entry": JSON.parse(entry({ name: "new", settings: { 5: 0.9 } })),
+    "defaults written out": { format: 1, name: "new", author: "me", brain: 0, settings: { 5: 0.35, 6: 1, 7: 0.5 } },
+    "a change the brain never reads": { ...shipped, genes: shipped.genes.map((g, i) => (i === 20 ? 1 : g)) },
+  };
+  for (const [what, copy] of Object.entries(copies)) {
+    await t.test(what, (sub) => {
+      const { put, sort } = repository(sub);
+      put(MINE, JSON.stringify(copy));
+      assert.throws(sort, { message: COPY_REFUSAL });
+    });
+  }
+});
+
+test("you may change the notes of your own entry", (t) => {
+  const { put, commit, root } = repository(t);
+  put(MINE, entry());
+  const base = commit();
+  put(MINE, entry({ notes: "made-with: ai" }));
+  assert.equal(sortPullRequest(base, commit(), { root }).entry, "octo/my-colony");
+});
+
+test("playKey agrees with the engine", async () => {
+  const { module } = await loadArenaEngine({ modulePath: join(REPO, "build", "ant.wasm") });
+  const shipped = JSON.parse(readFileSync(join(REPO, "arena", "entries", "fast-scouts.json"), "utf8"));
+  const plays = (change) => {
+    const match = playMatch(module, { ...shipped, ...change }, shipped, { seed: 101, ticks: 1800 });
+    // Stats 11 to 18 are the average genes. They name the genes and are not something the colony did.
+    return JSON.stringify([match.a.rawStats, match.b.rawStats].map((stats) => stats.filter((_, i) => i < 11 || i > 18)));
+  };
+  const changed = (brain, from, to) => ({ brain, genes: shipped.genes.map((g, i) => (i >= from && i <= to ? 1 : g)) });
+  const same = (a, b) => {
+    assert.equal(playKey({ ...shipped, ...a }), playKey({ ...shipped, ...b }));
+    assert.equal(plays(a), plays(b));
+  };
+  same({ settings: {} }, { settings: { 5: 0.35, 6: 1, 7: 0.5 } });
+  same({ brain: 0 }, changed(0, 8, 66));
+  same({ brain: 1 }, changed(1, 6, 7));
+  // And a change the brain does read is a different setup.
+  for (const other of [changed(0, 6, 7), { settings: { 5: 0.36, 6: 0.8, 7: 0.7 } }]) {
+    assert.notEqual(playKey(shipped), playKey({ ...shipped, ...other }));
+    assert.notEqual(plays({}), plays(other));
+  }
+});
+
+test("madeWith takes only a value from the fixed list", () => {
+  assert.equal(madeWith("An idea.\nmade-with: ai"), "ai");
+  assert.equal(madeWith("made-with: ai-assisted"), "ai-assisted");
+  assert.equal(madeWith("made-with: <img src=x>"), "not said");
+  assert.equal(madeWith(undefined), "not said");
+});
+
+test("standings show no text from a file, and the same input gives the same bytes", async (t) => {
+  const { root, put } = repository(t);
+  put(MINE, entry({ name: "<img src=x onerror=alert(1)>", author: "[x](javascript:1) | @octo", notes: "**bold**\nmade-with: ai" }));
+  // The same name as another entry must not mix the two up.
+  put("arena/league/entries/octo/second.json", entry({ name: "default-rules" }));
+  const options = { root, fake: true, seeds: [101, 202], date: "2026-01-31" };
+  const first = await standings({ ...options, jobs: 1 });
+  const second = await standings({ ...options, jobs: 2 });
+  assert.deepEqual(first, second);
+  for (const text of [first.json, first.markdown]) assert.doesNotMatch(text, /<img|javascript:|@octo|bold/);
+  const data = JSON.parse(first.json);
+  assert.equal(data.date, "2026-01-31");
+  assert.equal(data.engine.defaultsVersion, 7);
+  await assert.rejects(standings({ ...options, date: "<b>" }), /A date looks like/);
+  assert.match(data.engine.moduleSha256, /^[0-9a-f]{64}$/);
+  assert.deepEqual(data.rows.map((r) => r.entry).sort(), [
+    "house/default-rules",
+    "house/fast-scouts",
+    "octo/my-colony",
+    "octo/second",
+    "other/their-colony",
+  ]);
+  assert.equal(data.match.played, 10 * 2 * 2);
+  assert.equal(data.rows.find((r) => r.entry === "octo/my-colony").madeWith, "ai");
+});
+
+test("an unexpected file in the entries folder stops the standings", (t) => {
+  const { root, put } = repository(t);
+  put("arena/league/entries/octo/readme.txt", "x");
+  assert.throws(() => readSetups(root), /Unexpected file/);
+});
+
+test("a pull request plays at most ten opponents, ranked ones first, only from this engine", () => {
+  const list = (prefix, n) => Array.from({ length: n }, (_, i) => ({ id: `${prefix}/s${i}` }));
+  const setups = { house: list("house", 5), league: list("octo", 20) };
+  const table = { engine: { moduleSha256: "abc" }, rows: [{ entry: "octo/s19" }, { entry: "octo/s0" }, { entry: "gone/x" }] };
+  const ids = (sha) => opponents("octo/s0", setups, table, sha).map((s) => s.id);
+  assert.equal(ids("abc").length, MAX_OPPONENTS);
+  assert.equal(ids("abc")[0], "octo/s19");
+  assert.ok(!ids("abc").includes("octo/s0"));
+  assert.equal(ids("another engine")[0], "house/s0");
+  assert.equal(MAX_OPPONENTS * PULL_REQUEST_SEEDS.length * 2, 60);
+});
+
+test("a new entry plays each opponent on each seed with both sides", async (t) => {
+  const { root, put } = repository(t);
+  put(MINE, entry());
+  const report = await playEntry("octo/my-colony", { root, fake: true });
+  assert.match(report, /18 matches: seeds 101, 202, 303, both sides/);
+  assert.equal(report.split("\n").filter((line) => /^\| (house|other)\//.test(line)).length, 3);
+});
+
+test("the command line refuses an unknown command", () => {
+  const run = spawnSync(process.execPath, [CLI, "merge"], { encoding: "utf8" });
+  assert.equal(run.status, 2);
+});
