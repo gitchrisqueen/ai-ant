@@ -303,6 +303,57 @@ input[type="range"] {
   font-size: 12px;
 }
 
+/* The three first steps, and the line that labels the fast start */
+.first-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 7px 12px;
+  font-size: 15px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent-a);
+}
+
+.first-steps[hidden],
+.first-steps button[hidden] {
+  display: none;
+}
+
+.first-steps p {
+  flex: 1 1 280px;
+  margin: 0;
+}
+
+.first-steps strong {
+  margin-right: 6px;
+  font: 600 17px var(--font-serif);
+}
+
+.tip-count {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.primary-btn {
+  font-weight: 600;
+  background: var(--btn-active-bg);
+  color: var(--btn-active-ink);
+  border-color: var(--btn-active-bg);
+}
+
+button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
+  background: var(--btn-active-bg);
+  opacity: 0.88;
+}
+
+.primary-btn[aria-pressed="true"] {
+  outline: 2px solid var(--accent-a);
+  outline-offset: -4px;
+}
+
 .field-tools {
   display: flex;
   flex-wrap: wrap;
@@ -475,6 +526,10 @@ input[type="range"] {
     contain: size;
     align-self: stretch;
     overflow-y: auto;
+  }
+
+  .stage-col:has(> .first-steps:not([hidden])) {
+    --chrome: 304px;
   }
 
   .stage-col:not(.has-nest) > .stage-frame {
@@ -1546,97 +1601,65 @@ button.term-link:hover:not(:disabled) {
 
 .nest-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 6px 8px;
 }
 
 .nest-title {
-  margin: 0;
-  font-size: 11.5px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted);
+  margin: 0 auto 0 0;
+  font: 600 16px var(--font-serif);
+}
+
+.nest-switch button[hidden] {
+  display: none;
 }
 
 .nest-close {
   font-size: 12px;
   padding: 2px 8px;
-  min-height: 26px;
+  min-height: 30px;
 }
 
 .nest-note {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.4;
   color: var(--muted);
 }
 
-.nest-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.nest-grid.is-single {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.nest-card {
-  margin: 0;
-  padding: 7px 8px;
-  background: var(--bg);
+/* The box a nest is drawn in: any shape, upright or wide. The canvas fills it. */
+.nest-frame {
+  position: relative;
+  flex: 1 1 auto;
+  height: 300px;
+  min-height: 160px;
   border: 1px solid var(--border);
-  border-left-width: 3px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
+  border-left: 3px solid var(--accent-a);
 }
 
-.nest-card.col-a {
-  border-left-color: var(--accent-a);
-}
-
-.nest-card.col-b {
+.nest-frame.col-b {
   border-left-color: var(--accent-b);
 }
 
-.nest-card[hidden] {
-  display: none;
-}
-
-.nest-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
 .nest-canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
-  height: 172px;
-  border: 1px solid var(--border);
-}
-
-.nest-summary {
-  margin: 0;
-  font-size: 11.5px;
-  line-height: 1.4;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
+  height: 100%;
 }
 
 @media (min-width: 1025px) {
-  .stage-col.has-nest .nest-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .nest-frame {
+    height: auto;
   }
 }
 
 @media (max-width: 640px) {
-  .nest-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .nest-frame {
+    height: 216px;
+    flex: none;
   }
 }
 

@@ -63,6 +63,12 @@
           <button type="button" id="btn-watch-back">Back to Arena</button>
         </div>
       </div>
+      <section id="first-steps" class="first-steps edits-run" aria-label="First steps" hidden>
+        <p id="tip-text" aria-live="polite"><strong id="tip-title"></strong> <span id="tip-body"></span></p>
+        <span id="tip-count" class="tip-count"></span>
+        <button type="button" id="btn-tip" class="primary-btn"></button>
+        <button type="button" id="btn-tips-hide">Hide tips</button>
+      </section>
       <div class="stage-frame">
         <canvas id="colony-canvas" width="1024" height="640" tabindex="0" role="application" aria-label="Colony field" aria-describedby="field-help"></canvas>
         <div id="field-cursor" class="field-cursor hidden" aria-hidden="true"></div>

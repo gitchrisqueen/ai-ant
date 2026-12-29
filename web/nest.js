@@ -1,17 +1,14 @@
-// Side-view cutaway illustration of each colony's nest beside the field.
+// The frame beside the field that shows one colony's nest at a time, and today's drawing for it: a
+// side-view cutaway illustration.
 // Draws a diagram from numbers the engine already counts (stored food, eggs, larvae,
 // pupae and ants at home). The engine models each nest as one point with no tunnels.
 
 import { ANT_STRIDE } from "./engine.js";
-import { setupCanvas } from "./charts.js";
 
 export const MAX_MARKS = 40;
 export const REDRAW_INTERVAL_MS = 250; // at most 4 redraws per second
 export const STORAGE_KEY = "ai-ant:nest-view-open";
-export const ILLUSTRATION_NOTE =
-  "A cutaway picture of each nest, drawn from the live numbers. The real simulation has no tunnels or rooms, so the layout and the queen are only an illustration. Each room shows at most 40 icons.";
-export const GUIDE_NOTE =
-  "Eggs hatch into larvae, grow into pupae, then become ants. Watch the eggs and food change as the colony grows.";
+export const NOTE = "A picture drawn from the live counts. Ants here do not dig.";
 
 const TAU = Math.PI * 2;
 const TOP_PAD = 16;
@@ -472,23 +469,26 @@ function el(doc, tag, className, text) {
   return node;
 }
 
-function buildColonyCard(doc, colonyIndex, label) {
-  const card = el(doc, "figure", `nest-card ${colonyIndex === 0 ? "col-a" : "col-b"}`);
-  const head = el(doc, "figcaption", "nest-card-head");
-  const name = el(doc, "span", "colony-name");
-  name.append(el(doc, "span", `swatch ${colonyIndex === 0 ? "a" : "b"}`), doc.createTextNode(label));
-  head.append(name);
-
-  const canvas = el(doc, "canvas", "nest-canvas");
-  canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", `${label} nest illustration`);
-
-  const summary = el(doc, "p", "nest-summary", `${label} nest: loading…`);
-  card.append(head, canvas, summary);
-  return { colonyIndex, label, card, canvas, summary, lastSummary: "", lastStateKey: "" };
+/**
+ * Today's drawing. The frame hands a drawing function a canvas, its size on screen ({ width, height, dpr })
+ * and one colony ({ index, dark, alive, eggs, larvae, pupae, stored, atHome }), and nothing else, so another
+ * picture can take its place here. A bigger box gets bigger marks, upright or wide.
+ */
+export function drawCutaway(canvas, { width, height, dpr }, colony) {
+  const pw = Math.round(width * dpr);
+  const ph = Math.round(height * dpr);
+  if (canvas.width !== pw || canvas.height !== ph) {
+    canvas.width = pw;
+    canvas.height = ph;
+  }
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const scale = Math.max(1, Math.min(1.8, width / 280, height / 210));
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+  drawNestCrossSection(ctx, width / scale, height / scale, colony.index, colony, colony.dark);
 }
 
-export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }) {
+export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, draw = drawCutaway }) {
   // An old cached page without the panel still runs; it only has no nest view.
   if (!panel) return { isOpen: () => false, toggle() {}, invalidate() {}, update: () => false };
   const doc = panel.ownerDocument;
@@ -500,16 +500,37 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }
   panel.textContent = "";
   let open = readSavedOpen(store);
   let broken = false;
-  let grid = null;
-  let cards = null;
+  let canvas = null;
+  let frame = null;
+  let picks = null;
+  let selected = 0;
   let lastDrawMs = -Infinity;
   let dirty = true;
   let lastHasColony1 = null;
+  let lastStateKey = "";
+  let lastSummary = "";
   const homeCounts = [0, 0];
 
+  function pick(index) {
+    selected = index;
+    picks.forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
+    frame.className = `nest-frame ${index === 0 ? "col-a" : "col-b"}`;
+    dirty = true;
+  }
+
   function ensureBuilt() {
-    if (cards) return;
+    if (canvas) return;
     const header = el(doc, "div", "nest-head");
+    const group = el(doc, "div", "speed-group nest-switch");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", "Which colony’s nest");
+    picks = ["Colony A", "Colony B"].map((label, i) => {
+      const button = el(doc, "button", `nest-pick ${i === 0 ? "col-a" : "col-b"}`, label);
+      button.type = "button";
+      button.addEventListener("click", () => pick(i));
+      return button;
+    });
+    group.append(...picks);
     const closeBtn = el(doc, "button", "nest-close", "Close");
     closeBtn.type = "button";
     closeBtn.setAttribute("aria-label", "Close nest view");
@@ -517,13 +538,15 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }
       setOpen(false);
       toggleBtn?.focus?.();
     });
-    header.append(el(doc, "h2", "nest-title", "Inside the nest"), closeBtn);
+    header.append(el(doc, "h2", "nest-title", "Inside the nest"), group, closeBtn);
 
-    const note = el(doc, "p", "nest-note", ILLUSTRATION_NOTE);
-    grid = el(doc, "div", "nest-grid");
-    cards = [buildColonyCard(doc, 0, "Colony A"), buildColonyCard(doc, 1, "Colony B")];
-    grid.append(cards[0].card, cards[1].card);
-    panel.append(header, note, el(doc, "p", "nest-note", GUIDE_NOTE), grid);
+    frame = el(doc, "div", "nest-frame");
+    canvas = el(doc, "canvas", "nest-canvas");
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "Colony A nest illustration");
+    frame.append(canvas);
+    panel.append(header, frame, el(doc, "p", "nest-note", NOTE));
+    pick(selected);
   }
 
   function syncOpenUI() {
@@ -572,44 +595,39 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }
 
   syncOpenUI();
 
-  function drawCard(cardObj, colony, isDark, force) {
-    const { ctx, w, h, dpr } = setupCanvas(cardObj.canvas);
-    const text = formatNestSummary(cardObj.label, colony);
-    if (text !== cardObj.lastSummary) {
-      cardObj.lastSummary = text;
-      cardObj.summary.textContent = text;
-      cardObj.canvas.setAttribute("aria-label", text);
-    }
-    if (!ctx) return false;
-
-    const stateKey = `${w}x${h}@${dpr}:${isDark ? 1 : 0}:${colony.stored}:${colony.eggs}:${colony.larvae}:${colony.pupae}:${colony.atHome}`;
-    if (!force && stateKey === cardObj.lastStateKey) return false;
-    cardObj.lastStateKey = stateKey;
-
-    drawNestCrossSection(ctx, w, h, cardObj.colonyIndex, colony, isDark);
-    return true;
-  }
-
   function drawFrame({ now, stats0, stats1, antsBuf, antCount, hasColony1, isDark, force = false }) {
     const mustDraw = force || dirty;
     if (!mustDraw && now - lastDrawMs < REDRAW_INTERVAL_MS) return false;
     lastDrawMs = now;
-    dirty = false;
 
     if (hasColony1 !== lastHasColony1) {
       lastHasColony1 = hasColony1;
-      cards[1].card.hidden = !hasColony1;
-      grid.classList.toggle("is-single", !hasColony1);
+      picks[1].hidden = !hasColony1;
+      if (!hasColony1) pick(0);
     }
+    dirty = false;
 
     countAntsAtHome(antsBuf, antCount, homeCounts);
-    let drew = drawCard(cards[0], readColonyNest(stats0, homeCounts[0]), isDark, mustDraw);
-    if (hasColony1) {
-      drew = drawCard(cards[1], readColonyNest(stats1, homeCounts[1]), isDark, mustDraw) || drew;
+    const colony = { index: selected, dark: isDark, ...readColonyNest(selected ? stats1 : stats0, homeCounts[selected]) };
+    // The counts in words, for those who do not see the picture
+    const summary = formatNestSummary(selected ? "Colony B" : "Colony A", colony);
+    if (summary !== lastSummary) {
+      lastSummary = summary;
+      canvas.setAttribute("aria-label", summary);
     }
-    return drew;
-  }
 
+    const rect = canvas.getBoundingClientRect();
+    const size = {
+      width: Math.max(120, Math.round(rect.width)),
+      height: Math.max(72, Math.round(rect.height)),
+      dpr: Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 2),
+    };
+    const stateKey = [size.width, size.height, size.dpr, selected, isDark, colony.stored, colony.eggs, colony.larvae, colony.pupae, colony.atHome].join();
+    if (!mustDraw && stateKey === lastStateKey) return false;
+    lastStateKey = stateKey;
+    draw(canvas, size, colony);
+    return true;
+  }
   return {
     isOpen: () => open,
     toggle: () => setOpen(!open),

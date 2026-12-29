@@ -176,6 +176,7 @@ async function boot() {
   let parked = null; // the living colony, kept as it was while a match is on the field
 
   function createFreshWorld(customStartAdults) {
+    endFastStart();
     if (state.watch) return state.watch.restart(); // R restarts the match on the field
     if (state.world) {
       state.world.free();
@@ -430,6 +431,80 @@ async function boot() {
     settings.scrollTop += section.getBoundingClientRect().top - settings.getBoundingClientRect().top - settingsTitle.parentElement.offsetHeight;
   }
 
+  // --- The fast start and the three first steps ---
+  // Plain data: what a step says, the tool its button picks, and the use of a tool that completes it.
+  const STEPS = [
+    { title: "Try this:", text: "draw a wall across a trail and watch the ants.", button: "Draw a wall", tool: "wall", doneBy: "wall" },
+    { title: "Watch:", text: "do the ants go round it, or turn to other food? Then add food somewhere new.", button: "Add food", tool: "food", doneBy: "food" },
+    { title: "Watch:", text: "which colony finds the new food? Then remove some ants.", button: "Remove ants", tool: "remove-ants", doneBy: "remove-ants" },
+  ];
+  const LAST_TIP = { title: "Watch:", text: "does the colony still bring food home? Those were the three steps." };
+  const FAST_START = { title: "Fast start:", text: "the first minute runs at 16×, so you see trails form.", count: "Then 1×", button: "Go to 1× now" };
+  const FAST_SPEED = 16;
+  const FAST_TICKS = 1800; // one simulated minute
+  const FAST_MOST_MS = 8000; // a slow device does not wait for the whole minute
+  const TIPS_KEY = "ai-ant:tips-hidden";
+
+  const firstSteps = document.getElementById("first-steps");
+  const tipTitle = document.getElementById("tip-title");
+  const tipBody = document.getElementById("tip-body");
+  const tipCount = document.getElementById("tip-count");
+  const btnTip = document.getElementById("btn-tip");
+  const btnTipsHide = document.getElementById("btn-tips-hide");
+  let step = 0;
+  let fastSince = null; // when the fast start began, while it runs
+  let tipsHidden = false;
+  try { tipsHidden = window.localStorage.getItem(TIPS_KEY) === "1"; } catch {}
+
+  function showTips() {
+    const fast = fastSince !== null;
+    firstSteps.hidden = !fast && (tipsHidden || Boolean(state.replay));
+    const tip = fast ? FAST_START : STEPS[step] ?? LAST_TIP;
+    // Written only when it changes, so that it is announced once
+    if (tipBody.textContent !== tip.text) {
+      tipTitle.textContent = tip.title;
+      tipBody.textContent = tip.text;
+    }
+    tipCount.textContent = fast ? tip.count : STEPS[step] ? `Step ${step + 1} of ${STEPS.length}` : "";
+    btnTip.hidden = !tip.button;
+    btnTip.textContent = tip.button ?? "";
+    if (!fast && tip.tool) btnTip.setAttribute("aria-pressed", String(state.tool === tip.tool));
+    else btnTip.removeAttribute("aria-pressed");
+    btnTipsHide.hidden = fast;
+  }
+
+  function toolUsed(tool) {
+    if (STEPS[step]?.doneBy !== tool || tipsHidden) return;
+    step++;
+    showTips();
+  }
+
+  // Stops the fast start at once and goes to 1×. Does nothing when none is running.
+  function endFastStart() {
+    if (fastSince !== null) setSpeed(1);
+  }
+
+  // Only a plain first visit: no link to something shared, and nobody who asked for less motion
+  function startFastStart() {
+    if (location.hash || location.search || prefersReducedMotion?.matches) return;
+    setSpeed(FAST_SPEED);
+    fastSince = performance.now();
+    showTips();
+  }
+
+  btnTip.addEventListener("click", () => {
+    if (fastSince !== null) endFastStart();
+    else setTool(STEPS[step].tool);
+    // To the field, so that Enter uses the tool; the arrows move the cursor
+    canvas.focus({ preventScroll: true });
+  });
+  btnTipsHide.addEventListener("click", () => {
+    tipsHidden = true;
+    try { window.localStorage.setItem(TIPS_KEY, "1"); } catch {}
+    showTips();
+    canvas.focus({ preventScroll: true });
+  });
+
   // --- Ant Inspector ---
   const inspEmpty = document.getElementById("inspector-empty");
   const inspDetail = document.getElementById("inspector-detail");
@@ -538,6 +613,7 @@ async function boot() {
   const legendPopB = document.getElementById("legend-pop-b");
 
   function setPaused(p) {
+    endFastStart();
     const over = Boolean(state.watch?.over); // a finished match cannot go on
     state.paused = p || over;
     btnPause.textContent = state.paused ? "Resume" : "Pause";
@@ -548,7 +624,12 @@ async function boot() {
   btnPause.addEventListener("click", () => setPaused(!state.paused));
 
   const speedBtns = Array.from(document.querySelectorAll("[data-speed]"));
+  // Any choice of speed also ends the fast start
   function setSpeed(sp) {
+    if (fastSince !== null) {
+      fastSince = null;
+      showTips();
+    }
     state.speed = sp;
     for (const b of speedBtns) {
       b.setAttribute("aria-pressed", String(Number(b.dataset.speed) === sp));
@@ -635,6 +716,7 @@ async function boot() {
   const valBrush = document.getElementById("val-brush");
 
   function setTool(t) {
+    endFastStart();
     if (state.watch && t !== "inspect" && t !== "pan") return; // a watched match is not changed
     state.tool = t;
     for (const b of toolBtns) {
@@ -642,6 +724,7 @@ async function boot() {
     }
     canvas.classList.toggle("tool-inspect", t === "inspect");
     canvas.classList.toggle("tool-pan", t === "pan");
+    showTips();
     if (t === "pan") state.brush.visible = false;
     setTouchAction();
   }
@@ -725,6 +808,7 @@ async function boot() {
   // Buttons and keys zoom about the keyboard cursor when it shows. Without it, zooming in goes to the
   // selected ant, else to the nest nearest the middle, so that it never ends on empty ground.
   function zoomBy(factor) {
+    endFastStart();
     const cursorShown = !fieldCursor.classList.contains("hidden");
     const at = cursorShown ? camera.worldToScreen(cursor.x, cursor.y) : { x: 0.5, y: 0.5 };
     let target = null;
@@ -811,6 +895,7 @@ async function boot() {
     const val = kind === 1 ? state.brushValue * 4 : state.brushValue;
     const ok = command({ type: "input", kind, x: wx, y: wy, value: val });
     fieldFull.textContent = !ok && fieldIsFull() ? FIELD_FULL : "";
+    if (ok) toolUsed(state.tool);
     return ok;
   }
 
@@ -849,6 +934,7 @@ async function boot() {
   }
 
   canvas.addEventListener("pointerdown", (ev) => {
+    endFastStart();
     const middle = ev.pointerType === "mouse" && ev.button === 1;
     if (ev.pointerType === "mouse" && ev.button !== 0 && !middle) return;
     canvas.setPointerCapture(ev.pointerId);
@@ -924,6 +1010,7 @@ async function boot() {
   }, { passive: true });
   canvas.addEventListener("wheel", (ev) => {
     if (!ev.deltaY) return;
+    endFastStart();
     const modified = ev.ctrlKey || ev.metaKey;
     if (!modified) {
       const spent = ev.deltaY > 0 ? camera.zoom === 1 : camera.zoom >= MAX_ZOOM;
@@ -1000,6 +1087,7 @@ async function boot() {
   canvas.addEventListener("keydown", (ev) => {
     if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
     const arrow = ARROWS[ev.key];
+    if (arrow || ev.key === "Enter") endFastStart();
     if (arrow) {
       ev.preventDefault();
       const step = (ev.shiftKey ? 64 : 16) / camera.zoom; // the same distance on screen
@@ -1062,9 +1150,11 @@ async function boot() {
 
   // Every change the visitor or a strategist makes to the world goes through here.
   function command(entry) {
+    endFastStart();
     const ok = state.run.apply(state.world, state.worldTick, entry);
     if (ok && state.replay) {
       state.replay = null;
+      showTips();
       runStatus.textContent = "Replay stopped because the world was changed.";
     }
     state.stale = true;
@@ -1096,6 +1186,7 @@ async function boot() {
         ? `Replay finished at tick ${state.worldTick}: the world matches the recording.`
         : `Replay finished at tick ${state.worldTick}: the world does NOT match the recording.`;
       state.replay = null;
+      showTips();
       setPaused(true);
     }
   }
@@ -1142,6 +1233,7 @@ async function boot() {
     state.run.strategists = saved.strategists;
     state.replay = Object.assign(createReplay(saved.commands, saved.endTick), { hash: saved.hash, saved });
     runStatus.textContent = `Replaying ${saved.commands.length} commands up to tick ${saved.endTick}.`;
+    showTips();
     setPaused(false);
     advanceReplay();
   }
@@ -2046,6 +2138,7 @@ async function boot() {
     if (mode !== "arena" && mode !== "glossary" && typeof activeArenaCancel === "function") {
       activeArenaCancel();
     }
+    if (mode !== "living") endFastStart();
     state.activeMode = mode;
     markMode();
     viewLiving.classList.toggle("hidden", mode !== "living");
@@ -2161,11 +2254,12 @@ async function boot() {
     const [tools, nest, colonies, quickbar, frame] = ["#field-tools", "#nest-panel", "#colony-strip", "#quickbar", ".stage-frame"]
       .map((q) => document.querySelector(q));
     if (phoneScreen.matches) {
-      frame.after(quickbar, nest, colonies, tools);
+      frame.after(quickbar, firstSteps, nest, colonies, tools);
     } else if (wideScreen.matches) {
+      frame.before(firstSteps);
       frame.after(nest, tools, quickbar, colonies);
     } else {
-      frame.after(tools, quickbar, nest, colonies);
+      frame.after(firstSteps, tools, quickbar, nest, colonies);
     }
     // Version and licence: the foot of Settings, or the menu on phones
     const about = document.getElementById("about");
@@ -2230,6 +2324,7 @@ async function boot() {
     lastFrameMs = now;
 
     // Fixed 30 ticks/s simulation; drop excess ticks if machine falls behind rather than freezing
+    if (fastSince !== null && (state.worldTick >= FAST_TICKS || performance.now() - fastSince >= FAST_MOST_MS)) endFastStart();
     const simStart = performance.now();
     if (!state.paused && !state.frozen) {
       const maxAccum = TICK_MS * state.speed * 2;
@@ -2375,6 +2470,14 @@ async function boot() {
     ready() {
       return Promise.resolve(renderer.ready);
     },
+    // For checks: stop the clock at exactly this tick and name the world's state
+    hashAt(tick) {
+      endFastStart();
+      state.frozen = true;
+      while (state.worldTick < tick) state.worldTick = Number(state.world.step(Math.min(30, tick - state.worldTick)));
+      readAllBuffers();
+      return { tick: state.worldTick, hash: String(state.world.hash()) };
+    },
     getInfo() {
       const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
       const p95 = (arr) => {
@@ -2488,6 +2591,8 @@ async function boot() {
   syncCanvasSize();
   createFreshWorld();
   openCharts();
+  showTips();
+  startFastStart();
   arenaViewer = mountArenaViewer({
     engine,
     moduleBytes: loaded.moduleBytes,
