@@ -2,11 +2,7 @@
 
 The page, in plain JavaScript with no framework.
 
-<<<<<<< HEAD
-A new world has one queen in each colony: she lays every egg and workers never breed. The page has no control for this. A recording or match link from when workers bred is refused. The stand-in has no queen.
-=======
 A new world has one queen in each colony: she lays every egg and workers never breed. The page has no control for this. A recording, results file or match link that says workers bred is refused. The stand-in has no queen.
->>>>>>> origin/main
 
 | File | What it holds |
 |---|---|
