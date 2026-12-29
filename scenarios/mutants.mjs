@@ -189,6 +189,31 @@ export const MUTANTS = {
     set: (c, key, v) => (key === SETTING.MUTATION_RATE && v === 0 ? true : w.set(c, key, v)),
   })),
 
+  // Key 9 = 2 is reported as set, but workers breed as with key 9 = 0.
+  workersBreed: mutant((w) => ({
+    set: (c, key, v) => w.set(c, key, key === SETTING.RANDOM_PARENTS ? 0 : v),
+    readQueen: (c, out) => (out.fill(0), 1),
+  })),
+
+  // Every young ant gets the same half of the queen's genes, never a mix.
+  noCrossover: mutant((w) => ({
+    readGenes: (id, out) => {
+      const q = new Float32Array(216);
+      w.readQueen(0, q);
+      for (let k = 0; k < 72; k++) out[k] = Math.fround(q[k] + q[144 + k]) * 0.5;
+      return 1;
+    },
+  })),
+
+  // One gene is not a number.
+  badGene: mutant((w) => ({
+    readGenes: (id, out) => {
+      const ok = w.readGenes(id, out);
+      out[10] = NaN;
+      return ok;
+    },
+  })),
+
   // The queen's first number is different once the run is under way.
   queenChanges: mutant((w) => {
     let stepped = false;

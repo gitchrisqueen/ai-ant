@@ -29,7 +29,11 @@ const CASES = [
   ["stuckMutation", "queen", ["workersFromQueen"]],
   ["queenChanges", "queen", ["queenUnchanged"]],
   ["genesDrift", "queen", ["genesStill"]],
-  ["noBrood", "queen", ["lives"]],
+  ["noBrood", "queen", ["workersFromQueen", "lives"]],
+  ["noCrossover", "queen", ["workersFromQueen"]],
+  ["workersBreed", "queen", ["workersNeverBreed"]],
+  ["badGene", "queen", /not a number/],
+  ["badGene", "inherit-genes", /not a number/],
 ];
 
 const argv = process.argv.slice(2);

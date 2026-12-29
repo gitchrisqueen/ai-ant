@@ -1056,7 +1056,9 @@ function queenWorkers(q) {
 
 function genesOf(w, id) {
   const g = new Float32Array(GENES);
-  return w.readGenes(id, g) === 1 ? g : null;
+  if (w.readGenes(id, g) !== 1) return null;
+  if (!g.every(Number.isFinite)) throw new Error(`ant ${id} has a gene that is not a number`);
+  return g;
 }
 
 /** Steps and records the genes of every ant the first time it is seen. */
@@ -1149,8 +1151,8 @@ export const inheritGenesScenario = scenario({
           const d = Math.abs(g[k] - founder[k]);
           // A worker is half egg cell and half the mate, so it moves half as far.
           const bound = k < 8 ? 0.125 * rate : k < 67 ? 0.5 * rate : 0;
-          if (d > bound + 1e-5) outside++;
-          if (d > 0) changed++;
+          if (d > bound + (bound > 0 ? 1e-5 : 0)) outside++;
+          if (d > 0 && bound > 0) changed++;
         }
       };
       // Eggs need 1200 ticks to hatch, so births in the 1200 ticks after the
@@ -1316,7 +1318,7 @@ const QUEEN_BRAINS = [
 export const queenScenario = scenario({
   name: "queen",
   passRule:
-    "key 9 = 2, both brains, 10800 ticks (quick: 2700): with key 3 = 0 every gene of every worker sampled every 600 ticks is exactly (A + M) / 2 or (B + M) / 2 and every seed samples an ant born after the start; the queen's 216 numbers end as they started, with key 3 = 0 and at its default; at the default key 3 the mean over seeds of (colony gene average at the end - at the start) is at most 0.005 either way for each of the 72 genes, and a seed with no living ant fails this; at the default key 3 at least 50 ants are alive at the end in >= 90% seeds",
+    "key 9 = 2, both brains, 10800 ticks (quick: 2700): with key 3 = 0 every gene of every worker sampled every 600 ticks is exactly (A + M) / 2 or (B + M) / 2, and every seed samples at least 20 different ants born after the start, one of them with genes from both; the highest generation is 0 and the queen's 216 numbers are as at the start at every sample, with key 3 = 0 and at its default; at the default key 3 the mean over seeds of (colony gene average at the end - at the start) is at most 0.005 either way for each of the 72 genes, and a seed with no living ant fails this; at the default key 3 at least 50 ants are alive at the end in >= 90% seeds",
   runSeed(engine, seed, quick) {
     const { width, height } = worldDims(quick);
     const ticks = quick ? 2700 : 10800;
@@ -1334,7 +1336,10 @@ export const queenScenario = scenario({
         const [wa, wb] = queenWorkers(queen);
         let sampled = 0;
         let stray = 0;
-        let born = 0;
+        let queenChanged = 0;
+        let generation = 0;
+        const born = new Set();
+        const mixed = new Set();
         let lastStartId = 0;
         /** Colony average of every gene over the living ants, or null if none live. */
         const sample = (first) => {
@@ -1345,28 +1350,37 @@ export const queenScenario = scenario({
             const g = genesOf(w, id);
             if (!g) throw new Error(`readGenes(${id}) failed for a living ant`);
             if (first) lastStartId = Math.max(lastStartId, id);
-            else if (id > lastStartId) born++;
+            else if (id > lastStartId) born.add(id);
             sampled++;
+            let fromA = false;
+            let fromB = false;
             for (let k = 0; k < GENES; k++) {
               sum[k] += g[k];
               if (still && g[k] !== wa[k] && g[k] !== wb[k]) stray++;
+              if (wa[k] === wb[k]) continue;
+              if (g[k] === wa[k]) fromA = true;
+              else if (g[k] === wb[k]) fromB = true;
             }
+            if (born.has(id) && fromA && fromB) mixed.add(id);
           }
+          const now = readQueenOrThrow(w);
+          queenChanged += queen.reduce((c, v, k) => c + (now[k] !== v ? 1 : 0), 0);
+          generation = Math.max(generation, readStatsOrThrow(w, 0, statsBuf)[STAT.HIGHEST_GENERATION]);
           return n > 0 ? sum.map((v) => v / n) : null;
         };
         const start = sample(true);
         for (let t = 0; t < ticks; t += 600) {
           w.step(Math.min(600, ticks - t));
-          // Only the worker check needs samples on the way.
-          if (still && t + 600 < ticks) sample(false);
+          if (t + 600 < ticks) sample(false);
         }
         const end = sample(false);
-        const after = readQueenOrThrow(w);
         return {
           sampled,
           stray,
-          born,
-          queenChanged: queen.reduce((n, v, k) => n + (after[k] !== v ? 1 : 0), 0),
+          born: born.size,
+          mixed: mixed.size,
+          generation,
+          queenChanged,
           alive: getAlive(w, 0, statsBuf),
           move: start && end ? end.map((v, k) => v - start[k]) : null,
         };
@@ -1382,7 +1396,9 @@ export const queenScenario = scenario({
       brains[name] = {
         sampled: still.sampled,
         born: still.born,
+        mixed: still.mixed,
         stray: still.stray,
+        generation: Math.max(still.generation, free.generation),
         queenChanged: still.queenChanged + free.queenChanged,
         alive: free.alive,
         move: free.move,
@@ -1391,7 +1407,7 @@ export const queenScenario = scenario({
     return { seed, brains };
   },
   aggregate(perSeed) {
-    const clauses = { workersFromQueen: true, queenUnchanged: true, genesStill: true, lives: true };
+    const clauses = { workersFromQueen: true, workersNeverBreed: true, queenUnchanged: true, genesStill: true, lives: true };
     const metrics = {};
     const summary = QUEEN_BRAINS.map(([name]) => {
       const rs = perSeed.map((r) => r.brains[name]);
@@ -1405,13 +1421,15 @@ export const queenScenario = scenario({
       }
       const lived = rs.filter((r) => r.alive >= 50).length;
       const fewest = Math.min(...rs.map((r) => r.alive));
-      clauses.workersFromQueen &&= rs.every((r) => r.born > 0 && r.stray === 0);
+      clauses.workersFromQueen &&= rs.every((r) => r.born >= 20 && r.mixed > 0 && r.stray === 0);
+      clauses.workersNeverBreed &&= rs.every((r) => r.generation === 0);
       clauses.queenUnchanged &&= rs.every((r) => r.queenChanged === 0);
       clauses.genesStill &&= measured && Math.abs(move) <= 0.005;
       clauses.lives &&= atLeast(rs, 0.9, (r) => r.alive >= 50);
-      metrics[name] = { sampled: sum("sampled"), born: sum("born"), stray: sum("stray"), queenChanged: sum("queenChanged"), gene, move, lived, fewest };
+      metrics[name] = { sampled: sum("sampled"), born: sum("born"), mixed: sum("mixed"), generation: Math.max(...rs.map((r) => r.generation)), stray: sum("stray"), queenChanged: sum("queenChanged"), gene, move, lived, fewest };
       return (
-        `${name}: ${sum("sampled")} worker samples (${sum("born")} born later), ${sum("stray")} genes not from the queen, ` +
+        `${name}: ${sum("sampled")} worker samples, ${sum("born")} ants born later (fewest in a seed ${Math.min(...rs.map((r) => r.born))}, ${sum("mixed")} with genes from both), ` +
+        `${sum("stray")} genes not from the queen, highest generation ${Math.max(...rs.map((r) => r.generation))}, ` +
         `${sum("queenChanged")} queen numbers changed, largest mean gene move ${fmt(move, 4)} (gene ${gene}), ` +
         `>=50 ants in ${lived}/${rs.length} (fewest ${fewest})`
       );
