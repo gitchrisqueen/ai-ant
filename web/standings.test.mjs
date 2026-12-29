@@ -1,0 +1,72 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+import { readStandings, renderStandings, showStandings } from "./standings.js";
+
+const real = JSON.parse(readFileSync(new URL("../arena/league/standings.json", import.meta.url), "utf8"));
+
+/** Just enough of an element. It has no innerHTML, so markup cannot be added by mistake. */
+function element(tag) {
+  return {
+    tag,
+    attributes: {},
+    children: [],
+    textContent: "",
+    hidden: true,
+    setAttribute(name, value) {
+      this.attributes[name] = value;
+    },
+    append(...more) {
+      this.children.push(...more);
+    },
+    replaceChildren(...more) {
+      this.children = more;
+    },
+  };
+}
+
+function section() {
+  const parts = { table: element("table"), "[data-standings-made]": element("p") };
+  return { ...element("section"), parts, ownerDocument: { createElement: element }, querySelector: (name) => parts[name] };
+}
+
+test("the committed standings are read", () => {
+  const shown = readStandings(real);
+  assert.equal(shown.rows.length, real.rows.length);
+  assert.match(shown.made, /^Made on \d{4}-\d{2}-\d{2}\. Engine build [0-9a-f]{12}, defaults \d+\.$/);
+  assert.deepEqual(shown.rows.map((row) => row[1]), real.rows.map((row) => row.entry));
+  assert.equal(shown.rows.find((row) => row[1] === "house/default-rules")[2], "1000 (fixed)");
+});
+
+test("a file that is not a standings file is not shown", () => {
+  for (const bad of [null, {}, { ...real, rows: [] }, { ...real, date: "<b>" }, { ...real, rows: [{ entry: "x" }] }]) {
+    assert.equal(readStandings(bad), null);
+  }
+});
+
+test("text from the file stays text", () => {
+  const hostile = "<img src=x onerror=alert(1)>";
+  const target = section();
+  renderStandings(target, readStandings({ ...real, rows: [{ ...real.rows[0], entry: hostile, madeWith: hostile }] }));
+  const [, body] = target.parts.table.children;
+  const cells = body.children[0].children;
+  assert.equal(cells[1].textContent, hostile);
+  assert.equal(cells[1].children.length, 0);
+  assert.equal(cells[5].textContent, "not said");
+  assert.equal(cells[1].attributes["data-label"], "Setup");
+  assert.equal(target.hidden, false);
+});
+
+test("a missing file leaves the section hidden, and it is asked for once", async () => {
+  const target = section();
+  let asks = 0;
+  const get = async () => {
+    asks += 1;
+    return { ok: false };
+  };
+  await showStandings(target, get);
+  await showStandings(target, get);
+  assert.equal(target.hidden, true);
+  assert.equal(asks, 1);
+});

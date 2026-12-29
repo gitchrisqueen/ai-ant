@@ -47,6 +47,7 @@ simulation/renderer.js
 simulation/runlog.js
 simulation/sheets.js
 simulation/standin.js
+simulation/standings.js
 simulation/strategist-apply.js
 simulation/strategist/availability.js
 simulation/strategist/choices.js

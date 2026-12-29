@@ -42,6 +42,8 @@ so the number of matches grows with the square of the number of setups.
 
 A setup is shown as `login/name`. The `name`, `author` and `notes` in its file are never printed or written.
 
+The Arena view of the site shows `standings.json` under "Standings".
+
 ## How an AI is named
 
 An entry may hold one of these lines in `notes`: `made-with: person`, `made-with: ai-assisted`, `made-with: ai`.

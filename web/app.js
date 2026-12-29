@@ -22,6 +22,7 @@ import { createRunLog, createReplay } from "./runlog.js";
 import { buildWorld, createCheck, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
+import { showStandings } from "./standings.js";
 import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
 import { createNestView } from "./nest.js";
 
@@ -1769,6 +1770,7 @@ async function boot() {
   }
 
   async function openArenaView() {
+    showStandings(document.getElementById("arena-standings"));
     if (activeArenaCancel) return; // a match is running: leave its controls as they are
     const mod = await tryLoadArenaModule();
     if (!mod) {
