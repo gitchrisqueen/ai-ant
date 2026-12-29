@@ -1,0 +1,198 @@
+namespace antcore
+
+// Keys 21 and 22 (docs/contract.md, Digging).
+
+@budget(max_heap_allocs: 0)
+priv fn dig_step_no_alloc(mut w: World) {
+    step_one_tick(mut w)
+}
+
+// Cells dug equal the grains in the heap, carried away and in jaws. The counts of ants in the
+// cells agree with the ants, and every ant in the slab stands in an open cell or on the heap.
+priv fn dig_sound(handle: u64) -> bool {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return false }
+    defer { std.hot.box_put<World>(handle, move w) }
+    for c in 0u64..w.colonies.to_u64() {
+        let base = c * NEST_CELLS
+        let open = 0u32
+        let inside = 0u32
+        for i in 0u64..NEST_CELLS {
+            if w.dig.cell[base + i] == CELL_OPEN { open += 1u32 }
+            inside += w.dig.occ[base + i].to_u32()
+        }
+        let grains = w.dig.gone[c]
+        for x in 0u64..NEST_COLS {
+            grains += w.dig.pile[c * NEST_COLS + x].to_u32()
+        }
+        let walking = 0u32
+        let on_surface = 0u32
+        for a in 0u64..w.alive.to_u64() {
+            let flags = w.dig.ant_flags[a]
+            if w.ant_colony[a].to_u64() != c || flags & NEST_IN_GRID == 0u8 { continue }
+            walking += 1u32
+            if flags & NEST_GRAIN != 0u8 { grains += 1u32 }
+            if flags & NEST_ON_SURFACE != 0u8 {
+                on_surface += 1u32
+            } else if w.dig.cell[base + w.dig.ant_row[a].to_u64() * NEST_COLS + w.dig.ant_col[a].to_u64()] != CELL_OPEN {
+                return false
+            }
+        }
+        // The starter shaft has 15 open cells.
+        if open != w.dig.dug[c] + 15u32 || grains != w.dig.dug[c] { return false }
+        if walking != w.dig.walkers[c] || inside + on_surface != walking { return false }
+    }
+    true
+}
+
+// A world of one colony with digging on, and with its crew held if asked. 0 if it was not made.
+priv fn dig_world(seed: u32, ants: u32, held: bool) -> u64 {
+    let .Some(w) = world_new(seed, 256u32, 160u32, ants, 1u32, 0u32, 0u32) else { return 0u64 }
+    let ok = apply_set(mut w, 0u32, 21u32, 1.0f32) && apply_set(mut w, 0u32, 8u32, ants.to_f32())
+    if held {
+        ok = ok && apply_set(mut w, 0u32, 22u32, 1.0f32) && apply_set(mut w, 0u32, 5u32, 0.0f32)
+    }
+    if !ok { return 0u64 }
+    match std.hot.try_box_new<World>(move w) {
+        .Ok(h) => h,
+        .Err(_) => 0u64,
+    }
+}
+
+priv fn dig_count(handle: u64) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    w.dig.dug[0]
+}
+
+test "dig: keys 21 and 22 only before the first step, and off keeps the hash" {
+    let a = ant_new(5u32, 256u32, 160u32, 100u32, 1u32, 0u32, 0u32)
+    let off = ant_hash(a)
+    assert !ant_set(a, 0u32, 21u32, 4.0f32)
+    assert !ant_set(a, 0u32, 21u32, 1.5f32)
+    assert !ant_set(a, 0u32, 22u32, 2.0f32)
+    assert ant_set(a, 0u32, 21u32, 0.0f32)
+    assert ant_set(a, 0u32, 22u32, 0.0f32)
+    assert ant_hash(a) == off
+    assert ant_set(a, 0u32, 22u32, 1.0f32)
+    assert ant_hash(a) != off
+    assert ant_set(a, 0u32, 22u32, 0.0f32)
+    assert ant_set(a, 0u32, 21u32, 1.0f32)
+    assert ant_hash(a) != off
+    assert ant_set(a, 0u32, 21u32, 0.0f32)
+    assert ant_hash(a) == off
+    assert ant_step(a, 1u32) == 1u32
+    let stepped = ant_hash(a)
+    assert !ant_set(a, 0u32, 21u32, 1.0f32)
+    assert !ant_set(a, 0u32, 22u32, 1.0f32)
+    assert ant_hash(a) == stepped
+    assert ant_free(a)
+}
+
+test "dig: the field is the same with digging on and off" (seed: u64) {
+    let s = seed.to_u32() + 1u32
+    let a = ant_new(s, 256u32, 160u32, 300u32, 2u32, 0u32, 1u32)
+    let b = ant_new(s, 256u32, 160u32, 300u32, 2u32, 0u32, 1u32)
+    assert ant_set(b, 0u32, 21u32, 1.0f32)
+    let x = Vec.filled<f32>(2400u64, 0.0f32)
+    let y = Vec.filled<f32>(2400u64, 0.0f32)
+    for _ in 0u32..6u32 {
+        assert ant_step(a, 250u32) == ant_step(b, 250u32)
+        let n = ant_read_ants(a, mut x)
+        assert ant_read_ants(b, mut y) == n
+        for i in 0u64..n.to_u64() * 8u64 { assert x[i] == y[i] }
+    }
+    assert ant_free(a)
+    assert ant_free(b)
+}
+
+test "dig: soil is conserved, with a living colony and with a held crew" (seed: u64) {
+    let live = ant_new(seed.to_u32() + 1u32, 256u32, 160u32, 300u32, 2u32, 0u32, 0u32)
+    assert ant_set(live, 0u32, 21u32, 1.0f32)
+    let held = dig_world(seed.to_u32() + 1u32, 200u32, true)
+    for _ in 0u32..20u32 {
+        let _ = ant_step(live, 100u32)
+        let _ = ant_step(held, 100u32)
+        assert dig_sound(live)
+        assert dig_sound(held)
+    }
+    assert dig_count(held) > 0u32
+    assert ant_free(live)
+    assert ant_free(held)
+}
+
+test "dig: ants removed by the visitor leave the slab" {
+    let h = dig_world(3u32, 200u32, true)
+    assert ant_step(h, 2000u32) == 2000u32
+    let out = Vec.filled<f32>(1000u64, 0.0f32)
+    assert ant_read_nest_ants(h, 0u32, mut out) == 200u32
+    // The nest circle of one colony is in the middle of the world.
+    assert ant_input(h, 4u32, 128.0f32, 80.0f32, 6.0f32)
+    let left = ant_read_nest_ants(h, 0u32, mut out)
+    assert left < 200u32
+    assert dig_sound(h)
+    assert ant_step(h, 500u32) == 2500u32
+    assert dig_sound(h)
+    assert ant_free(h)
+}
+
+test "dig: a held crew keeps its number and lays nothing" {
+    let h = dig_world(4u32, 100u32, true)
+    assert ant_step(h, 9000u32) == 9000u32
+    let stats = Vec.filled<f32>(20u64, 0.0f32)
+    assert ant_read_stats(h, 0u32, mut stats) == 1u32
+    assert stats[1] == 100.0f32
+    assert stats[2] == 0.0f32
+    assert stats[7] == 0.0f32
+    assert ant_free(h)
+}
+
+test "dig: the same seed gives the same nest, and batched steps equal single steps" {
+    let a = dig_world(11u32, 200u32, false)
+    let b = dig_world(11u32, 200u32, false)
+    let c = dig_world(12u32, 200u32, false)
+    assert ant_hash(a) == ant_hash(b)
+    assert ant_hash(a) != ant_hash(c)
+    assert ant_step(a, 900u32) == 900u32
+    for _ in 0u32..900u32 {
+        let _ = ant_step(b, 1u32)
+    }
+    assert ant_hash(a) == ant_hash(b)
+    assert ant_free(a)
+    assert ant_free(b)
+    assert ant_free(c)
+}
+
+test "dig: the reads give the nest and refuse wrong arguments" {
+    let cells = Vec.filled<u8>(24_576u64, 9u8)
+    let short = Vec.filled<u8>(24_575u64, 9u8)
+    let ants = Vec.filled<f32>(14u64, -9.0f32)
+    let h = ant_new(5u32, 256u32, 160u32, 100u32, 1u32, 0u32, 0u32)
+    // Digging is off.
+    assert ant_read_nest(h, 0u32, mut cells) == 0u32
+    assert ant_read_nest_ants(h, 0u32, mut ants) == 0u32
+    assert ant_set(h, 0u32, 21u32, 1.0f32)
+    assert ant_read_nest(h, 1u32, mut cells) == 0u32
+    assert ant_read_nest(h, 0u32, mut short) == 0u32
+    assert ant_read_nest(0u64, 0u32, mut cells) == 0u32
+    assert cells[0] == 9u8 && short[0] == 9u8
+    assert ant_read_nest(h, 0u32, mut cells) == 24_576u32
+    assert cells[0] == 0u8 + 2u8
+    assert cells[44u64 * 192u64 + 96u64] == 1u8
+    assert ant_step(h, 30u32) == 30u32
+    // Only whole records: 14 floats hold 2.
+    assert ant_read_nest_ants(h, 0u32, mut ants) == 2u32
+    assert ants[0] >= 1.0f32
+    assert ants[10] == -9.0f32
+    assert ant_free(h)
+}
+
+test "dig: a step with digging allocates nothing" {
+    let h = dig_world(7u32, 100u32, true)
+    assert ant_step(h, 2000u32) == 2000u32
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return }
+    for _ in 0u32..200u32 {
+        dig_step_no_alloc(mut w)
+    }
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}

@@ -97,6 +97,8 @@ ant_read_field(handle: u64, colony: u32, channel: u32, mut out: [u8]) -> u32
 ant_read_stats(handle: u64, colony: u32, mut out: [f32]) -> u32
 ant_read_genes(handle: u64, ant_id: u32, mut out: [f32]) -> u32
 ant_read_queen(handle: u64, colony: u32, mut out: [f32]) -> u32
+ant_read_nest(handle: u64, colony: u32, mut out: [u8]) -> u32
+ant_read_nest_ants(handle: u64, colony: u32, mut out: [f32]) -> u32
 ant_input(handle: u64, kind: u32, x: f32, y: f32, value: f32) -> bool
 ant_set(handle: u64, colony: u32, key: u32, value: f32) -> bool
 ant_set_founder(handle: u64, colony: u32, genes: [f32]) -> bool
@@ -144,8 +146,33 @@ ant_hash(handle: u64) -> u64
 | 7 | Share of food fed to brood, per colony | 0 to 1 |
 | 8 | Adults at the start, per colony, default 100. Only before the first step | 1 to 10,000 |
 | 9 | Who breeds, whole world: only 2 (one queen) is accepted, before the first step, as a no-op; every other value and any call after the first step is refused and changes nothing | 2 |
+| 21 | Digging, whole world, only before the first step, default 0: 1 on; 2 and 3 are test controls (every ant always wants to dig; no ant senses another) | 0, 1, 2, 3 |
+| 22 | Hold the crew for tests, whole world, only before the first step, default 0: nobody ages, eats, dies, lays or hatches | 0, 1 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
+
+## Digging (keys 21 and 22)
+
+The nest is a layer of its own. It has its own random numbers and never changes energy, food, laying or foraging, so every ant on the field stands where it stands with digging off. The rules are simplified and their numbers are ours, not measured on ants. The page does not use it.
+
+**Slab:** one per colony, 192 cells wide and 128 high. Rows 0 to 43 are air and rows 44 to 127 are soil. A new nest has a starter shaft under column 96, 3 cells wide and 5 deep: the entrance.
+
+**Who is in it:** an ant whose state is *nest* comes into a random cell of the entrance with an empty memory. An ant that goes out to forage, or dies, leaves the slab at once. A grain in its jaws then counts as carried away. At most 2,000 ants of one colony are in the slab, and a cell counts at most 255; the others wait outside it. Food, brood and the queen are only counted.
+
+**One move:** at the end of every tick, half of the ants in the slab move, chosen by ant id.
+
+- **Crowding.** An ant keeps a slow average, over about 512 moves, of the other ants in its cell and the 8 around it, at most 8. Above 3.8 it wants to dig.
+- **Fresh faces.** A bite has the chance `1 + 1000 * f * f / (f * f + 25)` in 1024, where `f` is the cells around it that were dug in the last 3,000 moves.
+- **Down first.** Sideways that chance is 300/1024 of itself, and upward 30/1024.
+- **Keep the walls.** A bite has one single opening around it, and no open cell within 5 cells ahead, and ahead to either side.
+- **Room.** An ant without a grain does not walk into a cell with 2 ants. One with a grain squeezes past.
+- **Grains.** An ant with a grain follows each cell's count of steps to the entrance, climbs out, walks away from the entrance and drops the grain on the heap, then walks back. Loose soil rolls until the slope is 1 in 2 or less. A grain that rolls off the slab is carried away.
+
+Cells dug are always the grains in the heaps, carried away and in jaws together.
+
+**Reads:** `ant_read_nest` writes 24,576 bytes, 128 rows of 192 from the top: 0 soil, 1 open, 2 air, 3 loose soil. It returns that count. It returns 0 and writes nothing if the handle or colony is wrong, key 21 is 0, or the slice is shorter. `ant_read_nest_ants` writes 5 floats per ant in the slab: id, column, row, direction (0 is up, then clockwise in eighths), flags (1 has a grain, 2 on the heap). It returns how many whole records it wrote.
+
+**Hash:** with keys 21 and 22 at 0, `ant_hash` adds nothing and no nest memory is reserved. Otherwise it also covers the two keys and, with digging on, the whole nest.
 
 **Helper ranges:** `rng_u01` maps any 32-bit unsigned word to a float from 0 up to, not including, 1 (`0 <= v < 1`). `wrap_tau` maps any finite angle in radians to a float from 0 to 2π inclusive (`0 <= v <= 2π`; a tiny negative angle plus 2π rounds to 2π in 32-bit float).
 
@@ -230,7 +257,7 @@ Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). Th
 export async function loadEngine(bytes)  // throws if the module has imports or lacks an export
 // engine.create({ seed, width, height, maxAnts, colonies, brain0, brain1 }) returns a world or null
 // world: step(n), readAnts(f32), readThings(f32), readField(colony, channel, u8), readStats(colony, f32),
-//        readGenes(id, f32), readQueen(colony, f32), input(kind, x, y, value), set(colony, key, value), setFounder(colony, f32),
+//        readGenes(id, f32), readQueen(colony, f32), readNest(colony, u8), readNestAnts(colony, f32), input(kind, x, y, value), set(colony, key, value), setFounder(colony, f32),
 //        hash(), free()
 ```
 
