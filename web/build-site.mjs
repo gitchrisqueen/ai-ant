@@ -152,7 +152,8 @@ export function parseModule(id, source) {
   return { imports, exports };
 }
 
-export function collectModules(rootDir, entry = "./app.js") {
+/** Every module the roots import, each one after what it imports. `roots` is one id or a list of them. */
+export function collectModules(rootDir, roots = "./app.js") {
   const root = resolve(rootDir);
   const visited = new Map(), seenLower = new Map(), visiting = [], ordered = [];
   const visit = (id, fromId) => {
@@ -181,7 +182,7 @@ export function collectModules(rootDir, entry = "./app.js") {
     ordered.push(mod);
     return mod;
   };
-  visit(entry, null);
+  for (const id of [roots].flat()) visit(id, null);
   return ordered;
 }
 
@@ -268,7 +269,7 @@ export async function loadValidatedArenaEntries(arenaDir) {
  * script-tag sanitization, and function-callback `.replace()` (so `$&`/`$'` are never expanded).
  */
 export function assembleSingleHtml(parts) {
-  const { htmlTemplate, cssText, hostSource, wasmBytes, arenaSource, arenaEntries, setupSources = [], modules } = parts;
+  const { htmlTemplate, cssText, hostSource, wasmBytes, arenaSource, arenaEntries, setup, modules } = parts;
   let bundle = "(() => {\n  const __mods = Object.create(null);\n";
   const seenIds = new Map();
   const addMod = (id, src, exports) => {
@@ -293,25 +294,10 @@ export function assembleSingleHtml(parts) {
       bundle += `  globalThis.__AI_ANT_ARENA_ENTRIES__ = ${safeJsonForScript(arenaEntries)};\n`;
     }
   }
-  // In order: each file imports only the ones before it, page modules, or nothing. The last one is the page's way in.
-  const early = new Set();
-  const addPageModule = (moduleId) => {
-    const found = modules.find((m) => m.id === moduleId);
-    if (!found || early.has(moduleId)) return;
-    for (const imp of parseModule(found.id, found.src).imports) addPageModule(imp.targetId);
-    addMod(found.id, found.src, found.exports);
-    early.add(moduleId);
-  };
-  for (const { name, source } of setupSources) {
-    const id = `./arena/${name}`;
-    const { imports, exports } = parseModule(id, source);
-    for (const imp of imports) addPageModule(imp.targetId);
-    addMod(id, source, exports);
-    bundle += `  globalThis.__AI_ANT_ARENA_SETUP__ = __mods[${JSON.stringify(id)}];\n`;
-  }
   for (const m of modules) {
-    if (early.has(m.id)) continue;
     addMod(m.id, m.src, m.exports);
+    // The page's way into the AI setup modules, set before the page's own modules run.
+    if (m.id === setup) bundle += `  globalThis.__AI_ANT_ARENA_SETUP__ = __mods[${JSON.stringify(m.id)}];\n`;
   }
   bundle += "})();\n";
 
@@ -400,7 +386,7 @@ export function stampAi(html, aiModels) {
     .replace(/(<p[^>]*id="strat-env-note"[^>]*>)[^<]*(<\/p>)/, `$1${AI_OFF_NOTE}$2`);
 }
 
-// The rules text for an AI assistant and the converter of its answer, in the order they import each other.
+// The rules text for an AI assistant and the converter of its answer. setup.js is the page's way in.
 const AI_SETUP_FILES = ["options.js", "setup.js"];
 
 // In the site the page's modules sit beside arena/, so an arena module's "../web/x.js" becomes "../x.js".
@@ -468,7 +454,7 @@ export async function buildSite(options = {}) {
   }
 
   const { arenaSource, arenaEntries } = await loadValidatedArenaEntries(arenaDir);
-  const setupSources = [];
+  let setup = null;
   if (arenaSource) {
     // Only the modules the browser imports. The rest of arena/ is command-line tooling for Node.
     mkdirSync(join(simulationDir, "arena"), { recursive: true });
@@ -476,9 +462,8 @@ export async function buildSite(options = {}) {
     for (const name of AI_SETUP_FILES) {
       const source = join(arenaDir, name);
       if (!existsSync(source)) continue;
-      const text = toSiteImports(readFileSync(source, "utf8"));
-      writeFileSync(join(simulationDir, "arena", name), text, "utf8");
-      setupSources.push({ name, source: text });
+      writeFileSync(join(simulationDir, "arena", name), toSiteImports(readFileSync(source, "utf8")), "utf8");
+      if (name === "setup.js") setup = "./arena/setup.js";
     }
     if (arenaEntries.length > 0) {
       writeFileSync(join(simulationDir, "arena-entries.json"), JSON.stringify(arenaEntries, null, 2), "utf8");
@@ -495,7 +480,8 @@ export async function buildSite(options = {}) {
   buildHome({ siteDir, root: ROOT, wasmBytes, commit: version.commit, licence });
   const htmlTemplate = stampLicence(template, licence, { inline: true });
   const cssText = readFileSync(join(webDir, "styles.css"), "utf8");
-  const modules = collectModules(simulationDir, "./app.js");
+  // The page loads the setup module at run time, so it is a root of its own, ahead of the page.
+  const modules = collectModules(simulationDir, setup ? [setup, "./app.js"] : "./app.js");
 
   const singleHtml = assembleSingleHtml({
     htmlTemplate,
@@ -504,7 +490,7 @@ export async function buildSite(options = {}) {
     wasmBytes,
     arenaSource,
     arenaEntries,
-    setupSources,
+    setup,
     modules,
   });
 

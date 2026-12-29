@@ -1101,10 +1101,6 @@ input[type="range"]:disabled {
   min-height: 72px;
 }
 
-.arena-ai textarea {
-  width: 100%;
-}
-
 .arena-ai textarea[hidden] {
   display: none;
 }
@@ -1113,10 +1109,6 @@ input[type="range"]:disabled {
 .arena-ai-out {
   white-space: pre-line;
   overflow-wrap: anywhere;
-}
-
-.arena-ai-out:empty {
-  display: none;
 }
 
 .arena-ai-out[data-kind="bad"] {
