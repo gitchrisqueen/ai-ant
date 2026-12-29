@@ -5,12 +5,13 @@ description: How versions, releases and the Pages site work here, how to undo on
 
 # Releases
 
-`.github/workflows/release.yml` runs once a day and on demand. It releases only when there is a
+`.github/workflows/release.yml` runs every hour (at minute 17) and on demand. It releases only when there is a
 releasable commit since the newest `v*` tag, the `ci` run for the head of `main` succeeded, and no issue
 labelled `stop` is open (see "Merges and the `stop` label").
 It creates a tag and a GitHub Release, then attaches `ai-ant.html` and `ai-ant.html.sha256`. After the site
 is deployed, it also attaches the site files as `ai-ant-site.tar.gz`.
 It never pushes commits to `main`.
+It does not finish a release that stopped halfway. It reports it: see "A half-done release".
 
 ## First launch, in order
 
@@ -47,8 +48,6 @@ The owner does each step, and waits for it to finish before the next.
    curl -s -o /dev/null -w '%{http_code}\n' https://gitchrisqueen.github.io/ai-ant/simulation/
    gh release view v0.1.0 --json assets --jq '.assets[].name'
    ```
-
-9. Change the release schedule in `release.yml` to hourly, through a pull request.
 
 The play and home links in the README answer `404` until step 7 has succeeded. Share the repository after step 8.
 
@@ -106,10 +105,35 @@ Going to 1.0.0 is a deliberate act: tag `v1.0.0` by hand.
 Check the rules with `npm ci --ignore-scripts --prefix tools/release && bash tools/release/dry-run.sh`
 (needs Node 26.13 or later, as the release job does). It works in throwaway clones and creates nothing.
 
+## A half-done release
+
+A run without a tag looks at the newest `v*` tag on `main`. It is half-done when it has no published GitHub
+Release, or its release lacks `ai-ant.html`, `ai-ant.html.sha256` or `ai-ant-site.tar.gz`. The last one is not
+expected up to `v0.2.0`, or while Pages is off. `precheck` then fails, before anything is built or deployed, and
+says what is missing and how to finish it. Nothing is finished by itself.
+
+When there is a newer releasable commit, the run goes on as usual and only warns, so that a broken release never
+blocks its fix. While releases are paused, nothing is reported. While a `stop` issue is open, only a tag without
+a release fails.
+
+Before you finish one, check that nobody rolled the site back on purpose: a named-tag run deploys that tag. Look
+for `rebuild` runs and for the version that is live:
+
+```bash
+gh run list --workflow release.yml --event workflow_dispatch --limit 10
+gh variable list
+curl -s https://gitchrisqueen.github.io/ai-ant/simulation/version.json
+```
+
+Then take the case below that fits: "A tag without a release", "Files missing after the site was deployed", or
+otherwise "Start a release run and watch it" with `tag=vX.Y.Z`. A file that GitHub lists but did not finish
+uploading counts as missing: delete it first, with `gh release delete-asset vX.Y.Z <name>`.
+
 ## A tag without a release
 
-If publishing fails after the tag is pushed, that run fails, and so does every later run until the release
-exists. Check the tag first, and create the release only if the last command lists a successful run:
+If publishing fails after the tag is pushed, that run fails, and later runs fail too ("A half-done release")
+until the release exists or a newer version is released. Check the tag first, and create the release only if the
+last command lists a successful run:
 
 ```bash
 git fetch origin --tags
@@ -194,8 +218,8 @@ is a run with `tag=vX.Y.Z`. It deploys the site again, from a new build.
     nothing, although `pages` can still deploy.
 - A run for a named tag does not ask the label, so a rollback works while a `stop` issue is open.
   It also deploys a release that was held. So while the issue is open, name only a tag that was live before.
-- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: finishing a
-  half-done release and an outside watcher. The last good site is put back by hand: nothing does it by itself.
+- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: an outside
+  watcher. A half-done release is finished by hand, and the last good site is put back by hand.
 
 ## When the live check is red
 
@@ -363,6 +387,7 @@ until that issue is closed. "Releases are paused" means a rollback is still open
 | The error says | Read |
 |---|---|
 | Tag has no GitHub Release | "A tag without a release" |
+| Half-done | "A half-done release" |
 | `ci` has not succeeded on main, for a given tag | "Roll back the site": the tag's commit needs a successful run |
 | No `stop` label, or it cannot be read | "Merges and the `stop` label": create the label if it is missing, else run again |
 | The given tag is not a version tag, or a `git` command failed | Check the tag name with `git ls-remote --tags origin` |
@@ -372,5 +397,7 @@ A red `live` job means the deploy went through, but the live site failed its che
 
 ## Notes
 
-- The schedule is daily while the repository is private, to save Actions minutes. Make it hourly when public.
+- The schedule is hourly. A run with nothing to do runs only `precheck`: no Docker build and no `npm ci`.
+- GitHub keeps one waiting run per group, so a scheduled run can replace a manual run that is still waiting:
+  check that your run started, and start it again if it was cancelled.
 - GitHub stops scheduled workflows in an inactive public repository after 60 days.

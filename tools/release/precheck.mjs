@@ -58,7 +58,7 @@ export function beforeRelease({ repo, api }) {
  * git(args) and api(path, jq, ...flags), where a null jq means the whole answer, return trimmed text and throw when the command fails.
  * Returns { release, sha, tag, message }. `tag` is set only for a rebuild that was asked for.
  */
-export function decide({ given, paused, repo, git, api }) {
+export function decide({ given, paused, pages, repo, git, api }) {
   // The only job in ci.yml is `blood`, so a successful run is a successful `blood`.
   const passedOnMain = (sha) =>
     api(`repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${sha}&branch=main&event=push&status=success`, ".total_count") !== "0";
@@ -78,6 +78,33 @@ export function decide({ given, paused, repo, git, api }) {
     }
   };
 
+  // What the release of a tag lacks, or "" when it is complete. Releases up to v0.2.0 never had the site file,
+  // and it is attached only while Pages is on. An answer that cannot be read is an error.
+  const lacks = (tag) => {
+    let release;
+    try {
+      release = JSON.parse(api(`repos/${repo}/releases/tags/${tag}`, "{draft, assets: [.assets[] | {name, state}]}"));
+    } catch (error) {
+      if (notFound(error)) return `${tag} has no GitHub Release`;
+      throw error;
+    }
+    if (typeof release?.draft !== "boolean" || !Array.isArray(release.assets)) throw new Error(`Cannot read the release of ${tag}.`);
+    if (release.draft) return `${tag} has no GitHub Release, only a draft`;
+    const [major, minor, patch] = tag.slice(1).split(".").map(Number);
+    const beforeSiteFile = major === 0 && (minor < 2 || (minor === 2 && patch === 0));
+    const wanted = ["ai-ant.html", "ai-ant.html.sha256", ...(pages === "true" && !beforeSiteFile ? ["ai-ant-site.tar.gz"] : [])];
+    const missing = wanted.filter((name) => !release.assets.some((a) => a.name === name && a.state === "uploaded"));
+    return missing.length ? `the release ${tag} lacks ${missing.join(", ")}` : "";
+  };
+
+  const howToFinish = (tag, missing) => {
+    const create = missing.includes("no GitHub Release") ? `gh release create ${tag} --verify-tag --generate-notes && ` : "";
+    return (
+      `Half-done: ${missing}. First check that nobody rolled the site back on purpose. Then read "A half-done release" ` +
+      `in .claude/skills/release/SKILL.md and finish it with: ${create}gh workflow run release.yml --ref main -f tag=${tag}`
+    );
+  };
+
   if (given) {
     if (!/^v\d+\.\d+\.\d+$/.test(given)) throw new Error("The given tag is not a version tag.");
     const sha = git(["rev-parse", "--verify", `refs/tags/${given}^{commit}`]);
@@ -93,19 +120,32 @@ export function decide({ given, paused, repo, git, api }) {
   const none = (reason) => ({ release: false, sha, tag: "", message: `No release: ${reason}.` });
   const newest = git(["tag", "--list", "v*", "--merged", "HEAD", "--sort=-v:refname"]).split("\n")[0];
   if (!newest) return none("there is no v* tag yet; the owner creates the baseline tag first");
-  // Publishing can fail after the tag is pushed. Without this, the next run would find nothing to do and pass.
-  requireRelease(newest);
+  // Publishing can stop halfway. Without this, the next run would find nothing to do and pass. Nothing is finished
+  // here: a person does that. A newer releasable commit goes first, so a broken release never blocks its own fix.
+  let missing = lacks(newest);
+  // While a stop issue is open, only a tag without a release fails, as it always did.
+  if (missing && openStops(repo, api).length) {
+    requireRelease(newest);
+    missing = "";
+  }
   const messages = git(["log", "--format=%B%x00", `${newest}..HEAD`]).split("\0").map((m) => m.trim());
-  if (!messages.some(releasable)) return none(`no releasable commit since ${newest}`);
-  if (!passedOnMain(sha)) return none(`ci has not succeeded for ${sha}`);
+  const newer = messages.some(releasable);
+  if (missing && !newer) throw new Error(howToFinish(newest, missing));
+  const warning = missing && howToFinish(newest, missing);
+  if (!newer) return none(`no releasable commit since ${newest}`);
+  if (!passedOnMain(sha)) return { ...none(`ci has not succeeded for ${sha}`), warning };
   const stops = openStops(repo, api);
   if (stops.length) return none(`stopped by open issue ${stops.join(", ")}`);
-  return { release: true, sha, tag: "", message: `Releasing from ${sha}.` };
+  return { release: true, sha, tag: "", message: `Releasing from ${sha}.`, warning };
 }
 
 const run = (cmd, args) => execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
 const gh = (path, jq, ...flags) => run("gh", ["api", path, ...(jq ? ["--jq", jq] : []), ...flags]);
+
+function summarize(line) {
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n`);
+}
 
 function main() {
   if (process.argv.includes("--before-release")) {
@@ -115,15 +155,18 @@ function main() {
   const result = decide({
     given: process.env.GIVEN_TAG ?? "",
     paused: process.env.RELEASES_PAUSED,
+    pages: process.env.PAGES_ENABLED,
     repo: process.env.GITHUB_REPOSITORY,
     git: (args) => run("git", args),
     api: gh,
   });
   console.log(result.message);
-  // A run that releases nothing is green, so say why where the owner will see it.
-  if (process.env.GITHUB_STEP_SUMMARY && !result.release && !result.tag) {
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${result.message}\n`);
+  if (result.warning) {
+    console.log(`::warning::${result.warning}`);
+    summarize(result.warning);
   }
+  // A run that releases nothing is green, so say why where the owner will see it.
+  if (!result.release && !result.tag) summarize(result.message);
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `should_release=${result.release}\nsha=${result.sha}\ntag=${result.tag}\n`);
   }
@@ -134,6 +177,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     main();
   } catch (error) {
     console.log(`::error::${error.message.split("\n")[0]}`);
+    summarize(error.message.split("\n")[0]);
     process.exit(1);
   }
 }
