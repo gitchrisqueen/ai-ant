@@ -52,6 +52,22 @@ Each effect can be tested automatically in `scenarios/` using deterministic seed
 | **Predators** | Volatile alarm pheromones trigger rapid evacuation or defense within `~2 min`; specialized species combine entrance blockades (e.g., *Pheidole obtusospinosa* super-majors plugging a `12×9 mm` entrance with `2–3 mm` heads for `30–45 min`), counterattacks, and nest evacuation. | [Lopes et al. 2023](https://doi.org/10.1007/s10886-023-01407-4) (PMC9941220); [Huang 2010](https://doi.org/10.1673/031.010.0101) (PMC3014660) |
 | **Rival colonies** | Workers compare cuticular hydrocarbon (CHC) profiles homogenized by trophallaxis and grooming against their nest template; non-nestmates trigger aggression shaped by genetic/chemical similarity, spatial distance, and carbohydrate energy reserves. | [Frizzi et al. 2015](https://doi.org/10.1371/journal.pone.0137919) (PMC4596555); [Grover et al. 2007](https://doi.org/10.1098/rspb.2007.1065) (PMC2291163, **abstract only**) |
 
+### Foreign scent: what is measured, and what is our own rule
+
+| Question | Measured in real ants | Source |
+|---|---|---|
+| Avoid? | *Lasius niger* avoided the footprints of other colonies of its own species, and tended to avoid those of two other species. | [Wüst and Menzel, *Oikos*](https://doi.org/10.1111/oik.03332), **abstract only** |
+| Does it change? | Untrained *L. niger* chose the arm with footprints of two invasive species in `42.9%` of cases (chance is `50%`). After fights it was `35.3%`, after food `62%`. | [Menzel et al. 2025](https://doi.org/10.1002/oik.11408), **abstract only** |
+| Follow? | *L. niger* followed a mix of six species' trail scents for longer than its own trail scent alone. Three other species approached foreign footprints. | [Chalissery et al. 2019](https://doi.org/10.3390/insects10110383) (PMC6921000); [Wüst and Menzel](https://doi.org/10.1111/oik.03332), **abstract only** |
+| Ignore? | *Camponotus modoc* followed the mix and its own trail scent equally far. The foreign scents did it no harm. | [Chalissery et al. 2019](https://doi.org/10.3390/insects10110383) (PMC6921000) |
+| Attack? | *Oecophylla longinoda* tells its own marks from another colony's. On foreign marks it showed more avoiding and more aggressive behaviour, and later brought more nestmates. | [Hölldobler and Wilson 1977](https://doi.org/10.1073/pnas.74.5.2072) (PMC431076), **abstract only** |
+| Can a scent disturb a trail? | A large dose of the Argentine ant's **own** trail scent, spread by people, cut its foraging. That is not the scent of another colony. | [Westermann et al. 2014](https://doi.org/10.1371/journal.pone.0090173) (PMC3942413) |
+| How does strength count? | Argentine ants turn by the difference between left and right divided by the sum. | [Perna et al. 2012](https://doi.org/10.1371/journal.pcbi.1002592) (PMC3400603) |
+
+**We found no source that shows one ant scent destroying, covering or weakening the scent of another colony.** So key
+30, where two scents on one spot weaken each other, is a rule of this simulation and not biology. It is off. Its test
+result is in [`../foreign-scent.md`](../foreign-scent.md).
+
 ---
 
 ## 4. Inheritance vs. Colony Memory: Being Honest About "Memories Passed Down"
