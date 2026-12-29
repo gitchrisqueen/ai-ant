@@ -123,6 +123,14 @@ test("the rows are drawn from the world's ants, again each second, only while op
   world.free();
 });
 
+test("a colony with no ants says so beside its queen's mark", () => {
+  const list = fakeList();
+  const world = { readGenes: () => 0, readQueen: (colony, out) => (out.fill(0.5), 1) };
+  createKinds(list, 10).update({ world, ants: new Float32Array(80), count: 0, brains: [0] }, { now: 0 });
+  assert.equal(shown(list, 0, 0).mark, 0.5);
+  assert.match(shown(list, 0, 0).said, /colony A has no ants \(queen and mate 0\.50\)\./);
+});
+
 test("above 200 ants the sample is spread evenly over the whole colony", () => {
   const ants = new Float32Array(1000 * 8);
   for (let i = 0; i < 1000; i++) ants[i * 8 + 7] = i + 1;

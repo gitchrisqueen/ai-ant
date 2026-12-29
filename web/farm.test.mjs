@@ -433,3 +433,50 @@ test("the keyboard's pointer goes when the nest picture loses focus", () => {
   assert.equal(F.farmOf(canvas).cursor.shown, false);
   assert.equal(redraws, before + 1, "and the picture is drawn again without it");
 });
+
+// Follows ant 7 in a new nest at 8x and returns the farm, with `draw(now, column, row, flags)`.
+function followAt8x(reducedMotion) {
+  const { doc, element, label } = stage();
+  const canvas = element(), frame = element();
+  F.attachFarmControls(doc, canvas, frame, () => {}).set(true);
+  const ants = new Float32Array([7, 96, 47, 4, 0]);
+  const draw = (now, column, row, flags = 0) => {
+    ants.set([7, column, row, 4, flags]);
+    F.drawFarm(canvas, size, { nest: farmNest({ now, ants, antCount: 1, selectedId: 7, reducedMotion }), index: 0, dark: false });
+  };
+  draw(0, 96, 47);
+  for (let i = 0; i < 8; i++) label("Zoom into the nest").fire("click");
+  draw(100, 96, 47);
+  const farm = F.farmOf(canvas);
+  // Where the ant is drawn, in the picture: 0 to 1 is inside it.
+  const seen = () => {
+    const k = 7;
+    return [(farm.motion.x[k] - farm.view.x) / farm.view.w, (farm.motion.y[k] - farm.view.y) / farm.view.h];
+  };
+  return { farm, draw, seen };
+}
+
+for (const reducedMotion of [false, true]) {
+  test(`an ant that walks past the dug part and the heaps stays in the picture${reducedMotion ? ", with reduced motion" : ""}`, () => {
+    const { farm, draw, seen } = followAt8x(reducedMotion);
+    for (let i = 1, column = 96; column <= 180; i++, column += 2) {
+      draw(100 + i * 33, column, 43, 2); // on the surface, carrying its soil outward
+      const [fx, fy] = seen();
+      assert.ok(fx > 0 && fx < 1 && fy > 0 && fy < 1, `column ${column}: at ${fx.toFixed(2)}, ${fy.toFixed(2)}`);
+    }
+    assert.ok(farm.view.x + farm.view.w <= NEST_COLS + 2, "and the picture does not run off the slab");
+  });
+}
+
+test("a fast ant is followed where it is drawn, not in the cell the engine has it", () => {
+  const { draw, seen } = followAt8x(false);
+  let now = 100;
+  // Reads 30 ms apart but moves only every 100 ms: the drawing is between two cells at most reads.
+  for (let row = 47, i = 0; i < 40; i++) {
+    now += 30;
+    if (i % 4 === 0) row += 3;
+    draw(now, 96, row);
+    const [, fy] = seen();
+    assert.ok(fy > 0.2 && fy < 0.8, `read ${i}: at ${fy.toFixed(2)} of the height`);
+  }
+});

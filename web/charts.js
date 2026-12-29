@@ -228,7 +228,7 @@ export function createKinds(list, maxAnts) {
         else if (spread) {
           const from = passed === null ? "" : ` (queen and mate ${passed.toFixed(2)})`;
           said[k].push(`${name} ${spread[0].toFixed(2)} to ${spread[1].toFixed(2)}${from}`);
-        }
+        } else if (passed !== null) said[k].push(`${name} has no ants (queen and mate ${passed.toFixed(2)})`);
       });
     }
     // The text is rewritten only when it changes, so a screen reader is not told the same twice

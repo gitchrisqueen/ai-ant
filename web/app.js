@@ -474,7 +474,10 @@ async function boot() {
       const back = [giveBack, btnSettings, document.getElementById("btn-menu")].find((el) => el?.getClientRects().length);
       back?.focus({ preventScroll: true });
     }
-    if (!open) giveBack = null;
+    if (!open) {
+      giveBack = null;
+      document.getElementById("sheet-status").textContent = "";
+    }
   }
   btnSettings.addEventListener("click", () => {
     setSettings(settings.hidden);
@@ -688,6 +691,7 @@ async function boot() {
   const FIELD = { w: WORLD_W, h: WORLD_H };
   const btnFollow = document.getElementById("btn-follow");
   const followNote = document.getElementById("follow-note");
+  const sheetStatus = document.getElementById("sheet-status");
 
   const zoomGroup = btnFollow.parentElement;
   const stageFrame = canvas.parentElement;
@@ -708,6 +712,8 @@ async function boot() {
     const stopped = follow.update(-1, camera.zoom);
     followNote.textContent = `Ant ${id} died.`;
     fieldStatus.textContent = stopped ? `Ant ${id} died. ${stopped}` : `Ant ${id} died.`;
+    // The page behind an open sheet is inert, and nothing said there is heard.
+    sheetStatus.textContent = inerted.length ? `Ant ${id} died.` : "";
   }
 
   // Once per drawn frame

@@ -697,7 +697,10 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
   const sw = Math.round(layout.slab.w * dpr), sh = Math.round(layout.slab.h * dpr);
 
   farm.nest = nest;
-  const ant = findNestAnt(nest, nest.selectedId);
+  // Where each ant is drawn in this picture, worked out before the camera: it follows that place, not the cell.
+  for (let o = 0; o < nest.antCount * NEST_ANT_STRIDE; o += NEST_ANT_STRIDE) farm.motion.place(nest.ants, o, nest.now, dt, nest.reducedMotion);
+  const slot = findNestAnt(nest, nest.selectedId) === null ? -1 : nest.selectedId & (SLOTS - 1);
+  const ant = slot < 0 ? null : { x: farm.motion.x[slot], y: farm.motion.y[slot] };
   farm.holds = ant !== null && farm.camera.zoom > 1;
   const following = farm.holds && farm.follow.wanted;
 
@@ -706,6 +709,10 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
   const { base, view, camera, cached } = farm;
   let gliding = false;
   if (following) {
+    // An ant with soil walks past the dug part and the heaps. The whole view slides to take it in, at once.
+    const room = Math.min(2, (camera.view.w * base.w) / 4, (camera.view.h * base.h) / 4);
+    base.x = clamp(base.x, ant.x + room - base.w, ant.x - room);
+    base.y = clamp(base.y, ant.y + room - base.h, ant.y - room);
     const now = { x: base.x + camera.view.x * base.w, y: base.y + camera.view.y * base.h, w: camera.view.w * base.w, h: camera.view.h * base.h };
     // The rule is in cells from the whole view's corner, as the field's is from the field's corner.
     const to = followView({ x: ant.x - base.x, y: ant.y - base.y }, { x: now.x - base.x, y: now.y - base.y, w: now.w, h: now.h }, camera.zoom, base, nest.reducedMotion);
@@ -730,14 +737,14 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
   ctx.beginPath();
   ctx.rect(0, 0, sw, sh);
   ctx.clip();
-  drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr, dt);
+  drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr);
   ctx.restore();
   drawRooms(ctx, doc, colony, layout.rooms, theme, dpr);
   const growing = camera.zoom === 1 && !nest.reducedMotion && Math.abs(farm.target.w - base.w) + Math.abs(farm.target.y - base.y) > 0.05;
   return growing || gliding || closeDue || Math.abs(ppc / cached.ppc - 1) > 0.04;
 }
 
-function drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr, dt) {
+function drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr) {
   const T = THEMES[theme], { motion, view } = farm, { ants, antCount } = nest;
   const b = index === 1 ? 1 : 0;
   const under = antSheet(doc, T.tunnelAnt[b][0], T.tunnelAnt[b][1], b === 1);
@@ -751,7 +758,7 @@ function drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr, dt) {
   const most = farm.camera.zoom > 1.8 ? PER_CELL_CLOSE : PER_CELL;
   for (let i = 0; i < antCount; i++) {
     const o = i * NEST_ANT_STRIDE;
-    const k = motion.place(ants, o, nest.now, dt, nest.reducedMotion);
+    const k = ants[o] & (SLOTS - 1); // placed by drawFarm
     const x = (motion.x[k] - view.x) * ppc, y = (motion.y[k] - view.y) * ppc;
     if (ants[o] === nest.selectedId) chosen = k;
     if (x < -box || y < -box || x > farm.slab.w * dpr + box || y > farm.slab.h * dpr + box) continue;
