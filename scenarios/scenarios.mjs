@@ -48,10 +48,11 @@ import {
   readStatsOrThrow,
   sampleCorridors,
 } from "./lib.mjs";
+import { REACTION, SHORT, judge, pairWorld, quietChecks } from "./foreign-scent.mjs";
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 13;
+export const RULES_VERSION = 14;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
@@ -1775,6 +1776,39 @@ export const fullMapScenario = scenario({
   },
 });
 
+// ---------------------------------------------------------------------------
+// 15. foreign-scent (issue 83, part 2): avoid, ignore and approach. Written before the engine had the trait.
+// ---------------------------------------------------------------------------
+// The ten fixed seeds 101 to 110 are the worlds 1301 to 1310 and 1401 to 1410, used by nothing else.
+const FOREIGN_OFFSETS = [1200, 1300];
+
+export const foreignScentScenario = scenario({
+  name: "foreign-scent",
+  passRule:
+    "two equal colonies with the same gene 67, 640x400, no starting heaps, 3600 ticks, worlds 1301 to 1310 and 1401 to 1410: mean shared ground of the ants at -1 is <= 80% of that at 0 and lower in >= 70% of worlds, at 1 it is >= 120% and higher in >= 70%; at each value colony 0 scores 25% to 75% of the points; at -1 and at 1 at most one colony fewer than at 0 has 50 ants or more; at -1 both together bring home >= 90% of the food at 0; without founder genes gene 67 stays 0 in every ant, with key 3 at 1; one colony has the same ants and stats at -1, 0 and 1",
+  runSeed(engine, seed, quick) {
+    const arms = {};
+    for (const [name, r] of Object.entries(REACTION)) {
+      arms[name] = FOREIGN_OFFSETS.slice(0, quick ? 1 : 2).map((offset) => pairWorld(engine, seed + offset, SHORT, [r, r]));
+      if (arms[name].includes(null)) return { seed, refused: true };
+    }
+    return { seed, arms, quiet: quietChecks(engine, seed) };
+  },
+  aggregate(perSeed) {
+    if (perSeed.some((r) => r.refused)) {
+      const names = ["avoid", "approach", "noSideWins", "survives", "foodHolds", "zeroStays", "oneColonySame"];
+      return {
+        clauses: Object.fromEntries(names.map((name) => [name, false])),
+        summary: `the engine has no such trait: it lost gene 67 in ${perSeed.filter((r) => r.refused).length}/${perSeed.length} seeds`,
+        metrics: {},
+      };
+    }
+    const res = judge(Object.fromEntries(Object.keys(REACTION).map((k) => [k, perSeed.flatMap((r) => r.arms[k])])));
+    for (const key of ["zeroStays", "oneColonySame"]) res.clauses[key] = perSeed.every((r) => r.quiet[key]);
+    return res;
+  },
+});
+
 export const ALL_SCENARIOS = [
   determinismScenario,
   trailScenario,
@@ -1789,4 +1823,5 @@ export const ALL_SCENARIOS = [
   digBranchesScenario,
   spiderGroupScenario,
   fullMapScenario,
+  foreignScentScenario,
 ];

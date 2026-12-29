@@ -12,6 +12,7 @@ The behaviour tests, the speed benchmark, and the one WebAssembly loader.
 | `launch-bench.json` | The step-time run the home page quotes |
 | `valleys.mjs` | The Valleys experiment: choosing whole colonies, with a random-parent control. CI does not run it |
 | `valleys-results.json` | The full Valleys run on the one-queen engine: the rule failed |
+| `foreign-scent.mjs` | The measurements of the `foreign-scent` test, and the same colonies on the full map. CI does not run the full map |
 | `valleys.test.mjs` | Repeatability and control tests for `valleys.mjs` |
 | `bench.mjs` | Tick time at several colony sizes |
 | `fit/fit_founder.py` | Recreates the starting network weights in `core/brain.blood` |
@@ -147,3 +148,46 @@ colonies on the full map, worlds 601 to 610, walls of radius 8, ten minutes.
 
 The issue also asks that a world which never reaches a limit keeps its `ant_hash`. A scenario sees one engine
 only, so the merge gate's default check and the pull request's hash comparison cover that.
+
+## foreign-scent
+
+The pass test of part 2 of [issue 83](https://github.com/gitchrisqueen/ai-ant/issues/83), written before the trait.
+Gene 67 is the inherited reaction to the other colony's scent: -1 avoids it, 0 ignores it, 1 approaches it. Two equal
+colonies have the same founder genes, and only gene 67 changes. An engine without the trait fails every clause.
+
+**The short version, in CI.** 640 x 400, 3,600 ticks, worlds 1301 to 1310 and 1401 to 1410. The starting heaps are
+removed and new food appears at the normal rate all over the field, so the colonies meet early. With the starting
+heaps, two colonies of today hardly meet in 3,600 ticks. A smoke run uses the first ten worlds only.
+
+**The full map, by hand.** `node scenarios/foreign-scent.mjs`: 1024 x 640, 10,800 ticks, default food, worlds 1501
+to 1520. The first five clauses must hold there too, or the trait has not passed.
+
+Shared ground: squares of 16 units, and for each square the smaller of the two colonies' shares of their ants outside
+the nest. The sum is 1 if both spread alike and 0 if they never use the same square. It is taken after tick 900 in
+the short version and after tick 3,600 on the full map.
+
+| Clause | Holds when |
+|---|---|
+| `avoid` | Mean shared ground at -1 is at most 80% of that at 0, and lower in at least 14 of 20 worlds |
+| `approach` | Mean shared ground at 1 is at least 120% of that at 0, and higher in at least 14 of 20 worlds |
+| `noSideWins` | At -1, 0 and 1, colony 0 (always on the left) scores 5 to 15 of 20 points |
+| `survives` | At -1 and at 1, at most one colony fewer than at 0 has 50 ants or more at the end |
+| `foodHolds` | At -1, both colonies together bring home at least 90% of the food at 0 |
+| `zeroStays` | Without founder genes, gene 67 is exactly 0 in every living ant after 2,100 ticks, with key 3 at 1, in 10 of 10 |
+| `oneColonySame` | One colony alone has the same ants and the same stats at -1, 0 and 1, in 10 of 10 |
+
+**Why 80% and 120%.** On worlds 2001 to 2010, with these starting conditions, today's ants shared 12.8% of the ground,
+with a standard deviation of 3.7 points. Two means of 20 worlds then differ by chance by 1.2 points, which is 9% of
+12.8%. A change of 20% is about two such steps, and the count of worlds must agree.
+
+**Why the food may fall by 10%.** Ants that turn away from foreign scent leave some food to nobody, so a loss is
+expected. By chance the two means differ by about 2.4% (standard deviation 7.4% between worlds). A loss above 10%
+would be a clear price for the whole field, and too high for a trait that is about where ants walk. The food at 1 has
+no limit and is reported: walking into foreign ground may well cost food.
+
+**One avoids, the other ignores.** The full map also runs this pair, once on each side. It is not a clause. It decides
+the starting value for new colonies: avoiding is proposed only if the avoiding colony brings home at least 90% of what
+a colony brings home when both ignore.
+
+That a value of 0 gives the `ant_hash` of the engine before the trait is checked by the merge gate's default check and
+in the pull request, because a scenario sees one engine only.
