@@ -110,6 +110,7 @@ export function applySliderChange(arena, rawText, key, rawValue) {
 export function mountArenaViewer(page) {
   const el = (id) => document.getElementById(id);
   const bar = el("watch-bar");
+  const foot = el("watch-foot"); // the link and the buttons, under the field
   const linkField = el("watch-link");
   const linkRow = el("watch-link-row");
   const status = el("watch-status");
@@ -186,16 +187,33 @@ export function mountArenaViewer(page) {
     const names = [a.name, b.name];
     const warning = recorded ? buildWarning(recorded.moduleSha256, arena) : "";
     let shown = "";
+    // The score large, then what it counts: made once a match
+    const cells = names.map((name, i) => {
+      el(`watch-name-${i}`).textContent = name;
+      const food = document.createElement("b");
+      const ants = document.createTextNode("");
+      el(`watch-score-${i}`).replaceChildren(food, ants);
+      return { food, ants };
+    });
+    const put = (node, text) => {
+      if (node.textContent !== text) node.textContent = text;
+    };
+    let drawn = -Infinity;
     const onStep = ({ tick, stats, result }) => {
-      el("watch-clock").textContent = `${clock(tick)} of ${clock(spec.ticks)} (tick ${tick} of ${spec.ticks})`;
-      el("watch-seed").textContent = `Seed ${spec.seed}`;
-      names.forEach((name, i) => {
-        const s = stats[i];
-        el(`watch-name-${i}`).textContent = name;
-        el(`watch-score-${i}`).textContent = `${Math.round(s[10])} food brought home · ${Math.round(s[1])} ants`;
-      });
+      // At the pace of the other numbers on the page; the end is always shown
+      if (result || performance.now() - drawn >= 160) {
+        drawn = performance.now();
+        put(el("watch-clock"), `${clock(tick)} of ${clock(spec.ticks)} (tick ${tick} of ${spec.ticks})`);
+        put(el("watch-seed"), `Seed ${spec.seed}`);
+        cells.forEach(({ food, ants }, i) => {
+          put(food, String(Math.round(stats[i][10])));
+          put(ants, ` food · ${Math.round(stats[i][1])} ants`);
+        });
+      }
       const score = arena.scoreColonies(stats[0], stats[1]);
-      let text = standing(score, names);
+      // Nothing to say before either colony has brought food home
+      const level = score.foodA || score.foodB ? "Level so far." : "";
+      let text = score.winner === "draw" ? level : standing(score, names);
       if (result) {
         text = outcome(score, names);
         el("watch-hash").textContent = result.ant_hash;
@@ -219,6 +237,7 @@ export function mountArenaViewer(page) {
     el("watch-details").classList.add("hidden");
     page.showMatch(watch.world, [a.brain, b.brain], () => show(current, arena));
     bar.classList.remove("hidden"); // first, so that the status is read aloud
+    foot.classList.remove("hidden");
     watch.report();
 
     const link = encodeLink(a, b, spec);
@@ -234,6 +253,7 @@ export function mountArenaViewer(page) {
     current.watch.cancel();
     current = null;
     bar.classList.add("hidden");
+    foot.classList.add("hidden");
     history.replaceState(null, "", location.pathname + location.search);
   }
 
