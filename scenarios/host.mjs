@@ -12,6 +12,10 @@ export const NEST_ANT_STRIDE = 5;
 // One predator: kind, x, y, heading, health 0 to 1, state, holders, eaten.
 export const CREATURE_STRIDE = 8;
 export const SPAWN_SPIDER = 6;
+// Litter: kind (1 leaf, 2 puddle), x, y, radius.
+export const LITTER_STRIDE = 4;
+export const DROP_LEAF = 7;
+export const RAIN = 8;
 export const STATS_LEN = 20;
 // docs/contract.md, "Extra stats": 20 floats, or 23 when there is room.
 const STATS_LEN_EXTRA = 23;
@@ -435,6 +439,21 @@ export async function loadEngine(bytes) {
         const bytesRead = Math.min(count, u8.length);
         if (bytesRead > 0) {
           u8.set(new Uint8Array(e.memory.buffer, ptr, bytesRead));
+        }
+        return count;
+      },
+
+      // Optional: an engine without litter returns 0.
+      readLitter(f32) {
+        if (!(f32 instanceof Float32Array)) {
+          throw new TypeError("readLitter expects a Float32Array");
+        }
+        if (freed || typeof e.ant_read_litter !== "function") return 0;
+        const ptr = ensureScratch(f32.byteLength);
+        const count = e.ant_read_litter(handle, ptr, f32.length) >>> 0;
+        const floats = Math.min(count * LITTER_STRIDE, f32.length);
+        if (floats > 0) {
+          f32.set(new Float32Array(e.memory.buffer, ptr, floats));
         }
         return count;
       },
