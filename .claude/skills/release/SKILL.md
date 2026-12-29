@@ -6,7 +6,8 @@ description: How versions, releases and the Pages site work here, how to undo on
 # Releases
 
 `.github/workflows/release.yml` runs once a day and on demand. It releases only when there is a
-releasable commit since the newest `v*` tag and the `ci` run for the head of `main` succeeded.
+releasable commit since the newest `v*` tag, the `ci` run for the head of `main` succeeded, and no issue
+labelled `stop` is open (see "Merges and the `stop` label").
 It creates a tag and a GitHub Release, then attaches `ai-ant.html` and `ai-ant.html.sha256`.
 It never pushes commits to `main`.
 
@@ -78,7 +79,7 @@ Start a run with an empty `tag`, as above. A green run does **not** mean somethi
 `precheck` decided (also on the run's summary page):
 
 ```bash
-gh run view "${run:?}" --log | grep -E 'Releasing from|No release:|Releases are paused'
+gh run view "${run:?}" --log | grep -E 'Releasing from|No release:|Releases are paused|stop"'
 ```
 
 Only "Releasing from" releases. Then check that the newest release has the new tag and both files:
@@ -125,9 +126,18 @@ only missing files are added, and nothing attached is ever replaced.
 - A pull request from a fork is never merged directly. It is read, then a maintainer makes it again on a branch
   and credits the author.
 - While an issue labelled `stop` is open, `tools/gate/verify-pr.sh` passes only a proven pure revert, with
-  `--recovery`. The release workflow does not read the label yet: pause releases with `RELEASES_PAUSED`.
+  `--recovery`.
+- The release workflow reads the label too. The label `stop` must exist: without it, or when it or its issues
+  cannot be read, a run that has something to release fails.
+- While a `stop` issue is open, nothing new is released: `precheck` is green and says
+  "No release: stopped by open issue #N". This holds for a merged recovery too, until the issue is closed.
+- The label is asked again right before the Pages deploy. An issue opened during a run makes `pages` fail with
+  "Not deploying". By then the tag and the GitHub Release exist, and `assets` still attaches the files, but the
+  site stays as it was. No later run deploys that release by itself. Once the issue is closed, a person finishes
+  it: "Start a release run and watch it", with `tag=vX.Y.Z`. If `assets` failed too, the same run attaches the files.
+- A run for a named tag does not ask the label, so a rollback works while a `stop` issue is open.
 - Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: the live-site
-  check, restoring the last good site, finishing a half-done release, `stop` halting deploys and an outside watcher.
+  check, restoring the last good site, finishing a half-done release and an outside watcher.
 
 ## Pages
 
@@ -209,13 +219,15 @@ gh run list --workflow release.yml --limit 5
 gh variable list
 ```
 
-A green `precheck` with "No release: …" in the job summary is normal. "Releases are paused" means a rollback is
-still open. A red `precheck` means:
+A green `precheck` with "No release: …" in the job summary is normal, except that "stopped by open issue" lasts
+until that issue is closed. "Releases are paused" means a rollback is still open. A red `pages` job that says
+"Not deploying" is in "Merges and the `stop` label". A red `precheck` means:
 
 | The error says | Read |
 |---|---|
 | Tag has no GitHub Release | "A tag without a release" |
 | `ci` has not succeeded on main, for a given tag | "Roll back the site": the tag's commit needs a successful run |
+| No `stop` label, or it cannot be read | "Merges and the `stop` label": create the label if it is missing, else run again |
 | The given tag is not a version tag, or a `git` command failed | Check the tag name with `git ls-remote --tags origin` |
 | Anything else, such as an API error | Run it again. If it stays, read the step's log |
 

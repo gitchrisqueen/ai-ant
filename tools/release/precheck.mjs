@@ -13,8 +13,43 @@ export function releasable(message) {
   );
 }
 
+const notFound = (error) => /HTTP 404/.test(`${error.stderr ?? ""}${error.message}`);
+
 /**
- * git(args) and api(path, jq) return trimmed text and throw when the command fails.
+ * The numbers of the open issues labelled "stop", as the merge gate reads them: pull requests do not count.
+ * Throws when the label is missing or anything cannot be read, so that not knowing never releases.
+ */
+function openStops(repo, api) {
+  const ask = (...request) => {
+    try {
+      return api(...request);
+    } catch (error) {
+      throw new Error(notFound(error) ? 'The repository has no "stop" label.' : 'Cannot read the "stop" label or its issues.');
+    }
+  };
+  // Without the label the list below is empty, and nothing could stop a release.
+  if (ask(`repos/${repo}/labels/stop`, ".name") !== "stop") throw new Error('The repository has no "stop" label.');
+  const numbers = ask(
+    `repos/${repo}/issues?labels=stop&state=open&per_page=100`,
+    '.[] | select(has("pull_request") | not) | .number',
+    "--paginate",
+  )
+    .split("\n")
+    .filter(Boolean);
+  if (!numbers.every((n) => /^\d+$/.test(n))) throw new Error('Cannot read the "stop" label or its issues.');
+  return numbers.map((n) => `#${n}`);
+}
+
+/** Asked again right before the deploy, for an issue opened during the run. A rebuild of a named tag is the way back. */
+export function beforeDeploy({ given, repo, api }) {
+  if (given) return `Deploying the named tag ${given}: a "stop" issue does not hold a rebuild.`;
+  const stops = openStops(repo, api);
+  if (stops.length) throw new Error(`Not deploying: stopped by open issue ${stops.join(", ")}.`);
+  return 'No open "stop" issue: deploying.';
+}
+
+/**
+ * git(args) and api(path, jq, ...flags) return trimmed text and throw when the command fails.
  * Returns { release, sha, tag, message }. `tag` is set only for a rebuild that was asked for.
  */
 export function decide({ given, paused, repo, git, api }) {
@@ -26,7 +61,7 @@ export function decide({ given, paused, repo, git, api }) {
     try {
       return api(`repos/${repo}/releases/tags/${tag}`, ".draft") === "false";
     } catch (error) {
-      if (/HTTP 404/.test(`${error.stderr ?? ""}${error.message}`)) return false;
+      if (notFound(error)) return false;
       throw error;
     }
   };
@@ -57,18 +92,26 @@ export function decide({ given, paused, repo, git, api }) {
   const messages = git(["log", "--format=%B%x00", `${newest}..HEAD`]).split("\0").map((m) => m.trim());
   if (!messages.some(releasable)) return none(`no releasable commit since ${newest}`);
   if (!passedOnMain(sha)) return none(`ci has not succeeded for ${sha}`);
+  const stops = openStops(repo, api);
+  if (stops.length) return none(`stopped by open issue ${stops.join(", ")}`);
   return { release: true, sha, tag: "", message: `Releasing from ${sha}.` };
 }
 
 const run = (cmd, args) => execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
+const gh = (path, jq, ...flags) => run("gh", ["api", path, "--jq", jq, ...flags]);
+
 function main() {
+  if (process.argv.includes("--before-deploy")) {
+    console.log(beforeDeploy({ given: process.env.GIVEN_TAG ?? "", repo: process.env.GITHUB_REPOSITORY, api: gh }));
+    return;
+  }
   const result = decide({
     given: process.env.GIVEN_TAG ?? "",
     paused: process.env.RELEASES_PAUSED,
     repo: process.env.GITHUB_REPOSITORY,
     git: (args) => run("git", args),
-    api: (path, jq) => run("gh", ["api", path, "--jq", jq]),
+    api: gh,
   });
   console.log(result.message);
   // A run that releases nothing is green, so say why where the owner will see it.
