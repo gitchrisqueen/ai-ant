@@ -2,6 +2,15 @@
 
 Status: proposal, 2026-12-28. A small first part is built and differs from this design: see [`arena/league/`](../arena/league/README.md). The rest is not. To send an entry, follow [CONTRIBUTING.md](../CONTRIBUTING.md#arena-entries). Numbers are **measured** on an 8-core x86_64 machine, **simulated** (a model, not real entries), an **estimate**, or linked. Both scores and the entry format are defined in [`arena-scoring.md`](arena-scoring.md).
 
+## What limits runs today
+
+The [budget](#4-budget) below is not built. There is no limit per day and no limit per person. What limits runs today:
+
+- one check per pull request, and a new push cancels the one before;
+- at most 60 matches;
+- an 8-minute limit on the step that plays them;
+- a maintainer's approval for each run from outside the project.
+
 ## Decisions
 
 1. **Lanes.** The one check, `blood`, sorts pull requests. Exactly one plain file at `arena/league/entries/<your login>/<name>.json` is an Arena pull request. A mix fails.

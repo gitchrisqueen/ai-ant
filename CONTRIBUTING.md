@@ -36,7 +36,7 @@ node .github/scripts/check-docs.mjs     # links in the documents
 ## Pull requests
 
 - Give the title the form `fix: what changed` or `feat(web): what changed`. It sets the version number.
-- The required checks are `blood` and, from when the repository setting is on, `behaviour`.
+- The required checks are `blood` and `behaviour`.
 - A change to the checks, the build or publishing is also read by an independent reviewer, a person or an agent.
   Do not mix it with product code.
 - Add new tests with your change. Change an existing test in its own pull request, merged first.
@@ -76,8 +76,9 @@ mkdir -p arena/league/entries/$ME
 cp arena/entries/fast-scouts.json arena/league/entries/$ME/my-colony.json
 ```
 
-Open the new file. Change `name`, `author` and at least one number. [arena/README.md](arena/README.md) explains
-every field.
+Open the new file. Change `name`, `author` and something that changes how the colony plays, for example a value in
+`settings`. [arena/README.md](arena/README.md) explains every field. An exact copy of a shipped setup or of a merged
+entry is refused. Near copies are allowed.
 
 To say how the entry was made, put one of these lines in `notes`: `made-with: person`, `made-with: ai-assisted`
 or `made-with: ai`. In JSON a new line inside a text is `\n`:

@@ -129,7 +129,7 @@ only missing files are added, and nothing attached is ever replaced.
 
 ## Merges and the `stop` label
 
-- The required checks are `blood` and, from when the repository setting is on, `behaviour`.
+- The required checks are `blood` and `behaviour`.
 - A pull request from a fork is never merged directly. It is read, then a maintainer makes it again on a branch
   and credits the author.
 - While an issue labelled `stop` is open, `tools/gate/verify-pr.sh` passes only a proven pure revert, with

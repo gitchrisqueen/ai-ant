@@ -59,7 +59,7 @@ machine with the toolchain image already built. The first run also builds the im
 ## The `main` branch
 
 - Changes arrive only through a pull request. No force-push and no deletion.
-- The required checks are `blood` and, from when the repository setting is on, `behaviour`. Keep those job ids
+- The required checks are `blood` and `behaviour`. Keep those job ids
   and names in `ci.yml`.
 - The repository rule "require branches to be up to date" is to be switched on after the gate merges. Until
   then the gate alone checks that the branch holds the head of `main`.
