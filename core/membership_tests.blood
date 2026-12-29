@@ -231,6 +231,8 @@ test "an egg and the ant hatched from it belong to the hill that laid it" {
                 assert false
                 return
             }
+            // Workers as parents (key 9 = 0).
+            assert apply_set(mut w, 0u32, 9u32, 0.0f32)
             // Few starting ants, so there is room to lay and to hatch.
             for c in 0u32..2u32 {
                 assert set_colony_start_adults(mut w, c, 5u32)

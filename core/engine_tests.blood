@@ -387,6 +387,8 @@ test "item 3: parent ranking uses full score, distinct parents, exact 1800-tick 
         assert false
         return
     }
+    // Workers as parents (key 9 = 0).
+    assert apply_set(mut w, 0u32, 9u32, 0.0f32)
     w.ant_deliv_recent[0] = 65u16
     w.ant_deliv_recent[1] = 64u16
     w.ant_deliv_recent[2] = 100u16
@@ -1248,6 +1250,8 @@ priv fn test_parents(scores: [u16; 11], eggs: u32, mut seen: [u32; 11]) -> u32 {
     let .Some(w) = world_new(7u32, 4u32, 4u32, 2048u32, 1u32, 0u32, 0u32) else {
         return 9999u32
     }
+    // Workers as parents (key 9 = 0).
+    if !apply_set(mut w, 0u32, 9u32, 0.0f32) { return 9999u32 }
     if !set_colony_start_adults(mut w, 0u32, 11u32) { return 9999u32 }
     w.mutation_rate = 0.0f32
     for i in 0u64..11u64 {
