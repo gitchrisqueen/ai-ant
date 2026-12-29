@@ -40,31 +40,39 @@ export function packWalls(things, thingCount, out) {
 /** Exposed outer boundary arcs of the joined walls, packed as [x, y, radius, start, end]. */
 export function wallArcs(walls, count) {
   const out = [];
+  const cut = (gaps, s, e) => {
+    for (let k = gaps.length - 1; k >= 0; k--) {
+      const g0 = gaps[k][0], g1 = gaps[k][1];
+      if (e <= g0 || s >= g1) continue;
+      const left = s - g0 > 1e-4, right = g1 - e > 1e-4;
+      if (left && right) gaps.splice(k, 1, [g0, s], [e, g1]);
+      else if (left) gaps[k][1] = s;
+      else if (right) gaps[k][0] = e;
+      else gaps.splice(k, 1);
+    }
+  };
   for (let i = 0; i < count; i++) {
     const xi = walls[i * 3], yi = walls[i * 3 + 1], ri = walls[i * 3 + 2];
-    const blocked = [];
-    let covered = false;
+    const gaps = [[0, TAU]];
     for (let j = 0; j < count; j++) {
       if (i === j) continue;
-      const dx = walls[j * 3] - xi, dy = walls[j * 3 + 1] - yi, rj = walls[j * 3 + 2], d = Math.hypot(dx, dy);
+      const dx = walls[j * 3] - xi, dy = walls[j * 3 + 1] - yi, rj = walls[j * 3 + 2];
+      const d2 = dx * dx + dy * dy, sum = ri + rj - EPS;
+      if (d2 >= sum * sum) continue;
+      const d = Math.sqrt(d2);
       if (d + ri <= rj + EPS) {
-        if (d > EPS || rj > ri + EPS || j < i) { covered = true; break; }
+        if (d > EPS || rj > ri + EPS || j < i) { gaps.length = 0; break; }
         continue;
       }
-      if (d >= ri + rj - EPS || d + rj <= ri + EPS) continue;
-      const half = Math.acos(clamp((ri * ri + d * d - rj * rj) / (2 * ri * d), -1, 1));
+      if (d + rj <= ri + EPS) continue;
+      const half = Math.acos(clamp((ri * ri + d2 - rj * rj) / (2 * ri * d), -1, 1));
       const base = (Math.atan2(dy, dx) + TAU) % TAU, a = base - half, b = base + half;
-      if (a < 0) blocked.push([a + TAU, TAU], [0, b]);
-      else if (b > TAU) blocked.push([a, TAU], [0, b - TAU]);
-      else blocked.push([a, b]);
+      if (a < 0) { cut(gaps, a + TAU, TAU); cut(gaps, 0, b); }
+      else if (b > TAU) { cut(gaps, a, TAU); cut(gaps, 0, b - TAU); }
+      else cut(gaps, a, b);
+      if (!gaps.length) break;
     }
-    if (covered) continue;
-    if (!blocked.length) { out.push(xi, yi, ri, 0, TAU); continue; }
-    blocked.sort((a, b) => a[0] - b[0]);
-    const gaps = [];
-    let cur = 0;
-    for (const [s, e] of blocked) { if (s > cur + 1e-4) gaps.push([cur, s]); if (e > cur) cur = e; }
-    if (cur < TAU - 1e-4) gaps.push([cur, TAU]);
+    if (!gaps.length) continue;
     if (gaps.length > 1 && gaps[0][0] < 1e-4 && gaps[gaps.length - 1][1] > TAU - 1e-4) {
       gaps[gaps.length - 1][1] = TAU + gaps[0][1]; gaps.shift();
     }
@@ -176,37 +184,36 @@ function rgbCss(c, a = 1) {
   return `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`;
 }
 
-// Walls: shadow interior (depth-masked once), shadow outer AA on exposed arcs, full-radius
-// world-space fills, then inset outlines along exposed outer arcs only.
+// Walls: soft shadows, full-radius world-space fills, then inset outlines along exposed outer arcs.
 const WALL_VS = `#version 300 es
 precision highp float;
 layout(location = 0) in vec2 a_corner;
 layout(location = 1) in vec3 a_wall; // x, y, radius
-layout(location = 2) in vec2 a_arc;  // start, end (passes 1 and 3)
+layout(location = 2) in vec2 a_arc;  // start, end (pass 2)
 uniform vec4 u_view;
-uniform float u_pass, u_outlineMin, u_aa;
+uniform float u_pass, u_outlineMin, u_aa; // 0 shadow, 1 fill, 2 outline
 out vec2 v_local, v_world;
 flat out vec4 v_geo; // dir.xy, arc.xy
 flat out vec3 v_dim; // radius, rc, halfT
 void main() {
-  vec2 center = a_wall.xy + (u_pass < 1.5 ? vec2(${WALL_SHADOW[0]}, ${WALL_SHADOW[1]}) : vec2(0.0));
-  float r = a_wall.z, z = u_pass < 0.5 ? 0.5 : u_pass < 1.5 ? 0.6 : 0.0;
+  vec2 center = a_wall.xy + (u_pass < 0.5 ? vec2(${WALL_SHADOW[0]}, ${WALL_SHADOW[1]}) : vec2(0.0));
+  float r = a_wall.z;
+  float outline = min(r * 0.35, u_outlineMin);
+  float cullPad = r + (u_pass < 0.5 ? 2.5 : u_pass < 1.5 ? u_aa + 1.0 : outline + u_aa + 1.0);
+  if (center.x + cullPad < u_view.x || center.x - cullPad > u_view.x + u_view.z ||
+      center.y + cullPad < u_view.y || center.y - cullPad > u_view.y + u_view.w) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
+  }
   vec2 local;
-  if (u_pass < 0.5 || (u_pass > 1.5 && u_pass < 2.5)) {
-    float pad = r + (u_pass < 0.5 ? 0.5 : u_aa + 1.0);
-    if (center.x + pad < u_view.x || center.x - pad > u_view.x + u_view.z ||
-        center.y + pad < u_view.y || center.y - pad > u_view.y + u_view.w) {
-      gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
-    }
-    local = a_corner * pad;
+  if (u_pass < 1.5) {
+    local = a_corner * cullPad;
     v_geo = vec4(1.0, 0.0, -1.0, 0.0);
     v_dim = vec3(r, r, 0.0);
   } else {
     float mid = 0.5 * (a_arc.x + a_arc.y), halfSpan = min(0.5 * (a_arc.y - a_arc.x), 3.1415926);
     vec2 dir = vec2(cos(mid), sin(mid));
     vec2 arc = halfSpan >= 3.14159 ? vec2(-1.0, 0.0) : vec2(cos(halfSpan), sin(halfSpan));
-    float outline = min(r * 0.35, u_outlineMin), halfT = outline * 0.5;
-    float pad = u_pass < 1.5 ? 2.0 * u_aa + 1.0 : outline + u_aa + 1.0;
+    float halfT = outline * 0.5, pad = outline + u_aa + 1.0;
     float yMax = (halfSpan >= 1.5707963 ? 1.0 : arc.y) * r + pad;
     vec2 box = vec2(mix(r * arc.x - pad, r + pad, a_corner.x * 0.5 + 0.5), a_corner.y * yMax);
     local = vec2(box.x * dir.x - box.y * dir.y, box.x * dir.y + box.y * dir.x);
@@ -215,7 +222,7 @@ void main() {
   }
   vec2 wp = center + local;
   v_local = local; v_world = wp;
-  gl_Position = vec4((wp.x - u_view.x) / u_view.z * 2.0 - 1.0, 1.0 - (wp.y - u_view.y) / u_view.w * 2.0, z, 1.0);
+  gl_Position = vec4((wp.x - u_view.x) / u_view.z * 2.0 - 1.0, 1.0 - (wp.y - u_view.y) / u_view.w * 2.0, 0.0, 1.0);
 }`;
 
 const WALL_FS = `#version 300 es
@@ -243,19 +250,13 @@ float vnoise(vec2 p) {
 }
 void main() {
   if (u_pass < 0.5) {
-    if (dot(v_local, v_local) > v_dim.x * v_dim.x) discard;
-    outColor = vec4(0.0, 0.0, 0.0, u_shadowAlpha); return;
+    float a = 1.0 - smoothstep(v_dim.x - 2.2, v_dim.x + 1.6, length(v_local));
+    if (a < 0.004) discard;
+    outColor = vec4(0.0, 0.0, 0.0, u_shadowAlpha * a); return;
   }
-  if (u_pass < 1.5 || u_pass > 2.5) {
+  if (u_pass > 1.5) {
     vec2 q = vec2(dot(v_local, v_geo.xy), abs(dot(v_local, vec2(-v_geo.y, v_geo.x))));
-    bool outside = q.y * v_geo.z > q.x * v_geo.w;
-    if (u_pass < 1.5) {
-      if (outside) discard;
-      float a = 1.0 - smoothstep(v_dim.x, v_dim.x + 2.0 * u_aa, length(v_local));
-      if (a < 0.004) discard;
-      outColor = vec4(0.0, 0.0, 0.0, u_shadowAlpha * a); return;
-    }
-    float dArc = outside ? length(q - v_geo.zw * v_dim.y) : abs(length(q) - v_dim.y);
+    float dArc = q.y * v_geo.z > q.x * v_geo.w ? length(q - v_geo.zw * v_dim.y) : abs(length(q) - v_dim.y);
     float a = 1.0 - smoothstep(v_dim.z - u_aa, v_dim.z + u_aa, dArc);
     if (a < 0.004) discard;
     outColor = vec4(u_wallOutline, a); return;
@@ -402,7 +403,6 @@ function createWebGL2Renderer(canvas, maxAnts) {
   const gl = canvas.getContext("webgl2", {
     alpha: false,
     antialias: false, // shapes smooth their own edges
-    depth: true,
     powerPreference: "high-performance",
     preserveDrawingBuffer: false,
   });
@@ -589,30 +589,15 @@ function createWebGL2Renderer(canvas, maxAnts) {
         gl.uniform1f(uWall.u_crack, crack);
         gl.uniform1f(uWall.u_grit, grit);
 
-        // Shadow interior shaded once via depth test, then outer AA on exposed arcs
-        gl.enable(gl.DEPTH_TEST);
-        gl.depthMask(true);
-        gl.clearDepth(1.0);
-        gl.clear(gl.DEPTH_BUFFER_BIT);
-        gl.depthFunc(gl.LESS);
+        // Soft shadows, full-radius fills, then inset outlines along exposed outer arcs
         gl.bindVertexArray(wallVao);
         gl.uniform1f(uWall.u_pass, 0);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, wallCache.count);
-        if (arcCount > 0) {
-          gl.depthMask(false);
-          gl.bindVertexArray(arcVao);
-          gl.uniform1f(uWall.u_pass, 1);
-          gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, arcCount);
-        }
-        gl.disable(gl.DEPTH_TEST);
-
-        // Full-radius fills, then inset outlines along exposed outer arcs only
-        gl.bindVertexArray(wallVao);
-        gl.uniform1f(uWall.u_pass, 2);
+        gl.uniform1f(uWall.u_pass, 1);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, wallCache.count);
         if (arcCount > 0) {
           gl.bindVertexArray(arcVao);
-          gl.uniform1f(uWall.u_pass, 3);
+          gl.uniform1f(uWall.u_pass, 2);
           gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, arcCount);
         }
       }

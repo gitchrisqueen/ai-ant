@@ -100,3 +100,10 @@ test("a wall inside a bigger one emits no inner outline", () => {
   assert.deepEqual(arcs[0].slice(0, 3), [100, 100, 30]);
   assert.ok(Math.abs(arcs[0][4] - arcs[0][3] - TAU) < 1e-5);
 });
+
+test("a wall surrounded on all sides by overlapping neighbours emits no arcs", () => {
+  const list = walls([100, 100, 24], [120, 100, 24], [80, 100, 24], [100, 120, 24], [100, 80, 24]);
+  const arcs = unpackArcs(wallArcs(list, 5));
+  assert.equal(arcs.filter(([x, y]) => x === 100 && y === 100).length, 0);
+  assert.equal(arcs.length, 4);
+});
