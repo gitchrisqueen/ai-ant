@@ -624,6 +624,8 @@ priv fn step_one_tick(mut w: World) {
         w.adult_ticks[w.ant_colony[i].to_u64()] += 1u64
     }
 
+    dig_step(mut w)
+
     w.tick += 1u32
 }
 
@@ -645,20 +647,22 @@ priv fn step_lifecycle(
     let drain_in = temp_rate * (1.0f32 / NEST_ENERGY_TICKS)
 
     // 5a. Adult eating, nest transitions, ageing, death.
+    // Key 22 holds the crew: ants only go in and out.
+    let held = w.dig.held
     let i: u64 = 0u64
     while i < w.alive.to_u64() {
         let cu = w.ant_colony[i].to_u64()
         let st = w.ant_state[i]
         let drain = if st == STATE_NEST { drain_in } else { drain_out }
-        let e = w.ant_energy[i] - drain
-        let age = w.ant_age[i] + 1.0f32
+        let e = if held { w.ant_energy[i] } else { w.ant_energy[i] - drain }
+        let age = if held { w.ant_age[i] } else { w.ant_age[i] + 1.0f32 }
 
         let dx = w.ant_x[i] - w.nest_x[cu]
         let dy = w.ant_y[i] - w.nest_y[cu]
         let in_nest = st == STATE_NEST || (dx * dx + dy * dy <= NEST_RADIUS * NEST_RADIUS)
 
         // Refill energy in nest for 0.25 food per full tank.
-        if in_nest && e < 0.7f32 && w.food_stored[cu] > 0.0f64 {
+        if !held && in_nest && e < 0.7f32 && w.food_stored[cu] > 0.0f64 {
             let need = 1.0f32 - (if e < 0.0f32 { 0.0f32 } else { e })
             let cost = need.to_f64() * 0.25f64
             if w.food_stored[cu] >= cost {
@@ -673,7 +677,7 @@ priv fn step_lifecycle(
             }
         }
 
-        if e <= 0.0f32 || age >= w.ant_max_age[i] {
+        if !held && (e <= 0.0f32 || age >= w.ant_max_age[i]) {
             if age >= w.ant_max_age[i] { w.old_age_deaths[cu] += 1u32 }
             if st != STATE_NEST && col_outside[cu] > 0u32 {
                 col_outside[cu] -= 1u32
@@ -710,6 +714,9 @@ priv fn step_lifecycle(
 
         i += 1u64
     }
+
+    // No laying, brood or hatching while the crew is held.
+    if held { return }
 
     // Snapshot existing brood count before laying so newly laid eggs wait until next tick to advance.
     let existing_brood = w.brood_count.to_u64()

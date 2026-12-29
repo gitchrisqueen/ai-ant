@@ -107,6 +107,8 @@ export const REQUIRED_FUNCTION_EXPORTS = Object.freeze([
   "ant_read_stats",
   "ant_read_genes",
   "ant_read_queen",
+  "ant_read_nest",
+  "ant_read_nest_ants",
   "ant_input",
   "ant_set",
   "ant_set_founder",
@@ -370,12 +372,11 @@ export async function loadEngine(bytes) {
         return count;
       },
 
-      // Both nest reads are optional: an engine without them returns 0.
       readNest(colony, u8) {
         if (!(u8 instanceof Uint8Array)) {
           throw new TypeError("readNest expects a Uint8Array");
         }
-        if (freed || typeof e.ant_read_nest !== "function") return 0;
+        if (freed) return 0;
         const ptr = ensureScratch(u8.byteLength);
         const count = e.ant_read_nest(handle, colony >>> 0, ptr, u8.length) >>> 0;
         const bytesRead = Math.min(count, u8.length);
@@ -389,7 +390,7 @@ export async function loadEngine(bytes) {
         if (!(f32 instanceof Float32Array)) {
           throw new TypeError("readNestAnts expects a Float32Array");
         }
-        if (freed || typeof e.ant_read_nest_ants !== "function") return 0;
+        if (freed) return 0;
         const ptr = ensureScratch(f32.byteLength);
         const count = e.ant_read_nest_ants(handle, colony >>> 0, ptr, f32.length) >>> 0;
         const floats = Math.min(count * NEST_ANT_STRIDE, f32.length);

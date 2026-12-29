@@ -204,3 +204,31 @@ test "spider: a wall moved by one spider's body is still seen by the next" {
     let dy = w.spider.y[0] - 30.0f32
     assert dx * dx + dy * dy >= 121.0f32
 }
+
+test "spider: with digging on too, the same seed gives the same world after 3000 ticks" {
+    let a = ant_new(101u32, 512u32, 320u32, 400u32, 1u32, 0u32, 0u32)
+    let b = ant_new(101u32, 512u32, 320u32, 400u32, 1u32, 0u32, 0u32)
+    assert ant_set(a, 0u32, 21u32, 1.0f32)
+    assert ant_set(b, 0u32, 21u32, 1.0f32)
+    // One spider at the start and one half way.
+    for half in 0u32..2u32 {
+        assert ant_input(a, 6u32, 296.0f32, 160.0f32, 1.0f32)
+        assert ant_input(b, 6u32, 296.0f32, 160.0f32, 1.0f32)
+        assert ant_step(a, 1500u32) == (half + 1u32) * 1500u32
+        assert ant_step(b, 1500u32) == (half + 1u32) * 1500u32
+    }
+    assert ant_hash(a) == ant_hash(b)
+    // Both mechanisms did something: the nest grew, and the ants killed a spider.
+    let cells = Vec.filled<u8>(24576u64, 0u8)
+    assert ant_read_nest(a, 0u32, mut cells) == 24576u32
+    let open = 0u32
+    for i in 0u64..24576u64 {
+        if cells[i] == 1u8 { open += 1u32 }
+    }
+    // A new nest has a shaft of 15 open cells.
+    assert open > 15u32
+    let stats = Vec.filled<f32>(24u64, 0.0f32)
+    assert ant_read_stats(a, 0u32, mut stats) == 1u32
+    assert stats[23] > 0.0f32
+    assert ant_free(a) && ant_free(b)
+}
