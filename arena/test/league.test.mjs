@@ -262,13 +262,15 @@ test("standings show no text from a file, and the same input gives the same byte
   put(MINE, entry({ name: "<img src=x onerror=alert(1)>", author: "[x](javascript:1) | @octo", notes: "**bold**\nmade-with: ai" }));
   // The same name as another entry must not mix the two up.
   put("arena/league/entries/octo/second.json", entry({ name: "default-rules" }));
-  const options = { root, fake: true, seeds: [101, 202] };
+  const options = { root, fake: true, seeds: [101, 202], date: "2026-01-31" };
   const first = await standings({ ...options, jobs: 1 });
   const second = await standings({ ...options, jobs: 2 });
   assert.deepEqual(first, second);
   for (const text of [first.json, first.markdown]) assert.doesNotMatch(text, /<img|javascript:|@octo|bold/);
   const data = JSON.parse(first.json);
+  assert.equal(data.date, "2026-01-31");
   assert.equal(data.engine.defaultsVersion, 7);
+  await assert.rejects(standings({ ...options, date: "<b>" }), /A date looks like/);
   assert.match(data.engine.moduleSha256, /^[0-9a-f]{64}$/);
   assert.deepEqual(data.rows.map((r) => r.entry).sort(), [
     "house/default-rules",

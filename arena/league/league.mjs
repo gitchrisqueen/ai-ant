@@ -243,7 +243,9 @@ function defaultsVersion(root) {
 }
 
 /** Plays everyone against everyone from scratch, so no result of another engine can be mixed in. */
-export async function standings({ root = ROOT, jobs = 2, fake = false, seeds = STANDINGS_SEEDS } = {}) {
+export async function standings({ root = ROOT, jobs = 2, fake = false, seeds = STANDINGS_SEEDS, date } = {}) {
+  const made = date ?? new Date().toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(made)) throw new Error("A date looks like 2026-01-31.");
   const setups = readSetups(root);
   const all = [...setups.house, ...setups.league];
   const engine = await loadEngineAt(root, fake);
@@ -253,6 +255,7 @@ export async function standings({ root = ROOT, jobs = 2, fake = false, seeds = S
   const byId = new Map(all.map((setup) => [setup.id, setup]));
   const { width, height, maxAnts, ticks } = DEFAULT_MATCH_OPTIONS;
   const data = {
+    date: made,
     engine: { defaultsVersion: defaultsVersion(root), moduleSha256: engine.sha256 },
     match: { width, height, maxAnts, ticks, seeds: [...seeds], sidesPerSeed: 2, played: matches.length },
     confidence: 0.95,
@@ -275,7 +278,7 @@ export async function standings({ root = ROOT, jobs = 2, fake = false, seeds = S
     "",
     "Made by `node arena/league/league.mjs standings`. Do not edit by hand.",
     "",
-    `Engine defaults ${data.engine.defaultsVersion}, module \`${engine.sha256}\`.`,
+    `Made on ${made} (UTC). Engine defaults ${data.engine.defaultsVersion}, module \`${engine.sha256}\`.`,
     `Every setup played every other: seeds ${seeds.join(", ")}, both sides, ${ticks} ticks, ${matches.length} matches.`,
     "",
     "| Rank | Range (95%) | Entry | Rating (95% interval) | Won-drawn-lost | Mean food | Made with (self-reported) |",
@@ -295,6 +298,7 @@ const USAGE = `Usage, from the repository root. play and standings need build/an
   node arena/league/league.mjs check <base> <head>      which lane is this change in, and is the entry accepted?
   node arena/league/league.mjs play <login>/<name>      the matches a pull request plays
   node arena/league/league.mjs standings [--out <dir>]  everyone against everyone
+  --date <YYYY-MM-DD>  the date written in the standings (default today, UTC)
   --jobs <n>   matches at once (default 2)
 In CI, check reads PR_LOGIN and PR_FORK.`;
 
@@ -306,6 +310,7 @@ async function main(argv) {
   };
   const out = take("--out") ?? join(ROOT, "arena", "league");
   const jobs = Number(take("--jobs") ?? 2);
+  const date = take("--date");
   const fake = args.includes("--fake"); // the test stand-in engine
   const [command, ...rest] = args.filter((a) => a !== "--fake");
   if (command === "check" && rest.length === 2) {
@@ -317,7 +322,7 @@ async function main(argv) {
     console.log(report);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report);
   } else if (command === "standings" && rest.length === 0 && Number.isInteger(jobs) && jobs > 0) {
-    const made = await standings({ jobs, fake });
+    const made = await standings({ jobs, fake, date });
     mkdirSync(out, { recursive: true });
     writeFileSync(join(out, "standings.json"), made.json);
     writeFileSync(join(out, "STANDINGS.md"), made.markdown);

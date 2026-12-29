@@ -37,8 +37,8 @@ Near copies are allowed. A setup that differs by a very small number is a new se
 
 Run `standings` by hand after entries are merged, and commit the two files by pull request. Nothing runs it on a timer.
 It plays every match again each time, so results of two engines are never mixed. The same code, entries and engine
-give the same bytes. It has no result cache, and the number of matches grows with the square of the number of setups:
-10 pairs of seed and side for each pair of setups.
+and date give the same bytes (`--date` sets it). It has no result cache, and each pair of setups plays 20 matches,
+so the number of matches grows with the square of the number of setups.
 
 A setup is shown as `login/name`. The `name`, `author` and `notes` in its file are never printed or written.
 
