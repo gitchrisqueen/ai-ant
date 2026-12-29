@@ -4,6 +4,9 @@
 // --serve serves that folder under /ai-ant/ on 127.0.0.1 first. CHROME names another Chrome.
 // CHROME_FLAGS adds flags, for a machine where Chrome's sandbox cannot start.
 // The home page says it is ready with data-ready on <html>. The whole check has one deadline.
+// A page must end on the address that was asked for, apart from query and hash: a redirect is a problem.
+// With `live` (a deployed site, not the command line) the query counts too, and the build stamps in the pages
+// must match: a stamp, version or commit of another build is reported as OTHER_BUILD.
 import { spawn } from "node:child_process";
 import { createReadStream, mkdtempSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -16,6 +19,7 @@ const TYPES = {
   ".json": "application/json", ".wasm": "application/wasm", ".txt": "text/plain", ".svg": "image/svg+xml",
   ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4", ".webm": "video/webm",
 };
+export const OTHER_BUILD = "other build: ";
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 // Runs before the page's own scripts: counts engine modules instantiated and calls of their step function.
@@ -44,6 +48,13 @@ const WATCH = `(() => {
       return result;
     };
   }
+})()`;
+
+// The commits in the home page's links to its own source, and the version and commit the simulation shows.
+const HOME_STAMP = `[...new Set([...document.querySelectorAll('a[href*="github.com/gitchrisqueen/ai-ant/blob/"]')].map((a) => a.href.split("/blob/")[1].split("/")[0]))]`;
+const BADGE = `(() => {
+  const badge = document.getElementById("app-version");
+  return { version: badge?.textContent.trim() ?? "", commit: badge?.title.replace(/^commit /, "") ?? "" };
 })()`;
 
 // The part of the colony canvas inside its border, padding and the viewport, or null if it is not rendered there.
@@ -233,21 +244,33 @@ async function open(chrome, url, problems) {
   if (errorText) problems.push(`${url}: ${errorText}`);
   else if (!(await until(() => loaded))) problems.push(`${url}: the page did not finish loading`);
   const capture = async (clip) => (await chrome.send("Page.captureScreenshot", { format: "png", clip }, sessionId)).data;
-  return { evaluate, until, capture, close: () => chrome.send("Target.closeTarget", { targetId }) };
+  const stayed = async (live) => {
+    const asked = new URL(url);
+    const ended = await evaluate(live ? 'location.href.split("#")[0]' : "location.origin + location.pathname");
+    if (ended !== (live ? asked.href : asked.origin + asked.pathname)) problems.push(`${url}: ended on another address, ${ended}`);
+  };
+  return { evaluate, until, capture, stayed, close: () => chrome.send("Target.closeTarget", { targetId }) };
 }
 
 async function simulation(page, url, expect, problems) {
   const report = (text) => problems.push(`${url}: ${text}`);
+  if (expect.live) {
+    const shown = await page.evaluate(BADGE);
+    // A part that is there and differs is another build. A part that is missing is a fault of the page.
+    if ((shown.version && shown.version !== expect.version) || (shown.commit && shown.commit !== expect.commit)) {
+      report(`${OTHER_BUILD}the page shows version ${shown.version || "(none)"}, commit ${shown.commit || "(none)"}`);
+    } else if (!shown.version || !shown.commit) report("the page shows no build stamp");
+  }
   if (!(await page.until(() => page.evaluate("Boolean(window.__AI_ANT__)")))) return report("the simulation never started");
   const info = () => page.evaluate("window.__AI_ANT__.getInfo()");
   const { isStandin, tick: first } = await info();
   if (isStandin !== false) report("it runs the JavaScript stand-in, not the WebAssembly engine");
   const seen = () => page.evaluate("window.__WASM_SEEN__");
 
-  const built = await page.evaluate('fetch("./version.json", { cache: "no-store" }).then((r) => r.json())');
-  if (expect.version && built.version !== expect.version) report(`version is ${built.version}, expected ${expect.version}`);
+  const built = await page.evaluate('fetch("./version.json", { cache: "no-store", redirect: "error" }).then((r) => r.json())');
+  if (expect.version && built.version !== expect.version) report(`${OTHER_BUILD}version is ${built.version}, expected ${expect.version}`);
   if (expect.commit && built.commit !== expect.commit) {
-    report(`built from commit ${built.commit || "(none)"}, expected ${expect.commit}`);
+    report(`${OTHER_BUILD}built from commit ${built.commit || "(none)"}, expected ${expect.commit}`);
   }
 
   const rises = (from) => page.until(async () => (await info()).tick > from, 15_000);
@@ -277,7 +300,10 @@ async function simulation(page, url, expect, problems) {
   if (!(await rises(paused))) report("Resume did not start the clock again");
 }
 
-/** Returns the list of problems. An empty list is a pass. */
+/**
+ * Returns the list of problems. An empty list is a pass. It throws when the browser did not start.
+ * `expect.readyMark: false` is for a home page published without data-ready: it is given a few seconds instead.
+ */
 export async function check(base, expect, deadline = 120_000) {
   if (!expect.version && !expect.commit) throw new Error("name the expected version or commit");
   const root = base.endsWith("/") ? base : `${base}/`;
@@ -286,14 +312,22 @@ export async function check(base, expect, deadline = 120_000) {
   let url = root;
   try {
     const home = await open(chrome, url, problems);
-    if (!(await home.until(() => home.evaluate("Boolean(document.documentElement.dataset.ready)")))) {
+    if (expect.readyMark === false) await wait(5000);
+    else if (!(await home.until(() => home.evaluate("Boolean(document.documentElement.dataset.ready)")))) {
       problems.push(`${url}: the home page never said it was ready`);
     }
+    if (expect.live) {
+      const commits = await home.evaluate(HOME_STAMP);
+      if (!commits.length) problems.push(`${url}: the page shows no build stamp`);
+      else if (commits.join() !== expect.commit) problems.push(`${url}: ${OTHER_BUILD}the page links commit ${commits.join(", ")}`);
+    }
+    await home.stayed(expect.live);
     await home.close();
     url = new URL("simulation/", root).href;
     const page = await open(chrome, url, problems);
     await simulation(page, url, expect, problems);
     await wait(500);
+    await page.stayed(expect.live);
   } catch (err) {
     problems.push(`${url}: ${chrome.expired() || err.message}`);
   } finally {
