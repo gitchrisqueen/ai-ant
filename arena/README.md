@@ -8,7 +8,7 @@ Compare ant colony setups head-to-head across many seeds, rate them with uncerta
 
 ### 1. Make an entry
 
-An entry is a single JSON file (at most 16 KB, plain data only — no code runs):
+An entry is a single JSON file (at most 16 KB, valid UTF-8 without NUL bytes or duplicate keys, plain data only — no code runs). The machine-readable schema is published in [entry.schema.json](entry.schema.json), though JSON Schema cannot express the file size limit, valid UTF-8 without NUL bytes, or the ban on duplicate keys, so passing the schema alone does not mean a file is accepted — run `node arena/cli.mjs check` to verify it:
 
 ```json
 {
@@ -44,9 +44,22 @@ Shipped baselines live in `arena/entries/`:
 
 ```bash
 node arena/cli.mjs check arena/entries/my-colony.json
+node arena/cli.mjs check --json arena/entries/my-colony.json
+node arena/cli.mjs check --json -- --file-starting-with-dashes.json
 ```
 
-Refuses unknown fields, wrong lengths, out-of-range numbers, control characters, and oversized files with clear error messages.
+Refuses unknown fields, duplicate keys, wrong lengths, out-of-range numbers, control characters, and oversized files. Duplicate keys make an entry ambiguous and are refused by `check` (both text and `--json`) and by `run`.
+
+Pass `--` before file names that start with `-` or `--`; unknown options before `--` exit with code `2` and print usage.
+
+With `--json`, `check` prints one JSON object per file on its own line to stdout and exits `0` when all files pass or `1` when any file fails (exits `2` on usage errors or if no files are given). The lines come in the order the files were given; they do not name the file:
+
+```json
+{"ok":true,"hash":"...","errors":[]}
+{"ok":false,"hash":null,"errors":[{"code":"invalid_value","field":"brain"}]}
+```
+
+`--json` output never repeats text from the entry (names, authors, notes, keys, or values). Every error has a fixed `code` from `file_not_found`, `read_error`, `empty_input`, `too_large`, `invalid_utf8`, `nul_byte`, `invalid_json`, `duplicate_key`, `not_object`, `unknown_field`, `missing_field`, `invalid_type`, `invalid_value`, `empty_string`, `too_long`, `invalid_chars`, `wrong_length`, `out_of_range`, or `invalid_entry`, and a fixed `field` name (`format`, `name`, `author`, `brain`, `genes`, `genes[0]`..`genes[71]`, `settings`, `settings.5`, `settings.6`, `settings.7`, `notes`, or `null` for file/root errors).
 
 ### 3. Play a tournament and verify the results
 
