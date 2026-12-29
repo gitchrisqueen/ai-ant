@@ -216,8 +216,8 @@ priv fn dig_crater(x: i64) -> i64 {
     if away == 0i64 { -1i64 } else { (away - 1i64) / 2i64 }
 }
 
-// Loose soil never floats. It rolls down until the slope is 1 in 2 or less, and never into the
-// entrance.
+// Loose soil never floats. It rolls until no column differs by more than 1 from the column two
+// away, and never into the entrance.
 priv fn dig_drop(mut g: Dig, c: u64, from: i64) {
     let x = from
     loop {
@@ -228,13 +228,12 @@ priv fn dig_drop(mut g: Dig, c: u64, from: i64) {
         }
         let away = if x < 96i64 { -1i64 } else { 1i64 }
         let h = dig_height(g, c, x)
-        let offset = if x < 96i64 { 96i64 - x } else { x - 96i64 }
         let inward = x - 2i64 * away
         if h >= dig_crater(x) {
             x += away
         } else if h > dig_height(g, c, x + 2i64 * away) {
             x += 2i64 * away
-        } else if offset > 5i64 && h > dig_height(g, c, inward) && dig_height(g, c, inward) < dig_crater(inward) {
+        } else if h > dig_height(g, c, inward) && dig_height(g, c, inward) < dig_crater(inward) {
             x = inward
         } else {
             break
@@ -324,7 +323,8 @@ priv fn dig_surface(mut g: Dig, slot: u64, c: u64) {
     x -= side
     if x >= 95i64 && x <= 97i64 {
         let i = c * NEST_CELLS + NEST_SURFACE * NEST_COLS + x.to_u64()
-        if g.occ[i] == 255u8 { return }
+        // No room: it waits where it is and tries again on its next move.
+        if g.occ[i] >= DIG_ROOM { return }
         g.occ[i] += 1u8
         g.ant_row[slot] = NEST_SURFACE.to_u8()
         g.ant_dir[slot] = 4u8
@@ -367,7 +367,7 @@ priv fn dig_ant(mut g: Dig, slot: u64, c: u64, now: u32) {
         let j = dig_next(i, d)
         if g.cell[j] != CELL_OPEN { continue }
         let way = g.way[j]
-        if way < best || (way == best && out_dir < 8u32 && best < own) {
+        if way <= best && way < own {
             if way < best { ties = 0u32 }
             best = way
             ties += 1u32
