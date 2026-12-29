@@ -5,6 +5,7 @@ namespace antcore
 
 priv const PUSH_GAP: f32 = 0.075
 
+@derive(Copy)
 priv struct Push {
     // The ant's place before the push.
     ax: f32
