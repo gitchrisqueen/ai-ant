@@ -7,6 +7,7 @@ The engine and the ant brains, written in Blood and built to `build/ant.wasm` wi
 | `main.blood` | The WebAssembly exports listed in the [contract](../docs/contract.md) |
 | `world.blood` | World state, seeded random numbers, start settings, hash |
 | `step.blood` | One tick: sense, move, pick up, scent, life cycle |
+| `spider.blood` | The one predator: what it does, and what each ant does about it |
 | `brain.blood` | Decisions, starting genes and inheritance |
 | `engine_tests.blood`, `brain_tests.blood` | Unit tests |
 | `package.blood` | Package name and the exported symbol pattern |

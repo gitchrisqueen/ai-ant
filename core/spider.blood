@@ -1,0 +1,360 @@
+namespace antcore
+
+// One predator, the spider (docs/contract.md, "The spider"; docs/defence.md sections 2 and 3).
+// Each ant decides from what it senses whether to fight it or flee. No spider: nothing here runs.
+
+priv const SPIDERS: u64 = 8
+priv const SPIDER_HOLDERS: u32 = 24
+priv const SPIDER_HEALTH: f32 = 50.0
+priv const SPIDER_THREAT: f32 = 0.9
+// An ant senses a spider within 24 units; it holds on, and the spider reaches it, within 6.
+priv const SPIDER_SENSE: f32 = 24.0
+priv const SPIDER_REACH: f32 = 6.0
+priv const SPIDER_SEEK: f32 = 70.0
+priv const FRIGHT_TICKS: u8 = 150
+
+priv const MOOD_CALM: u8 = 0
+priv const MOOD_COMING: u8 = 1
+priv const MOOD_BITING: u8 = 2
+priv const MOOD_FLEEING: u8 = 3
+
+priv const SPIDER_WANDERS: u8 = 0
+priv const SPIDER_HUNTS: u8 = 1
+priv const SPIDER_HELD: u8 = 2
+
+priv struct Spiders {
+    may_fight: bool
+    // A spider was released at some time.
+    used: bool
+    // Key 13 was changed or a spider was released: ant_hash covers this state from then on.
+    hashed: bool
+    count: u64
+    // The spiders' own random stream. The world's stream is never drawn from here.
+    rng: u32
+    x: [f32; 8]
+    y: [f32; 8]
+    heading: [f32; 8]
+    health: [f32; 8]
+    age: [u32; 8]
+    wait: [u32; 8]
+    eaten: [u32; 8]
+    holders: [u32; 8]
+    state: [u8; 8]
+    // Per ant: ticks of fright left, and what it did about a spider in the last tick.
+    fright: Vec<u8>
+    mood: Vec<u8>
+    // Ants of each colony in each 16 x 16 cell.
+    near: Vec<u16>
+}
+
+priv fn spiders_new(seed: u32, max_ants: u64, cells: u64) -> Spiders {
+    Spiders {
+        may_fight: true
+        used: false
+        hashed: false
+        count: 0u64
+        rng: mix32(seed ^ 0x5B1D_E12Fu32)
+        x: [0.0f32; 8]
+        y: [0.0f32; 8]
+        heading: [0.0f32; 8]
+        health: [0.0f32; 8]
+        age: [0u32; 8]
+        wait: [0u32; 8]
+        eaten: [0u32; 8]
+        holders: [0u32; 8]
+        state: [0u8; 8]
+        fright: Vec.filled<u8>(max_ants, 0u8)
+        mood: Vec.filled<u8>(max_ants, 0u8)
+        near: Vec.filled<u16>(cells * 2u64, 0u16)
+    }
+}
+
+priv fn spider_set_fight(mut w: World, value: f32) -> bool {
+    if w.tick != 0u32 || (value != 0.0f32 && value != 1.0f32) { return false }
+    let may = value == 1.0f32
+    if may != w.spider.may_fight { w.spider.hashed = true }
+    w.spider.may_fight = may
+    true
+}
+
+priv fn spider_release(mut w: World, x: f32, y: f32) -> bool {
+    let s = w.spider.count
+    if s >= SPIDERS { return false }
+    w.spider.x[s] = x
+    w.spider.y[s] = y
+    w.spider.heading[s] = 0.0f32
+    w.spider.health[s] = SPIDER_HEALTH
+    w.spider.age[s] = 0u32
+    // It strikes or eats one second after it arrives, at the earliest.
+    w.spider.wait[s] = 30u32
+    w.spider.eaten[s] = 0u32
+    w.spider.holders[s] = 0u32
+    w.spider.state[s] = SPIDER_WANDERS
+    w.spider.count = s + 1u64
+    w.spider.used = true
+    w.spider.hashed = true
+    true
+}
+
+priv fn spider_remove(mut w: World, s: u64) {
+    let last = w.spider.count - 1u64
+    w.spider.x[s] = w.spider.x[last]
+    w.spider.y[s] = w.spider.y[last]
+    w.spider.heading[s] = w.spider.heading[last]
+    w.spider.health[s] = w.spider.health[last]
+    w.spider.age[s] = w.spider.age[last]
+    w.spider.wait[s] = w.spider.wait[last]
+    w.spider.eaten[s] = w.spider.eaten[last]
+    w.spider.holders[s] = w.spider.holders[last]
+    w.spider.state[s] = w.spider.state[last]
+    w.spider.count = last
+}
+
+// The last ant moved into slot `idx`, which is free.
+priv fn spider_ant_moved(mut w: World, idx: u64, last: u64) {
+    w.spider.fright[idx] = w.spider.fright[last]
+    w.spider.mood[idx] = w.spider.mood[last]
+    w.spider.fright[last] = 0u8
+    w.spider.mood[last] = MOOD_CALM
+}
+
+priv fn near_cell(w: World, i: u64) -> u64 {
+    let cx = clamp_u32(w.ant_x[i].to_u32() >> CROWD_SHIFT, 0u32, w.cw - 1u32)
+    let cy = clamp_u32(w.ant_y[i].to_u32() >> CROWD_SHIFT, 0u32, w.ch - 1u32)
+    (cy.to_u64() * w.cw.to_u64() + cx.to_u64()) * 2u64 + w.ant_colony[i].to_u64()
+}
+
+// Nerve (0.5, plus or minus 0.2 from the ant's id), the company in its 48 x 48 patch, and how near home it is.
+priv fn courage(w: World, i: u64) -> f32 {
+    let nerve = 0.5f32 + (rng_u01(mix32(w.ant_id[i] ^ 0x2C9E_71B5u32)) - 0.5f32) * 0.4f32
+    let col = w.ant_colony[i].to_u64()
+    let cx = clamp_u32(w.ant_x[i].to_u32() >> CROWD_SHIFT, 0u32, w.cw - 1u32)
+    let cy = clamp_u32(w.ant_y[i].to_u32() >> CROWD_SHIFT, 0u32, w.ch - 1u32)
+    let company = 0.0f32
+    let gy = if cy > 0u32 { cy - 1u32 } else { 0u32 }
+    while gy <= cy + 1u32 && gy < w.ch {
+        let gx = if cx > 0u32 { cx - 1u32 } else { 0u32 }
+        while gx <= cx + 1u32 && gx < w.cw {
+            let cell = (gy.to_u64() * w.cw.to_u64() + gx.to_u64()) * 2u64
+            company += w.spider.near[cell + col].to_f32() - w.spider.near[cell + 1u64 - col].to_f32()
+            gx += 1u32
+        }
+        gy += 1u32
+    }
+    let dx = w.ant_x[i] - w.nest_x[col]
+    let dy = w.ant_y[i] - w.nest_y[col]
+    let home = clamp_f32((180.0f32 - (dx * dx + dy * dy).sqrt()) * (1.0f32 / 120.0f32), 0.0f32, 1.0f32)
+    nerve + 0.5f32 * clamp_f32(company * 0.05f32, -1.0f32, 1.0f32) + 0.3f32 * home
+}
+
+priv fn spider_dist2(w: World, s: u64, i: u64) -> f32 {
+    let dx = w.ant_x[i] - w.spider.x[s]
+    let dy = w.ant_y[i] - w.spider.y[s]
+    dx * dx + dy * dy
+}
+
+priv fn spider_kills(mut w: World, s: u64, i: u64) {
+    let cell = near_cell(w, i)
+    w.spider.near[cell] -= 1u16
+    w.spider.eaten[s] += 1u32
+    kill_ant_at(mut w, i)
+}
+
+// True if ant `i` is outside, holds spider `s` and may bite it.
+priv fn holds(w: World, s: u64, i: u64) -> bool {
+    w.spider.may_fight && w.ant_state[i] != STATE_NEST
+        && spider_dist2(w, s, i) <= SPIDER_REACH * SPIDER_REACH && courage(w, i) >= SPIDER_THREAT
+}
+
+priv fn spider_walk(mut w: World, s: u64, heading: f32, step: f32) {
+    let ti = trig_index(heading)
+    let nx = clamp_f32(w.spider.x[s] + w.cos_lut[ti] * step, 2.0f32, w.w_f - 2.0f32)
+    let ny = clamp_f32(w.spider.y[s] + w.sin_lut[ti] * step, 2.0f32, w.h_f - 2.0f32)
+    // It does not walk into a wall; it turns round.
+    if point_hits_wall(w, nx, ny, 0.0f32) >= 0i32 && point_hits_wall(w, w.spider.x[s], w.spider.y[s], 0.0f32) < 0i32 {
+        w.spider.heading[s] = wrap_tau(heading + std.f32.PI)
+        return
+    }
+    w.spider.heading[s] = heading
+    w.spider.x[s] = nx
+    w.spider.y[s] = ny
+}
+
+// One tick of one spider. False if it died or left.
+priv fn spider_live(mut w: World, s: u64) -> bool {
+    w.spider.age[s] += 1u32
+    let holders = 0u32
+    for i in 0u64..w.alive.to_u64() {
+        if holders >= SPIDER_HOLDERS { break }
+        if holds(w, s, i) { holders += 1u32 }
+    }
+    w.spider.holders[s] = holders
+    // A bite takes 1 health a second.
+    w.spider.health[s] -= holders.to_f32() * (1.0f32 / 30.0f32)
+    if w.spider.health[s] <= 0.0f32 {
+        // Its body is food.
+        let _ = add_thing(mut w, THING_FOOD, w.spider.x[s], w.spider.y[s], 40.0f32, -1i8)
+        return false
+    }
+    if w.spider.wait[s] > 0u32 { w.spider.wait[s] -= 1u32 }
+    if holders > 0u32 {
+        // Held, it stands and strikes one holder every 2 s.
+        w.spider.state[s] = SPIDER_HELD
+        if w.spider.wait[s] == 0u32 {
+            w.spider.wait[s] = 60u32
+            w.spider.rng = world_rng_next(w.spider.rng)
+            if rng_u01(w.spider.rng) < 0.9f32 {
+                w.spider.rng = world_rng_next(w.spider.rng)
+                let pick = w.spider.rng % holders
+                for i in 0u64..w.alive.to_u64() {
+                    if !holds(w, s, i) { continue }
+                    if pick == 0u32 {
+                        spider_kills(mut w, s, i)
+                        break
+                    }
+                    pick -= 1u32
+                }
+            }
+        }
+    } else {
+        // Not held: it goes for the nearest ant outside, and eats one it reaches every 2 s.
+        let best = w.alive.to_u64()
+        let best_d2 = SPIDER_SEEK * SPIDER_SEEK
+        for i in 0u64..w.alive.to_u64() {
+            if w.ant_state[i] == STATE_NEST { continue }
+            let d2 = spider_dist2(w, s, i)
+            if d2 <= best_d2 {
+                best = i
+                best_d2 = d2
+            }
+        }
+        if best < w.alive.to_u64() {
+            w.spider.state[s] = SPIDER_HUNTS
+            if best_d2 <= SPIDER_REACH * SPIDER_REACH && w.spider.wait[s] == 0u32 {
+                w.spider.wait[s] = 60u32
+                spider_kills(mut w, s, best)
+            } else {
+                let dist = best_d2.sqrt()
+                let heading = wrap_tau((w.ant_y[best] - w.spider.y[s]).atan2(w.ant_x[best] - w.spider.x[s]))
+                spider_walk(mut w, s, heading, if dist < 2.4f32 { dist } else { 2.4f32 })
+            }
+        } else {
+            w.spider.state[s] = SPIDER_WANDERS
+            w.spider.rng = world_rng_next(w.spider.rng)
+            let heading = wrap_tau(w.spider.heading[s] + (rng_u01(w.spider.rng) - 0.5f32) * 0.4f32)
+            spider_walk(mut w, s, heading, 1.0f32)
+        }
+    }
+    // It leaves after 8 ants or 90 s, or when badly hurt and barely held.
+    !(w.spider.eaten[s] >= 8u32 || w.spider.age[s] >= 2700u32
+        || (w.spider.health[s] < 0.35f32 * SPIDER_HEALTH && holders < 6u32))
+}
+
+// The spiders move first, so the ants sense where they are now.
+priv fn spider_tick(mut w: World) {
+    for n in 0u64..w.spider.near.len() {
+        w.spider.near[n] = 0u16
+    }
+    for i in 0u64..w.alive.to_u64() {
+        w.spider.mood[i] = MOOD_CALM
+        if w.spider.fright[i] > 0u8 { w.spider.fright[i] -= 1u8 }
+        let cell = near_cell(w, i)
+        if w.spider.near[cell] < 65535u16 { w.spider.near[cell] += 1u16 }
+    }
+    let s = 0u64
+    while s < w.spider.count {
+        if spider_live(mut w, s) {
+            s += 1u64
+        } else {
+            spider_remove(mut w, s)
+        }
+    }
+}
+
+// What ant `i` does about spiders, in place of its brain: (decided, heading, step). `top` is its full step.
+priv fn spider_steer(mut w: World, i: u64, top: f32) -> (bool, f32, f32) {
+    let best = SPIDERS
+    let best_d2 = SPIDER_SENSE * SPIDER_SENSE
+    for s in 0u64..w.spider.count {
+        let d2 = spider_dist2(w, s, i)
+        if d2 <= best_d2 {
+            best = s
+            best_d2 = d2
+        }
+    }
+    if best < SPIDERS {
+        let dx = w.spider.x[best] - w.ant_x[i]
+        let dy = w.spider.y[best] - w.ant_y[i]
+        let toward = wrap_tau(dy.atan2(dx))
+        if w.spider.may_fight && courage(w, i) >= SPIDER_THREAT {
+            w.spider.fright[i] = 0u8
+            if best_d2 <= SPIDER_REACH * SPIDER_REACH {
+                w.spider.mood[i] = MOOD_BITING
+                return (true, toward, 0.0f32)
+            }
+            w.spider.mood[i] = MOOD_COMING
+            // Charge, but stop inside its reach.
+            let gap = best_d2.sqrt() - 4.0f32
+            let charge = 1.3f32 * top
+            return (true, toward, if gap < charge { gap } else { charge })
+        }
+        w.spider.fright[i] = FRIGHT_TICKS
+        w.spider.mood[i] = MOOD_FLEEING
+        return (true, wrap_tau(toward + std.f32.PI), top)
+    }
+    if w.spider.fright[i] > 0u8 {
+        w.spider.mood[i] = MOOD_FLEEING
+        let col = w.ant_colony[i].to_u64()
+        return (true, wrap_tau((w.nest_y[col] - w.ant_y[i]).atan2(w.nest_x[col] - w.ant_x[i])), top)
+    }
+    (false, 0.0f32, 0.0f32)
+}
+
+priv fn spider_hash(w: World, seed: u64) -> u64 {
+    let h = hash_u64(seed, if w.spider.may_fight { 1u64 } else { 0u64 })
+    h = hash_u64(h, if w.spider.used { 1u64 } else { 0u64 })
+    h = hash_u64(h, w.spider.count)
+    h = hash_u64(h, w.spider.rng.to_u64())
+    for s in 0u64..w.spider.count {
+        h = hash_f32(h, w.spider.x[s])
+        h = hash_f32(h, w.spider.y[s])
+        h = hash_f32(h, w.spider.heading[s])
+        h = hash_f32(h, w.spider.health[s])
+        h = hash_u64(h, w.spider.age[s].to_u64())
+        h = hash_u64(h, w.spider.wait[s].to_u64())
+        h = hash_u64(h, w.spider.eaten[s].to_u64())
+        h = hash_u64(h, w.spider.holders[s].to_u64())
+        h = hash_u64(h, w.spider.state[s].to_u64())
+    }
+    for i in 0u64..w.alive.to_u64() {
+        h = hash_u64(h, w.spider.fright[i].to_u64())
+        h = hash_u64(h, w.spider.mood[i].to_u64())
+    }
+    h
+}
+
+priv fn read_creatures_into(w: World, mut out: [f32]) -> u32 {
+    let n = 0u64
+    while n < w.spider.count && (n + 1u64) * 8u64 <= out.len() {
+        let base = n * 8u64
+        out[base] = 1.0f32
+        out[base + 1u64] = w.spider.x[n]
+        out[base + 2u64] = w.spider.y[n]
+        out[base + 3u64] = w.spider.heading[n]
+        out[base + 4u64] = clamp_f32(w.spider.health[n] * (1.0f32 / SPIDER_HEALTH), 0.0f32, 1.0f32)
+        out[base + 5u64] = w.spider.state[n].to_f32()
+        out[base + 6u64] = w.spider.holders[n].to_f32()
+        out[base + 7u64] = w.spider.eaten[n].to_f32()
+        n += 1u64
+    }
+    n.to_u32()
+}
+
+priv fn read_moods_into(w: World, mut out: [u8]) -> u32 {
+    let n = 0u64
+    while n < w.alive.to_u64() && n < out.len() {
+        out[n] = w.spider.mood[n]
+        n += 1u64
+    }
+    n.to_u32()
+}

@@ -52,6 +52,22 @@ pub fn ant_read_things(handle: u64, mut out: [f32]) -> u32 {
     read_things_into(w, mut out[0u64..len])
 }
 
+@export("ant_read_creatures")
+pub fn ant_read_creatures(handle: u64, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    read_creatures_into(w, mut out[0u64..len])
+}
+
+@export("ant_read_moods")
+pub fn ant_read_moods(handle: u64, mut out: [u8]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    read_moods_into(w, mut out[0u64..len])
+}
+
 @export("ant_read_field")
 pub fn ant_read_field(handle: u64, colony: u32, channel: u32, mut out: [u8]) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
@@ -327,6 +343,9 @@ priv fn apply_input(mut w: World, kind: u32, x: f32, y: f32, value: f32) -> bool
         }
         return true
     }
+    if kind == 6u32 {
+        return spider_release(mut w, cx, cy)
+    }
     false
 }
 
@@ -375,6 +394,9 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
     if key == 9u32 {
         // One queen is the only rule: accept 2 before the first step as a no-op.
         return w.tick == 0u32 && value == 2.0f32
+    }
+    if key == 13u32 {
+        return spider_set_fight(mut w, value)
     }
     false
 }
@@ -499,5 +521,7 @@ priv fn compute_hash(w: World) -> u64 {
     for idx in 0u64..total_field {
         h = hash_f32(h, w.field[idx])
     }
+    // With no spider ever and key 13 as it starts, the hash is that of an engine without predators.
+    if w.spider.hashed { h = spider_hash(w, h) }
     h
 }
