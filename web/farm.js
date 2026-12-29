@@ -1,0 +1,764 @@
+// The ant farm: a cut through the soil of one nest, as the engine holds it. It draws the sky, the heaps of
+// loose soil, the tunnels the ants dug and the ants in them, and it owns the close view of that picture.
+// The soil is painted into an offscreen canvas and painted again only when it or the view changes.
+
+import { createCamera } from "./camera.js";
+import { SHEETS } from "./sheets.js";
+
+// docs/contract.md, "Digging": 192 by 128 cells, rows from the top, the soil starts at row 44.
+export const NEST_COLS = 192;
+export const NEST_ROWS = 128;
+export const NEST_CELLS = NEST_COLS * NEST_ROWS;
+export const NEST_ANT_STRIDE = 5;
+export const NEST_ANTS_MAX = 2000;
+export const SURFACE = 44;
+const ENTRANCE = 96.5; // the middle of the shaft
+export const CELL = Object.freeze({ SOIL: 0, OPEN: 1, AIR: 2, LOOSE: 3 });
+
+const ANT_CELLS = 1.65; // length of an ant, in cells
+const ANT_MIN_PX = 8.5; // and on screen, in CSS pixels
+const TUNNEL_CELLS = 1.55;
+const TUNNEL_MIN_PX = 4.2;
+const MAX_ZOOM = 8;
+// Ants drawn on one cell at most, in the whole view and close up. More than this on one spot is only a blot.
+const PER_CELL = 1;
+const PER_CELL_CLOSE = 2;
+const SOIL_PX = 8; // pixels per cell of the baked soil texture
+const CACHE_MARGIN = 0.12;
+const TAU = Math.PI * 2;
+const SLOTS = 65536;
+
+export const THEMES = {
+  light: {
+    skyTop: "#e4dccb", skyLow: "#f4ecdb", soil: [[186, 143, 94], [154, 111, 70], [122, 85, 55]], pebble: "#d4b689", pebbleDark: "#6f4b2f",
+    loose: "#c99d68", looseDark: "#a87b4c", grain: "#e6c794", grainDark: "#8d643d", line: "#6a4a2e", grass: "#7d8a4a",
+    halo: "rgba(70,40,18,0.30)", wall: "#6d4a2e", open: "#2f2016", ring: "#fffaf0", ringEdge: "#24211b",
+    tunnelAnt: [["#ee8d55", "#ffd9bd"], ["#62b8f2", "#e3f4ff"]], surfaceAnt: [["#5e1b05", "#c9632f"], ["#082f4d", "#cfe6f5"]],
+  },
+  dark: {
+    skyTop: "#0f1312", skyLow: "#1d221f", soil: [[108, 81, 56], [86, 63, 44], [66, 49, 36]], pebble: "#8a7052", pebbleDark: "#35271c",
+    loose: "#86684a", looseDark: "#6b5139", grain: "#c5a375", grainDark: "#4e3a28", line: "#9a7a55", grass: "#53643c",
+    halo: "rgba(0,0,0,0.34)", wall: "#33261c", open: "#0d0a08", ring: "#e8e4d8", ringEdge: "#000000",
+    tunnelAnt: [["#ffb27a", "#ffe3cc"], ["#8fd3ff", "#0a3a5e"]], surfaceAnt: [["#ffb27a", "#ffe3cc"], ["#8fd3ff", "#0a3a5e"]],
+  },
+};
+
+// A fixed number from 0 to 1 for a place. Never Math.random: the same picture every time.
+export function noise(x, y) {
+  let h = Math.imul((x * 374761393 + y * 668265263) | 0, 1274126177);
+  h ^= h >>> 15;
+  h = Math.imul(h, 2246822519);
+  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+}
+
+const smooth = (x, y) => {
+  const a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b, s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v);
+  return (noise(a, b) * (1 - s) + noise(a + 1, b) * s) * (1 - t) + (noise(a, b + 1) * (1 - s) + noise(a + 1, b + 1) * s) * t;
+};
+
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+
+/** What is dug and heaped: { cells, x0, x1, bottom, heapHalf, heapHigh } and the height of each heap column. */
+export function measureNest(soil, heights = new Uint8Array(NEST_COLS)) {
+  let cells = 0, x0 = 95, x1 = 97, bottom = SURFACE + 4, heapHalf = 0, heapHigh = 0;
+  heights.fill(0);
+  for (let i = 0; i < NEST_CELLS; i++) {
+    const v = soil[i];
+    if (v !== CELL.OPEN && v !== CELL.LOOSE) continue;
+    const x = i % NEST_COLS, y = (i / NEST_COLS) | 0;
+    if (v === CELL.OPEN) {
+      cells++;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y > bottom) bottom = y;
+    } else {
+      heights[x]++;
+    }
+  }
+  for (let x = 0; x < NEST_COLS; x++) {
+    // Lone grains far out do not widen the picture.
+    if (heights[x] < 2) continue;
+    const away = Math.abs(x + 0.5 - ENTRANCE);
+    if (away > heapHalf) heapHalf = away;
+    if (heights[x] > heapHigh) heapHigh = heights[x];
+  }
+  return { cells, x0, x1, bottom, heapHalf, heapHigh, deep: bottom - SURFACE + 1, wide: x1 - x0 + 1 };
+}
+
+/**
+ * The part of the slab to show in a frame `aspect` times as wide as high, as { x, y, w, h } in cells. It has the
+ * frame's shape, so that a cell is never stretched. The entrance is in the middle, and the dug part is inside.
+ */
+export function planCrop(size, aspect, out = { x: 0, y: 0, w: 0, h: 0 }) {
+  const half = Math.max(ENTRANCE - size.x0, size.x1 + 1 - ENTRANCE) + 4;
+  // A wide, low frame cuts the tops of high heaps rather than make the tunnels small.
+  const low = aspect > 1.2;
+  const top = SURFACE - Math.max(5, Math.min(size.heapHigh + 4, low ? 11 : NEST_ROWS));
+  const bottom = Math.max(SURFACE + 10, size.bottom + 5);
+  let w = Math.max(22, half * 2, (bottom - top) * aspect);
+  // Room for more of the heaps, if that does not make everything else small.
+  if (!low) w = Math.max(w, Math.min((size.heapHalf + 3) * 2, w * 1.2));
+  w = Math.min(w, NEST_COLS);
+  const h = w / aspect;
+  // Spare height goes mostly to the soil, so that the ground stays in the upper part. With too little, the
+  // sky gives way, not the deepest tunnel.
+  const spare = h - (bottom - top);
+  out.x = clamp(ENTRANCE - w / 2, 0, NEST_COLS - w);
+  // An upright frame on a wide nest is taller than the slab: the rest is sky.
+  out.y = h > NEST_ROWS ? NEST_ROWS - h : clamp(spare < 0 ? bottom - h : top - spare * 0.28, 0, NEST_ROWS - h);
+  out.w = w;
+  out.h = h;
+  return out;
+}
+
+// --- The baked soil: layers and grain, once per theme ---
+const soilSheets = new Map();
+function soilSheet(doc, theme) {
+  let sheet = soilSheets.get(theme);
+  if (sheet !== undefined) return sheet;
+  const T = THEMES[theme], w = NEST_COLS * SOIL_PX, h = (NEST_ROWS - SURFACE) * SOIL_PX;
+  sheet = doc.createElement("canvas");
+  sheet.width = w;
+  sheet.height = h;
+  const ctx = sheet.getContext("2d");
+  const image = ctx?.createImageData?.(w, h);
+  if (!image) {
+    soilSheets.set(theme, null);
+    return null;
+  }
+  const px = image.data;
+  for (let y = 0, o = 0; y < h; y++) {
+    const fy = y / SOIL_PX;
+    for (let x = 0; x < w; x++, o += 4) {
+      const fx = x / SOIL_PX;
+      const layer = (fy / (NEST_ROWS - SURFACE)) * 2.3 + (smooth(fx * 0.045, fy * 0.11) - 0.5) * 0.85 + (smooth(fx * 0.3, fy * 0.5) - 0.5) * 0.12;
+      const k = clamp(layer, 0, 1.999), n = Math.floor(k), f = clamp((k - n - 0.42) * 6, 0, 1);
+      const g = 0.89 + 0.13 * smooth(fx * 2.3, fy * 2.3) + 0.05 * noise(x, y) + 0.1 * smooth(fx * 0.35, fy * 0.6) - Math.max(0, smooth(fx * 1.1 + 991, fy * 1.4) - 0.8) * 0.8;
+      for (let q = 0; q < 3; q++) px[o + q] = (T.soil[n][q] * (1 - f) + T.soil[n + 1][q] * f) * g;
+      px[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  soilSheets.set(theme, sheet);
+  return sheet;
+}
+
+// --- The soil picture of one view, in cell units ---
+const smoothTop = (heights, x) => ((heights[x - 1] ?? 0) + 2 * heights[x] + (heights[x + 1] ?? 0)) / 4;
+
+function drawSky(ctx, T, x, y, w, h) {
+  if (y >= SURFACE) return;
+  const sky = ctx.createLinearGradient(0, SURFACE - 40, 0, SURFACE);
+  sky.addColorStop(0, T.skyTop);
+  sky.addColorStop(1, T.skyLow);
+  ctx.fillStyle = sky;
+  ctx.fillRect(x, y, w, Math.min(h, SURFACE - y));
+}
+
+function drawGround(ctx, T, sheet, x, y, w, h) {
+  if (y + h <= SURFACE) return;
+  if (sheet) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(sheet, 0, 0, NEST_COLS * SOIL_PX, (NEST_ROWS - SURFACE) * SOIL_PX, 0, SURFACE, NEST_COLS, NEST_ROWS - SURFACE);
+  } else {
+    ctx.fillStyle = `rgb(${T.soil[1]})`;
+    ctx.fillRect(x, SURFACE, w, NEST_ROWS - SURFACE);
+  }
+  // Pebbles, drawn as shapes so that they stay sharp close up.
+  for (let i = 0; i < 420; i++) {
+    const px = noise(i, 11) * NEST_COLS, py = SURFACE + 1.5 + noise(i, 23) * (NEST_ROWS - SURFACE - 2);
+    if (px < x - 2 || px > x + w + 2 || py < y - 2 || py > y + h + 2) continue;
+    const r = 0.18 + noise(i, 37) ** 3 * 0.9, a = (noise(i, 41) - 0.5) * 1.2;
+    ctx.fillStyle = T.pebbleDark;
+    ctx.beginPath();
+    ctx.ellipse(px, py + r * 0.18, r, r * 0.66, a, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = T.pebble;
+    ctx.beginPath();
+    ctx.ellipse(px - r * 0.08, py - r * 0.08, r * 0.78, r * 0.46, a, 0, TAU);
+    ctx.fill();
+  }
+}
+
+function drawGrass(ctx, T, heights, x, w) {
+  ctx.strokeStyle = T.grass;
+  ctx.lineCap = "round";
+  ctx.lineWidth = 0.22;
+  ctx.beginPath();
+  for (let i = 0; i < 90; i++) {
+    const gx = noise(i, 5) * NEST_COLS;
+    if (gx < x - 2 || gx > x + w + 2 || heights[Math.floor(gx)] > 0 || Math.abs(gx - ENTRANCE) < 7) continue;
+    for (let b = -1; b <= 1; b++) {
+      const tall = 1 + noise(i, b + 9) * 1.8;
+      ctx.moveTo(gx + b * 0.25, SURFACE);
+      ctx.quadraticCurveTo(gx + b * 0.4, SURFACE - tall * 0.7, gx + b * (0.7 + noise(i, 3)), SURFACE - tall);
+    }
+  }
+  ctx.stroke();
+}
+
+function drawHeaps(ctx, T, heights) {
+  for (let from = 0; from < NEST_COLS; from++) {
+    if (!heights[from]) continue;
+    let to = from;
+    while (to + 1 < NEST_COLS && heights[to + 1]) to++;
+    let high = 0;
+    for (let x = from; x <= to; x++) high = Math.max(high, heights[x]);
+    const fill = ctx.createLinearGradient(0, SURFACE - high, 0, SURFACE);
+    fill.addColorStop(0, T.loose);
+    fill.addColorStop(1, T.looseDark);
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(from - 0.35, SURFACE);
+    let px = from - 0.35, py = SURFACE;
+    for (let x = from; x <= to; x++) {
+      const nx = x + 0.5, ny = SURFACE - Math.max(0.55, smoothTop(heights, x));
+      ctx.quadraticCurveTo(px, py, (px + nx) / 2, (py + ny) / 2);
+      px = nx;
+      py = ny;
+    }
+    ctx.quadraticCurveTo(px, py, to + 1.35, SURFACE);
+    ctx.closePath();
+    ctx.fill();
+    from = to;
+  }
+  // Loose grains, in two shades
+  for (let shade = 0; shade < 2; shade++) {
+    ctx.fillStyle = shade ? T.grainDark : T.grain;
+    ctx.beginPath();
+    for (let x = 0; x < NEST_COLS; x++) {
+      for (let k = 0; k < heights[x]; k++) {
+        const gx = x + noise(x, k * 4 + shade) * 1.1 - 0.05;
+        const gy = SURFACE - k - 0.12 - noise(x + shade * 251, k * 4 + 2) * 0.75;
+        const r = 0.14 + noise(x, k * 4 + 3 + shade * 7) * 0.2;
+        ctx.moveTo(gx + r, gy);
+        ctx.arc(gx, gy, r, 0, TAU);
+      }
+    }
+    ctx.fill();
+  }
+}
+
+// Where the middle of an open cell is drawn: a little off the grid, so that walls are not ruled lines.
+const holeX = (x, y) => x + 0.5 + (noise(x, y) - 0.5) * 0.34;
+const holeY = (x, y) => y + 0.5 + (noise(y + 77, x) - 0.5) * 0.34;
+
+function link(ctx, ax, ay, bx, by) {
+  ctx.moveTo(holeX(ax, ay), holeY(ax, ay));
+  ctx.lineTo(holeX(bx, by), holeY(bx, by));
+}
+
+function tunnelPath(ctx, soil, x0, y0, x1, y1) {
+  const open = (x, y) => x >= 0 && x < NEST_COLS && y >= SURFACE && y < NEST_ROWS && soil[y * NEST_COLS + x] === CELL.OPEN;
+  ctx.beginPath();
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      if (!open(x, y)) continue;
+      const cx = holeX(x, y), cy = holeY(x, y);
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + 0.01, cy);
+      const right = open(x + 1, y), down = open(x, y + 1), left = open(x - 1, y);
+      if (right) link(ctx, x, y, x + 1, y);
+      if (down) link(ctx, x, y, x, y + 1);
+      // A slant, only where no corner already joins the two
+      if (!right && !down && open(x + 1, y + 1)) link(ctx, x, y, x + 1, y + 1);
+      if (!left && !down && open(x - 1, y + 1)) link(ctx, x, y, x - 1, y + 1);
+    }
+  }
+}
+
+function drawTunnels(ctx, T, soil, x, y, w, h, ppc) {
+  tunnelPath(ctx, soil, Math.max(0, Math.floor(x) - 2), Math.max(SURFACE, Math.floor(y) - 2), Math.min(NEST_COLS - 1, Math.ceil(x + w) + 2), Math.min(NEST_ROWS - 1, Math.ceil(y + h) + 2));
+  const wide = Math.max(TUNNEL_CELLS, TUNNEL_MIN_PX / ppc);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = T.halo;
+  ctx.lineWidth = wide + 0.95;
+  ctx.stroke();
+  ctx.strokeStyle = T.wall;
+  ctx.lineWidth = wide + 0.38;
+  ctx.stroke();
+  ctx.strokeStyle = T.open;
+  ctx.lineWidth = wide;
+  ctx.stroke();
+}
+
+/** Paint the soil of the cells x..x+w, y..y+h. `ctx` already maps cells to pixels, `ppc` of them to a cell. */
+export function drawSoil(ctx, doc, soil, heights, theme, x, y, w, h, ppc) {
+  const T = THEMES[theme];
+  drawSky(ctx, T, x, y, w, h);
+  drawGround(ctx, T, soilSheet(doc, theme), x, y, w, h);
+  // The surface, broken at the entrance
+  ctx.fillStyle = T.line;
+  ctx.fillRect(x, SURFACE - 0.12, Math.max(0, ENTRANCE - 1.7 - x), 0.42);
+  ctx.fillRect(ENTRANCE + 1.7, SURFACE - 0.12, Math.max(0, x + w - ENTRANCE - 1.7), 0.42);
+  drawGrass(ctx, T, heights, x, w);
+  drawHeaps(ctx, T, heights);
+  drawTunnels(ctx, T, soil, x, y, w, h, ppc);
+}
+
+// --- The ants: the field's close sprite, painted in the colony's colour, once per colour ---
+const SPRITE = 96; // one cell of an ant picture
+const SPRITE_SMALL = 40;
+const FRAMES = 9; // eight steps of the walk; the other eight are their mirror
+let closeSheet = null; // Uint8ClampedArray of the close sheet at half size, or null while it loads
+let closeAsked = false;
+const antSheets = new Map();
+
+function loadCloseSheet(doc) {
+  if (closeAsked || typeof createImageBitmap !== "function" || typeof atob !== "function") return;
+  closeAsked = true;
+  const bytes = Uint8Array.from(atob(SHEETS.close.data), (c) => c.charCodeAt(0));
+  createImageBitmap(new Blob([bytes], { type: "image/webp" }), { premultiplyAlpha: "none", colorSpaceConversion: "none" })
+    .then((bitmap) => {
+      const canvas = doc.createElement("canvas");
+      canvas.width = SPRITE * SHEETS.close.cols * 2;
+      canvas.height = SPRITE * SHEETS.close.rows;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      closeSheet = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    })
+    .catch((err) => console.error("The ant sprites did not load:", err));
+}
+
+const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+
+function antSheet(doc, colour, mark, spotted) {
+  const key = `${colour}${mark}${spotted}`;
+  let made = antSheets.get(key);
+  if (made || !closeSheet) return made ?? null;
+  const base = hex(colour), spot = hex(mark), cols = SHEETS.close.cols, half = SPRITE * cols;
+  const big = doc.createElement("canvas");
+  big.width = SPRITE * FRAMES;
+  big.height = SPRITE;
+  const ctx = big.getContext("2d");
+  const image = ctx.createImageData(big.width, SPRITE), from = closeSheet.data, to = image.data;
+  for (let cell = 0; cell < FRAMES; cell++) {
+    const sx = (cell % cols) * SPRITE, sy = Math.floor(cell / cols) * SPRITE;
+    for (let y = 0; y < SPRITE; y++) {
+      for (let x = 0; x < SPRITE; x++) {
+        const s = ((sy + y) * closeSheet.width + sx + x) * 4, m = s + half * 4, o = (y * big.width + cell * SPRITE + x) * 4;
+        const cover = from[m];
+        if (!cover) continue;
+        const material = (from[m + 1] / 255) * 3;
+        const nx = (from[s] / 255) * 2 - 1, ny = (from[s + 1] / 255) * 2 - 1, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+        const diffuse = Math.max(0, -0.3 * nx - 0.62 * ny + 0.72 * nz);
+        let light = (0.62 + 0.38 * (from[s + 2] / 255)) * (0.66 + 0.48 * diffuse);
+        if (material < 0.5) light *= 0.9;
+        // Colony B carries a spot on its hind body, as on the field.
+        const ux = (x / SPRITE - 0.5) * 16, uy = (y / SPRITE - 0.5) * 16;
+        const c = spotted && material > 1.5 && Math.hypot((ux + 3.5) / 2.5, uy / 1.7) < 0.62 ? spot : base;
+        to[o] = c[0] * light;
+        to[o + 1] = c[1] * light;
+        to[o + 2] = c[2] * light;
+        to[o + 3] = cover;
+      }
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  const small = doc.createElement("canvas");
+  small.width = SPRITE_SMALL * FRAMES;
+  small.height = SPRITE_SMALL;
+  const down = small.getContext("2d");
+  down.imageSmoothingQuality = "high";
+  down.drawImage(big, 0, 0, small.width, small.height);
+  made = { big, small };
+  antSheets.set(key, made);
+  return made;
+}
+
+// Until the sprites are there: three body parts and six legs, as lines.
+function plainAnt(ctx, colour, unit) {
+  ctx.fillStyle = colour;
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = 0.6 * unit;
+  ctx.beginPath();
+  for (let l = -1; l <= 1; l++) {
+    for (let side = -1; side <= 1; side += 2) {
+      ctx.moveTo(l * unit, 0);
+      ctx.lineTo(l * 3 * unit, side * 4 * unit);
+    }
+  }
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(-3.4 * unit, 0, 2.7 * unit, 1.9 * unit, 0, 0, TAU);
+  ctx.ellipse(0.3 * unit, 0, 1.6 * unit, 1.1 * unit, 0, 0, TAU);
+  ctx.ellipse(3.8 * unit, 0, 1.8 * unit, 1.6 * unit, 0, 0, TAU);
+  ctx.fill();
+}
+
+// --- The motion of the ants between two reads ---
+export function createNestMotion() {
+  const id = new Float64Array(SLOTS);
+  const fromX = new Float32Array(SLOTS), fromY = new Float32Array(SLOTS), toX = new Float32Array(SLOTS), toY = new Float32Array(SLOTS);
+  const x = new Float32Array(SLOTS), y = new Float32Array(SLOTS), heading = new Float32Array(SLOTS), walked = new Float32Array(SLOTS);
+  const since = new Float64Array(SLOTS), span = new Float32Array(SLOTS);
+  return {
+    x,
+    y,
+    heading,
+    walked,
+    reset() {
+      id.fill(0);
+    },
+    /**
+     * Take in record `o` of the ants at time `now` (ms) and return the ant's slot, whose x, y and heading then
+     * say where to draw it. With `still`, an ant stands where the engine has it.
+     */
+    place(ants, o, now, dt, still) {
+      const ant = ants[o] + 1, k = ants[o] & (SLOTS - 1);
+      const surface = ants[o + 4] >= 2;
+      const jx = (noise(ants[o] | 0, 7) - 0.5) * (surface ? 0.3 : 0.5), jy = surface ? 0.12 : (noise(ants[o] | 0, 9) - 0.5) * 0.5;
+      // Rounded as the arrays hold them, or an ant that stands still would never compare equal.
+      const tx = Math.fround(ants[o + 1] + 0.5 + jx), ty = Math.fround(ants[o + 2] + 0.5 + jy);
+      const angle = ((ants[o + 3] - 2) * Math.PI) / 4;
+      if (id[k] !== ant || Math.abs(tx - toX[k]) > 3 || Math.abs(ty - toY[k]) > 3) {
+        id[k] = ant;
+        x[k] = fromX[k] = toX[k] = tx;
+        y[k] = fromY[k] = toY[k] = ty;
+        heading[k] = angle;
+        walked[k] = noise(ants[o] | 0, 3);
+        since[k] = now;
+        span[k] = 0;
+        return k;
+      }
+      if (tx !== toX[k] || ty !== toY[k]) {
+        // Walk to the new cell in about the time the last move took.
+        span[k] = still ? 0 : clamp(now - since[k], 0, 160);
+        since[k] = now;
+        fromX[k] = x[k];
+        fromY[k] = y[k];
+        toX[k] = tx;
+        toY[k] = ty;
+      }
+      const t = still || span[k] <= 0 ? 1 : Math.min(1, (now - since[k]) / span[k]);
+      const nx = fromX[k] + (toX[k] - fromX[k]) * t, ny = fromY[k] + (toY[k] - fromY[k]) * t;
+      walked[k] += Math.min(0.5, Math.hypot(nx - x[k], ny - y[k]) / (ANT_CELLS * 0.55));
+      x[k] = nx;
+      y[k] = ny;
+      let turn = angle - heading[k];
+      turn -= TAU * Math.round(turn / TAU);
+      heading[k] += still ? turn : turn * Math.min(1, dt / 90);
+      return k;
+    },
+  };
+}
+
+// --- One farm per canvas: the crop, the close view, the soil picture and the ants' motion ---
+const farms = new WeakMap();
+
+export function farmOf(canvas) {
+  let farm = farms.get(canvas);
+  if (!farm) {
+    farm = {
+      camera: createCamera(1, 1, MAX_ZOOM),
+      motion: createNestMotion(),
+      heights: new Uint8Array(NEST_COLS),
+      crowd: new Uint8Array(NEST_CELLS), // ants drawn in each cell in this frame
+      grown: { x0: 95, x1: 97, bottom: SURFACE + 4, heapHalf: 0, heapHigh: 0 },
+      size: null, // the last measure of the nest
+      key: null, // which world and colony
+      soilVersion: -1,
+      target: { x: 0, y: 0, w: 0, h: 0 },
+      base: { x: 0, y: 0, w: 0, h: 0 }, // the whole view, zoom 1
+      view: { x: 0, y: 0, w: 0, h: 0 }, // what is on screen
+      cache: null,
+      cached: { x: 0, y: 0, w: 0, h: 0, ppc: 0, soil: -1, theme: "", at: -Infinity },
+      last: 0,
+    };
+    farms.set(canvas, farm);
+  }
+  return farm;
+}
+
+function ease(farm, aspect, dt, reduced, fresh) {
+  const { target, base, grown } = farm;
+  planCrop(grown, aspect, target);
+  // Another frame shape never stretches a cell: the crop takes the new shape at once.
+  const reshaped = base.h > 0 && Math.abs(base.w / base.h - aspect) > 0.001;
+  if (fresh || reshaped || base.w <= 0) Object.assign(base, target);
+  else if (farm.camera.zoom > 1) return; // close up, the picture stays where the reader put it
+  else if (reduced) {
+    if (Math.abs(target.w - base.w) > base.w * 0.12) Object.assign(base, target);
+  } else {
+    const k = 1 - Math.exp(-dt / 900);
+    base.x += (target.x - base.x) * k;
+    base.y += (target.y - base.y) * k;
+    base.w += (target.w - base.w) * k;
+    base.h = base.w / aspect;
+  }
+}
+
+function paintCache(farm, doc, nest, theme, pxWide, now) {
+  const { view, cached } = farm;
+  const x = view.x - view.w * CACHE_MARGIN, y = view.y - view.h * CACHE_MARGIN;
+  const w = view.w * (1 + 2 * CACHE_MARGIN), h = view.h * (1 + 2 * CACHE_MARGIN);
+  const ppc = pxWide / view.w;
+  farm.cache ??= doc.createElement("canvas");
+  const cw = Math.ceil(w * ppc), ch = Math.ceil(h * ppc);
+  if (farm.cache.width !== cw || farm.cache.height !== ch) {
+    farm.cache.width = cw;
+    farm.cache.height = ch;
+  }
+  const ctx = farm.cache.getContext("2d", { alpha: false });
+  if (!ctx) return false;
+  ctx.setTransform(ppc, 0, 0, ppc, -x * ppc, -y * ppc);
+  drawSoil(ctx, doc, nest.soil, farm.heights, theme, x, y, w, h, ppc);
+  cached.x = x;
+  cached.y = y;
+  cached.w = w;
+  cached.h = h;
+  cached.ppc = ppc;
+  cached.soil = farm.soilVersion;
+  cached.theme = theme;
+  cached.at = now;
+  return true;
+}
+
+// The picture is painted again when it shows old soil, does not cover the view, or is too coarse or fine.
+function stale(farm, theme, ppc, now) {
+  const { view, cached } = farm;
+  if (cached.theme !== theme || cached.soil !== farm.soilVersion) return true;
+  const out = view.x < cached.x - 0.01 || view.y < cached.y - 0.01 || view.x + view.w > cached.x + cached.w + 0.01 || view.y + view.h > cached.y + cached.h + 0.01;
+  const scale = ppc / cached.ppc;
+  if (now - cached.at < 120) return out && scale < 0.8;
+  return out || scale > 1.04 || scale < 0.96;
+}
+
+/**
+ * Draw the farm. `colony` is what drawCutaway gets, with `nest`: { key, soil, soilVersion, ants, antCount, now,
+ * reducedMotion, selectedId }. Nothing is allocated per ant.
+ */
+export function drawFarm(canvas, { width, height, dpr }, colony) {
+  const { nest, index, dark } = colony;
+  const farm = farmOf(canvas);
+  const doc = canvas.ownerDocument;
+  const theme = dark ? "dark" : "light";
+  const pw = Math.round(width * dpr), ph = Math.round(height * dpr);
+  if (canvas.width !== pw || canvas.height !== ph) {
+    canvas.width = pw;
+    canvas.height = ph;
+  }
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  loadCloseSheet(doc);
+
+  const fresh = farm.key !== nest.key;
+  if (fresh) {
+    farm.key = nest.key;
+    farm.soilVersion = -1;
+    farm.camera.reset();
+    farm.motion.reset();
+    Object.assign(farm.grown, { x0: 95, x1: 97, bottom: SURFACE + 4, heapHalf: 0, heapHigh: 0 });
+    farm.cached.theme = "";
+    farm.last = nest.now;
+  }
+  const dt = clamp(nest.now - farm.last, 0, 200);
+  farm.last = nest.now;
+  if (farm.soilVersion !== nest.soilVersion) {
+    farm.soilVersion = nest.soilVersion;
+    farm.size = measureNest(nest.soil, farm.heights);
+    const g = farm.grown, s = farm.size;
+    // The crop only ever grows, so that it does not breathe as heaps shift.
+    g.x0 = Math.min(g.x0, s.x0);
+    g.x1 = Math.max(g.x1, s.x1);
+    g.bottom = Math.max(g.bottom, s.bottom);
+    g.heapHalf = Math.max(g.heapHalf, s.heapHalf);
+    g.heapHigh = Math.max(g.heapHigh, s.heapHigh);
+  }
+
+  ease(farm, pw / ph, dt, nest.reducedMotion, fresh);
+  const { base, view, camera, cached } = farm;
+  view.x = base.x + camera.view.x * base.w;
+  view.y = base.y + camera.view.y * base.h;
+  view.w = camera.view.w * base.w;
+  view.h = camera.view.h * base.h;
+  const ppc = pw / view.w;
+  if (stale(farm, theme, ppc, nest.now) && !paintCache(farm, doc, nest, theme, pw, nest.now)) return;
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = `rgb(${THEMES[theme].soil[1]})`;
+  ctx.fillRect(0, 0, pw, ph);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(farm.cache, (view.x - cached.x) * cached.ppc, (view.y - cached.y) * cached.ppc, view.w * cached.ppc, view.h * cached.ppc, 0, 0, pw, ph);
+  drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr, dt);
+}
+
+function drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr, dt) {
+  const T = THEMES[theme], { motion, view } = farm, { ants, antCount } = nest;
+  const b = index === 1 ? 1 : 0;
+  const under = antSheet(doc, T.tunnelAnt[b][0], T.tunnelAnt[b][1], b === 1);
+  const over = antSheet(doc, T.surfaceAnt[b][0], T.surfaceAnt[b][1], b === 1);
+  const length = Math.max(ANT_CELLS * ppc, ANT_MIN_PX * dpr); // device pixels
+  const box = (length * 16) / 12; // a sprite cell is 16 units, the ant 12
+  const unit = length / 12;
+  let chosen = -1;
+  ctx.imageSmoothingEnabled = true;
+  farm.crowd.fill(0);
+  const most = farm.camera.zoom > 1.8 ? PER_CELL_CLOSE : PER_CELL;
+  for (let i = 0; i < antCount; i++) {
+    const o = i * NEST_ANT_STRIDE;
+    const k = motion.place(ants, o, nest.now, dt, nest.reducedMotion);
+    const x = (motion.x[k] - view.x) * ppc, y = (motion.y[k] - view.y) * ppc;
+    if (ants[o] === nest.selectedId) chosen = k;
+    if (x < -box || y < -box || x > ctx.canvas.width + box || y > ctx.canvas.height + box) continue;
+    // Many ants may stand in one cell near the entrance.
+    const cell = ants[o + 2] * NEST_COLS + ants[o + 1];
+    if (farm.crowd[cell] >= most && ants[o] !== nest.selectedId) continue;
+    farm.crowd[cell]++;
+    const flags = ants[o + 4], onTop = flags >= 2;
+    const step = nest.reducedMotion ? 2 : Math.floor(motion.walked[k] * 16) & 15;
+    const cos = Math.cos(motion.heading[k]), sin = Math.sin(motion.heading[k]);
+    const mirror = step >= 8 ? -1 : 1;
+    ctx.setTransform(cos, sin, -sin * mirror, cos * mirror, x, y);
+    const sheet = onTop ? over : under;
+    if (sheet) {
+      const big = box > SPRITE_SMALL * 1.3;
+      const picture = big ? sheet.big : sheet.small, s = big ? SPRITE : SPRITE_SMALL;
+      ctx.drawImage(picture, (step & 7) * s, 0, s, s, -box / 2, -box / 2, box, box);
+    } else {
+      plainAnt(ctx, (onTop ? T.surfaceAnt : T.tunnelAnt)[b][0], unit);
+    }
+    if (flags & 1) {
+      ctx.fillStyle = T.grain;
+      ctx.strokeStyle = T.grainDark;
+      ctx.lineWidth = Math.max(1, unit * 0.45);
+      ctx.beginPath();
+      ctx.arc(6.3 * unit, 0, Math.max(1.6 * dpr, 2 * unit), 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (chosen < 0) return;
+  const x = (motion.x[chosen] - view.x) * ppc, y = (motion.y[chosen] - view.y) * ppc;
+  const r = Math.max(9 * dpr, length * 0.85);
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.strokeStyle = pass ? T.ring : T.ringEdge;
+    ctx.lineWidth = (pass ? 2 : 4) * dpr;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.stroke();
+  }
+}
+
+/**
+ * The close view, as on the field: buttons, wheel, pinch, drag and keys. `changed` runs when the view moved.
+ * Returns { set(on) } to show and arm it only while the farm is drawn.
+ */
+export function attachFarmControls(doc, canvas, frame, changed) {
+  const farm = farmOf(canvas);
+  const { camera } = farm;
+  let on = false;
+  const group = doc.createElement("div");
+  group.className = "nest-zoom";
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", "Zoom the nest");
+  const button = (text, label, act) => {
+    const b = doc.createElement("button");
+    b.type = "button";
+    b.textContent = text;
+    b.setAttribute("aria-label", label);
+    b.addEventListener("click", () => {
+      act();
+      moved();
+    });
+    group.append(b);
+    return b;
+  };
+  const out = button("−", "Zoom out of the nest", () => camera.zoomAt(0.5, 0.5, 1 / 1.5));
+  const closer = button("+", "Zoom into the nest", () => camera.zoomAt(0.5, 0.5, 1.5));
+  const whole = button("Fit", "Whole nest", () => camera.reset());
+  group.hidden = true;
+  frame.append(group);
+
+  function show() {
+    out.disabled = whole.disabled = camera.zoom === 1;
+    closer.disabled = camera.zoom >= MAX_ZOOM;
+    // One finger scrolls the page until the view is close; then it moves the view.
+    if (canvas.style) canvas.style.touchAction = !on ? "" : camera.zoom === 1 ? "pan-y" : "none";
+  }
+
+  function moved() {
+    show();
+    changed();
+  }
+
+  const at = (clientX, clientY) => {
+    const r = canvas.getBoundingClientRect();
+    return { fx: clamp((clientX - r.left) / r.width, 0, 1), fy: clamp((clientY - r.top) / r.height, 0, 1), r };
+  };
+
+  canvas.addEventListener("keydown", (ev) => {
+    if (!on || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    const arrow = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[ev.key];
+    if (arrow) camera.pan(arrow[0] * 0.15, arrow[1] * 0.15);
+    else if (ev.key === "+" || ev.key === "=") camera.zoomAt(0.5, 0.5, 1.5);
+    else if (ev.key === "-" || ev.key === "_") camera.zoomAt(0.5, 0.5, 1 / 1.5);
+    else if (ev.key === "0") camera.reset();
+    else return;
+    ev.preventDefault();
+    ev.stopPropagation(); // the field keeps its own zoom
+    moved();
+  });
+
+  // As on the field: Ctrl or ⌘ with the wheel always zooms. A plain wheel zooms only when the page is at
+  // its top and there is zoom left that way, so that nobody is held while scrolling.
+  canvas.addEventListener("wheel", (ev) => {
+    if (!on || !ev.deltaY) return;
+    const modified = ev.ctrlKey || ev.metaKey;
+    if (!modified) {
+      const spent = ev.deltaY > 0 ? camera.zoom === 1 : camera.zoom >= MAX_ZOOM;
+      if ((typeof window !== "undefined" && window.scrollY > 0) || spent) return;
+    }
+    ev.preventDefault();
+    const pixels = ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 400 : 1);
+    const p = at(ev.clientX, ev.clientY);
+    camera.zoomAt(p.fx, p.fy, Math.exp(-clamp(pixels, -120, 120) * (modified ? 0.01 : 0.002)));
+    moved();
+  }, { passive: false });
+
+  const pointers = new Map();
+  const spread = () => {
+    const [a, b] = [...pointers.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.hypot(a.x - b.x, a.y - b.y) };
+  };
+  canvas.addEventListener("pointerdown", (ev) => {
+    if (!on || (ev.pointerType === "mouse" && ev.button !== 0 && ev.button !== 1)) return;
+    canvas.setPointerCapture?.(ev.pointerId);
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  });
+  canvas.addEventListener("pointermove", (ev) => {
+    const last = pointers.get(ev.pointerId);
+    if (!last) return;
+    const rect = canvas.getBoundingClientRect();
+    if (pointers.size === 2) {
+      const before = spread();
+      pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      const after = spread();
+      camera.pan((after.x - before.x) / rect.width, (after.y - before.y) / rect.height);
+      const p = at(after.x, after.y);
+      if (before.gap > 0) camera.zoomAt(p.fx, p.fy, after.gap / before.gap);
+    } else {
+      pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      camera.pan((ev.clientX - last.x) / rect.width, (ev.clientY - last.y) / rect.height);
+    }
+    moved();
+  });
+  for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type, (ev) => pointers.delete(ev.pointerId));
+  for (const type of ["touchstart", "touchmove"]) {
+    canvas.addEventListener(type, (ev) => {
+      if (on && ev.touches.length > 1 && ev.cancelable) ev.preventDefault();
+    }, { passive: false });
+  }
+
+  return {
+    set(next) {
+      on = next;
+      group.hidden = !next;
+      if (!next) pointers.clear();
+      show();
+    },
+  };
+}

@@ -385,6 +385,9 @@ async function boot() {
     if (!state.world || !nestView.isOpen()) return;
     nestView.update({
       now,
+      world: state.world,
+      selectedId: state.selectedAntId,
+      reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
       stats0,
       stats1,
       antsBuf,
@@ -908,7 +911,7 @@ async function boot() {
   function nests() {
     const found = [];
     for (let o = 0; o < state.lastThingCount * THING_STRIDE; o += THING_STRIDE) {
-      if (thingsBuf[o] === 3) found.push({ x: thingsBuf[o + 1], y: thingsBuf[o + 2], r: thingsBuf[o + 3] });
+      if (thingsBuf[o] === 3) found.push({ x: thingsBuf[o + 1], y: thingsBuf[o + 2], r: thingsBuf[o + 3], colony: thingsBuf[o + 4] < 0.5 ? 0 : 1 });
     }
     return found;
   }
@@ -928,15 +931,27 @@ async function boot() {
     camera.pan((view.x + view.w / 2 - x) / view.w, (view.y + view.h / 2 - y) / view.h);
   }
 
+  function showNest(colony) {
+    nestView.show(colony);
+    updateNest(true);
+  }
+
   function applyCanvasTool(wx, wy) {
     if (!state.world) return;
     if (state.tool === "inspect") {
       const nest = nestLabelAt(wx, wy);
       if (nest) {
+        showNest(nest.colony);
         camera.zoomAt(0.5, 0.5, 4 / camera.zoom);
         centreOn(nest.x, nest.y);
         viewChanged();
         return "nest";
+      }
+      // The middle of a nest has its door: it opens the panel on that nest.
+      const door = nests().find((n) => Math.hypot(wx - n.x, wy - n.y) <= n.r / 2);
+      if (door) {
+        showNest(door.colony);
+        return "door";
       }
       const id = pickAntAt(wx, wy);
       state.selectedAntId = id;
@@ -1141,6 +1156,7 @@ async function boot() {
     const where = `at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}`;
     if (accepted === "nest") fieldStatus.textContent = "Zoomed in on the nest. Press 0 for the whole field.";
     else if (accepted === "missed") fieldStatus.textContent = `No ants ${where}: none were removed.`;
+    else if (accepted === "door") fieldStatus.textContent = "The nest view shows this nest.";
     else if (accepted === false && fieldFull.textContent) fieldStatus.textContent = FIELD_FULL;
     else if (accepted === false && state.tool === "wall") fieldStatus.textContent = `No wall ${where}: it was refused. A wall cannot cover a nest.`;
     else if (accepted === false && state.tool === "food") fieldStatus.textContent = `No food added ${where}: it was refused.`;

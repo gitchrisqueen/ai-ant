@@ -1831,6 +1831,45 @@ button.term-link:hover:not(:disabled) {
   height: 100%;
 }
 
+.nest-frame.is-farm {
+  overflow: hidden;
+}
+
+.nest-counts {
+  margin: 0;
+  font: 600 12px var(--font-mono);
+}
+
+.nest-counts[hidden] {
+  display: none;
+}
+
+.nest-zoom {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  display: flex;
+  gap: 4px;
+}
+
+.nest-zoom[hidden] {
+  display: none;
+}
+
+.nest-zoom button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 2px 8px;
+  font-size: 13px;
+}
+
+@media (pointer: coarse) {
+  .nest-zoom button {
+    min-width: 38px;
+    min-height: 38px;
+  }
+}
+
 @media (min-width: 1025px) {
   .nest-frame {
     height: auto;

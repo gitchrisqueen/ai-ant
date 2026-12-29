@@ -1,7 +1,9 @@
-// The frame beside the field that shows one colony's nest at a time, and today's drawing for it: a
-// side-view cutaway illustration.
-// Draws a diagram from numbers the engine already counts (stored food, eggs, larvae,
-// pupae and ants at home). The engine models each nest as one point with no tunnels.
+// The frame beside the field that shows one colony's nest at a time. When the ants dig, it shows the ant
+// farm (farm.js): the slab the engine holds. Without digging (the stand-in, an Arena match, an old recording)
+// it shows a side-view illustration, drawn from numbers the engine counts: stored food, eggs, larvae, pupae
+// and ants at home.
+
+import { drawFarm, attachFarmControls, measureNest, NEST_CELLS, NEST_ANTS_MAX, NEST_ANT_STRIDE } from "./farm.js";
 
 import { ANT_STRIDE } from "./engine.js";
 
@@ -9,6 +11,9 @@ export const MAX_MARKS = 40;
 export const REDRAW_INTERVAL_MS = 250; // at most 4 redraws per second
 export const STORAGE_KEY = "ai-ant:nest-view-open";
 export const NOTE = "A picture drawn from the live counts. Ants here do not dig.";
+export const FARM_NOTE = "The ants dug these tunnels. Food, eggs and the queen are only counted.";
+export const SOIL_INTERVAL_MS = 250; // the soil is read at most 4 times a second
+export const SPOKEN_INTERVAL_MS = 4000;
 
 const TAU = Math.PI * 2;
 const TOP_PAD = 16;
@@ -141,6 +146,15 @@ export function planChamberMarks(count) {
 
 function plural(n, one, many) {
   return n === 1 ? one : many;
+}
+
+/** The line under the farm. Each colony has one queen; she is not an ant in the soil. */
+export function formatFarmCounts(colony) {
+  return `Food ${colony.stored} · Eggs ${colony.eggs} · Larvae ${colony.larvae} · Queen 1`;
+}
+
+export function formatFarmSize(size) {
+  return `Dug: ${size.cells} cells, ${size.wide} wide and ${size.deep} deep.`;
 }
 
 export function formatNestSummary(label, colony) {
@@ -473,8 +487,11 @@ function el(doc, tag, className, text) {
  * Today's drawing. The frame hands a drawing function a canvas, its size on screen ({ width, height, dpr })
  * and one colony ({ index, dark, alive, eggs, larvae, pupae, stored, atHome }), and nothing else, so another
  * picture can take its place here. A bigger box gets bigger marks, upright or wide.
+ * A colony whose ants dig also has `nest`, the slab to draw (farm.js).
  */
-export function drawCutaway(canvas, { width, height, dpr }, colony) {
+export function drawCutaway(canvas, size, colony) {
+  if (colony.nest) return drawFarm(canvas, size, colony);
+  const { width, height, dpr } = size;
   const pw = Math.round(width * dpr);
   const ph = Math.round(height * dpr);
   if (canvas.width !== pw || canvas.height !== ph) {
@@ -490,7 +507,7 @@ export function drawCutaway(canvas, { width, height, dpr }, colony) {
 
 export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, draw = drawCutaway }) {
   // An old cached page without the panel still runs; it only has no nest view.
-  if (!panel) return { isOpen: () => false, toggle() {}, invalidate() {}, update: () => false };
+  if (!panel) return { isOpen: () => false, toggle() {}, show() {}, invalidate() {}, update: () => false };
   const doc = panel.ownerDocument;
   let store = storage;
   if (store === undefined) {
@@ -511,6 +528,22 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   let lastSeen = "";
   let lastSummary = "";
   const homeCounts = [0, 0];
+  // The farm. Every buffer is made once, when a world first digs.
+  let farm = false; // the last frame drew the farm
+  let controls = null;
+  let note = null;
+  let counts = null;
+  let soil = null;
+  let soilRead = null;
+  let nest = null;
+  let soilWorld = null;
+  let soilColony = -1;
+  let soilKey = 0;
+  let soilMs = -Infinity;
+  let spokenMs = -Infinity;
+  let lastFrame = null;
+  const size = { width: 0, height: 0, dpr: 1 };
+  const shown = { index: 0, dark: false, alive: 0, eggs: 0, larvae: 0, pupae: 0, stored: 0, atHome: 0, nest: null };
 
   function pick(index) {
     selected = index;
@@ -546,7 +579,14 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", "Colony A nest illustration");
     frame.append(canvas);
-    panel.append(header, frame, el(doc, "p", "nest-note", NOTE));
+    note = el(doc, "p", "nest-note", NOTE);
+    counts = el(doc, "p", "nest-counts");
+    counts.hidden = true;
+    panel.append(header, frame, counts, note);
+    controls = attachFarmControls(doc, canvas, frame, () => {
+      // A move of the view shows at once, also while the simulation is paused.
+      if (lastFrame) update({ ...lastFrame, now: performance.now() });
+    });
     pick(selected);
   }
 
@@ -596,20 +636,98 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
 
   syncOpenUI();
 
-  // `version` counts the copies of the world: the same one in the same theme has nothing new to show
-  function drawFrame({ now, stats0, stats1, antsBuf, antCount, hasColony1, isDark, version, force = false }) {
-    const mustDraw = force || dirty;
-    if (!mustDraw && now - lastDrawMs < REDRAW_INTERVAL_MS) return false;
-    const seen = `${version} ${hasColony1} ${isDark}`;
-    if (!mustDraw && version !== undefined && seen === lastSeen) return false;
-    lastSeen = seen;
-    lastDrawMs = now;
+  function setFarm(next) {
+    if (next === farm) return;
+    farm = next;
+    note.textContent = next ? FARM_NOTE : NOTE;
+    counts.hidden = !next;
+    frame.classList?.toggle("is-farm", next);
+    canvas.setAttribute("role", next ? "application" : "img");
+    canvas.setAttribute("tabindex", next ? "0" : "-1");
+    canvas.setAttribute("aria-description", next ? "A cut through the soil. Plus and minus zoom, arrow keys move, 0 shows the whole nest." : "");
+    controls.set(next);
+    lastSummary = lastStateKey = "";
+    spokenMs = -Infinity;
+    dirty = true;
+  }
 
+  // Reads the soil when it is due, and says whether this world's ants dig. An engine without the reads, the
+  // stand-in and a world with key 21 at 0 all give nothing.
+  function readSoil(world, now) {
+    if (typeof world?.readNest !== "function") return false;
+    if (world === soilWorld && selected === soilColony && now - soilMs < SOIL_INTERVAL_MS) return nest !== null;
+    soil ??= new Uint8Array(NEST_CELLS);
+    soilRead ??= new Uint8Array(NEST_CELLS);
+    const other = world !== soilWorld || selected !== soilColony;
+    soilWorld = world;
+    soilColony = selected;
+    soilMs = now;
+    if (world.readNest(selected, soilRead) !== NEST_CELLS) {
+      nest = null;
+      return false;
+    }
+    let changed = other || nest === null;
+    for (let i = 0; i < NEST_CELLS && !changed; i++) changed = soil[i] !== soilRead[i];
+    nest ??= { key: 0, soil, soilVersion: 0, ants: new Float32Array(NEST_ANTS_MAX * NEST_ANT_STRIDE), antCount: 0, now: 0, reducedMotion: false, selectedId: -1 };
+    if (other) nest.key = ++soilKey;
+    if (changed) {
+      soil.set(soilRead);
+      nest.soilVersion++;
+    }
+    return true;
+  }
+
+  function drawFarmFrame({ now, world, stats0, stats1, antsBuf, antCount, isDark, reducedMotion, selectedId, force }) {
+    const due = force || dirty || now - lastDrawMs >= REDRAW_INTERVAL_MS;
+    if (due) {
+      // Layout, counts and words: a few times a second is enough.
+      lastDrawMs = now;
+      const rect = canvas.getBoundingClientRect();
+      size.width = Math.max(120, Math.round(rect.width));
+      size.height = Math.max(72, Math.round(rect.height));
+      size.dpr = Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 2);
+      countAntsAtHome(antsBuf, antCount, homeCounts);
+      Object.assign(shown, readColonyNest(selected ? stats1 : stats0, homeCounts[selected]));
+      const line = formatFarmCounts(shown);
+      if (counts.textContent !== line) counts.textContent = line;
+    }
+    dirty = false;
+    nest.antCount = Math.min(NEST_ANTS_MAX, world.readNestAnts(selected, nest.ants));
+    nest.now = now;
+    nest.reducedMotion = Boolean(reducedMotion);
+    nest.selectedId = selectedId > 0 ? selectedId : -1;
+    shown.index = selected;
+    shown.dark = isDark;
+    shown.nest = nest;
+    if (now - spokenMs >= SPOKEN_INTERVAL_MS) {
+      spokenMs = now;
+      const summary = `${formatNestSummary(selected ? "Colony B" : "Colony A", shown)} ${formatFarmSize(measureNest(soil))}`;
+      if (summary !== lastSummary) {
+        lastSummary = summary;
+        canvas.setAttribute("aria-label", summary);
+      }
+    }
+    draw(canvas, size, shown);
+    return true;
+  }
+
+  function drawFrame(state) {
+    const { now, world, stats0, stats1, antsBuf, antCount, hasColony1, isDark, version, force = false } = state;
+    lastFrame = state;
     if (hasColony1 !== lastHasColony1) {
       lastHasColony1 = hasColony1;
       picks[1].hidden = !hasColony1;
       if (!hasColony1) pick(0);
     }
+    setFarm(readSoil(world, now));
+    if (farm) return drawFarmFrame(state);
+    const mustDraw = force || dirty;
+    if (!mustDraw && now - lastDrawMs < REDRAW_INTERVAL_MS) return false;
+    // `version` counts the copies of the world: the same one in the same theme has nothing new to show
+    const copy = `${version} ${hasColony1} ${isDark}`;
+    if (!mustDraw && version !== undefined && copy === lastSeen) return false;
+    lastSeen = copy;
+    lastDrawMs = now;
     dirty = false;
 
     countAntsAtHome(antsBuf, antCount, homeCounts);
@@ -622,29 +740,36 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     }
 
     const rect = canvas.getBoundingClientRect();
-    const size = {
+    const box = {
       width: Math.max(120, Math.round(rect.width)),
       height: Math.max(72, Math.round(rect.height)),
       dpr: Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 2),
     };
-    const stateKey = [size.width, size.height, size.dpr, selected, isDark, colony.stored, colony.eggs, colony.larvae, colony.pupae, colony.atHome].join();
+    const stateKey = [box.width, box.height, box.dpr, selected, isDark, colony.stored, colony.eggs, colony.larvae, colony.pupae, colony.atHome].join();
     if (!mustDraw && stateKey === lastStateKey) return false;
     lastStateKey = stateKey;
-    draw(canvas, size, colony);
+    draw(canvas, box, colony);
     return true;
   }
+  function update(state) {
+    if (!open) return false;
+    try {
+      return drawFrame(state);
+    } catch (err) {
+      stopAfterFault(err);
+      return false;
+    }
+  }
+
   return {
     isOpen: () => open,
     toggle: () => setOpen(!open),
-    invalidate: () => { dirty = true; },
-    update(frame) {
-      if (!open) return false;
-      try {
-        return drawFrame(frame);
-      } catch (err) {
-        stopAfterFault(err);
-        return false;
-      }
+    /** Open the panel on one colony, as a click on its nest does. */
+    show(index) {
+      setOpen(true);
+      if (open) pick(index === 1 && lastHasColony1 !== false ? 1 : 0);
     },
+    invalidate: () => { dirty = true; },
+    update,
   };
 }
