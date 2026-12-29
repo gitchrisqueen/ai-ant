@@ -22,6 +22,7 @@ import { createRunLog, createReplay } from "./runlog.js";
 import { buildWorld, createCheck, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
+import { createNestView } from "./nest.js";
 
 const TICK_MS = 1000 / 30;
 const MAX_FRAME_SIM_MS = 22;
@@ -90,6 +91,7 @@ async function boot() {
     // The spoken name holds the visible word (WCAG 2.5.3)
     btnTheme.setAttribute("aria-label", `${btnTheme.textContent} theme`);
     renderGeneLegend();
+    if (typeof updateNest === "function") updateNest(true);
   }
 
   // State
@@ -220,6 +222,7 @@ async function boot() {
     sampleHistoryIfNeeded(true);
     updateStatsUI();
     updateCharts();
+    updateNest(true);
   }
 
   function readAllBuffers() {
@@ -353,6 +356,31 @@ async function boot() {
     updateCharts();
   }
   wideScreen.addEventListener("change", placeCharts);
+
+  // Side-view nest cutaway beside the field
+  const nestView = createNestView({
+    panel: document.getElementById("nest-panel"),
+    toggleBtn: document.getElementById("btn-nest-view"),
+    stageCol: document.querySelector(".stage-col"),
+    onToggle: () => {
+      syncCanvasSize();
+      updateNest(true);
+    },
+  });
+
+  function updateNest(force = false, now = performance.now()) {
+    if (!state.world || !nestView.isOpen()) return;
+    nestView.update({
+      now,
+      stats0,
+      stats1,
+      antsBuf,
+      antCount: state.lastAntCount,
+      hasColony1: state.colonies === 2,
+      isDark: theme === "dark",
+      force,
+    });
+  }
 
   // --- Ant Inspector ---
   const inspEmpty = document.getElementById("inspector-empty");
@@ -1954,9 +1982,14 @@ async function boot() {
     else if (ev.key === "-" || ev.key === "_") zoomBy(1 / 1.5);
     else if (ev.key === "0") btnZoomReset.click();
     else if (ev.key === "r" || ev.key === "R") createFreshWorld();
+    else if (ev.key === "n" || ev.key === "N") {
+      if (!ev.repeat) nestView.toggle();
+    }
     else if (ev.key === "Escape") {
-      state.selectedAntId = -1;
-      updateInspectorUI(null);
+      if (!ev.repeat) {
+        state.selectedAntId = -1;
+        updateInspectorUI(null);
+      }
     } else if (ev.key === "[") {
       setSpeed(state.speed === 16 ? 4 : 1);
     } else if (ev.key === "]") {
@@ -2021,15 +2054,29 @@ async function boot() {
   const resizeObserver = new ResizeObserver(() => {
     syncCanvasSize();
     updateCharts();
+    nestView.invalidate();
   });
   resizeObserver.observe(canvas);
+  const nestPanelEl = document.getElementById("nest-panel");
+  if (nestPanelEl) resizeObserver.observe(nestPanelEl);
 
   // --- Main 30-ticks/s Simulation & Render Loop ---
   let lastFrameMs = performance.now();
   let accumulatorMs = 0;
   let lastUiUpdateMs = 0;
 
+  // A fault leaves the engine's memory half changed, so nothing is read or run after one.
+  let engineFault = false;
+  function stopOnFault(err) {
+    engineFault = true;
+    engineBadge.textContent = "Engine stopped. Reload the page.";
+    engineBadge.classList.add("is-standin");
+    engineBadge.hidden = false;
+    console.error(err);
+  }
+
   function tickLoop(now) {
+    if (engineFault) return;
     requestAnimationFrame(tickLoop);
     const behindGlossary = state.activeMode === "glossary";
     if ((state.activeMode !== "living" && !behindGlossary) || !state.world) {
@@ -2057,7 +2104,11 @@ async function boot() {
           const room = state.replay ? state.replay.room(state.worldTick) : Infinity;
           const runN = Math.min(stepChunk, ticksBudget - ticksDone, room);
           if (runN <= 0) break;
-          state.worldTick = Number(state.world.step(runN));
+          try {
+            state.worldTick = Number(state.world.step(runN));
+          } catch (err) {
+            return stopOnFault(err);
+          }
           state.stale = true;
           ticksDone += runN;
           advanceReplay();
@@ -2110,6 +2161,7 @@ async function boot() {
       timeSec: state.frozen ? state.worldTick / 30 : now * 0.001,
     });
     const renderElapsed = performance.now() - renderStart;
+    updateNest(false, now);
     const totalElapsed = performance.now() - frameStart;
 
     perf.frameTimes.push(totalElapsed);
@@ -2164,6 +2216,7 @@ async function boot() {
       }
       updateStatsUI();
       updateCharts();
+      updateNest(true);
       return state.worldTick;
     },
     snapshot() {
@@ -2208,6 +2261,7 @@ async function boot() {
         avgSimMs: Number(avg(perf.simTimes).toFixed(2)),
         avgRenderMs: Number(avg(perf.renderTimes).toFixed(2)),
         samples: perf.frameTimes.length,
+        nestOpen: nestView.isOpen(),
         theme,
       };
     },

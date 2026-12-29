@@ -395,7 +395,26 @@ export async function buildSite(options = {}) {
     {
       id: "./charts.js",
       src: readFileSync(join(webDir, "charts.js"), "utf8"),
-      exports: ["GENE_LABELS", "drawPopulationChart", "drawGenesChart", "getGeneColor"],
+      exports: ["GENE_LABELS", "setupCanvas", "drawPopulationChart", "drawGenesChart", "getGeneColor"],
+    },
+    {
+      id: "./nest.js",
+      src: readFileSync(join(webDir, "nest.js"), "utf8"),
+      exports: [
+        "MAX_MARKS",
+        "REDRAW_INTERVAL_MS",
+        "STORAGE_KEY",
+        "ILLUSTRATION_NOTE",
+        "SLOTS",
+        "readSavedOpen",
+        "writeSavedOpen",
+        "countAntsAtHome",
+        "readColonyNest",
+        "planChamberMarks",
+        "formatNestSummary",
+        "drawNestCrossSection",
+        "createNestView",
+      ],
     },
     { id: "./flags.js", src: flagsSource, exports: ["AI_MODELS"] },
     {
