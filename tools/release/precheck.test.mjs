@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { decide } from "./precheck.mjs";
+import { beforeRelease, decide } from "./precheck.mjs";
 
 const releaseRules = createRequire(import.meta.url)("./rules.cjs");
 const HEAD = "a".repeat(40);
@@ -19,10 +19,19 @@ const fakeGit = (tags, log = "fix: a\0") => (args) => {
   return "";
 };
 
-function fakeApi({ runs = "1", release = "false" } = {}) {
+const httpError = (status) => Object.assign(new Error("failed"), { stderr: `gh: failed (HTTP ${status})` });
+
+// `label`, `stops` and `list` stand in for GitHub's answers about "stop"; a number is an HTTP error.
+function fakeApi({ runs = "1", release = "false", label = "stop", stops = "[[]]" } = {}) {
   const asked = [];
+  const answer = (value) => {
+    if (typeof value === "number") throw httpError(value);
+    return value;
+  };
   const api = (path) => {
     asked.push(path);
+    if (path.endsWith("/labels/stop")) return answer(label);
+    if (path.includes("/issues?labels=stop&state=open")) return answer(stops);
     if (path.includes("/releases/tags/")) {
       if (release === null) throw Object.assign(new Error("failed"), { stderr: "gh: Not Found (HTTP 404)" });
       return release;
@@ -125,4 +134,162 @@ test("paused releases stop a run without a tag, and a run for a given tag still 
   assert.equal(readFileSync(summary, "utf8"), "Releases are paused: a rollback is open.\n");
   const workflow = readFileSync(new URL("../../.github/workflows/release.yml", import.meta.url), "utf8");
   assert.match(workflow, /RELEASES_PAUSED: \$\{\{ vars\.RELEASES_PAUSED \}\}/);
+});
+
+const page = (...items) => JSON.stringify([items]);
+// The answers about "stop" that the pre-check and the workflow steps must read the same way.
+const unread = /Cannot read|cannot read/;
+const answers = [
+  ["an empty list", "[[]]", null],
+  ["a pull request with the label", page({ number: 8, pull_request: {} }), null],
+  ["an issue beside a pull request", page({ number: 8, pull_request: {} }, { number: 7 }), "#7"],
+  ["an issue with an empty pull request mark", page({ number: 7, pull_request: null }, { number: 9, pull_request: [] }), "#7, #9"],
+  ["an issue on a later page", JSON.stringify([[], [{ number: 7 }, { number: 9 }]]), "#7, #9"],
+  ["an empty body", "", unread],
+  ["no pages", "[]", unread],
+  ["text that is not JSON", "some text", unread],
+  ["an answer that is not a list", "{}", unread],
+  ["a page that is not a list", '[[], {"message":"x"}]', unread],
+  ["an empty object for a page", "[[], {}]", unread],
+  ["an issue without a number", page({ title: "x" }), unread],
+  ["a number that is not whole", page({ number: 1.5 }), unread],
+  ["a pull request without a number", page({ pull_request: {} }), unread],
+];
+const normal = (api) => decide({ given: "", repo: "o/r", git: fakeGit("v0.1.0"), api });
+const again = (api) => beforeRelease({ repo: "o/r", api });
+
+for (const [name, body, expected] of answers) {
+  test(`pre-check and release job: ${name}`, () => {
+    const api = () => fakeApi({ stops: body }).api;
+    if (expected === null) {
+      assert.equal(normal(api()).release, true);
+      assert.match(again(api()), /releasing/);
+    } else if (typeof expected === "string") {
+      assert.equal(normal(api()).message, `No release: stopped by open issue ${expected}.`);
+      assert.throws(() => again(api()), { message: `Not releasing: stopped by open issue ${expected}. Nothing was created.` });
+    } else {
+      assert.throws(() => normal(api()), expected);
+      assert.throws(() => again(api()), expected);
+    }
+  });
+}
+
+for (const [name, fails, message] of [
+  ["the label is missing", { label: 404 }, /has no "stop" label/],
+  ["the label has another letter case", { label: "Stop" }, /has no "stop" label/],
+  ["the label cannot be read", { label: 403 }, unread],
+  ["a page of issues cannot be read", { stops: 502 }, unread],
+]) {
+  test(`nothing is released when ${name}`, () => {
+    assert.throws(() => normal(fakeApi(fails).api), message);
+    assert.throws(() => again(fakeApi(fails).api), message);
+  });
+}
+
+test("a rebuild of a named, published tag does not ask about stop, so a rollback still works", () => {
+  const asked = fakeApi({ stops: page({ number: 7 }) });
+  assert.equal(decide({ given: "v0.1.0", repo: "o/r", git: fakeGit("v0.1.0"), api: asked.api }).tag, "v0.1.0");
+  assert.ok(!asked.asked.some((path) => /stop/.test(path)));
+});
+
+// A stand-in for `gh`. A list request must ask for every page as one value. A failure can follow partial output.
+function fakeGh() {
+  const dir = mkdtempSync(join(tmpdir(), "gh-"));
+  writeFileSync(
+    join(dir, "gh"),
+    `#!/bin/sh
+case "$*" in
+  *"/labels/stop --jq .name"*) printf %s "\${LABEL-stop}"; exit "\${LABEL_EXIT-0}" ;;
+  *issues?labels=stop*)
+    case "$*" in *--paginate*) ;; *) exit 9 ;; esac
+    case "$*" in *--slurp*) ;; *) exit 9 ;; esac
+    case "$*" in *--jq*) exit 9 ;; esac
+    printf %s "\${PAGES-[[]]}"; exit "\${PAGES_EXIT-0}" ;;
+esac
+exit 9
+`,
+    { mode: 0o755 },
+  );
+  return { PATH: `${dir}:${process.env.PATH}`, GITHUB_REPOSITORY: "o/r" };
+}
+
+const exits = (pattern) => (error) => error.status === 1 && pattern.test(error.stdout);
+
+test("run as the release job's step, it exits by what gh answers", () => {
+  const base = fakeGh();
+  const step = (env) =>
+    execFileSync(process.execPath, [fileURLToPath(new URL("./precheck.mjs", import.meta.url)), "--before-release"], {
+      env: { ...base, ...env },
+      encoding: "utf8",
+    });
+  assert.match(step({}), /releasing/);
+  assert.throws(() => step({ PAGES: page({ number: 7 }) }), exits(/^::error::Not releasing: .* #7\./));
+  assert.throws(() => step({ PAGES_EXIT: "1" }), exits(unread));
+});
+
+const workflow = readFileSync(new URL("../../.github/workflows/release.yml", import.meta.url), "utf8");
+const job = (name) => workflow.split(`\n  ${name}:\n`)[1].split(/\n\n(?:  #.*\n)?  [a-z]+:\n/)[0];
+const steps = (name) => job(name).split("\n    steps:\n")[1].split(/^      - /m).slice(1);
+const ASK = "name: Ask again about the stop label";
+
+// The script of a job's step, taken out of the workflow and run as GitHub runs it.
+function askStep(name, env) {
+  const step = steps(name).find((s) => s.startsWith(ASK));
+  const script = step.split("        run: |\n")[1].split("\n").filter((l) => l.startsWith("          "));
+  return execFileSync("bash", ["-e", "-c", script.map((l) => l.slice(10)).join("\n")], {
+    env: { ...env, GIVEN_TAG: env.GIVEN_TAG ?? "", GITHUB_JOB: name },
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+
+for (const [name, body, expected] of answers) {
+  test(`workflow step: ${name}`, () => {
+    const run = () => askStep("pages", { ...fakeGh(), PAGES: body });
+    if (expected === null) assert.match(run(), /No open "stop" issue: going on/);
+    else if (typeof expected === "string") assert.throws(run, exits(new RegExp(`Held in pages: stopped by open issue ${expected}\\.`)));
+    else assert.throws(run, exits(unread));
+  });
+}
+
+test("workflow step: a label that is missing, odd or unreadable, or a failed page, holds the job", () => {
+  const base = fakeGh();
+  for (const env of [{ LABEL: "", LABEL_EXIT: "1" }, { LABEL: "Stop" }, { LABEL_EXIT: "1" }, { PAGES_EXIT: "1" }]) {
+    assert.throws(() => askStep("pages", { ...base, ...env }), exits(unread), JSON.stringify(env));
+  }
+});
+
+test("workflow step: a named tag skips the question", () => {
+  const env = { ...fakeGh(), GIVEN_TAG: "v0.1.0", PAGES: page({ number: 7 }), LABEL_EXIT: "1" };
+  assert.match(askStep("pages", env), /Named tag/);
+  assert.match(steps("pages")[0], /GIVEN_TAG: \$\{\{ inputs\.tag \}\}/);
+});
+
+test("each question comes right before its action, and a failed question stops the job", () => {
+  const actions = [
+    ["release", /^name: Tag and GitHub Release\n/],
+    ["assets", /^name: Attach the files to the GitHub Release\n/],
+    ["pages", /^id: deploy\n/],
+  ];
+  for (const [name, action] of actions) {
+    const all = steps(name);
+    const at = all.findIndex((s) => action.test(s));
+    assert.ok(at > 0 && all[at - 1].startsWith(ASK), name);
+    for (const step of [all[at - 1], all[at]]) assert.doesNotMatch(step, /^\s+["']?if["']?\s*:/m, name);
+    assert.doesNotMatch(job(name), /continue-on-error/, name);
+  }
+  assert.match(steps("release").find((s) => s.startsWith(ASK)), /run: node tools\/release\/precheck\.mjs --before-release\n/);
+});
+
+test("the jobs that attach files and deploy ask with the same step", () => {
+  const ask = (name) => steps(name).find((s) => s.startsWith(ASK)).split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+  assert.equal(ask("assets"), ask("pages"));
+  assert.throws(() => askStep("assets", { ...fakeGh(), PAGES: page({ number: 7 }) }), exits(/Held in assets: stopped by open issue #7\./));
+});
+
+test("the jobs that ask may read issues, and the jobs that attach and deploy run no repository code", () => {
+  for (const name of ["precheck", "release", "assets", "pages"]) assert.match(job(name), /^      issues: read\b/m);
+  assert.equal(workflow.match(/^\s+issues: /gm).length, 4);
+  assert.doesNotMatch(job("assets"), /actions\/checkout|actions\/setup-node|tools\//m);
+  assert.doesNotMatch(job("pages"), /actions\/checkout|actions\/setup-node|^\s+contents:|tools\//m);
 });

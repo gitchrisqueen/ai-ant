@@ -139,7 +139,7 @@ function testRow({ pass, question }) {
 export function statusNote(stage, tests) {
   const failing = tests.filter((t) => !t.pass).length;
   const opening = `This is a ${stage.toLowerCase()}.`;
-  if (failing === 0) return opening;
+  if (failing === 0) return `${opening} Nothing here shows that colonies evolve.`;
   const fails = failing === 1 ? "One test still fails" : `${failing} tests still fail`;
   return `${opening} ${fails}, and nothing here shows that colonies evolve.`;
 }

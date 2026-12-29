@@ -151,6 +151,9 @@ test "reads never write past slice and obey return value rules" {
 test "ant_set_founder rejects bad input, clamps, refuses after step, commutes with key 8" {
     let h = ant_new(11u32, 160u32, 160u32, 100u32, 1u32, 0u32, 0u32)
     assert h != 0u64
+    // One queen, no mutation: her daughters carry the founder genes exactly.
+    assert ant_set(h, 0u32, 9u32, 2.0f32)
+    assert ant_set(h, 0u32, 3u32, 0.0f32)
     let before = ant_hash(h)
 
     // Wrong lengths rejected.
@@ -220,6 +223,7 @@ test "counts add up across life cycle, hatching, and removals" {
     let h = ant_new(21u32, 256u32, 160u32, 80u32, 1u32, 0u32, 0u32)
     assert h != 0u64
     assert ant_set(h, 0u32, 8u32, 20.0f32)
+    assert ant_set(h, 0u32, 9u32, 2.0f32)
     // Place extra food close to the nest so deliveries happen quickly.
     assert ant_input(h, 1u32, 150.0f32, 80.0f32, 100.0f32)
 
@@ -234,9 +238,9 @@ test "counts add up across life cycle, hatching, and removals" {
     let births_before = stats[6]
     let deaths_before = stats[7]
     assert births_before - deaths_before == alive_before
-    // New ants must have hatched and reached generation >= 1.
+    // New ants must have hatched. With one queen they are all sisters, so generation 0.
     assert births_before > 20.0f32
-    assert stats[9] >= 1.0f32
+    assert stats[9] == 0.0f32
 
     // Remove some ants via visitor tool 4 and re-verify births - deaths == alive.
     let ants = Vec.filled<f32>(80u64 * 8u64, 0.0f32)
@@ -258,11 +262,11 @@ test "counts add up across life cycle, hatching, and removals" {
     assert ant_free(h)
 }
 
-test "visitor inputs erase, wipe scent, and key 9 control" {
+test "visitor inputs erase and wipe scent, and key 9 refuses 3" {
     let h = ant_new(33u32, 128u32, 128u32, 40u32, 1u32, 0u32, 0u32)
     assert h != 0u64
     assert ant_set(h, 0u32, 8u32, 15.0f32)
-    assert ant_set(h, 0u32, 9u32, 1.0f32)
+    assert ant_set(h, 0u32, 9u32, 2.0f32)
     assert !ant_set(h, 0u32, 9u32, 3.0f32)
 
     // Add a wall and food, then erase both; nest must survive.
@@ -383,6 +387,8 @@ test "item 3: parent ranking uses full score, distinct parents, exact 1800-tick 
         assert false
         return
     }
+    // Workers as parents (key 9 = 0).
+    assert apply_set(mut w, 0u32, 9u32, 0.0f32)
     w.ant_deliv_recent[0] = 65u16
     w.ant_deliv_recent[1] = 64u16
     w.ant_deliv_recent[2] = 100u16
@@ -472,11 +478,12 @@ test "item 4: heaps under 1 give nothing" {
     assert ant_free(h)
 }
 
-test "item 5: pupa that hatches cannot become a parent on the same tick" {
+test "item 5: a pupa that hatches does not count as an adult for laying on the same tick" {
     let .Some(w) = world_new(7u32, 4u32, 4u32, 2u32, 1u32, 0u32, 0u32) else {
         assert false
         return
     }
+    assert apply_set(mut w, 0u32, 9u32, 2.0f32)
     kill_ant_at(mut w, 0u64)
     kill_ant_at(mut w, 0u64)
     w.brood_count = 1u32
@@ -1243,6 +1250,8 @@ priv fn test_parents(scores: [u16; 11], eggs: u32, mut seen: [u32; 11]) -> u32 {
     let .Some(w) = world_new(7u32, 4u32, 4u32, 2048u32, 1u32, 0u32, 0u32) else {
         return 9999u32
     }
+    // Workers as parents (key 9 = 0).
+    if !apply_set(mut w, 0u32, 9u32, 0.0f32) { return 9999u32 }
     if !set_colony_start_adults(mut w, 0u32, 11u32) { return 9999u32 }
     w.mutation_rate = 0.0f32
     for i in 0u64..11u64 {

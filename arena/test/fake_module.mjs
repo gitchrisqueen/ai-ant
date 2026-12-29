@@ -170,7 +170,7 @@ export async function loadEngine(_bytes, fakeOptions = {}) {
         2: 0.5, // new food appearing
         3: 0.1, // mutation rate
         4: 0.7, // temperature
-        9: 0,   // parent selection (0 best carriers, 1 random)
+        9: 0,   // who breeds (0 best carriers, 1 random, 2 one queen)
       };
 
       // Per-seed random shared food pool and small spatial asymmetry (mirrors real 2D maps).
@@ -202,8 +202,8 @@ export async function loadEngine(_bytes, fakeOptions = {}) {
           totalBirths: 0,
           totalDeaths: 0,
           totalFoodDelivered: 0,
-          meanGen: 1,
-          highestGen: 1,
+          meanGen: 0,
+          highestGen: 0,
           carrying: 0,
           scentLevel: 0.1,
         };
@@ -358,8 +358,6 @@ export async function loadEngine(_bytes, fakeOptions = {}) {
               c.pupae -= emerged;
               c.adults += emerged;
               c.totalBirths += emerged;
-              c.highestGen = Math.max(c.highestGen, 1 + Math.floor(tick / (60 * TICKS_PER_SEC)));
-              c.meanGen = 1 + (c.highestGen - 1) * 0.5;
             }
           }
         }
@@ -428,7 +426,9 @@ export async function loadEngine(_bytes, fakeOptions = {}) {
             return true;
           }
           if (key === 9) {
-            if (value !== 0 && value !== 1) return false;
+            if (value !== 0 && value !== 1 && value !== 2) return false;
+            // Queens come or go only before the first step, as in the engine.
+            if (tick > 0 && (value === 2) !== (worldCfg[9] === 2)) return false;
             worldCfg[9] = value;
             return true;
           }

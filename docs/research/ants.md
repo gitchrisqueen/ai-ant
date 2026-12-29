@@ -71,7 +71,7 @@ What ants **do** inherit vs. how they pass information across time:
 
 **How the simulation should show this honestly:**
 1. **Separate the two labels in the UI:** call genes (`0..66`) **Colony DNA (instincts evolved across generations)** and call scent trails + nestmate sharing **Colony Memory (shared in the world and between nestmates)**.
-2. **Flag the prototype shortcut openly** (as required by `docs/contract.md`): the prototype breeds top food-bringing workers so visitors see gene evolution within minutes. Always compare against a random-parent control before claiming selection occurred, and replace this with queen/male colony lineages in Step 2 below.
+2. **Say what one queen does not show** (as required by `docs/contract.md`): one queen lays every egg and workers never breed, so nothing evolves inside one colony. Queen and male colony lineages, in Step 2 below, are not built.
 
 ---
 
@@ -121,7 +121,7 @@ Real immature proportions are roughly `~22–25%` egg, `~45%` larva, `~30%` pupa
    *What it makes visible:* erasing half the foragers wakes resting nest workers within seconds ([Charbonneau et al. 2017](https://doi.org/10.1371/journal.pone.0184074)); colonies abandon a crowded/weak food patch for a richer newly placed one instead of staying locked on old trails ([Grüter et al. 2012](https://doi.org/10.1371/journal.pone.0044501)).
 2. **Second — True queen-and-male reproduction + nestmate food sharing (trophallaxis):**
    Give each colony a long-lived queen (`~10×` worker lifespan), produce winged queens and males when food and colony size pass a threshold so new colonies found and inherit genes honestly, and pass liquid food locally from forager crops to nestmates instead of one global food pool.
-   *What it makes visible:* removes the prototype's worker-breeding shortcut so visitors see **real genetic evolution across colonies** alongside **fast non-genetic food/memory sharing inside a colony** ([Greenwald et al. 2018](https://doi.org/10.7554/eLife.31730); [Manfredini et al. 2013](https://doi.org/10.1371/journal.pgen.1003633); [Martin et al. 2019](https://doi.org/10.1111/eva.12826)).
+   *What it makes visible:* adds to the one queen of today, so that visitors can see **real genetic evolution across colonies** alongside **fast non-genetic food/memory sharing inside a colony** ([Greenwald et al. 2018](https://doi.org/10.7554/eLife.31730); [Manfredini et al. 2013](https://doi.org/10.1371/journal.pgen.1003633); [Martin et al. 2019](https://doi.org/10.1111/eva.12826)).
 3. **Third — Alarm scent, corpse removal, and rival-colony defense:**
    Add a fast-fading alarm channel (`~2–5 s` scaled half-life), persistent dead-ant items carried out of the nest into refuse clusters, and colony-odor recognition that triggers border fighting or retreat against rival colonies.
    *What it makes visible:* predators, visitor removals, and rival encounters cause sudden defensive bursts or evacuations ([Lopes et al. 2023](https://doi.org/10.1007/s10886-023-01407-4); [Huang 2010](https://doi.org/10.1673/031.010.0101)), dead ants self-organize into cemeteries away from brood ([Diez et al. 2014](https://doi.org/10.1098/rsbl.2014.0306)), and two colonies carve contested territories instead of passing through each other ([Frizzi et al. 2015](https://doi.org/10.1371/journal.pone.0137919)).

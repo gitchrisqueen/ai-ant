@@ -65,6 +65,8 @@ No verdict changes. The other four still pass.
 | shock, end | 1,199 | 1,519, passes |
 | inherit | 0.016 | 0.017, still fails |
 
+The `inherit` test (`inherit-selection`) has since been removed: it never passed, and one queen replaces that rule.
+
 - Hashes change, so old recordings won't replay.
 - The Arena gives two colonies 1,000 places together, which they will now fill. Raise `maxAnts` to 5,000, or the ceiling decides matches.
 - The test at `core/engine_tests.blood:466` adds 0.125 food and must expect a refusal.
