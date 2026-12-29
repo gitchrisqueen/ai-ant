@@ -110,7 +110,7 @@ ant_hash(handle: u64) -> u64
 - Width and height must divide by 4, and `max_ants` is 1 to 20,000 and at least the number of colonies. Otherwise `ant_new` returns 0.
 - `ant_read_ants` and `ant_read_things` return how many whole records they wrote, and stop when the slice is full. A world holds at most 256 things.
 - `ant_read_stats` and `ant_read_genes` return 1 for a full record, else 0.
-- `ant_read_queen` writes one colony's queen: set A, set B, then her mate's set M, 72 genes each, 216 floats. It returns 1 for a full record. It returns 0 and writes nothing if the handle or colony is wrong, key 9 is not 2, or the slice is shorter than 216. `ant_read_field` returns the number of cells, or 0 if the slice is too short.
+- `ant_read_queen` writes one colony's queen: set A, set B, then her mate's set M, 72 genes each, 216 floats. It returns 1 for a full record. The slice must hold at least 216 floats; a longer one gets the 216 and nothing past them. It returns 0 and writes nothing if the handle or colony is wrong, key 9 is not 2, or the slice is shorter. `ant_read_field` returns the number of cells, or 0 if the slice is too short.
 - Every read returns 0 for a bad handle and never writes past the slice.
 
 **Ant record, 8 floats:** x, y, heading in radians, state, colony, age 0 to 1, energy 0 to 1, id. States: 0 searching, 1 carrying, 2 inside the nest.
@@ -153,7 +153,8 @@ Key 8 and `ant_set_founder` give the same world in either order, and each change
 - Start: A, B and M are three separate founder draws, or all three are the genes given by `ant_set_founder`. The first ants are her daughters.
 - Every ant and egg is generation 0, because all are sisters.
 - Once a world has a queen, `ant_set` refuses key 9 values 0 and 1.
-- Keys 3, 8 and 9 and `ant_set_founder` give the same world in any order before the first step. `ant_hash` also covers A, B and M.
+- Before the first step, keys 3, 8 and 9 and `ant_set_founder` for one colony give the same world in any order. Key 8 for two colonies does not: ant ids are given in call order, so colony 0 then 1 and the reverse give different hashes, with or without a queen.
+- The queen and the first daughters are drawn from the world's random state at tick 0, without moving it. `ant_hash` covers that state and A, B and M.
 
 ## One tick, in this order
 
@@ -182,7 +183,7 @@ These are prototype numbers, not biology. Research will replace them. The engine
 
 **Food count:** food leaves the world only by being eaten, erased (also when a dropped load gives up its place), lost with a dead ant when its load cannot be dropped (64 dropped loads or 256 things already), or as the last part of a heap below 1. Nothing else creates or destroys it.
 
-**Parents:** two adults of the same colony, picked from the tenth that delivered most in the last 60 s, rounded up and never fewer than two. A seeded draw breaks ties for the last places. If fewer than two delivered, the missing places are filled by other adults at random. The two are different ants whenever two can be picked. If only one can be picked, it is both parents. The child's genes and generation (highest parent + 1) are made when the egg is laid and stored with it, so a dead parent changes nothing. A colony has died out when it has no adults and no brood.
+**Parents (key 9 = 0 or 1; with one queen see above):** two adults of the same colony, picked from the tenth that delivered most in the last 60 s, rounded up and never fewer than two. A seeded draw breaks ties for the last places. If fewer than two delivered, the missing places are filled by other adults at random. The two are different ants whenever two can be picked. If only one can be picked, it is both parents. The child's genes and generation (highest parent + 1) are made when the egg is laid and stored with it, so a dead parent changes nothing. A colony has died out when it has no adults and no brood.
 
 ## Life cycle in the prototype
 

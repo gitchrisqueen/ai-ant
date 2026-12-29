@@ -192,3 +192,65 @@ test "queen: workers never breed, so her sets never change and no step allocates
         assert is_daughter(w, 0u32, w.brood_genes.view_of()[b * GENES..b * GENES + GENES])
     }
 }
+
+// These two seeds give the same random state: one mixes to 0, which mix32 replaces with the
+// value the other mixes to. With food and ants erased, their worlds hash the same.
+priv fn queen_twin(seed: u32) -> Option<World> {
+    let .Some(w) = world_new(seed, 256u32, 160u32, 200u32, 1u32, 0u32, 0u32) else {
+        return .None
+    }
+    let _ = apply_input(mut w, 3u32, 128.0f32, 80.0f32, 4000.0f32)
+    let _ = apply_input(mut w, 4u32, 128.0f32, 80.0f32, 4000.0f32)
+    .Some(move w)
+}
+
+priv fn same_genes(a: World, b: World) -> bool {
+    if a.alive != b.alive { return false }
+    for k in 0u64..a.alive.to_u64() * GENES {
+        if a.ant_genes[k] != b.ant_genes[k] { return false }
+    }
+    true
+}
+
+test "queen: worlds with the same hash get the same queen and daughters" {
+    let .Some(a) = queen_twin(2_779_058_740u32) else {
+        assert false
+        return
+    }
+    let .Some(b) = queen_twin(808_703_951u32) else {
+        assert false
+        return
+    }
+    assert a.alive == 0u32
+    assert compute_hash(a) == compute_hash(b)
+    assert apply_set(mut a, 0u32, 9u32, 2.0f32)
+    assert apply_set(mut b, 0u32, 9u32, 2.0f32)
+    for k in 0u64..QUEEN_FLOATS { assert a.queen_genes[k] == b.queen_genes[k] }
+    assert compute_hash(a) == compute_hash(b)
+    // Ant places still come from the seed, so only the genes are compared here.
+    assert apply_set(mut a, 0u32, 8u32, 30.0f32)
+    assert apply_set(mut b, 0u32, 8u32, 30.0f32)
+    assert a.alive == 30u32
+    assert same_genes(a, b)
+}
+
+test "queen: drawing her and the first daughters does not move the world's random state" {
+    let .Some(w) = world_new(5u32, 256u32, 160u32, 200u32, 2u32, 1u32, 1u32) else {
+        assert false
+        return
+    }
+    let rng = w.rng
+    assert apply_set(mut w, 0u32, 9u32, 2.0f32)
+    assert apply_set(mut w, 0u32, 3u32, 0.4f32)
+    assert apply_set(mut w, 1u32, 8u32, 40.0f32)
+    assert w.rng == rng
+}
+
+test "queen: ant_read_queen writes 216 floats into a longer slice and leaves the rest" {
+    let h = ant_new(5u32, 256u32, 160u32, 200u32, 1u32, 0u32, 0u32)
+    assert ant_set(h, 0u32, 9u32, 2.0f32)
+    let out = Vec.filled<f32>(218u64, -9.0f32)
+    assert ant_read_queen(h, 0u32, mut out) == 1u32
+    assert out[216] == -9.0f32 && out[217] == -9.0f32
+    assert ant_free(h)
+}

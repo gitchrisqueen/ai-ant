@@ -558,11 +558,12 @@ priv fn init_things(mut w: World) {
 }
 
 // Gives a colony's queen her three sets: the founder genes if given, else three separate
-// founder draws from the seed.
+// founder draws. They start from the random state, which the hash covers and which only a step
+// moves. The world's own stream does not move.
 priv fn crown_queen(mut w: World, c: u32) {
     let cu = c.to_u64()
     let bkind = if c == 0u32 { w.brain0 } else { w.brain1 }
-    let rng = mix32(w.seed ^ (0x7C15_9E37u32.wrapping_add(c.wrapping_mul(0x9E37_79B9u32))))
+    let rng = mix32(w.rng ^ (0x7C15_9E37u32.wrapping_add(c.wrapping_mul(0x9E37_79B9u32))))
     let tmp: [f32; 72] = [0.0f32; 72]
     for s in 0u64..QUEEN_SETS {
         let base = cu * QUEEN_FLOATS + s * GENES
@@ -597,11 +598,11 @@ priv fn queen_child(w: World, c: u32, mut child: [f32; 72], rand: u32) -> u32 {
     next
 }
 
-// Genes of an ant that is there at the start. Its draw depends only on the seed and its id, so
+// Genes of an ant that is there at the start. Its draw depends only on the random state and its id, so
 // keys 3, 8 and 9 and the founder genes may be set in any order.
 priv fn born_daughter(mut w: World, idx: u64, c: u32, id: u32) {
     let child: [f32; 72] = [0.0f32; 72]
-    let _ = queen_child(w, c, mut child, mix32(w.seed ^ mix32(id) ^ 0x3C6E_F372u32))
+    let _ = queen_child(w, c, mut child, mix32(w.rng ^ mix32(id) ^ 0x3C6E_F372u32))
     for k in 0u64..GENES {
         w.ant_genes[idx * GENES + k] = child[k]
     }
