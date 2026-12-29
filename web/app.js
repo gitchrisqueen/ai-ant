@@ -22,7 +22,7 @@ import { strokePoints } from "./stroke.js";
 import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay, stepFrame } from "./runlog.js";
 import { createPending } from "./pending.js";
-import { howFar, leaveLink, linkGood, sayCopied, clockTime, tabStops } from "./link-notice.js";
+import { howFar, leaveLink, sayCopied, clockTime, tabStops, linkReplay } from "./link-notice.js";
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
@@ -1236,6 +1236,7 @@ async function boot() {
     const ok = state.run.apply(state.world, state.worldTick, entry);
     if (byVisitor) pending.edit(ok);
     if (ok && state.replay) {
+      state.replay.notice?.stopped();
       state.replay = null;
       showTips();
       runStatus.textContent = "Replay stopped because the world was changed.";
@@ -1270,6 +1271,7 @@ async function boot() {
       else runStatus.textContent = same
         ? `Replay finished at tick ${state.worldTick}: the world matches the recording.`
         : `Replay finished at tick ${state.worldTick}: the world does NOT match the recording.`;
+      replay.notice?.finished(same);
       state.replay = null;
       showTips();
       setPaused(true);
@@ -1312,12 +1314,14 @@ async function boot() {
     for (const key of Object.keys(state.keys)) showKey(Number(key), start.keys[key] ?? SETTINGS[key].missing);
   }
 
-  function startReplay(saved) {
+  function startReplay(saved, fromLink = false) {
     for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
     showStart(saved.start);
     createFreshWorld(saved.start.adults);
     state.run.strategists = saved.strategists;
     state.replay = Object.assign(createReplay(saved.commands, saved.endTick), { hash: saved.hash, saved });
+    // Before the first advance: a replay of no ticks is over at once
+    if (fromLink) state.replay.notice = linkReplay(saved.endTick, linkStatus);
     runStatus.textContent = `Replaying ${saved.commands.length} commands up to tick ${saved.endTick}.`;
     showTips();
     setPaused(false);
@@ -1357,7 +1361,7 @@ async function boot() {
       return false;
     }
     if (what === "link") showLivingColony();
-    startReplay(saved);
+    startReplay(saved, what === "link");
     return true;
   }
 
@@ -1424,8 +1428,8 @@ async function boot() {
     else {
       const refusal = "This colony link does not end on the same world: it was altered, or this engine runs it differently. Nothing was changed.";
       if (await checkAndReplay(read.saved, token, linkStatus, "link", refusal)) {
-        linkStatus.textContent = linkGood(read.saved.endTick);
-      } else if (!pending.current(token)) return;
+        return;
+      }
     }
   }
 

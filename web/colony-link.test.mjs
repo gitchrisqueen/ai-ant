@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { loadEngine } from "../scenarios/host.mjs";
 import { createPending } from "./pending.js";
 import { dropMatchAddress } from "./arena-match.js";
-import { clockTime, howFar, leaveLink, linkGood, SAME_COLONY, sayCopied, tabStops } from "./link-notice.js";
+import { clockTime, howFar, leaveLink, linkGood, linkReplay, SAME_COLONY, sayCopied, tabStops } from "./link-notice.js";
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, readRecording, SETTINGS, startKeys } from "./recording.js";
 import { createReplay, createRunLog, runCommand, stepFrame } from "./runlog.js";
 
@@ -275,7 +275,6 @@ test("a check says how far it is, and a good link the time it replays to, as the
   assert.equal(howFar(54000, 108000, 20000), "50% checked, about 20 s left");
   assert.equal(clockTime(470), "0:15");
   assert.equal(linkGood(108000), "The link is good. Replaying this colony up to 60:00.");
-  assert.match(source("app.js"), /linkStatus\.textContent = linkGood\(read\.saved\.endTick\)/);
   assert.match(source("app.js"), /metricTime\.textContent = `\$\{clockTime\(tick\)\}/);
 });
 
@@ -337,4 +336,28 @@ test("Tab goes round the notice's buttons as well as the sheet's controls", () =
   const stops = tabStops(root(control("speed"), folded), root(control("Stop"), control("Close", false)));
   assert.deepEqual(stops.map((el) => el.name), ["speed", "Stop"]);
   assert.match(source("app.js"), /tabStops\(settings, document\.getElementById\("link-notice"\)\)/);
+});
+
+test("the line follows a link's replay to its end, or to the change that stopped it", () => {
+  const line = { textContent: "" };
+  const replay = linkReplay(470, line);
+  assert.equal(line.textContent, "The link is good. Replaying this colony up to 0:15.");
+  replay.finished(true);
+  assert.equal(line.textContent, "This colony was replayed up to 0:15, as in the link.");
+  linkReplay(470, line).stopped();
+  assert.equal(line.textContent, "The replay stopped because the colony was changed.");
+  linkReplay(470, line).finished(false);
+  assert.match(line.textContent, /different world/);
+  // A replay of no ticks is over as soon as it starts: nothing is left saying that it runs
+  linkReplay(0, line).finished(true);
+  assert.doesNotMatch(line.textContent, /Replaying/);
+});
+
+test("a closed or replaced line is not brought back by the replay's end", () => {
+  const line = { textContent: "" };
+  const replay = linkReplay(470, line);
+  line.textContent = "";
+  replay.finished(true);
+  replay.stopped();
+  assert.equal(line.textContent, "");
 });
