@@ -189,23 +189,41 @@ test("the licence is linked in the site, carried in the single file, and never a
 
 test("the built site offers no downloadable AI model and keeps Scripted", async () => {
   const tmp = mkdtempSync(join(tmpdir(), "ai-ant-nomodel-"));
+  const oldEnvKey = ["AI_ANT", "AI", "MODELS"].join("_");
+  const before = process.env[oldEnvKey];
   try {
-    const siteDir = join(tmp, "site");
-    const single = join(tmp, "ai-ant.html");
-    await buildSite({ buildDir: tmp, siteDir, singleHtmlPath: single });
-    const play = join(siteDir, "simulation");
-    const html = readFileSync(join(play, "index.html"), "utf8");
-    const singleHtml = readFileSync(single, "utf8");
-    for (const page of [html, singleHtml.replace(/<script>[\s\S]*<\/script>/, "")]) {
-      assert.doesNotMatch(page, /data-strat-mode="ai"/);
-      assert.doesNotMatch(page, /\d MB/);
-      assert.match(page, /data-strat-mode="scripted"/);
-    }
-    for (const path of ["worker.js", "adapters", "bench.html", "sensible.js"]) {
-      assert.equal(existsSync(join(play, "strategist", path)), false, path);
-    }
-    assert.equal(existsSync(join(play, "strategist", "scripted.js")), true);
+    const checkBuild = async (options = {}) => {
+      const siteDir = join(tmp, "site");
+      const single = join(tmp, "ai-ant.html");
+      await buildSite({ buildDir: tmp, siteDir, singleHtmlPath: single, ...options });
+      const play = join(siteDir, "simulation");
+      const html = readFileSync(join(play, "index.html"), "utf8");
+      const singleHtml = readFileSync(single, "utf8");
+      for (const page of [html, singleHtml.replace(/<script>[\s\S]*<\/script>/, "")]) {
+        assert.doesNotMatch(page, /data-strat-mode="ai"/);
+        assert.doesNotMatch(page, /\d MB/);
+        assert.match(page, /data-strat-mode="scripted"/);
+      }
+      for (const path of ["worker.js", "adapters", "bench.html", "sensible.js"]) {
+        assert.equal(existsSync(join(play, "strategist", path)), false, path);
+      }
+      assert.equal(existsSync(join(play, "strategist", "scripted.js")), true);
+      const flagsSrc = join(__dirname, "flags.js");
+      if (existsSync(flagsSrc)) {
+        const flagsBuilt = readFileSync(join(play, "flags.js"), "utf8");
+        assert.match(flagsBuilt, /^export const \w+ = false;\n$/);
+        assert.match(singleHtml, /__mods\["\.\/flags\.js"\] = \(\(\) => \{\s*const \w+ = false;/);
+      }
+    };
+
+    delete process.env[oldEnvKey];
+    await checkBuild();
+    process.env[oldEnvKey] = "1";
+    await checkBuild();
+    await checkBuild({ aiModels: true });
   } finally {
+    if (before === undefined) delete process.env[oldEnvKey];
+    else process.env[oldEnvKey] = before;
     rmSync(tmp, { recursive: true, force: true });
   }
 });

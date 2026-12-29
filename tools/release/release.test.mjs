@@ -115,6 +115,8 @@ test("video is allowed, and a page that can load a model is refused", () => {
     ["ai-ant.html", "<script>const AI_MODELS = true;</script>"],
     ["ai-ant.html", '<button data-strat-mode="ai">AI model</button>'],
     ["ai-ant.html", '<script>const u = "https://huggingface.co/x";</script>'],
+    ["ai-ant.html", '<script>// AI_MODELS = false\nfetch("https://huggingface.co/x");</script>'],
+    ["ai-ant.html", '<!-- AI_MODELS = false --><script>const u = "https://huggingface.co/x";</script>'],
     ["ai-ant.html", '<script>const r = "transformers.js";</script>'],
     ["ai-ant.html", '<script>const r = "wllama";</script>'],
     ["strategist/worker.js", ""],
@@ -124,6 +126,40 @@ test("video is allowed, and a page that can load a model is refused", () => {
     mkdirSync(join(bad, "strategist", "adapters"), { recursive: true });
     writeFileSync(join(bad, name), text);
     assert.equal(problems(bad).length > 0, true, name);
+  }
+});
+
+test("external scripts, styles, workers, imports and fetches are refused, even beside flags.js; ordinary links stay allowed", () => {
+  const site = (files) => {
+    const root = mkdtempSync(join(tmpdir(), "origin-"));
+    mkdirSync(join(root, "simulation"), { recursive: true });
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(root, name), text);
+    return root;
+  };
+  const home = '<link rel="canonical" href="https://example.com/"><script type="application/ld+json">{"url":"https://example.com/"}</script><a href="simulation/">Start</a> <a href="https://example.com/">elsewhere</a>';
+  const play = '<script src="app.js"></script><link rel="stylesheet" href="styles.css">';
+  const good = { "index.html": home, "simulation/index.html": play, "simulation/app.js": 'fetch("./ant.wasm");', "simulation/styles.css": "body{}" };
+  const checkBoth = (files) => [...problems(site(files)), ...layoutProblems(site(files))];
+  assert.deepEqual(checkBoth(good), []);
+
+  const flagged = { ...good, "simulation/flags.js": "export const AI_MODELS = false;\n" };
+  assert.deepEqual(checkBoth(flagged), []);
+
+  const badCases = [
+    ["hf fetch in app.js beside flags.js", { ...flagged, "simulation/app.js": 'fetch("https://huggingface.co/model.bin");' }],
+    ["hf host in another js file beside flags.js", { ...flagged, "simulation/extra.js": 'export const h = "huggingface.co";' }],
+    ["external script src", { ...good, "simulation/index.html": '<script src="https://example.org/model.js"></script>' }],
+    ["external stylesheet link", { ...good, "simulation/index.html": `${play}<link rel="stylesheet" href="https://example.org/s.css">` }],
+    ["external css @import", { ...good, "simulation/styles.css": '@import "https://example.org/s.css";' }],
+    ["external css url()", { ...good, "simulation/styles.css": 'body { background: url("https://example.org/bg.png"); }' }],
+    ["external gguf fetch", { ...good, "simulation/app.js": 'fetch("https://example.org/model.gguf");' }],
+    ["external worker", { ...good, "simulation/app.js": 'new Worker("https://example.org/w.js");' }],
+    ["external dynamic import", { ...good, "simulation/app.js": 'import("https://example.org/m.js");' }],
+    ["external static import", { ...good, "simulation/app.js": 'import { m } from "https://example.org/m.js";' }],
+  ];
+  for (const [label, files] of badCases) {
+    assert.ok(problems(site(files)).length > 0, `problems() should refuse: ${label}`);
+    assert.ok(layoutProblems(site(files)).length > 0, `layoutProblems() should refuse: ${label}`);
   }
 });
 
