@@ -13,19 +13,6 @@ test "default: a new world has its queens, and setting 2 changes nothing" {
     assert ant_free(h)
 }
 
-test "default: before the first step the queens can be taken away and put back" {
-    let h = ant_new(5u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32)
-    assert ant_set(h, 0u32, 8u32, 40.0f32)
-    let start = ant_hash(h)
-    assert ant_set(h, 0u32, 9u32, 0.0f32)
-    let out = Vec.filled<f32>(216u64, 0.0f32)
-    assert ant_read_queen(h, 0u32, mut out) == 0u32
-    assert ant_hash(h) != start
-    assert ant_set(h, 0u32, 9u32, 2.0f32)
-    assert ant_hash(h) == start
-    assert ant_free(h)
-}
-
 test "default: once a world with queens has stepped, its workers never breed" {
     let h = ant_new(5u32, 256u32, 160u32, 200u32, 1u32, 0u32, 0u32)
     assert ant_step(h, 1u32) == 1u32

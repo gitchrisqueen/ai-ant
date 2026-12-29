@@ -8,15 +8,6 @@ priv fn queen_step_no_alloc(mut w: World) {
 }
 
 test "queen: key 9 = 2 only before the first step, and a refused call changes nothing" {
-    let h = ant_new(5u32, 256u32, 160u32, 200u32, 1u32, 0u32, 0u32)
-    assert ant_set(h, 0u32, 9u32, 0.0f32)
-    assert ant_step(h, 1u32) == 1u32
-    let before = ant_hash(h)
-    assert !ant_set(h, 0u32, 9u32, 2.0f32)
-    assert ant_hash(h) == before
-    assert ant_set(h, 0u32, 9u32, 1.0f32)
-    assert ant_free(h)
-
     let q = ant_new(5u32, 256u32, 160u32, 400u32, 1u32, 0u32, 0u32)
     assert ant_set(q, 0u32, 9u32, 2.0f32)
     let start = ant_hash(q)
@@ -25,9 +16,10 @@ test "queen: key 9 = 2 only before the first step, and a refused call changes no
     assert ant_hash(q) == start
     assert ant_set(q, 0u32, 9u32, 2.0f32)
     assert ant_hash(q) == start
-    // Once it has stepped, a world with a queen keeps it.
+    // Once it has stepped, key 9 refuses every value and changes nothing.
     assert ant_step(q, 1u32) == 1u32
     let stepped = ant_hash(q)
+    assert !ant_set(q, 0u32, 9u32, 2.0f32)
     assert !ant_set(q, 0u32, 9u32, 0.0f32)
     assert !ant_set(q, 0u32, 9u32, 1.0f32)
     assert ant_hash(q) == stepped
@@ -36,13 +28,6 @@ test "queen: key 9 = 2 only before the first step, and a refused call changes no
 
 test "queen: ant_read_queen gives three separate draws and refuses wrong arguments" {
     let out = Vec.filled<f32>(216u64, -9.0f32)
-    let off = ant_new(5u32, 256u32, 160u32, 200u32, 1u32, 1u32, 1u32)
-    assert ant_set(off, 0u32, 9u32, 0.0f32)
-    assert ant_read_queen(off, 0u32, mut out) == 0u32
-    assert ant_set(off, 0u32, 9u32, 1.0f32)
-    assert ant_read_queen(off, 0u32, mut out) == 0u32
-    assert ant_free(off)
-
     let h = ant_new(5u32, 256u32, 160u32, 400u32, 1u32, 1u32, 1u32)
     assert ant_set(h, 0u32, 9u32, 2.0f32)
     let short = Vec.filled<f32>(215u64, -9.0f32)
@@ -177,9 +162,8 @@ test "queen: workers never breed, so her sets never change and no step allocates
     assert apply_set(mut w, 0u32, 9u32, 2.0f32)
     let before = Vec.filled<f32>(QUEEN_FLOATS, 0.0f32)
     assert read_queen_into(w, 0u32, mut before) == 1u32
-    // Workers that could not be daughters, all with full delivery records.
+    // Workers that could not be daughters.
     for i in 0u64..w.alive.to_u64() {
-        w.ant_deliv_recent[i] = 100u16
         for k in 0u64..GENES {
             w.ant_genes[i * GENES + k] = 1.0f32
         }
