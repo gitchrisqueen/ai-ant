@@ -5,7 +5,10 @@ const GENES = 72;
 const ANT_STRIDE = 8;
 const THING_STRIDE = 5;
 const STATS_LEN = 20;
-const MAX_THINGS = 256;
+// Each kind has its own limit, and the list is as long as all of them together, with a nest a colony.
+const MAX_WALLS = 256;
+const MAX_HEAPS = 256;
+const MAX_THINGS = MAX_WALLS + MAX_HEAPS + 64 + 2;
 const FOOD_DROPPED = -2;
 const DROP_CAP = 64;
 const MAX_HEAP = 65536;
@@ -251,7 +254,7 @@ function createWorldInstance(opts) {
     antFreshness: new Float32Array(maxAnts),
     antRecentDeliveries: new Float32Array(maxAnts),
     antGenes: new Float32Array(maxAnts * GENES),
-    // Things arrays (at most 256 per contract)
+    // Things arrays (at most MAX_THINGS)
     thingCount: 0,
     thingKind: new Uint8Array(MAX_THINGS),
     thingX: new Float32Array(MAX_THINGS),
@@ -333,18 +336,12 @@ function createWorldInstance(opts) {
   }
 
   function addThing(kind, x, y, size, colony) {
-    // A dropped load gives up its place to anything else.
-    if (world.thingCount >= MAX_THINGS && colony !== FOOD_DROPPED) {
+    if (colony !== FOOD_DROPPED && (kind === 1 || kind === 2)) {
+      let placed = 0;
       for (let t = 0; t < world.thingCount; t++) {
-        if (world.thingColony[t] !== FOOD_DROPPED) continue;
-        const last = --world.thingCount;
-        world.thingKind[t] = world.thingKind[last];
-        world.thingX[t] = world.thingX[last];
-        world.thingY[t] = world.thingY[last];
-        world.thingSize[t] = world.thingSize[last];
-        world.thingColony[t] = world.thingColony[last];
-        break;
+        if (world.thingKind[t] === kind && world.thingColony[t] !== FOOD_DROPPED) placed++;
       }
+      if (placed >= (kind === 2 ? MAX_WALLS : MAX_HEAPS)) return false;
     }
     if (world.thingCount >= MAX_THINGS) return false;
     const i = world.thingCount++;
@@ -838,10 +835,12 @@ function createWorldInstance(opts) {
         for (let t = 0; t < world.thingCount; t++) {
           if (thingKind[t] === 1 && world.thingColony[t] !== FOOD_DROPPED) foodPatches++;
         }
-        if (foodPatches < 16 && world.thingCount - droppedCount() < MAX_THINGS) {
+        if (foodPatches < 16) {
           const fx = 50 + rf() * (width - 100);
           const fy = 50 + rf() * (height - 100);
           let clear = wallGrid[(fy >> 2) * fieldW + (fx >> 2)] === 0;
+          // A wall took the place: try again on the next tick.
+          if (!clear) world.foodTimer = 90;
           for (let c = 0; c < world.colonies.length && clear; c++) {
             const dx = world.colonies[c].nestX - fx;
             const dy = world.colonies[c].nestY - fy;
