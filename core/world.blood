@@ -33,6 +33,12 @@ priv const STATE_SEARCH: u8 = 0
 priv const STATE_CARRY: u8 = 1
 priv const STATE_NEST: u8 = 2
 
+// Key 9 = 2: one queen lays every egg and workers never breed.
+priv const PARENTS_QUEEN: u32 = 2
+// A queen's gene sets: her own two, A and B, and her mate's one, M.
+priv const QUEEN_SETS: u64 = 3
+priv const QUEEN_FLOATS: u64 = 216
+
 priv const THING_FOOD: u8 = 1
 priv const THING_WALL: u8 = 2
 priv const THING_NEST: u8 = 3
@@ -132,6 +138,8 @@ priv struct World {
     start_adults: [u32; 2]
     has_founder: [bool; 2]
     founder_genes: Vec<f32>
+    // A, B and M of each colony's queen, used only with one queen (key 9 = 2).
+    queen_genes: Vec<f32>
 
     nest_x: [f32; 2]
     nest_y: [f32; 2]
@@ -350,6 +358,7 @@ priv fn world_new(
         start_adults: [sa0, sa1]
         has_founder: [false, false]
         founder_genes: Vec.filled<f32>(2u64 * GENES, 0.0f32)
+        queen_genes: Vec.filled<f32>(2u64 * QUEEN_FLOATS, 0.0f32)
 
         nest_x: [nx0, nx1]
         nest_y: [ny0, ny1]
@@ -548,6 +557,64 @@ priv fn init_things(mut w: World) {
     }
 }
 
+// Gives a colony's queen her three sets: the founder genes if given, else three separate
+// founder draws. They start from the random state, which the hash covers and which only a step
+// moves. The world's own stream does not move.
+priv fn crown_queen(mut w: World, c: u32) {
+    let cu = c.to_u64()
+    let bkind = if c == 0u32 { w.brain0 } else { w.brain1 }
+    let rng = mix32(w.rng ^ (0x7C15_9E37u32.wrapping_add(c.wrapping_mul(0x9E37_79B9u32))))
+    let tmp: [f32; 72] = [0.0f32; 72]
+    for s in 0u64..QUEEN_SETS {
+        let base = cu * QUEEN_FLOATS + s * GENES
+        if w.has_founder[cu] {
+            for k in 0u64..GENES {
+                w.queen_genes[base + k] = w.founder_genes[cu * GENES + k]
+            }
+        } else {
+            rng = founder(bkind, mut tmp, rng)
+            for k in 0u64..GENES {
+                w.queen_genes[base + k] = tmp[k]
+            }
+        }
+    }
+}
+
+// One worker of the queen: an egg cell from A and B, then the average of that cell and M.
+priv fn queen_child(w: World, c: u32, mut child: [f32; 72], rand: u32) -> u32 {
+    let a = c.to_u64() * QUEEN_FLOATS
+    let b = a + GENES
+    let m = b + GENES
+    let next = inherit(
+        w.queen_genes.view_of()[a..a + GENES],
+        w.queen_genes.view_of()[b..b + GENES],
+        w.mutation_rate,
+        mut child,
+        rand,
+    )
+    for k in 0u64..GENES {
+        child[k] = (child[k] + w.queen_genes[m + k]) * 0.5f32
+    }
+    next
+}
+
+// Genes of an ant that is there at the start. Its draw depends only on the random state and its id, so
+// keys 3, 8 and 9 and the founder genes may be set in any order.
+priv fn born_daughter(mut w: World, idx: u64, c: u32, id: u32) {
+    let child: [f32; 72] = [0.0f32; 72]
+    let _ = queen_child(w, c, mut child, mix32(w.rng ^ mix32(id) ^ 0x3C6E_F372u32))
+    for k in 0u64..GENES {
+        w.ant_genes[idx * GENES + k] = child[k]
+    }
+}
+
+// Before the first step: makes every ant of the start a daughter of its queen again.
+priv fn rebirth_daughters(mut w: World) {
+    for i in 0u64..w.alive.to_u64() {
+        born_daughter(mut w, i, w.ant_colony[i].to_u32(), w.ant_id[i])
+    }
+}
+
 priv fn spawn_colony_ants(mut w: World, c: u32, count: u32) {
     let cu = c.to_u64()
     let bkind = if c == 0u32 { w.brain0 } else { w.brain1 }
@@ -600,7 +667,9 @@ priv fn spawn_colony_ants(mut w: World, c: u32, count: u32) {
         }
 
         let gbase = idx * GENES
-        if w.has_founder[cu] {
+        if w.parent_mode == PARENTS_QUEEN {
+            born_daughter(mut w, idx, c, w.next_ant_id)
+        } else if w.has_founder[cu] {
             let fbase = cu * GENES
             for k in 0u64..GENES {
                 w.ant_genes[gbase + k] = w.founder_genes[fbase + k]

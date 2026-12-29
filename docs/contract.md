@@ -96,6 +96,7 @@ ant_read_things(handle: u64, mut out: [f32]) -> u32
 ant_read_field(handle: u64, colony: u32, channel: u32, mut out: [u8]) -> u32
 ant_read_stats(handle: u64, colony: u32, mut out: [f32]) -> u32
 ant_read_genes(handle: u64, ant_id: u32, mut out: [f32]) -> u32
+ant_read_queen(handle: u64, colony: u32, mut out: [f32]) -> u32
 ant_input(handle: u64, kind: u32, x: f32, y: f32, value: f32) -> bool
 ant_set(handle: u64, colony: u32, key: u32, value: f32) -> bool
 ant_set_founder(handle: u64, colony: u32, genes: [f32]) -> bool
@@ -104,11 +105,12 @@ ant_hash(handle: u64) -> u64
 
 - `ant_new`: 0 means it failed. Default world is 1024 × 640 with 1 or 2 colonies.
 - `ant_step`: returns the total tick count. 30 ticks are one simulated second.
-- `ant_set_founder`: gives every ant and brood of one colony these 72 genes. It works only before the first step. It returns false and changes nothing if the count is not 72 or a value is not finite. Values are clamped to each gene's range.
+- `ant_set_founder`: gives every ant and brood of one colony these 72 genes. It works only before the first step. It returns false and changes nothing if the count is not 72 or a value is not finite. Values are clamped to each gene's range. With one queen (key 9 = 2), the 72 genes become all three of her sets, and the ants are her daughters.
 - Unknown brain kinds make `ant_new` return 0. The first ants are generation 0. `ant_set` with key 8 returns false if both colonies together would pass `max_ants`.
 - Width and height must divide by 4, and `max_ants` is 1 to 20,000 and at least the number of colonies. Otherwise `ant_new` returns 0.
 - `ant_read_ants` and `ant_read_things` return how many whole records they wrote, and stop when the slice is full. A world holds at most 256 things.
-- `ant_read_stats` and `ant_read_genes` return 1 for a full record, else 0. `ant_read_field` returns the number of cells, or 0 if the slice is too short.
+- `ant_read_stats` and `ant_read_genes` return 1 for a full record, else 0.
+- `ant_read_queen` writes one colony's queen: set A, set B, then her mate's set M, 72 genes each, 216 floats. It returns 1 for a full record. The slice must hold at least 216 floats; a longer one gets the 216 and nothing past them. It returns 0 and writes nothing if the handle or colony is wrong, key 9 is not 2, or the slice is shorter. `ant_read_field` returns the number of cells, or 0 if the slice is too short.
 - Every read returns 0 for a bad handle and never writes past the slice.
 
 **Ant record, 8 floats:** x, y, heading in radians, state, colony, age 0 to 1, energy 0 to 1, id. States: 0 searching, 1 carrying, 2 inside the nest.
@@ -141,9 +143,18 @@ ant_hash(handle: u64) -> u64
 | 6 | Scent strength, per colony | 0 to 2 |
 | 7 | Share of food fed to brood, per colony | 0 to 1 |
 | 8 | Adults at the start, per colony, default 100. Only before the first step | 1 to 10,000 |
-| 9 | How parents are picked, whole world: 0 best carriers, 1 at random. Default 0 | 0 or 1 |
+| 9 | Who breeds, whole world: 0 the workers that carried most, 1 workers at random, 2 one queen. Default 0. 2 only before the first step | 0, 1 or 2 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes. Key 9 set to 1 is the control for any claim about evolution.
+
+**One queen (key 9 = 2)**, not yet the default. Each colony has one queen with two gene sets, A and B, and her mate's set, M, which she keeps for life. The queen is not an ant on the field.
+
+- Egg cell: each gene from A or B, with the small changes key 3 controls. Worker: the average of the egg cell and M, gene by gene. Workers never breed, so A, B and M never change.
+- Start: A, B and M are three separate founder draws, or all three are the genes given by `ant_set_founder`. The first ants are her daughters.
+- Every ant and egg is generation 0, because all are sisters.
+- Once a world has a queen, `ant_set` refuses key 9 values 0 and 1.
+- Before the first step, keys 3, 8 and 9 and `ant_set_founder` for one colony give the same world in any order. Key 8 for two colonies does not: ant ids are given in call order, so colony 0 then 1 and the reverse give different hashes, with or without a queen.
+- The queen and the first daughters are drawn from the world's random state at tick 0, without moving it. `ant_hash` covers that state and A, B and M.
 
 ## One tick, in this order
 
@@ -172,7 +183,7 @@ These are prototype numbers, not biology. Research will replace them. The engine
 
 **Food count:** food leaves the world only by being eaten, erased (also when a dropped load gives up its place), lost with a dead ant when its load cannot be dropped (64 dropped loads or 256 things already), or as the last part of a heap below 1. Nothing else creates or destroys it.
 
-**Parents:** two adults of the same colony, picked from the tenth that delivered most in the last 60 s, rounded up and never fewer than two. A seeded draw breaks ties for the last places. If fewer than two delivered, the missing places are filled by other adults at random. The two are different ants whenever two can be picked. If only one can be picked, it is both parents. The child's genes and generation (highest parent + 1) are made when the egg is laid and stored with it, so a dead parent changes nothing. A colony has died out when it has no adults and no brood.
+**Parents (key 9 = 0 or 1; with one queen see above):** two adults of the same colony, picked from the tenth that delivered most in the last 60 s, rounded up and never fewer than two. A seeded draw breaks ties for the last places. If fewer than two delivered, the missing places are filled by other adults at random. The two are different ants whenever two can be picked. If only one can be picked, it is both parents. The child's genes and generation (highest parent + 1) are made when the egg is laid and stored with it, so a dead parent changes nothing. A colony has died out when it has no adults and no brood.
 
 ## Life cycle in the prototype
 

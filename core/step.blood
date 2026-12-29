@@ -735,6 +735,10 @@ priv fn step_lifecycle(
             1u32
         }
         w.lay_timer[pick_c.to_u64()] -= LAY_COST
+        if w.parent_mode == PARENTS_QUEEN {
+            lay_queen_egg(mut w, pick_c)
+            continue
+        }
         if !ready[pick_c.to_u64()] {
             prepare_parents(mut w, pick_c)
             ready[pick_c.to_u64()] = true
@@ -1063,6 +1067,10 @@ priv fn draw_below(mut w: World, n: u64) -> u64 {
 }
 
 priv fn lay_egg(mut w: World, colony: u32) {
+    if w.parent_mode == PARENTS_QUEEN {
+        lay_queen_egg(mut w, colony)
+        return
+    }
     prepare_parents(mut w, colony)
     lay_from_pool(mut w, colony)
 }
@@ -1117,15 +1125,28 @@ priv fn lay_from_pool(mut w: World, colony: u32) {
     let f_gen = w.ant_gen[f_idx]
     let c_gen = (if m_gen >= f_gen { m_gen } else { f_gen }) + 1u32
 
+    add_egg(mut w, col_u8, c_gen, child_buf)
+}
+
+// The queen's eggs are all sisters of the first ants, so they stay generation 0.
+priv fn lay_queen_egg(mut w: World, colony: u32) {
+    if w.brood_count >= w.max_ants { return }
+    let child: [f32; 72] = [0.0f32; 72]
+    w.rng = queen_child(w, colony, mut child, w.rng)
+    add_egg(mut w, colony.to_u8(), 0u32, child)
+}
+
+priv fn add_egg(mut w: World, col_u8: u8, gen: u32, genes: [f32; 72]) {
+    let bidx = w.brood_count.to_u64()
     w.brood_colony[bidx] = col_u8
     w.brood_stage[bidx] = BROOD_EGG
     w.brood_timer[bidx] = 0.0f32
     w.brood_food[bidx] = 0.0f64
     w.brood_hunger[bidx] = 0u16
-    w.brood_gen[bidx] = c_gen
+    w.brood_gen[bidx] = gen
     let dst = bidx * GENES
     for g in 0u64..GENES {
-        w.brood_genes[dst + g] = child_buf[g]
+        w.brood_genes[dst + g] = genes[g]
     }
     w.brood_count += 1u32
 }
