@@ -1,5 +1,7 @@
 // Lightweight Canvas 2D scientific instrument charts (no external libraries).
-// Draws population & food over time, plus generation & mean trait genes (0..7) over time.
+// Draws population & food over time, and the numbers behind the trait bars.
+
+import { ANT_STRIDE, GENES_LEN } from "./engine.js";
 
 export const GENE_LABELS = [
   "Speed",
@@ -10,28 +12,6 @@ export const GENE_LABELS = [
   "Scent laid",
   "Pull toward scent",
   "Trail amount",
-];
-
-const GENE_COLORS_LIGHT = [
-  "#7a2508",
-  "#0a3a5e",
-  "#3b7a38",
-  "#7a5a1e",
-  "#6e4369",
-  "#2f6f5e",
-  "#8c3b3b",
-  "#4c5f7a",
-];
-
-const GENE_COLORS_DARK = [
-  "#ffb27a",
-  "#8fd3ff",
-  "#73cc6e",
-  "#d9b25f",
-  "#c48ebf",
-  "#5cc4a9",
-  "#e07b7b",
-  "#89a9d6",
 ];
 
 export function setupCanvas(canvas) {
@@ -150,43 +130,112 @@ export function drawPopulationChart(canvas, history, hasColony1, isDark) {
   }
 }
 
-export function drawGenesChart(canvas, history, colonyIndex, isDark) {
-  if (!canvas) return;
-  const { ctx, w, h } = setupCanvas(canvas);
-  ctx.clearRect(0, 0, w, h);
-
-  const pad = { left: 28, right: 8, top: 8, bottom: 16 };
-  drawGrid(ctx, w, h, pad, isDark);
-
-  const palette = isDark ? GENE_COLORS_DARK : GENE_COLORS_LIGHT;
-  const key = colonyIndex === 1 ? "genes1" : "genes0";
-
-  for (let g = 0; g < 8; g++) {
-    drawLine(ctx, history, (s) => (s[key] ? s[key][g] : 0), 1.0, w, h, pad, palette[g], false);
-  }
-
-  // Axis labels (0.0 .. 1.0)
-  ctx.fillStyle = isDark ? "#9da297" : "#625c51";
-  ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
-  ctx.textAlign = "right";
-  ctx.textBaseline = "top";
-  ctx.fillText("1.0", pad.left - 4, pad.top - 2);
-  ctx.textBaseline = "middle";
-  ctx.fillText("0.5", pad.left - 4, pad.top + (h - pad.top - pad.bottom) / 2);
-  ctx.textBaseline = "bottom";
-  ctx.fillText("0.0", pad.left - 4, h - pad.bottom + 2);
-
-  if (history.length > 0) {
-    const last = history[history.length - 1];
-    const gen = colonyIndex === 1 ? last.gen1 : last.gen0;
-    ctx.textAlign = "right";
-    ctx.textBaseline = "bottom";
-    // 0 with a queen, so it is left out.
-    if (gen > 0) ctx.fillText(`mean gen ${gen.toFixed(1)}`, w - pad.right, h - 2);
-  }
+/** 5th and 95th percentile of one trait, so the range holds about 9 in 10 of the ants. Null without ants. */
+export function traitSpread(samples, scratch = new Float32Array(samples.length)) {
+  const n = samples.length;
+  if (n === 0) return null;
+  scratch.set(samples);
+  const sorted = scratch.subarray(0, n).sort();
+  return [sorted[Math.round(0.05 * (n - 1))], sorted[Math.round(0.95 * (n - 1))]];
 }
 
-export function getGeneColor(index, isDark) {
-  const pal = isDark ? GENE_COLORS_DARK : GENE_COLORS_LIGHT;
-  return pal[index % pal.length];
+/**
+ * Trait k as the queen and her mate pass it on, before mutation: an egg takes set A or set B, then
+ * averages that with the mate's set M (core/world.blood, queen_child). `queen` is ant_read_queen's
+ * A, B, M. Near 0 and 1 the engine cuts mutations off, so the average ant can differ from this.
+ */
+export function queenMark(queen, k) {
+  if (!queen) return null;
+  const set = queen.length / 3;
+  return ((queen[k] + queen[set + k]) / 2 + queen[2 * set + k]) / 2;
+}
+
+/** A network decides for itself how to follow and leave scent, so it ignores traits 6 and 7. */
+export function traitUsed(k, brain) {
+  return brain !== 1 || k < 6;
+}
+
+const KIND_SAMPLE = 200;
+
+/**
+ * What kind of ants each colony has: one row per trait in `list`, one bar per colony. Returns
+ * `update`, which reads up to 200 ants spread evenly over each colony and draws them: at most once a
+ * second unless forced, and only while the section is open.
+ */
+export function createKinds(list, maxAnts) {
+  const ids = new Float32Array(maxAnts);
+  const genes = new Float32Array(GENES_LEN);
+  const queenGenes = new Float32Array(3 * GENES_LEN);
+  const samples = GENE_LABELS.map(() => new Float32Array(KIND_SAMPLE));
+  const scratch = new Float32Array(KIND_SAMPLE);
+  let last = -Infinity;
+
+  function add(parent, tag, className, text = "") {
+    const node = list.ownerDocument.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    parent.append(node);
+    return node;
+  }
+  const rows = GENE_LABELS.map((label) => {
+    const row = add(list, "li", "kind-row");
+    add(row, "span", "kind-name", label);
+    const track = add(row, "span", "kind-track");
+    track.setAttribute("aria-hidden", "true");
+    const colonies = ["a", "b"].map((x) => ({
+      bar: add(track, "span", `kind-bar ${x}`),
+      mark: add(track, "span", `kind-mark ${x}`),
+      off: add(track, "span", `kind-off ${x}`, `not used by ${x.toUpperCase()}`),
+    }));
+    return { colonies, text: add(row, "span", "visually-hidden") };
+  });
+
+  /** `brains` holds one brain kind per colony in the world; `ants` is what readAnts filled. */
+  function update({ world, ants, count, brains }, { open = true, force = false, now = performance.now() } = {}) {
+    if (!open || (!force && now - last < 1000)) return;
+    last = now;
+    const said = rows.map(() => []);
+    for (let c = 0; c < 2; c++) {
+      const present = c < brains.length;
+      let found = 0;
+      for (let i = 0; present && i < count; i++) {
+        const o = i * ANT_STRIDE;
+        if ((ants[o + 4] < 0.5 ? 0 : 1) === c) ids[found++] = ants[o + 7];
+      }
+      const wanted = Math.min(KIND_SAMPLE, found);
+      let got = 0;
+      for (let j = 0; j < wanted; j++) {
+        if (!world.readGenes(ids[Math.floor((j * found) / wanted)], genes)) continue;
+        for (let k = 0; k < samples.length; k++) samples[k][got] = genes[k];
+        got++;
+      }
+      const queen = present && world.readQueen(c, queenGenes) ? queenGenes : null;
+      rows.forEach(({ colonies }, k) => {
+        const used = traitUsed(k, brains[c]);
+        const spread = present && used ? traitSpread(samples[k].subarray(0, got), scratch) : null;
+        const passed = present && used ? queenMark(queen, k) : null;
+        const { bar, mark, off } = colonies[c];
+        bar.classList.toggle("hidden", !spread);
+        mark.classList.toggle("hidden", passed === null);
+        off.classList.toggle("hidden", !present || used);
+        if (spread) {
+          bar.style.left = `${spread[0] * 100}%`;
+          bar.style.width = `${(spread[1] - spread[0]) * 100}%`;
+        }
+        if (passed !== null) mark.style.left = `${passed * 100}%`;
+        const name = `colony ${"AB"[c]}`;
+        if (present && !used) said[k].push(`not used by ${name}`);
+        else if (spread) {
+          const from = passed === null ? "" : ` (queen and mate ${passed.toFixed(2)})`;
+          said[k].push(`${name} ${spread[0].toFixed(2)} to ${spread[1].toFixed(2)}${from}`);
+        }
+      });
+    }
+    // The text is rewritten only when it changes, so a screen reader is not told the same twice
+    rows.forEach(({ text }, k) => {
+      const sentence = said[k].length ? `: ${said[k].join(", ")}.` : "";
+      if (text.textContent !== sentence) text.textContent = sentence;
+    });
+  }
+  return { update };
 }
