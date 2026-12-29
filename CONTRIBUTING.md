@@ -117,7 +117,7 @@ The third command must print `Arena pull request accepted`. Open a pull request 
 `chore(arena): add my-colony`.
 
 - The check `blood` reads your file and plays the matches. The table is in the summary of the run.
-  On your first pull request a maintainer has to start it.
+  A maintainer has to start it for anyone outside the project, so the result can take a while.
 - A pull request from a fork is never merged directly. A maintainer makes it again on a branch of this
   repository, with your commit, and names you in it. Your login stays the folder name.
 - The standings are made by hand after entries are merged, so your place does not appear at once.
