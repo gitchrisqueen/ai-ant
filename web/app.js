@@ -376,7 +376,7 @@ async function boot() {
     // A press on an ant in the nest picture inspects it, as on the field.
     onPick: (id) => {
       if (id <= 0) {
-        fieldStatus.textContent = "No ant there in the nest.";
+        fieldStatus.textContent = "No ant here.";
         return;
       }
       fieldStatus.textContent = `Ant ${id} selected.`;
@@ -389,7 +389,11 @@ async function boot() {
       updateNest(true);
     },
     // Digging is set before a colony's first step, so the choice starts a new one.
-    onDig: (dig) => createFreshWorld(undefined, dig),
+    onDig: (dig) => {
+      createFreshWorld(undefined, dig);
+      follow.update(-1, 1); // its "Stopped following." must not take the place of what is said next
+      fieldStatus.textContent = `The colony started again from the beginning. The ants ${dig ? "dig" : "do not dig"}.`;
+    },
     onToggle: () => {
       syncCanvasSize();
       updateNest(true);
@@ -766,6 +770,7 @@ async function boot() {
   const btnCol2 = document.getElementById("btn-col-2");
   const legendPopB = document.getElementById("legend-pop-b");
   const legendKindB = document.getElementById("legend-kind-b");
+  const legendKindOrder = document.getElementById("legend-kind-order");
 
   function setPaused(p) {
     const over = Boolean(state.watch?.over); // a finished match cannot go on
@@ -837,6 +842,7 @@ async function boot() {
     lines[1].row.classList.toggle("hidden", n === 1);
     legendPopB.classList.toggle("hidden", n === 1);
     legendKindB.classList.toggle("hidden", n === 1);
+    legendKindOrder.classList.toggle("hidden", n === 1);
   }
 
   function setColonyCount(n) {

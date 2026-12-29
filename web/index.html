@@ -132,7 +132,7 @@
       </div>
       <div class="field-notes">
       <p id="touch-help" class="status-line touch-help">Tap to use the tool. Pinch to zoom, two fingers to move.</p>
-      <p id="field-help" class="status-line field-help">The field shows both nests, their ants, food, walls and scent trails. <span class="edits-run">Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 7 choose the tool.</span><span class="watch-only">Click an ant to inspect it. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Key 1 chooses Inspect and key 7 Move.</span> Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool. Zoomed in, the view follows an inspected ant until you move it.</p>
+      <p id="field-help" class="status-line field-help">The field shows both nests, their ants, food, walls and scent trails. <span class="edits-run">Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 7 choose the tool.</span><span class="watch-only">Click an ant to inspect it. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Key 1 chooses Inspect and key 7 Move.</span> Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool. Zoomed in, the view follows an inspected ant until you move it. In the nest picture, while the ants dig: focus it, move the pointer with the arrow keys (Shift for bigger steps) and press Enter to inspect an ant there. + and - zoom it, and 0 shows the whole nest.</p>
       <p id="field-status" class="visually-hidden" role="status"></p>
       <p id="field-full" class="status-line"></p>
       <span id="term-hint" class="visually-hidden">Opens the glossary</span>
@@ -154,7 +154,7 @@
             <div class="chart-head">
               <span>Population (solid) &amp; food stored (dashed)</span>
             </div>
-            <canvas id="chart-pop" class="chart-canvas" aria-label="Population and stored food over time"></canvas>
+            <canvas id="chart-pop" class="chart-canvas" role="img" aria-label="Population and stored food over time"></canvas>
             <div class="legend-row">
               <span class="legend-item"><span class="swatch a"></span>Colony A ants</span>
               <span class="legend-item" id="legend-pop-b"><span class="swatch b"></span>Colony B ants</span>
@@ -170,6 +170,7 @@
               <span class="legend-item"><span class="kind-key a"></span>Colony A</span>
               <span class="legend-item" id="legend-kind-b"><span class="kind-key b"></span>Colony B</span>
               <span class="legend-item" id="legend-kind-queen"><span class="kind-key queen"></span>What the queen and her mate pass on, before mutation</span>
+              <span class="legend-item" id="legend-kind-order">A is the upper bar, B the lower.</span>
             </div>
             <ul id="kind-rows" class="kind-rows"></ul>
             <div class="kind-axis" aria-hidden="true"><span>0</span><span>0.5</span><span>1</span></div>
