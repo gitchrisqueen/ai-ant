@@ -3,7 +3,7 @@
 // it shows a side-view illustration, drawn from numbers the engine counts: stored food, eggs, larvae, pupae
 // and ants at home.
 
-import { drawFarm, attachFarmControls, measureNest, NEST_CELLS, NEST_ANTS_MAX, NEST_ANT_STRIDE, STARTER_CELLS } from "./farm.js";
+import { drawFarm, attachFarmControls, farmOf, measureNest, NEST_CELLS, NEST_ANTS_MAX, NEST_ANT_STRIDE, STARTER_CELLS } from "./farm.js";
 
 import { ANT_STRIDE } from "./engine.js";
 
@@ -506,7 +506,7 @@ export function drawCutaway(canvas, size, colony) {
   drawNestCrossSection(ctx, width / scale, height / scale, colony.index, colony, colony.dark);
 }
 
-export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, onDig, draw = drawCutaway }) {
+export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, onDig, onPick, draw = drawCutaway }) {
   // An old cached page without the panel still runs; it only has no nest view.
   if (!panel) return { isOpen: () => false, toggle() {}, show() {}, invalidate() {}, halt() {}, update: () => false };
   const doc = panel.ownerDocument;
@@ -590,12 +590,14 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     digButton.type = "button";
     digButton.hidden = true;
     digButton.addEventListener("click", () => onDig?.(!digging));
-    panel.append(header, frame, digButton, note);
+    panel.append(header, frame);
     controls = attachFarmControls(doc, canvas, frame, () => {
       // A move of the view shows at once, also while the simulation is paused.
       dirty = true;
       if (lastFrame) update({ ...lastFrame, now: performance.now() });
     });
+    farmOf(canvas).onPick = (id) => onPick?.(id);
+    panel.append(...controls.lines, digButton, note);
     pick(selected);
   }
 
@@ -705,7 +707,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     return true;
   }
 
-  function drawFarmFrame({ now, world, stats0, stats1, antsBuf, antCount, isDark, reducedMotion, selectedId, version, force }) {
+  function drawFarmFrame({ now, world, stats0, stats1, antsBuf, antCount, isDark, reducedMotion, selectedId, selectedColony, version, force }) {
     const due = force || dirty || now - lastDrawMs >= REDRAW_INTERVAL_MS;
     if (due) {
       // Layout, counts and words: a few times a second is enough.
@@ -720,6 +722,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     const reduced = Boolean(reducedMotion);
     const chosen = selectedId > 0 ? selectedId : -1;
     // `version` counts the page's copies of the world. A caller without one is drawn every time.
+    nest.selectedHere = chosen > 0 && selectedColony === selected; // it is alive and of this colony
     const changed = force || dirty || version === undefined || version !== seen.version || nest.soilVersion !== seen.soil
       || chosen !== seen.selected || isDark !== seen.dark || reduced !== seen.reduced;
     dirty = false;

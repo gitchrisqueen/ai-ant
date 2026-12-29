@@ -548,6 +548,36 @@ function drawRooms(ctx, doc, colony, rooms, theme, dpr) {
   }
 }
 
+// --- Following the inspected ant in the close view ---
+/**
+ * The new top left of `view` ({ x, y, w, h }) so that it keeps `ant` ({ x, y }) near the middle, without leaving
+ * `bounds` ({ x, y, w, h }). It glides over `dt` ms and never lets the ant near the rim of the picture. With
+ * `stepped` (reduced motion) it stays until the ant is well off the middle, then jumps.
+ */
+export function followView(view, ant, bounds, dt, stepped) {
+  const along = (at, size, p, lo, room) => {
+    const goal = p - size / 2;
+    let next;
+    if (stepped) {
+      next = Math.abs(p - (at + size / 2)) <= size * 0.3 ? at : goal;
+    } else {
+      next = at + (goal - at) * (1 - Math.exp(-dt / 200));
+      next = clamp(next, p - size * 0.8, p - size * 0.2); // a fast ant is not left behind
+    }
+    return clamp(next, lo, Math.max(lo, lo + room - size));
+  };
+  return { x: along(view.x, view.w, ant.x, bounds.x, bounds.w), y: along(view.y, view.h, ant.y, bounds.y, bounds.h) };
+}
+
+/** The place of ant `id` among the nest's ants, in cells, or null if it is not in the slab. */
+export function findNestAnt({ ants, antCount }, id) {
+  if (!(id > 0)) return null;
+  for (let o = 0; o < antCount * NEST_ANT_STRIDE; o += NEST_ANT_STRIDE) {
+    if (ants[o] === id) return { x: ants[o + 1] + 0.5, y: ants[o + 2] + 0.5 };
+  }
+  return null;
+}
+
 // --- One farm per canvas: the crop, the close view, the soil picture and the ants' motion ---
 const farms = new WeakMap();
 
@@ -560,6 +590,9 @@ export function farmOf(canvas) {
       heights: new Uint8Array(NEST_COLS),
       crowd: new Uint8Array(NEST_CELLS), // ants drawn in each cell in this frame
       slab: null, // the part of the frame that shows the soil, in CSS pixels
+      nest: null, // the last one drawn
+      chosen: -1, // the inspected ant
+      released: false, // the reader let go of it
       grown: { x0: 95, x1: 97, bottom: SURFACE + 4, heapHalf: 0, heapHigh: 0 },
       size: null, // the last measure of the nest
       key: null, // which world and colony
@@ -576,13 +609,13 @@ export function farmOf(canvas) {
   return farm;
 }
 
-function ease(farm, aspect, dt, reduced, fresh) {
+function ease(farm, aspect, dt, reduced, fresh, following) {
   const { target, base, grown } = farm;
   planCrop(grown, aspect, target);
   // Another frame shape never stretches a cell: the crop takes the new shape at once.
   const reshaped = base.h > 0 && Math.abs(base.w / base.h - aspect) > 0.001;
   if (fresh || reshaped || base.w <= 0) Object.assign(base, target);
-  else if (farm.camera.zoom > 1) return; // close up, the picture stays where the reader put it
+  else if (farm.camera.zoom > 1 && !following) return; // close up, the picture stays where the reader put it
   else if (reduced) {
     if (Math.abs(target.w - base.w) > base.w * 0.12) Object.assign(base, target);
   } else {
@@ -658,6 +691,8 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
     farm.onReset?.(); // the buttons and touch scrolling follow the camera
     farm.motion.reset();
     Object.assign(farm.grown, { x0: 95, x1: 97, bottom: SURFACE + 4, heapHalf: 0, heapHigh: 0 });
+    farm.chosen = -1;
+    farm.released = false;
     farm.cached.theme = "";
     farm.last = nest.now;
   }
@@ -680,8 +715,25 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
   farm.onLayout?.(layout);
   const sw = Math.round(layout.slab.w * dpr), sh = Math.round(layout.slab.h * dpr);
 
-  ease(farm, sw / sh, dt, nest.reducedMotion, fresh);
+  farm.nest = nest;
+  if (farm.chosen !== nest.selectedId) {
+    farm.chosen = nest.selectedId;
+    farm.released = false; // a newly inspected ant is followed
+  }
+  const ant = findNestAnt(nest, nest.selectedId);
+  const following = ant !== null && farm.camera.zoom > 1 && !farm.released;
+
+  // While it follows, the whole view goes on growing with the nest, so that the ant stays inside it.
+  ease(farm, sw / sh, dt, nest.reducedMotion, fresh, following);
   const { base, view, camera, cached } = farm;
+  let gliding = false;
+  if (following) {
+    const now = { x: base.x + camera.view.x * base.w, y: base.y + camera.view.y * base.h, w: camera.view.w * base.w, h: camera.view.h * base.h };
+    const next = followView(now, ant, base, dt, nest.reducedMotion);
+    camera.pan((now.x - next.x) / now.w, (now.y - next.y) / now.h);
+    gliding = Math.abs(next.x - now.x) + Math.abs(next.y - now.y) > 0.02;
+  }
+  farm.onFollow?.({ id: nest.selectedId, found: ant !== null, away: ant === null && Boolean(nest.selectedHere) });
   view.x = base.x + camera.view.x * base.w;
   view.y = base.y + camera.view.y * base.h;
   view.w = camera.view.w * base.w;
@@ -702,7 +754,7 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
   ctx.restore();
   drawRooms(ctx, doc, colony, layout.rooms, theme, dpr);
   const growing = camera.zoom === 1 && !nest.reducedMotion && Math.abs(farm.target.w - base.w) + Math.abs(farm.target.y - base.y) > 0.05;
-  return growing || closeDue || Math.abs(ppc / cached.ppc - 1) > 0.04;
+  return growing || gliding || closeDue || Math.abs(ppc / cached.ppc - 1) > 0.04;
 }
 
 function drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr, dt) {
@@ -790,12 +842,73 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   const out = button("−", "Zoom out of the nest", () => camera.zoomAt(0.5, 0.5, 1 / 1.5));
   const closer = button("+", "Zoom into the nest", () => camera.zoomAt(0.5, 0.5, 1.5));
   const whole = button("Fit", "Whole nest", () => camera.reset());
+  // "Stop following" / "Follow ant", beside the zoom buttons
+  const follow = button("Stop following", "Stop following", () => {
+    farm.released = !farm.released;
+  });
+  follow.className = "nest-follow-button";
+  follow.hidden = true;
   group.hidden = true;
   frame.append(group);
+  // One line under the picture, and one short message for a screen reader when following starts or stops
+  const line = doc.createElement("p");
+  line.className = "nest-follow";
+  line.setAttribute("role", "status");
+  const said = doc.createElement("p");
+  said.className = "visually-hidden";
+  said.setAttribute("role", "status");
+  let followed = false;
+  let status = { id: -1, found: false, away: false };
+
+  function showFollow() {
+    const close = on && camera.zoom > 1;
+    const offered = close && (status.found || status.away);
+    follow.hidden = !offered;
+    const text = farm.released ? "Follow ant" : "Stop following";
+    if (follow.textContent !== text) {
+      follow.textContent = text;
+      follow.setAttribute("aria-label", text);
+    }
+    const lost = on && status.away ? "The ant is outside or deeper in the nest." : "";
+    if (line.textContent !== lost) line.textContent = lost;
+    const now = close && status.found && !farm.released;
+    if (now === followed) return;
+    followed = now;
+    if (now) said.textContent = `Following ant ${status.id}.`;
+    else if (farm.released) said.textContent = "Stopped following.";
+    else said.textContent = "";
+  }
+  farm.onFollow = (next) => {
+    status = next;
+    showFollow();
+  };
+  const letGo = () => {
+    if (status.found && camera.zoom > 1) farm.released = true;
+  };
+
+  // The ant nearest to a press, within a finger's reach, is the one to inspect.
+  function pickAt(clientX, clientY) {
+    const { nest, view, motion } = farm;
+    if (!nest || !farm.slab) return;
+    const p = at(clientX, clientY);
+    if (p.fy >= 1 || p.fx >= 1) return; // the rooms
+    const scale = farm.slab.w / view.w; // CSS pixels per cell
+    let best = 14, found = -1;
+    for (let o = 0; o < nest.antCount * NEST_ANT_STRIDE; o += NEST_ANT_STRIDE) {
+      const k = nest.ants[o] & (SLOTS - 1);
+      const d = Math.hypot((motion.x[k] - view.x) * scale - p.fx * farm.slab.w, (motion.y[k] - view.y) * scale - p.fy * farm.slab.h);
+      if (d < best) {
+        best = d;
+        found = nest.ants[o];
+      }
+    }
+    if (found > 0) farm.onPick?.(found);
+  }
 
   function show() {
     out.disabled = whole.disabled = camera.zoom === 1;
     closer.disabled = camera.zoom >= MAX_ZOOM;
+    showFollow();
     // One finger scrolls the page until the view is close; then it moves the view.
     if (canvas.style) canvas.style.touchAction = !on ? "" : camera.zoom === 1 ? "pan-y" : "none";
   }
@@ -824,7 +937,10 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   canvas.addEventListener("keydown", (ev) => {
     if (!on || ev.altKey || ev.ctrlKey || ev.metaKey) return;
     const arrow = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[ev.key];
-    if (arrow) camera.pan(arrow[0] * 0.15, arrow[1] * 0.15);
+    if (arrow) {
+      letGo();
+      camera.pan(arrow[0] * 0.15, arrow[1] * 0.15);
+    }
     else if (ev.key === "+" || ev.key === "=") camera.zoomAt(0.5, 0.5, 1.5);
     else if (ev.key === "-" || ev.key === "_") camera.zoomAt(0.5, 0.5, 1 / 1.5);
     else if (ev.key === "0") camera.reset();
@@ -851,6 +967,8 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   }, { passive: false });
 
   const pointers = new Map();
+  let press = null; // where one finger or button went down, until it has moved
+  let travelled = 0; // how far the middle of two fingers has gone
   const spread = () => {
     const [a, b] = [...pointers.values()];
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.hypot(a.x - b.x, a.y - b.y) };
@@ -858,7 +976,9 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   canvas.addEventListener("pointerdown", (ev) => {
     if (!on || (ev.pointerType === "mouse" && ev.button !== 0 && ev.button !== 1)) return;
     canvas.setPointerCapture?.(ev.pointerId);
+    if (!pointers.size) travelled = 0;
     pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    press = pointers.size === 1 ? { id: ev.pointerId, x: ev.clientX, y: ev.clientY, travel: 0 } : null;
   });
   canvas.addEventListener("pointermove", (ev) => {
     const last = pointers.get(ev.pointerId);
@@ -868,14 +988,25 @@ export function attachFarmControls(doc, canvas, frame, changed) {
       const before = spread();
       pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       const after = spread();
+      // Two fingers that move together are a move by hand; a pinch in place only zooms.
+      travelled += Math.hypot(after.x - before.x, after.y - before.y);
+      if (travelled > 24) letGo();
       camera.pan((after.x - before.x) / rect.width, (after.y - before.y) / rect.height);
       const p = at(after.x, after.y);
       if (before.gap > 0) camera.zoomAt(p.fx, p.fy, after.gap / before.gap);
     } else {
       pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (press && press.id === ev.pointerId) {
+        press.travel = Math.max(press.travel, Math.hypot(ev.clientX - press.x, ev.clientY - press.y));
+        if (press.travel > 6) letGo();
+      }
       camera.pan((ev.clientX - last.x) / rect.width, (ev.clientY - last.y) / rect.height);
     }
     moved();
+  });
+  canvas.addEventListener("pointerup", (ev) => {
+    if (on && press && press.id === ev.pointerId && press.travel <= 6) pickAt(ev.clientX, ev.clientY);
+    press = null;
   });
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(type, (ev) => pointers.delete(ev.pointerId));
   for (const type of ["touchstart", "touchmove"]) {
@@ -885,6 +1016,7 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   }
 
   return {
+    lines: [line, said],
     set(next) {
       on = next;
       group.hidden = !next;

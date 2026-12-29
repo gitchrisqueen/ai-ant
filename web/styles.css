@@ -1861,8 +1861,21 @@ button.term-link:hover:not(:disabled) {
   gap: 4px;
 }
 
-.nest-zoom[hidden] {
+.nest-zoom[hidden],
+.nest-zoom button[hidden] {
   display: none;
+}
+
+.nest-follow {
+  margin: 0;
+  font-size: 13px;
+}
+
+.nest-follow:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
 }
 
 .nest-zoom button {

@@ -376,6 +376,14 @@ async function boot() {
     panel: document.getElementById("nest-panel"),
     toggleBtn: document.getElementById("btn-nest-view"),
     stageCol: document.querySelector(".stage-col"),
+    // A press on an ant in the nest picture inspects it, as on the field.
+    onPick: (id) => {
+      state.selectedAntId = id;
+      updateInspectorUI(findSelectedAntRecord());
+      // On a narrower screen the details are a sheet at the foot, which would cover the ant that is followed.
+      if (wideScreen.matches) showInspector();
+      updateNest(true);
+    },
     // Digging is set before a colony's first step, so the choice starts a new one.
     onDig: (dig) => {
       state.dig = dig;
@@ -393,6 +401,7 @@ async function boot() {
       now,
       world: state.world,
       selectedId: state.selectedAntId,
+      selectedColony: findSelectedAntRecord()?.colony ?? -1,
       reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
       version: state.version,
       // The stand-in cannot dig, and a watched match takes no changes.
