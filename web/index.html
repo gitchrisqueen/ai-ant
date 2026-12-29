@@ -22,6 +22,7 @@
         <button type="button" class="mode-btn is-coming" data-mode="build-brain" data-title="Build a Brain" title="Planned, not built yet">Build a Brain <span class="planned">planned</span></button>
         <button type="button" class="mode-btn is-coming" data-mode="break-colony" data-title="Break the Colony" title="Planned, not built yet">Break the Colony <span class="planned">planned</span></button>
         <button type="button" class="mode-btn" data-mode="arena" data-title="Arena" title="Arena">Arena</button>
+        <button type="button" class="mode-btn" data-mode="glossary" data-title="Glossary" title="What the words on this page mean">Glossary</button>
       </nav>
     </div>
 
@@ -63,12 +64,13 @@
       <p id="touch-help" class="status-line touch-help">Tap to use the tool. Pinch to zoom, two fingers to move.</p>
       <p id="field-help" class="status-line">The field shows both nests, their ants, food, walls and scent trails. Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 7 choose the tool. Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool.</p>
       <p id="field-status" class="visually-hidden" role="status"></p>
+      <span id="term-hint" class="visually-hidden">Opens the glossary</span>
       <div class="stage-strip">
         <div class="stage-metrics">
-          <span id="metric-time">0:00 (tick 0)</span>
+          <button type="button" class="term-link" data-term="tick" aria-describedby="term-hint"><span id="metric-time">0:00 (tick 0)</span></button>
           <span id="metric-ants">0 ants</span>
-          <span id="metric-renderer">Renderer: …</span>
-          <span id="metric-fps">0 fps</span>
+          <button type="button" class="term-link" data-term="webgl" aria-describedby="term-hint"><span id="metric-renderer">Renderer: …</span></button>
+          <button type="button" class="term-link" data-term="fps" aria-describedby="term-hint"><span id="metric-fps">0 fps</span></button>
         </div>
         <div class="zoom-group" role="group" aria-label="Zoom the field">
           <button type="button" id="btn-zoom-out" aria-label="Zoom out">−</button>
@@ -131,8 +133,8 @@
                 <div class="stat-item"><span class="stat-label">Carrying</span><span class="stat-val" id="c0-carrying">0</span></div>
                 <div class="stat-item"><span class="stat-label">Delivered</span><span class="stat-val" id="c0-delivered">0</span></div>
                 <div class="stat-item"><span class="stat-label">Stored</span><span class="stat-val" id="c0-stored">0</span></div>
-                <div class="stat-item"><span class="stat-label">Brood (E/L/P)</span><span class="stat-val" id="c0-brood">0/0/0</span></div>
-                <div class="stat-item"><span class="stat-label">Gen (avg/max)</span><span class="stat-val" id="c0-gen">1.0/1</span></div>
+                <div class="stat-item"><button type="button" class="term-link" data-term="brood">Brood (E/L/P)</button><span class="stat-val" id="c0-brood">0/0/0</span></div>
+                <div class="stat-item"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c0-gen">1.0/1</span></div>
               </div>
             </div>
 
@@ -149,8 +151,8 @@
                 <div class="stat-item"><span class="stat-label">Carrying</span><span class="stat-val" id="c1-carrying">0</span></div>
                 <div class="stat-item"><span class="stat-label">Delivered</span><span class="stat-val" id="c1-delivered">0</span></div>
                 <div class="stat-item"><span class="stat-label">Stored</span><span class="stat-val" id="c1-stored">0</span></div>
-                <div class="stat-item"><span class="stat-label">Brood (E/L/P)</span><span class="stat-val" id="c1-brood">0/0/0</span></div>
-                <div class="stat-item"><span class="stat-label">Gen (avg/max)</span><span class="stat-val" id="c1-gen">1.0/1</span></div>
+                <div class="stat-item"><button type="button" class="term-link" data-term="brood">Brood (E/L/P)</button><span class="stat-val" id="c1-brood">0/0/0</span></div>
+                <div class="stat-item"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c1-gen">1.0/1</span></div>
               </div>
             </div>
           </div>
@@ -222,7 +224,7 @@
 
           <div class="chart-wrap">
             <div class="chart-head">
-              <span>Mean trait genes (0–7)</span>
+              <button type="button" class="term-link" data-term="genes">Mean trait genes (0–7)</button>
               <select id="select-gene-colony" aria-label="Colony shown on genes chart">
                 <option value="0" selected>Colony A</option>
                 <option value="1">Colony B</option>
@@ -242,9 +244,9 @@
           <div id="inspector-detail" class="hidden">
             <div class="inspector-meta">
               <div><span class="stat-label">Ant ID</span><div class="stat-val" id="insp-id">—</div></div>
-              <div><span class="stat-label">Colony / Brain</span><div class="stat-val" id="insp-colony">—</div></div>
+              <div><button type="button" class="term-link" data-term="colony-brain">Colony / Brain</button><div class="stat-val" id="insp-colony">—</div></div>
               <div><span class="stat-label">Activity</span><div class="stat-val" id="insp-state">—</div></div>
-              <div><span class="stat-label">Age / Energy</span><div class="stat-val" id="insp-vitals">—</div></div>
+              <div><button type="button" class="term-link" data-term="age-energy">Age / Energy</button><div class="stat-val" id="insp-vitals">—</div></div>
             </div>
             <div id="insp-genes" class="gene-bars"></div>
             <div id="insp-net-summary" class="status-line"></div>
@@ -311,6 +313,16 @@
     <div class="btn-row">
       <button type="button" id="btn-back-living-coming">Return to Living Colony</button>
     </div>
+  </section>
+
+  <!-- What the words on the page mean. The simulation keeps running behind it. -->
+  <section id="view-glossary" class="panel-view hidden">
+    <div class="panel-head">
+      <h2>Glossary</h2>
+      <button type="button" id="btn-back-glossary">Back</button>
+    </div>
+    <p class="note-box">The colony keeps running while you read.</p>
+    <div id="glossary-terms"></div>
   </section>
 
   <!-- Simple Arena view (active when arena/index.js is present) -->

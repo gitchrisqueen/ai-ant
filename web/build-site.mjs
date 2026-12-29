@@ -368,6 +368,11 @@ export async function buildSite(options = {}) {
       exports: ["applyActions", "STRATEGIST_TOOLS"],
     },
     {
+      id: "./glossary.js",
+      src: readFileSync(join(webDir, "glossary.js"), "utf8"),
+      exports: ["renderGlossary", "GLOSSARY", "GLOSSARY_IDS"],
+    },
+    {
       id: "./stroke.js",
       src: readFileSync(join(webDir, "stroke.js"), "utf8"),
       exports: ["strokePoints"],

@@ -17,6 +17,7 @@ import { applyActions } from "./strategist-apply.js";
 import { AI_MODELS } from "./flags.js";
 import { createCamera, MAX_ZOOM } from "./camera.js";
 import { strokePoints } from "./stroke.js";
+import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay } from "./runlog.js";
 import { buildWorld, createCheck, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
 import { createRenderer } from "./renderer.js";
@@ -1687,6 +1688,7 @@ async function boot() {
   }
 
   async function openArenaView() {
+    if (activeArenaCancel) return; // a match is running: leave its controls as they are
     const mod = await tryLoadArenaModule();
     if (!mod) {
       arenaStatus.textContent =
@@ -1832,8 +1834,37 @@ async function boot() {
     }
   }
 
+  // The glossary is something to look up, so leaving it puts the visitor back where they were.
+  const viewGlossary = document.getElementById("view-glossary");
+  renderGlossary(document.getElementById("glossary-terms"));
+  let cameFrom = { mode: "living", scroll: 0, focus: null };
+
+  function openGlossary(id) {
+    if (state.activeMode !== "glossary") {
+      cameFrom = { mode: state.activeMode, scroll: window.scrollY, focus: document.activeElement };
+      switchMode("glossary");
+    }
+    const entry = id && document.getElementById(`term-${id}`);
+    if (!entry) return window.scrollTo(0, 0);
+    entry.focus({ preventScroll: true });
+    entry.scrollIntoView({ block: "center" });
+  }
+
+  function closeGlossary() {
+    const { mode, scroll, focus } = cameFrom;
+    switchMode(mode);
+    window.scrollTo(0, scroll);
+    focus?.focus({ preventScroll: true });
+  }
+
+  for (const link of document.querySelectorAll("[data-term]")) {
+    link.addEventListener("click", () => openGlossary(link.dataset.term));
+  }
+  document.getElementById("btn-back-glossary").addEventListener("click", closeGlossary);
+
   function switchMode(mode) {
-    if (mode !== "arena" && typeof activeArenaCancel === "function") {
+    // An Arena match keeps running behind the glossary
+    if (mode !== "arena" && mode !== "glossary" && typeof activeArenaCancel === "function") {
       activeArenaCancel();
     }
     state.activeMode = mode;
@@ -1848,6 +1879,7 @@ async function boot() {
     viewLiving.classList.toggle("hidden", mode !== "living");
     viewComing.classList.toggle("hidden", !(mode in COMING_MODES));
     viewArena.classList.toggle("hidden", mode !== "arena");
+    viewGlossary.classList.toggle("hidden", mode !== "glossary");
 
     if (mode in COMING_MODES) {
       comingTitle.textContent = COMING_MODES[mode].title;
@@ -1858,7 +1890,12 @@ async function boot() {
   }
 
   for (const b of modeBtns) {
-    b.addEventListener("click", () => switchMode(b.dataset.mode));
+    b.addEventListener("click", () => {
+      const mode = b.dataset.mode;
+      if (mode === "glossary") openGlossary();
+      else if (state.activeMode === "glossary" && mode === cameFrom.mode) closeGlossary();
+      else switchMode(mode);
+    });
   }
   document.getElementById("btn-back-living-coming").addEventListener("click", () => switchMode("living"));
   document.getElementById("btn-back-living-arena").addEventListener("click", () => switchMode("living"));
@@ -1961,7 +1998,8 @@ async function boot() {
 
   function tickLoop(now) {
     requestAnimationFrame(tickLoop);
-    if (state.activeMode !== "living" || !state.world) {
+    const behindGlossary = state.activeMode === "glossary";
+    if ((state.activeMode !== "living" && !behindGlossary) || !state.world) {
       lastFrameMs = now;
       return;
     }
@@ -2006,6 +2044,12 @@ async function boot() {
 
     // Copy the world out only when it changed, then draw
     if (state.stale) readAllBuffers();
+    // Nothing to draw behind the glossary, but history and the strategist go on
+    if (behindGlossary) {
+      sampleHistoryIfNeeded(false);
+      maybePollStrategist(now);
+      return;
+    }
     const selectedRec = findSelectedAntRecord();
 
     const renderStart = performance.now();
