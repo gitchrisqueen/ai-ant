@@ -6,7 +6,8 @@ import { loadArenaEngine } from "../arena/loader.mjs";
 import { mountArenaViewer } from "./arena-view.js";
 import { encodeLink, decodeLink, MATCH_MAX_ANTS } from "./arena-match.js";
 
-const NOTE = "This link does not name this version of the engine, so the match can end differently.";
+const OTHER = "This match link was made with another version of the simulation. The match still plays, but it may not end the same way as when the link was made.";
+const NONE = "This match link does not say which version of the simulation it was made with. The match still plays, but it may not end the same way as when the link was made.";
 const BYTES = new Uint8Array([1, 2, 3]); // stands for the engine module the page loaded
 const BUILD = arena.sha256Hex(BYTES).slice(0, 16);
 const { module } = await loadArenaEngine();
@@ -54,22 +55,22 @@ test("a link from this engine says nothing", async () => {
   assert.equal(page.byId("watch-verdict").textContent, "");
 });
 
-for (const [label, extra] of [
-  ["another engine", { build: "0".repeat(16) }],
-  ["no engine", {}],
-  ["a damaged digest: markup", { build: "<img src=x onerror=alert(1)>" }],
-  ["a damaged digest: not text", { build: [BUILD] }],
+for (const [label, extra, note] of [
+  ["another engine", { build: "0".repeat(16) }, OTHER],
+  ["no engine", {}, NONE],
+  ["a damaged digest: markup", { build: "<img src=x onerror=alert(1)>" }, OTHER],
+  ["a damaged digest: not text", { build: [BUILD] }, NONE],
 ]) {
   test(`a link naming ${label} is played, with one line that says so`, async () => {
     const page = await open(linkWith(extra));
     assert.ok(page.world, "the match is played");
-    assert.equal(page.byId("watch-verdict").textContent, NOTE);
+    assert.equal(page.byId("watch-verdict").textContent, note);
     page.world.step(SPEC.ticks);
     assert.match(page.byId("watch-status").textContent, /^Finished/);
-    assert.equal(page.byId("watch-verdict").textContent, NOTE, "the line stays to the end");
+    assert.equal(page.byId("watch-verdict").textContent, note, "the line stays to the end");
     await page.byId("btn-watch-restart").fire("click");
     await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(page.byId("watch-verdict").textContent, NOTE, "and after a restart");
+    assert.equal(page.byId("watch-verdict").textContent, note, "and after a restart");
     await page.byId("btn-arena-watch").fire("click");
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(page.byId("watch-verdict").textContent, "", "a match the visitor starts has no line");

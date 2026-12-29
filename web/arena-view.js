@@ -29,7 +29,9 @@ export const DEFAULT_NETWORK_WEIGHTS = Object.freeze([
 ]);
 
 export const DEFAULT_SLIDER_VALUES = Object.freeze({ speed: 0.6, outside: 0.35, brood: 0.5 });
-export const OTHER_ENGINE_MSG = "This link does not name this version of the engine, so the match can end differently.";
+const MAY_DIFFER = "The match still plays, but it may not end the same way as when the link was made.";
+export const OTHER_ENGINE_MSG = `This match link was made with another version of the simulation. ${MAY_DIFFER}`;
+export const NO_ENGINE_MSG = `This match link does not say which version of the simulation it was made with. ${MAY_DIFFER}`;
 export const SLIDERS_INVALID_MSG = "Fix the setup to use the sliders";
 export const GENES_ADDED_MSG =
   "Moving Ant walking speed added a list called “genes” to that colony’s setup text. To go back, delete that whole list there. Picking an example replaces the whole setup.";
@@ -337,7 +339,10 @@ export function mountArenaViewer(page) {
     if (!arena) return; // the Arena view says why
     const match = decodeLink(arena, hash);
     if (match.error) el("arena-progress").textContent = match.error;
-    else tryShow({ ...match, note: match.build === engineBuild(arena) ? "" : OTHER_ENGINE_MSG }, arena, el("arena-progress"));
+    else {
+      const note = !match.build ? NO_ENGINE_MSG : match.build === engineBuild(arena) ? "" : OTHER_ENGINE_MSG;
+      tryShow({ ...match, note }, arena, el("arena-progress"));
+    }
   }
   window.addEventListener("hashchange", openLink);
   openLink();
