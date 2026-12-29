@@ -27,8 +27,9 @@ the field, and a mouse, a trackpad or a touch screen.
 On a phone, **World Tools** and **Colonies & Brains** are below the field.
 
 The clock under the field shows simulated time, as minutes and seconds. Read the times from that clock, not
-from your watch. At **4×**, half a minute on that clock takes about 8 seconds. A few seconds early or late does
-not matter: write down the time you really read, next to the number.
+from your watch. At **4×**, half a minute on that clock takes about 8 seconds. Pausing within 10
+seconds of the time on that clock is fine, which is 2 or 3 seconds of your own time. Write down the time you
+really read, next to the number.
 
 ## Set up (for every experiment)
 
