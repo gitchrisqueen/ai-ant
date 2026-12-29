@@ -175,8 +175,20 @@ async function boot() {
   const worldSize = () => ({ width: WORLD_W, height: WORLD_H, maxAnts: maxAntsCap });
   // A restart, a match, another file or link, or the visitor's own change abandons a check under way
   const btnCheckStop = document.getElementById("btn-check-stop");
-  const pending = createPending((busy) => btnCheckStop.classList.toggle("hidden", !busy));
-  btnCheckStop.addEventListener("click", () => pending.cancel("Stopped. Nothing was changed."));
+  // A link's check reports in the notice over every view; a file's beside the button that loaded it
+  const linkStatus = document.getElementById("link-status");
+  const linkProgress = document.getElementById("link-progress");
+  const btnLinkStop = document.getElementById("btn-link-stop");
+  const pending = createPending((busy) => {
+    const link = busy && pending.line === linkStatus;
+    btnCheckStop.classList.toggle("hidden", !busy || link);
+    btnLinkStop.classList.toggle("hidden", !link);
+    linkProgress.textContent = "";
+  });
+  for (const button of [btnCheckStop, btnLinkStop]) {
+    button.addEventListener("click", () => pending.cancel("Stopped. Nothing was changed."));
+  }
+  document.getElementById("btn-link-close").addEventListener("click", () => (linkStatus.textContent = ""));
   let turn = 0; // counts the addresses followed, so that an older one that was still loading gives way
   window.addEventListener("hashchange", () => turn++);
   let parked = null; // the living colony, kept as it was while a match is on the field
@@ -190,6 +202,7 @@ async function boot() {
     }
     state.worldEpoch++;
     pending.cancel();
+    linkStatus.textContent = ""; // an old answer does not follow
     const start = {
       seed: state.seed >>> 0,
       colonies: state.colonies,
@@ -1319,6 +1332,7 @@ async function boot() {
   // `status` says how it goes. Resolves to true when the replay has started.
   async function checkAndReplay(saved, token, status, what, refusal) {
     const check = createCheck(engine, saved, worldSize());
+    if (status === linkStatus) status.textContent = `Checking the ${what}…`;
     const result = await pending.run(token, status, check, {
       slice() {
         const began = performance.now();
@@ -1328,7 +1342,12 @@ async function boot() {
         while (!next.done && !expired());
         return next;
       },
-      progress: ({ tick }) => (status.textContent = `Checking the ${what}: tick ${tick} of ${saved.endTick}.`),
+      // The link's line is read aloud, so it says once that a check runs, and the count goes beside it
+      progress({ tick }) {
+        const count = `tick ${tick} of ${saved.endTick}`;
+        if (status === linkStatus) linkProgress.textContent = count;
+        else status.textContent = `Checking the ${what}: ${count}.`;
+      },
       rest: () => new Promise((resolve) => setTimeout(resolve, 0)),
     });
     if (!result) return false;
@@ -1371,7 +1390,6 @@ async function boot() {
 
   // --- A living colony as a link ---
   const btnCopyLink = document.getElementById("btn-copy-link");
-  const linkStatus = document.getElementById("link-status");
 
   async function copyColonyLink() {
     pending.cancel();
@@ -1405,8 +1423,8 @@ async function boot() {
       return;
     }
     const token = pending.claim();
-    linkStatus.closest("details").open = true;
-    setSettings(true, { remember: false }); // the answer and the Stop button are in Settings
+    // The sheet on a small screen would keep the keyboard from the notice
+    if (sheetScreen.matches && !settings.hidden) setSettings(false, { remember: false });
     const read = loaded.isStandin
       ? { error: "This colony link cannot be checked: the page is running its JavaScript stand-in. Nothing was changed." }
       : decodeColonyLink(hash, worldSize());
@@ -1417,7 +1435,6 @@ async function boot() {
         linkStatus.textContent = `This link ends on the same world. Replaying it up to tick ${read.saved.endTick}.`;
       } else if (!pending.current(token)) return;
     }
-    linkStatus.scrollIntoView({ block: "nearest" });
   }
 
   function followColonyLinks() {
@@ -2737,6 +2754,7 @@ async function boot() {
   function redrawAll() {
     state.worldEpoch++;
     pending.cancel();
+    linkStatus.textContent = ""; // an old answer does not follow
     camera.reset();
     viewChanged();
     inspEmpty.textContent = "Click any ant on the field to inspect its state and inherited genes.";

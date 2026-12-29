@@ -37,6 +37,14 @@
     </div>
   </header>
 
+  <!-- A shared link's answer and its Stop button: outside every view and Settings, so that they are always seen -->
+  <div id="link-notice" class="link-notice">
+    <p id="link-status" role="status"></p>
+    <span id="link-progress" aria-hidden="true"></span>
+    <button type="button" id="btn-link-stop" class="hidden">Stop</button>
+    <button type="button" id="btn-link-close">Close</button>
+  </div>
+
   <main>
   <div id="view-living" class="workspace">
     <section class="stage-col" aria-label="Colony field">
@@ -338,7 +346,7 @@
             <input type="file" id="input-load-run" class="hidden" accept=".json,application/json">
           </div>
           <p class="status-line" id="run-status" role="status"></p>
-          <p class="status-line" id="link-status" role="status" data-idle="A link opens only if its replay ends on the same world, which another engine version may not.">A link opens only if its replay ends on the same world, which another engine version may not.</p>
+          <p class="status-line">A link opens only if its replay ends on the same world, which another engine version may not.</p>
           <div class="btn-row"><button type="button" id="btn-check-stop" class="hidden">Stop</button></div>
         </div>
       </details>
