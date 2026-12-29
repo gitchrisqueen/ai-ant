@@ -119,3 +119,31 @@ one counts as the deeper, so the deepest dead end of a nest is never counted.
 - At least 8 of 10 nests with 400 ants are branched.
 - At most 3 of 10 nests with 50 ants are branched.
 - Every run ends with the ants it started with.
+
+## spider-group
+
+One colony of rules ants, `maxAnts` equal to the start count, key 5 = 1, and one spider released with input 6
+40 units from the nest. The run lasts until the spider is gone, at most 2,700 ticks. A spider counts as killed
+only if the engine counts it: stats slot 23 (`ant_read_stats` with room for 24), the spiders killed in the world.
+
+- 40 ants kill it in at least 9 of 10 seeds, and 6 ants in at most 1.
+- With key 13 = 0 (ants may not fight), 40 ants kill it in none, and no ant is ever coming or biting.
+- Only ants that can sense the spider fight it. After every tick, every ant whose mood byte
+  (`ant_read_moods`) is coming or biting must be within 24 units of a spider (`ant_read_creatures`), and every
+  40-ant run must have such an ant. This rests on the moods the engine reports.
+
+An engine without a spider refuses input 6, and every clause fails.
+
+## full-map
+
+The pass test of [issue 75](https://github.com/gitchrisqueen/ai-ant/issues/75), written before the fix. Two
+colonies on the full map, worlds 601 to 610, walls of radius 8, ten minutes.
+
+| Clause | Holds when |
+|---|---|
+| `edgeWalls` | With 256 walls along the top and bottom edges, a new heap appears in every two minutes and both colonies are alive at the end, in at least 9 of 10 |
+| `addByHand` | 256 walls still let food be added, and 256 heaps still let a wall be added, in 10 of 10 |
+| `spreadWalls` | With walls spread over the map until no more are accepted, a new heap appears in every two minutes, in 10 of 10 |
+
+The issue also asks that a world which never reaches a limit keeps its `ant_hash`. A scenario sees one engine
+only, so the merge gate's default check and the pull request's hash comparison cover that.

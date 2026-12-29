@@ -110,7 +110,7 @@ ant_hash(handle: u64) -> u64
 - `ant_set_founder`: gives one colony's queen these 72 genes as all three of her sets, and makes the colony's starting ants her daughters. It works only before the first step. It returns false and changes nothing if the count is not 72 or a value is not finite. Values are clamped to each gene's range.
 - Unknown brain kinds make `ant_new` return 0. The first ants are generation 0. `ant_set` with key 8 returns false if both colonies together would pass `max_ants`.
 - Width and height must divide by 4, and `max_ants` is 1 to 20,000 and at least the number of colonies. Otherwise `ant_new` returns 0.
-- `ant_read_ants` and `ant_read_things` return how many whole records they wrote, and stop when the slice is full. A world holds at most 256 things.
+- `ant_read_ants` and `ant_read_things` return how many whole records they wrote, and stop when the slice is full. A world holds at most 578 things: 256 walls, 256 food heaps, 64 dropped loads and one nest per colony. Each kind has its own limit, so a full kind never stops another.
 - `ant_read_stats` and `ant_read_genes` return 1 for a full record, else 0.
 - `ant_read_queen` writes one colony's queen: set A, set B, then her mate's set M, 72 genes each, 216 floats. It returns 1 for a full record. The slice must hold at least 216 floats; a longer one gets the 216 and nothing past them. It returns 0 and writes nothing if the handle or colony is wrong, or the slice is shorter. `ant_read_field` returns the number of cells, or 0 if the slice is too short.
 - Every read returns 0 for a bad handle and never writes past the slice.
@@ -129,7 +129,7 @@ ant_hash(handle: u64) -> u64
 
 **Extra stats:** if the slice holds 23 floats or more, three more follow: 20 deaths of old age (an ant that reaches its life span, even if it is also out of energy), 21 and 22 the sum of adults at the end of every tick so far, as `s[21] × 16,777,216 + s[22]`. A shorter slice gets the 20 floats and nothing past them.
 
-**Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). Food below 1 is refused.
+**Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). Food below 1 is refused. A wall is refused while there are 256 walls, and food while there are 256 heaps.
 
 **Walls:** an ant's path never enters or crosses a wall, whatever order ants or walls were added in, also between two walls and at the edge of the world. A wall that would overlap a nest is refused. A new wall pushes ants under it to the nearest free place. If there is none, the wall is refused.
 
@@ -213,9 +213,11 @@ These are prototype numbers, not biology. Research will replace them. The engine
 | Queen | Lays `store / 100` eggs per second while the store holds 10 or more, there is room, and an adult is alive. There is no other limit, so the colony grows and shrinks with the food it brings home. Keys 4 and 7 never change laying: they change how fast brood is fed and develops. At exactly 10 the first egg comes after 10 seconds |
 | Egg, larva, pupa | 10 s, 18 s, 12 s. A larva needs 1 food in total, and the store pays exactly that much. Once fed, it keeps developing without more food. A larva that is not yet fed and gets no food for 60 s dies |
 
-**Dropped loads:** an ant that dies while carrying, from any cause including the remove-ants tool, drops its 1 food exactly where it died. It joins the heap that covers that point, or becomes a new heap of 1 that reads with colony -2. Ants pick it up like any food. Such heaps do not count against the limits on new food appearing (16 heaps, 240 things), and one gives up its place if a wall or food needs it. At most 64 exist at a time.
+**Dropped loads:** an ant that dies while carrying, from any cause including the remove-ants tool, drops its 1 food exactly where it died. It joins the heap that covers that point, or becomes a new heap of 1 that reads with colony -2. Ants pick it up like any food. Such heaps do not count against the limit of 256 heaps or the 16 at which new food stops appearing, and nothing else takes their place. At most 64 exist at a time.
 
-**Food count:** food leaves the world only by being eaten, erased (also when a dropped load gives up its place), lost with a dead ant when its load cannot be dropped (64 dropped loads or 256 things already), or as the last part of a heap below 1. Nothing else creates or destroys it.
+**New food:** key 2 adds a heap while there are fewer than 16. It tries six places. If none is free and the world has walls in the way, it tries again on the next tick.
+
+**Food count:** food leaves the world only by being eaten, erased, lost with a dead ant when its load cannot be dropped (64 dropped loads already), or as the last part of a heap below 1. Nothing else creates or destroys it.
 
 **Colony extinction:** a colony has died out when it has no adults and no brood.
 

@@ -10,7 +10,7 @@ WebAssembly, a plain JavaScript page, an Arena where setups compete, and behavio
 | `core/` | Engine and brains (Blood) | the built module: `web/`, `arena/`, `scenarios/` |
 | `scenarios/` | Behaviour tests, benchmark, `host.mjs` loader | `web/`, `arena/`, CI |
 | `web/` | Home page (`home/`, at `/`), simulation (at `/simulation/`) and site build | releases, GitHub Pages |
-| `web/strategist/` | Optional AI model for one colony | `web/` |
+| `web/strategist/` | Optional scripted strategist and decision recorder for one colony | `web/` |
 | `arena/` | Entries, matches, ratings | `web/` |
 | `smoke/` | Smoke test of the built engine | `./dev smoke` |
 | `assets/` | Sprite sheets and the script that draws them | `web/` |
@@ -59,10 +59,9 @@ machine with the toolchain image already built. The first run also builds the im
 ## The `main` branch
 
 - Changes arrive only through a pull request. No force-push and no deletion.
-- The required checks are `blood` and, from when the repository setting is on, `behaviour`. Keep those job ids
-  and names in `ci.yml`.
-- The repository rule "require branches to be up to date" is to be switched on after the gate merges. Until
-  then the gate alone checks that the branch holds the head of `main`.
+- The required checks are `blood` and `behaviour`. Keep those job ids and names in `ci.yml`.
+- The repository rule "require branches to be up to date" is on, and the gate also checks that the branch holds
+  the head of `main`.
 - Review threads must be resolved before merge.
 - Squash merge and keep the pull request title as the commit title: CI checks it.
 - Releases create tags and GitHub Releases. They never push to `main`.
@@ -107,7 +106,7 @@ Read the file when its job comes up, whether or not your tool loads skills.
 - `./dev` builds the toolchain image only when the tag is missing. After a `Dockerfile` change,
   set `AI_ANT_IMAGE` to a new tag or remove the old image.
 - `scenarios/` and `arena/` use whatever is in `build/ant.wasm`. Rebuild after engine changes.
-- The strategist does not load from `file://`. Use `./play`, which serves the page.
+- The scripted strategist does not load from `file://`. Use `./play`, which serves the page.
 - `./play` does not rebuild a site that already exists. Use `./play --rebuild` after a change.
 - Graft, a code index tool, is optional and local. Version 0.29.0 found no definitions in `.blood`
   files, so it helps only with the JavaScript. Its `graft/` output is ignored by git.

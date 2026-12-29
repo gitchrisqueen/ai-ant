@@ -13,6 +13,11 @@ export function releasable(message) {
   );
 }
 
+const VERSION = /^v\d+\.\d+\.\d+$/;
+
+// A tag name is free text: only these characters are printed as they are.
+const escaped = (text) => text.replace(/[^\w.-]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
+
 const notFound = (error) => /HTTP 404/.test(`${error.stderr ?? ""}${error.message}`);
 
 /**
@@ -58,10 +63,15 @@ export function beforeRelease({ repo, api }) {
  * git(args) and api(path, jq, ...flags), where a null jq means the whole answer, return trimmed text and throw when the command fails.
  * Returns { release, sha, tag, message }. `tag` is set only for a rebuild that was asked for.
  */
-export function decide({ given, paused, repo, git, api }) {
+export function decide({ given, paused, repo, git, api, log = () => {} }) {
   // The only job in ci.yml is `blood`, so a successful run is a successful `blood`.
-  const passedOnMain = (sha) =>
-    api(`repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${sha}&branch=main&event=push&status=success`, ".total_count") !== "0";
+  const passedOnMain = (sha) => {
+    const runs = `repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${sha}&branch=main&event=push&status=success`;
+    // As JSON, so that a string or a missing value does not read as a number.
+    const count = api(runs, ".total_count | tojson");
+    if (!/^\d+$/.test(count)) throw new Error("Cannot read the ci runs.");
+    return Number(count) > 0;
+  };
 
   const published = (tag) => {
     try {
@@ -78,8 +88,32 @@ export function decide({ given, paused, repo, git, api }) {
     }
   };
 
+  // What is wrong with the release of a tag, or "" when nothing is. The site file is not asked for: a release made
+  // while Pages is off never gets it. An answer that cannot be read is an error.
+  const halfDone = (tag) => {
+    const read = (section) => `Read "${section}" in .claude/skills/release/SKILL.md.`;
+    const unpublished = `Half-done: tag ${tag} has no GitHub Release that is published. ${read("A tag without a release")}`;
+    let release;
+    try {
+      release = JSON.parse(api(`repos/${repo}/releases/tags/${tag}`, "{draft, assets: [.assets[] | {name, state}]}"));
+    } catch (error) {
+      if (notFound(error)) return unpublished;
+      throw error;
+    }
+    const asset = (a) => typeof a?.name === "string" && typeof a.state === "string";
+    if (typeof release?.draft !== "boolean" || !Array.isArray(release.assets) || !release.assets.every(asset)) {
+      throw new Error(`Cannot read the release of ${tag}.`);
+    }
+    if (release.draft) return unpublished;
+    const missing = ["ai-ant.html", "ai-ant.html.sha256"].filter(
+      (name) => !release.assets.some((a) => a.name === name && a.state === "uploaded"),
+    );
+    if (!missing.length) return "";
+    return `Half-done: the release ${tag} lacks ${missing.join(", ")}. ${read("Files missing after the site was deployed")}`;
+  };
+
   if (given) {
-    if (!/^v\d+\.\d+\.\d+$/.test(given)) throw new Error("The given tag is not a version tag.");
+    if (!VERSION.test(given)) throw new Error("The given tag is not a version tag.");
     const sha = git(["rev-parse", "--verify", `refs/tags/${given}^{commit}`]);
     git(["merge-base", "--is-ancestor", sha, "HEAD"]);
     requireRelease(given);
@@ -91,21 +125,38 @@ export function decide({ given, paused, repo, git, api }) {
   // Set during a rollback, so that no release can deploy over it. A run for a given tag still works.
   if (paused === "true") return { release: false, sha, tag: "", message: "Releases are paused: a rollback is open." };
   const none = (reason) => ({ release: false, sha, tag: "", message: `No release: ${reason}.` });
-  const newest = git(["tag", "--list", "v*", "--merged", "HEAD", "--sort=-v:refname"]).split("\n")[0];
+  const tags = git(["tag", "--list", "v*", "--merged", "HEAD", "--sort=-v:refname"]).split("\n").filter(Boolean);
+  const odd = tags.filter((tag) => !VERSION.test(tag));
+  const ignored = odd.length ? `Ignored, not a version tag: ${odd.map(escaped).join(" ")}` : "";
+  if (ignored) log(ignored);
+  const newest = tags.find((tag) => VERSION.test(tag));
   if (!newest) return none("there is no v* tag yet; the owner creates the baseline tag first");
-  // Publishing can fail after the tag is pushed. Without this, the next run would find nothing to do and pass.
-  requireRelease(newest);
+  // Publishing can stop halfway. Without this, the next run would find nothing to do and pass. Nothing is finished
+  // here: a person does that. A newer releasable commit goes first, so a broken release never blocks its own fix.
+  // Only the newest tag is looked at.
+  let warning = halfDone(newest);
+  // While a stop issue is open, only a tag without a release fails, as it always did.
+  if (warning && openStops(repo, api).length) {
+    requireRelease(newest);
+    warning = "";
+  }
   const messages = git(["log", "--format=%B%x00", `${newest}..HEAD`]).split("\0").map((m) => m.trim());
-  if (!messages.some(releasable)) return none(`no releasable commit since ${newest}`);
-  if (!passedOnMain(sha)) return none(`ci has not succeeded for ${sha}`);
+  const newer = messages.some(releasable);
+  if (warning && !newer) throw new Error(warning);
+  if (!newer) return none(`no releasable commit since ${newest}`);
+  if (!passedOnMain(sha)) return { ...none(`ci has not succeeded for ${sha}`), warning };
   const stops = openStops(repo, api);
   if (stops.length) return none(`stopped by open issue ${stops.join(", ")}`);
-  return { release: true, sha, tag: "", message: `Releasing from ${sha}.` };
+  return { release: true, sha, tag: "", message: `Releasing from ${sha}.`, warning };
 }
 
-const run = (cmd, args) => execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+const run = (cmd, args) => execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).replace(/\n+$/, "");
 
 const gh = (path, jq, ...flags) => run("gh", ["api", path, ...(jq ? ["--jq", jq] : []), ...flags]);
+
+function summarize(line) {
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n`);
+}
 
 function main() {
   if (process.argv.includes("--before-release")) {
@@ -118,12 +169,18 @@ function main() {
     repo: process.env.GITHUB_REPOSITORY,
     git: (args) => run("git", args),
     api: gh,
+    log: (line) => {
+      console.log(line);
+      summarize(line);
+    },
   });
   console.log(result.message);
-  // A run that releases nothing is green, so say why where the owner will see it.
-  if (process.env.GITHUB_STEP_SUMMARY && !result.release && !result.tag) {
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${result.message}\n`);
+  if (result.warning) {
+    console.log(`::warning::${result.warning}`);
+    summarize(result.warning);
   }
+  // A run that releases nothing is green, so say why where the owner will see it.
+  if (!result.release && !result.tag) summarize(result.message);
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `should_release=${result.release}\nsha=${result.sha}\ntag=${result.tag}\n`);
   }
@@ -134,6 +191,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     main();
   } catch (error) {
     console.log(`::error::${error.message.split("\n")[0]}`);
+    summarize(error.message.split("\n")[0]);
     process.exit(1);
   }
 }

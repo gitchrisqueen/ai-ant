@@ -11,7 +11,9 @@ import {
   THING_STRIDE,
   STATS_LEN,
   GENES_LEN,
+  MAX_HEAPS,
   MAX_THINGS,
+  MAX_WALLS,
 } from "./engine.js";
 import { applyActions } from "./strategist-apply.js";
 import { AI_MODELS } from "./flags.js";
@@ -969,19 +971,24 @@ async function boot() {
     const removes = state.tool === "remove-ants";
     const ants = removes ? state.world.readAnts(antsBuf) : 0;
     const ok = command({ type: "input", kind, x: wx, y: wy, value: val });
-    fieldFull.textContent = !ok && fieldIsFull() ? FIELD_FULL : "";
+    fieldFull.textContent = ok ? "" : fullMessage(state.tool);
     // Removing counts only when there were ants to remove
     const missed = ok && removes && state.world.readAnts(antsBuf) >= ants;
     if (ok && !missed) toolUsed(state.tool);
     return missed ? "missed" : ok;
   }
 
-  // Dropped loads do not count: they give up their place to anything else.
-  function fieldIsFull() {
-    let kept = 0;
+  // Why a refused tool could not add more: its own kind is full. Dropped loads are counted apart.
+  function fullMessage(tool) {
+    const full = { wall: [MAX_WALLS, "walls"], food: [MAX_HEAPS, "food heaps"] }[tool];
+    if (!full) return "";
+    const [limit, name] = full;
+    let count = 0;
     const n = state.world.readThings(thingsBuf);
-    for (let i = 0; i < n; i++) if (thingsBuf[i * THING_STRIDE + 4] !== -2) kept++;
-    return kept >= MAX_THINGS;
+    for (let o = 0; o < n * THING_STRIDE; o += THING_STRIDE) {
+      if (thingsBuf[o] === TOOL_TO_KIND[tool] && thingsBuf[o + 4] !== -2) count++;
+    }
+    return count >= limit ? `The field already has ${limit} ${name}. Erase some first.` : "";
   }
 
   // One gesture at a time: "paint" uses the tool, "tap" waits to see whether a touch is a tap,
@@ -1125,7 +1132,6 @@ async function boot() {
   const fieldCursor = document.getElementById("field-cursor");
   const fieldStatus = document.getElementById("field-status");
   const fieldFull = document.getElementById("field-full");
-  const FIELD_FULL = `The field is full: it holds ${MAX_THINGS} walls, food heaps and nests. Erase something first.`;
   const cursor = { x: WORLD_W / 2, y: WORLD_H / 2 };
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const TOOL_DONE = { food: "Food added", wall: "Wall added", erase: "Erased", "remove-ants": "Ants removed", "wipe-scent": "Scent wiped" };
@@ -1154,7 +1160,7 @@ async function boot() {
     const where = `at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}`;
     if (accepted === "nest") fieldStatus.textContent = "Zoomed in on the nest. Press 0 for the whole field.";
     else if (accepted === "missed") fieldStatus.textContent = `No ants ${where}: none were removed.`;
-    else if (accepted === false && fieldFull.textContent) fieldStatus.textContent = FIELD_FULL;
+    else if (accepted === false && fieldFull.textContent) fieldStatus.textContent = fieldFull.textContent;
     else if (accepted === false && state.tool === "wall") fieldStatus.textContent = `No wall ${where}: it was refused. A wall cannot cover a nest.`;
     else if (accepted === false && state.tool === "food") fieldStatus.textContent = `No food added ${where}: it was refused.`;
     else if (state.tool !== "inspect") fieldStatus.textContent = `${TOOL_DONE[state.tool]} ${where}.`;
