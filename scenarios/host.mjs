@@ -107,6 +107,8 @@ export const REQUIRED_FUNCTION_EXPORTS = Object.freeze([
   "ant_read_stats",
   "ant_read_genes",
   "ant_read_queen",
+  "ant_read_creatures",
+  "ant_read_moods",
   "ant_input",
   "ant_set",
   "ant_set_founder",
@@ -399,12 +401,11 @@ export async function loadEngine(bytes) {
         return count;
       },
 
-      // Both predator reads are optional: an engine without them returns 0.
       readCreatures(f32) {
         if (!(f32 instanceof Float32Array)) {
           throw new TypeError("readCreatures expects a Float32Array");
         }
-        if (freed || typeof e.ant_read_creatures !== "function") return 0;
+        if (freed) return 0;
         const ptr = ensureScratch(f32.byteLength);
         const count = e.ant_read_creatures(handle, ptr, f32.length) >>> 0;
         const floats = Math.min(count * CREATURE_STRIDE, f32.length);
@@ -419,7 +420,7 @@ export async function loadEngine(bytes) {
         if (!(u8 instanceof Uint8Array)) {
           throw new TypeError("readMoods expects a Uint8Array");
         }
-        if (freed || typeof e.ant_read_moods !== "function") return 0;
+        if (freed) return 0;
         const ptr = ensureScratch(u8.byteLength);
         const count = e.ant_read_moods(handle, ptr, u8.length) >>> 0;
         const bytesRead = Math.min(count, u8.length);

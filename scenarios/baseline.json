@@ -11,6 +11,6 @@
     "queen": "pass",
     "dig-size": "known-failure",
     "dig-branches": "known-failure",
-    "spider-group": "known-failure"
+    "spider-group": "pass"
   }
 }
