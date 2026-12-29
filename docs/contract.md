@@ -73,7 +73,7 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 | 8 | Energy, 0 to 1 |
 | 9 | Crowding, 0 to 1 |
 
-**Network layout:** hidden `h` reads input `i` through gene `8 + h*10 + i`, with bias `48 + h`. Output `o` reads hidden `h` through gene `52 + o*4 + h`, with bias `64 + o`. Tanh on both layers. Output 0 is the tanh value. Outputs 1 and 2 are `(tanh + 1) / 2`.
+**Network layout:** hidden `h` reads input `i` through gene `8 + h*10 + i`, with bias `48 + h`. Output `o` reads hidden `h` through gene `52 + o*4 + h`, with bias `64 + o`. Tanh on both layers. Output 0 is the tanh value. Outputs 1 and 2 are `(tanh + 1) / 2`. `fast_tanh` returns a finite float from -1 to 1 inclusive (`-1 <= r <= 1`) for every input, including NaN and infinity.
 
 **Angles:** heading 0 points along +x and grows toward +y, which is down the screen. A positive turn, and a positive sine in inputs 3 and 5, means to the ant's right.
 
@@ -144,6 +144,8 @@ ant_hash(handle: u64) -> u64
 | 9 | How parents are picked, whole world: 0 best carriers, 1 at random. Default 0 | 0 or 1 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes. Key 9 set to 1 is the control for any claim about evolution.
+
+**Helper ranges:** `rng_u01` maps any 32-bit unsigned word to a float from 0 up to, not including, 1 (`0 <= v < 1`). `wrap_tau` maps any finite angle in radians to a float from 0 to 2π inclusive (`0 <= v <= 2π`; a tiny negative angle plus 2π rounds to 2π in 32-bit float).
 
 ## One tick, in this order
 

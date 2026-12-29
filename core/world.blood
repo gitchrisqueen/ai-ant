@@ -68,7 +68,9 @@ priv fn mix32(v: u32) -> u32 {
     if out == 0u32 { 0x9E37_79B9u32 } else { out }
 }
 
-priv fn rng_u01(r: u32) -> f32 {
+priv fn rng_u01(r: u32) -> f32
+    ensures { v => v >= 0.0f32 && v < 1.0f32 }
+{
     (r >> 8u32).to_f32() * (1.0f32 / 16_777_216.0f32)
 }
 
@@ -80,7 +82,9 @@ priv fn clamp_u32(v: u32, lo: u32, hi: u32) -> u32 {
     if v < lo { lo } else if v > hi { hi } else { v }
 }
 
-priv fn wrap_tau(a: f32) -> f32 {
+priv fn wrap_tau(a: f32) -> f32
+    ensures { v => v >= 0.0f32 && v <= std.f32.TAU }
+{
     let tau = std.f32.TAU
     let v = a
     if v >= tau { v -= tau }
