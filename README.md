@@ -18,11 +18,11 @@ WebAssembly. [What is tested](#tests-and-checks) · [What it cannot do](#limits)
 
 ## Your first 30 seconds
 
-- **Watch trails form.** On a first visit, the first simulated minute runs at `16×` (for up to 8 seconds), then drops to `1×` (or press **Go to 1× now**). No ant has a plan: simple local rules form the lines between nest and food.
-- **Follow the three steps** above the field: **Add wall** across a line of ants, **Add food** in a new spot, then **Remove ants** to see if the colony recovers.
-- **Look closer.** Scroll or pinch to zoom in, click an ant to see its genes in **Settings**, view **Inside the nest** beside the field, or open **Glossary** for any term.
-- **Watch a match.** Open **Arena** and press **Watch match** to pit two setups against each other on the same map, or open **Change this colony** to tune three sliders first.
-- **Change the world.** Open **Settings** (behind **Menu** on a phone) to switch between one or two colonies, pick **Rules** or **Neural network** brains, adjust sliders, turn on a scripted strategist, or save and replay a run.
+- **Watch trails form.** The first simulated minute runs fast, then slows to `1×`. Simple rules make the lines between nest and food.
+- **Try the three steps.** Use **Add wall**, **Add food** and **Remove ants** above the field.
+- **Look closer.** Zoom in, click an ant, or read **Inside the nest** beside the field.
+- **Watch a match.** Open **Arena**, tune a colony if you like, and press **Watch match**.
+- **Change the rules.** Open **Settings** (under **Menu** on a phone) for brains, sliders, a strategist and recordings.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-close-light.webp">
@@ -35,7 +35,7 @@ WebAssembly. [What is tested](#tests-and-checks) · [What it cannot do](#limits)
 |---|---|
 | Curious | [Start the simulation](https://gitchrisqueen.github.io/ai-ant/simulation/) |
 | A teacher or student | [Three experiments for a class](docs/classroom.md) and the [notes on real ants](docs/research/ants.md) |
-| Competing in the Arena | [Make and test a colony setup](arena/README.md) (plain JSON or browser sliders) |
+| Someone who likes to compete | [Make and test a colony setup](arena/README.md) (plain JSON or browser sliders) |
 | A developer | [CONTRIBUTING.md](CONTRIBUTING.md), [the specification](docs/contract.md), [the engine](core/README.md) and [the page](web/README.md) |
 | An AI agent | [AGENTS.md](AGENTS.md) for the rules, folder map and commands; [CONTRIBUTING.md](CONTRIBUTING.md) for pull requests |
 

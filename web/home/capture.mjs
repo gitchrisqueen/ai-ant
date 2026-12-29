@@ -109,7 +109,7 @@ async function at(page, fx, fy) {
 async function stage(page) {
   await page.click('[data-speed="16"]');
   await untilTick(page, 900);
-  // The side panel's buttons: the phone's quick bar has the same tools, hidden at this size.
+  // The tool bar's buttons below the field: the phone's quick bar has the same tools, hidden at this size.
   await page.click('.tool-btn[data-tool="food"]');
   await page.mouse.click(...(await at(page, 0.6, 0.2)));
   await page.click('.tool-btn[data-tool="wall"]');
@@ -169,8 +169,10 @@ async function stills(theme) {
   await zoom(page, 0.73, 0.66, 4.5);
   save(`close-${theme}.webp`, await encode(await shot(page, "#colony-canvas"), { width: 800, quality: 0.72 }));
 
-  // Colony A's card down to colony B's first counts, in a window narrow enough for the text to stay
-  // readable on a phone. The page shows this picture in a 4:3 box, so it is taken in that shape.
+  // Colony A's card down to colony B's first counts inside Settings, in a window narrow enough
+  // for the text to stay readable on a phone. The page shows this picture in a 4:3 box.
+  await page.click("#btn-settings");
+  await page.locator("#settings").waitFor({ state: "visible" });
   await page.setViewportSize({ width: 300, height: 1000 });
   await page.clock.runFor(500);
   const cards = page.locator(".colony-block");
@@ -181,11 +183,24 @@ async function stills(theme) {
   if (b.y + b.height > clip.y + clip.height) throw new Error("Colony B's brain is outside the compare picture.");
   save(`compare-${theme}.webp`, await encode(await page.screenshot({ clip, animations: "disabled" }), { quality: 0.86 }));
 
-  // The two entries and the button, without the JSON boxes between them.
+  // The Watch match button and the two colony setups, without the extra notes or folds below them.
+  await page.setViewportSize({ width: 1640, height: 1000 });
+  await page.click("#btn-settings-close");
   await page.click('[data-mode="arena"]');
   await page.locator("#arena-controls").waitFor({ state: "visible" });
   await page.setViewportSize({ width: 420, height: 1000 });
-  await page.addStyleTag({ content: "#arena-controls textarea, #arena-controls .arena-grid p { display: none; }" });
+  await page.evaluate(() => {
+    for (const d of document.querySelectorAll("#arena-controls .arena-tune")) d.open = false;
+  });
+  await page.addStyleTag({
+    content: [
+      "#arena-controls .arena-go p,",
+      "#arena-controls .arena-fold:not(.arena-tune),",
+      "#arena-controls .arena-slider-note,",
+      "#arena-options,",
+      "#arena-replay { display: none; }",
+    ].join(" "),
+  });
   await page.clock.runFor(500);
   save(`arena-${theme}.webp`, await encode(await shot(page, "#arena-controls"), { shape: 4 / 3, quality: 0.82 }));
   await context.close();
