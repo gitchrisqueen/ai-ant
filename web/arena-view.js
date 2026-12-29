@@ -173,10 +173,17 @@ export function mountArenaViewer(page) {
   let rows = [];
   let fileToken = 0;
 
+  // "" when the file came from the engine that is loaded, else what to say before any replay.
+  function buildWarning(recordedSha256, arena) {
+    if (page.isStandin) return "";
+    moduleSha256 ??= arena.sha256Hex(page.moduleBytes);
+    return recordedSha256 === moduleSha256 ? "" : "Warning: this file was not recorded with this engine build, so a replay here cannot check it.";
+  }
+
   function show({ a, b, spec, recorded = null }, arena) {
     if (page.isStandin) throw new Error(NO_STANDIN);
     const names = [a.name, b.name];
-    if (recorded) moduleSha256 ??= arena.sha256Hex(page.moduleBytes);
+    const warning = recorded ? buildWarning(recorded.moduleSha256, arena) : "";
     let shown = "";
     const onStep = ({ tick, stats, result }) => {
       el("watch-clock").textContent = `${clock(tick)} of ${clock(spec.ticks)} (tick ${tick} of ${spec.ticks})`;
@@ -208,8 +215,9 @@ export function mountArenaViewer(page) {
     const watch = createWatch(arena, page.engine, a, b, spec, onStep);
     current?.watch.cancel();
     current = { watch, a, b, spec, recorded };
-    el("watch-verdict").textContent = recorded ? "Replaying a recorded match. At the end the page says whether it went the same way." : "";
-    delete el("watch-verdict").dataset.same;
+    el("watch-verdict").textContent = warning || (recorded ? "Replaying a recorded match. At the end the page says whether it went the same way." : "");
+    if (warning) el("watch-verdict").dataset.same = "unknown";
+    else delete el("watch-verdict").dataset.same;
     el("watch-details").classList.add("hidden");
     page.showMatch(watch.world, [a.brain, b.brain], () => show(current, arena));
     bar.classList.remove("hidden"); // first, so that the status is read aloud
@@ -283,7 +291,7 @@ export function mountArenaViewer(page) {
     btnRow.disabled = page.isStandin;
     if (rows.length) rowSelect.selectedIndex = 0;
     showRow();
-    replayStatus.textContent = read.error ?? `${rows.length} matches. Pick one and watch it.`;
+    replayStatus.textContent = read.error ?? `${rows.length} matches. Pick one and watch it. ${buildWarning(read.moduleSha256, arena)}`.trim();
   });
 
   // A narrow list cuts a long row off, so the chosen one is written out under it.
