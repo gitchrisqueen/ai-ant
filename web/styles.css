@@ -1076,6 +1076,10 @@ input[type="range"]:disabled {
   width: 100%;
 }
 
+.arena-ai textarea[hidden] {
+  display: none;
+}
+
 /* The message can hold a long name without a space. */
 .arena-ai-out {
   white-space: pre-line;
