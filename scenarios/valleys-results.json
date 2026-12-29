@@ -2,6 +2,8 @@
   "experiment": "valleys",
   "timestamp": "2026-12-29T13:44:18.746Z",
   "wasmSha256": "b09320f8b6cff1e919ce96fe2a3e91028f40ca4f8a36659ff738556fb8c9d220",
+  "engineCommit": "d8fd415e997bed3a7669ad1d9e8cae26941a505a",
+  "jobs": 3,
   "elapsedSeconds": 1151,
   "passRule": {
     "evolution": "20 new lines, 8 generations (Trial B settings): in both near and far worlds, the selected line's mean speed gene (gene 0) and the random-parent control's mean speed gene differ in the same direction in at least 16 of 20 lines.",
