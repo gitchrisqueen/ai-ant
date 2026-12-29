@@ -289,8 +289,10 @@ An AI assistant gets the rules once, answers once, and the engine runs the match
 - `arena/setup.js` exports `rulesText()` and `convertAnswer(text, checkEntry)`, which returns
   `{ ok, entry, defaulted, errors }`. The answer is `{ "name", "why", "body": {8 genes}, "start": {"foragers", "scent", "brood"} }`.
 - The pasted text is at most 16 KiB, checked before parsing, and is read with `JSON.parse` only. Text and code marks
-  around the object are ignored. Refused: an object inside a list, more than one object, a name written twice, an
-  unknown name, a value out of range. A missing number gets its default. If no `body` number is given, the entry has no
+  around the object are ignored: the whole text is read, or else the part from the first `{` to the last `}`, so
+  braces in the words around it get the answer refused. Refused too: a list or a single value, a name written twice, an
+  unknown name, a value out of range, a control character in the name, and in the name or reason a character that is
+  not seen (U+0080 to U+009F, U+061C, U+2028, U+2029). A missing number gets its default. If no `body` number is given, the entry has no
   `genes`, so the seed draws the founders around the defaults, as with the page's sliders.
 - The result is an entry of format 1, brain 0, author `ai-assistant`; `why` becomes `notes`. `checkEntry` decides. No
   new saved or shared format.
