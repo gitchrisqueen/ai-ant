@@ -74,10 +74,10 @@ one counts as the deeper, so the deepest dead end of a nest is never counted.
 
 One colony of rules ants, `maxAnts` equal to the start count, key 5 = 1, and one spider released with input 6
 40 units from the nest. The run lasts until the spider is gone, at most 2,700 ticks. A spider counts as killed
-if a food heap of more than 20 lies where it last stood.
+only if the engine counts it: stats slot 23 (`ant_read_stats` with room for 24), the spiders killed in the world.
 
 - 40 ants kill it in at least 9 of 10 seeds, and 6 ants in at most 1.
-- With key 13 = 0 (ants may not fight), 40 ants kill it in none.
+- With key 13 = 0 (ants may not fight), 40 ants kill it in none, and no ant is ever coming or biting.
 - Only ants that can sense the spider fight it. After every tick, every ant whose mood byte
   (`ant_read_moods`) is coming or biting must be within 24 units of a spider (`ant_read_creatures`), and every
   40-ant run must have such an ant. This rests on the moods the engine reports.
