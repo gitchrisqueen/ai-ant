@@ -46,6 +46,28 @@ const WATCH = `(() => {
   }
 })()`;
 
+// The part of the colony canvas inside its edges and the viewport, or null if it is not rendered there.
+const CANVAS_AREA = `(() => {
+  const canvas = document.getElementById("colony-canvas");
+  if (!canvas?.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })) return null;
+  const box = canvas.getBoundingClientRect();
+  const x = Math.max(box.left + 2, 0);
+  const y = Math.max(box.top + 2, 0);
+  const width = Math.min(box.right - 2, innerWidth) - x;
+  const height = Math.min(box.bottom - 2, innerHeight) - y;
+  return width >= 1 && height >= 1 ? { x: x + scrollX, y: y + scrollY, width, height, scale: 1 } : null;
+})()`;
+
+// Whether a base64 PNG has more than one colour. It runs in the page, which can decode it.
+const VARIED = `async (data) => {
+  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+  const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+  const pen = new OffscreenCanvas(image.width, image.height).getContext("2d");
+  pen.drawImage(image, 0, 0);
+  const pixels = new Uint32Array(pen.getImageData(0, 0, image.width, image.height).data.buffer);
+  return pixels.some((pixel) => pixel !== pixels[0]);
+}`;
+
 /** Serves `folder` under /ai-ant/, as GitHub Pages does, so that a path from the root fails. */
 export async function serve(folder) {
   const root = resolve(folder);
@@ -97,7 +119,12 @@ async function launch(deadline) {
     clearTimeout(overall);
     process.off("SIGINT", interrupted).off("SIGTERM", interrupted);
     kill();
-    await exited;
+    // A helper that left the group can hold the pipe open, and then "close" never comes.
+    let timer;
+    await Promise.race([exited, new Promise((done) => (timer = setTimeout(done, 5000)))]);
+    clearTimeout(timer);
+    kill();
+    child.stderr?.destroy();
     rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   };
   let socket;
@@ -199,7 +226,8 @@ async function open(chrome, url, problems) {
   const { errorText } = await chrome.send("Page.navigate", { url }, sessionId);
   if (errorText) problems.push(`${url}: ${errorText}`);
   else if (!(await until(() => loaded))) problems.push(`${url}: the page did not finish loading`);
-  return { evaluate, until, close: () => chrome.send("Target.closeTarget", { targetId }) };
+  const capture = async (clip) => (await chrome.send("Page.captureScreenshot", { format: "png", clip }, sessionId)).data;
+  return { evaluate, until, capture, close: () => chrome.send("Target.closeTarget", { targetId }) };
 }
 
 async function simulation(page, url, expect, problems) {
@@ -224,6 +252,15 @@ async function simulation(page, url, expect, problems) {
     return instances > 0 && steps > before;
   };
   if (!(await page.until(stepping, 5000))) report("no WebAssembly engine was seen stepping in the browser");
+  let fault;
+  const visible = async () => {
+    const area = await page.evaluate(CANVAS_AREA);
+    if (!area) fault = "the colony canvas is not visible";
+    else if (!(await page.evaluate(`(${VARIED})(${JSON.stringify(await page.capture(area))})`))) fault = "the colony canvas is one flat colour";
+    else return true;
+    return false;
+  };
+  if (!(await page.until(visible, 10_000))) report(fault);
   const press = () => page.evaluate('document.getElementById("btn-pause").click()');
   await press();
   await wait(300);

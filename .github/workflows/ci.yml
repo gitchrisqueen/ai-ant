@@ -185,7 +185,12 @@ jobs:
       - name: All behaviour scenarios, 10 seeds, against the baseline
         if: steps.changes.outputs.run != 'false'
         run: |
-          # run.mjs exits 1 on the known failure too: the baseline decides.
+          # run.mjs exits 0 when all pass and 1 when a scenario failed, as the known failure does: then the baseline decides.
           rm -f build/scenarios.json
-          node scenarios/run.mjs --no-bench --jobs 3 || true
+          status=0
+          node scenarios/run.mjs --no-bench --jobs 3 || status=$?
+          if [ "$status" -gt 1 ]; then
+            echo "::error::The scenario runner stopped with exit status $status."
+            exit 1
+          fi
           node scenarios/check-baseline.mjs

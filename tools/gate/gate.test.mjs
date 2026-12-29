@@ -82,6 +82,19 @@ test("CI fails the defaults step when the base cannot be read", () => {
   assert.equal(run.status, 1, run.stdout + run.stderr);
 });
 
+test("CI accepts only the scenario runner's documented exit statuses", () => {
+  const yml = readFileSync(".github/workflows/ci.yml", "utf8");
+  const script = yml.split("- name: All behaviour scenarios, 10 seeds")[1].split("run: |\n")[1].split("\n      - name:")[0];
+  const fake = join(temp, "fake-node");
+  write(fake, "node", '#!/bin/sh\n[ "$1" = scenarios/run.mjs ] && exit "$FAKE_EXIT"\nexit 0\n');
+  chmodSync(join(fake, "node"), 0o755);
+  const status = (exit) =>
+    spawnSync("bash", ["-ec", script], { cwd: fake, env: { ...process.env, PATH: `${fake}${delimiter}${process.env.PATH}`, FAKE_EXIT: String(exit) } }).status;
+  assert.equal(status(0), 0);
+  assert.equal(status(1), 0);
+  for (const exit of [2, 3, 134]) assert.equal(status(exit), 1, `exit ${exit}`);
+});
+
 const fakeEngine = (salt) => ({
   create({ seed }) {
     let tick = 0;
@@ -111,6 +124,14 @@ test("an engine that rejects an input fails the defaults check", () => {
   assert.throws(() => firstDifference(fakeEngine(() => 0), rejects), /rejected input/);
 });
 
+test("a version bump does not hide an input rejected in a later world", () => {
+  const changed = fakeEngine(() => 1);
+  const later = {
+    create: (options) => ({ ...changed.create(options), input: () => options.colonies !== 2 }),
+  };
+  assert.throws(() => firstDifference(fakeEngine(() => 0), later), /rejected input/);
+});
+
 test("the built engine accepts every input the defaults check feeds it", async () => {
   const engine = await loadEngine(readFileSync("build/ant.wasm"));
   for (const { options } of WORLDS) {
@@ -129,8 +150,12 @@ const skip = !hasChrome && !process.env.CI && "no Chrome on this machine";
 const WASM = Buffer.from("0061736d0100000001060160017f017f03020100070c0108616e745f7374657000000a0601040020000b", "hex");
 const HOME = '<!doctype html><link rel="icon" href="data:,"><p>home</p><script>document.documentElement.dataset.ready = "yes";</script>';
 
-const page = ({ standin = false, extra = "", engine = true } = {}) => `<!doctype html><link rel="icon" href="data:,">
+const page = ({ standin = false, extra = "", engine = true, style = "", paint = true } = {}) => `<!doctype html><link rel="icon" href="data:,">
+<style>${style}</style><canvas id="colony-canvas" width="200" height="100"></canvas>
 <button id="btn-pause">Pause</button><script>
+const pen = document.getElementById("colony-canvas").getContext("2d");
+pen.fillStyle = "#963"; pen.fillRect(0, 0, 200, 100);
+${paint ? 'pen.fillStyle = "#222"; pen.fillRect(50, 25, 40, 30);' : ""}
 let tick = 0, paused = false, step = (n) => n;
 ${engine ? 'fetch("./s.wasm").then((r) => r.arrayBuffer()).then((b) => { step = new WebAssembly.Instance(new WebAssembly.Module(b)).exports.ant_step; });' : ""}
 setInterval(() => { if (!paused) tick += step(1); }, 20);
@@ -155,6 +180,22 @@ async function problemsOf(name, simulation, expect = { commit: "abc1234" }, { ho
 
 test("browser check: a good site passes", { skip }, async () => {
   assert.equal(await problemsOf("good", page()), "");
+});
+
+test("browser check: a colony that nobody can see", { skip }, async () => {
+  const hidden = {
+    visibility: "#colony-canvas { visibility: hidden; }",
+    opacity: "#colony-canvas { opacity: 0; }",
+    display: "#colony-canvas { display: none; }",
+    size: "#colony-canvas { width: 0; height: 0; }",
+    outside: "#colony-canvas { position: fixed; left: -900px; }",
+  };
+  for (const [name, style] of Object.entries(hidden)) {
+    assert.match(await problemsOf(`unseen-${name}`, page({ style })), /colony canvas is not visible/, name);
+  }
+  assert.match(await problemsOf("flat", page({ paint: false })), /colony canvas is one flat colour/);
+  const covered = page({ style: "body::after { content: ''; position: fixed; inset: 0; background: #fff; }" });
+  assert.match(await problemsOf("covered", covered), /colony canvas is one flat colour/);
 });
 
 test("browser check: a page that throws", { skip }, async () => {
@@ -191,6 +232,22 @@ test("browser check: a clock that stands still", { skip }, async () => {
   assert.match(await problemsOf("still", page({ extra: "paused = true;" })), /tick count does not rise/);
 });
 
+test("browser check: cleanup does not wait for ever on a pipe that stays open", async () => {
+  // The helper leaves the process group and keeps Chrome's stderr open.
+  write(temp, "stuck-chrome", "#!/bin/sh\nsetsid sleep 25 &\nsleep 1\nexit 1\n");
+  chmodSync(join(temp, "stuck-chrome"), 0o755);
+  const before = process.env.CHROME;
+  process.env.CHROME = join(temp, "stuck-chrome");
+  const started = Date.now();
+  try {
+    await assert.rejects(check("http://127.0.0.1:9/", { commit: "abc1234" }), /Chrome stopped/);
+  } finally {
+    if (before === undefined) delete process.env.CHROME;
+    else process.env.CHROME = before;
+  }
+  assert.ok(Date.now() - started < 15_000, `took ${Date.now() - started} ms`);
+});
+
 // --- the gate itself, on a throwaway repository with a stand-in for gh ---
 
 const origin = join(temp, "origin.git");
@@ -204,13 +261,19 @@ const STUBS = {
   dev: `#!/usr/bin/env bash
 set -e
 mkdir -p build && echo module > build/ant.wasm
+if grep -q RESTORE web/app.js; then git show main:web/app.js > web/app.js; fi
+if grep -q STAGE web/app.js; then git show main:web/app.js > web/app.js; git add web/app.js; fi
+if grep -q HIDE web/app.js; then git update-index --assume-unchanged web/app.js; echo "// two" > web/app.js; fi
+if grep -q COMMIT web/app.js; then git -c user.name=x -c user.email=x@example.invalid commit --quiet --allow-empty -m moved; fi
 if grep -q TAMPER web/app.js; then echo "// planted" >> web/build-site.mjs; fi
 if grep -q MOVE web/app.js; then git push --quiet origin HEAD~0:refs/heads/moved && git push --quiet --force origin refs/remotes/origin/later:refs/heads/main; fi
 `,
-  "web/build-site.mjs": `import { mkdirSync, writeFileSync, existsSync } from "node:fs";
+  "web/build-site.mjs": `import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 if (process.env.GH_TOKEN || process.env.GITHUB_TOKEN) process.exit(1);
-mkdirSync("build/site", { recursive: true });
+mkdirSync("build/site/simulation", { recursive: true });
 writeFileSync("build/site/index.html", "home");
+const other = /OTHERWASM/.test(readFileSync("web/app.js", "utf8"));
+writeFileSync("build/site/simulation/ant.wasm", other ? "another" : readFileSync(process.env.AI_ANT_WASM || "build/ant.wasm"));
 if (existsSync("web/extra.js")) writeFileSync("build/site/extra.js", "");
 `,
   "web/app.test.mjs": `import assert from "node:assert/strict";
@@ -224,7 +287,11 @@ const found = listProblems("build/site");
 console.log(found.join("\\n"));
 process.exit(found.length ? 1 : 0);
 `,
-  "tools/release/published.txt": "index.html\n",
+  "tools/release/published.txt": "index.html\nsimulation/ant.wasm\n",
+  "scenarios/run.mjs": `import { existsSync, readFileSync } from "node:fs";
+process.exit(existsSync("arena/exit.txt") ? Number(readFileSync("arena/exit.txt", "utf8")) : 0);
+`,
+  "scenarios/check-baseline.mjs": "\n",
   "tools/gate/browser-check.mjs": "\n",
   ".gitignore": "build/\n",
 };
@@ -257,7 +324,12 @@ const env = process.env;
 if (process.argv[2] === "issue") {
   if (env.FAKE_STOP === "unreadable") process.exit(1);
   console.log(env.FAKE_STOP || "[]");
-} else console.log(env.FAKE_PR);
+} else {
+  const fs = require("node:fs");
+  const later = fs.existsSync(env.FAKE_SEEN);
+  fs.writeFileSync(env.FAKE_SEEN, "");
+  console.log((later && env.FAKE_LATER) || env.FAKE_PR);
+}
 `,
   );
   chmodSync(join(bin, "gh"), 0o755);
@@ -265,7 +337,7 @@ if (process.argv[2] === "issue") {
 setUp();
 
 /** Makes a pull request head from main with `files`, or with `make`, and runs the gate on it. */
-function gate({ files = {}, make, stop, fork = false, args = [], passes = false }) {
+function gate({ files = {}, make, stop, fork = false, args = [], passes = false, pr = {}, later, extra = {} }) {
   git("checkout", "--quiet", "-B", "pr", "main");
   for (const [path, text] of Object.entries(files)) write(work, path, text);
   make?.();
@@ -275,12 +347,17 @@ function gate({ files = {}, make, stop, fork = false, args = [], passes = false 
   git("push", "--quiet", "--force", "origin", "pr:refs/pull/1/head");
   git("checkout", "--quiet", "--force", "main");
   git("clean", "-qfdx");
+  const answer = { headRefOid: head, isCrossRepository: fork, baseRefName: "main", state: "OPEN", isDraft: false, ...pr };
+  rmSync(join(temp, "gh-seen"), { force: true });
   const env = {
     ...process.env,
+    ...extra,
+    FAKE_SEEN: join(temp, "gh-seen"),
+    FAKE_LATER: later ? JSON.stringify({ ...answer, ...later }) : "",
     PATH: `${bin}${delimiter}${process.env.PATH}`,
     GH_TOKEN: "not-for-steps",
     FAKE_STOP: stop ?? "",
-    FAKE_PR: JSON.stringify({ headRefOid: head, isCrossRepository: fork, baseRefName: "main", state: "OPEN" }),
+    FAKE_PR: JSON.stringify(answer),
   };
   // Set by the outer test run; it would change how the inner one reports.
   delete env.NODE_TEST_CONTEXT;
@@ -330,8 +407,8 @@ test("the published list may change with the product, only as the site does", ()
   const list = "tools/release/published.txt";
   const added = { "web/extra.js": "\n" };
   assert.match(gate({ files: added }), /failed: publishable site check/);
-  assert.match(gate({ files: { ...added, [list]: "index.html\nextra.js\nother.js\n" } }), /failed: publishable site check/);
-  assert.match(gate({ files: { ...added, [list]: "index.html\nextra.js\n" }, passes: true }), /"\+extra.js"/);
+  assert.match(gate({ files: { ...added, [list]: "index.html\nsimulation/ant.wasm\nextra.js\nother.js\n" } }), /failed: publishable site check/);
+  assert.match(gate({ files: { ...added, [list]: "index.html\nsimulation/ant.wasm\nextra.js\n" }, passes: true }), /"\+extra.js"/);
 });
 
 test("the gate refuses a fork and a branch behind main", () => {
@@ -359,4 +436,46 @@ test("a proven revert may mix product and guarded files, and all of it is read",
   git("push", "--quiet", "origin", "main");
   const out = gate({ make: () => git("revert", "--no-edit", "HEAD"), args: ["--recovery"], passes: true });
   assert.match(out, /read before merging[^]*web\/app.js[^]*PASSED/);
+});
+
+test("the gate refuses a step that changes a file of the pull request, the index or HEAD", () => {
+  for (const mark of ["RESTORE", "STAGE", "HIDE"]) {
+    assert.match(gate({ files: { "web/app.js": `// ${mark}\n` } }), /left "web\/app.js" different/, mark);
+  }
+  assert.match(gate({ files: { "web/app.js": "// COMMIT\n" } }), /a step moved HEAD/);
+});
+
+test("the gate looks at the pull request again, the same way, before it passes", () => {
+  const files = { "web/app.js": "// three\n" };
+  assert.match(gate({ files, later: { baseRefName: "other" } }), /against other, not main/);
+  assert.match(gate({ files, later: { state: "CLOSED" } }), /is CLOSED/);
+  assert.match(gate({ files, later: { isDraft: true } }), /is a draft/);
+  assert.match(gate({ files, later: { headRefOid: "f".repeat(40) } }), /head moved to f{40}/);
+  assert.match(gate({ files, pr: { isDraft: true } }), /is a draft/);
+});
+
+test("the gate ignores AI_ANT overrides and refuses a site with another module", () => {
+  write(temp, "planted.wasm", "planted");
+  gate({ files: { "web/app.js": "// three\n" }, extra: { AI_ANT_WASM: join(temp, "planted.wasm") }, passes: true });
+  assert.match(gate({ files: { "web/app.js": "// OTHERWASM\n" } }), /not the module in build\/ant.wasm/);
+});
+
+test("the gate accepts only the scenario runner's documented exit statuses", () => {
+  gate({ files: { "arena/exit.txt": "1" }, passes: true });
+  for (const exit of ["2", "3"]) assert.match(gate({ files: { "arena/exit.txt": exit } }), /failed: behaviour scenarios/, exit);
+});
+
+test("the gate says how far it looks for a revert, and can be told to look further", () => {
+  const help = spawnSync("bash", ["tools/gate/verify-pr.sh", "--help"], { cwd: work, encoding: "utf8" }).stdout;
+  assert.match(help, /last 50 commits[^]*--revert-depth/);
+  const files = { "web/app.js": "// three\n" };
+  assert.match(gate({ files, args: ["--recovery"] }), /last 50 commits[^]*--revert-depth/);
+  write(work, "web/app.js", "// old change\n");
+  git("commit", "--quiet", "-am", "old change");
+  const target = git("rev-parse", "HEAD");
+  git("commit", "--quiet", "--allow-empty", "-m", "newer");
+  git("push", "--quiet", "origin", "main");
+  const revert = () => git("revert", "--no-edit", target);
+  assert.match(gate({ make: revert, args: ["--recovery", "--revert-depth", "1"] }), /last 1 commits/);
+  gate({ make: revert, args: ["--recovery", "--revert-depth", "2"], passes: true });
 });

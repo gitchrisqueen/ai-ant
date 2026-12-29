@@ -42,17 +42,18 @@ function hashes(engine, options, seed) {
   return out;
 }
 
-/** The first place where the two engines differ, or null. */
+/** The first place where the two engines differ, or null. Every world runs, so that a rejected input in any of them throws. */
 export function firstDifference(oldEngine, newEngine) {
+  let first = null;
   for (const { name, options } of WORLDS) {
     for (const seed of SEEDS) {
       const a = hashes(oldEngine, options, seed);
       const b = hashes(newEngine, options, seed);
       const i = a.findIndex((hash, k) => hash !== b[k]);
-      if (i >= 0) return `${name}, seed ${seed}, tick ${(i + 1) * EVERY}`;
+      if (i >= 0) first ??= `${name}, seed ${seed}, tick ${(i + 1) * EVERY}`;
     }
   }
-  return null;
+  return first;
 }
 
 export function readDefaults(root) {
