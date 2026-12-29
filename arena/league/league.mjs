@@ -27,12 +27,45 @@ export const PULL_REQUEST_SEEDS = Object.freeze([101, 202, 303]);
 export const STANDINGS_SEEDS = QUICK_TOURNAMENT_SEEDS;
 export const MADE_WITH = Object.freeze(["person", "ai-assisted", "ai"]);
 const HOUSE = "house"; // the folder name shown for the shipped setups in arena/entries/
+// What a colony uses when an entry leaves a setting out (core/world.blood). A test holds these to the engine.
+export const DEFAULT_SETTINGS = Object.freeze({ 5: 0.35, 6: 1, 7: 0.5 });
+export const COPY_REFUSAL = "This setup plays exactly like one that is already in the Arena. Change something that changes how it plays.";
 
 export class Refused extends Error {}
 const refuse = (why) => {
   throw new Refused(why);
 };
 const ONE_FILE = `An Arena pull request changes exactly one file, ${ENTRIES}/<your login>/<name>.json, and nothing else. Split this pull request.`;
+
+/**
+ * One string for everything in a checked entry that changes play. The rules brain (0) never reads the network
+ * weights (genes 8 to 66) and the network brain (1) never reads genes 6 and 7. Genes left out are not the same
+ * as any genes written down: the engine then varies each founder a little.
+ */
+export function playKey({ brain, genes, settings = {} }) {
+  const read = brain === 0 ? (i) => i < 8 : (i) => i < 6 || i >= 8;
+  return JSON.stringify([
+    brain,
+    genes ? genes.filter((_, i) => read(i)).map(Math.fround) : null,
+    Object.entries(DEFAULT_SETTINGS).map(([key, value]) => Math.fround(settings[key] ?? value)),
+  ]);
+}
+
+/** The play keys of the shipped setups and of every entry at `commit`, without the file at `own`. */
+function takenKeys(git, commit, own) {
+  return new Set(
+    git("ls-tree", "-r", "-z", commit, "--", "arena/entries", ENTRIES)
+      .toString("utf8")
+      .split("\0")
+      .flatMap((record) => {
+        const [info, path] = record.split("\t");
+        const [mode, , blob] = info.split(" ");
+        if (mode !== "100644" || !path.endsWith(".json") || path === own) return [];
+        const checked = checkEntry(git("cat-file", "blob", blob));
+        return checked.ok ? [playKey(checked.entry)] : [];
+      }),
+  );
+}
 
 /**
  * Says which lane a pull request is in: "normal", or "entry" with the id to play (null for a removal).
@@ -72,11 +105,13 @@ export function sortPullRequest(base, head, { login = "", fork = false, root = R
       const codes = checked.errors.map(({ code, field }) => (field ? `${code} (${field})` : code)).join(", ");
       refuse(`The entry checker refused the file: ${codes}. Run: node arena/cli.mjs check <your file>`);
     }
+    const mine = checkEntry(readFileSync(join(work, "entry.json"))).entry;
+    if (takenKeys(git, base, path).has(playKey(mine))) refuse(COPY_REFUSAL);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
-  const mine = git("ls-tree", "-z", "--name-only", `${head}:${ENTRIES}/${folder}`).toString("utf8").split("\0").filter(Boolean);
-  if (mine.length > MAX_PER_FOLDER) refuse(`One folder holds at most ${MAX_PER_FOLDER} entries. Change one of yours instead.`);
+  const own = git("ls-tree", "-z", "--name-only", `${head}:${ENTRIES}/${folder}`).toString("utf8").split("\0").filter(Boolean);
+  if (own.length > MAX_PER_FOLDER) refuse(`One folder holds at most ${MAX_PER_FOLDER} entries. Change one of yours instead.`);
   return { lane: "entry", entry: `${folder}/${name}` };
 }
 
@@ -208,7 +243,9 @@ function defaultsVersion(root) {
 }
 
 /** Plays everyone against everyone from scratch, so no result of another engine can be mixed in. */
-export async function standings({ root = ROOT, jobs = 2, fake = false, seeds = STANDINGS_SEEDS } = {}) {
+export async function standings({ root = ROOT, jobs = 2, fake = false, seeds = STANDINGS_SEEDS, date } = {}) {
+  const made = date ?? new Date().toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(made)) throw new Error("A date looks like 2026-01-31.");
   const setups = readSetups(root);
   const all = [...setups.house, ...setups.league];
   const engine = await loadEngineAt(root, fake);
@@ -218,6 +255,7 @@ export async function standings({ root = ROOT, jobs = 2, fake = false, seeds = S
   const byId = new Map(all.map((setup) => [setup.id, setup]));
   const { width, height, maxAnts, ticks } = DEFAULT_MATCH_OPTIONS;
   const data = {
+    date: made,
     engine: { defaultsVersion: defaultsVersion(root), moduleSha256: engine.sha256 },
     match: { width, height, maxAnts, ticks, seeds: [...seeds], sidesPerSeed: 2, played: matches.length },
     confidence: 0.95,
@@ -240,7 +278,7 @@ export async function standings({ root = ROOT, jobs = 2, fake = false, seeds = S
     "",
     "Made by `node arena/league/league.mjs standings`. Do not edit by hand.",
     "",
-    `Engine defaults ${data.engine.defaultsVersion}, module \`${engine.sha256}\`.`,
+    `Made on ${made} (UTC). Engine defaults ${data.engine.defaultsVersion}, module \`${engine.sha256}\`.`,
     `Every setup played every other: seeds ${seeds.join(", ")}, both sides, ${ticks} ticks, ${matches.length} matches.`,
     "",
     "| Rank | Range (95%) | Entry | Rating (95% interval) | Won-drawn-lost | Mean food | Made with (self-reported) |",
@@ -260,6 +298,7 @@ const USAGE = `Usage, from the repository root. play and standings need build/an
   node arena/league/league.mjs check <base> <head>      which lane is this change in, and is the entry accepted?
   node arena/league/league.mjs play <login>/<name>      the matches a pull request plays
   node arena/league/league.mjs standings [--out <dir>]  everyone against everyone
+  --date <YYYY-MM-DD>  the date written in the standings (default today, UTC)
   --jobs <n>   matches at once (default 2)
 In CI, check reads PR_LOGIN and PR_FORK.`;
 
@@ -271,6 +310,7 @@ async function main(argv) {
   };
   const out = take("--out") ?? join(ROOT, "arena", "league");
   const jobs = Number(take("--jobs") ?? 2);
+  const date = take("--date");
   const fake = args.includes("--fake"); // the test stand-in engine
   const [command, ...rest] = args.filter((a) => a !== "--fake");
   if (command === "check" && rest.length === 2) {
@@ -282,7 +322,7 @@ async function main(argv) {
     console.log(report);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report);
   } else if (command === "standings" && rest.length === 0 && Number.isInteger(jobs) && jobs > 0) {
-    const made = await standings({ jobs, fake });
+    const made = await standings({ jobs, fake, date });
     mkdirSync(out, { recursive: true });
     writeFileSync(join(out, "standings.json"), made.json);
     writeFileSync(join(out, "STANDINGS.md"), made.markdown);

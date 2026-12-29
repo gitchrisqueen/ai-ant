@@ -189,10 +189,13 @@ export const MUTANTS = {
     set: (c, key, v) => (key === SETTING.MUTATION_RATE && v === 0 ? true : w.set(c, key, v)),
   })),
 
-  // Key 9 = 2 is reported as set, but workers breed as with key 9 = 0.
+  // An ant alive after the start has a worker for a parent, not the queen.
   workersBreed: mutant((w) => ({
-    set: (c, key, v) => w.set(c, key, key === SETTING.RANDOM_PARENTS ? 0 : v),
-    readQueen: (c, out) => (out.fill(0), 1),
+    readStats: (c, out) => {
+      const ok = w.readStats(c, out);
+      if (out[STAT.TICK] > 0) out[STAT.HIGHEST_GENERATION] = 1;
+      return ok;
+    },
   })),
 
   // Every young ant gets the same half of the queen's genes, never a mix.

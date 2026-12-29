@@ -19,6 +19,14 @@ One folder holds at most 2 entries.
 A pull request that touches `entries/` must change exactly that one file. From a fork, the folder must be the author's own.
 A branch in this repository may use any folder, so that a maintainer can make a fork's pull request again.
 
+## Copies
+
+An exact copy is refused. Two setups are the same when everything that changes play is equal: the brain, the genes
+that brain reads, and settings 5, 6 and 7, with a setting left out counted as its default. The name, author and notes
+do not count. The entry is compared with the shipped setups and with every entry on the base branch.
+
+Near copies are allowed. A setup that differs by a very small number is a new setup.
+
 ## Limits of one entry pull request
 
 - At most 10 opponents, 3 seeds and both sides: 60 matches.
@@ -29,8 +37,8 @@ A branch in this repository may use any folder, so that a maintainer can make a 
 
 Run `standings` by hand after entries are merged, and commit the two files by pull request. Nothing runs it on a timer.
 It plays every match again each time, so results of two engines are never mixed. The same code, entries and engine
-give the same bytes. It has no result cache, and the number of matches grows with the square of the number of setups:
-10 pairs of seed and side for each pair of setups.
+and date give the same bytes (`--date` sets it). It has no result cache, and each pair of setups plays 20 matches,
+so the number of matches grows with the square of the number of setups.
 
 A setup is shown as `login/name`. The `name`, `author` and `notes` in its file are never printed or written.
 
