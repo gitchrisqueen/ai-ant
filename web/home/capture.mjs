@@ -171,7 +171,7 @@ async function stills(theme) {
 
   // Colony A's card down to colony B's first counts, in a window narrow enough for the text to stay
   // readable on a phone. The page shows this picture in a 4:3 box, so it is taken in that shape.
-  await page.setViewportSize({ width: 315, height: 1000 });
+  await page.setViewportSize({ width: 300, height: 1000 });
   await page.clock.runFor(500);
   const cards = page.locator(".colony-block");
   await cards.first().scrollIntoViewIfNeeded();
