@@ -15,7 +15,7 @@ File names below are in `legacy/src/AI/`.
 
 | Rule | Where |
 |---|---|
-| It aims at 50 frames a second, one step of the world per frame | `Driver.init`, `Driver.run` |
+| It aims at 50 frames a second, one step of the world per frame | `Driver.init`, and the note that stands in `Driver.run` |
 | It starts with 5 pieces of food | `Driver.init`, `Driver.addFood` |
 | There is one ant hill for each choice of the colour gene | `Driver.creatAntHills` |
 | A hill starts with health 20. It is drawn 20 wide, and its collision size is 40 | `Driver.creatAntHills`, `AntHill.getItemSize` |
