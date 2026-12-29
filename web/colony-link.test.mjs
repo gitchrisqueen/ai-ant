@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadEngine } from "../scenarios/host.mjs";
-import { buildWorld, createCheck, readRecording } from "./recording.js";
+import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, readRecording } from "./recording.js";
 import { createRunLog } from "./runlog.js";
 
 const engine = await loadEngine(readFileSync(new URL("../build/ant.wasm", import.meta.url)));
@@ -42,7 +42,7 @@ test("for five seeds the link and the saved file end on the same hash", () => {
   for (const seed of [1, 1155, 2009, 31337, 4294967295]) {
     const saved = record(seed);
     const file = readRecording(JSON.stringify(saved), size).saved;
-    const link = readRecording.fromLink(readRecording.toLink(saved), size).saved;
+    const link = decodeColonyLink(encodeColonyLink(saved), size).saved;
     assert.equal(link.hash, file.hash);
     assert.deepEqual(link.commands, file.commands);
     assert.deepEqual(link.strategists, []);
@@ -53,16 +53,16 @@ test("for five seeds the link and the saved file end on the same hash", () => {
 test("a run too long for a link gives no link", () => {
   const saved = { format: 1, start: startWith(1), commands: [], endTick: 0, hash: "1", strategists: [] };
   const many = Array.from({ length: 200 }, () => ({ type: "set", colony: 0, key: 5, value: 0.5, tick: 0 }));
-  assert.equal(readRecording.toLink({ ...saved, commands: many }), null);
-  assert.equal(readRecording.toLink({ ...saved, endTick: 108001 }), null);
-  assert.ok(readRecording.toLink({ ...saved, endTick: 108000 }));
+  assert.equal(encodeColonyLink({ ...saved, commands: many }), null);
+  assert.equal(encodeColonyLink({ ...saved, endTick: 108001 }), null);
+  assert.ok(encodeColonyLink({ ...saved, endTick: 108000 }));
 });
 
 test("a damaged or hostile link is refused with one message", () => {
   const good = { format: 1, start: startWith(1), commands: [], endTick: 0, hash: "1" };
   const link = (text) => `#colony=${Buffer.from(text).toString("base64url")}`;
   const whole = link(JSON.stringify(good));
-  assert.equal(readRecording.fromLink(whole, size).error, undefined);
+  assert.equal(decodeColonyLink(whole, size).error, undefined);
   const bad = [
     "#colony=",
     "#colony=%%%",
@@ -76,7 +76,7 @@ test("a damaged or hostile link is refused with one message", () => {
     link(JSON.stringify({ ...good, start: { ...good.start, keys: { ...keys, 9: 0 } } })),
     link(JSON.stringify({ ...good, commands: [{ type: "input", kind: 1, x: -1, y: 0, value: 1, tick: 0 }] })),
   ];
-  const messages = new Set(bad.map((hash) => readRecording.fromLink(hash, size).error));
+  const messages = new Set(bad.map((hash) => decodeColonyLink(hash, size).error));
   assert.equal(messages.size, 1);
   assert.match([...messages][0], /cannot be used.*Nothing was changed\.$/);
 });

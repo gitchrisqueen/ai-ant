@@ -19,7 +19,7 @@ import { createCamera, MAX_ZOOM } from "./camera.js";
 import { strokePoints } from "./stroke.js";
 import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay } from "./runlog.js";
-import { buildWorld, createCheck, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
+import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
@@ -1105,7 +1105,7 @@ async function boot() {
   const linkStatus = document.getElementById("link-status");
 
   async function copyColonyLink() {
-    const link = readRecording.toLink(snapshotRun());
+    const link = encodeColonyLink(snapshotRun());
     if (!link) {
       linkStatus.textContent = "This run is too long for a link. Use Save recording and share the file.";
       document.getElementById("btn-save-run").focus();
@@ -1130,7 +1130,7 @@ async function boot() {
     linkStatus.closest("details").open = true;
     const read = loaded.isStandin
       ? { error: "This colony link cannot be checked: the page is running its JavaScript stand-in. Nothing was changed." }
-      : readRecording.fromLink(hash, worldSize());
+      : decodeColonyLink(hash, worldSize());
     if (read.error) linkStatus.textContent = read.error;
     else {
       const refusal = "This colony link does not end on the same world: it was altered, or made by another engine version. Nothing was changed.";
