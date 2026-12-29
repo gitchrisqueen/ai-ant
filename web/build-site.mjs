@@ -13,7 +13,7 @@ import {
   readdirSync,
   statSync,
 } from "node:fs";
-import { resolve, dirname, join } from "node:path";
+import { resolve, dirname, join, posix } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
 
@@ -86,26 +86,143 @@ export async function checkEngineWasm(wasmFile) {
   }
 }
 
+const STATIC_IMPORT_RE = /^import\s+\{([^}]+)\}\s+from\s+(["'])(\.\.?\/[^"']+)\2;?[ \t]*(?=\r?\n|$)/gm;
+const EXPORT_DECL_RE = /^export\s+(async\s+function|function|const|let|var|class)\s+([A-Za-z_$][\w$]*)(?![\w$\\]|[^\x00-\x7f])/gm;
+// Dynamic imports already handled outside the single-file module graph (optional or via globalThis).
+const ALLOWED_DYNAMIC = new Map([
+  ["./app.js", new Set(['import("./strategist/index.js")', "import(url)"])],
+  ["./engine.js", new Set(["import(candidate)"])],
+]);
+
+function resolveModuleId(fromId, specifier) {
+  const rel = posix.normalize(posix.join(posix.dirname(fromId), specifier));
+  if (rel === ".." || rel.startsWith("../") || posix.isAbsolute(rel)) {
+    throw new Error(`Import "${specifier}" in ${fromId} leaves the web directory`);
+  }
+  return `./${rel}`;
+}
+
+export function parseModule(id, source) {
+  // A comment may stand between `import` and its bracket.
+  const hidden = source.match(/\bimport\s*\/[*/].*/);
+  if (hidden) throw new Error(`Unsupported import form in ${id}: ${hidden[0]} (reword if inside a comment or string)`);
+  for (const m of source.matchAll(/\bimport\s*\(/g)) {
+    const call = source.slice(m.index).match(/^import\s*\([^)]*\)/)?.[0] || "import(...)";
+    if (!ALLOWED_DYNAMIC.get(id)?.has(call)) {
+      throw new Error(`Unsupported dynamic import in ${id}: ${call} (reword if inside a comment or string)`);
+    }
+  }
+  const imports = [], exports = [];
+  const staticImports = new Map([...source.matchAll(STATIC_IMPORT_RE)].map((m) => [m.index, m]));
+  // Where the leading run of blank space, comments and imports ends. An import after other code would run
+  // too late in the single file, because the browser runs every import first.
+  const blank = /\s+|\/\/.*|\/\*[\s\S]*?\*\//y;
+  let top = 0;
+  for (let step = 1; step > 0; top += step) {
+    blank.lastIndex = top;
+    step = (staticImports.get(top) ?? blank.exec(source))?.[0].length ?? 0;
+  }
+  for (const m of source.matchAll(/^[ \t]*import\b(?!\s*\()/gm)) {
+    const match = staticImports.get(m.index);
+    if (!match) {
+      const line = source.slice(m.index).split(/\r?\n/, 1)[0].trim();
+      throw new Error(`Unsupported import form in ${id}: ${line} (reword if inside a comment or string)`);
+    }
+    if (m.index >= top) throw new Error(`Import after other code in ${id} (move it to the top): ${match[0].split(/\r?\n/, 1)[0]}`);
+    const names = match[1].split(",").map((s) => s.trim()).filter(Boolean).map((raw) => {
+      const spec = raw.match(/^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/);
+      if (!spec || spec[1] === "default") throw new Error(`Unsupported import specifier "${raw}" in ${id}`);
+      return spec[1];
+    });
+    imports.push({ targetId: resolveModuleId(id, match[3]), names });
+  }
+  const exportDecls = new Map([...source.matchAll(EXPORT_DECL_RE)].map((m) => [m.index, m]));
+  for (const m of source.matchAll(/^[ \t]*export\b/gm)) {
+    const match = exportDecls.get(m.index);
+    if (!match) {
+      const line = source.slice(m.index).split(/\r?\n/, 1)[0].trim();
+      throw new Error(`Unsupported export form in ${id}: ${line} (reword if inside a comment or string)`);
+    }
+    // The single file hands over a value once, so a later change would not reach the importer.
+    if (/^(let|var)$/.test(match[1])) throw new Error(`Unsupported export form in ${id}: ${match[0]} (export a const or a function)`);
+    exports.push(match[2]);
+  }
+  return { imports, exports };
+}
+
+export function collectModules(rootDir, entry = "./app.js") {
+  const root = resolve(rootDir);
+  const visited = new Map(), seenLower = new Map(), visiting = [], ordered = [];
+  const visit = (id, fromId) => {
+    if (visited.has(id)) return visited.get(id);
+    const cycleAt = visiting.indexOf(id);
+    if (cycleAt !== -1) throw new Error(`Circular import: ${[...visiting.slice(cycleAt), id].join(" -> ")}`);
+    const lower = id.toLowerCase();
+    if (seenLower.has(lower)) throw new Error(`Module "${id}" clashes with "${seenLower.get(lower)}" in the single-file build`);
+    const file = resolve(root, id);
+    if (!existsSync(file) || !statSync(file).isFile()) {
+      throw new Error(`Imported module does not exist: ${id}${fromId ? ` (from ${fromId})` : ""}`);
+    }
+    seenLower.set(lower, id);
+    visiting.push(id);
+    const src = readFileSync(file, "utf8");
+    const { imports, exports } = parseModule(id, src);
+    for (const imp of imports) {
+      const depExports = new Set(visit(imp.targetId, id).exports);
+      for (const name of imp.names) {
+        if (!depExports.has(name)) throw new Error(`${id} imports "${name}" from ${imp.targetId}, which does not export it`);
+      }
+    }
+    visiting.pop();
+    const mod = { id, src, exports };
+    visited.set(id, mod);
+    ordered.push(mod);
+    return mod;
+  };
+  visit(entry, null);
+  return ordered;
+}
+
 // Convert one of our clean ES modules (or scenarios/host.mjs / arena/index.js) into an inline IIFE
 // registered on __mods[id], so build/ai-ant.html runs cleanly over file:// with zero CORS errors.
 export function wrapModule(id, source, exportNames) {
-  let code = source.replace(
-    /^import\s+\{([^}]+)\}\s+from\s+["'](\.[^"']+)["'];?\s*$/gm,
-    (_m, specifiers, fromPath) => {
-      const cleaned = specifiers
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .map((s) => {
-          const asMatch = s.match(/^(\w+)\s+as\s+(\w+)$/);
-          return asMatch ? `${asMatch[1]}: ${asMatch[2]}` : s;
-        })
-        .join(", ");
-      return `const { ${cleaned} } = __mods[${JSON.stringify(fromPath)}];`;
+  const edits = [];
+  for (const m of source.matchAll(STATIC_IMPORT_RE)) {
+    const cleaned = m[1]
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((s) => {
+        const asMatch = s.match(/^([A-Za-z_$][\w$]*)\s+as\s+([A-Za-z_$][\w$]*)$/);
+        return asMatch ? `${asMatch[1]}: ${asMatch[2]}` : s;
+      })
+      .join(", ");
+    const targetId = resolveModuleId(id, m[3]);
+    edits.push({ start: m.index, end: m.index + m[0].length, orig: m[0], repl: `const { ${cleaned} } = __mods[${JSON.stringify(targetId)}];` });
+  }
+  for (const m of source.matchAll(EXPORT_DECL_RE)) {
+    edits.push({ start: m.index, end: m.index + m[0].length, orig: m[0], repl: `${m[1]} ${m[2]}` });
+  }
+  edits.sort((a, b) => a.start - b.start);
+  const chunks = [];
+  let pos = 0;
+  for (const e of edits) {
+    chunks.push(source.slice(pos, e.start), e);
+    pos = e.end;
+  }
+  chunks.push(source.slice(pos));
+  const code = chunks.map((c) => (typeof c === "string" ? c : c.repl)).join("");
+  // Prove every rewritten line is real top-level syntax, never inside a string or comment.
+  new Function(code);
+  for (let i = 0; i < chunks.length; i++) {
+    if (typeof chunks[i] === "string") continue;
+    const probe = chunks.map((c, j) => (typeof c === "string" ? c : j === i ? c.orig : c.repl)).join("");
+    let isReal = false;
+    try { new Function(probe); } catch { isReal = true; }
+    if (!isReal) {
+      throw new Error(`Matched import/export in ${id} is inside a string or comment (reword it): ${chunks[i].orig.split(/\r?\n/, 1)[0].trim()}`);
     }
-  );
-
-  code = code.replace(/^export\s+(async\s+function|function|const|let|var|class)\s+/gm, "$1 ");
+  }
 
   const exportsObj = exportNames.length > 0 ? `{ ${exportNames.join(", ")} }` : "{}";
   return `  __mods[${JSON.stringify(id)}] = (() => {\n${code}\n    return ${exportsObj};\n  })();\n`;
@@ -150,8 +267,15 @@ export async function loadValidatedArenaEntries(arenaDir) {
  */
 export function assembleSingleHtml({ htmlTemplate, cssText, hostSource, wasmBytes, arenaSource, arenaEntries, modules }) {
   let bundle = "(() => {\n  const __mods = Object.create(null);\n";
+  const seenIds = new Map();
+  const addMod = (id, src, exports) => {
+    const key = id.toLowerCase();
+    if (seenIds.has(key)) throw new Error(`Module "${id}" clashes with "${seenIds.get(key)}" in the single-file build`);
+    seenIds.set(key, id);
+    bundle += wrapModule(id, src, exports);
+  };
   if (hostSource && wasmBytes) {
-    bundle += wrapModule("./host.mjs", hostSource, ["loadEngine"]);
+    addMod("./host.mjs", hostSource, ["loadEngine"]);
     bundle += '  globalThis.__AI_ANT_HOST_LOAD_ENGINE__ = __mods["./host.mjs"].loadEngine;\n';
     bundle += `  globalThis.__AI_ANT_WASM_B64__ = ${safeJsonForScript(wasmBytes.toString("base64"))};\n`;
   }
@@ -160,16 +284,31 @@ export function assembleSingleHtml({ htmlTemplate, cssText, hostSource, wasmByte
     if (/^export\s+(?:async\s+)?function\s+createMatch\b/m.test(arenaSource)) {
       arenaExports.push("createMatch");
     }
-    bundle += wrapModule("./arena/index.js", arenaSource, arenaExports);
+    addMod("./arena/index.js", arenaSource, arenaExports);
     bundle += '  globalThis.__AI_ANT_ARENA_MODULE__ = __mods["./arena/index.js"];\n';
     if (arenaEntries && arenaEntries.length > 0) {
       bundle += `  globalThis.__AI_ANT_ARENA_ENTRIES__ = ${safeJsonForScript(arenaEntries)};\n`;
     }
   }
   for (const m of modules) {
-    bundle += wrapModule(m.id, m.src, m.exports);
+    addMod(m.id, m.src, m.exports);
   }
   bundle += "})();\n";
+
+  // Prove every module an import refers to was placed in the bundle before the module that uses it.
+  const defined = new Set();
+  let current = null;
+  for (const m of bundle.matchAll(/^  __mods\[("[^"]+")\] = \(\(\) => \{|^const \{[^}]+\} = __mods\[("[^"]+")\];$/gm)) {
+    if (m[1]) {
+      if (current) defined.add(current);
+      current = JSON.parse(m[1]);
+    } else {
+      const target = JSON.parse(m[2]);
+      if (!defined.has(target)) {
+        throw new Error(`Bundle order error: ${current} imports ${target} before it is defined`);
+      }
+    }
+  }
 
   const safeBundle = sanitizeScriptForHtml(bundle);
   // What goes into the page must still parse, so check it after escaping
@@ -320,115 +459,7 @@ export async function buildSite(options = {}) {
   buildHome({ siteDir, root: ROOT, wasmBytes, commit: version.commit, licence });
   const htmlTemplate = stampLicence(template, licence, { inline: true });
   const cssText = readFileSync(join(webDir, "styles.css"), "utf8");
-  const modules = [
-    {
-      id: "./standin.js",
-      src: readFileSync(join(webDir, "standin.js"), "utf8"),
-      exports: ["loadEngine"],
-    },
-    {
-      id: "./engine.js",
-      src: readFileSync(join(webDir, "engine.js"), "utf8"),
-      exports: [
-        "initEngine",
-        "WORLD_W",
-        "WORLD_H",
-        "FIELD_W",
-        "FIELD_H",
-        "ANT_STRIDE",
-        "THING_STRIDE",
-        "STATS_LEN",
-        "GENES_LEN",
-        "MAX_THINGS",
-      ],
-    },
-    { id: "./sheets.js", src: readFileSync(join(webDir, "sheets.js"), "utf8"), exports: ["SHEETS"] },
-    { id: "./gl.js", src: readFileSync(join(webDir, "gl.js"), "utf8"), exports: ["createProgram", "uniforms"] },
-    {
-      id: "./motion.js",
-      src: readFileSync(join(webDir, "motion.js"), "utf8"),
-      exports: ["createMotion", "antLength", "PACKED", "STRIDE_SHARE", "MAX_PHASE_STEP"],
-    },
-    { id: "./ground.js", src: readFileSync(join(webDir, "ground.js"), "utf8"), exports: ["createGroundPass"] },
-    {
-      id: "./food.js",
-      src: readFileSync(join(webDir, "food.js"), "utf8"),
-      exports: ["createFoodPass", "layHeaps", "heapRadius", "MAX_GRAINS", "GRAIN_FLOATS"],
-    },
-    { id: "./labels.js", src: readFileSync(join(webDir, "labels.js"), "utf8"), exports: ["createLabels"] },
-    { id: "./ants.js", src: readFileSync(join(webDir, "ants.js"), "utf8"), exports: ["createAntPass"] },
-    {
-      id: "./renderer.js",
-      src: readFileSync(join(webDir, "renderer.js"), "utf8"),
-      exports: ["createRenderer"],
-    },
-    {
-      id: "./strategist-apply.js",
-      src: readFileSync(join(webDir, "strategist-apply.js"), "utf8"),
-      exports: ["applyActions", "STRATEGIST_TOOLS"],
-    },
-    {
-      id: "./glossary.js",
-      src: readFileSync(join(webDir, "glossary.js"), "utf8"),
-      exports: ["renderGlossary", "GLOSSARY", "GLOSSARY_IDS"],
-    },
-    {
-      id: "./stroke.js",
-      src: readFileSync(join(webDir, "stroke.js"), "utf8"),
-      exports: ["strokePoints"],
-    },
-    {
-      id: "./camera.js",
-      src: readFileSync(join(webDir, "camera.js"), "utf8"),
-      exports: ["createCamera", "MAX_ZOOM"],
-    },
-    {
-      id: "./runlog.js",
-      src: readFileSync(join(webDir, "runlog.js"), "utf8"),
-      exports: ["createRunLog", "createReplay", "runCommand"],
-    },
-    {
-      id: "./recording.js",
-      src: readFileSync(join(webDir, "recording.js"), "utf8"),
-      exports: ["buildWorld", "createCheck", "parseSeed", "readRecording", "MAX_FILE_BYTES", "SEED_MESSAGE"],
-    },
-    {
-      id: "./charts.js",
-      src: readFileSync(join(webDir, "charts.js"), "utf8"),
-      exports: ["GENE_LABELS", "setupCanvas", "drawPopulationChart", "drawGenesChart", "getGeneColor"],
-    },
-    {
-      id: "./nest.js",
-      src: readFileSync(join(webDir, "nest.js"), "utf8"),
-      exports: [
-        "MAX_MARKS",
-        "REDRAW_INTERVAL_MS",
-        "STORAGE_KEY",
-        "ILLUSTRATION_NOTE",
-        "SLOTS",
-        "readSavedOpen",
-        "writeSavedOpen",
-        "countAntsAtHome",
-        "readColonyNest",
-        "planChamberMarks",
-        "formatNestSummary",
-        "drawNestCrossSection",
-        "createNestView",
-      ],
-    },
-    { id: "./flags.js", src: flagsSource, exports: ["AI_MODELS"] },
-    {
-      id: "./arena-match.js",
-      src: readFileSync(join(webDir, "arena-match.js"), "utf8"),
-      exports: ["createWatch", "replayVerdict", "standing", "outcome", "readResults", "encodeLink", "decodeLink", "MAX_RESULTS_BYTES"],
-    },
-    { id: "./arena-view.js", src: readFileSync(join(webDir, "arena-view.js"), "utf8"), exports: ["mountArenaViewer"] },
-    {
-      id: "./app.js",
-      src: readFileSync(join(webDir, "app.js"), "utf8"),
-      exports: [],
-    },
-  ];
+  const modules = collectModules(simulationDir, "./app.js");
 
   const singleHtml = assembleSingleHtml({
     htmlTemplate,
