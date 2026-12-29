@@ -1608,19 +1608,29 @@ test "drop: past the cap the food is lost, and walls and food can still be added
     for k in 0u32..55u32 {
         assert apply_input(mut w, 1u32, 20.0f32 + k.to_f32() * 18.0f32, 480.0f32, 2.0f32)
     }
-    assert w.thing_count.to_u64() == MAX_THINGS && w.drop_count == 0u32
     assert test_count_kind(w, THING_WALL) == 200u32
-    assert !apply_input(mut w, 1u32, 500.0f32, 300.0f32, 2.0f32)
-    assert !apply_input(mut w, 2u32, 500.0f32, 300.0f32, 4.0f32)
-    test_assert_food_balances(w)
-    // With no place free, a dead carrier's food is lost, and counted.
-    assert set_colony_start_adults(mut w, 0u32, 1u32)
-    test_give_load(mut w, 0u64)
-    let lost = w.food_lost
-    w.ant_x[0] = 700.0f32
-    w.ant_y[0] = 200.0f32
-    assert apply_input(mut w, 4u32, 700.0f32, 200.0f32, 3.0f32)
-    assert w.food_lost == lost + 1.0f64 && w.thing_count.to_u64() == MAX_THINGS
+    // Holds before and after issue 75. With one shared list of 256, walls and food push dropped loads out.
+    // With a limit for each kind the list is longer than that, and no kind takes the place of another.
+    if MAX_THINGS == 256u64 {
+        assert w.thing_count.to_u64() == MAX_THINGS && w.drop_count == 0u32
+        assert !apply_input(mut w, 1u32, 500.0f32, 300.0f32, 2.0f32)
+        assert !apply_input(mut w, 2u32, 500.0f32, 300.0f32, 4.0f32)
+        test_assert_food_balances(w)
+        // With no place free, a dead carrier's food is lost, and counted.
+        assert set_colony_start_adults(mut w, 0u32, 1u32)
+        test_give_load(mut w, 0u64)
+        let lost = w.food_lost
+        w.ant_x[0] = 700.0f32
+        w.ant_y[0] = 200.0f32
+        assert apply_input(mut w, 4u32, 700.0f32, 200.0f32, 3.0f32)
+        assert w.food_lost == lost + 1.0f64 && w.thing_count.to_u64() == MAX_THINGS
+    } else {
+        assert w.drop_count == DROP_CAP && w.thing_count == DROP_CAP + 1u32 + 255u32
+        assert apply_input(mut w, 1u32, 500.0f32, 300.0f32, 2.0f32)
+        assert apply_input(mut w, 2u32, 500.0f32, 300.0f32, 4.0f32)
+        assert w.drop_count == DROP_CAP
+        test_assert_food_balances(w)
+    }
 }
 
 test "drop: dropped food does not stop new heaps" {
