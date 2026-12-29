@@ -47,38 +47,38 @@ test("site check accepts plain files and refuses the rest", () => {
   assert.equal(problems(linked).length, 1);
 });
 
-test("site layout: one page, or a home page without the engine and the simulation under play/", () => {
+test("site layout: one page, or a home page without the engine and the simulation under simulation/", () => {
   const site = (files) => {
     const root = mkdtempSync(join(tmpdir(), "layout-"));
-    mkdirSync(join(root, "play"), { recursive: true });
+    mkdirSync(join(root, "simulation"), { recursive: true });
     for (const [name, text] of Object.entries(files)) writeFileSync(join(root, name), text);
     return root;
   };
-  const home = '<a href="play/">Play</a> <a href="https://example.com/">elsewhere</a> <!-- ant.wasm -->';
+  const home = '<a href="simulation/">Start</a> <a href="https://example.com/">elsewhere</a> <!-- ant.wasm -->';
   const play = '<script src="app.js"></script>';
   const flags = "export const AI_MODELS = false;\n";
-  const good = { "index.html": home, "play/index.html": play, "play/app.js": 'fetch("ant.wasm")', "play/flags.js": flags };
+  const good = { "index.html": home, "simulation/index.html": play, "simulation/app.js": 'fetch("ant.wasm")', "simulation/flags.js": flags };
   assert.deepEqual(layoutProblems(site(good)), []);
 
   const cases = [
     [{ "index.html": home }, /page is missing/],
-    [{ "play/index.html": play, "play/app.js": "" }, /page is missing/],
+    [{ "simulation/index.html": play, "simulation/app.js": "" }, /page is missing/],
     [{ ...good, "index.html": '<link href="ant.wasm">', "ant.wasm": "" }, /home page refers to a \.wasm/],
-    [{ ...good, "index.html": '<script src="home.js"></script>', "home.js": 'fetch("play/ant.wasm")' }, /home page refers to a \.wasm/],
-    [{ ...good, "play/index.html": '<script src="gone.js"></script>' }, /gone\.js is not in the site/],
-    [{ ...good, "index.html": '<a href="/play/">Play</a>' }, /server root/],
+    [{ ...good, "index.html": '<script src="home.js"></script>', "home.js": 'fetch("simulation/ant.wasm")' }, /home page refers to a \.wasm/],
+    [{ ...good, "simulation/index.html": '<script src="gone.js"></script>' }, /gone\.js is not in the site/],
+    [{ ...good, "index.html": '<a href="/simulation/">Start</a>' }, /server root/],
     [{ ...good, "index.html": '<img srcset="a.webp 1x, gone.webp 2x" src="a.webp">', "a.webp": "" }, /gone\.webp is not in the site/],
-    [{ ...good, "play/flags.js": "export const AI_MODELS = true;\n" }, /AI_MODELS = false/],
-    [{ ...good, "play/flags.js": "// AI_MODELS = false\nexport const AI_MODELS = 1;\n" }, /AI_MODELS = false/],
-    [{ "index.html": home, "play/index.html": play, "play/app.js": "" }, /AI_MODELS = false/],
+    [{ ...good, "simulation/flags.js": "export const AI_MODELS = true;\n" }, /AI_MODELS = false/],
+    [{ ...good, "simulation/flags.js": "// AI_MODELS = false\nexport const AI_MODELS = 1;\n" }, /AI_MODELS = false/],
+    [{ "index.html": home, "simulation/index.html": play, "simulation/app.js": "" }, /AI_MODELS = false/],
   ];
   for (const [files, expected] of cases) assert.match(layoutProblems(site(files)).join("\n"), expected);
 });
 
 test("every published page carries our licence and Blood's notice", () => {
   const root = mkdtempSync(join(tmpdir(), "notice-"));
-  mkdirSync(join(root, "build", "site", "play"), { recursive: true });
-  const pages = ["build/site/index.html", "build/site/play/index.html", "build/ai-ant.html"];
+  mkdirSync(join(root, "build", "site", "simulation"), { recursive: true });
+  const pages = ["build/site/index.html", "build/site/simulation/index.html", "build/ai-ant.html"];
   for (const page of pages) writeFileSync(join(root, page), "<!DOCTYPE html>\n<title>x</title>\n");
   for (const file of ["LICENSE", "THIRD-PARTY-NOTICES.md"]) {
     writeFileSync(join(root, file), readFileSync(new URL(`../../${file}`, import.meta.url)));
@@ -100,7 +100,7 @@ test("a repository with a home page must build both pages, one without may build
   writeFileSync(join(site, "index.html"), "<p>x</p>");
   assert.deepEqual(layoutProblems(site), []);
   mkdirSync(join(root, "web", "home"), { recursive: true });
-  assert.match(layoutProblems(site).join("\n"), /play\/index\.html: page is missing/);
+  assert.match(layoutProblems(site).join("\n"), /simulation\/index\.html: page is missing/);
 });
 
 test("video is allowed, and a page with the AI models switched on is refused", () => {
@@ -116,15 +116,15 @@ test("video is allowed, and a page with the AI models switched on is refused", (
 test("the published site is exactly the listed files", () => {
   const root = mkdtempSync(join(tmpdir(), "list-"));
   const site = join(root, "build", "site");
-  mkdirSync(join(site, "play"), { recursive: true });
+  mkdirSync(join(site, "simulation"), { recursive: true });
   mkdirSync(join(root, "tools", "release"), { recursive: true });
   // The tree that built the site brings its own list.
-  writeFileSync(join(root, "tools", "release", "published.txt"), "# comment\nindex.html\nplay/app.js\nTHIRD-PARTY-NOTICES.txt\n");
+  writeFileSync(join(root, "tools", "release", "published.txt"), "# comment\nindex.html\nsimulation/app.js\nTHIRD-PARTY-NOTICES.txt\n");
   writeFileSync(join(site, "index.html"), "<p>x</p>");
-  writeFileSync(join(site, "play", "app.js"), "");
+  writeFileSync(join(site, "simulation", "app.js"), "");
   assert.deepEqual(listProblems(site), []);
 
-  for (const extra of ["play/notes.json", "play/extra.js"]) {
+  for (const extra of ["simulation/notes.json", "simulation/extra.js"]) {
     writeFileSync(join(site, extra), "{}");
     assert.deepEqual(listProblems(site), [`${join(site, extra)}: not on the list of published files`]);
     unlinkSync(join(site, extra));
@@ -132,6 +132,6 @@ test("the published site is exactly the listed files", () => {
   // Once the licence notes are in the page, the notices file has to be there too.
   writeFileSync(join(site, "index.html"), "<!-- Copyright (c) 2026 Anomaly -->");
   assert.match(listProblems(site).join("\n"), /THIRD-PARTY-NOTICES\.txt: listed as published, but missing/);
-  unlinkSync(join(site, "play", "app.js"));
-  assert.match(listProblems(site).join("\n"), /play\/app\.js: listed as published, but missing/);
+  unlinkSync(join(site, "simulation", "app.js"));
+  assert.match(listProblems(site).join("\n"), /simulation\/app\.js: listed as published, but missing/);
 });

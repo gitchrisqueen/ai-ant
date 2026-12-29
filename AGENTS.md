@@ -9,7 +9,7 @@ WebAssembly, a plain JavaScript page, an Arena where setups compete, and behavio
 |---|---|---|
 | `core/` | Engine and brains (Blood) | the built module: `web/`, `arena/`, `scenarios/` |
 | `scenarios/` | Behaviour tests, benchmark, `host.mjs` loader | `web/`, `arena/`, CI |
-| `web/` | Home page (`home/`, at `/`), simulation (at `/play/`) and site build | releases, GitHub Pages |
+| `web/` | Home page (`home/`, at `/`), simulation (at `/simulation/`) and site build | releases, GitHub Pages |
 | `web/strategist/` | Optional AI model for one colony | `web/` |
 | `arena/` | Entries, matches, ratings | `web/` |
 | `smoke/` | Smoke test of the built engine | `./dev smoke` |

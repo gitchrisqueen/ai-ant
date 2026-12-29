@@ -153,7 +153,7 @@ test("the published site holds no Node-only Arena files or package manifests", a
   try {
     const siteDir = join(tmp, "site");
     await buildSite({ buildDir: tmp, siteDir, singleHtmlPath: join(tmp, "ai-ant.html") });
-    const play = join(siteDir, "play");
+    const play = join(siteDir, "simulation");
     assert.deepEqual(readdirSync(join(play, "arena")), ["index.js"]);
     assert.equal(existsSync(join(play, "strategist", "package.json")), false);
     // The test bench downloads models and can run an unhealthy one: local use only.
@@ -174,14 +174,14 @@ test("the licence is linked in the site, carried in the single file, and never a
     const licencePath = join(tmp, "LICENSE");
     writeFileSync(licencePath, "MIT License <test>\n", "utf8");
     await buildSite({ buildDir: tmp, siteDir, singleHtmlPath, licencePath });
-    for (const dir of [siteDir, join(siteDir, "play")]) {
+    for (const dir of [siteDir, join(siteDir, "simulation")]) {
       assert.match(readFileSync(join(dir, "index.html"), "utf8"), /href="\.\/LICENSE\.txt">MIT licence</);
       assert.equal(readFileSync(join(dir, "LICENSE.txt"), "utf8"), "MIT License <test>\n");
     }
     assert.match(readFileSync(singleHtmlPath, "utf8"), /<summary>MIT licence<\/summary><pre>MIT License &#60;test&#62;/);
 
     await buildSite({ buildDir: tmp, siteDir, singleHtmlPath, licencePath: join(tmp, "none") });
-    assert.doesNotMatch(readFileSync(join(siteDir, "play", "index.html"), "utf8"), /licence-link/);
+    assert.doesNotMatch(readFileSync(join(siteDir, "simulation", "index.html"), "utf8"), /licence-link/);
     assert.doesNotMatch(readFileSync(join(siteDir, "index.html"), "utf8"), /LICENSE/);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
@@ -197,7 +197,7 @@ test("the public build offers no AI model, and a local build can", async () => {
       const siteDir = join(tmp, "site");
       const single = join(tmp, "ai-ant.html");
       await buildSite({ buildDir: tmp, siteDir, singleHtmlPath: single, ...options });
-      const play = join(siteDir, "play");
+      const play = join(siteDir, "simulation");
       const read = (path) => readFileSync(join(play, path), "utf8");
       return { siteDir: play, html: read("index.html"), flags: read("flags.js"), single: readFileSync(single, "utf8") };
     };

@@ -1,5 +1,5 @@
 // The home page: what it says comes from the sources, it loads nothing but its own files, and the
-// engine stays on /play/.
+// engine stays on /simulation/.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -105,8 +105,8 @@ test("the home page has no engine, no canvas and nothing from another server", a
     }
     assert.doesNotMatch(html, /url\(\s*["']?https?:|@import/);
     assert.doesNotMatch(html, /(href|src)="\//, "a root path would break under /ai-ant/");
-    assert.match(html, /href="\.\/play\/"/);
-    assert.ok(existsSync(join(siteDir, "play", "index.html")));
+    assert.match(html, /href="\.\/simulation\/"/);
+    assert.ok(existsSync(join(siteDir, "simulation", "index.html")));
     assert.doesNotMatch(html, /<video[^>]*\s(src|autoplay|poster)\b|<source[^>]*video/);
   });
 });

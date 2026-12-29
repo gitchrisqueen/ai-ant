@@ -23,8 +23,8 @@ function site() {
   mkdirSync(join(dir, "build/site/sub"), { recursive: true });
   writeFileSync(join(dir, "build/site/index.html"), "home");
   writeFileSync(join(dir, "build/site/sub/a.js"), "a");
-  mkdirSync(join(dir, "build/site/play"));
-  writeFileSync(join(dir, "build/site/play/index.html"), "sim");
+  mkdirSync(join(dir, "build/site/simulation"));
+  writeFileSync(join(dir, "build/site/simulation/index.html"), "sim");
   writeFileSync(join(dir, "secret.txt"), "secret");
   symlinkSync(join(dir, "secret.txt"), join(dir, "build/site/leak.txt"));
   symlinkSync(dir, join(dir, "build/site/out"));
@@ -51,7 +51,7 @@ const CASES = [
   ["/", 200], ["/sub/a.js?v=1", 200], ["/inside.js", 200], ["/sub", 404], ["/sub/", 404], ["/nope", 404],
   ["/leak.txt", 403], ["/out/secret.txt", 403], ["/..%2f..%2fsecret.txt", 403], ["/%2e%2e/%2e%2e/secret.txt", 403],
   ["/%00", 400], ["/%zz", 400], ["/%zz%ff", 400], ["/", 405, "POST"], ["/", 200, "HEAD"],
-  ["/play", 301], ["/play/", 200], ["/play/?draw=webgl", 200], ["/sub/a.js", 206, "GET", { Range: "bytes=0-0" }],
+  ["/simulation", 301], ["/simulation/", 200], ["/simulation/?draw=webgl", 200], ["/sub/a.js", 206, "GET", { Range: "bytes=0-0" }],
 ];
 
 async function answers(tools) {
@@ -66,7 +66,7 @@ async function answers(tools) {
       child.stdout.on("data", (d) => {
         printed += d;
         // "./play" opens the simulation and also says where the home page is.
-        const m = printed.match(/http:\/\/127\.0\.0\.1:(\d+)\/play\/[\s\S]*home page is at/);
+        const m = printed.match(/http:\/\/127\.0\.0\.1:(\d+)\/simulation\/[\s\S]*home page is at/);
         if (m) resolve(Number(m[1]));
       });
       child.on("exit", (code) => reject(new Error(`play exited ${code}`)));

@@ -22,8 +22,8 @@ AI_ANT. ${licence}
 ${thirdParty}
 -->`;
 if (note.indexOf("-->") !== note.length - 3) throw new Error("a notice would end the HTML comment early");
-const play = join(site, "play", "index.html");
-for (const file of [join(site, "index.html"), ...(existsSync(play) ? [play] : []), join(root, "build", "ai-ant.html")]) {
+const simulation = join(site, "simulation", "index.html");
+for (const file of [join(site, "index.html"), ...(existsSync(simulation) ? [simulation] : []), join(root, "build", "ai-ant.html")]) {
   const html = readFileSync(file, "utf8");
   const doctype = /^<!doctype html>/i;
   if (!doctype.test(html)) throw new Error(`${file} does not start with a doctype`);

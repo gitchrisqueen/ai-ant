@@ -31,17 +31,17 @@ const references = (html) => [
 ];
 const isLocal = (ref) => ref !== "" && !/^([a-z][a-z0-9+.-]*:|#|\/\/)/i.test(ref);
 
-/** A repository with a home page builds it at `/` and the simulation at `/play/`. */
+/** A repository with a home page builds it at `/` and the simulation at `/simulation/`. */
 const hasHomeSource = (site) => existsSync(join(site, "..", "..", "web", "home"));
 
 /**
- * Checks the pages of a site: a home page at `/` with the simulation at `/play/`.
+ * Checks the pages of a site: a home page at `/` with the simulation at `/simulation/`.
  * A tree from before the home page has one page at `/`, and is checked as that.
  */
 export function layoutProblems(site) {
-  const split = existsSync(join(site, "play")) || hasHomeSource(site);
+  const split = existsSync(join(site, "simulation")) || hasHomeSource(site);
   const found = [];
-  for (const page of split ? ["index.html", "play/index.html"] : ["index.html"]) {
+  for (const page of split ? ["index.html", "simulation/index.html"] : ["index.html"]) {
     const file = join(site, page);
     if (!existsSync(file)) {
       found.push(`${file}: page is missing`);
@@ -59,14 +59,14 @@ export function layoutProblems(site) {
       if (!existsSync(target)) found.push(`${file}: ${ref} is not in the site`);
       else if (/\.(m?js|css)$/.test(target)) loaded.push(target);
     }
-    // The home page stays light: the engine loads only under /play/.
+    // The home page stays light: the engine loads only under /simulation/.
     if (split && page === "index.html" && [file, ...loaded].some((f) => /\.wasm\b/.test(read(f)))) {
       found.push(`${file}: the home page refers to a .wasm file`);
     }
   }
   // The published page offers no model download.
   if (split) {
-    const flags = join(site, "play", "flags.js");
+    const flags = join(site, "simulation", "flags.js");
     if (!existsSync(flags) || readFileSync(flags, "utf8").trim() !== "export const AI_MODELS = false;") {
       found.push(`${flags}: must say AI_MODELS = false and nothing else`);
     }
@@ -100,7 +100,7 @@ export function listProblems(site) {
 /** Everything that applies to one command-line argument. */
 function check(path) {
   if (!statSync(path).isDirectory()) return problems(path);
-  const split = existsSync(join(path, "play")) || hasHomeSource(path);
+  const split = existsSync(join(path, "simulation")) || hasHomeSource(path);
   return [...problems(path), ...layoutProblems(path), ...(split ? listProblems(path) : [])];
 }
 

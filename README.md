@@ -12,7 +12,7 @@ Watch ant colonies find food, lay scent trails and compete, in a simulation you 
   <img src="docs/images/colony-close-dark.webp" alt="A close view of ants walking a scent trail beside a heap of yellow seeds, some of them carrying one.">
 </picture>
 
-**[Start it in your browser](https://gitchrisqueen.github.io/ai-ant/play/)** ·
+**[Start it in your browser](https://gitchrisqueen.github.io/ai-ant/simulation/)** ·
 **[Home page](https://gitchrisqueen.github.io/ai-ant/)** ·
 [![ci](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml)
 
@@ -25,7 +25,7 @@ This project is a place to watch that happen, to disturb it, and to compare colo
 
 | You are | Start here |
 |---|---|
-| Just curious | [Start the simulation](https://gitchrisqueen.github.io/ai-ant/play/) |
+| Just curious | [Start the simulation](https://gitchrisqueen.github.io/ai-ant/simulation/) |
 | A student or teacher | [What the behaviour tests show](#tests-and-checks) and the [notes on real ants](docs/research/ants.md) |
 | An ant or simulation researcher | [The specification](docs/contract.md), the [limits](#limits) and [how to repeat a result](CONTRIBUTING.md#report-a-result) |
 | An AI developer | The [brain interface](docs/contract.md#brain-blood) and the [Arena](arena/README.md) |
@@ -84,7 +84,7 @@ Docker on an Apple Silicon Mac has to run it by emulation, which is slower. Nobo
 ./play      # serve build/site/ on 127.0.0.1 and open the simulation; Ctrl+C stops
 ```
 
-`./dev all` ends by writing `build/site/` (home page, with the simulation under `play/`) and the single file
+`./dev all` ends by writing `build/site/` (home page, with the simulation under `simulation/`) and the single file
 `build/ai-ant.html`, which opens from disk.
 
 ## How it works

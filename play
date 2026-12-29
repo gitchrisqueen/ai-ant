@@ -35,7 +35,7 @@ docker_available() {
 }
 
 need_build=0
-if [[ "${1:-}" == "--rebuild" || ! -f "$SITE_DIR/play/index.html" ]]; then
+if [[ "${1:-}" == "--rebuild" || ! -f "$SITE_DIR/simulation/index.html" ]]; then
   need_build=1
 fi
 
@@ -171,7 +171,7 @@ function openUrl(url) {
 server.listen(0, "127.0.0.1", () => {
   const { port } = server.address();
   const home = `http://127.0.0.1:${port}/`;
-  const url = fs.existsSync(path.join(root, "play", "index.html")) ? `${home}play/` : home;
+  const url = fs.existsSync(path.join(root, "simulation", "index.html")) ? `${home}simulation/` : home;
   console.log(`Serving ${root} at ${url} (Ctrl+C to stop)`);
   if (url !== home) console.log(`The home page is at ${home}`);
   openUrl(url);
@@ -290,7 +290,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 port = server.server_address[1]
 home = f"http://127.0.0.1:{port}/"
-url = home + "play/" if os.path.isfile(os.path.join(root, "play", "index.html")) else home
+url = home + "simulation/" if os.path.isfile(os.path.join(root, "simulation", "index.html")) else home
 print(f"Serving {root} at {url} (Ctrl+C to stop)", flush=True)
 if url != home:
     print(f"The home page is at {home}", flush=True)

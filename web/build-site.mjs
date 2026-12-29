@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds build/site/ (the home page, with the simulation under play/) and a self-contained
+// Builds build/site/ (the home page, with the simulation under simulation/) and a self-contained
 // build/ai-ant.html of the simulation alone, which opens directly from disk (file://).
 // Zero external dependencies; uses only Node built-ins.
 
@@ -281,42 +281,42 @@ export async function buildSite(options = {}) {
 
   mkdirSync(buildDir, { recursive: true });
   rmSync(siteDir, { recursive: true, force: true });
-  const playDir = join(siteDir, "play");
-  copyWebToSite(webDir, playDir);
-  writeFileSync(join(playDir, "flags.js"), flagsSource, "utf8");
+  const simulationDir = join(siteDir, "simulation");
+  copyWebToSite(webDir, simulationDir);
+  writeFileSync(join(simulationDir, "flags.js"), flagsSource, "utf8");
   if (!aiModels) {
-    for (const path of AI_ONLY_FILES) rmSync(join(playDir, path), { recursive: true, force: true });
+    for (const path of AI_ONLY_FILES) rmSync(join(simulationDir, path), { recursive: true, force: true });
   }
 
   let hostSource = null;
   if (existsSync(hostPath)) {
     // Copy scenarios/host.mjs verbatim without editing it
-    cpSync(hostPath, join(playDir, "host.mjs"));
+    cpSync(hostPath, join(simulationDir, "host.mjs"));
     hostSource = readFileSync(hostPath, "utf8");
   }
 
   const wasmBytes = await checkEngineWasm(wasmPath);
   if (wasmBytes) {
-    writeFileSync(join(playDir, "ant.wasm"), wasmBytes);
+    writeFileSync(join(simulationDir, "ant.wasm"), wasmBytes);
   }
 
   const { arenaSource, arenaEntries } = await loadValidatedArenaEntries(arenaDir);
   if (arenaSource) {
     // Only the module the browser imports. The rest of arena/ is command-line tooling for Node.
-    mkdirSync(join(playDir, "arena"), { recursive: true });
-    cpSync(join(arenaDir, "index.js"), join(playDir, "arena", "index.js"));
+    mkdirSync(join(simulationDir, "arena"), { recursive: true });
+    cpSync(join(arenaDir, "index.js"), join(simulationDir, "arena", "index.js"));
     if (arenaEntries.length > 0) {
-      writeFileSync(join(playDir, "arena-entries.json"), JSON.stringify(arenaEntries, null, 2), "utf8");
+      writeFileSync(join(simulationDir, "arena-entries.json"), JSON.stringify(arenaEntries, null, 2), "utf8");
     }
   }
 
   const version = options.version || readVersion();
-  writeFileSync(join(playDir, "version.json"), `${JSON.stringify(version)}\n`, "utf8");
+  writeFileSync(join(simulationDir, "version.json"), `${JSON.stringify(version)}\n`, "utf8");
   const licencePath = options.licencePath || resolve(ROOT, "LICENSE");
   const licence = existsSync(licencePath) ? readFileSync(licencePath, "utf8") : "";
-  if (licence) writeFileSync(join(playDir, "LICENSE.txt"), licence, "utf8");
+  if (licence) writeFileSync(join(simulationDir, "LICENSE.txt"), licence, "utf8");
   const template = stampAi(stampVersion(readFileSync(join(webDir, "index.html"), "utf8"), version), aiModels);
-  writeFileSync(join(playDir, "index.html"), stampLicence(template, licence), "utf8");
+  writeFileSync(join(simulationDir, "index.html"), stampLicence(template, licence), "utf8");
   buildHome({ siteDir, root: ROOT, wasmBytes, commit: version.commit, licence });
   const htmlTemplate = stampLicence(template, licence, { inline: true });
   const cssText = readFileSync(join(webDir, "styles.css"), "utf8");

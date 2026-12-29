@@ -42,7 +42,7 @@ The owner does each step, and waits for it to finish before the next.
    ```bash
    gh run view "${run:?}" --json jobs --jq '.jobs[] | select(.name == "pages") | .conclusion'
    curl -s -o /dev/null -w '%{http_code}\n' https://gitchrisqueen.github.io/ai-ant/
-   curl -s -o /dev/null -w '%{http_code}\n' https://gitchrisqueen.github.io/ai-ant/play/
+   curl -s -o /dev/null -w '%{http_code}\n' https://gitchrisqueen.github.io/ai-ant/simulation/
    gh release view v0.1.0 --json assets --jq '.assets[].name'
    ```
 
@@ -122,7 +122,7 @@ only missing files are added, and nothing attached is ever replaced.
 ## Pages
 
 The site has the home page at <https://gitchrisqueen.github.io/ai-ant/> and the simulation at
-<https://gitchrisqueen.github.io/ai-ant/play/>. Both links work only while Pages is on. A Pages site is public
+<https://gitchrisqueen.github.io/ai-ant/simulation/>. Both links work only while Pages is on. A Pages site is public
 even while the repository is private. It is on when Settings, Pages, Source is **GitHub Actions** and the
 repository variable `PAGES_ENABLED` is `true`. The next release then deploys.
 `tools/release/check-site.mjs` refuses to publish a file that is not listed in `tools/release/published.txt`,
@@ -162,7 +162,7 @@ The older tag's commit needs a successful `ci` run on `main` that GitHub still l
 
    ```bash
    gh run view "${run:?}" --json jobs --jq '.jobs[] | select(.name == "pages") | .conclusion'
-   curl -s https://gitchrisqueen.github.io/ai-ant/play/version.json
+   curl -s https://gitchrisqueen.github.io/ai-ant/simulation/version.json
    ```
 
 5. Open an issue, so that the paused state is visible:

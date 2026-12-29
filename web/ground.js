@@ -76,7 +76,8 @@ uniform float u_showFood;
 uniform float u_showHome;
 uniform float u_px;         // device pixels per world unit
 uniform float u_dpr;
-uniform float u_pitch;      // spacing of colony A's home marks, world units
+uniform float u_pitch;      // half the spacing of colony B's home marks, world units
+uniform float u_small;      // 1 on a phone-sized field
 uniform float u_dash;       // length of one dash and gap, world units
 uniform float u_markAlpha;
 out vec4 outColor;
@@ -144,15 +145,19 @@ void main() {
   // Home marks, fainter where a food trail already fills the ground
   // Most of the field has no home scent: skip the two extra reads there
   if (u_showHome > 0.5 && max(s.g, s.a) > 0.001) {
-    float pitchA = u_pitch;
+    // On a small field A's dots would be a pixel wide, so there they are larger, darker and further apart
+    float pitchA = u_pitch * (1.0 + u_small);
     vec2 centre = markCentre(pitchA, vec2(0.0));
     float h = homeAt(centre, vec2(1.0, 0.0));
     if (h > 0.04) {
-      float r = pitchA * 0.17 * sqrt(h);
+      float r = pitchA * (0.17 + 0.09 * u_small) * sqrt(h);
+      r = max(r, u_small * u_dpr / u_px);
       float dot_ = clamp((r - length(v_world - centre)) * u_px + 0.5, 0.0, 1.0);
-      col = mix(col, u_fillA, dot_ * u_markAlpha * (1.0 - 0.7 * smoothstep(0.1, 0.5, food.x)));
+      float a = dot_ * mix(1.0, smoothstep(0.04, 0.35, h), u_small);
+      vec3 ink = mix(u_fillA, u_lineA, 0.5 * u_small);
+      col = mix(col, ink, a * (u_markAlpha + 0.15 * u_small) * (1.0 - 0.7 * smoothstep(0.1, 0.5, food.x)));
     }
-    // Crosses: twice as far apart as the dots, and several times their width
+    // Crosses: several times the width of a dot, and on a large field twice as far apart
     float pitchB = u_pitch * 2.0;
     centre = markCentre(pitchB, vec2(pitchB * 0.25, pitchB * 0.3));
     h = homeAt(centre, vec2(0.0, 1.0));
@@ -178,7 +183,7 @@ void main() {
 
 const UNIFORMS = [
   "u_view", "u_scent", "u_tile", "u_ground", "u_fillA", "u_fillB", "u_lineA", "u_lineB",
-  "u_showFood", "u_showHome", "u_px", "u_dpr", "u_pitch", "u_dash", "u_markAlpha",
+  "u_showFood", "u_showHome", "u_px", "u_dpr", "u_pitch", "u_small", "u_dash", "u_markAlpha",
 ];
 
 function texture(gl, format, internal, width, height, pixels, wrap, mipmaps) {
@@ -191,6 +196,11 @@ function texture(gl, format, internal, width, height, pixels, wrap, mipmaps) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
   if (mipmaps) gl.generateMipmap(gl.TEXTURE_2D);
   return tex;
+}
+
+/** True where the whole field is less than about 820 CSS pixels wide, as on a phone. */
+export function isSmallField(pxPerUnit, zoom, dpr) {
+  return pxPerUnit / (zoom * dpr) < 0.8;
 }
 
 export function createGroundPass(gl) {
@@ -243,6 +253,7 @@ export function createGroundPass(gl) {
       // Spacing halves at 2x and 4x. Halving again at 8x made a dense screen tone behind the ants
       const level = Math.min(4, 2 ** Math.floor(Math.log2(Math.max(1, zoom)) + 1e-6));
       gl.uniform1f(u.u_pitch, 8 / level);
+      gl.uniform1f(u.u_small, isSmallField(pxPerUnit, zoom, dpr) ? 1 : 0);
       gl.uniform1f(u.u_dash, 12 / level);
       // Quiet at the whole field, where marks would compete with the ants
       gl.uniform1f(u.u_markAlpha, pal.mark + 0.25 * Math.min(1, Math.log2(Math.max(1, zoom))));

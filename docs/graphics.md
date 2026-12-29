@@ -188,7 +188,7 @@ Changes from the plan above:
 - **Sheets use 16 steps, not 32,** for surface direction, shade and coverage. With 32 the page passed 700 kB.
 - **Crowded ants** get a ground-coloured rim, drawn from a blurred mip level of their own shape.
 - **Resting ants** fade in from 3× to 4×, not 2.5× to 4×, until step 4 draws the roof.
-- **Home marks** stop halving at 4×. At 8× they made a dense screen tone. Dots are small and faint at 1×. Crosses are 16 units apart, not 12, keep one size and darken with strength, because at 1× they looked like dots.
+- **Home marks** stop halving at 4×. At 8× they made a dense screen tone. Dots are small and faint at 1×. Crosses are 16 units apart, not 12, keep one size and darken with strength, because at 1× they looked like dots. On a phone A's dots were 1 pixel wide and could not be seen, so where the whole field is under 820 CSS pixels wide they are larger, darker and as far apart as the crosses.
 - **Predators** are baked (`assets/predators.webp`) but not carried by the page until step 6.
 - **Cells for later steps** (dead, grappling, queen, egg, larva, pupa, crumb, burst) are left empty. Raise `BUILT_STEP` in `assets/bake.mjs` to bake them.
 - **Legs** have three parts with round joints (close sheet). The field sheet keeps two thick parts.
