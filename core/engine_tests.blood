@@ -1550,6 +1550,8 @@ test "drop: another ant picks the food up and delivers it" {
     // Carried home, it counts as delivered.
     w.ant_x[0] = 256.0f32
     w.ant_y[0] = 160.0f32
+    // Moved by hand, it has no turn at the food left to finish.
+    w.ant_wall_timer[0] = 0u8
     step_one_tick(mut w)
     assert w.total_delivered[0] == 1.0f64
     test_assert_food_balances(w)
