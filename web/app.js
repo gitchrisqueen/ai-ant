@@ -38,13 +38,6 @@ const TOOL_TO_KIND = {
   "wipe-scent": 5,
 };
 
-const COMING_MODES = {
-  "break-colony": {
-    title: "Break the Colony — planned",
-    desc: "Stress-test foraging resilience with mazes, sudden droughts, scent wipes, and cold snaps.",
-  },
-};
-
 function formatBytes(n) {
   if (!Number.isFinite(n) || n <= 0) return "unknown size";
   if (n < 1024) return `${n} B`;
@@ -293,7 +286,23 @@ async function boot() {
     gen: document.getElementById("c1-gen"),
   };
 
+  // One line of numbers per colony under the field
+  const lines = [0, 1].map((c) => ({
+    row: document.getElementById(`line-${c}`),
+    alive: document.getElementById(`line-${c}-alive`),
+    delivered: document.getElementById(`line-${c}-delivered`),
+    stored: document.getElementById(`line-${c}-stored`),
+  }));
+  function updateColonyLines() {
+    [stats0, stats1].forEach((stats, c) => {
+      lines[c].alive.textContent = Math.round(stats[1]);
+      lines[c].delivered.textContent = Math.round(stats[10]);
+      lines[c].stored.textContent = Math.round(stats[5]);
+    });
+  }
+
   function updateStatsUI() {
+    updateColonyLines();
     const tick = Math.round(stats0[0]);
     metricTime.textContent = `${formatSimTime(tick)} (tick ${tick})`;
     const totalAnts = Math.round(stats0[1]) + (state.colonies === 2 ? Math.round(stats1[1]) : 0);
@@ -346,17 +355,15 @@ async function boot() {
     drawGenesChart(chartGenesCanvas, state.history, colIdx, isDark);
   }
 
-  // Wide screens have room under the world, so the charts go there. Narrow screens keep them
-  // with the other instruments.
+  // The charts are under the field, open where there is room beside each other
   const chartsSection = document.getElementById("section-charts");
   const wideScreen = window.matchMedia("(min-width: 1025px)");
-  function placeCharts() {
-    if (wideScreen.matches) document.querySelector(".stage-col").append(chartsSection);
-    else document.getElementById("section-inspector").before(chartsSection);
+  function openCharts() {
     chartsSection.open = wideScreen.matches;
     updateCharts();
   }
-  wideScreen.addEventListener("change", placeCharts);
+  wideScreen.addEventListener("change", openCharts);
+  chartsSection.addEventListener("toggle", () => updateCharts());
 
   // Side-view nest cutaway beside the field
   const nestView = createNestView({
@@ -381,6 +388,46 @@ async function boot() {
       isDark: theme === "dark",
       force,
     });
+  }
+
+  // --- The Settings panel: closed at first, and remembered ---
+  const SETTINGS_KEY = "ai-ant:settings-open";
+  const settings = document.getElementById("settings");
+  const settingsTitle = document.getElementById("settings-title");
+  const btnSettings = document.getElementById("btn-settings");
+  const workspace = document.getElementById("view-living");
+
+  function setSettings(open, { remember = true } = {}) {
+    const hadFocus = settings.contains(document.activeElement);
+    settings.hidden = !open;
+    workspace.classList.toggle("has-settings", open);
+    btnSettings.setAttribute("aria-expanded", String(open));
+    btnSettings.setAttribute("aria-pressed", String(open));
+    if (remember) {
+      try { window.localStorage.setItem(SETTINGS_KEY, open ? "1" : "0"); } catch {}
+    }
+    // On a phone the button that opened it is inside the closed menu
+    if (!open && hadFocus) (btnSettings.getClientRects().length ? btnSettings : document.getElementById("btn-menu")).focus();
+  }
+  btnSettings.addEventListener("click", () => {
+    setSettings(settings.hidden);
+    setMenu(false);
+    if (settings.hidden) return;
+    if (state.activeMode !== "living") switchMode("living");
+    settingsTitle.focus({ preventScroll: true });
+  });
+  document.getElementById("btn-settings-close").addEventListener("click", () => setSettings(false));
+  window.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape" || settings.hidden) return;
+    if (settings.contains(document.activeElement) || document.activeElement === btnSettings) setSettings(false);
+  });
+
+  // An ant was picked: its details come into view without the page scrolling
+  function showInspector() {
+    if (settings.hidden) setSettings(true, { remember: false });
+    const section = document.getElementById("section-inspector");
+    section.open = true;
+    settings.scrollTop += section.getBoundingClientRect().top - settings.getBoundingClientRect().top - settingsTitle.parentElement.offsetHeight;
   }
 
   // --- Ant Inspector ---
@@ -552,6 +599,7 @@ async function boot() {
     btnCol1.setAttribute("aria-pressed", String(n === 1));
     btnCol2.setAttribute("aria-pressed", String(n === 2));
     elC1.block.classList.toggle("hidden", n === 1);
+    lines[1].row.classList.toggle("hidden", n === 1);
     legendPopB.classList.toggle("hidden", n === 1);
     selectGeneColony.disabled = n === 1;
     if (n === 1) selectGeneColony.value = "0";
@@ -674,10 +722,19 @@ async function boot() {
     if (!fieldCursor.classList.contains("hidden")) showCursor();
   }
 
-  // Buttons and keys zoom about the keyboard cursor when it shows, else about the middle.
+  // Buttons and keys zoom about the keyboard cursor when it shows. Without it, zooming in goes to the
+  // selected ant, else to the nest nearest the middle, so that it never ends on empty ground.
   function zoomBy(factor) {
-    const at = fieldCursor.classList.contains("hidden") ? { x: 0.5, y: 0.5 } : camera.worldToScreen(cursor.x, cursor.y);
+    const cursorShown = !fieldCursor.classList.contains("hidden");
+    const at = cursorShown ? camera.worldToScreen(cursor.x, cursor.y) : { x: 0.5, y: 0.5 };
+    let target = null;
+    if (!cursorShown && factor > 1) {
+      const { x, y, w, h } = camera.view;
+      const far = (p) => Math.hypot(p.x - (x + w / 2), p.y - (y + h / 2));
+      target = findSelectedAntRecord() ?? nests().sort((a, b) => far(a) - far(b))[0];
+    }
     camera.zoomAt(clamp(at.x, 0, 1), clamp(at.y, 0, 1), factor);
+    if (target) centreOn(target.x, target.y);
     viewChanged();
   }
   btnZoomIn.addEventListener("click", () => zoomBy(1.5));
@@ -704,14 +761,44 @@ async function boot() {
     return bestId;
   }
 
+  function nests() {
+    const found = [];
+    for (let o = 0; o < state.lastThingCount * THING_STRIDE; o += THING_STRIDE) {
+      if (thingsBuf[o] === 3) found.push({ x: thingsBuf[o + 1], y: thingsBuf[o + 2], r: thingsBuf[o + 3] });
+    }
+    return found;
+  }
+
+  // The "A" or "B" that stands just above a nest (labels.js), with room around it for a finger
+  function nestLabelAt(wx, wy) {
+    const scale = canvas.getBoundingClientRect().width / camera.view.w; // screen pixels per world unit
+    return nests().find((n) => {
+      const up = (n.y - n.r - 2 - wy) * scale;
+      return Math.abs(wx - n.x) * scale <= 16 && up >= -4 && up <= 28;
+    });
+  }
+
+  // Put a point of the world in the middle, as far as the edges allow
+  function centreOn(x, y) {
+    const { view } = camera;
+    camera.pan((view.x + view.w / 2 - x) / view.w, (view.y + view.h / 2 - y) / view.h);
+  }
+
   function applyCanvasTool(wx, wy) {
     if (!state.world) return;
     if (state.tool === "inspect") {
+      const nest = nestLabelAt(wx, wy);
+      if (nest) {
+        camera.zoomAt(0.5, 0.5, 4 / camera.zoom);
+        centreOn(nest.x, nest.y);
+        viewChanged();
+        return "nest";
+      }
       const id = pickAntAt(wx, wy);
       state.selectedAntId = id;
       if (id > 0) {
-        document.getElementById("section-inspector").open = true;
         updateInspectorUI(findSelectedAntRecord());
+        showInspector();
       } else {
         inspEmpty.textContent = "No ant right there. Click closer to a moving ant.";
         updateInspectorUI(null);
@@ -901,7 +988,8 @@ async function boot() {
     }
     const accepted = applyCanvasTool(cursor.x, cursor.y);
     const where = `at ${Math.round(cursor.x)}, ${Math.round(cursor.y)}`;
-    if (accepted === false && fieldFull.textContent) fieldStatus.textContent = FIELD_FULL;
+    if (accepted === "nest") fieldStatus.textContent = "Zoomed in on the nest. Press 0 for the whole field.";
+    else if (accepted === false && fieldFull.textContent) fieldStatus.textContent = FIELD_FULL;
     else if (accepted === false && state.tool === "wall") fieldStatus.textContent = `No wall ${where}: it was refused. A wall cannot cover a nest.`;
     else if (accepted === false && state.tool === "food") fieldStatus.textContent = `No food added ${where}: it was refused.`;
     else if (state.tool !== "inspect") fieldStatus.textContent = `${TOOL_DONE[state.tool]} ${where}.`;
@@ -956,6 +1044,17 @@ async function boot() {
   canvas.addEventListener("pointercancel", (ev) => endPointer(ev, true));
   canvas.addEventListener("pointerleave", () => {
     state.brush.visible = false;
+  });
+
+  // The long keyboard text stays for screen readers, and shows on request
+  const btnKeyHelp = document.getElementById("btn-key-help");
+  function setKeyHelp(open) {
+    document.getElementById("field-help").classList.toggle("is-shown", open);
+    btnKeyHelp.setAttribute("aria-expanded", String(open));
+  }
+  btnKeyHelp.addEventListener("click", () => setKeyHelp(btnKeyHelp.getAttribute("aria-expanded") !== "true"));
+  window.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") setKeyHelp(false);
   });
 
   // --- Commands, recording and replay ---
@@ -1603,10 +1702,7 @@ async function boot() {
   // --- Mode Menu & Optional Arena ---
   const modeBtns = Array.from(document.querySelectorAll("[data-mode]"));
   const viewLiving = document.getElementById("view-living");
-  const viewComing = document.getElementById("view-coming");
   const viewArena = document.getElementById("view-arena");
-  const comingTitle = document.getElementById("coming-title");
-  const comingDesc = document.getElementById("coming-desc");
 
   let arenaModule = null;
   let arenaLoadPromise = null;
@@ -1640,8 +1736,6 @@ async function boot() {
         typeof globalThis.__AI_ANT_ARENA_MODULE__.playMatch === "function"
       ) {
         arenaModule = globalThis.__AI_ANT_ARENA_MODULE__;
-        const arenaBtn = document.querySelector('[data-mode="arena"]');
-        if (arenaBtn) arenaBtn.classList.remove("is-coming");
         return arenaModule;
       }
       if (location.protocol === "file:") {
@@ -1653,8 +1747,6 @@ async function boot() {
           const mod = await import(url);
           if (mod && typeof mod.checkEntry === "function" && typeof mod.playMatch === "function") {
             arenaModule = mod;
-            const arenaBtn = document.querySelector('[data-mode="arena"]');
-            if (arenaBtn) arenaBtn.classList.remove("is-coming");
             return mod;
           }
         } catch {
@@ -1957,14 +2049,10 @@ async function boot() {
     state.activeMode = mode;
     markMode();
     viewLiving.classList.toggle("hidden", mode !== "living");
-    viewComing.classList.toggle("hidden", !(mode in COMING_MODES));
     viewArena.classList.toggle("hidden", mode !== "arena");
     viewGlossary.classList.toggle("hidden", mode !== "glossary");
 
-    if (mode in COMING_MODES) {
-      comingTitle.textContent = COMING_MODES[mode].title;
-      comingDesc.textContent = COMING_MODES[mode].desc;
-    } else if (mode === "arena") {
+    if (mode === "arena") {
       openArenaView();
     }
   }
@@ -1977,7 +2065,6 @@ async function boot() {
       else switchMode(mode);
     });
   }
-  document.getElementById("btn-back-living-coming").addEventListener("click", () => switchMode("living"));
   document.getElementById("btn-back-living-arena").addEventListener("click", () => switchMode("living"));
 
   // Do NOT probe Arena on page load — only load lazily when the visitor opens Arena.
@@ -2062,13 +2149,38 @@ async function boot() {
   function placeZoom() {
     const zoom = document.querySelector(".zoom-group");
     if (phoneScreen.matches) document.getElementById("quickbar").append(zoom);
-    else document.querySelector(".scent-toggle").before(zoom);
+    else document.getElementById("field-tools").append(zoom);
     btnZoomReset.textContent = phoneScreen.matches ? "Fit" : "Whole field";
     btnZoomReset.setAttribute("aria-label", "Whole field");
     if (!phoneScreen.matches) setMenu(false);
   }
-  phoneScreen.addEventListener("change", placeZoom);
-  placeZoom();
+
+  // The order in the page is the order on the screen, so that Tab follows what the eye reads.
+  // Desktop: field, nest, tools, colonies. Tablet: tools before the nest. Phone: the other tools come last.
+  function placeStage() {
+    const [tools, nest, colonies, quickbar, frame] = ["#field-tools", "#nest-panel", "#colony-strip", "#quickbar", ".stage-frame"]
+      .map((q) => document.querySelector(q));
+    if (phoneScreen.matches) {
+      frame.after(quickbar, nest, colonies, tools);
+    } else if (wideScreen.matches) {
+      frame.after(nest, tools, quickbar, colonies);
+    } else {
+      frame.after(tools, quickbar, nest, colonies);
+    }
+    // Version and licence: the foot of Settings, or the menu on phones
+    const about = document.getElementById("about");
+    (phoneScreen.matches ? document.querySelector(".transport") : document.querySelector(".settings-foot")).append(about);
+  }
+  function place() {
+    placeZoom();
+    placeStage();
+  }
+  phoneScreen.addEventListener("change", place);
+  wideScreen.addEventListener("change", placeStage);
+  place();
+  let savedSettings = null;
+  try { savedSettings = window.localStorage.getItem(SETTINGS_KEY); } catch {}
+  if (savedSettings === "1") setSettings(true);
 
   // --- Responsive Canvas Sizing ---
   function syncCanvasSize() {
@@ -2375,7 +2487,7 @@ async function boot() {
   viewChanged();
   syncCanvasSize();
   createFreshWorld();
-  placeCharts();
+  openCharts();
   arenaViewer = mountArenaViewer({
     engine,
     moduleBytes: loaded.moduleBytes,

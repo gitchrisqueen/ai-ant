@@ -13,12 +13,9 @@
       <div class="brand">
         <h1 class="brand-title">AI_ANT</h1>
         <span id="engine-badge" class="engine-badge is-standin" role="status" aria-live="polite">Loading engine…</span>
-        <span id="app-version" class="engine-badge" hidden>dev</span>
-        <a id="licence-link" class="licence-link" href="./LICENSE.txt">MIT licence</a>
       </div>
       <nav class="mode-nav" aria-label="Prototype modes">
         <button type="button" class="mode-btn is-active" data-mode="living" data-title="Living Colony" aria-current="page">Living Colony</button>
-        <button type="button" class="mode-btn is-coming" data-mode="break-colony" data-title="Break the Colony" title="Planned, not built yet">Break the Colony <span class="planned">planned</span></button>
         <button type="button" class="mode-btn" data-mode="arena" data-title="Arena" title="Arena">Arena</button>
         <button type="button" class="mode-btn" data-mode="glossary" data-title="Glossary" title="What the words on this page mean">Glossary</button>
       </nav>
@@ -34,12 +31,7 @@
         </div>
         <button type="button" id="btn-menu" class="menu-btn" aria-expanded="false">Menu</button>
         <button type="button" id="btn-restart" class="edits-run" title="Restart with current seed (R)">Restart</button>
-        <label class="seed-control edits-run">
-          <span>Seed</span>
-          <input type="number" id="input-seed" value="1155" min="1" max="4294967295" step="1" aria-describedby="seed-error">
-        </label>
-        <span id="seed-error" class="seed-error edits-run" role="alert"></span>
-        <button type="button" id="btn-random-seed" class="edits-run" title="Pick a random seed and restart">New seed</button>
+        <button type="button" id="btn-settings" aria-expanded="false" aria-controls="settings">Settings</button>
         <button type="button" id="btn-theme" aria-label="Dark theme" title="Switch light or dark theme">Dark</button>
       </div>
     </div>
@@ -48,7 +40,6 @@
   <main>
   <div id="view-living" class="workspace">
     <section class="stage-col" aria-label="Colony field">
-      <div class="stage-main">
       <div id="watch-bar" class="watch-bar hidden" role="group" aria-label="Arena match">
         <div class="watch-head">
           <strong>Arena match</strong>
@@ -77,30 +68,21 @@
         <div id="field-cursor" class="field-cursor hidden" aria-hidden="true"></div>
         <canvas id="overview" class="overview hidden" width="160" height="100" aria-hidden="true"></canvas>
       </div>
-      <div id="quickbar" class="quickbar" role="group" aria-label="Field tools">
-        <button type="button" data-tool="inspect" aria-pressed="true">Inspect</button>
-        <button type="button" class="edits-run" data-tool="food" aria-pressed="false">Food</button>
-        <button type="button" class="edits-run" data-tool="wall" aria-pressed="false">Wall</button>
-        <button type="button" data-tool="pan" aria-pressed="false">Move</button>
-      </div>
-      <p id="touch-help" class="status-line touch-help">Tap to use the tool. Pinch to zoom, two fingers to move.</p>
-      <p id="field-help" class="status-line">The field shows both nests, their ants, food, walls and scent trails. <span class="edits-run">Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 7 choose the tool.</span><span class="watch-only">Click an ant to inspect it. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Key 1 chooses Inspect and key 7 Move.</span> Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool.</p>
-      <p id="field-status" class="visually-hidden" role="status"></p>
-      <p id="field-full" class="status-line"></p>
-      <span id="term-hint" class="visually-hidden">Opens the glossary</span>
-      <div class="stage-strip">
-        <div class="stage-metrics">
-          <button type="button" class="term-link" data-term="tick" aria-describedby="term-hint"><span id="metric-time">0:00 (tick 0)</span></button>
-          <span id="metric-ants">0 ants</span>
-          <button type="button" class="term-link" data-term="webgl" aria-describedby="term-hint"><span id="metric-renderer">Renderer: …</span></button>
-          <button type="button" class="term-link" data-term="fps" aria-describedby="term-hint"><span id="metric-fps">0 fps</span></button>
-        </div>
-        <div class="zoom-group" role="group" aria-label="Zoom the field">
-          <button type="button" id="btn-zoom-out" aria-label="Zoom out">−</button>
-          <span id="zoom-level">1×</span>
-          <button type="button" id="btn-zoom-in" aria-label="Zoom in">+</button>
-          <button type="button" id="btn-zoom-reset">Whole field</button>
-        </div>
+      <section id="nest-panel" class="nest-panel" aria-label="Inside the nest"></section>
+      <div id="field-tools" class="field-tools">
+          <div class="tool-grid" role="group" aria-label="Canvas interaction tools">
+            <button type="button" class="tool-btn" data-tool="inspect" aria-pressed="true"><span>Inspect ant</span><kbd>1</kbd></button>
+            <button type="button" class="tool-btn edits-run" data-tool="food" aria-pressed="false"><span>Add food</span><kbd>2</kbd></button>
+            <button type="button" class="tool-btn edits-run" data-tool="wall" aria-pressed="false"><span>Add wall</span><kbd>3</kbd></button>
+            <button type="button" class="tool-btn edits-run" data-tool="erase" aria-pressed="false"><span>Erase</span><kbd>4</kbd></button>
+            <button type="button" class="tool-btn edits-run" data-tool="remove-ants" aria-pressed="false"><span>Remove ants</span><kbd>5</kbd></button>
+            <button type="button" class="tool-btn edits-run" data-tool="wipe-scent" aria-pressed="false"><span>Wipe scent</span><kbd>6</kbd></button>
+            <button type="button" class="tool-btn" data-tool="pan" aria-pressed="false"><span>Move view</span><kbd>7</kbd></button>
+          </div>
+          <label class="slider-row brush-row edits-run">
+            <span class="slider-head"><span>Brush size</span><span class="slider-val" id="val-brush">24</span></span>
+            <input type="range" id="slider-brush" min="8" max="80" step="2" value="24">
+          </label>
         <label class="scent-toggle">
           <span>Scent trails</span>
           <select id="select-scent-view">
@@ -111,31 +93,95 @@
           </select>
         </label>
         <button type="button" id="btn-nest-view" class="nest-toggle" aria-expanded="true" aria-pressed="true" aria-controls="nest-panel" title="Show or hide nest view (N)">Nest view</button>
+        <div class="zoom-group" role="group" aria-label="Zoom the field">
+          <button type="button" id="btn-zoom-out" aria-label="Zoom out">−</button>
+          <span id="zoom-level">1×</span>
+          <button type="button" id="btn-zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" id="btn-zoom-reset">Whole field</button>
+        </div>
       </div>
+      <div id="quickbar" class="quickbar" role="group" aria-label="Field tools">
+        <button type="button" data-tool="inspect" aria-pressed="true">Inspect</button>
+        <button type="button" class="edits-run" data-tool="food" aria-pressed="false">Food</button>
+        <button type="button" class="edits-run" data-tool="wall" aria-pressed="false">Wall</button>
+        <button type="button" data-tool="pan" aria-pressed="false">Move</button>
       </div>
-      <section id="nest-panel" class="nest-panel" aria-label="Inside the nest"></section>
-    </section>
-
-    <aside class="instruments" aria-label="Colony controls and instruments">
-      <!-- World tools -->
-      <details class="inst-section world-tools" open>
-        <summary>World Tools</summary>
-        <div class="inst-body">
-          <div class="tool-grid" role="group" aria-label="Canvas interaction tools">
-            <button type="button" class="tool-btn" data-tool="inspect" aria-pressed="true"><span>Inspect ant</span><kbd>1</kbd></button>
-            <button type="button" class="tool-btn edits-run" data-tool="food" aria-pressed="false"><span>Add food</span><kbd>2</kbd></button>
-            <button type="button" class="tool-btn edits-run" data-tool="wall" aria-pressed="false"><span>Add wall</span><kbd>3</kbd></button>
-            <button type="button" class="tool-btn edits-run" data-tool="erase" aria-pressed="false"><span>Erase</span><kbd>4</kbd></button>
-            <button type="button" class="tool-btn edits-run" data-tool="remove-ants" aria-pressed="false"><span>Remove ants</span><kbd>5</kbd></button>
-            <button type="button" class="tool-btn edits-run" data-tool="wipe-scent" aria-pressed="false"><span>Wipe scent</span><kbd>6</kbd></button>
-            <button type="button" class="tool-btn" data-tool="pan" aria-pressed="false"><span>Move view</span><kbd>7</kbd></button>
+      <div id="colony-strip" class="colony-strip">
+        <div class="colony-line col-a" id="line-0">
+          <span class="colony-name"><span class="swatch a"></span>Colony A</span>
+          <span><b id="line-0-alive">0</b> ants</span>
+          <span><b id="line-0-delivered">0</b> food brought home</span>
+          <span><b id="line-0-stored">0</b> stored</span>
+        </div>
+        <div class="colony-line col-b" id="line-1">
+          <span class="colony-name"><span class="swatch b"></span>Colony B</span>
+          <span><b id="line-1-alive">0</b> ants</span>
+          <span><b id="line-1-delivered">0</b> food brought home</span>
+          <span><b id="line-1-stored">0</b> stored</span>
+        </div>
+      </div>
+      <div class="field-notes">
+      <p id="touch-help" class="status-line touch-help">Tap to use the tool. Pinch to zoom, two fingers to move.</p>
+      <p id="field-help" class="status-line field-help">The field shows both nests, their ants, food, walls and scent trails. <span class="edits-run">Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 7 choose the tool.</span><span class="watch-only">Click an ant to inspect it. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Key 1 chooses Inspect and key 7 Move.</span> Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool.</p>
+      <p id="field-status" class="visually-hidden" role="status"></p>
+      <p id="field-full" class="status-line"></p>
+      <span id="term-hint" class="visually-hidden">Opens the glossary</span>
+      </div>
+      <div class="stage-strip">
+        <div class="stage-metrics">
+          <button type="button" class="term-link" data-term="tick" aria-describedby="term-hint"><span id="metric-time">0:00 (tick 0)</span></button>
+          <span id="metric-ants">0 ants</span>
+          <button type="button" class="term-link" data-term="webgl" aria-describedby="term-hint"><span id="metric-renderer">Renderer: …</span></button>
+          <button type="button" class="term-link" data-term="fps" aria-describedby="term-hint"><span id="metric-fps">0 fps</span></button>
+        </div>
+        <button type="button" id="btn-key-help" class="key-help-btn" aria-expanded="false" aria-controls="field-help">Keyboard help</button>
+      </div>
+      <!-- Charts -->
+      <details class="inst-section" id="section-charts">
+        <summary>Population &amp; Genes Over Time</summary>
+        <div class="inst-body chart-body">
+          <div class="chart-wrap">
+            <div class="chart-head">
+              <span>Population (solid) &amp; food stored (dashed)</span>
+            </div>
+            <canvas id="chart-pop" class="chart-canvas" aria-label="Population and stored food over time"></canvas>
+            <div class="legend-row">
+              <span class="legend-item"><span class="swatch a"></span>Colony A ants</span>
+              <span class="legend-item" id="legend-pop-b"><span class="swatch b"></span>Colony B ants</span>
+              <span class="legend-item"><span class="swatch food"></span>Food stored</span>
+            </div>
           </div>
-          <label class="slider-row edits-run">
-            <span class="slider-head"><span>Brush size / food amount</span><span class="slider-val" id="val-brush">24</span></span>
-            <input type="range" id="slider-brush" min="8" max="80" step="2" value="24">
-          </label>
+
+          <div class="chart-wrap">
+            <div class="chart-head">
+              <button type="button" class="term-link" data-term="genes">Mean trait genes (0–7)</button>
+              <select id="select-gene-colony" aria-label="Colony shown on genes chart">
+                <option value="0" selected>Colony A</option>
+                <option value="1">Colony B</option>
+              </select>
+            </div>
+            <canvas id="chart-genes" class="chart-canvas" aria-label="Mean trait genes over time"></canvas>
+            <div id="gene-legend" class="legend-row"></div>
+          </div>
         </div>
       </details>
+    </section>
+
+    <aside id="settings" class="instruments" aria-labelledby="settings-title" hidden>
+      <div class="settings-head">
+        <h2 id="settings-title" tabindex="-1">Settings</h2>
+        <button type="button" id="btn-settings-close" aria-label="Close settings">Close</button>
+      </div>
+      <div class="inst-section seed-section edits-run">
+        <div class="btn-row">
+          <label class="seed-control">
+            <span>Seed</span>
+            <input type="number" id="input-seed" value="1155" min="1" max="4294967295" step="1" aria-describedby="seed-error">
+          </label>
+          <button type="button" id="btn-random-seed" title="Pick a random seed and restart">New seed</button>
+        </div>
+        <span id="seed-error" class="seed-error" role="alert"></span>
+      </div>
 
       <!-- Colonies & Brains -->
       <details class="inst-section" open>
@@ -228,36 +274,6 @@
         </div>
       </details>
 
-      <!-- Charts -->
-      <details class="inst-section" id="section-charts">
-        <summary>Population &amp; Genes Over Time</summary>
-        <div class="inst-body chart-body">
-          <div class="chart-wrap">
-            <div class="chart-head">
-              <span>Population (solid) &amp; food stored (dashed)</span>
-            </div>
-            <canvas id="chart-pop" class="chart-canvas" aria-label="Population and stored food over time"></canvas>
-            <div class="legend-row">
-              <span class="legend-item"><span class="swatch a"></span>Colony A ants</span>
-              <span class="legend-item" id="legend-pop-b"><span class="swatch b"></span>Colony B ants</span>
-              <span class="legend-item"><span class="swatch food"></span>Food stored</span>
-            </div>
-          </div>
-
-          <div class="chart-wrap">
-            <div class="chart-head">
-              <button type="button" class="term-link" data-term="genes">Mean trait genes (0–7)</button>
-              <select id="select-gene-colony" aria-label="Colony shown on genes chart">
-                <option value="0" selected>Colony A</option>
-                <option value="1">Colony B</option>
-              </select>
-            </div>
-            <canvas id="chart-genes" class="chart-canvas" aria-label="Mean trait genes over time"></canvas>
-            <div id="gene-legend" class="legend-row"></div>
-          </div>
-        </div>
-      </details>
-
       <!-- Ant Inspector -->
       <details class="inst-section" id="section-inspector">
         <summary>Ant Inspector</summary>
@@ -325,17 +341,15 @@
           </p>
         </div>
       </details>
+
+      <div class="settings-foot">
+        <span id="about" class="about">
+          <span id="app-version" class="engine-badge" hidden>dev</span>
+          <a id="licence-link" class="licence-link" href="./LICENSE.txt">MIT licence</a>
+        </span>
+      </div>
     </aside>
   </div>
-
-  <!-- Coming-next placeholder view -->
-  <section id="view-coming" class="panel-view hidden" aria-live="polite">
-    <h2 id="coming-title">Coming next</h2>
-    <p id="coming-desc" class="note-box"></p>
-    <div class="btn-row">
-      <button type="button" id="btn-back-living-coming">Return to Living Colony</button>
-    </div>
-  </section>
 
   <!-- What the words on the page mean. The simulation keeps running behind it. -->
   <section id="view-glossary" class="panel-view hidden">
