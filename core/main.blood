@@ -383,9 +383,12 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
             rebirth_daughters(mut w)
             return true
         }
-        // A world with a queen keeps it: its workers never breed.
-        if w.parent_mode == PARENTS_QUEEN { return false }
         if value != 0.0f32 && value != 1.0f32 { return false }
+        // Workers may breed only in a world that has not stepped with a queen.
+        if w.parent_mode == PARENTS_QUEEN {
+            if w.tick != 0u32 { return false }
+            remove_queens(mut w)
+        }
         w.parent_mode = value.to_u32()
         return true
     }

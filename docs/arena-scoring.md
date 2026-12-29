@@ -2,6 +2,8 @@
 
 Status: proposal, 2026-12-28. **The formula and its shape are ready to agree. Its constants are not.** Numbers come from engine 9169076 (module `94efe2e88cc9`) and are **partial**: 990 of 1,320 planned trials, 3 of 4 seeds. The engine is about to change, so one command fits the constants again (section 8). Smaller partial runs are marked where they appear.
 
+Those numbers come from an engine where workers bred by default. One queen is the default now, so the constants must be fitted again. The descriptions of example setups that "breed" were written for that engine too.
+
 ## 1. Decisions
 
 1. **Formula.** Each world gives a score from three goals: food brought home, colony size over time, and the share of ants that reach old age. They are multiplied, not added.

@@ -136,7 +136,7 @@ export function buildPromptMessages(stats, history = [], options = {}) {
 
   const lines = [
     `Now t=${s.tick} (${s.seconds}s): ants=${s.ants}, carrying=${s.carrying} (${Math.round(s.carryingRatio * 100)}%), brood=${s.brood} (egg=${s.eggs}, larva=${s.larvae}, pupa=${s.pupae}).`,
-    `Food: store=${s.food} (${s.foodPerAnt}/ant), delivered=${s.delivered}. Life: births=${s.births}, deaths=${s.deaths}, gen=${s.meanGen} (max ${s.maxGen}).`,
+    `Food: store=${s.food} (${s.foodPerAnt}/ant), delivered=${s.delivered}. Life: births=${s.births}, deaths=${s.deaths}${s.maxGen > 0 ? `, gen=${s.meanGen} (max ${s.maxGen})` : ""}.`,
     `Genes(mean): speed=${round(s.genes[0], 2)}, sense=${round(s.genes[1], 2)}, scent=${round(s.genes[5], 2)}, pull=${round(s.genes[6], 2)}.`,
   ];
 

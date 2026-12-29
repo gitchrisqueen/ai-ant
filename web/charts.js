@@ -181,7 +181,8 @@ export function drawGenesChart(canvas, history, colonyIndex, isDark) {
     const gen = colonyIndex === 1 ? last.gen1 : last.gen0;
     ctx.textAlign = "right";
     ctx.textBaseline = "bottom";
-    ctx.fillText(`mean gen ${gen.toFixed(1)}`, w - pad.right, h - 2);
+    // 0 with a queen, so it is left out.
+    if (gen > 0) ctx.fillText(`mean gen ${gen.toFixed(1)}`, w - pad.right, h - 2);
   }
 }
 

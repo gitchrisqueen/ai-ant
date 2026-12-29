@@ -155,7 +155,7 @@ async function boot() {
     brushValue: 24,
     // The engine's own defaults (core/world.blood). Keys 5 to 7 are set on colony A only, so any
     // other number here would start the two colonies unequal.
-    keys: { 1: 0.04, 2: 0.4, 3: 0.1, 4: 0.65, 5: 0.35, 6: 1.0, 7: 0.5, 9: 0 },
+    keys: { 1: 0.04, 2: 0.4, 3: 0.1, 4: 0.65, 5: 0.35, 6: 1.0, 7: 0.5, 9: 2 },
     selectedAntId: -1,
     worldTick: 0, // as last returned by the engine
     run: null, // start settings, accepted commands and strategist logs since the last restart
@@ -187,7 +187,8 @@ async function boot() {
   let loadToken = 0; // a restart or another file abandons a recording still being checked
   let parked = null; // the living colony, kept as it was while a match is on the field
 
-  function createFreshWorld(customStartAdults) {
+  // A new world has its queens. Only a replay builds one where workers breed (an old recording).
+  function createFreshWorld(customStartAdults, breeding = 2) {
     if (state.watch) return state.watch.restart(); // R restarts the match on the field
     if (state.world) {
       state.world.free();
@@ -201,8 +202,9 @@ async function boot() {
       brain0: state.brain0,
       brain1: state.brain1,
       adults: customStartAdults ?? state.startAdults,
-      keys: { ...state.keys },
+      keys: { ...state.keys, 9: breeding },
     };
+    showKey(9, breeding);
     const w = buildWorld(engine, start, worldSize());
     if (!w) {
       throw new Error("Engine failed to create world.");
@@ -310,6 +312,8 @@ async function boot() {
     elC0.stored.textContent = Math.round(stats0[5]);
     elC0.brood.textContent = `${Math.round(stats0[2])}/${Math.round(stats0[3])}/${Math.round(stats0[4])}`;
     elC0.gen.textContent = `${stats0[8].toFixed(1)}/${Math.round(stats0[9])}`;
+    // With a queen every ant is generation 0, so there is nothing to show.
+    elC0.gen.parentElement.classList.toggle("hidden", stats0[9] === 0);
 
     if (state.colonies === 2) {
       elC1.alive.textContent = Math.round(stats1[1]);
@@ -318,6 +322,7 @@ async function boot() {
       elC1.stored.textContent = Math.round(stats1[5]);
       elC1.brood.textContent = `${Math.round(stats1[2])}/${Math.round(stats1[3])}/${Math.round(stats1[4])}`;
       elC1.gen.textContent = `${stats1[8].toFixed(1)}/${Math.round(stats1[9])}`;
+      elC1.gen.parentElement.classList.toggle("hidden", stats1[9] === 0);
     }
   }
 
@@ -981,8 +986,8 @@ async function boot() {
     if (slider) slider.value = String(value);
     if (out) out.textContent = value.toFixed(2);
     if (key === 9) {
-      document.getElementById("select-key-9").value = String(value);
-      document.getElementById("val-key-9").textContent = value === 1 ? "Random control" : "Best carriers";
+      const who = value === 2 ? "One queen" : value === 1 ? "Workers, at random (old)" : "Workers (old recording)";
+      document.getElementById("val-key-9").textContent = who;
     }
   }
 
@@ -1044,7 +1049,7 @@ async function boot() {
   function startReplay(saved) {
     for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
     showStart(saved.start);
-    createFreshWorld(saved.start.adults);
+    createFreshWorld(saved.start.adults, saved.start.keys[9]);
     state.run.strategists = saved.strategists;
     state.replay = Object.assign(createReplay(saved.commands, saved.endTick), { hash: saved.hash, saved });
     runStatus.textContent = `Replaying ${saved.commands.length} commands up to tick ${saved.endTick}.`;
@@ -1108,7 +1113,7 @@ async function boot() {
     });
   });
 
-  // --- Environment & Colony A sliders (keys 1-7 + key 9) ---
+  // --- Environment & Colony A sliders (keys 1-7) ---
   for (const keyNum of [1, 2, 3, 4, 5, 6, 7]) {
     const sl = document.getElementById(`slider-key-${keyNum}`);
     const out = document.getElementById(`val-key-${keyNum}`);
@@ -1120,15 +1125,6 @@ async function boot() {
       if (state.world) command({ type: "set", colony: 0, key: keyNum, value: v });
     });
   }
-
-  const selectKey9 = document.getElementById("select-key-9");
-  const valKey9 = document.getElementById("val-key-9");
-  selectKey9.addEventListener("change", () => {
-    const v = Number(selectKey9.value);
-    state.keys[9] = v;
-    valKey9.textContent = v === 1 ? "Random control" : "Best carriers";
-    if (state.world) command({ type: "set", colony: 0, key: 9, value: v });
-  });
 
   // --- Per-colony Strategists (Off / Scripted / AI model) ---
   // Dynamically imported from ./strategist/index.js ONLY on user click over HTTP.
