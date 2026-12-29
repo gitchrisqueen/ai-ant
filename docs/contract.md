@@ -105,12 +105,12 @@ ant_hash(handle: u64) -> u64
 
 - `ant_new`: 0 means it failed. Default world is 1024 × 640 with 1 or 2 colonies.
 - `ant_step`: returns the total tick count. 30 ticks are one simulated second.
-- `ant_set_founder`: gives every ant and brood of one colony these 72 genes. It works only before the first step. It returns false and changes nothing if the count is not 72 or a value is not finite. Values are clamped to each gene's range. With one queen (key 9 = 2), the 72 genes become all three of her sets, and the ants are her daughters.
+- `ant_set_founder`: gives one colony's queen these 72 genes as all three of her sets, and makes the colony's starting ants her daughters. It works only before the first step. It returns false and changes nothing if the count is not 72 or a value is not finite. Values are clamped to each gene's range.
 - Unknown brain kinds make `ant_new` return 0. The first ants are generation 0. `ant_set` with key 8 returns false if both colonies together would pass `max_ants`.
 - Width and height must divide by 4, and `max_ants` is 1 to 20,000 and at least the number of colonies. Otherwise `ant_new` returns 0.
 - `ant_read_ants` and `ant_read_things` return how many whole records they wrote, and stop when the slice is full. A world holds at most 256 things.
 - `ant_read_stats` and `ant_read_genes` return 1 for a full record, else 0.
-- `ant_read_queen` writes one colony's queen: set A, set B, then her mate's set M, 72 genes each, 216 floats. It returns 1 for a full record. The slice must hold at least 216 floats; a longer one gets the 216 and nothing past them. It returns 0 and writes nothing if the handle or colony is wrong, key 9 is not 2, or the slice is shorter. `ant_read_field` returns the number of cells, or 0 if the slice is too short.
+- `ant_read_queen` writes one colony's queen: set A, set B, then her mate's set M, 72 genes each, 216 floats. It returns 1 for a full record. The slice must hold at least 216 floats; a longer one gets the 216 and nothing past them. It returns 0 and writes nothing if the handle or colony is wrong, or the slice is shorter. `ant_read_field` returns the number of cells, or 0 if the slice is too short.
 - Every read returns 0 for a bad handle and never writes past the slice.
 
 **Ant record, 8 floats:** x, y, heading in radians, state, colony, age 0 to 1, energy 0 to 1, id. States: 0 searching, 1 carrying, 2 inside the nest.
@@ -143,22 +143,22 @@ ant_hash(handle: u64) -> u64
 | 6 | Scent strength, per colony | 0 to 2 |
 | 7 | Share of food fed to brood, per colony | 0 to 1 |
 | 8 | Adults at the start, per colony, default 100. Only before the first step | 1 to 10,000 |
-| 9 | Who breeds, whole world: 2 one queen, 0 the workers that carried most, 1 workers at random. Default 2. 0 and 1 are for old recordings and tests. The value can change between 2 and the others only before the first step | 0, 1 or 2 |
+| 9 | Who breeds, whole world: only 2 (one queen) is accepted, before the first step, as a no-op; every other value and any call after the first step is refused and changes nothing | 2 |
 
-Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes. With workers breeding, key 9 set to 1 is the control for any claim about evolution.
+Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
 
 **Helper ranges:** `rng_u01` maps any 32-bit unsigned word to a float from 0 up to, not including, 1 (`0 <= v < 1`). `wrap_tau` maps any finite angle in radians to a float from 0 to 2π inclusive (`0 <= v <= 2π`; a tiny negative angle plus 2π rounds to 2π in 32-bit float).
 
 **A broken range is a fault.** The engine stops in the middle of a tick and `ant_step` throws, so the memory of that world is half changed and nothing more may be read from it. The page stops drawing and asks for a reload. The browser console shows `RuntimeError: unreachable` with the calls that led to it, but not the helper's name; `./dev test` prints that, as `ensures_violation`. An angle that is not finite would also stop `wrap_tau`, but no caller can produce one: genes and settings that are not finite are refused, and headings and turns are bounded.
 
-**One queen (key 9 = 2)**, the default. Each colony has one queen with two gene sets, A and B, and her mate's set, M, which she keeps for life. The queen is not an ant on the field.
+**One queen (key 9 = 2)**, the only rule. Each colony has one queen with two gene sets, A and B, and her mate's set, M, which she keeps for life. The queen is not an ant on the field.
 
 - Egg cell: each gene from A or B, with the small changes key 3 controls. Worker: the average of the egg cell and M, gene by gene. Workers never breed, so A, B and M never change.
 - Start: A, B and M are three separate founder draws, or all three are the genes given by `ant_set_founder`. The first ants are her daughters.
 - Every ant and egg is generation 0, because all are sisters.
-- A new world has its queens before its first ants. Before the first step, and while no ant has been removed, key 9 set to 0 or 1 takes them away, and the first ants get their own founder draws, or the genes of `ant_set_founder`. After that, `ant_set` refuses 0 and 1 in a world with a queen.
+- A new world has its queens before its first ants. Workers never breed; key 9 accepts only 2, before the first step, as a no-op.
 - Nothing evolves inside one colony: the daughters differ from each other, but they do not change over generations.
-- Before the first step, keys 3, 8 and 9 and `ant_set_founder` for one colony give the same world in any order. Key 8 for two colonies does not: ant ids are given in call order, so colony 0 then 1 and the reverse give different hashes, with or without a queen.
+- Before the first step, keys 3, 8 and 9 and `ant_set_founder` for one colony give the same world in any order. Key 8 for two colonies does not: ant ids are given in call order, so colony 0 then 1 and the reverse give different hashes.
 - The queen and the first daughters are drawn from the world's random state at tick 0, without moving it. `ant_hash` covers that state and A, B and M.
 
 ## One tick, in this order
@@ -167,7 +167,7 @@ Key 8 and `ant_set_founder` give the same world in either order, and each change
 2. Pick-up and delivery, after every ant has moved. If more ants reach a heap than it has loads, a seeded draw decides who gets one, so neither colony has an edge. The draw must not depend on the order in which ants were added. A load is a whole unit: a heap with less than 1 gives nothing. The ant turns around, its scent freshness goes back to 1, and it lays its new scent in this same tick.
 3. Searching ants lay **home scent**. Carrying ants lay **food scent**. Each goes only into its own colony's field. The amount is output 2 × gene 5 × key 6 × freshness. Freshness is 1 at the nest or food and fades as the ant walks away, so scent is strongest near its source.
 4. The old field fades and spreads. Then this tick's scent is added, so new scent is never faded in the tick it is laid.
-5. Eating, ageing, death, laying, hatching, in that order. An ant that hatches can't be a parent until the next tick. If both queens want the last free place, a seeded draw decides.
+5. Eating, ageing, death, laying, hatching, in that order. A pupa that hatches does not count as a living adult for laying until the next tick. If both queens want the last free place, a seeded draw decides.
 
 Fading keeps `1 - 0.02 × key 1` of the scent each tick. The default for key 1 is 0.04, a half-life of about 29 s.
 
@@ -188,7 +188,7 @@ These are prototype numbers, not biology. Research will replace them. The engine
 
 **Food count:** food leaves the world only by being eaten, erased (also when a dropped load gives up its place), lost with a dead ant when its load cannot be dropped (64 dropped loads or 256 things already), or as the last part of a heap below 1. Nothing else creates or destroys it.
 
-**Worker breeding (key 9 = 0 or 1, not the default):** two adults of the same colony are the parents. With 1 they are picked at random from all adults. With 0 they are picked from the tenth that delivered most in the last 60 s, rounded up and never fewer than two. A seeded draw breaks ties for the last places. If fewer than two delivered, the missing places are filled by other adults at random. The two are different ants whenever two can be picked. If only one can be picked, it is both parents. The child's genes and generation (highest parent + 1) are made when the egg is laid and stored with it, so a dead parent changes nothing. A colony has died out when it has no adults and no brood.
+**Colony extinction:** a colony has died out when it has no adults and no brood.
 
 ## Life cycle in the prototype
 
@@ -217,10 +217,10 @@ Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). Th
 
 - Opens straight into a running colony. No start screen.
 - Controls: pause, speed (1, 4, 16), restart, seed, brain for each colony, tools to add food, wall, erase, remove ants, wipe scent, and sliders for keys 1 to 4.
-- Shows population, food, and mean genes over time, and who breeds. Generation is shown only when it is above 0, which happens only in the JavaScript stand-in. A recording, results file or match link whose key 9 is not 2 is refused: it was made when workers bred. Click an ant to see its genes.
-- Mode menu: **Living Colony** opens by default, beside **Arena** and **Glossary**. If `arena/index.js` is present, Arena opens a simple page: pick two entries or paste one, then run the match for the score, or watch it on the field with both names and live scores. A watched match takes no changes, so it ends on the same `ant_hash` as a run one. A row of a results file can be watched, and the page says whether its final hash and score match the record. A match whose seed and setups fit a short address can be opened by that link.
+- Shows population, food, and mean genes over time, and who breeds. Generation is shown only when it is above 0, which happens only in the JavaScript stand-in. A recording, results file or match link whose key 9 is not 2 is refused: it was made when workers bred. A results file or match link that does not name key 9 runs with one queen; for a results file of another engine build the page says it could not check the result. A recording ends on its saved hash only in an engine build with the same `ant_hash`, so other recordings are refused. Click an ant to see its genes.
+- Mode menu: **Living Colony** opens by default. Break the Colony is listed as planned. If `arena/index.js` is present, Arena opens a simple page: pick two entries or paste one, then run the match for the score, or watch it on the field with both names and live scores. A watched match takes no changes, so it ends on the same `ant_hash` as a run one. A row of a results file can be watched, and the page says whether its final hash and score match the record. A match whose seed and setups fit a short address can be opened by that link.
 - `./dev site` builds `build/site/` and one self-contained file, `build/ai-ant.html`, with the module inside it. `./play` opens it.
-- Until the engine lands, build against a JavaScript stand-in with these same exports.
+- Where WebAssembly does not run, the page uses a JavaScript stand-in with these same exports. It has no queen: its workers breed, key 9 also takes 0 and 1 there, and `readQueen` returns 0. The page says so.
 
 ## One JavaScript loader
 

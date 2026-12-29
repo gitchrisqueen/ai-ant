@@ -237,7 +237,7 @@ priv fn read_genes_into(w: World, ant_id: u32, mut out: [f32]) -> u32 {
 }
 
 priv fn read_queen_into(w: World, colony: u32, mut out: [f32]) -> u32 {
-    if w.parent_mode != PARENTS_QUEEN || colony >= w.colonies || out.len() < QUEEN_FLOATS {
+    if colony >= w.colonies || out.len() < QUEEN_FLOATS {
         return 0u32
     }
     let base = colony.to_u64() * QUEEN_FLOATS
@@ -343,7 +343,7 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
     if key == 3u32 {
         w.mutation_rate = clamp_f32(value, 0.0f32, 1.0f32)
         // The first ants are the queen's daughters at the rate set when the world starts.
-        if w.tick == 0u32 && w.parent_mode == PARENTS_QUEEN { rebirth_daughters(mut w) }
+        if w.tick == 0u32 { rebirth_daughters(mut w) }
         return true
     }
     if key == 4u32 {
@@ -373,26 +373,8 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
         return set_colony_start_adults(mut w, colony, n)
     }
     if key == 9u32 {
-        if value == 2.0f32 {
-            // One queen, chosen before the first step.
-            if w.tick != 0u32 { return false }
-            w.parent_mode = PARENTS_QUEEN
-            for c in 0u32..w.colonies {
-                crown_queen(mut w, c)
-            }
-            rebirth_daughters(mut w)
-            return true
-        }
-        if value != 0.0f32 && value != 1.0f32 { return false }
-        // Workers may breed only in a world that has not stepped with a queen.
-        if w.parent_mode == PARENTS_QUEEN {
-            if w.tick != 0u32 { return false }
-            // An ant already removed took its place in the founder draws with it.
-            if w.total_deaths[0] != 0u32 || w.total_deaths[1] != 0u32 { return false }
-            remove_queens(mut w)
-        }
-        w.parent_mode = value.to_u32()
-        return true
+        // One queen is the only rule: accept 2 before the first step as a no-op.
+        return w.tick == 0u32 && value == 2.0f32
     }
     false
 }
@@ -416,29 +398,9 @@ priv fn apply_set_founder(mut w: World, colony: u32, genes: [f32]) -> bool {
         w.founder_genes[fbase + k] = 0.0f32
     }
     w.has_founder[cu] = true
-    // With one queen, the genes are her three sets and the first ants are her daughters.
-    if w.parent_mode == PARENTS_QUEEN {
-        crown_queen(mut w, colony)
-        rebirth_daughters(mut w)
-        return true
-    }
-    let col_u8 = colony.to_u8()
-    for i in 0u64..w.alive.to_u64() {
-        if w.ant_colony[i] == col_u8 {
-            let gbase = i * GENES
-            for k in 0u64..GENES {
-                w.ant_genes[gbase + k] = w.founder_genes[fbase + k]
-            }
-        }
-    }
-    for b in 0u64..w.brood_count.to_u64() {
-        if w.brood_colony[b] == col_u8 {
-            let bbase = b * GENES
-            for k in 0u64..GENES {
-                w.brood_genes[bbase + k] = w.founder_genes[fbase + k]
-            }
-        }
-    }
+    // The founder genes become all three of the queen's sets, and the first ants are her daughters.
+    crown_queen(mut w, colony)
+    rebirth_daughters(mut w)
     true
 }
 
@@ -472,7 +434,6 @@ priv fn compute_hash(w: World) -> u64 {
     h = hash_f32(h, w.food_rate)
     h = hash_f32(h, w.mutation_rate)
     h = hash_f32(h, w.temperature)
-    h = hash_u64(h, w.parent_mode.to_u64())
 
     for c in 0u64..w.colonies.to_u64() {
         h = hash_f32(h, w.outside_share[c])
@@ -484,10 +445,8 @@ priv fn compute_hash(w: World) -> u64 {
                 h = hash_f32(h, w.founder_genes[c * GENES + k])
             }
         }
-        if w.parent_mode == PARENTS_QUEEN {
-            for k in 0u64..QUEEN_FLOATS {
-                h = hash_f32(h, w.queen_genes[c * QUEEN_FLOATS + k])
-            }
+        for k in 0u64..QUEEN_FLOATS {
+            h = hash_f32(h, w.queen_genes[c * QUEEN_FLOATS + k])
         }
         h = hash_u64(h, w.food_stored[c].to_bits())
         h = hash_u64(h, w.total_births[c].to_u64())
@@ -512,13 +471,6 @@ priv fn compute_hash(w: World) -> u64 {
         h = hash_u64(h, w.ant_gen[i].to_u64())
         h = hash_u64(h, w.ant_wall_side[i].to_u64())
         h = hash_u64(h, w.ant_wall_timer[i].to_u64())
-        h = hash_u64(h, w.ant_deliv_recent[i].to_u64())
-        if w.ant_deliv_recent[i] > 0u16 {
-            let cap_u = w.max_ants.to_u64()
-            for wd in 0u64..DELIV_WORDS {
-                h = hash_u64(h, w.ant_deliv_bits[wd * cap_u + i].to_u64())
-            }
-        }
         let gbase = i * GENES
         for k in 0u64..GENES {
             h = hash_f32(h, w.ant_genes[gbase + k])

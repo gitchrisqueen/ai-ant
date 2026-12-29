@@ -10,7 +10,7 @@
 | **Valleys** | "We pick the best colonies, as a breeder would. This is where change shows within minutes." |
 | **Random parents** | "The same as Valleys, but winners are drawn by lot. If this changes as much, choosing did nothing." |
 
-The earlier rule, where the best carriers breed, is kept for old recordings and tests. It is no longer offered on the page. Valleys and Random parents are not built.
+The earlier rule, where the best carriers breed, has been removed from the engine. Valleys and Random parents are not built.
 
 ## Rules
 

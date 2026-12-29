@@ -12,7 +12,7 @@ export const MAX_LINK_CHARS = 8000;
 const MAX_FILE_ENTRIES = 200;
 const LINK_PREFIX = "#match=";
 const STATS = 20;
-const WORKERS_BRED = "it was made when workers still bred, and this version has one queen per colony. Nothing was changed";
+const WORKERS_BRED = "it was made when workers still bred, and this version has one queen per colony";
 
 const object = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
