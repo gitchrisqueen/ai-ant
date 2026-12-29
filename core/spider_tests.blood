@@ -180,26 +180,24 @@ test "spider: a step that cuts the edge of a wall is not taken" {
     assert w.spider.y[0] == 30.0f32
 }
 
-test "spider: a wall moved by one spider's body is still seen by the next" {
+test "spider: with 256 heaps a killed spider leaves no body, and the next still sees the wall" {
     let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
         assert false
         return
     }
     w.ant_x[0] = 150.0f32
     w.ant_y[0] = 30.0f32
-    // Every thing slot is used: one dropped load, then food, and the wall in the last slot.
-    assert add_thing(mut w, THING_FOOD, 20.0f32, 150.0f32, 1.0f32, FOOD_DROPPED)
-    while w.thing_count.to_u64() < MAX_THINGS - 1u64 {
+    while count_placed(w, THING_FOOD) < MAX_HEAPS {
         assert add_thing(mut w, THING_FOOD, 20.0f32, 150.0f32, 1.0f32, -1i8)
     }
     assert apply_input(mut w, 2u32, 112.0f32, 30.0f32, 11.0f32)
-    assert w.thing_kind[MAX_THINGS - 1u64] == THING_WALL
-    // The first spider dies in this tick and its body takes the dropped load's place.
     assert spider_release(mut w, 220.0f32, 130.0f32)
     assert spider_release(mut w, 100.0f32, 30.0f32)
     w.spider.health[0] = 0.0f32
+    let things = w.thing_count
     spider_tick(mut w)
-    assert w.spider.count == 1u64
+    assert w.spider.count == 1u64 && w.spider.killed == 1u32
+    assert w.thing_count == things
     let dx = w.spider.x[0] - 112.0f32
     let dy = w.spider.y[0] - 30.0f32
     assert dx * dx + dy * dy >= 121.0f32

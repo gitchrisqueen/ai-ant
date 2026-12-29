@@ -324,7 +324,7 @@ priv fn spider_tick(mut w: World) {
     }
     let s = 0u64
     while s < w.spider.count {
-        // The wall grid may be out of date: a new wall, or a thing the last spider's kill or body moved.
+        // The grids may be out of date: a new wall, or things the last spider's kill or body added.
         if w.things_dirty { rebuild_thing_grids(mut w) }
         if spider_live(mut w, s) {
             s += 1u64

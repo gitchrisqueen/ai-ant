@@ -1022,12 +1022,13 @@ priv fn step_food_spawn(mut w: World) {
     if w.food_spawn_accum < 1.0f32 { return }
     w.food_spawn_accum -= 1.0f32
 
-    if w.food_count >= 16u32 || w.thing_count - w.drop_count >= 240u32 { return }
+    if w.food_count >= 16u32 { return }
 
     let margin: f32 = 36.0f32
     let span_x = if w.w_f > margin * 2.0f32 { w.w_f - margin * 2.0f32 } else { 0.0f32 }
     let span_y = if w.h_f > margin * 2.0f32 { w.h_f - margin * 2.0f32 } else { 0.0f32 }
 
+    let walled = false
     for _ in 0u32..6u32 {
         w.rng = world_rng_next(w.rng)
         let fx = if span_x > 0.0f32 { margin + rng_u01(w.rng) * span_x } else { w.w_f * 0.5f32 }
@@ -1050,6 +1051,7 @@ priv fn step_food_spawn(mut w: World) {
                 let r = w.thing_size[ti] + 16.0f32
                 if dx * dx + dy * dy < r * r {
                     ok = false
+                    walled = true
                 }
             }
         }
@@ -1060,6 +1062,8 @@ priv fn step_food_spawn(mut w: World) {
             return
         }
     }
+    // No free place, and walls took some: try again on the next tick. A world without walls is as before.
+    if walled { w.food_spawn_accum = 1.0f32 }
 }
 
 priv fn fade_and_spread_fields(mut w: World) {

@@ -3,7 +3,11 @@ namespace antcore
 // Core world data structures, constants, deterministic PRNG, trig lookup table,
 // spatial grids, and initialization/rebuild logic.
 
-priv const MAX_THINGS: u64 = 256
+// Each kind has its own limit, and the list is as long as all of them together, with a nest a colony.
+// So no kind can take the place of another.
+priv const MAX_WALLS: u64 = 256
+priv const MAX_HEAPS: u64 = 256
+priv const MAX_THINGS: u64 = MAX_WALLS + MAX_HEAPS + 64 + 2
 priv const MAX_ANTS_LIMIT: u32 = 20_000
 priv const MAX_START_ADULTS: u32 = 10_000
 priv const MAX_ANT_ID: u32 = 16_777_216
@@ -455,15 +459,22 @@ priv fn world_new(
     .Some(move w)
 }
 
+// Things of one kind, without the dropped loads, which are counted apart.
+priv fn count_placed(w: World, kind: u8) -> u64 {
+    let n: u64 = 0u64
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] == kind && w.thing_colony[t] != FOOD_DROPPED { n += 1u64 }
+    }
+    n
+}
+
 priv fn add_thing(mut w: World, kind: u8, x: f32, y: f32, size: f32, colony: i8) -> bool {
-    // A dropped load gives up its place to anything else; its food is lost.
-    if w.thing_count.to_u64() >= MAX_THINGS && colony != FOOD_DROPPED && w.drop_count > 0u32 {
-        for t in 0u64..MAX_THINGS {
-            if w.thing_colony[t] == FOOD_DROPPED {
-                remove_thing_at(mut w, t)
-                break
-            }
-        }
+    if colony == FOOD_DROPPED {
+        if w.drop_count >= DROP_CAP { return false }
+    } else if kind == THING_WALL {
+        if count_placed(w, THING_WALL) >= MAX_WALLS { return false }
+    } else if kind == THING_FOOD {
+        if count_placed(w, THING_FOOD) >= MAX_HEAPS { return false }
     }
     let idx = w.thing_count.to_u64()
     if idx >= MAX_THINGS { return false }
