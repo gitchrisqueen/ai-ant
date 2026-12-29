@@ -17,39 +17,45 @@ const notFound = (error) => /HTTP 404/.test(`${error.stderr ?? ""}${error.messag
 
 /**
  * The numbers of the open issues labelled "stop", as the merge gate reads them: pull requests do not count.
- * Throws when the label is missing or anything cannot be read, so that not knowing never releases.
+ * Throws when the label is missing or the answer is unreadable or odd, so that not knowing never releases.
+ * The deploy step in release.yml asks the same way.
  */
 function openStops(repo, api) {
+  const unread = () => new Error('Cannot read the "stop" label or its issues.');
   const ask = (...request) => {
     try {
       return api(...request);
     } catch (error) {
-      throw new Error(notFound(error) ? 'The repository has no "stop" label.' : 'Cannot read the "stop" label or its issues.');
+      throw notFound(error) ? new Error('The repository has no "stop" label.') : unread();
     }
   };
   // Without the label the list below is empty, and nothing could stop a release.
   if (ask(`repos/${repo}/labels/stop`, ".name") !== "stop") throw new Error('The repository has no "stop" label.');
-  const numbers = ask(
-    `repos/${repo}/issues?labels=stop&state=open&per_page=100`,
-    '.[] | select(has("pull_request") | not) | .number',
-    "--paginate",
-  )
-    .split("\n")
-    .filter(Boolean);
-  if (!numbers.every((n) => /^\d+$/.test(n))) throw new Error('Cannot read the "stop" label or its issues.');
-  return numbers.map((n) => `#${n}`);
+  const body = ask(`repos/${repo}/issues?labels=stop&state=open&per_page=100`, null, "--paginate", "--slurp");
+  let pages;
+  try {
+    pages = JSON.parse(body);
+  } catch {
+    throw unread();
+  }
+  // Checked before anything is left out: only a list of pages of numbered issues can say "no stop".
+  const issue = (item) => Number.isInteger(item?.number);
+  if (!Array.isArray(pages) || !pages.length || !pages.every((page) => Array.isArray(page) && page.every(issue))) throw unread();
+  return pages
+    .flat()
+    .filter((item) => !Object.hasOwn(item, "pull_request"))
+    .map((item) => `#${item.number}`);
 }
 
-/** Asked again right before the deploy, for an issue opened during the run. A rebuild of a named tag is the way back. */
-export function beforeDeploy({ given, repo, api }) {
-  if (given) return `Deploying the named tag ${given}: a "stop" issue does not hold a rebuild.`;
+/** Asked again right before the tag is made, for an issue opened since the pre-check, also when a failed job is run again. */
+export function beforeRelease({ repo, api }) {
   const stops = openStops(repo, api);
-  if (stops.length) throw new Error(`Not deploying: stopped by open issue ${stops.join(", ")}.`);
-  return 'No open "stop" issue: deploying.';
+  if (stops.length) throw new Error(`Not releasing: stopped by open issue ${stops.join(", ")}. Nothing was created.`);
+  return 'No open "stop" issue: releasing.';
 }
 
 /**
- * git(args) and api(path, jq, ...flags) return trimmed text and throw when the command fails.
+ * git(args) and api(path, jq, ...flags), where a null jq means the whole answer, return trimmed text and throw when the command fails.
  * Returns { release, sha, tag, message }. `tag` is set only for a rebuild that was asked for.
  */
 export function decide({ given, paused, repo, git, api }) {
@@ -99,11 +105,11 @@ export function decide({ given, paused, repo, git, api }) {
 
 const run = (cmd, args) => execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
-const gh = (path, jq, ...flags) => run("gh", ["api", path, "--jq", jq, ...flags]);
+const gh = (path, jq, ...flags) => run("gh", ["api", path, ...(jq ? ["--jq", jq] : []), ...flags]);
 
 function main() {
-  if (process.argv.includes("--before-deploy")) {
-    console.log(beforeDeploy({ given: process.env.GIVEN_TAG ?? "", repo: process.env.GITHUB_REPOSITORY, api: gh }));
+  if (process.argv.includes("--before-release")) {
+    console.log(beforeRelease({ repo: process.env.GITHUB_REPOSITORY, api: gh }));
     return;
   }
   const result = decide({
