@@ -10,7 +10,7 @@
 | **Valleys** | "We pick the best colonies, as a breeder would. This is where change shows within minutes." |
 | **Random parents** | "The same as Valleys, but winners are drawn by lot. If this changes as much, choosing did nothing." |
 
-The earlier rule, where the best carriers breed, has been removed from the engine. Valleys and Random parents are not built.
+The earlier rule, where the best carriers breed, has been removed from the engine. The page does not offer Valleys or Random parents. A script runs that experiment, and on the one-queen engine it **failed** its pass rule: see [`scenarios/README.md`](../scenarios/README.md#valleys-valleysmjs).
 
 ## Rules
 

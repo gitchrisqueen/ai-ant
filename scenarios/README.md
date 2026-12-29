@@ -11,6 +11,7 @@ The behaviour tests, the speed benchmark, and the one WebAssembly loader.
 | `launch-results-v9.json` | The full run behind the root README's table: rules version 9, 10 seeds |
 | `launch-bench.json` | The step-time run the home page quotes |
 | `valleys.mjs` | The Valleys experiment: choosing whole colonies, with a random-parent control |
+| `valleys-results.json` | The full Valleys run on the one-queen engine: the rule failed |
 | `valleys.test.mjs` | Repeatability and control tests for `valleys.mjs` |
 | `bench.mjs` | Tick time at several colony sizes |
 | `fit/fit_founder.py` | Recreates the starting network weights in `core/brain.blood` |
@@ -60,5 +61,23 @@ A colony has one queen. All three of her gene sets are the colony's genes, so ev
 Choosing colonies chooses queens. An earlier run, on the engine where workers bred, used line seeds 2001 to 2020.
 It passed the main rule and failed the "best at home" check
 ([issue 20](https://github.com/gitchrisqueen/ai-ant/issues/20)). This run uses seeds 3001 to 3020 and the same rule.
+
+### Result: failed
+
+Run on 2026-12-29, 20 lines, 8 generations. The rule was committed and pushed before the run (`d8fd415`). Every
+line's numbers are in [`valleys-results.json`](valleys-results.json).
+
+| Check | Result | Needed | Verdict |
+|---|---|---|---|
+| Near food: speed gene, selected against random parents | lower in 20 of 20 lines (means 0.665 and 0.801) | 16 the same way | pass |
+| Far food: the same | lower in 15 of 20, higher in 5 (means 0.703 and 0.784) | 16 the same way | **fail** |
+| Near line beats far line on near food | 13 of 20 | 16 | **fail** |
+| Far line beats near line on far food | 13 of 20 | 16 | **fail** |
+
+The main rule needs both near and far food to pass, so it **failed**. We do not claim that the colonies evolved or
+adapted to their place.
+
+A first start of this run was cut off when the session running it ended. It had printed its header line and no
+line results. The numbers above are from one complete rerun of the same commit, module and seeds.
 
 Even a pass would not be natural selection: we pick the winners, as a breeder does.
