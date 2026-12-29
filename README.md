@@ -104,7 +104,7 @@ flowchart LR
 - The page draws the colony and lets you add food and walls, remove ants and change the environment.
 - The [Arena](arena/README.md) runs two setups against each other over many seeds and writes a results file that anyone can replay.
 - The [contract](docs/contract.md) is the specification for all the parts, and [the research notes](docs/research/ants.md) set the numbers.
-- What comes next is designed in [docs/design.md](docs/design.md), [docs/arena-league.md](docs/arena-league.md), [docs/jobs.md](docs/jobs.md) and [docs/rain-and-litter.md](docs/rain-and-litter.md). None of that is built yet.
+- What comes next is designed in [docs/design.md](docs/design.md) and [docs/arena-league.md](docs/arena-league.md). None of that is built yet.
 
 ## Tests and checks
 
