@@ -1,0 +1,112 @@
+namespace antcore
+
+// Key 24: larvae need resting ants (docs/contract.md, issue 71).
+
+// Puts `resting` ants in the nest, the others out, and three larvae grown to the given ticks.
+priv fn nursery(mut w: World, resting: u64, grown: [f32; 3]) {
+    w.nurses = true
+    // Nobody is sent out or home: the tests pass no ants outside, and none are wanted there.
+    w.outside_share[0] = 0.0f32
+    for i in 0u64..w.alive.to_u64() {
+        w.ant_state[i] = if i < resting { STATE_NEST } else { STATE_SEARCH }
+    }
+    let genes: [f32; 72] = [0.0f32; 72]
+    for b in 0u64..3u64 {
+        add_egg(mut w, 0u8, 0u32, genes)
+        w.brood_stage[b] = BROOD_LARVA
+        w.brood_timer[b] = grown[b]
+    }
+    // Too little food in store for the queen to lay, so the three stay the whole brood.
+    w.food_stored[0] = 9.0f64
+}
+
+test "nurses: off leaves the hash, and on then off puts it back" {
+    let a = ant_new(5u32, 256u32, 160u32, 400u32, 1u32, 0u32, 0u32)
+    let start = ant_hash(a)
+    assert !ant_set(a, 0u32, 24u32, 2.0f32) && ant_hash(a) == start
+    assert ant_set(a, 0u32, 24u32, 1.0f32) && ant_hash(a) != start
+    assert ant_set(a, 0u32, 24u32, 0.0f32) && ant_hash(a) == start
+    assert ant_step(a, 1u32) == 1u32
+    assert !ant_set(a, 0u32, 24u32, 1.0f32)
+    assert ant_free(a)
+}
+
+test "nurses: with no resting ant no larva eats or grows, and after 60 s it dies" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 10u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    nursery(mut w, 0u64, [10.0f32, 30.0f32, 20.0f32])
+    let alive: [u32; 2] = [10u32, 0u32]
+    let outside: [u32; 2] = [0u32, 0u32]
+    step_lifecycle(mut w, 1.0f32, 1.0f32, alive, outside)
+    for b in 0u64..3u64 { assert w.brood_food[b] == 0.0f64 && w.brood_hunger[b] == 1u16 }
+    assert w.brood_timer[1] == 30.0f32 && w.waiting[0] == 3u32
+    for _ in 1u32..1800u32 {
+        for i in 0u64..w.alive.to_u64() { w.ant_state[i] = STATE_SEARCH }
+        step_lifecycle(mut w, 0.0f32, 1.0f32, alive, outside)
+    }
+    assert w.brood_count == 0u32
+}
+
+test "nurses: the most grown are cared for first, and among equals the earlier in the list" {
+    // Five resting ants care for two larvae.
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 10u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    nursery(mut w, 5u64, [10.0f32, 30.0f32, 20.0f32])
+    let alive: [u32; 2] = [10u32, 0u32]
+    let outside: [u32; 2] = [0u32, 0u32]
+    step_lifecycle(mut w, 0.0f32, 1.0f32, alive, outside)
+    assert w.brood_timer[0] == 10.0f32 && w.brood_timer[1] == 31.0f32 && w.brood_timer[2] == 21.0f32
+    assert w.waiting[0] == 1u32
+    // Three resting ants care for one.
+    let .Some(v) = world_new(7u32, 256u32, 160u32, 10u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    nursery(mut v, 3u64, [20.0f32, 20.0f32, 5.0f32])
+    step_lifecycle(mut v, 0.0f32, 1.0f32, alive, outside)
+    assert v.brood_timer[0] == 21.0f32 && v.brood_timer[1] == 20.0f32 && v.brood_timer[2] == 5.0f32
+    assert v.waiting[0] == 2u32
+}
+
+test "nurses: with enough resting ants larvae grow as they do without the rule, key 7 ignored" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 10u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    nursery(mut w, 10u64, [10.0f32, 30.0f32, 20.0f32])
+    let .Some(v) = world_new(7u32, 256u32, 160u32, 10u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    nursery(mut v, 10u64, [10.0f32, 30.0f32, 20.0f32])
+    v.nurses = false
+    w.brood_feed[0] = 0.0f32
+    let alive: [u32; 2] = [10u32, 0u32]
+    let outside: [u32; 2] = [0u32, 0u32]
+    for _ in 0u32..100u32 {
+        step_lifecycle(mut w, 0.0f32, 1.0f32, alive, outside)
+        step_lifecycle(mut v, 0.0f32, 1.0f32, alive, outside)
+    }
+    for b in 0u64..3u64 {
+        assert w.brood_timer[b] == v.brood_timer[b] && w.brood_food[b] == v.brood_food[b]
+    }
+    assert w.waiting[0] == 0u32
+}
+
+test "nurses: the food adds up, and a longer stats slice has the larvae that wait" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 400u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert price_set(mut w, 1.0f32)
+    w.nurses = true
+    for _ in 0u32..1200u32 { step_one_tick(mut w) }
+    test_assert_food_balances(w)
+    let out = Vec.filled<f32>(25u64, -1.0f32)
+    assert read_stats_into(w, 0u32, mut out[0u64..24u64]) == 1u32 && out[24] == -1.0f32
+    assert read_stats_into(w, 0u32, mut out[0u64..25u64]) == 1u32 && out[24] == w.waiting[0].to_f32()
+}

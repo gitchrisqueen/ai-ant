@@ -255,6 +255,15 @@ Key 23, whole world, 0 or 1, default 0, only before the first step. At 0 nothing
 - Each colony starts with 200 / price ants, rounded, at least 1 and at most its share of `max_ants`, priced on the queen's average daughter. The default genes give 100.
 - Key 8 is refused, and key 6 is refused after the first step. Setting key 23 or 6, or the founder genes, makes the starting ants again, so remove ants only after these.
 
+## Nurses (key 24)
+
+Key 24, whole world, 0 or 1, default 0, only before the first step. At 0 nothing differs from an engine without it, and the hash does not cover it. At 1:
+
+- Each tick a colony can care for `0.4 × resting ants` larvae, rounded down. Resting ants are those in the nest.
+- Larvae that have eaten all they need (1 food, or with key 23 their price) need no care. Of the others, the most grown are cared for first, growth counted in whole ticks, and among equals the earlier place in the brood list.
+- A larva with care eats and grows at full speed; key 7 is ignored. One without care neither eats nor grows, and after 60 s of that without a break it dies, as a larva without food does.
+- Stat 24 (`ant_read_stats` with room for 25) is the number of the colony's larvae that found no nurse in the last tick.
+
 ## The spider
 
 Step 1 of [defence.md](defence.md), made smaller. It lives in `core/spider.blood`.

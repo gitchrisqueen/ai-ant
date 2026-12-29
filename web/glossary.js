@@ -10,7 +10,7 @@ export const GLOSSARY = [
       term("colony", "Colony A / Colony B", "Two ant families in one world, each with its own nest and scent trails. They share the food."),
       term("scent", "Scent trails", "Smells ants leave on the ground, like real pheromone. Searching ants lay home scent and carrying ants lay food scent. Ants follow only their own colony’s."),
       term("queen", "Queen", "Each colony has one queen, and she lays every egg. Workers never breed. She is not one of the ants on the field."),
-      term("brood", "Brood (E/L/P)", "Young ants as eggs, larvae and pupae. At the starting temperature they last 10, 18 and 12 seconds. A larva needs 1 unit of food, or the price of its body where bodies are priced (off on this page), and dies after 60 seconds with none."),
+      term("brood", "Brood (E/L/P)", "Young ants as eggs, larvae and pupae. At the starting temperature they last 10, 18 and 12 seconds. A larva needs 1 unit of food, or the price of its body where bodies are priced (off on this page), and dies after 60 seconds with none. Where larvae need nurses (also off on this page), one with no resting ant to care for it waits in the same way."),
       term("seed", "Seed", "A whole number from 1 to 4294967295 that sets all the world’s chance. The same seed, settings and actions give the same run."),
       term("tick", "tick", "One step of the simulation. 30 ticks are one simulated second. The clock beside it shows minutes and seconds."),
     ],
