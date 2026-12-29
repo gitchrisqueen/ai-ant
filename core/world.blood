@@ -206,7 +206,7 @@ priv struct World {
     brood_gen: Vec<u32>
     brood_genes: Vec<f32>
 
-    // Things SoA (fixed capacity = MAX_THINGS = 256)
+    // Things SoA (fixed capacity = MAX_THINGS)
     thing_count: u32
     // Things that are dropped loads.
     drop_count: u32
