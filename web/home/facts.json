@@ -7,7 +7,7 @@
     { "id": "reroute", "question": "Do they find a way round a new wall?", "pass": true },
     { "id": "switch", "question": "Do they move to a new food source?", "pass": true },
     { "id": "survive", "question": "Does a colony live for 30 minutes, and die without food?", "pass": true },
-    { "id": "inherit-genes", "question": "Do young get their parents' settings, changed only by chance?", "pass": true },
+    { "id": "inherit-genes", "question": "Do daughters inherit their settings, changed only by chance?", "pass": true },
     { "id": "growth", "question": "Does a fed colony grow and a starved one shrink, by enough?", "pass": true },
     { "id": "shock", "question": "Does a colony recover after losing ants?", "pass": true },
     { "id": "queen", "question": "Does one queen lay every egg, while workers never breed?", "pass": true }
