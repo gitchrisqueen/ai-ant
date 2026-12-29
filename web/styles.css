@@ -358,17 +358,17 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
+  gap: 6px 8px;
 }
 
 .field-tools .tool-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px;
 }
 
 .brush-row {
-  width: 132px;
+  width: 112px;
 }
 
 .brush-row .slider-head {
@@ -378,7 +378,8 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
 }
 
 .field-tools .tool-btn {
-  gap: 8px;
+  gap: 6px;
+  padding: 5px 7px;
 }
 
 .field-tools .zoom-group {
@@ -954,6 +955,19 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
 }
 
 #field-full:empty {
+  display: none;
+}
+
+.spider-status {
+  padding: 5px 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.spider-status:empty {
   display: none;
 }
 
@@ -1663,10 +1677,11 @@ details.licence-link pre {
     display: none;
   }
 
-  /* The four tools under the field are not repeated in the panel */
+  /* The five tools under the field are not repeated in the panel */
   .tool-grid [data-tool="inspect"],
   .tool-grid [data-tool="food"],
   .tool-grid [data-tool="wall"],
+  .tool-grid [data-tool="spider"],
   .tool-grid [data-tool="pan"],
   .tool-btn kbd {
     display: none;

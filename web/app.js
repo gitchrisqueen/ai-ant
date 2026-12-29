@@ -9,6 +9,8 @@ import {
   FIELD_H,
   ANT_STRIDE,
   THING_STRIDE,
+  CREATURE_STRIDE,
+  MAX_CREATURES,
   STATS_LEN,
   GENES_LEN,
   MAX_THINGS,
@@ -20,7 +22,7 @@ import { strokePoints } from "./stroke.js";
 import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay } from "./runlog.js";
 import { buildWorld, createCheck, parseSeed, readRecording, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
-import { createRenderer } from "./renderer.js";
+import { createRenderer, createSpiderTracker } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { GENE_LABELS, drawPopulationChart, drawGenesChart, getGeneColor } from "./charts.js";
 import { createNestView } from "./nest.js";
@@ -36,6 +38,7 @@ const TOOL_TO_KIND = {
   erase: 3,
   "remove-ants": 4,
   "wipe-scent": 5,
+  spider: 6,
 };
 
 function formatBytes(n) {
@@ -105,6 +108,12 @@ async function boot() {
   // Allocate read buffers ONCE (zero per-frame allocations)
   const antsBuf = new Float32Array(maxAntsCap * ANT_STRIDE);
   const thingsBuf = new Float32Array(MAX_THINGS * THING_STRIDE);
+  const creaturesBuf = new Float32Array(MAX_CREATURES * CREATURE_STRIDE);
+  const moodsBuf = new Uint8Array(maxAntsCap);
+  const spiderTracker = createSpiderTracker();
+  const spiderStatus = document.getElementById("spider-status");
+  let spiderRefused = "";
+  let spiderRefusedUntil = 0;
   const field0Food = new Uint8Array(FIELD_W * FIELD_H);
   const field0Home = new Uint8Array(FIELD_W * FIELD_H);
   const field1Food = new Uint8Array(FIELD_W * FIELD_H);
@@ -149,6 +158,10 @@ async function boot() {
     run: null, // start settings, accepted commands and strategist logs since the last restart
     replay: null, // set while a recording plays back
     lastAntCount: 0,
+    lastCreatureCount: 0,
+    lastSpiderKills: 0,
+    hasMoods: false,
+    spiderEverSeen: false,
     stale: true, // the world changed since it was last copied out
     version: 0, // counts copies, so the renderer uploads only new data
     lastThingCount: 0,
@@ -206,6 +219,10 @@ async function boot() {
     state.worldTick = 0;
     state.selectedAntId = -1;
     fieldFull.textContent = "";
+    spiderRefused = "";
+    spiderRefusedUntil = 0;
+    state.spiderEverSeen = false;
+    state.hasMoods = false;
     state.history = [];
     state.stratHistory = [];
     state.lastSampleTick = -1;
@@ -238,6 +255,34 @@ async function boot() {
     if (state.colonies === 2) {
       w.readStats(1, stats1);
     }
+    if (typeof w.readCreatures === "function") {
+      state.lastCreatureCount = w.readCreatures(creaturesBuf);
+      state.lastSpiderKills = typeof w.readSpiderKills === "function" ? w.readSpiderKills() : 0;
+      if (state.lastCreatureCount > 0) state.spiderEverSeen = true;
+      let anyMood = false;
+      if (state.spiderEverSeen && typeof w.readMoods === "function") {
+        const mn = w.readMoods(moodsBuf);
+        for (let i = 0; i < mn; i++) {
+          if (moodsBuf[i] > 0) {
+            anyMood = true;
+            break;
+          }
+        }
+      }
+      state.hasMoods = anyMood;
+    } else {
+      state.lastCreatureCount = 0;
+      state.lastSpiderKills = 0;
+      state.hasMoods = false;
+    }
+    spiderTracker.update({
+      creatures: creaturesBuf,
+      count: state.lastCreatureCount,
+      spiderKills: state.lastSpiderKills,
+      tick: state.worldTick,
+      epoch: state.worldEpoch,
+      reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
+    });
     state.stale = false;
     state.version++;
   }
@@ -306,8 +351,17 @@ async function boot() {
     }
   }
 
+  function updateSpiderStatus() {
+    const activeRefusal =
+      spiderRefused && (state.paused || state.frozen || performance.now() < spiderRefusedUntil) ? spiderRefused : "";
+    if (spiderRefused && !activeRefusal) spiderRefused = "";
+    const text = state.watch ? "" : spiderTracker.statusText({ isStandin: loaded.isStandin, refusedMessage: activeRefusal });
+    if (spiderStatus.textContent !== text) spiderStatus.textContent = text;
+  }
+
   function updateStatsUI() {
     updateColonyLines();
+    updateSpiderStatus();
     const tick = Math.round(stats0[0]);
     metricTime.textContent = `${formatSimTime(tick)} (tick ${tick})`;
     const totalAnts = Math.round(stats0[1]) + (state.colonies === 2 ? Math.round(stats1[1]) : 0);
@@ -611,6 +665,7 @@ async function boot() {
           age: antsBuf[o + 5],
           energy: antsBuf[o + 6],
           id: state.selectedAntId,
+          mood: state.hasMoods ? moodsBuf[i] & 3 : 0,
         };
       }
     }
@@ -636,7 +691,9 @@ async function boot() {
     inspId.textContent = `#${rec.id}`;
     const brainKind = rec.colony === 0 ? state.brain0 : state.brain1;
     inspColony.textContent = `${rec.colony === 0 ? "Colony A" : "Colony B"} · ${brainKind === 1 ? "Network" : "Rules"}`;
-    inspState.textContent = rec.state === 1 ? "Carrying food" : rec.state === 2 ? "Inside nest" : "Searching";
+    const baseActivity = rec.state === 1 ? "Carrying food" : rec.state === 2 ? "Inside nest" : "Searching";
+    const moodNote = rec.mood === 1 ? " · coming to fight" : rec.mood === 2 ? " · biting spider" : rec.mood === 3 ? " · fleeing" : "";
+    inspState.textContent = `${baseActivity}${moodNote}`;
     inspVitals.textContent = `${Math.round(rec.age * 100)}% age · ${Math.round(rec.energy * 100)}% energy`;
 
     for (let i = 0; i < 8; i++) {
@@ -779,6 +836,7 @@ async function boot() {
 
   function setTool(t) {
     if (state.watch && t !== "inspect" && t !== "pan") return; // a watched match is not changed
+    if (t === "spider" && loaded.isStandin) return;
     state.tool = t;
     for (const b of toolBtns) {
       b.setAttribute("aria-pressed", String(b.dataset.tool === t));
@@ -790,6 +848,10 @@ async function boot() {
     setTouchAction();
   }
   for (const b of toolBtns) {
+    if (b.dataset.tool === "spider" && loaded.isStandin) {
+      b.disabled = true;
+      b.title = "Release spider is off: the JavaScript stand-in has no spider.";
+    }
     b.addEventListener("click", () => setTool(b.dataset.tool));
   }
 
@@ -819,7 +881,7 @@ async function boot() {
 
   // With no tool that needs the drag, one finger scrolls the page. Two fingers belong to the field.
   function setTouchAction() {
-    canvas.style.touchAction = state.tool === "inspect" ? "pan-y" : "none";
+    canvas.style.touchAction = state.tool === "inspect" || state.tool === "spider" ? "pan-y" : "none";
   }
   for (const type of ["touchstart", "touchmove"]) {
     canvas.addEventListener(type, (ev) => {
@@ -949,6 +1011,21 @@ async function boot() {
       }
       return;
     }
+    if (state.tool === "spider") {
+      if (loaded.isStandin) return false;
+      const ok = command({ type: "input", kind: 6, x: wx, y: wy, value: 1 });
+      if (ok) {
+        spiderRefused = "";
+        spiderRefusedUntil = 0;
+        readAllBuffers();
+      } else {
+        readAllBuffers();
+        spiderRefused = spiderTracker.refusalMessage(state.lastCreatureCount);
+        spiderRefusedUntil = performance.now() + 5000;
+      }
+      updateSpiderStatus();
+      return ok;
+    }
     const kind = TOOL_TO_KIND[state.tool];
     if (!kind) return;
     // For food, value is amount; for others, value is radius
@@ -1044,18 +1121,18 @@ async function boot() {
     if (gesture === "pan") {
       camera.pan((ev.clientX - last.x) / rect.width, (ev.clientY - last.y) / rect.height);
       viewChanged();
-    } else if (gesture === "tap" && state.tool !== "inspect" && Math.hypot(ev.clientX - tapStart.x, ev.clientY - tapStart.y) > 8) {
+    } else if (gesture === "tap" && state.tool !== "inspect" && state.tool !== "spider" && Math.hypot(ev.clientX - tapStart.x, ev.clientY - tapStart.y) > 8) {
       gesture = "paint";
       paintAt(tapStart.world);
       paintTo(canvasToWorld(ev));
-    } else if (gesture === "paint" && state.tool !== "inspect") {
+    } else if (gesture === "paint" && state.tool !== "inspect" && state.tool !== "spider") {
       paintTo(canvasToWorld(ev));
     }
   }
 
   function endPointer(ev, cancelled) {
     // The way to where the pointer was lifted. Food is placed by time, so a slow click would add it twice.
-    if (!cancelled && state.tool !== "food") dragPointer(ev);
+    if (!cancelled && state.tool !== "food" && state.tool !== "spider") dragPointer(ev);
     if (!pointers.delete(ev.pointerId)) return;
     if (gesture === "tap" && !cancelled) paintAt(tapStart.world);
     canvas.classList.remove("is-panning");
@@ -1104,7 +1181,7 @@ async function boot() {
   function placeBrush(x, y) {
     state.brush.x = x;
     state.brush.y = y;
-    state.brush.radius = state.tool === "food" ? clamp(2 * Math.sqrt(state.brushValue * 4), 6, 40) : state.brushValue;
+    state.brush.radius = state.tool === "food" ? clamp(2 * Math.sqrt(state.brushValue * 4), 6, 40) : state.tool === "spider" ? 16 : state.brushValue;
     state.brush.visible = state.tool !== "inspect" && state.tool !== "pan";
   }
 
@@ -1115,7 +1192,7 @@ async function boot() {
   const FIELD_FULL = `The field is full: it holds ${MAX_THINGS} walls, food heaps and nests. Erase something first.`;
   const cursor = { x: WORLD_W / 2, y: WORLD_H / 2 };
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-  const TOOL_DONE = { food: "Food added", wall: "Wall added", erase: "Erased", "remove-ants": "Ants removed", "wipe-scent": "Scent wiped" };
+  const TOOL_DONE = { food: "Food added", wall: "Wall added", erase: "Erased", "remove-ants": "Ants removed", "wipe-scent": "Scent wiped", spider: "Spider released" };
   let enterHeld = false;
 
   function showCursor() {
@@ -1144,6 +1221,7 @@ async function boot() {
     else if (accepted === false && fieldFull.textContent) fieldStatus.textContent = FIELD_FULL;
     else if (accepted === false && state.tool === "wall") fieldStatus.textContent = `No wall ${where}: it was refused. A wall cannot cover a nest.`;
     else if (accepted === false && state.tool === "food") fieldStatus.textContent = `No food added ${where}: it was refused.`;
+    else if (accepted === false && state.tool === "spider") fieldStatus.textContent = spiderRefused || "No spider was released there.";
     else if (state.tool !== "inspect") fieldStatus.textContent = `${TOOL_DONE[state.tool]} ${where}.`;
     else if (state.selectedAntId > 0) fieldStatus.textContent = `Ant ${state.selectedAntId} selected. Its details are in the Ant Inspector.`;
     else fieldStatus.textContent = `No ant ${where}.`;
@@ -1161,7 +1239,7 @@ async function boot() {
       camera.reveal(cursor.x, cursor.y);
       showCursor();
       viewChanged();
-      if (enterHeld && state.tool !== "inspect") {
+      if (enterHeld && state.tool !== "inspect" && state.tool !== "spider") {
         // A long step would leave gaps in a wall, so fill the way there. Food is placed once.
         const parts = state.tool === "food" ? 1 : Math.ceil(step / state.brushValue);
         for (let i = 1; i < parts; i++) {
@@ -2276,6 +2354,7 @@ async function boot() {
     else if (ev.key === "5") setTool("remove-ants");
     else if (ev.key === "6") setTool("wipe-scent");
     else if (ev.key === "7") setTool("pan");
+    else if (ev.key === "8") setTool("spider");
     else if (ev.key === "+" || ev.key === "=") zoomBy(1.5);
     else if (ev.key === "-" || ev.key === "_") zoomBy(1 / 1.5);
     else if (ev.key === "0") btnZoomReset.click();
@@ -2355,12 +2434,12 @@ async function boot() {
     const [tools, nest, colonies, quickbar, matchFoot, frame] = ["#field-tools", "#nest-panel", "#colony-strip", "#quickbar", "#watch-foot", ".stage-frame"]
       .map((q) => document.querySelector(q));
     if (phoneScreen.matches) {
-      frame.after(quickbar, matchFoot, firstSteps, nest, colonies, tools);
+      frame.after(quickbar, spiderStatus, matchFoot, firstSteps, nest, colonies, tools);
     } else if (wideScreen.matches) {
       frame.before(firstSteps);
-      frame.after(nest, matchFoot, tools, quickbar, colonies);
+      frame.after(nest, matchFoot, tools, spiderStatus, quickbar, colonies);
     } else {
-      frame.after(matchFoot, firstSteps, tools, quickbar, nest, colonies);
+      frame.after(matchFoot, firstSteps, tools, spiderStatus, quickbar, nest, colonies);
     }
     // On a phone the modes show under Menu, so they come after it in the page too
     const modes = document.querySelector(".mode-nav");
@@ -2492,6 +2571,12 @@ async function boot() {
       thingCount: state.lastThingCount,
       ants: antsBuf,
       antCount: state.lastAntCount,
+      creatures: creaturesBuf,
+      creatureCount: state.lastCreatureCount,
+      spiderKills: state.lastSpiderKills,
+      spiderTracker,
+      moods: state.hasMoods ? moodsBuf : null,
+      hasMoods: state.hasMoods,
       selectedAnt: selectedRec,
       brush: state.brush,
       view: camera.view,
@@ -2565,6 +2650,9 @@ async function boot() {
       return {
         ants: Array.from(antsBuf.subarray(0, state.lastAntCount * ANT_STRIDE)),
         things: Array.from(thingsBuf.subarray(0, state.lastThingCount * THING_STRIDE)),
+        creatures: Array.from(creaturesBuf.subarray(0, state.lastCreatureCount * CREATURE_STRIDE)),
+        spiderKills: state.lastSpiderKills,
+        spiderStatus: spiderStatus.textContent,
       };
     },
     // Centre the view on a point of the world, as far as the edges allow

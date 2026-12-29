@@ -32,6 +32,8 @@ flat out float v_cell;
 flat out float v_colony;
 flat out float v_selected;
 flat out float v_seed;
+flat out float v_mark;
+flat out float v_mood;
 flat out float v_alpha;
 
 void main() {
@@ -39,7 +41,9 @@ void main() {
   int colony = flags & 1;
   int state = (flags >> 1) & 3;
   int variant = (flags >> 4) & 7;
-  bool seed = gl_VertexID >= 6;
+  int mood = (flags >> 7) & 3;
+  bool mark = gl_VertexID >= 12;
+  bool seed = gl_VertexID >= 6 && !mark;
   bool carrying = state == 1;
 
   const vec2 CORNER[6] = vec2[6](
@@ -47,7 +51,7 @@ void main() {
     vec2(0.0, 1.0), vec2(1.0, 0.0), vec2(1.0, 1.0)
   );
   // The quad covers only the part of the cell the shape can reach: about 40% fewer pixels to shade
-  vec2 reach = seed ? vec2(0.08, 0.18) : vec2(0.07, 0.16);
+  vec2 reach = mark ? vec2(0.0) : seed ? vec2(0.08, 0.18) : vec2(0.07, 0.16);
   vec2 uv = mix(reach, 1.0 - reach, CORNER[gl_VertexID % 6]);
 
   float heading = a_pose.x + a_pose.y * u_blend;
@@ -57,7 +61,7 @@ void main() {
   // Walking: 16 steps from 8 cells, the second half mirrored, which swaps the leg groups
   float moved = min(length(a_path.zw - a_path.xy) / u_stride, ${MAX_PHASE_STEP});
   float phase = fract(a_pose.z - moved * (1.0 - u_blend));
-  int step = u_still > 0.5 ? 2 : int(phase * 16.0) % 16;
+  int step = u_still > 0.5 || mood == 2 ? 2 : int(phase * 16.0) % 16;
   int cell = step % 8;
   float mirror = step >= 8 ? -1.0 : 1.0;
   if (state == 2) {
@@ -67,13 +71,27 @@ void main() {
 
   float unit = u_length / ${ANT_UNITS}.0 * (0.93 + 0.02 * float(variant));
   vec2 local = (uv - 0.5) * ${CELL_UNITS}.0;
-  if (seed) {
+  if (mark) {
+    local = (uv - 0.5) * 9.0;
+    mirror = 1.0;
+  } else if (seed) {
     // Held at the jaws
     local = (uv - 0.5) * ${CELL_UNITS / 2}.0 * u_seedScale;
     cell = ${SEED_CELL};
     mirror = 1.0;
+  } else if (mood == 1) {
+    // Charging: stretched forward posture
+    local *= vec2(1.18, 0.88);
+  } else if (mood == 2) {
+    // Biting: wide braced posture
+    local *= vec2(0.94, 1.20);
+  } else if (mood == 3) {
+    // Fleeing: tucked compact posture
+    local *= vec2(0.88, 0.84);
   }
-  vec2 at = seed ? local + vec2(5.8, 0.0) : local;
+  vec2 at = local;
+  if (seed) at = local + vec2(5.8, 0.0);
+  else if (mark) at = local + vec2(mood == 1 ? 8.8 : mood == 2 ? 6.5 : -8.4, 0.0);
   vec2 world = pos + unit * vec2(at.x * dir.x - at.y * dir.y, at.x * dir.y + at.y * dir.x) + u_offset * unit;
 
   v_uv = vec2(uv.x, mirror > 0.0 ? uv.y : 1.0 - uv.y);
@@ -84,13 +102,16 @@ void main() {
   v_colony = float(colony);
   v_selected = float((flags >> 3) & 1);
   v_seed = seed ? 1.0 : 0.0;
+  v_mark = mark ? 1.0 : 0.0;
+  v_mood = float(mood);
   v_alpha = state == 2 ? max(u_rest, v_selected) : 1.0;
 
   vec2 clip = vec2(
     (world.x - u_view.x) / u_view.z * 2.0 - 1.0,
     1.0 - (world.y - u_view.y) / u_view.w * 2.0
   );
-  gl_Position = seed && !carrying ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(clip, 0.0, 1.0);
+  bool hide = (seed && !carrying) || (mark && (mood == 0 || state == 2));
+  gl_Position = hide ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(clip, 0.0, 1.0);
 }`;
 
 const FS = `#version 300 es
@@ -103,6 +124,8 @@ flat in float v_cell;
 flat in float v_colony;
 flat in float v_selected;
 flat in float v_seed;
+flat in float v_mark;
+flat in float v_mood;
 flat in float v_alpha;
 
 uniform sampler2D u_field;
@@ -178,11 +201,43 @@ vec4 shade(sampler2D sheet, vec2 grid, float cell, vec3 base, bool close) {
   return vec4(col * cover + u_ground * under, cover + under);
 }
 
+float segDist(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+
 void main() {
   if (u_shadow > 0.5) {
-    if (v_seed > 0.5) discard;
+    if (v_seed > 0.5 || v_mark > 0.5) discard;
     float a = texture(u_close, cellUv(vec2(4.0), v_cell) + vec2(0.5, 0.0), 1.5).r;
     outColor = vec4(0.0, 0.0, 0.0, a * inside() * 0.22 * v_alpha);
+    return;
+  }
+  if (v_mark > 0.5) {
+    float fw = max(0.28, fwidth(v_local.x));
+    float d = 10.0;
+    if (v_mood < 1.5) {
+      // Coming: bold forward chevron ahead of head
+      d = min(segDist(v_local, vec2(-1.8, -2.6), vec2(2.2, 0.0)), segDist(v_local, vec2(-1.8, 2.6), vec2(2.2, 0.0))) - 0.72;
+    } else if (v_mood < 2.5) {
+      // Biting: steady 6-ray ink burst at the jaws
+      float r = length(v_local);
+      float ang = atan(v_local.y, v_local.x);
+      float ray = mix(1.15, 3.6, pow(0.5 + 0.5 * cos(ang * 6.0), 2.5));
+      d = r - ray;
+    } else {
+      // Fleeing: double trailing chevron wake behind abdomen
+      float c1 = min(segDist(v_local, vec2(0.0, -2.4), vec2(2.0, 0.0)), segDist(v_local, vec2(0.0, 2.4), vec2(2.0, 0.0)));
+      float c2 = min(segDist(v_local, vec2(-2.4, -2.4), vec2(-0.4, 0.0)), segDist(v_local, vec2(-2.4, 2.4), vec2(-0.4, 0.0)));
+      d = min(c1, c2) - 0.52;
+    }
+    float ink = 1.0 - smoothstep(-fw, fw, d);
+    float halo = (1.0 - smoothstep(0.85 - fw, 0.85 + fw, d)) * (1.0 - ink);
+    float a = ink + halo * 0.92;
+    if (a < 0.01) discard;
+    vec3 col = v_colony < 0.5 ? u_colA : u_colB;
+    outColor = vec4(col * ink + u_ground * halo * 0.92, a) * v_alpha;
     return;
   }
   bool seed = v_seed > 0.5;
@@ -277,7 +332,7 @@ export function createAntPass(gl, maxAnts) {
       // (build step 4) a heap of half-faded ants reads as a smudge, so they start at 3x, not 2.5x
       const rest = Math.min(1, Math.max(0, zoom - 3));
       const selected = frame.selectedAnt ? frame.selectedAnt.id >>> 0 : -1;
-      const key = `${version} ${view.x} ${view.y} ${view.w} ${view.h} ${length} ${selected} ${rest > 0}`;
+      const key = `${version} ${view.x} ${view.y} ${view.w} ${view.h} ${length} ${selected} ${rest > 0} ${Boolean(frame.hasMoods)}`;
       if (key !== packedFor) {
         packedFor = key;
         if (antCount * PACKED > data.length) {
@@ -285,7 +340,7 @@ export function createAntPass(gl, maxAnts) {
           gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
           gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
         }
-        n = motion.pack(ants, antCount, view, length * 1.5, selected, rest > 0, data);
+        n = motion.pack(ants, antCount, view, length * 1.5, selected, rest > 0, data, frame.moods || null);
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * PACKED);
       }
@@ -329,7 +384,7 @@ export function createAntPass(gl, maxAnts) {
       }
       gl.uniform1f(u.u_shadow, 0);
       gl.uniform2f(u.u_offset, 0, 0);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 12, n);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, frame.hasMoods ? 18 : 12, n);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     },
   };

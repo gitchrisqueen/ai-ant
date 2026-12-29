@@ -1,9 +1,10 @@
 // WebGL2 instanced renderer with automatic Canvas 2D fallback.
 // Zero external assets: sprite ants (ants.js), ground and scent (ground.js), shapes for food, walls and nests.
 
-import { WORLD_W, WORLD_H, FIELD_W, FIELD_H, ANT_STRIDE, THING_STRIDE } from "./engine.js";
+import { WORLD_W, WORLD_H, FIELD_W, FIELD_H, ANT_STRIDE, THING_STRIDE, CREATURE_STRIDE, MAX_CREATURES } from "./engine.js";
 import { createProgram, uniforms } from "./gl.js";
 import { createAntPass } from "./ants.js";
+import { antLength } from "./motion.js";
 import { createGroundPass } from "./ground.js";
 import { createFoodPass, heapRadius, MAX_GRAINS } from "./food.js";
 import { createLabels } from "./labels.js";
@@ -16,7 +17,208 @@ export const WALL_STRIDE = 3; // x, y, radius
 export const ARC_STRIDE = 5; // x, y, radius, start, end
 export const WALL_OUTLINE = 1.2; // world units (docs/graphics.md)
 export const WALL_SHADOW = [1.8, 2.4]; // world units, down-right from top-left light
+export const SPIDER_PACKED = 8; // x, y, heading, scale, phase, strike, dead, health (<0 means dying alpha)
 const MAX_WALLS = 256, TAU = Math.PI * 2, EPS = 1e-6;
+const MAX_SPIDER_INSTANCES = MAX_CREATURES * 2;
+
+/** Drawn span of a spider in world units: always clearly larger than an ant at every zoom. */
+export function spiderSpan(antLen) {
+  return Math.max(32, antLen * 2.5);
+}
+
+/**
+ * Tracks live and recently killed spiders from engine reads, drives their walking/striking/dying
+ * poses, and formats the single plain-English status line with numbers from the engine.
+ */
+export function createSpiderTracker() {
+  let live = [];
+  let dying = [];
+  let lastTick = -1;
+  let lastEpoch = -1;
+  let lastSpiderKills = 0;
+  let lastOutcome = null;
+
+  function reset(tick, epoch, spiderKills) {
+    live = [];
+    dying = [];
+    lastTick = tick;
+    lastEpoch = epoch;
+    lastSpiderKills = spiderKills;
+    lastOutcome = null;
+  }
+
+  return {
+    update({ creatures, count = 0, spiderKills = 0, tick = 0, epoch = 0, reducedMotion = false }) {
+      const kills = Math.max(0, Math.round(spiderKills));
+      if (epoch !== lastEpoch || tick < lastTick) reset(tick, epoch, kills);
+      const dt = Math.max(0, tick - lastTick);
+      const used = new Uint8Array(live.length);
+      const next = [];
+
+      for (let i = 0; i < count; i++) {
+        const o = i * CREATURE_STRIDE;
+        const x = creatures[o + 1];
+        const y = creatures[o + 2];
+        const heading = creatures[o + 3];
+        const health = clamp(creatures[o + 4], 0, 1);
+        const state = Math.round(creatures[o + 5]);
+        const holders = Math.max(0, Math.round(creatures[o + 6]));
+        const eaten = Math.max(0, Math.round(creatures[o + 7]));
+
+        let best = -1;
+        let bestD2 = 42 * 42;
+        for (let j = 0; j < live.length; j++) {
+          if (used[j]) continue;
+          const dx = live[j].x - x;
+          const dy = live[j].y - y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            best = j;
+          }
+        }
+
+        if (best >= 0) {
+          used[best] = 1;
+          const prev = live[best];
+          const moved = Math.hypot(x - prev.x, y - prev.y);
+          const walkPhase = dt > 0 && !reducedMotion ? (prev.walkPhase + Math.min(moved / 14, 0.35)) % 1 : prev.walkPhase;
+          let strikeTicks = prev.strikeTicks;
+          if (eaten > prev.eaten) strikeTicks = 14;
+          else if (dt > 0) strikeTicks = Math.max(0, strikeTicks - dt);
+          next.push({
+            x, y, heading, health, state, holders, eaten,
+            lastHolders: holders > 0 ? holders : prev.lastHolders,
+            walkPhase,
+            strikeTicks,
+          });
+        } else {
+          next.push({
+            x, y, heading, health, state, holders, eaten,
+            lastHolders: holders,
+            walkPhase: 0.15,
+            strikeTicks: 0,
+          });
+        }
+      }
+
+      const gone = [];
+      for (let j = 0; j < live.length; j++) {
+        if (!used[j]) gone.push(live[j]);
+      }
+      if (gone.length > 0) {
+        gone.sort((a, b) => a.health - b.health);
+        const killedDelta = Math.max(0, kills - lastSpiderKills);
+        for (let k = 0; k < gone.length; k++) {
+          const s = gone[k];
+          if (k < killedDelta) {
+            dying.push({ x: s.x, y: s.y, heading: s.heading, diedTick: tick, holders: s.lastHolders, eaten: s.eaten });
+            if (dying.length > MAX_CREATURES) dying.shift();
+            lastOutcome = { kind: "killed", holders: s.lastHolders, eaten: s.eaten, tick };
+          } else {
+            lastOutcome = { kind: "left", eaten: s.eaten, tick };
+          }
+        }
+      }
+
+      const fadeLimit = reducedMotion ? 90 : 180;
+      dying = dying.filter((d) => tick - d.diedTick <= fadeLimit);
+      live = next;
+      lastTick = tick;
+      lastEpoch = epoch;
+      lastSpiderKills = kills;
+    },
+
+    get liveCount() {
+      return live.length;
+    },
+    get dyingCount() {
+      return dying.length;
+    },
+    get outcome() {
+      return lastOutcome;
+    },
+
+    pack(span, tick, reducedMotion, out) {
+      const scale = span / 32;
+      let n = 0;
+      for (let i = 0; i < dying.length && n < MAX_SPIDER_INSTANCES; i++) {
+        const d = dying[i];
+        const age = Math.max(0, tick - d.diedTick);
+        const curl = reducedMotion ? 1 : Math.min(1, age / 14);
+        const alpha = reducedMotion ? 0.92 : clamp(1 - Math.max(0, age - 45) / 135, 0.08, 1);
+        const w = n * SPIDER_PACKED;
+        out[w] = d.x;
+        out[w + 1] = d.y;
+        out[w + 2] = d.heading;
+        out[w + 3] = scale;
+        out[w + 4] = 0;
+        out[w + 5] = 0;
+        out[w + 6] = curl;
+        out[w + 7] = -alpha;
+        n++;
+      }
+      for (let i = 0; i < live.length && n < MAX_SPIDER_INSTANCES; i++) {
+        const s = live[i];
+        let strike = 0;
+        if (s.strikeTicks > 0) strike = 1;
+        else if (s.state === 2) {
+          strike = reducedMotion ? 0.85 : 0.45 + 0.55 * Math.max(0, Math.sin(((tick % 60) / 60) * TAU));
+        }
+        const w = n * SPIDER_PACKED;
+        out[w] = s.x;
+        out[w + 1] = s.y;
+        out[w + 2] = s.heading;
+        out[w + 3] = scale;
+        out[w + 4] = reducedMotion ? 0.15 : s.walkPhase;
+        out[w + 5] = strike;
+        out[w + 6] = 0;
+        out[w + 7] = s.health;
+        n++;
+      }
+      return n;
+    },
+
+    refusalMessage(count = live.length) {
+      if (count === 1) return "A spider is already on the field.";
+      if (count > 1) return `No more spiders can be released: ${count} are already on the field.`;
+      return "No spider was released there.";
+    },
+
+    statusText({ isStandin = false, refusedMessage = "" } = {}) {
+      if (isStandin) return "Release spider is off: the JavaScript stand-in has no spider.";
+      if (refusedMessage) return refusedMessage;
+      if (live.length === 1) {
+        const s = live[0];
+        const hp = Math.round(s.health * 100);
+        const detail =
+          s.state === 2 || s.holders > 0
+            ? `held by ${s.holders} ${s.holders === 1 ? "ant" : "ants"}`
+            : s.state === 1
+              ? "hunting"
+              : "wandering";
+        const eatenPart = s.eaten > 0 ? `, ${s.eaten} ${s.eaten === 1 ? "ant" : "ants"} killed` : "";
+        return `Spider: ${hp}% health, ${detail}${eatenPart}.`;
+      }
+      if (live.length > 1) {
+        const minHp = Math.min(...live.map((s) => Math.round(s.health * 100)));
+        const totalHolders = live.reduce((sum, s) => sum + s.holders, 0);
+        const fightPart = totalHolders > 0 ? `, ${totalHolders} ${totalHolders === 1 ? "ant" : "ants"} biting` : "";
+        return `${live.length} spiders on the field (lowest health ${minHp}%)${fightPart}.`;
+      }
+      if (lastOutcome) {
+        if (lastOutcome.kind === "killed") {
+          const by = lastOutcome.holders > 0 ? `${lastOutcome.holders} ${lastOutcome.holders === 1 ? "ant" : "ants"}` : "ants";
+          const lost = lastOutcome.eaten > 0 ? ` (${lastOutcome.eaten} ${lastOutcome.eaten === 1 ? "ant" : "ants"} lost)` : "";
+          return `Spider killed by ${by}${lost}.`;
+        }
+        const lost = lastOutcome.eaten > 0 ? ` (${lastOutcome.eaten} ${lastOutcome.eaten === 1 ? "ant" : "ants"} killed)` : "";
+        return `Spider left the field${lost}.`;
+      }
+      return "";
+    },
+  };
+}
 
 export function wallOutlineWidth(radius, pxPerUnit, dpr = 1) {
   if (!(radius > 0)) return 0;
@@ -124,6 +326,9 @@ const PALETTES = {
     wall: hex("#6E6A66"),
     wallOutline: hex("#3E3B38"),
     wallShadow: 0.16,
+    spiderBody: hex("#3B2F2A"),
+    spiderMark: hex("#D8CEBC"),
+    spiderRingTrack: hex("#B4AB98"),
     nestFill: [0.86, 0.82, 0.74],
     nestCore: [0.32, 0.26, 0.21],
     morsel: hex("#C9B24A"),
@@ -146,6 +351,9 @@ const PALETTES = {
     wall: hex("#85827C"),
     wallOutline: hex("#54524D"),
     wallShadow: 0.34,
+    spiderBody: hex("#C9BFAE"),
+    spiderMark: hex("#3B2F2A"),
+    spiderRingTrack: hex("#4A524A"),
     nestFill: [0.17, 0.18, 0.16],
     nestCore: [0.06, 0.07, 0.06],
     morsel: hex("#D8C65A"),
@@ -399,6 +607,210 @@ void main() {
   outColor = vec4(u_color, ring * 0.82);
 }`;
 
+// Procedural lit spider: eight jointed legs, two body parts with pale back bars, fangs,
+// walking/striking/curled-dying poses, and an 8-segment health ring (docs/graphics.md).
+const SPIDER_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 a_corner;
+layout(location = 1) in vec4 a_pos;  // x, y, heading, scale (world units per spider unit)
+layout(location = 2) in vec4 a_anim; // phase, strike, dead, health (<0 means dying alpha)
+uniform vec4 u_view;
+uniform vec2 u_offset; // spider units, for the shadow pass
+out vec2 v_local;
+flat out vec2 v_dir;
+flat out vec4 v_anim;
+flat out float v_scale;
+void main() {
+  vec2 local = a_corner * 25.0;
+  vec2 dir = vec2(cos(a_pos.z), sin(a_pos.z));
+  vec2 wp = a_pos.xy + (vec2(local.x * dir.x - local.y * dir.y, local.x * dir.y + local.y * dir.x) + u_offset) * a_pos.w;
+  v_local = local;
+  v_dir = dir;
+  v_anim = a_anim;
+  v_scale = a_pos.w;
+  gl_Position = vec4(
+    (wp.x - u_view.x) / u_view.z * 2.0 - 1.0,
+    1.0 - (wp.y - u_view.y) / u_view.w * 2.0,
+    0.0, 1.0
+  );
+}`;
+
+const SPIDER_FS = `#version 300 es
+precision highp float;
+in vec2 v_local;
+flat in vec2 v_dir;
+flat in vec4 v_anim;
+flat in float v_scale;
+uniform vec3 u_body;
+uniform vec3 u_mark;
+uniform vec3 u_ground;
+uniform vec3 u_ringTrack;
+uniform float u_px;
+uniform float u_shine;
+uniform float u_shadow;
+uniform float u_gain;
+out vec4 outColor;
+
+float sdCapsule(vec2 p, vec2 a, vec2 b, float ra, float rb, out vec2 n2) {
+  vec2 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
+  vec2 diff = pa - ba * h;
+  float len = length(diff);
+  float r = mix(ra, rb, h);
+  n2 = len > 1e-4 ? (diff / max(r, 1e-4)) : vec2(0.0);
+  return len - r;
+}
+
+float sdEllipse(vec2 p, vec2 c, vec2 r, out vec2 n2) {
+  vec2 q = (p - c) / r;
+  float k0 = length(q);
+  float k1 = length(q / r);
+  n2 = q;
+  return k1 < 1e-5 ? -min(r.x, r.y) : (k0 * (k0 - 1.0)) / k1;
+}
+
+void main() {
+  float phase = v_anim.x;
+  float strike = v_anim.y;
+  float dead = v_anim.z;
+  float health = v_anim.w;
+  float alpha = health < 0.0 ? -health : 1.0;
+
+  float pxPerSpider = max(u_px * v_scale, 0.05);
+  float aa = clamp(0.9 / pxPerSpider, 0.12, 0.75);
+  // Thicken legs slightly at far zoom so all eight stay distinct on small screens
+  float legBoost = clamp(1.35 / pxPerSpider, 1.0, 1.42);
+
+  float s = v_local.y >= 0.0 ? 1.0 : -1.0;
+  vec2 p = vec2(v_local.x, abs(v_local.y));
+
+  // Eight jointed legs (4 on this side via symmetry)
+  const vec2 REST_FEET[4] = vec2[4](
+    vec2(13.5, 8.8), vec2(5.2, 15.2), vec2(-5.0, 14.8), vec2(-14.2, 10.2)
+  );
+  const vec2 DEAD_FEET[4] = vec2[4](
+    vec2(4.0, 3.6), vec2(1.8, 4.4), vec2(-0.4, 4.4), vec2(-2.6, 3.8)
+  );
+  const vec2 DEAD_KNEES[4] = vec2[4](
+    vec2(4.8, 6.4), vec2(2.2, 7.6), vec2(-0.8, 7.5), vec2(-3.8, 6.4)
+  );
+
+  float dLeg = 99.0;
+  vec2 legN = vec2(0.0);
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i);
+    vec2 hip = vec2(3.2 - fi * 1.25, 1.9);
+    float cyc = fract(phase + mod(fi + (s > 0.0 ? 1.0 : 0.0), 2.0) * 0.5);
+    float swing = (cyc < 0.5 ? -1.0 + 4.0 * cyc : 1.0 - 4.0 * (cyc - 0.5)) * 2.2 * (1.0 - dead) * (1.0 - strike * 0.6);
+    vec2 foot = REST_FEET[i] + vec2(swing, 0.0);
+    vec2 knee = mix(hip, foot, 0.46) + vec2(i == 0 ? 1.2 : i == 3 ? -1.2 : 0.0, 2.2);
+    if (i == 0 && strike > 0.01) {
+      foot = mix(foot, vec2(15.6, 3.4), strike);
+      knee = mix(knee, vec2(9.6, 6.4), strike);
+    }
+    if (dead > 0.01) {
+      foot = mix(foot, DEAD_FEET[i], dead);
+      knee = mix(knee, DEAD_KNEES[i], dead);
+    }
+    vec2 nA, nB, nK;
+    float dA = sdCapsule(p, hip, knee, 0.92 * legBoost, 0.70 * legBoost, nA);
+    float dB = sdCapsule(p, knee, foot, 0.64 * legBoost, 0.28 * legBoost, nB);
+    float dK = length(p - knee) - 0.84 * legBoost;
+    nK = (p - knee) / max(0.84 * legBoost, 1e-4);
+    if (dA < dLeg) { dLeg = dA; legN = nA; }
+    if (dB < dLeg) { dLeg = dB; legN = nB; }
+    if (dK < dLeg) { dLeg = dK; legN = nK; }
+  }
+
+  // Chelicerae / fangs
+  vec2 fangTip = mix(mix(vec2(6.8, 0.8), vec2(8.8, 2.3), strike), vec2(5.4, 0.5), dead);
+  vec2 fangN;
+  float dFang = sdCapsule(p, vec2(4.4, 1.0), fangTip, 0.74 * legBoost, 0.30 * legBoost, fangN);
+
+  // Two distinct body parts: rear abdomen and front cephalothorax
+  vec2 abdR = mix(vec2(5.8, 4.7), vec2(5.0, 4.0), dead);
+  vec2 abdN, cephN;
+  float dAbd = sdEllipse(p, vec2(-5.4, 0.0), abdR, abdN);
+  float dCeph = sdEllipse(p, vec2(2.3, 0.0), vec2(3.5, 2.9), cephN);
+  float dBody = min(dAbd, dCeph);
+  vec2 bodyN = dAbd < dCeph ? abdN : cephN;
+  if (dFang < dBody) { dBody = dFang; bodyN = fangN; }
+
+  float dAll = min(dBody, dLeg);
+  bool onBody = dBody <= dLeg;
+  vec2 bestN = onBody ? bodyN : legN;
+
+  if (u_shadow > 0.5) {
+    float sa = (1.0 - smoothstep(-aa, aa + 1.2, dAll)) * 0.22 * alpha;
+    if (sa < 0.004) discard;
+    outColor = vec4(0.0, 0.0, 0.0, sa);
+    return;
+  }
+
+  // Body & legs shading (same top-left light as ants.js)
+  float cov = 1.0 - smoothstep(-aa, aa, dAll);
+  float rim = (1.0 - smoothstep(aa, aa + 1.35, dAll)) * (1.0 - cov) * 0.72;
+
+  vec2 nl = clamp(bestN, vec2(-0.98), vec2(0.98));
+  float nlen2 = dot(nl, nl);
+  if (nlen2 > 0.96) nl *= inversesqrt(nlen2) * 0.98;
+  nl.y *= s;
+  vec2 nw = vec2(nl.x * v_dir.x - nl.y * v_dir.y, nl.x * v_dir.y + nl.y * v_dir.x);
+  vec3 N = vec3(nw, sqrt(max(0.0, 1.0 - dot(nw, nw))));
+  float diffuse = max(dot(N, vec3(-0.5, -0.62, 0.6)), 0.0);
+  float light = (onBody ? 0.72 + 0.48 * diffuse : 0.64 + 0.42 * diffuse) * u_gain;
+
+  vec3 col = u_body;
+  // Two pale longitudinal bars on the abdomen back
+  if (onBody && dAbd < dCeph) {
+    vec2 barN;
+    float dBar = sdCapsule(p, vec2(-2.9, 1.55), vec2(-7.5, 2.15), 0.56, 0.40, barN);
+    float barMask = 1.0 - smoothstep(-aa, aa, dBar);
+    col = mix(col, u_mark, barMask * 0.9);
+  }
+  // Eyes on close zoom
+  if (onBody && dCeph <= dAbd && pxPerSpider > 2.2) {
+    float dEye = min(length(p - vec2(4.3, 0.85)) - 0.34, length(p - vec2(3.9, 1.45)) - 0.26);
+    float eyeMask = 1.0 - smoothstep(-aa, aa, dEye);
+    col = mix(col, u_mark, eyeMask * 0.75);
+  }
+  col *= light;
+  if (u_shine > 0.5 && onBody) {
+    col += 0.32 * u_gain * u_gain * pow(max(dot(N, vec3(-0.28, -0.35, 0.89)), 0.0), 22.0);
+  }
+
+  vec4 bodyOut = vec4(col * cov + u_ground * rim, cov + rim) * alpha;
+
+  // 8-segment health ring around living spiders (set outside the leg reach so legs stay clear)
+  vec4 ringOut = vec4(0.0);
+  if (health >= 0.0) {
+    float rRing = 21.5;
+    float halfW = clamp(1.05 / pxPerSpider, 0.58, 1.15);
+    float dRing = abs(length(v_local) - rRing) - halfW;
+    float ringCov = 1.0 - smoothstep(-aa, aa, dRing);
+    if (ringCov > 0.004) {
+      float ang = fract((atan(v_local.y, v_local.x) + 1.5707963) / 6.2831853);
+      float seg = floor(ang * 8.0);
+      float inSeg = fract(ang * 8.0);
+      float segMask = smoothstep(0.06, 0.12, inSeg) * (1.0 - smoothstep(0.88, 0.94, inSeg));
+      float lit = step(seg, ceil(health * 8.0) - 0.5);
+      vec3 rCol = mix(u_ringTrack, u_body, lit);
+      float rA = ringCov * segMask * mix(0.32, 0.78, lit);
+      ringOut = vec4(rCol * rA, rA);
+    }
+  }
+
+  // Composite body over ring (premultiplied)
+  vec4 outPremul = bodyOut + ringOut * (1.0 - bodyOut.a);
+  if (outPremul.a < 0.004) discard;
+  outColor = outPremul;
+}`;
+
+const SPIDER_UNIFORMS = [
+  "u_view", "u_offset", "u_body", "u_mark", "u_ground", "u_ringTrack",
+  "u_px", "u_shine", "u_shadow", "u_gain",
+];
+
 function createWebGL2Renderer(canvas, maxAnts) {
   const gl = canvas.getContext("webgl2", {
     alpha: false,
@@ -419,6 +831,7 @@ function createWebGL2Renderer(canvas, maxAnts) {
   // Programs
   const wallProg = createProgram(gl, WALL_VS, WALL_FS);
   const thingProg = createProgram(gl, THING_VS, THING_FS);
+  const spiderProg = createProgram(gl, SPIDER_VS, SPIDER_FS);
   const overlayProg = createProgram(gl, OVERLAY_VS, OVERLAY_FS);
 
   // Shared unit quad corners
@@ -466,6 +879,14 @@ function createWebGL2Renderer(canvas, maxAnts) {
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
+  // Spider instanced VAO
+  const spiderData = new Float32Array(MAX_SPIDER_INSTANCES * SPIDER_PACKED);
+  const spiderInstBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, spiderInstBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, spiderData.byteLength, gl.DYNAMIC_DRAW);
+  const spiderVao = instVao(spiderInstBuf, SPIDER_PACKED, [[1, 4, 0], [2, 4, 4]]);
+  const fallbackSpiderTracker = createSpiderTracker();
+
   gl.bindVertexArray(null);
 
   const antPass = createAntPass(gl, maxAnts);
@@ -475,6 +896,7 @@ function createWebGL2Renderer(canvas, maxAnts) {
 
   // Cache uniform locations
   const uWall = uniforms(gl, wallProg, WALL_UNIFORMS);
+  const uSpider = uniforms(gl, spiderProg, SPIDER_UNIFORMS);
   const uThing = {
     view: gl.getUniformLocation(thingProg, "u_view"),
     px: gl.getUniformLocation(thingProg, "u_px"),
@@ -618,7 +1040,44 @@ function createWebGL2Renderer(canvas, maxAnts) {
 
       food.draw(frame, colors, pxPerUnit);
 
-      // 4. Ants
+      // 4. Spiders (drawn before ants so biting ants sit visibly on top of the spider)
+      const tracker = frame.spiderTracker || fallbackSpiderTracker;
+      if (!frame.spiderTracker && frame.creatures) {
+        tracker.update({
+          creatures: frame.creatures,
+          count: frame.creatureCount || 0,
+          spiderKills: frame.spiderKills || 0,
+          tick: frame.tick ?? frame.version,
+          epoch: frame.epoch ?? 0,
+          reducedMotion,
+        });
+      }
+      const spSpan = spiderSpan(antLength(zoom, antCount, pxPerUnit));
+      const spiderCount = tracker.pack(spSpan, frame.tick ?? frame.version, reducedMotion, spiderData);
+      if (spiderCount > 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, spiderInstBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, spiderData, 0, spiderCount * SPIDER_PACKED);
+        gl.useProgram(spiderProg);
+        gl.bindVertexArray(spiderVao);
+        gl.uniform4f(uSpider.u_view, view.x, view.y, view.w, view.h);
+        gl.uniform3fv(uSpider.u_body, pal.spiderBody);
+        gl.uniform3fv(uSpider.u_mark, pal.spiderMark);
+        gl.uniform3fv(uSpider.u_ground, colors.ground);
+        gl.uniform3fv(uSpider.u_ringTrack, pal.spiderRingTrack);
+        gl.uniform1f(uSpider.u_px, pxPerUnit);
+        gl.uniform1f(uSpider.u_shine, spSpan * pxPerUnit > 72 ? 1 : 0);
+        gl.uniform1f(uSpider.u_gain, colors.gain);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.uniform1f(uSpider.u_shadow, 1);
+        gl.uniform2f(uSpider.u_offset, 1.1, 1.5);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, spiderCount);
+        gl.uniform1f(uSpider.u_shadow, 0);
+        gl.uniform2f(uSpider.u_offset, 0, 0);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, spiderCount);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      }
+
+      // 5. Ants
       antPass.draw(frame, colors, pxPerUnit, zoom);
 
       // 4. Overlay rings (selected ant reticle & interactive tool brush cursor)
@@ -661,6 +1120,8 @@ function createCanvas2DRenderer(canvas) {
   let shadowPath = null, fillPath = null, outlinePaths = [], outlineKey = "";
   const heaps = new Map();
   const stoneTiles = new Map();
+  const spiderData = new Float32Array(MAX_SPIDER_INSTANCES * SPIDER_PACKED);
+  const fallbackSpiderTracker = createSpiderTracker();
 
   // World-space stone tile for Canvas 2D: tier 0 plain slab, tier 1 cracks, tier 2 cracks + grit.
   function stonePattern(theme, pal, tier) {
@@ -905,13 +1366,106 @@ function createCanvas2DRenderer(canvas) {
         }
       }
 
-      // 3. Ants
+      // 3b. Spiders (simple Canvas 2D fallback: 8 jointed legs, 2 body parts, walking/striking/dying)
+      const tracker = frame.spiderTracker || fallbackSpiderTracker;
+      if (!frame.spiderTracker && frame.creatures) {
+        tracker.update({
+          creatures: frame.creatures,
+          count: frame.creatureCount || 0,
+          spiderKills: frame.spiderKills || 0,
+          tick: frame.tick ?? frame.version,
+          epoch: frame.epoch ?? 0,
+          reducedMotion: Boolean(frame.reducedMotion),
+        });
+      }
+      const spSpan = spiderSpan(antLength(WORLD_W / view.w, antCount, sx));
+      const spiderCount = tracker.pack(spSpan, frame.tick ?? frame.version, Boolean(frame.reducedMotion), spiderData);
+      if (spiderCount > 0) {
+        const restFeet = [[13.5, 8.8], [5.2, 15.2], [-5.0, 14.8], [-14.2, 10.2]];
+        const deadFeet = [[4.0, 3.6], [1.8, 4.4], [-0.4, 4.4], [-2.6, 3.8]];
+        const deadKnees = [[4.8, 6.4], [2.2, 7.6], [-0.8, 7.5], [-3.8, 6.4]];
+        for (let i = 0; i < spiderCount; i++) {
+          const o = i * SPIDER_PACKED;
+          const x = spiderData[o], y = spiderData[o + 1], heading = spiderData[o + 2], sc = spiderData[o + 3];
+          const phase = spiderData[o + 4], strike = spiderData[o + 5], dead = spiderData[o + 6], health = spiderData[o + 7];
+          const alpha = health < 0 ? -health : 1;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(x, y);
+          ctx.rotate(heading);
+          ctx.scale(sc, sc);
+          if (health >= 0) {
+            const lit = Math.ceil(health * 8);
+            ctx.lineWidth = Math.max(1.2, 1.8 / Math.max(sx * sc, 0.25));
+            for (let seg = 0; seg < 8; seg++) {
+              const a0 = -Math.PI / 2 + (seg / 8) * TAU + 0.1;
+              const a1 = -Math.PI / 2 + ((seg + 1) / 8) * TAU - 0.1;
+              ctx.strokeStyle = rgbCss(seg < lit ? pal.spiderBody : pal.spiderRingTrack, seg < lit ? 0.78 : 0.34);
+              ctx.beginPath();
+              ctx.arc(0, 0, 21.5, a0, a1);
+              ctx.stroke();
+            }
+          }
+          ctx.strokeStyle = rgbCss(pal.spiderBody, 1);
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.lineWidth = 1.5;
+          for (const side of [-1, 1]) {
+            for (let li = 0; li < 4; li++) {
+              const hipX = 3.2 - li * 1.25, hipY = 1.9 * side;
+              const cyc = (phase + ((li + (side > 0 ? 1 : 0)) % 2) * 0.5) % 1;
+              const swing = (cyc < 0.5 ? -1 + 4 * cyc : 1 - 4 * (cyc - 0.5)) * 2.2 * (1 - dead) * (1 - strike * 0.6);
+              let fx = restFeet[li][0] + swing, fy = restFeet[li][1];
+              let kx = hipX + (fx - hipX) * 0.46 + (li === 0 ? 1.2 : li === 3 ? -1.2 : 0);
+              let ky = 1.9 + (fy - 1.9) * 0.46 + 2.2;
+              if (li === 0 && strike > 0.01) {
+                fx += (15.6 - fx) * strike; fy += (3.4 - fy) * strike;
+                kx += (9.6 - kx) * strike; ky += (6.4 - ky) * strike;
+              }
+              if (dead > 0.01) {
+                fx += (deadFeet[li][0] - fx) * dead; fy += (deadFeet[li][1] - fy) * dead;
+                kx += (deadKnees[li][0] - kx) * dead; ky += (deadKnees[li][1] - ky) * dead;
+              }
+              ctx.beginPath();
+              ctx.moveTo(hipX, hipY);
+              ctx.lineTo(kx, ky * side);
+              ctx.lineTo(fx, fy * side);
+              ctx.stroke();
+            }
+            const fTipX = (6.8 + 2.0 * strike) * (1 - dead) + 5.4 * dead;
+            const fTipY = ((0.8 + 1.5 * strike) * (1 - dead) + 0.5 * dead) * side;
+            ctx.beginPath();
+            ctx.moveTo(4.4, side);
+            ctx.lineTo(fTipX, fTipY);
+            ctx.stroke();
+          }
+          ctx.fillStyle = rgbCss(pal.spiderBody, 1);
+          ctx.beginPath();
+          ctx.ellipse(-5.4, 0, 5.8 - 0.8 * dead, 4.7 - 0.7 * dead, 0, 0, TAU);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(2.3, 0, 3.5, 2.9, 0, 0, TAU);
+          ctx.fill();
+          ctx.strokeStyle = rgbCss(pal.spiderMark, 0.9);
+          ctx.lineWidth = 1.0;
+          for (const side of [-1, 1]) {
+            ctx.beginPath();
+            ctx.moveTo(-2.9, 1.55 * side);
+            ctx.lineTo(-7.5, 2.15 * side);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      // 4. Ants
       const c0 = rgbCss(pal.col0, 0.95);
       const c1 = rgbCss(pal.col1, 0.95);
       const c0Dim = rgbCss(pal.col0, 0.42);
       const c1Dim = rgbCss(pal.col1, 0.42);
       const morselCss = rgbCss(pal.morsel, 1);
       const scale = antCount > 2500 ? 0.85 : 1.15;
+      const moods = frame.moods || null;
 
       for (let i = 0; i < antCount; i++) {
         const o = i * ANT_STRIDE;
@@ -920,16 +1474,19 @@ function createCanvas2DRenderer(canvas) {
         const heading = ants[o + 2];
         const state = ants[o + 3];
         const colony = ants[o + 4];
+        const mood = moods ? moods[i] & 3 : 0;
+        const lx = mood === 1 ? 1.18 : mood === 2 ? 0.94 : mood === 3 ? 0.88 : 1;
+        const ly = mood === 1 ? 0.88 : mood === 2 ? 1.24 : mood === 3 ? 0.84 : 1;
         const cos = Math.cos(heading) * scale;
         const sin = Math.sin(heading) * scale;
 
         ctx.fillStyle = state > 1.5 ? (colony < 0.5 ? c0Dim : c1Dim) : colony < 0.5 ? c0 : c1;
-        // Directional teardrop / body silhouette
+        // Directional teardrop / body silhouette (adjusted by mood pose)
         ctx.beginPath();
-        ctx.moveTo(x + cos * 3.2, y + sin * 3.2);
-        ctx.lineTo(x - cos * 2.8 - sin * 1.6, y - sin * 2.8 + cos * 1.6);
-        ctx.lineTo(x - cos * 3.8, y - sin * 3.8);
-        ctx.lineTo(x - cos * 2.8 + sin * 1.6, y - sin * 2.8 - cos * 1.6);
+        ctx.moveTo(x + cos * 3.2 * lx, y + sin * 3.2 * lx);
+        ctx.lineTo(x - cos * 2.8 * lx - sin * 1.6 * ly, y - sin * 2.8 * lx + cos * 1.6 * ly);
+        ctx.lineTo(x - cos * 3.8 * lx, y - sin * 3.8 * lx);
+        ctx.lineTo(x - cos * 2.8 * lx + sin * 1.6 * ly, y - sin * 2.8 * lx - cos * 1.6 * ly);
         ctx.closePath();
         ctx.fill();
 
@@ -938,6 +1495,39 @@ function createCanvas2DRenderer(canvas) {
           ctx.beginPath();
           ctx.arc(x + cos * 3.7, y + sin * 3.7, 1.35 * scale, 0, Math.PI * 2);
           ctx.fill();
+        }
+        if (mood > 0 && state < 1.5) {
+          ctx.strokeStyle = colony < 0.5 ? c0 : c1;
+          ctx.lineWidth = 1.1 * scale;
+          if (mood === 1) {
+            // Coming: forward chevron ahead of head
+            const fx = x + cos * 6.4, fy = y + sin * 6.4;
+            ctx.beginPath();
+            ctx.moveTo(fx - cos * 2.0 - sin * 1.8, fy - sin * 2.0 + cos * 1.8);
+            ctx.lineTo(fx, fy);
+            ctx.lineTo(fx - cos * 2.0 + sin * 1.8, fy - sin * 2.0 - cos * 1.8);
+            ctx.stroke();
+          } else if (mood === 2) {
+            // Biting: 6-ray ink burst at jaws
+            const jx = x + cos * 4.4, jy = y + sin * 4.4;
+            ctx.beginPath();
+            for (let r = 0; r < 6; r++) {
+              const a = heading + (r * Math.PI) / 3;
+              ctx.moveTo(jx, jy);
+              ctx.lineTo(jx + Math.cos(a) * 2.4 * scale, jy + Math.sin(a) * 2.4 * scale);
+            }
+            ctx.stroke();
+          } else if (mood === 3) {
+            // Fleeing: double trailing chevron behind abdomen
+            for (const off of [-5.2, -7.2]) {
+              const bx = x + cos * off, by = y + sin * off;
+              ctx.beginPath();
+              ctx.moveTo(bx - cos * 1.4 - sin * 1.6, by - sin * 1.4 + cos * 1.6);
+              ctx.lineTo(bx, by);
+              ctx.lineTo(bx - cos * 1.4 + sin * 1.6, by - sin * 1.4 - cos * 1.6);
+              ctx.stroke();
+            }
+          }
         }
       }
 
