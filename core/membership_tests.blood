@@ -1,0 +1,221 @@
+namespace antcore
+
+priv const MEMBERSHIP_CASES: u64 = 24
+priv const MEMBERSHIP_MAX_ANTS: u64 = 40
+priv const MEMBERSHIP_ID_CAP: u64 = 16_384
+priv const MEMBERSHIP_UNSEEN: u8 = 255
+
+priv fn membership_f32(mut t: std.Tape, lo: f32, hi: f32) -> f32 {
+    let frac = t.uint_span(0u64, 10_000u64).to_f32() * 0.0001f32
+    lo + frac * (hi - lo)
+}
+
+priv fn check_ants_membership(
+    n: u32,
+    colonies: u32,
+    max_ants: u32,
+    round: u32,
+    ants_buf: [f32],
+    mut id_colony: [u8],
+    mut id_last_round: [u32],
+    mut slot_last_id: [u32],
+    mut slot_last_col: [u8],
+    mut max_seen_id: u64,
+    mut rechecked_ids: u64,
+    mut slot_reuses: u64,
+    mut slot_col_changes: u64,
+) -> (u32, u32) {
+    assert n <= max_ants
+
+    let counted0: u32 = 0u32
+    let counted1: u32 = 0u32
+    for i in 0u64..n.to_u64() {
+        let base = i * ANT_RECORD_FLOATS
+        let col_f = ants_buf[base + 4u64]
+        assert col_f == 0.0f32 || (colonies == 2u32 && col_f == 1.0f32)
+        let col: u8 = if col_f == 0.0f32 { 0u8 } else { 1u8 }
+        if col == 0u8 { counted0 += 1u32 } else { counted1 += 1u32 }
+
+        let id_f = ants_buf[base + 7u64]
+        assert id_f.is_finite() && id_f >= 1.0f32 && id_f < MAX_ANT_ID.to_f32()
+        let id = id_f.to_u32()
+        assert id.to_f32() == id_f
+        let id_u = id.to_u64()
+        assert id_u < MEMBERSHIP_ID_CAP
+
+        if slot_last_id[i] != 0u32 && slot_last_id[i] != id {
+            slot_reuses += 1u64
+        }
+        if slot_last_col[i] != MEMBERSHIP_UNSEEN && slot_last_col[i] != col {
+            slot_col_changes += 1u64
+        }
+        slot_last_id[i] = id
+        slot_last_col[i] = col
+
+        let prev_col = id_colony[id_u]
+        if prev_col == MEMBERSHIP_UNSEEN {
+            id_colony[id_u] = col
+            id_last_round[id_u] = round
+            if id_u > max_seen_id {
+                max_seen_id = id_u
+            }
+        } else {
+            // An ant's ID must appear at most once per step, never return after death,
+            // and never change colony while it lives.
+            assert id_last_round[id_u] != round
+            assert id_last_round[id_u] == round - 1u32
+            assert prev_col == col
+            id_last_round[id_u] = round
+            rechecked_ids += 1u64
+        }
+    }
+
+    assert counted0 + counted1 == n
+    (counted0, counted1)
+}
+
+test "every ant belongs to one hill across births and deaths" {
+    let ants_buf = Vec.filled<f32>((MEMBERSHIP_MAX_ANTS + 1u64) * ANT_RECORD_FLOATS, 0.0f32)
+    let stats_buf = Vec.filled<f32>(STATS_FLOATS, 0.0f32)
+    let id_colony = Vec.filled<u8>(MEMBERSHIP_ID_CAP, MEMBERSHIP_UNSEEN)
+    let id_last_round = Vec.filled<u32>(MEMBERSHIP_ID_CAP, 0u32)
+    let slot_last_id = Vec.filled<u32>(MEMBERSHIP_MAX_ANTS + 1u64, 0u32)
+    let slot_last_col = Vec.filled<u8>(MEMBERSHIP_MAX_ANTS + 1u64, MEMBERSHIP_UNSEEN)
+
+    let cases_one_col: u32 = 0u32
+    let cases_two_col: u32 = 0u32
+    let cases_brain0: u32 = 0u32
+    let cases_brain1: u32 = 0u32
+    let cases_with_births: u32 = 0u32
+    let cases_with_deaths: u32 = 0u32
+    let cases_with_both: u32 = 0u32
+    let cases_two_col_both: u32 = 0u32
+    let total_rechecked: u64 = 0u64
+    let total_slot_reuses: u64 = 0u64
+    let total_slot_col_changes: u64 = 0u64
+    let max_seen_id: u64 = 0u64
+
+    for case_seed in 0u64..MEMBERSHIP_CASES {
+        for idx in 0u64..max_seen_id + 1u64 {
+            id_colony[idx] = MEMBERSHIP_UNSEEN
+            id_last_round[idx] = 0u32
+        }
+        for s in 0u64..MEMBERSHIP_MAX_ANTS + 1u64 {
+            slot_last_id[s] = 0u32
+            slot_last_col[s] = MEMBERSHIP_UNSEEN
+        }
+        max_seen_id = 0u64
+
+        let t = std.tape.fresh_biased(case_seed + 10_000u64)
+        let world_seed = t.pick_any().to_u32()
+        let colonies = t.uint_span(1u64, 2u64).to_u32()
+        let brain0 = t.pick(2u64).to_u32()
+        let brain1 = t.pick(2u64).to_u32()
+        let width = t.uint_span(20u64, 40u64).to_u32() * 4u32
+        let height = t.uint_span(16u64, 28u64).to_u32() * 4u32
+        let max_ants = t.uint_span(16u64, MEMBERSHIP_MAX_ANTS).to_u32()
+        let wf = width.to_f32()
+        let hf = height.to_f32()
+
+        let h = ant_new(world_seed, width, height, max_ants, colonies, brain0, brain1)
+        assert h != 0u64
+
+        if colonies == 1u32 { cases_one_col += 1u32 } else { cases_two_col += 1u32 }
+        if brain0 == 0u32 || (colonies == 2u32 && brain1 == 0u32) { cases_brain0 += 1u32 }
+        if brain0 == 1u32 || (colonies == 2u32 && brain1 == 1u32) { cases_brain1 += 1u32 }
+
+        // Keep starting adults below half capacity so queens have room to lay and hatch.
+        let max_start = max_ants / (colonies * 2u32)
+        let hi_start = if max_start < 3u32 { max_start } else if max_start > 9u32 { 9u32 } else { max_start }
+        let lo_start = if hi_start < 3u32 { hi_start } else { 3u32 }
+        for c in 0u32..colonies {
+            let start_n = t.uint_span(lo_start.to_u64(), hi_start.to_u64()).to_u32()
+            assert ant_set(h, c, 8u32, start_n.to_f32())
+        }
+
+        // Randomize food rate, temperature, mutation, parent mode, and per-colony dials.
+        assert ant_set(h, 0u32, 2u32, membership_f32(mut t, 0.0f32, 1.0f32))
+        assert ant_set(h, 0u32, 3u32, membership_f32(mut t, 0.0f32, 0.4f32))
+        assert ant_set(h, 0u32, 4u32, membership_f32(mut t, 0.55f32, 0.75f32))
+        assert ant_set(h, 0u32, 9u32, t.pick(2u64).to_f32())
+        for c in 0u32..colonies {
+            assert ant_set(h, c, 5u32, membership_f32(mut t, 0.25f32, 0.95f32))
+            assert ant_set(h, c, 7u32, membership_f32(mut t, 0.40f32, 1.0f32))
+        }
+
+        // Add random food heaps across the world.
+        let extra_food = t.uint_span(0u64, 4u64)
+        for _ in 0u64..extra_food {
+            let fx = membership_f32(mut t, 12.0f32, wf - 12.0f32)
+            let fy = membership_f32(mut t, 12.0f32, hf - 12.0f32)
+            let amt = membership_f32(mut t, 20.0f32, 250.0f32)
+            let _ = ant_input(h, 1u32, fx, fy, amt)
+        }
+
+        let start_births: [f32; 2] = [0.0f32, 0.0f32]
+        let start_deaths: [f32; 2] = [0.0f32, 0.0f32]
+        for c in 0u32..colonies {
+            assert ant_read_stats(h, c, mut stats_buf) == 1u32
+            start_births[c.to_u64()] = stats_buf[6]
+            start_deaths[c.to_u64()] = stats_buf[7]
+        }
+
+        // Check tick 0, then 12 steps (~3,600 ticks total: long enough for hatching
+        // at ~40 s and old-age/hunger deaths at 60..150 s, exercising slot reuse).
+        for step_idx in 0u32..13u32 {
+            if step_idx > 0u32 {
+                let chunk = t.uint_span(270u64, 330u64).to_u32()
+                let _ = ant_step(h, chunk)
+            }
+            let round = step_idx + 1u32
+            let n = ant_read_ants(h, mut ants_buf)
+            let (c0, c1) = check_ants_membership(
+                n, colonies, max_ants, round,
+                ants_buf,
+                mut id_colony, mut id_last_round, mut slot_last_id, mut slot_last_col,
+                mut max_seen_id, mut total_rechecked, mut total_slot_reuses,
+                mut total_slot_col_changes,
+            )
+            let counted: [u32; 2] = [c0, c1]
+            for c in 0u32..colonies {
+                assert ant_read_stats(h, c, mut stats_buf) == 1u32
+                let want = counted[c.to_u64()].to_f32()
+                assert stats_buf[1] == want
+                assert stats_buf[6] - stats_buf[7] == want
+            }
+            if colonies == 1u32 {
+                assert ant_read_stats(h, 1u32, mut stats_buf) == 0u32
+            }
+        }
+
+        let any_births = false
+        let any_deaths = false
+        let all_cols_both = true
+        for c in 0u32..colonies {
+            assert ant_read_stats(h, c, mut stats_buf) == 1u32
+            let had_b = stats_buf[6] > start_births[c.to_u64()]
+            let had_d = stats_buf[7] > start_deaths[c.to_u64()]
+            if had_b { any_births = true }
+            if had_d { any_deaths = true }
+            if !had_b || !had_d { all_cols_both = false }
+        }
+        if any_births { cases_with_births += 1u32 }
+        if any_deaths { cases_with_deaths += 1u32 }
+        if any_births && any_deaths { cases_with_both += 1u32 }
+        if colonies == 2u32 && all_cols_both { cases_two_col_both += 1u32 }
+
+        assert ant_free(h)
+    }
+
+    assert cases_one_col >= 6u32
+    assert cases_two_col >= 6u32
+    assert cases_brain0 >= 6u32
+    assert cases_brain1 >= 6u32
+    assert cases_with_births >= 20u32
+    assert cases_with_deaths >= 20u32
+    assert cases_with_both >= 20u32
+    assert cases_two_col_both >= 6u32
+    assert total_rechecked > 1000u64
+    assert total_slot_reuses > 100u64
+    assert total_slot_col_changes > 20u64
+}
