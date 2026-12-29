@@ -127,6 +127,8 @@ ant_hash(handle: u64) -> u64
 
 **Extra stats:** if the slice holds 23 floats or more, three more follow: 20 deaths of old age (an ant that reaches its life span, even if it is also out of energy), 21 and 22 the sum of adults at the end of every tick so far, as `s[21] × 16,777,216 + s[22]`. A shorter slice gets the 20 floats and nothing past them.
 
+**Spiders killed:** if the slice holds 24 floats or more, stat 23 is the number of spiders the ants have killed in the world, the same for each colony.
+
 **Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). Food below 1 is refused.
 
 **Walls:** an ant's path never enters or crosses a wall, whatever order ants or walls were added in, also between two walls and at the edge of the world. A wall that would overlap a nest is refused. A new wall pushes ants under it to the nearest free place. If there is none, the wall is refused.
@@ -223,7 +225,9 @@ Step 1 of [defence.md](defence.md), made smaller. It lives in `core/spider.blood
 - `ant_read_moods(handle: u64, mut out: [u8]) -> u32`: one byte per ant, in the order of `ant_read_ants`: 0 calm, 1 coming, 2 biting, 3 fleeing. It returns how many it wrote. It describes the last tick.
 - An ant senses a spider within 24 units. Courage is 0.5, plus or minus up to 0.2 fixed by its id, plus 0.5 × (own minus other ants in its 48 × 48 patch) / 20 (held to -1 to 1), plus 0.3 near home (all within 60 units of the nest, none beyond 180). With courage of 0.9 or more it charges at 1.3 × its full step and holds on within 6 units. Otherwise it runs away, and for 5 s after it last sensed the spider it heads home. Ants resting in the nest take no part and cannot be taken.
 - The spider has 50 health, and each of at most 24 holders takes 1 a second. While held it stands and, every 2 s, strikes one holder, with a 90% chance of a kill. Not held, it goes for the nearest ant outside within 70 units at 2.4 units a tick and takes one within 6 units every 2 s; with no ant in range it wanders at 1.0. It does not walk into walls.
-- Killed, it leaves a food heap of 40. It vanishes after 8 ants, after 90 s, or when under 35% health with under 6 holders.
+- Each ant has one target, the nearest spider it sensed last: it steers by it and can bite only it.
+- A hunting spider whose direct step would enter a wall takes one step to the left or the right instead, drawn from its stream. There is no path search.
+- Killed, it leaves a food heap of 40. Exception: if all 256 thing slots are used and none of them is a dropped load, there is no body. It vanishes after 8 ants, after 90 s, or when under 35% health with under 6 holders.
 - A spider draws its random numbers from its own stream. `ant_hash` covers the spiders, key 13, each ant's fright and mood once a spider has been released or key 13 was changed; before that the hash is that of an engine without spiders.
 
 ## Page

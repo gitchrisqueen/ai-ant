@@ -60,6 +60,7 @@ test "spider: batched steps equal single steps" {
 }
 
 test "spider: forty ants kill it and its body is food; one ant alone dies" {
+    let counts = Vec.filled<f32>(24u64, -1.0f32)
     let out = Vec.filled<f32>(64u64, 0.0f32)
     let many = ant_new(101u32, 512u32, 320u32, 40u32, 1u32, 0u32, 0u32)
     assert ant_set(many, 0u32, 5u32, 1.0f32)
@@ -75,6 +76,8 @@ test "spider: forty ants kill it and its body is food; one ant alone dies" {
     }
     assert ant_read_creatures(many, mut out) == 0u32
     assert ant_read_things(many, mut seen) == before + 1u32
+    assert ant_read_stats(many, 0u32, mut counts) == 1u32
+    assert counts[23] == 1.0f32
     assert ant_free(many)
 
     let one = ant_new(101u32, 512u32, 320u32, 1u32, 1u32, 0u32, 0u32)
@@ -86,6 +89,8 @@ test "spider: forty ants kill it and its body is food; one ant alone dies" {
     assert ant_step(one, 900u32) == 900u32
     assert ant_read_stats(one, 0u32, mut stats) == 1u32
     assert stats[1] == 0.0f32
+    assert ant_read_stats(one, 0u32, mut counts) == 1u32
+    assert counts[23] == 0.0f32
     assert ant_read_creatures(one, mut out) == 1u32
     assert ant_free(one)
 }
@@ -108,4 +113,56 @@ test "spider: ants that may not fight never come or bite" {
     }
     assert fled
     assert ant_free(h)
+}
+
+test "spider: a wall added between ticks stops it in the next tick" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    w.ant_x[0] = 150.0f32
+    w.ant_y[0] = 30.0f32
+    assert spider_release(mut w, 100.0f32, 30.0f32)
+    assert apply_input(mut w, 2u32, 112.0f32, 30.0f32, 11.0f32)
+    step_one_tick(mut w)
+    let dx = w.spider.x[0] - 112.0f32
+    let dy = w.spider.y[0] - 30.0f32
+    assert dx * dx + dy * dy >= 121.0f32
+}
+
+test "spider: it gets round a wall to the ant behind it" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert apply_input(mut w, 2u32, 135.0f32, 30.0f32, 14.0f32)
+    rebuild_thing_grids(mut w)
+    assert spider_release(mut w, 105.0f32, 30.0f32)
+    for _ in 0u32..2000u32 {
+        if w.alive == 0u32 { break }
+        w.ant_x[0] = 165.0f32
+        w.ant_y[0] = 30.0f32
+        spider_tick(mut w)
+    }
+    assert w.alive == 0u32
+}
+
+test "spider: an ant bites only one of two spiders at the same place" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 20u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    // All stay outside, so all can hold.
+    assert apply_set(mut w, 0u32, 5u32, 1.0f32)
+    for i in 0u64..20u64 {
+        w.ant_x[i] = 128.0f32
+        w.ant_y[i] = 80.0f32
+        w.ant_state[i] = STATE_SEARCH
+    }
+    assert spider_release(mut w, 130.0f32, 80.0f32)
+    assert spider_release(mut w, 130.0f32, 80.0f32)
+    step_one_tick(mut w)
+    step_one_tick(mut w)
+    let holders = w.spider.holders[0] + w.spider.holders[1]
+    assert holders > 0u32 && holders <= 20u32
 }
