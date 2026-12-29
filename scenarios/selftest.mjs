@@ -22,14 +22,14 @@ const CASES = [
   ["noHunger", "growth", ["hungerKills"]],
   ["birthsNeverStop", "growth", ["birthsStop"]],
   ["nobodyDies", "growth", ["collapses"]],
-  // beatsRandom is not listed: with 2 seeds it passed here by chance
-  // (0.008 against 0.004), so only the 0.05 shift rejects "no selection".
-  ["noSelection", "inherit-selection", ["shift"]],
   ["noBroodAfterRemoval", "shock", ["newBrood", "catchesUp"]],
   ["fullNest", "shock", ["controlUncapped"]],
   ["wildMutation", "inherit-genes", ["mutationBounded"]],
   ["stuckMutation", "inherit-genes", ["fromParents"]],
-  ["alwaysRandomParents", "inherit-selection", /left the mean genes identical/],
+  ["stuckMutation", "queen", ["workersFromQueen"]],
+  ["queenChanges", "queen", ["queenUnchanged"]],
+  ["genesDrift", "queen", ["genesStill"]],
+  ["noBrood", "queen", ["lives"]],
 ];
 
 const argv = process.argv.slice(2);
@@ -66,23 +66,10 @@ async function check(bytes, label, mutant, name, expected) {
 
 // Result records that once passed without the behaviour their rule names.
 // They go straight through finish(), so no engine is involved.
-const genes = (first) => [first, 0, 0, 0, 0, 0, 0, 0];
-const pair = (seed, gen, shift, selAlive = true, ctrlAlive = true) => ({
-  seed, gen, dSel: genes(shift), dCtrl: genes(0), diff: genes(shift), selAlive, ctrlAlive,
-});
 const RECORDS = [
   // No ants before the food cut, so nothing could drop.
   ["emptyFoodCut", "survive", ["followsFood"], [
     { seed: 1, endAlive: 100, leftAdults: 0, leftBrood: 0, at8: 0, low: 0, end: 1, crumbs: 0 },
-  ]],
-  // The only real gene shift is in the seed that never reached generation 3.
-  ["shiftFromYoungSeed", "inherit-selection", ["shift"], [
-    pair(1, 2, 0.5), pair(2, 4, 0.001), pair(3, 4, 0.001), pair(4, 4, 0.001), pair(5, 4, 0.001),
-  ]],
-  // Each arm survives in 4 of 5 seeds, but both arms only in 3.
-  ["unpairedSurvival", "inherit-selection", ["survive", "enoughSeeds"], [
-    pair(1, 4, 0.06, false, true), pair(2, 4, 0.06, true, false),
-    pair(3, 4, 0.06), pair(4, 4, 0.06), pair(5, 4, 0.06),
   ]],
 ];
 

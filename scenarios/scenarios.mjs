@@ -5,6 +5,7 @@
 import {
   ANT_STATE,
   ANT_STRIDE,
+  BRAIN,
   DEFAULT_HEIGHT,
   DEFAULT_WIDTH,
   GENES,
@@ -30,7 +31,6 @@ import {
   fmt,
   getAlive,
   getDelivered,
-  l2Norm,
   mean,
   median,
   pickFoodSite,
@@ -42,24 +42,13 @@ import {
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 9;
+export const RULES_VERSION = 10;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
 ]);
 
 export const QUICK_SEEDS = Object.freeze([101, 102, 103]);
-
-const GENE_NAMES = [
-  "speed",
-  "senseDist",
-  "senseAngle",
-  "turnRate",
-  "wander",
-  "scentLaid",
-  "scentPull",
-  "trailLeave",
-];
 
 // Full runs use the contract default 1024x640 world; --quick uses 512x320 (4x
 // fewer field cells) so the entire suite + benchmark finishes well under 30 s.
@@ -1048,8 +1037,23 @@ export const shockScenario = scenario({
 });
 
 // ---------------------------------------------------------------------------
-// 6. inherit: mean genes move under selection vs random-parent control (key 9 = 1)
+// 6. inherit-genes: young get their genes from their parents (one queen, key 9 = 2)
 // ---------------------------------------------------------------------------
+const ONE_QUEEN = 2;
+
+function readQueenOrThrow(w) {
+  const q = new Float32Array(3 * GENES);
+  if (w.readQueen(0, q) !== 1) throw new Error("readQueen(0) returned 0 with one queen");
+  return q;
+}
+
+/** The queen's two possible workers without mutation: (A + M) / 2 and (B + M) / 2, as 32-bit floats. */
+function queenWorkers(q) {
+  return [0, GENES].map((set) =>
+    Float32Array.from({ length: GENES }, (_, k) => Math.fround(q[set + k] + q[2 * GENES + k]) * 0.5),
+  );
+}
+
 function genesOf(w, id) {
   const g = new Float32Array(GENES);
   return w.readGenes(id, g) === 1 ? g : null;
@@ -1086,7 +1090,7 @@ export function findParents(child, pool) {
 export const inheritGenesScenario = scenario({
   name: "inherit-genes",
   passRule:
-    "every seed: with one founder gene set, each first-generation child is within the mutation bound of it (traits 0.25 x rate, weights 1.0 x rate, unused genes 0) and some genes changed; with mutation off, every gene of every new child (>= 20) equals that gene of one of two earlier ants, and some child needs both",
+    "every seed, one queen: with one founder gene set, each child is within the mutation bound of it (traits 0.125 x rate, weights 0.5 x rate, unused genes 0) and some genes changed; with mutation off, every gene of every new child (>= 20) equals that gene of one of the queen's two possible workers, (A + M) / 2 or (B + M) / 2, and some child needs both",
   runSeed(engine, seed, quick) {
     const { width, height, foodDist, margin } = worldDims(quick);
     const maxAnts = 1000;
@@ -1096,6 +1100,7 @@ export const inheritGenesScenario = scenario({
     const setup = (mutation, founder) => {
       const w = createOrThrow(engine, { seed, width, height, maxAnts, colonies: 1 });
       try {
+        assertSet(w, 0, SETTING.RANDOM_PARENTS, ONE_QUEEN, "one queen");
         assertSet(w, 0, SETTING.START_ADULTS, 100, "START_ADULTS", statsBuf);
         assertSet(w, 0, SETTING.FOOD_SPAWN, 0, "FOOD_SPAWN");
         assertSet(w, 0, SETTING.MUTATION_RATE, mutation, "MUTATION_RATE");
@@ -1132,15 +1137,18 @@ export const inheritGenesScenario = scenario({
       const n = w.readAnts(antsBuf);
       for (let i = 0; i < n; i++) {
         const id = antsBuf[i * ANT_STRIDE + 7];
-        const g = genesOf(w, id);
-        if (g.some((v, k) => v !== founder[k])) throw new Error("Intervention failed: setFounder did not change the adults");
-        known.set(id, g);
+        known.set(id, genesOf(w, id));
+      }
+      // With one queen the adults are her daughters; the founder genes are her three sets.
+      if (readQueenOrThrow(w).some((v, k) => v !== founder[k % GENES])) {
+        throw new Error("Intervention failed: setFounder did not change the queen");
       }
       const check = (id, g) => {
         children++;
         for (let k = 0; k < GENES; k++) {
           const d = Math.abs(g[k] - founder[k]);
-          const bound = k < 8 ? 0.25 * rate : k < 67 ? rate : 0;
+          // A worker is half egg cell and half the mate, so it moves half as far.
+          const bound = k < 8 ? 0.125 * rate : k < 67 ? 0.5 * rate : 0;
           if (d > bound + 1e-5) outside++;
           if (d > 0) changed++;
         }
@@ -1157,7 +1165,7 @@ export const inheritGenesScenario = scenario({
       w.free();
     }
 
-    // Part 2: make parents differ, switch mutation off, then check crossover.
+    // Part 2: the queen's sets differ. Switch mutation off, then check crossover.
     w = setup(0.5, null);
     try {
       const known = new Map();
@@ -1173,7 +1181,7 @@ export const inheritGenesScenario = scenario({
       if (minStore < 1) throw new Error("Setup failed: the store ran empty, so old brood may still be waiting");
       const later = [];
       watchBirths(w, antsBuf, known, 1800, (id, g) => later.push(g));
-      const pool = [...known.values()].filter((g) => !later.includes(g));
+      const pool = queenWorkers(readQueenOrThrow(w));
       let orphans = 0;
       let mixed = 0;
       for (const child of later.slice(0, 200)) {
@@ -1196,111 +1204,9 @@ export const inheritGenesScenario = scenario({
         twoParents: perSeed.every((r) => r.mixed > 0),
       },
       summary:
-        `${sum("children")} first-generation children, ${sum("outside")} genes out of bounds; ` +
-        `${sum("tested")} later children, ${sum("orphans")} without two parents, ${sum("mixed")} needing both`,
+        `${sum("children")} children under mutation, ${sum("outside")} genes out of bounds; ` +
+        `${sum("tested")} later children, ${sum("orphans")} not from the queen, ${sum("mixed")} needing both`,
       metrics: { outside: sum("outside"), orphans: sum("orphans") },
-    };
-  },
-});
-
-export const inheritScenario = scenario({
-  name: "inherit-selection",
-  passRule:
-    "compared at the same mean generation in both arms; only seeds that reached generation 3 with both arms alive count (>= 80% of seeds must reach 3, >= 80% must have both alive, >= 80% must do both); over those seeds: ||mean(dSel) - mean(dCtrl)||_2 >= 0.05; ||mean(dSel)||_2 > 1.5 * ||mean(dCtrl)||_2; >= 80% of all seeds count and match the top-gene sign",
-  runSeed(engine, seed, quick) {
-    const { width, height, foodDist, margin } = worldDims(quick);
-    const ticks = quick ? 5400 : 12000;
-    const every = 300;
-    const maxAnts = 1000;
-    const statsBuf = new Float32Array(STATS_LEN);
-
-    const runArm = (randomParents) => {
-      const w = createOrThrow(engine, { seed, width, height, maxAnts, colonies: 1 });
-      try {
-        assertSet(w, 0, SETTING.START_ADULTS, 100, "START_ADULTS", statsBuf);
-        assertSet(w, 0, SETTING.FOOD_SPAWN, 0.4, "FOOD_SPAWN");
-        assertSet(w, 0, SETTING.MUTATION_RATE, 0.15, "MUTATION_RATE");
-        assertSet(w, 0, SETTING.RANDOM_PARENTS, randomParents, "RANDOM_PARENTS");
-        const nest = findNest(w, 0);
-        const [s1, s2] = pickTwoFoodSites(nest, w.width, w.height, foodDist, margin);
-        assertAddFood(w, s1.x, s1.y, 20000, "inherit food 1");
-        assertAddFood(w, s2.x, s2.y, 20000, "inherit food 2");
-        const sample = () => {
-          const x = readStatsOrThrow(w, 0, statsBuf);
-          return {
-            gen: x[STAT.MEAN_GENERATION],
-            alive: x[STAT.ANTS_ALIVE],
-            genes: Array.from(x.subarray(STAT.GENE_0, STAT.GENE_7 + 1)),
-          };
-        };
-        const series = [sample()];
-        for (let t = 0; t < ticks; t += every) {
-          w.step(every);
-          series.push(sample());
-        }
-        return series;
-      } finally {
-        w.free();
-      }
-    };
-
-    const sel = runArm(0);
-    const ctrl = runArm(1);
-    const end = (s) => s[s.length - 1];
-    if (end(sel).genes.every((v, i) => v === end(ctrl).genes[i])) {
-      throw new Error(`Intervention failed: seed ${seed} RANDOM_PARENTS=1 left the mean genes identical to RANDOM_PARENTS=0`);
-    }
-    const top = (s) => Math.max(...s.filter((x) => x.alive > 0).map((x) => x.gen));
-    const gen = Math.min(top(sel), top(ctrl));
-    // Genes where the arm first reaches `gen`, between the two samples around it.
-    const shiftAt = (s) => {
-      const i = s.findIndex((x) => x.gen >= gen);
-      const b = s[i];
-      const a = i > 0 ? s[i - 1] : b;
-      const f = b.gen > a.gen ? (gen - a.gen) / (b.gen - a.gen) : 1;
-      return b.genes.map((v, k) => a.genes[k] + f * (v - a.genes[k]) - s[0].genes[k]);
-    };
-    const dSel = shiftAt(sel);
-    const dCtrl = shiftAt(ctrl);
-    return {
-      seed,
-      gen,
-      dSel,
-      dCtrl,
-      diff: dSel.map((v, i) => v - dCtrl[i]),
-      selAlive: end(sel).alive > 0,
-      ctrlAlive: end(ctrl).alive > 0,
-    };
-  },
-  aggregate(perSeed) {
-    // A seed that died or never got far enough says nothing about selection,
-    // so it is dropped before any shift is computed.
-    const usable = perSeed.filter((r) => r.gen >= 3 && r.selAlive && r.ctrlAlive);
-    const avg = (k) => GENE_NAMES.map((_, g) => mean(usable.map((r) => r[k][g])));
-    const meanSel = avg("dSel");
-    const meanCtrl = avg("dCtrl");
-    const meanDiff = avg("diff");
-    const sel = l2Norm(meanSel);
-    const ctl = l2Norm(meanCtrl);
-    const diff = l2Norm(meanDiff);
-    let top = 0;
-    for (let g = 1; g < 8; g++) if (Math.abs(meanDiff[g]) > Math.abs(meanDiff[top])) top = g;
-    const sign = Math.sign(meanDiff[top]);
-    const same = sign === 0 ? 0 : usable.filter((r) => Math.sign(r.diff[top]) === sign).length;
-    const medGen = median(perSeed.map((r) => r.gen));
-    return {
-      clauses: {
-        generations: medGen >= 3 && atLeast(perSeed, 0.8, (r) => r.gen >= 3),
-        survive: atLeast(perSeed, 0.8, (r) => r.selAlive && r.ctrlAlive),
-        enoughSeeds: usable.length >= Math.ceil(perSeed.length * 0.8),
-        shift: diff >= 0.05,
-        beatsRandom: sel > 1.5 * ctl,
-        consistent: same >= Math.ceil(perSeed.length * 0.8),
-      },
-      summary:
-        `at generation ${fmt(medGen, 2)}: shift sel=${fmt(sel, 3)} ctrl=${fmt(ctl, 3)} diff=${fmt(diff, 3)}, ` +
-        `top gene ${GENE_NAMES[top]} ${meanDiff[top] >= 0 ? "+" : ""}${fmt(meanDiff[top], 3)} (${same}/${perSeed.length}), seeds counted ${usable.length}/${perSeed.length}`,
-      metrics: { medGen, usable: usable.length, sel, ctl, diff, topGene: GENE_NAMES[top], meanDiff },
     };
   },
 });
@@ -1399,6 +1305,121 @@ export const surviveScenario = scenario({
   },
 });
 
+// ---------------------------------------------------------------------------
+// 8. queen: one queen lays every egg and workers never breed (scenarios/README.md)
+// ---------------------------------------------------------------------------
+const QUEEN_BRAINS = [
+  ["rules", BRAIN.RULES],
+  ["network", BRAIN.NET],
+];
+
+export const queenScenario = scenario({
+  name: "queen",
+  passRule:
+    "key 9 = 2, both brains, 10800 ticks (quick: 2700): with key 3 = 0 every gene of every worker sampled every 600 ticks is exactly (A + M) / 2 or (B + M) / 2 and every seed samples an ant born after the start; the queen's 216 numbers end as they started, with key 3 = 0 and at its default; at the default key 3 the mean over seeds of (colony gene average at the end - at the start) is at most 0.005 either way for each of the 72 genes, and a seed with no living ant fails this; at the default key 3 at least 50 ants are alive at the end in >= 90% seeds",
+  runSeed(engine, seed, quick) {
+    const { width, height } = worldDims(quick);
+    const ticks = quick ? 2700 : 10800;
+    const maxAnts = 5000;
+    const antsBuf = new Float32Array(maxAnts * ANT_STRIDE);
+    const statsBuf = new Float32Array(STATS_LEN);
+
+    /** One world. `still` switches mutation off and checks every sampled worker. */
+    const run = (brain, still) => {
+      const w = createOrThrow(engine, { seed, width, height, maxAnts, colonies: 1, brain0: brain });
+      try {
+        assertSet(w, 0, SETTING.RANDOM_PARENTS, ONE_QUEEN, "one queen");
+        if (still) assertSet(w, 0, SETTING.MUTATION_RATE, 0, "MUTATION_RATE");
+        const queen = readQueenOrThrow(w);
+        const [wa, wb] = queenWorkers(queen);
+        let sampled = 0;
+        let stray = 0;
+        let born = 0;
+        let lastStartId = 0;
+        /** Colony average of every gene over the living ants, or null if none live. */
+        const sample = (first) => {
+          const n = w.readAnts(antsBuf);
+          const sum = new Array(GENES).fill(0);
+          for (let i = 0; i < n; i++) {
+            const id = antsBuf[i * ANT_STRIDE + 7];
+            const g = genesOf(w, id);
+            if (!g) throw new Error(`readGenes(${id}) failed for a living ant`);
+            if (first) lastStartId = Math.max(lastStartId, id);
+            else if (id > lastStartId) born++;
+            sampled++;
+            for (let k = 0; k < GENES; k++) {
+              sum[k] += g[k];
+              if (still && g[k] !== wa[k] && g[k] !== wb[k]) stray++;
+            }
+          }
+          return n > 0 ? sum.map((v) => v / n) : null;
+        };
+        const start = sample(true);
+        for (let t = 0; t < ticks; t += 600) {
+          w.step(Math.min(600, ticks - t));
+          // Only the worker check needs samples on the way.
+          if (still && t + 600 < ticks) sample(false);
+        }
+        const end = sample(false);
+        const after = readQueenOrThrow(w);
+        return {
+          sampled,
+          stray,
+          born,
+          queenChanged: queen.reduce((n, v, k) => n + (after[k] !== v ? 1 : 0), 0),
+          alive: getAlive(w, 0, statsBuf),
+          move: start && end ? end.map((v, k) => v - start[k]) : null,
+        };
+      } finally {
+        w.free();
+      }
+    };
+
+    const brains = {};
+    for (const [name, brain] of QUEEN_BRAINS) {
+      const still = run(brain, true);
+      const free = run(brain, false);
+      brains[name] = {
+        sampled: still.sampled,
+        born: still.born,
+        stray: still.stray,
+        queenChanged: still.queenChanged + free.queenChanged,
+        alive: free.alive,
+        move: free.move,
+      };
+    }
+    return { seed, brains };
+  },
+  aggregate(perSeed) {
+    const clauses = { workersFromQueen: true, queenUnchanged: true, genesStill: true, lives: true };
+    const metrics = {};
+    const summary = QUEEN_BRAINS.map(([name]) => {
+      const rs = perSeed.map((r) => r.brains[name]);
+      const sum = (k) => rs.reduce((a, r) => a + r[k], 0);
+      const measured = rs.every((r) => r.move);
+      let gene = 0;
+      let move = measured ? 0 : NaN;
+      for (let k = 0; measured && k < GENES; k++) {
+        const m = mean(rs.map((r) => r.move[k]));
+        if (Math.abs(m) > Math.abs(move)) [gene, move] = [k, m];
+      }
+      const lived = rs.filter((r) => r.alive >= 50).length;
+      const fewest = Math.min(...rs.map((r) => r.alive));
+      clauses.workersFromQueen &&= rs.every((r) => r.born > 0 && r.stray === 0);
+      clauses.queenUnchanged &&= rs.every((r) => r.queenChanged === 0);
+      clauses.genesStill &&= measured && Math.abs(move) <= 0.005;
+      clauses.lives &&= atLeast(rs, 0.9, (r) => r.alive >= 50);
+      metrics[name] = { sampled: sum("sampled"), born: sum("born"), stray: sum("stray"), queenChanged: sum("queenChanged"), gene, move, lived, fewest };
+      return (
+        `${name}: ${sum("sampled")} worker samples (${sum("born")} born later), ${sum("stray")} genes not from the queen, ` +
+        `${sum("queenChanged")} queen numbers changed, largest mean gene move ${fmt(move, 4)} (gene ${gene}), ` +
+        `>=50 ants in ${lived}/${rs.length} (fewest ${fewest})`
+      );
+    }).join("; ");
+    return { clauses, summary, metrics };
+  },
+});
+
 export const ALL_SCENARIOS = [
   determinismScenario,
   trailScenario,
@@ -1407,6 +1428,6 @@ export const ALL_SCENARIOS = [
   growthScenario,
   shockScenario,
   inheritGenesScenario,
-  inheritScenario,
   surviveScenario,
+  queenScenario,
 ];

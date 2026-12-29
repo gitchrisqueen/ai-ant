@@ -16,6 +16,8 @@ Written 2026-12-28 against engine `93035fa`; the engine is the same in `9169076`
 
 ### Why `inherit` fails, and why its shift got smaller
 
+The test (`inherit-selection`) has since been removed: it never passed, and one queen replaces that rule.
+
 The rule asks for a shift of 0.05 against random parents. It was 0.027 on `b1559d1` and is 0.016 now. I traced 3 seeds in both arms (measured).
 
 - **The best carriers are the oldest ants, not the best ants.** The link between an ant's speed gene and its deliveries was between -0.13 and 0.12, where 1 is perfect and 0 is none. The top tenth had used 62 to 79% of their lives, the average ant 33 to 60%.

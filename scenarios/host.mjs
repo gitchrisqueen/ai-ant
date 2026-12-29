@@ -99,6 +99,7 @@ export const REQUIRED_FUNCTION_EXPORTS = Object.freeze([
   "ant_read_field",
   "ant_read_stats",
   "ant_read_genes",
+  "ant_read_queen",
   "ant_input",
   "ant_set",
   "ant_set_founder",
@@ -372,6 +373,19 @@ export async function loadEngine(bytes) {
         if (count > 0) {
           const floats = Math.min(GENES, f32.length);
           f32.set(new Float32Array(e.memory.buffer, ptr, floats));
+        }
+        return count;
+      },
+
+      readQueen(colony, f32) {
+        if (!(f32 instanceof Float32Array)) {
+          throw new TypeError("readQueen expects a Float32Array");
+        }
+        if (freed) return 0;
+        const ptr = ensureScratch(f32.byteLength);
+        const count = e.ant_read_queen(handle, colony >>> 0, ptr, f32.length) >>> 0;
+        if (count > 0) {
+          f32.set(new Float32Array(e.memory.buffer, ptr, 3 * GENES));
         }
         return count;
       },
