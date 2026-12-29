@@ -19,6 +19,14 @@ One folder holds at most 2 entries.
 A pull request that touches `entries/` must change exactly that one file. From a fork, the folder must be the author's own.
 A branch in this repository may use any folder, so that a maintainer can make a fork's pull request again.
 
+## Copies
+
+An exact copy is refused. Two setups are the same when everything that changes play is equal: the brain, the genes
+that brain reads, and settings 5, 6 and 7, with a setting left out counted as its default. The name, author and notes
+do not count. The entry is compared with the shipped setups and with every entry on the base branch.
+
+Near copies are allowed. A setup that differs by a very small number is a new setup.
+
 ## Limits of one entry pull request
 
 - At most 10 opponents, 3 seeds and both sides: 60 matches.

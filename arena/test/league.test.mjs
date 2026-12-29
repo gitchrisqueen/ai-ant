@@ -1,17 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
+import { playMatch } from "../index.js";
+import { loadArenaEngine } from "../loader.mjs";
 import {
+  COPY_REFUSAL,
   MAX_OPPONENTS,
   PULL_REQUEST_SEEDS,
   Refused,
   madeWith,
   opponents,
   playEntry,
+  playKey,
   readSetups,
   sortPullRequest,
   standings,
@@ -20,7 +24,8 @@ import {
 const REPO = resolve(import.meta.dirname, "..", "..");
 const CLI = join(REPO, "arena", "league", "league.mjs");
 const MINE = "arena/league/entries/octo/my-colony.json";
-const entry = (extra = {}) => JSON.stringify({ format: 1, name: "my-colony", author: "octo", brain: 0, ...extra });
+const entry = (extra = {}) =>
+  JSON.stringify({ format: 1, name: "my-colony", author: "octo", brain: 0, settings: { 5: 0.4 }, ...extra });
 
 /** A small repository with a base commit: the shipped setups and one merged entry of another author. */
 function repository(t) {
@@ -176,8 +181,8 @@ test("a bad file is refused with codes only, never its text", (t) => {
 
 test("a third entry in one folder is refused", (t) => {
   const { root, put, commit } = repository(t);
-  put("arena/league/entries/octo/one.json", entry());
-  put("arena/league/entries/octo/two.json", entry());
+  put("arena/league/entries/octo/one.json", entry({ settings: { 5: 0.1 } }));
+  put("arena/league/entries/octo/two.json", entry({ settings: { 5: 0.2 } }));
   const base = commit();
   put(MINE, entry());
   refused(() => sortPullRequest(base, commit(), { root }), /at most 2 entries/);
@@ -195,6 +200,54 @@ test("the command line gives one plain message and exit 1 for a mixed pull reque
   assert.equal(run.status, 1);
   assert.equal(run.stderr.trim().split("\n").length, 1);
   assert.match(run.stderr, /Split this pull request/);
+});
+
+test("an exact copy of a shipped setup or of an entry on the base branch is refused", async (t) => {
+  const shipped = JSON.parse(readFileSync(join(REPO, "arena", "entries", "fast-scouts.json"), "utf8"));
+  const copies = {
+    "a shipped setup under another name": { ...shipped, name: "new", author: "me", notes: "mine" },
+    "a merged entry": JSON.parse(entry({ name: "new", settings: { 5: 0.9 } })),
+    "defaults written out": { format: 1, name: "new", author: "me", brain: 0, settings: { 5: 0.35, 6: 1, 7: 0.5 } },
+    "a change the brain never reads": { ...shipped, genes: shipped.genes.map((g, i) => (i === 20 ? 1 : g)) },
+  };
+  for (const [what, copy] of Object.entries(copies)) {
+    await t.test(what, (sub) => {
+      const { put, sort } = repository(sub);
+      put(MINE, JSON.stringify(copy));
+      assert.throws(sort, { message: COPY_REFUSAL });
+    });
+  }
+});
+
+test("you may change the notes of your own entry", (t) => {
+  const { put, commit, root } = repository(t);
+  put(MINE, entry());
+  const base = commit();
+  put(MINE, entry({ notes: "made-with: ai" }));
+  assert.equal(sortPullRequest(base, commit(), { root }).entry, "octo/my-colony");
+});
+
+test("playKey agrees with the engine", async () => {
+  const { module } = await loadArenaEngine({ modulePath: join(REPO, "build", "ant.wasm") });
+  const shipped = JSON.parse(readFileSync(join(REPO, "arena", "entries", "fast-scouts.json"), "utf8"));
+  const plays = (change) => {
+    const match = playMatch(module, { ...shipped, ...change }, shipped, { seed: 101, ticks: 1800 });
+    // Stats 11 to 18 are the average genes. They name the genes and are not something the colony did.
+    return JSON.stringify([match.a.rawStats, match.b.rawStats].map((stats) => stats.filter((_, i) => i < 11 || i > 18)));
+  };
+  const changed = (brain, from, to) => ({ brain, genes: shipped.genes.map((g, i) => (i >= from && i <= to ? 1 : g)) });
+  const same = (a, b) => {
+    assert.equal(playKey({ ...shipped, ...a }), playKey({ ...shipped, ...b }));
+    assert.equal(plays(a), plays(b));
+  };
+  same({ settings: {} }, { settings: { 5: 0.35, 6: 1, 7: 0.5 } });
+  same({ brain: 0 }, changed(0, 8, 66));
+  same({ brain: 1 }, changed(1, 6, 7));
+  // And a change the brain does read is a different setup.
+  for (const other of [changed(0, 6, 7), { settings: { 5: 0.36, 6: 0.8, 7: 0.7 } }]) {
+    assert.notEqual(playKey(shipped), playKey({ ...shipped, ...other }));
+    assert.notEqual(plays({}), plays(other));
+  }
 });
 
 test("madeWith takes only a value from the fixed list", () => {
