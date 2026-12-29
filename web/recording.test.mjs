@@ -10,7 +10,7 @@ const engine = existsSync(wasm)
   ? await (await import("../scenarios/host.mjs")).loadEngine(readFileSync(wasm))
   : await (await import("./standin.js")).loadEngine();
 const size = { width: 1024, height: 640, maxAnts: 5000 };
-const start = { seed: 1155, colonies: 2, brain0: 0, brain1: 1, adults: 100, keys: { 1: 0.04, 2: 0.4, 3: 0.1, 4: 0.65, 5: 0.35, 6: 1, 7: 0.5, 9: 0 } };
+const start = { seed: 1155, colonies: 2, brain0: 0, brain1: 1, adults: 100, keys: { 1: 0.04, 2: 0.4, 3: 0.1, 4: 0.65, 5: 0.35, 6: 1, 7: 0.5, 9: 2 } };
 
 function record() {
   const world = buildWorld(engine, start, size);
