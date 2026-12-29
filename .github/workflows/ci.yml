@@ -96,9 +96,10 @@ jobs:
         with:
           save: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Blood check and tests
+      - name: Blood check, lint and tests
         run: |
           ./dev check
+          ./dev lint
           ./dev test
 
       - name: WebAssembly build and engine smoke test

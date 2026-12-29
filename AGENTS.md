@@ -28,6 +28,7 @@ machine with the toolchain image already built. The first run also builds the im
 | Command | What it does | Time |
 |---|---|---|
 | `./dev check` | Blood check of `core/` | 2 s |
+| `./dev lint` | Blood lint of `core/`, failing on any advice | 2 s |
 | `./dev test` | Blood unit tests | 2 s |
 | `./dev wasm` | `build/ant.wasm` from `core/` | 25 s |
 | `./dev smoke` | Module from `core/`, then a short two-colony run of it | 30 s |
