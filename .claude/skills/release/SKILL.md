@@ -113,8 +113,12 @@ git merge-base --is-ancestor "$sha" origin/main && echo "on main"
 gh run list --workflow ci.yml --branch main --event push --commit "$sha" --status success
 ```
 
-While an issue labelled `stop` is open, wait: this command does not ask. The list must be empty:
-`gh issue list --label stop --state open`.
+While an issue labelled `stop` is open, wait: the command below does not ask. Go on only if this prints `stop` and
+then `0`. An error means wait too:
+
+```bash
+gh api 'repos/{owner}/{repo}/labels/stop' --jq .name && gh issue list --label stop --state open --json number --jq length
+```
 
 ```bash
 gh release create vX.Y.Z --verify-tag --generate-notes

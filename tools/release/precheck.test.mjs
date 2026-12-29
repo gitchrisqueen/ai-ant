@@ -275,8 +275,7 @@ test("each question comes right before its action, and a failed question stops t
     const all = steps(name);
     const at = all.findIndex((s) => action.test(s));
     assert.ok(at > 0 && all[at - 1].startsWith(ASK), name);
-    assert.doesNotMatch(all[at - 1], /^\s+if:/m, name);
-    assert.doesNotMatch(all[at], /^\s+if:/m, name);
+    for (const step of [all[at - 1], all[at]]) assert.doesNotMatch(step, /^\s+["']?if["']?\s*:/m, name);
     assert.doesNotMatch(job(name), /continue-on-error/, name);
   }
   assert.match(steps("release").find((s) => s.startsWith(ASK)), /run: node tools\/release\/precheck\.mjs --before-release\n/);
