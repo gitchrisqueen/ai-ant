@@ -1032,7 +1032,9 @@ async function boot() {
       if (id > 0) {
         follow.start();
         updateInspectorUI(findSelectedAntRecord());
-        showInspector();
+        // Below desktop width the inspector is a dialog that leaves the page behind it dead, "Stop following"
+        // included. Zoomed in, the view follows the ant instead; the details stay under Settings.
+        if (camera.zoom === 1 || !sheetScreen.matches) showInspector();
       } else {
         inspEmpty.textContent = "No ant right there. Click closer to a moving ant.";
         updateInspectorUI(null);

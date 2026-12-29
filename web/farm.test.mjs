@@ -400,3 +400,7 @@ test("a new world takes the old death message with it", () => {
   const fresh = app.slice(app.indexOf("function createFreshWorld"), app.indexOf("function readAllBuffers"));
   assert.match(fresh, /inspEmpty\.textContent = INSPECT_HINT;/);
 });
+
+test("a narrow page does not put the inspector over a view that follows", () => {
+  assert.match(app, /if \(camera\.zoom === 1 \|\| !sheetScreen\.matches\) showInspector\(\);/);
+});
