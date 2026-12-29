@@ -486,6 +486,7 @@ export function nestSize(cells) {
  * Side arms of a nest. Take the walking distance from the entrance to every open
  * cell, then flood from the farthest cells back. A dead end is an arm if you walk
  * back at least `length` cells from it before you meet a way to a deeper dead end.
+ * Of equally deep dead ends, one counts as the deeper.
  */
 export function nestSideArms(cells, length = 10) {
   const n = NEST_COLS * NEST_ROWS;
