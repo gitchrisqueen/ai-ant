@@ -193,3 +193,12 @@ test("many commands on the last tick end the replay on that tick and its hash, n
   assert.equal(String(world.hash()), hash);
   world.free();
 });
+
+test("an accepted change ends a turn that has no status line yet, as while a file is being read", () => {
+  const pending = createPending();
+  const turn = pending.claim();
+  pending.edit(false);
+  assert.ok(pending.current(turn));
+  pending.edit(true);
+  assert.equal(pending.current(turn), false);
+});

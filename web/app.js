@@ -1100,15 +1100,21 @@ async function boot() {
       runStatus.textContent = "This recording cannot be loaded: the file is larger than 8 MB. Nothing was changed.";
       return;
     }
-    const read = readRecording(await file.text(), worldSize());
-    if (!pending.current(token)) return;
-    if (read.error) {
-      runStatus.textContent = read.error;
-      return;
+    // From here a change by the visitor ends the load and says so
+    pending.show(runStatus);
+    try {
+      const read = readRecording(await file.text(), worldSize());
+      if (!pending.current(token)) return;
+      if (read.error) {
+        runStatus.textContent = read.error;
+        return;
+      }
+      const refusal =
+        "This recording cannot be loaded: replaying it does not end on its saved hash. It was altered, or made by another version. Nothing was changed.";
+      await checkAndReplay(read.saved, token, runStatus, "recording", refusal);
+    } finally {
+      if (pending.current(token)) pending.done();
     }
-    const refusal =
-      "This recording cannot be loaded: replaying it does not end on its saved hash. It was altered, or made by another version. Nothing was changed.";
-    await checkAndReplay(read.saved, token, runStatus, "recording", refusal);
   }
 
   // --- A living colony as a link ---

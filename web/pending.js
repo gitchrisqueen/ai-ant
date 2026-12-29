@@ -27,9 +27,12 @@ export function createPending(onChange = () => {}) {
     show: (status) => set(status),
     done: () => set(null),
     cancel,
-    /** A change by the visitor. An accepted one would be lost when the check succeeds, so it ends the check. */
+    /**
+     * A change by the visitor. An accepted one would be lost when a check or a load succeeds, so it ends
+     * whatever turn is under way, whether or not that has a status line yet.
+     */
     edit(accepted) {
-      if (accepted && line) cancel("You changed the colony, so the check stopped. Your change is kept.");
+      if (accepted) cancel(line ? "You changed the colony, so the check stopped. Your change is kept." : "");
     },
   };
 }
