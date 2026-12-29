@@ -209,7 +209,7 @@ addresses, that both pages carry that build's stamp, that the home page said it 
 paused and resumed, with no page error or failed request.
 
 **It does not prove** that the site still works later, or that every browser, screen or visitor sees the same.
-It does not check the Arena, the AI models, the downloaded `ai-ant.html` or the look of a page. When the same
+It does not check the Arena, the downloaded `ai-ant.html` or the look of a page. When the same
 tag is deployed again, it cannot tell the new deploy from the old one. It does not run when `pages` was skipped
 or failed. The check comes from `main`, so an older tag is held to today's check. One exception: the home page
 of `v0.1.0` has no "ready" mark, so the mark is not required there. That page is still opened, and errors and
@@ -267,7 +267,7 @@ The site has the home page at <https://gitchrisqueen.github.io/ai-ant/> and the 
 even while the repository is private. It is on when Settings, Pages, Source is **GitHub Actions** and the
 repository variable `PAGES_ENABLED` is `true`. The next release then deploys.
 `tools/release/check-site.mjs` refuses to publish a file that is not listed in `tools/release/published.txt`,
-a listed file that is missing, or a page with the AI models switched on.
+a listed file that is missing, or a page that can load a model.
 
 **Does the plan allow it?** GitHub's documentation says Pages works from private repositories on GitHub Pro,
 Team and Enterprise, and only from public ones on the Free plan

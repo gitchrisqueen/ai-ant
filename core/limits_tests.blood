@@ -1,0 +1,48 @@
+namespace antcore
+
+// Each kind of thing has its own limit (issue 75, docs/contract.md).
+
+test "limits: 256 walls leave room for food, and 256 heaps for a wall" {
+    let w = ant_new(7u32, 1024u32, 640u32, 100u32, 2u32, 0u32, 0u32)
+    for i in 0u32..256u32 {
+        assert ant_input(w, 2u32, 4.0f32 + (i / 2u32).to_f32() * 8.0f32, if (i & 1u32) == 0u32 { 8.0f32 } else { 632.0f32 }, 8.0f32)
+    }
+    assert !ant_input(w, 2u32, 512.0f32, 40.0f32, 8.0f32)
+    assert ant_input(w, 1u32, 512.0f32, 100.0f32, 100.0f32)
+    assert ant_free(w)
+
+    let f = ant_new(7u32, 1024u32, 640u32, 100u32, 2u32, 0u32, 0u32)
+    // Two colonies start with four heaps.
+    for i in 0u32..252u32 {
+        assert ant_input(f, 1u32, 8.0f32 + (i % 100u32).to_f32() * 10.0f32, 40.0f32 + (i / 100u32).to_f32() * 10.0f32, 2.0f32)
+    }
+    assert !ant_input(f, 1u32, 512.0f32, 100.0f32, 2.0f32)
+    assert ant_input(f, 2u32, 512.0f32, 600.0f32, 8.0f32)
+    assert ant_free(f)
+}
+
+test "limits: new food that finds no place because of walls is tried again on the next tick" {
+    let .Some(w) = world_new(7u32, 64u32, 64u32, 10u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    // No heap fits: every place is within 80 of the nest. A wall alone does not make it one.
+    w.food_spawn_accum = 1.0f32
+    step_food_spawn(mut w)
+    assert w.food_spawn_accum < 1.0f32
+    let .Some(v) = world_new(7u32, 1024u32, 640u32, 10u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    // Walls of radius 200 cover the whole field away from the nest.
+    for i in 0u32..24u32 {
+        let x = (i % 6u32).to_f32() * 204.0f32
+        let y = (i / 6u32).to_f32() * 213.0f32
+        let _ = apply_input(mut v, 2u32, x, y, 200.0f32)
+    }
+    let before = v.thing_count
+    v.food_spawn_accum = 1.0f32
+    step_food_spawn(mut v)
+    assert v.thing_count == before
+    assert v.food_spawn_accum == 1.0f32
+}
