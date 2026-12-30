@@ -2161,6 +2161,7 @@ button.term-link:hover:not(:disabled) {
 #kind-note,
 #field-help,
 #inheritance-note,
+#strat-env-note,
 .nest-note,
 .nest-hint {
   max-width: 60ch;
