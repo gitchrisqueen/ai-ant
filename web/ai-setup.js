@@ -1,4 +1,4 @@
-// In each colony's setup fold: copy the rules for an AI assistant, and use the answer it gives.
+// In a fold of its own for each colony: copy the rules for an AI assistant, and use the answer it gives.
 // The answer and every name in it are a stranger's text, so they only ever go in as text. Nothing is sent anywhere.
 
 /**

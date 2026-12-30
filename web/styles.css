@@ -1169,10 +1169,6 @@ input[type="range"]:disabled {
   gap: 8px;
 }
 
-.arena-ai[hidden] {
-  display: none;
-}
-
 .arena-box textarea.arena-ai-answer {
   min-height: 72px;
 }
