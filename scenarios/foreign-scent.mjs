@@ -177,7 +177,7 @@ async function main(argv) {
     );
   }
   if (out.avoid && out.ignore && out.approach) {
-    const { clauses, summary } = judge(out);
+    const { clauses, summary } = judge({ avoid: out.avoid, ignore: out.ignore, approach: out.approach });
     console.log(summary, JSON.stringify(clauses));
   }
   const file = arg("--out", null);
