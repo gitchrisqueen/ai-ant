@@ -180,7 +180,7 @@ class Stop extends Error {
   }
 }
 
-function store(dir, engine, meta, { deadline, seconds, shard }) {
+export function store(dir, engine, meta, { deadline, seconds, shard }) {
   mkdirSync(dir, { recursive: true });
   const metaFile = join(dir, "meta.json"), want = JSON.stringify(meta);
   if (!existsSync(metaFile)) writeFileSync(metaFile, want);
