@@ -1,7 +1,7 @@
 {
  "about": "Every setting of AI_ANT, an ant simulator. Each entry says what a setting means, its range and what a run showed.",
  "simulation": "https://gitchrisqueen.github.io/ai-ant/simulation/",
- "engineSha256": "04d510daf6bdf1e8e7bf54d17413a9f19c313f763ce774090215ada0f2f008ab",
+ "engineSha256": "84b44c405bf09e45fc29bd1ac090597c14e615351f2970b10c7ef747a427bb17",
  "howMeasured": "Each effect compares a tested low or high value with the start value. Everything else stays at its start value. Each value ran in the same 10 worlds (seeds 1 to 10): one colony, a small field, 10 simulated minutes. An effect counts only when its average is larger than its spread from world to world. “No clear effect” means that these runs could not tell a difference, not that the setting does nothing. In runs of a trait, all the first ants have exactly the tested number. In an ordinary colony they vary a little around it.",
  "notMeasured": [
   "Pairs of settings.",
@@ -63,6 +63,7 @@
   "Hold the crew": "Only for tests. At 1, no ant ages or eats, and no egg is laid or hatches.",
   "Price on bodies": "At 1, a faster ant costs more food to raise. So do far senses and strong scent. A colony starts with fewer ants if its ants are costly. It is off at 0.",
   "Nurses": "At 1, young ants need resting ants to care for them. Five resting ants can care for two larvae. Food fed to brood then does nothing. It is off at 0.",
+  "Price on energy": "How much stored food an adult ant eats to go from no energy to 100%. It starts at 0.25. At 1, the same energy costs four times as much food.",
   "Walking in and out": "At 1, ants walk into the nest and out of it, and do not jump. A load counts only when it is carried inside. It is off at 0.",
   "Places for food": "At 1, stored food lies in places inside the nest. An ant with a load must walk to a place with room. It is off at 0.",
   "Scent on screen": "Shows food scent, home scent, both or neither. The ants behave the same.",
@@ -744,6 +745,84 @@
      "deaths": {
       "average": 4070.8,
       "spread": 86.3
+     }
+    }
+   }
+  },
+  {
+   "id": "meal-price",
+   "name": "Price on energy",
+   "term": "meal-price",
+   "kind": "world",
+   "engine": "key 25",
+   "linkValues": [],
+   "means": "How much stored food an adult ant eats to go from no energy to 100%. It starts at 0.25. At 1, the same energy costs four times as much food.",
+   "range": [
+    0.25,
+    1
+   ],
+   "start": 0.25,
+   "rangeText": "0.25 to 1. It starts at 0.25.",
+   "outside": "A value outside is refused.",
+   "howToSet": "The page has no control for it. Only a program that runs the simulation can set it.",
+   "needs": null,
+   "appliesTo": "The whole world",
+   "when": "Only before the first step",
+   "up": "At 1: fewer ants alive and fewer deaths.",
+   "down": "It already starts at its lowest tested value.",
+   "compared": null,
+   "costs": "At 1: fewer ants alive.",
+   "watch": "Look at the stored food and the number of ants.",
+   "worksWith": [
+    "Share outside nest",
+    "New food appearing"
+   ],
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes.",
+   "lowAgainstHigh": "a clear difference",
+   "measured": {
+    "low": {
+     "value": 0.25,
+     "ants": {
+      "average": 1598.1,
+      "spread": 76.6
+     },
+     "food": {
+      "average": 10211.3,
+      "spread": 242.1
+     },
+     "deaths": {
+      "average": 5638.4,
+      "spread": 217
+     }
+    },
+    "start": {
+     "value": 0.25,
+     "ants": {
+      "average": 1598.1,
+      "spread": 76.6
+     },
+     "food": {
+      "average": 10211.3,
+      "spread": 242.1
+     },
+     "deaths": {
+      "average": 5638.4,
+      "spread": 217
+     }
+    },
+    "high": {
+     "value": 1,
+     "ants": {
+      "average": 650.7,
+      "spread": 81.3
+     },
+     "food": {
+      "average": 10100.2,
+      "spread": 414.3
+     },
+     "deaths": {
+      "average": 4026.7,
+      "spread": 193.9
      }
     }
    }
@@ -2269,7 +2348,7 @@
    "start": null,
    "rangeText": "Any number above 0.",
    "outside": "Any size above 0 works. A size of 0 or less is refused.",
-   "howToSet": "The page has no button for it. A recording or a colony link can hold one.",
+   "howToSet": null,
    "needs": null,
    "appliesTo": "The whole world",
    "when": "At any time",
@@ -2277,7 +2356,7 @@
    "down": null,
    "compared": null,
    "costs": null,
-   "watch": "Look at the number of deaths.",
+   "watch": "Look at what the ants do near it, and read the text on the field.",
    "worksWith": [
     "Ants may fight",
     "Walking in and out"

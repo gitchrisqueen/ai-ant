@@ -1,0 +1,41 @@
+engine sha256 04d510daf6bdf1e8e7bf54d17413a9f19c313f763ce774090215ada0f2f008ab
+seeds 10751 to 10760 (tuning, full colony only)
+
+trail / full
+  10751  share 0.61
+  10752  share 0.42
+  10753  share 0.50
+  10754  share 0.45
+  10755  share 0.52
+  10756  share 0.46
+  10757  share 0.46
+  10758  share 0.44
+  10759  share 0.40
+  10760  share 0.52
+
+nearer / full
+  10751  share 0.79  total 1506
+  10752  share 0.78  total 1443
+  10753  share 0.80  total 1519
+  10754  share 0.76  total 1202
+  10755  share 0.75  total 1267
+  10756  share 0.80  total 1440
+  10757  share 0.81  total 1470
+  10758  share 0.82  total 1374
+  10759  share 0.81  total 1464
+  10760  share 0.76  total 1338
+
+reroute / full
+  10751  near 227  far 0  best 210
+  10752  near 174  far 0  best 191
+  10753  near 177  far 0  best 205
+  10754  near 151  far 0  best 130
+  10755  near 194  far 0  best 164
+  10756  near 165  far 0  best 152
+  10757  near 179  far 0  best 158
+  10758  near 107  far 1  best 117
+  10759  near 165  far 0  best 199
+  10760  near 157  far 1  best 137
+
+lowest 0.3970, 0.7522 and 107
+limits {"trailShare":0.35,"nearShare":0.67,"oldLoads":96}

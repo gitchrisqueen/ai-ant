@@ -14,6 +14,8 @@ The behaviour tests, the speed benchmark, and the one WebAssembly loader.
 | `valleys-results.json` | The full Valleys run on the one-queen engine: the rule failed |
 | `foreign-scent.mjs` | The measurements of the `foreign-scent` test, and the same colonies on the full map. CI does not run the full map |
 | `valleys.test.mjs` | Repeatability and control tests for `valleys.mjs` |
+| `rules-table.mjs` | Which rule each behaviour needs: [the plan and the table](../docs/research/rules-table.md). CI does not run the table |
+| `rules-table.test.mjs` | Tests of its counting and of the switched-off rules |
 | `bench.mjs` | Tick time at several colony sizes |
 | `fit/fit_founder.py` | Recreates the starting network weights in `core/brain.blood` |
 

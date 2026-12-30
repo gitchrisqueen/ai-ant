@@ -38,6 +38,8 @@ Some of these have had a part built since they were written. The [specification]
 | [`arena-league.md`](arena-league.md) | A shared ranking |
 | [`research/nest-space.md`](research/nest-space.md) | Room in the nest. Walking and places for food are built, off by default. Limits for brood failed |
 | [`research/nest-network.md`](research/nest-network.md) | Do ants that pass food and directions on in the nest help the colony? Tested in a model: no |
+| [`research/recovery.md`](research/recovery.md) | Is a wiped trail or a dropped wall worth a button in "break the colony"? Measured: no |
+| [`research/rules-table.md`](research/rules-table.md) | Which rule each behaviour needs. The claim that every rule is needed failed |
 
 Other notes on learning, benchmarks and AI in the browser are in [`research/`](research/). Pictures for the root
 README are in `images/`.
