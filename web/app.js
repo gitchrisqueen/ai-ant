@@ -23,6 +23,7 @@ import { createRunLog, createReplay } from "./runlog.js";
 import { buildWorld, createCheck, parseSeed, readRecording, withDigging, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
+import { createColonyEnd } from "./colony-end.js";
 import { mountAiSetup } from "./ai-setup.js";
 import { GENE_LABELS, drawPopulationChart, createKinds } from "./charts.js";
 import { createNestView } from "./nest.js";
@@ -79,7 +80,10 @@ async function boot() {
     // The spoken name holds the visible word (WCAG 2.5.3)
     btnTheme.setAttribute("aria-label", `${btnTheme.textContent} theme`);
     if (typeof updateNest === "function") updateNest(true);
+    colonyEnd?.redraw();
   }
+
+  let colonyEnd = null; // made once the page parts it needs exist
 
   // State
   // The engine's own limit, so that food sets the size of a colony and this never does.
@@ -118,6 +122,7 @@ async function boot() {
     if (event === "lost") metricRenderer.textContent = "WebGL2 lost, waiting to restore";
     else if (event === "fallback") metricRenderer.textContent = "Canvas 2D (WebGL2 did not come back)";
     else showRenderer();
+    colonyEnd?.redraw();
   });
   const canvas = renderer.canvas;
   function showRenderer() {
@@ -246,6 +251,7 @@ async function boot() {
     if (state.colonies === 2) {
       w.readStats(1, stats1);
     }
+    colonyEnd.check(w, state.colonies, !state.watch && !state.replay);
     state.stale = false;
     state.version++;
   }
@@ -544,7 +550,7 @@ async function boot() {
   function showTips() {
     const fast = fastSince !== null;
     firstSteps.classList.toggle("is-fast", fast);
-    firstSteps.hidden = !fast && (tipsHidden || Boolean(state.replay));
+    firstSteps.hidden = colonyEnd?.stopped || (!fast && (tipsHidden || Boolean(state.replay))); // no tips for the dead
     const tip = fast ? FAST_START : STEPS[step] ?? LAST_TIP;
     // Written only when it changes, so that it is announced once
     if (tipBody.textContent !== tip.text) {
@@ -774,10 +780,10 @@ async function boot() {
 
   function setPaused(p) {
     const over = Boolean(state.watch?.over); // a finished match cannot go on
-    state.paused = p || over;
+    if (!colonyEnd.stopped) state.paused = p || over; // nothing to pause once all have died
     btnPause.textContent = state.paused ? "Resume" : "Pause";
     btnPause.setAttribute("aria-pressed", String(state.paused));
-    btnPause.disabled = over;
+    btnPause.disabled = over || colonyEnd.stopped;
   }
 
   btnPause.addEventListener("click", () => setPaused(!state.paused));
@@ -2322,7 +2328,7 @@ async function boot() {
 
   function tickLoop(now) {
     if (engineFault) return;
-    requestAnimationFrame(tickLoop);
+    colonyEnd.next();
     const behindGlossary = state.activeMode === "glossary";
     if ((state.activeMode !== "living" && !behindGlossary) || !state.world) {
       lastFrameMs = now;
@@ -2339,7 +2345,7 @@ async function boot() {
     // Reduced motion is read here: the page reads it every frame, and a change event did not reach a listener then
     if (fastSince !== null && (state.worldTick >= FAST_TICKS || performance.now() - fastSince >= FAST_MOST_MS || prefersReducedMotion?.matches)) endFastStart();
     const simStart = performance.now();
-    if (!state.paused && !state.frozen) {
+    if (!state.paused && !state.frozen && !colonyEnd.stopped) {
       const maxAccum = TICK_MS * state.speed * 2;
       accumulatorMs = Math.min(accumulatorMs + dtMs * state.speed, maxAccum);
 
@@ -2360,7 +2366,7 @@ async function boot() {
           state.stale = true;
           ticksDone += runN;
           advanceReplay();
-          if (state.paused) break;
+          if (state.paused || colonyEnd.check(state.world, state.colonies, !state.watch && !state.replay)) break;
           if (performance.now() - simStart >= MAX_FRAME_SIM_MS) {
             // Machine is behind: drop remaining accumulated ticks rather than freezing
             accumulatorMs = 0;
@@ -2379,7 +2385,7 @@ async function boot() {
     // Nothing to draw behind the glossary, but history and the strategist go on
     if (behindGlossary) {
       sampleHistoryIfNeeded(false);
-      maybePollStrategist(now);
+      if (!colonyEnd.stopped) maybePollStrategist(now);
       return;
     }
     const selectedRec = findSelectedAntRecord();
@@ -2408,12 +2414,12 @@ async function boot() {
       tick: state.worldTick,
       epoch: state.worldEpoch,
       // At 1x the drawing runs one tick behind and glides between the last two
-      blend: state.speed === 1 && !state.paused && !state.frozen ? accumulatorMs / TICK_MS : 1,
+      blend: state.speed === 1 && !state.paused && !state.frozen && !colonyEnd.stopped ? accumulatorMs / TICK_MS : 1,
       reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
       timeSec: state.frozen ? state.worldTick / 30 : now * 0.001,
     });
     const renderElapsed = performance.now() - renderStart;
-    updateNest(false, now);
+    updateNest(colonyEnd.stopped, now);
     const totalElapsed = performance.now() - frameStart;
 
     perf.frameTimes.push(totalElapsed);
@@ -2428,7 +2434,7 @@ async function boot() {
     if (perf.rafDeltas.length > 180) perf.rafDeltas.shift();
 
     perf.framesSinceUpdate++;
-    if (now - perf.lastFpsUpdate >= 500) {
+    if (!colonyEnd.stopped && now - perf.lastFpsUpdate >= 500) {
       perf.fps = Math.round((perf.framesSinceUpdate * 1000) / (now - perf.lastFpsUpdate));
       perf.framesSinceUpdate = 0;
       perf.lastFpsUpdate = now;
@@ -2436,9 +2442,10 @@ async function boot() {
     }
 
     // Throttle DOM text & chart updates to ~6 Hz so rendering stays silky smooth
-    if (now - lastUiUpdateMs >= 160) {
+    if (colonyEnd.stopped || now - lastUiUpdateMs >= 160) {
       lastUiUpdateMs = now;
-      sampleHistoryIfNeeded(false);
+      // After the end, the chart takes the last point once.
+      sampleHistoryIfNeeded(colonyEnd.stopped && state.history.at(-1)?.tick !== Math.round(stats0[0]));
       updateStatsUI();
       updateCharts();
       updateKinds();
@@ -2448,7 +2455,7 @@ async function boot() {
       }
     }
 
-    maybePollStrategist(now);
+    if (!colonyEnd.stopped) maybePollStrategist(now);
   }
 
   // Expose lightweight diagnostic hook for headless browser verification & benchmarking
@@ -2607,6 +2614,41 @@ async function boot() {
     if (hadFocus) document.getElementById("btn-watch-restart").focus({ preventScroll: true });
   }
 
+  colonyEnd = createColonyEnd({
+    box: document.getElementById("colony-end"),
+    text: document.getElementById("colony-end-text"),
+    button: document.getElementById("btn-colony-end"),
+    status: document.getElementById("colony-end-status"),
+    field: canvas,
+    events: window,
+    loop: tickLoop,
+    formatTime: formatSimTime,
+    statsLength: STATS_LEN,
+    onStop: () => {
+      endFastStart();
+      metricFps.textContent = "stopped";
+      showTips();
+      const hadFocus = document.activeElement === btnPause;
+      setPaused(state.paused); // switches Pause off, which would drop the focus
+      if (hadFocus) document.getElementById("btn-colony-end").focus({ preventScroll: true });
+    },
+    onResume: () => {
+      lastFrameMs = performance.now();
+      accumulatorMs = 0;
+      showTips();
+      setPaused(state.paused);
+    },
+    // A new seed: the same one would die the same way.
+    onRestart: () => {
+      document.getElementById("btn-random-seed").click();
+      setPaused(false);
+      canvas.focus({ preventScroll: true }); // the pressed button is hidden now
+    },
+  });
+  const resized = new ResizeObserver(() => colonyEnd.redraw()); // a new size clears the drawing
+  resized.observe(canvas);
+  renderer.ready?.then(() => colonyEnd.redraw());
+
   // Start immediately — no start screen!
   applyTheme(theme);
   viewChanged();
@@ -2626,7 +2668,7 @@ async function boot() {
     openArena: () => switchMode("arena"),
     finish: finishMatch,
   });
-  requestAnimationFrame(tickLoop);
+  colonyEnd.start();
 }
 
 boot().catch((err) => {
