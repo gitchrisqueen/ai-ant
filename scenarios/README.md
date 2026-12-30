@@ -132,6 +132,18 @@ only if the engine counts it: stats slot 23 (`ant_read_stats` with room for 24),
 - Only ants that can sense the spider fight it. After every tick, every ant whose mood byte
   (`ant_read_moods`) is coming or biting must be within 24 units of a spider (`ant_read_creatures`), and every
   40-ant run must have such an ant. This rests on the moods the engine reports.
+- Paired, so that it is the ants nearby that count and not the colony. A colony of 200 goes to a heap 170 units
+  away. The first forager 115 to 135 units from the nest with 19 others within 16 units is the subject, looked for
+  every 150 ticks. A spider is released 20 units from it, and one tick later it comes or bites. In a second copy
+  of the same world, every other ant within 72 units is removed just before the same spider arrives, and the
+  subject flees. Every seed must have a subject.
+
+The first prototype had a spider with 80 health that struck each second, and it failed this test. The health
+went to 50 and the strike to every 2 seconds, and the limits of 90% and 10% never moved.
+
+The spider's numbers are choices of this model, not measurements. One idea has a source: in the ant *Lasius
+niger*, an ant became more aggressive with more nestmates around it, and ants differed among themselves
+([Sakata and Katayama 2001](https://doi.org/10.1046/j.1440-1703.2001.00404.x), abstract only).
 
 An engine without a spider refuses input 6, and every clause fails. It is listed as a known failure because
 the engine has no spider yet.
@@ -249,3 +261,40 @@ least 90% of what a colony brings home when both ignore. The result comes with t
 
 That a value of 0 gives the `ant_hash` of the engine before the trait is checked by the merge gate's default check and
 in the pull request, because a scenario sees one engine only.
+
+## nest-walk
+
+The pass test of the first step of [issue 29](https://github.com/gitchrisqueen/ai-ant/issues/29), written before
+the engine had it: ants enter and leave the nest on foot (key 31). One colony on 1024 x 640, `maxAnts` 5000,
+worlds 101 to 110, 18,000 ticks, key 2 at 0.2, key 5 at 0.35, key 21 at 1. Key 31 at 1 is compared with 0 in the
+same world. It expects no gain, only no loss. It needs all four:
+
+- **Keeps ants and food.** In at least 8 of 10 worlds, both: at least 80% of the mean adults over the last 3,000
+  ticks, and at least 90% of the food delivered.
+- **Repeatable.** In all 10, the same `ant_hash` twice.
+- **One cell a tick.** In all 10, no ant that stays in the slab moves more than one cell in a tick. On the heap the
+  row is where the heap ends, so only the column counts there.
+- **Ages inside.** In all 10, every ant in the slab grows older every tick.
+
+The last three are judged with key 31 at 1.
+
+It is listed as a known failure because the engine refuses key 31.
+
+## nest-room
+
+The pass test of the second step of [issue 29](https://github.com/gitchrisqueen/ai-ant/issues/29), written before
+the engine had it: food lies in the cells of the nest (key 32). One colony on 1024 x 640, `maxAnts` 5000, worlds
+301 to 310, 18,000 ticks, key 2 at 0.2, key 5 at 0.35. Each world is run as **room** (keys 21, 31 and 32 at 1),
+**no digging** (21 at 3, so no ant senses another and none digs) and **walking** (21 and 31 at 1). Adults are the
+mean over the last 3,000 ticks. It needs all four:
+
+- **Digging gives ants.** In at least 8 of 10 worlds, room has at least 10% more adults than no digging.
+- **Keeps ants and food.** In at least 8 of 10 worlds, both: room has at least 80% of the adults and 90% of the food
+  delivered of walking.
+- **Repeatable.** In all 10, room gives the same `ant_hash` twice.
+- **Cells hold.** In all 10, room, every 100 ticks: no cell above 8 loads, food only in open cells, and the loads in
+  the cells minus the store between -0.001 and 1.001.
+
+A run with digging only (key 21 at 1) is reported beside them and not judged.
+
+It is listed as a known failure because the engine refuses key 32.
