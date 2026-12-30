@@ -7,6 +7,11 @@ export const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_COMMANDS = 100000;
 const MAX_TICKS = 30 * 60 * 60 * 10; // ten simulated hours
 const KEY_RANGES = { 1: [0, 1], 2: [0, 1], 3: [0, 1], 4: [0, 1], 5: [0, 1], 6: [0, 2], 7: [0, 1], 9: [0, 2] };
+// Key 21, digging: off unless a run holds it as 1. A file made with digging off does not name it.
+const DIG_KEY = 21;
+
+/** A new world's settings from the page's controls. `dig` is the visitor's choice. */
+export const withDigging = (keys, dig) => (dig ? { ...keys, [DIG_KEY]: 1 } : { ...keys });
 
 /** A seed as typed, or null if it is not a whole number the engine can hold. */
 export function parseSeed(text) {
@@ -27,6 +32,7 @@ export function buildWorld(engine, start, size) {
     for (let colony = 0; colony < colonies; colony++) ok = world.set(colony, 8, start.adults) && ok;
   }
   for (const key of Object.keys(KEY_RANGES)) ok = world.set(0, Number(key), start.keys[key]) && ok;
+  if (start.keys[DIG_KEY] === 1) ok = world.set(0, DIG_KEY, 1) && ok;
   if (ok) return world;
   world.free();
   return null;
@@ -47,7 +53,9 @@ function startError(start) {
   }
   if (!whole(start.adults, 1, 10000)) return "its starting number of ants is not valid";
   const keys = Object.keys(KEY_RANGES);
-  if (Object.keys(start.keys).length !== keys.length || !keys.every((k) => keyValue(k, start.keys[k]))) {
+  const dig = start.keys[DIG_KEY];
+  const named = keys.length + (dig === undefined ? 0 : 1);
+  if (Object.keys(start.keys).length !== named || !keys.every((k) => keyValue(k, start.keys[k])) || ![undefined, 0, 1].includes(dig)) {
     return "its world settings are not valid";
   }
   return start.keys[9] === 2 ? null : WORKERS_BRED;

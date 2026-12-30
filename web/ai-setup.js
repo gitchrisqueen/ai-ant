@@ -31,6 +31,7 @@ export function mountAiSetup({ setup, checkEntry, useEntry, isStandin = false })
         rules.hidden = false;
         rules.focus();
         rules.select();
+        rules.scrollTop = 0; // selecting it all scrolls to the end
         say("", "This browser did not let the page copy. Copy the text in the box by hand.");
       }
     });

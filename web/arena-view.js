@@ -29,6 +29,9 @@ export const DEFAULT_NETWORK_WEIGHTS = Object.freeze([
 ]);
 
 export const DEFAULT_SLIDER_VALUES = Object.freeze({ speed: 0.6, outside: 0.35, brood: 0.5 });
+const MAY_DIFFER = "The match still plays, but it may not end the same way as when the link was made.";
+export const OTHER_ENGINE_MSG = `This match link was made with another version of the simulation. ${MAY_DIFFER}`;
+export const NO_ENGINE_MSG = `This match link does not say which version of the simulation it was made with. ${MAY_DIFFER}`;
 export const SLIDERS_INVALID_MSG = "Fix the setup to use the sliders";
 export const GENES_ADDED_MSG =
   "Moving Ant walking speed added a list called “genes” to that colony’s setup text. To go back, delete that whole list there. Picking an example replaces the whole setup.";
@@ -169,17 +172,18 @@ export function mountArenaViewer(page) {
   }
 
   let current = null; // { watch, a, b, spec, recorded }
-  let moduleSha256 = null; // of the loaded engine, worked out for the first recorded match
+  let moduleSha256 = null; // of the loaded engine, worked out when first needed
+  const engineSha256 = (arena) => (moduleSha256 ??= arena.sha256Hex(page.moduleBytes));
+  const engineBuild = (arena) => engineSha256(arena).slice(0, 16); // the short digest a match link carries
   let rows = [];
   let fileToken = 0;
 
-  function show({ a, b, spec, recorded = null, engine = page.engine }, arena) {
+  function show({ a, b, spec, recorded = null, engine = page.engine, note = "" }, arena) {
     if (page.isStandin) throw new Error(NO_STANDIN);
     // A round of four names the setups, and a solo round has nobody on the second side.
     const { letters = ["A", "B"], empty, ...plain } = spec;
     const solo = empty !== undefined;
     const names = [a.name, solo ? "No rival" : b.name];
-    if (recorded) moduleSha256 ??= arena.sha256Hex(page.moduleBytes);
     let shown = status.textContent; // the last match's line, so that the first report clears it
     // The score large, then what it counts: made once a match
     const cells = names.map((name, i) => {
@@ -214,7 +218,7 @@ export function mountArenaViewer(page) {
         el("watch-hash").textContent = result.ant_hash;
         el("watch-details").classList.remove("hidden");
         if (recorded) {
-          const verdict = replayVerdict(result, recorded, moduleSha256);
+          const verdict = replayVerdict(result, recorded, engineSha256(arena));
           el("watch-verdict").textContent = verdict.text;
           el("watch-verdict").dataset.same = verdict.same;
         }
@@ -225,7 +229,7 @@ export function mountArenaViewer(page) {
     };
     const watch = createWatch(arena, engine, a, b, plain, onStep);
     current?.watch.cancel();
-    current = { watch, a, b, spec, recorded, engine };
+    current = { watch, a, b, spec, recorded, engine, note };
     // The field marks its two sides A and B, whichever setup stands there.
     el("watch-swapped").textContent = letters[0] === "B" ? "The setups have swapped sides: on the field, the nest marked A runs setup B." : "";
     el("watch-verdict").textContent = recorded ? "Replaying a recorded match. At the end the page says whether it went the same way." : "";
@@ -234,10 +238,11 @@ export function mountArenaViewer(page) {
     page.showMatch(watch.world, [a.brain, b.brain], () => show(current, arena));
     bar.classList.remove("hidden"); // first, so that the status is read aloud
     foot.classList.remove("hidden");
+    if (note) el("watch-verdict").textContent = note; // once the bar shows, so that it is read aloud
     watch.report();
 
     // A link names a match of two colonies, so a solo round has none.
-    const link = solo ? null : encodeLink(a, b, plain);
+    const link = solo ? null : encodeLink(a, b, { ...plain, build: engineBuild(arena) });
     el("watch-no-link").textContent = solo ? "A round without a rival has no link." : "These setups are too big for a link.";
     linkRow.classList.toggle("hidden", !link);
     el("watch-no-link").classList.toggle("hidden", Boolean(link));
@@ -342,7 +347,10 @@ export function mountArenaViewer(page) {
     if (!arena) return; // the Arena view says why
     const match = decodeLink(arena, hash);
     if (match.error) el("arena-progress").textContent = match.error;
-    else tryShow(match, arena, el("arena-progress"));
+    else {
+      const note = !match.build ? NO_ENGINE_MSG : match.build === engineBuild(arena) ? "" : OTHER_ENGINE_MSG;
+      tryShow({ ...match, note }, arena, el("arena-progress"));
+    }
   }
   window.addEventListener("hashchange", openLink);
   openLink();
