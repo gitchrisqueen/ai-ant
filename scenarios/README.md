@@ -29,6 +29,11 @@ node scenarios/run.mjs --quick                    # smoke run, 3 seeds and a sma
 Results go to `build/scenarios.json` and `build/bench.json`. The command exits 1 if a test fails.
 The page, the Arena and CI depend on `host.mjs`.
 
+CI compares every scenario with [`baseline.json`](baseline.json). A scenario marked `pass` must pass, or nothing merges.
+One marked `known-failure` is the test of a rule that is not in the engine yet, or that did not work. When it starts to
+pass, CI prints a notice, and a separate pull request changes its mark to `pass`. If a `pass` scenario fails on `main`,
+revert the change that broke it.
+
 ## `queen`: one queen, workers never breed
 
 The test sets key 9 = 2 itself, before the first step. One colony per world, both brains (rules and network),
@@ -187,8 +192,8 @@ largest such turn and does not judge it. A version in which ants also turned slo
 ## nurses
 
 The pass test of [issue 71](https://github.com/gitchrisqueen/ai-ant/issues/71), written before the engine had
-nurses, with the issue's limits. Key 24 at 1, the default colony alone on
-640 x 400 for 7,200 ticks, worlds 1101 to 1110, shares outside (key 5) of 0.1, 0.25, 0.35, 0.5, 0.7 and 1.
+nurses, with the issue's limits. Keys 23 and 24 at 1, the default colony alone on
+640 x 400 for 7,200 ticks, worlds 1601 to 1610, shares outside (key 5) of 0.1, 0.25, 0.35, 0.5, 0.7 and 1.
 **Near**: six heaps of 40 on a ring of 70 to 135 and one more every 8 s. **Far**: one heap of 6,000, 230 units
 left or right. A run is scored `food^0.4 x adults^0.4 x lives^0.2`; the best share is the one with the highest
 mean score over the seeds.
@@ -201,10 +206,9 @@ mean score over the seeds.
 | `defaultGrows` | At share 0.35, more adults at the end than at the start on average, in both worlds |
 | `defaultLives` | At share 0.35, the colony is alive at the end in 10 of 10 |
 
-The first version also switched on body price (key 23), as the issue's test does. Body price failed its own
-test and was not added, so nurses is judged without it.
-
-It is listed as a known failure because the engine has no nurses yet.
+An earlier version of this scenario left body price (key 23) off, on worlds 1101 to 1110, because the first body
+price failed its own test. A second version, judged on speed and not on scent, later passed
+([body-price](#body-price)), so key 23 is on, as the issue's test asks. The limits did not change.
 
 The issue also asks that key 24 off keeps every `ant_hash`. The pull request's hash comparison covers that.
 

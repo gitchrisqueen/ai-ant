@@ -263,6 +263,8 @@ priv fn read_stats_into(w: World, colony: u32, mut out: [f32]) -> u32 {
     }
     // Spiders killed in the world, for readers with room for one more.
     if out.len() > STATS_FLOATS_EXTRA { out[STATS_FLOATS_EXTRA] = w.spider.killed.to_f32() }
+    // Larvae of this colony that found no nurse in the last tick: 0 with key 24 off.
+    if out.len() > STATS_FLOATS_EXTRA + 1u64 { out[STATS_FLOATS_EXTRA + 1u64] = w.waiting[cu].to_f32() }
     1u32
 }
 
@@ -460,6 +462,11 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
     if key == 23u32 {
         return price_set(mut w, value)
     }
+    if key == 24u32 {
+        if w.tick != 0u32 || (value != 0.0f32 && value != 1.0f32) { return false }
+        w.nurses = value == 1.0f32
+        return true
+    }
     false
 }
 
@@ -591,5 +598,11 @@ priv fn compute_hash(w: World) -> u64 {
     if w.spider.used || !w.spider.may_fight { h = spider_hash(w, h) }
     // With key 23 off, the hash is that of an engine without body prices.
     if w.body_price { h = hash_u64(h, 23u64) }
+    // Likewise key 24.
+    if w.nurses {
+        h = hash_u64(h, 24u64)
+        h = hash_u64(h, w.waiting[0].to_u64())
+        h = hash_u64(h, w.waiting[1].to_u64())
+    }
     h
 }

@@ -15,9 +15,9 @@
     "full-map": "pass",
     "turn-at-edges": "pass",
     "foreign-scent": "pass",
-    "nurses": "known-failure",
+    "nurses": "pass",
     "nest-walk": "pass",
     "nest-room": "pass",
-    "body-price": "known-failure"
+    "body-price": "pass"
   }
 }
