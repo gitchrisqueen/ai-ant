@@ -395,6 +395,14 @@ function openInstance(mod) {
         return count;
       },
 
+      // Stat 24 alone, so that readStats keeps giving a long buffer 23 floats.
+      readWaiting(colony) {
+        if (freed) return 0;
+        const ptr = ensureScratch(25 * 4);
+        const count = e.ant_read_stats(handle, colony >>> 0, ptr, 25) >>> 0;
+        return count > 0 ? new Float32Array(e.memory.buffer, ptr, 25)[24] : 0;
+      },
+
       readNest(colony, u8) {
         if (!(u8 instanceof Uint8Array)) {
           throw new TypeError("readNest expects a Uint8Array");
