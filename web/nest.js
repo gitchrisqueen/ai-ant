@@ -765,14 +765,14 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       }
       const easing = state3d.step(dt, Boolean(col.nest.reducedMotion));
       const res = renderer3d.render(f, col, slab.w, slab.h, dpr, state3d);
-      if (res === false) {
+      if (!res || !res.ok) {
         contextLost = true;
         mode = "flat";
         setModeStatus(FALLBACK_LOST);
         syncModeUI();
         return null;
       }
-      return { ok: true, moving: easing || res === true };
+      return { ok: true, moving: easing || Boolean(res.moving) };
     };
     if (typeof IntersectionObserver === "function") {
       try {

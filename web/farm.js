@@ -954,9 +954,12 @@ export function attachFarmControls(doc, canvas, frame, changed) {
     const r = slabSize();
     return { fx: clamp((clientX - r.left) / r.width, 0, 1), fy: clamp((clientY - r.top) / r.height, 0, 1) };
   };
-  // The buttons stay over the soil.
+  // The buttons stay over the soil and wrap cleanly if the slab is narrow.
   farm.onLayout = (layout) => {
-    if (group.style) group.style.right = `${(layout.rooms.upright ? layout.rooms.w : 0) + 6}px`;
+    if (group.style) {
+      group.style.right = `${(layout.rooms.upright ? layout.rooms.w : 0) + 6}px`;
+      group.style.maxWidth = `${Math.max(80, layout.slab.w - 12)}px`;
+    }
   };
 
   canvas.addEventListener("keydown", (ev) => {
