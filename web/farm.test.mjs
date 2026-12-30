@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as F from "./farm.js";
 import { CELL, NEST_CELLS, NEST_COLS, NEST_ROWS, SURFACE, measureNest, planCrop, createNestMotion } from "./farm.js";
-import { createNestView, FARM_NOTE, GONE_NOTE, STARTING_NOTE, NOTE, formatFarmSize, OFFER_NOTE, DIG_ON, DIG_OFF } from "./nest.js";
+import { createNestView, FARM_NOTE, STARTING_NOTE, NOTE, formatFarmSize, OFFER_NOTE, DIG_ON, DIG_OFF } from "./nest.js";
 
 // A slab as the engine starts it: air above, soil below, and a shaft 3 wide and 5 deep.
 function slab() {
@@ -349,17 +349,6 @@ test("the caption speaks of tunnels once there is one", () => {
   world.readNest = (colony, out) => (out.set(tunnel), NEST_CELLS);
   view.update({ ...frame, now: 2000, version: 2, canDig: true, digging: true });
   assert.equal(byClass("nest-note").textContent, FARM_NOTE);
-});
-
-test("the caption of a colony that died out speaks of no living ant or queen", () => {
-  const { view, frame, byClass } = panelWith(() => {});
-  const died = new Float32Array(20);
-  died.set([900, 0, 0, 0, 0, 200]);
-  const at = (now, stats0) => view.update({ ...frame, stats0, now, version: now, canDig: true, digging: true });
-  at(1000, died);
-  assert.equal(byClass("nest-note").textContent, GONE_NOTE);
-  at(2000, new Float32Array(20));
-  assert.equal(byClass("nest-note").textContent, STARTING_NOTE, "at tick 0 it has not started yet");
 });
 
 test("by keyboard, a pointer moves over the soil and Enter inspects the ant under it", () => {

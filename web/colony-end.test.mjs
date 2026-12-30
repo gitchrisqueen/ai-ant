@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { colonyEndText, createColonyEnd, isDead } from "./colony-end.js";
+import { createNestView, GONE_NOTE, NOTE } from "./nest.js";
 
 const LIVE = { alive: 5 };
 const GONE = {};
@@ -196,4 +197,26 @@ test("after the end, a view change draws one frame and a passing pointer draws n
   assert.equal(p.queue.length, 1, "one frame for all of them");
   p.run();
   assert.equal(p.queue.length, 0);
+});
+
+test("the caption of the nest speaks of no living ant or queen once the colony has died out", () => {
+  const made = [];
+  const createElement = () => {
+    const node = {
+      ownerDocument: { createElement }, textContent: "", style: {}, classList: { toggle() {} },
+      append() {}, addEventListener() {}, setAttribute() {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 300 }),
+    };
+    made.push(node);
+    return node;
+  };
+  const view = createNestView({ panel: createElement(), toggleBtn: null, storage: null, draw: () => {} });
+  const caption = (now, stats) => {
+    view.update({ now, world: {}, stats0: stats, stats1: stats, antsBuf: [], antCount: 0, hasColony1: false });
+    return made.find((node) => node.className === "nest-note").textContent;
+  };
+  assert.equal(caption(1000, record({ tick: 900, alive: 5 })), NOTE);
+  assert.equal(caption(2000, record({ tick: 930, pupae: 1 })), NOTE, "a pupa can still hatch");
+  assert.equal(caption(3000, record({ tick: 960 })), GONE_NOTE);
+  assert.equal(caption(4000, record({ tick: 0 })), NOTE, "at tick 0 it has not started yet");
 });
