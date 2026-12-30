@@ -7,6 +7,8 @@ A new world has one queen in each colony: she lays every egg and workers never b
 | File | What it holds |
 |---|---|
 | `index.html`, `styles.css` | Layout and look |
+| `comparison.js` | Break the colony: when the world is copied, cut, stepped and freed, and what the totals say |
+| `recovery.js` | Break the colony: the circles that remove about half the ants outside, and the food of both worlds by second |
 | `app.js` | Simulation loop, controls, inspector, Arena view |
 | `colony-end.js` | Says that a colony died out, and stops ticks and frames when none is left |
 | `arena-match.js`, `arena-view.js` | Arena sliders, watching a match, replaying a results file and match links |

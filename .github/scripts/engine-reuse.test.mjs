@@ -2,7 +2,9 @@
 // another ref's code.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
 const load = (name) => readFileSync(new URL(`../workflows/${name}.yml`, import.meta.url), "utf8");
@@ -24,6 +26,27 @@ test("the key of the engine build is computed in one place, and is the same in b
     assert.match(workflow, /bash \.github\/scripts\/engine-key\.sh /);
     assert.doesNotMatch(workflow, /key=engine-/);
     assert.doesNotMatch(workflow, /restore-keys:/);
+  }
+});
+
+test("the key follows the engine's code, not the text files beside it", () => {
+  const repo = mkdtempSync(join(tmpdir(), "ai-ant-key-"));
+  try {
+    const git = (...args) => execFileSync("git", ["-C", repo, ...args]);
+    const keyWith = (path, text) => {
+      mkdirSync(join(repo, "core/sub"), { recursive: true });
+      writeFileSync(join(repo, path), text);
+      git("add", "-A");
+      const env = { ...process.env, RUNNER_OS: "Linux", AI_ANT_IMAGE: "image" };
+      return execFileSync("bash", [".github/scripts/engine-key.sh", repo], { encoding: "utf8", env });
+    };
+    git("init", "-q");
+    const first = keyWith("core/step.blood", "one");
+    assert.equal(keyWith("core/README.md", "text"), first);
+    assert.equal(keyWith("core/sub/NOTES.md", "text"), first);
+    assert.notEqual(keyWith("core/sub/more.blood", "two"), first);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
   }
 });
 
