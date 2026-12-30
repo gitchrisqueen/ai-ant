@@ -54,12 +54,14 @@ verdict for the ants it removes), and how often the first 30 seconds fall below 
 
 The test seeds were run with [`recovery-run.mjs`](recovery-run.mjs), for the engine with SHA-256
 `04d510daf6bdf1e8e7bf54d17413a9f19c313f763ce774090215ada0f2f008ab`. The plan above was committed first
-(`c5f0ffa`) and its rule was not changed.
+(`c5f0ffa`) and its rule was not changed. Everything the two commands below print is in
+[`recovery.txt`](recovery.txt). Another engine build can give other numbers: the first line it prints is the build's
+SHA-256.
 
 ```bash
 ./dev wasm
-node docs/research/recovery-run.mjs           # the test seeds
-node docs/research/recovery-run.mjs --train   # how the wall was chosen
+node docs/research/recovery-run.mjs           # the test seeds, about 15 minutes
+node docs/research/recovery-run.mjs --train   # how the wall was chosen, about 7 minutes
 ```
 
 | Disturbance | Seeds with a drop (16 needed) | Recovered within 180 s | Middle recovery time | Food in 180 s, middle share of the copy's | Seeds below 90% in 180 s | Verdict |
