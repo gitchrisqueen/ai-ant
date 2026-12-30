@@ -174,6 +174,9 @@ priv fn step_one_tick(mut w: World) {
     let act: [f32; 3] = [0.0f32; 3]
     let has_walls = w.wall_count > 0u32
 
+    // Asked once: a spider, or an ant still running from one.
+    let spider_about = spider_active(w)
+
     // Step 1: Each ant senses the scent field as the last tick left it, decides, and moves.
     for i in 0u64..alive {
         let state = w.ant_state[i]
@@ -288,6 +291,21 @@ priv fn step_one_tick(mut w: World) {
         let a_speed = if act[1].is_finite() { clamp_f32(act[1], 0.0f32, 1.0f32) } else { 0.5f32 }
         let a_scent = if act[2].is_finite() { clamp_f32(act[2], 0.0f32, 1.0f32) } else { 0.0f32 }
 
+        // A spider in reach of the senses, or a fright, says where the ant wants to go, in place of its brain.
+        // The ant turns there within its own limit, and what it does at a wall or an edge comes first.
+        let spider_step = -1.0f32
+        if spider_about {
+            let (decided, to, far) = spider_steer(mut w, i, top_speed * temp_rate)
+            if decided {
+                let off = wrap_tau(to - head)
+                if off > std.f32.PI { off -= std.f32.TAU }
+                a_turn = clamp_f32(off / max_turn, -1.0f32, 1.0f32)
+                spider_step = far
+                a_scent = 0.0f32
+                near_food = -1i32
+            }
+        }
+
         // An ant that could not walk on keeps turning to its chosen side until the way ahead is
         // free. Beside a wall, it follows the wall.
         let wall_hugging = false
@@ -339,16 +357,7 @@ priv fn step_one_tick(mut w: World) {
         let wander = (rng_u01(w.rng) - 0.5f32) * 2.0f32 * (0.04f32 + 0.20f32 * g_wander) * wander_scale
         let new_head = wrap_tau(head + a_turn * max_turn + wander)
         let step_d = (0.35f32 + 0.65f32 * a_speed) * top_speed * temp_rate
-        // A spider in reach of the senses, or a fright, decides instead of the brain.
-        if spider_active(w) {
-            let (decided, to, far) = spider_steer(mut w, i, top_speed * temp_rate)
-            if decided {
-                new_head = to
-                step_d = far
-                a_scent = 0.0f32
-                near_food = -1i32
-            }
-        }
+        if spider_step >= 0.0f32 { step_d = spider_step }
         let nh_idx = trig_index(new_head)
         let nhx = w.cos_lut[nh_idx]
         let nhy = w.sin_lut[nh_idx]
