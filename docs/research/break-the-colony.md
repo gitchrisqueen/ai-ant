@@ -2,7 +2,7 @@
 
 Measured 2026-12-29 with [`break-the-colony-drift.mjs`](break-the-colony-drift.mjs): seeds 1 to 10, cut at 60 and at 150 simulated seconds, the page's default world. Each number is the food brought home in the 3 minutes after the cut, as a share of an untouched copy of the same world.
 
-Run again on 2026-12-30, after the food limits changed (#79): the two 60 s columns came out the same. The two 150 s columns have not been run since that change.
+Run again on 2026-12-30, after the food limits changed (#79): all four columns came out the same.
 
 | Seed | Half removed, 60 s | Half removed, 150 s | One ant removed, 60 s | One ant removed, 150 s |
 |---|---|---|---|---|
