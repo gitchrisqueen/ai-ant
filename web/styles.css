@@ -2203,3 +2203,61 @@ button.term-link:hover:not(:disabled) {
 #field-help {
   max-width: 58ch;
 }
+
+/* A shared link's answer, over whatever view is open. Above the Settings sheet. */
+.link-notice {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 10px 12px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--accent-a);
+}
+
+.link-notice p {
+  flex: 1 1 240px;
+  max-width: 560px;
+  margin: 0;
+}
+
+/* While it is shown, the page can be scrolled clear of it, and a control that takes focus is not left under it */
+html:has(#link-status:not(:empty)),
+html:has(#link-status:not(:empty)) .instruments {
+  scroll-padding-bottom: 220px;
+}
+
+body:has(#link-status:not(:empty)) {
+  padding-bottom: 220px;
+}
+
+@media (max-width: 1024px) {
+  html:has(#link-status:not(:empty)) .instruments {
+    padding-bottom: 220px;
+  }
+}
+
+/* With nothing to say it stays in the page, unseen, so that the next message is read aloud */
+.link-notice:has(> p:empty) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.link-notice:has(> p:empty) button,
+#btn-link-stop:not(.hidden) ~ #btn-link-close {
+  display: none;
+}
