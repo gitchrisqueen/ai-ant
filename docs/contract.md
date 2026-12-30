@@ -132,6 +132,8 @@ ant_hash(handle: u64) -> u64
 
 **Extra stats:** if the slice holds 23 floats or more, three more follow: 20 deaths of old age (an ant that reaches its life span, even if it is also out of energy), 21 and 22 the sum of adults at the end of every tick so far, as `s[21] × 16,777,216 + s[22]`. A shorter slice gets the 20 floats and nothing past them.
 
+**Spiders killed:** if the slice holds 24 floats or more, stat 23 is the number of spiders the ants have killed in the world, the same for each colony.
+
 **Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). Food below 1 is refused. A wall is refused while there are 256 walls, and food while there are 256 heaps.
 
 **Walls:** an ant's path never enters or crosses a wall, whatever order ants or walls were added in, also between two walls and at the edge of the world. A wall that would overlap a nest is refused. A new wall pushes ants under it to the nearest free place. If there is none, the wall is refused.
@@ -160,7 +162,7 @@ The JavaScript stand-in does not follow this rule: its ants still turn in one ti
 | 8 | Adults at the start, per colony, default 100. Only before the first step | 1 to 10,000 |
 | 9 | Who breeds, whole world: only 2 (one queen) is accepted, before the first step, as a no-op; every other value and any call after the first step is refused and changes nothing | 2 |
 | 21 | Digging, whole world, only before the first step, default 0: 1 on; 2 and 3 are test controls (every ant always wants to dig; no ant senses another) | 0, 1, 2, 3 |
-| 22 | Hold the crew for tests, whole world, only before the first step, default 0: nobody ages, eats, lays or hatches, and so nobody dies of these. A visitor can still remove ants | 0, 1 |
+| 22 | Hold the crew for tests, whole world, only before the first step, default 0: nobody ages, eats, lays or hatches, and so nobody dies of these. A visitor can still remove ants, and a spider can still kill them | 0, 1 |
 | 31 | Ants enter and leave the nest on foot (On foot, below), whole world, only before the first step, default 0; refused while key 21 is 0, and setting key 21 again puts it back to 0 | 0, 1 |
 | 32 | Food takes places in the nest (Places for food, below), whole world, only before the first step, default 0; refused while key 31 is 0. Every accepted call of key 31 or 32 starts the nest afresh, so setting key 21 or 31 again puts key 32 back to 0 | 0, 1 |
 
@@ -282,6 +284,25 @@ export async function createStrategist({ onStatus })
 `stats` is a copied `Float32Array` of the 20 values for colony 0. `history` is up to 12 entries of `{ tick, stats }`, oldest first, also copies. The page drops an answer that comes back after the world was restarted, and logs the tick at which it applied each action.
 
 Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). The page checks every value, applies it to colony 0 only, and ignores anything else. It calls at most once every 5 seconds and never waits for the answer. Scripted is a demonstration that follows fixed rules; it does not play better than fixed settings. With it off, nothing else changes.
+
+## The spider
+
+Step 1 of [defence.md](defence.md), made smaller. It lives in `core/spider.blood`.
+
+- Visitor input `kind` 6 releases a spider at x, y (the value only has to be above 0). At most 8 at once; a ninth is refused, and so is a place inside a wall.
+- Key 13, whole world: ants may fight, 0 or 1, default 1, only before the first step. At 0 an ant that senses a spider flees.
+- `ant_read_creatures(handle: u64, mut out: [f32]) -> u32`: 8 floats a spider: kind 1, x, y, heading, health 0 to 1, state (0 wandering, 1 hunting, 2 held), holders, ants it has killed. It returns how many whole records it wrote.
+- `ant_read_moods(handle: u64, mut out: [u8]) -> u32`: one byte per ant, in the order of `ant_read_ants`: 0 calm, 1 coming, 2 biting, 3 fleeing. It returns how many it wrote. It describes the last tick.
+- An ant senses a spider within 24 units. Courage is 0.5, plus or minus up to 0.2 fixed by its id, plus 0.5 × (ants of its own colony outside the nest in its 48 × 48 patch, itself included) / 20 (at most 1), plus 0.3 near home (all within 60 units of the nest, none beyond 180). With courage of 0.9 or more it charges at 1.3 × its full step and holds on within 6 units. It turns there, or away, at its own rate (see Turning), and what it does at a wall or an edge comes first. A charging ant goes forward only as far as it faces the spider: its step is scaled by the cosine of the angle to it, and is 0 when it faces away. Otherwise it runs away, and for 5 s after it last sensed the spider it heads home. Ants resting in the nest take no part and cannot be taken.
+- The spider has 50 health, and each of at most 24 holders takes 1 a second. While held it stands and, every 2 s, strikes one of the ants in reach that would bite it (all of them, not only the 24 that hold), with a 90% chance of a kill. Not held, it goes for the nearest ant outside (of two equally near, the lower id) within 70 units at 2.4 units a tick and takes one within 6 units every 2 s; with no ant in range it wanders at 1.0. It does not walk into walls. If it is inside one (a release there, or a wall drawn over it), it only steps away from that wall's centre and into no other wall.
+- Each ant has one target, the nearest spider it sensed last: it steers by it and can bite only it.
+- A released spider strikes and eats nothing in its first second.
+- An ant that fights or flees ignores scent and food: it lays no scent and picks up no load. A load it already carries stays with it.
+- An ant senses a spider through a wall, but neither bites or eats through one.
+- When several things ask an ant to turn, the spider comes first, then the other colony's scent (gene 67, issue 83), then everything else; a wall or an edge comes before all of them.
+- A hunting spider whose direct step would enter a wall takes one step to the left or the right instead, drawn from its stream. There is no path search.
+- Killed, it is gone and leaves nothing. It also vanishes after 8 ants, after 90 s, or when under 35% health with under 6 holders.
+- A spider draws its random numbers from its own stream. `ant_hash` covers the spiders, key 13, and each ant's target, fright and mood once a spider has been released, or while key 13 is 0. Otherwise the hash is that of an engine without spiders: setting key 13 to 0 and back before the first step changes nothing.
 
 ## Page
 
