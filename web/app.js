@@ -19,8 +19,13 @@ import { applyActions } from "./strategist-apply.js";
 import { createCamera, createFollow, followView, isTwoFingerDrag, MAX_ZOOM } from "./camera.js";
 import { strokePoints } from "./stroke.js";
 import { renderGlossary } from "./glossary.js";
-import { createRunLog, createReplay } from "./runlog.js";
-import { buildWorld, createCheck, parseSeed, readRecording, withDigging, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
+import { createRunLog, createReplay, stepFrame } from "./runlog.js";
+import { createPending } from "./pending.js";
+import {
+  howFar, keepFocus, leaveLink, sayCopied, clockTime, tabStops, linkReplay, moduleBuild, openShared, dropColonyLink,
+  LINK_CHECKING, LINK_STOPPED, NO_ENGINE,
+} from "./link-notice.js";
+import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withDigging, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { createColonyEnd } from "./colony-end.js";
@@ -47,13 +52,6 @@ function formatBytes(n) {
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
   if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
   return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
-}
-
-function formatSimTime(ticks) {
-  const totalSec = Math.floor(ticks / 30);
-  const mins = Math.floor(totalSec / 60);
-  const secs = totalSec % 60;
-  return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
 }
 
 function clamp(v, lo, hi) {
@@ -149,7 +147,7 @@ async function boot() {
     brushValue: 24,
     // The engine's own defaults (core/world.blood). Keys 5 to 7 are set on colony A only, so any
     // other number here would start the two colonies unequal.
-    keys: { 1: 0.04, 2: 0.4, 3: 0.1, 4: 0.65, 5: 0.35, 6: 1.0, 7: 0.5, 9: 2 },
+    keys: startKeys(),
     dig: true, // what the world on screen does, for the nest panel's button
     selectedAntId: -1,
     worldTick: 0, // as last returned by the engine
@@ -179,7 +177,27 @@ async function boot() {
   };
 
   const worldSize = () => ({ width: WORLD_W, height: WORLD_H, maxAnts: maxAntsCap });
-  let loadToken = 0; // a restart or another file abandons a recording still being checked
+  // A restart, a match, another file or link, or the visitor's own change abandons a check under way
+  const btnCheckStop = document.getElementById("btn-check-stop");
+  // A link's check reports in the notice over every view; a file's beside the button that loaded it
+  const linkStatus = document.getElementById("link-status");
+  const linkProgress = document.getElementById("link-progress");
+  const btnLinkStop = document.getElementById("btn-link-stop");
+  // A button of the notice that goes away while it has focus hands it on: to Close, else to Copy link or the view
+  const afterNotice = ["btn-link-close", "btn-copy-link", "colony-canvas", "btn-settings-close", "btn-settings", "btn-menu"];
+  const holdFocus = (change) =>
+    keepFocus(document.getElementById("link-notice"), afterNotice.map((id) => document.getElementById(id)), change);
+  const pending = createPending((busy) => {
+    const link = busy && pending.line === linkStatus;
+    btnCheckStop.classList.toggle("hidden", !busy || link);
+    holdFocus(() => btnLinkStop.classList.toggle("hidden", !link));
+    linkProgress.textContent = "";
+  });
+  btnCheckStop.addEventListener("click", () => pending.cancel("Stopped. Nothing was changed."));
+  btnLinkStop.addEventListener("click", () => pending.cancel(LINK_STOPPED));
+  document.getElementById("btn-link-close").addEventListener("click", () => holdFocus(() => (linkStatus.textContent = "")));
+  let turn = 0; // counts the addresses followed, so that an older one that was still loading gives way
+  window.addEventListener("hashchange", () => turn++);
   let parked = null; // the living colony, kept as it was while a match is on the field
 
   // A new colony digs (key 21) from before its first step, whatever the last one did. The stand-in cannot.
@@ -187,12 +205,15 @@ async function boot() {
   function createFreshWorld(customStartAdults, dig = !loaded.isStandin) {
     endFastStart();
     if (state.watch) return state.watch.restart(); // R restarts the match on the field
+    // At boot there is no world yet, and the address may hold the link that is about to be opened
+    if (state.world) dropColonyLink(location, history);
     if (state.world) {
       state.world.free();
       state.world = null;
     }
     state.worldEpoch++;
-    loadToken++;
+    pending.cancel();
+    linkStatus.textContent = ""; // an old answer does not follow
     const start = {
       seed: state.seed >>> 0,
       colonies: state.colonies,
@@ -312,7 +333,7 @@ async function boot() {
   function updateStatsUI() {
     updateColonyLines();
     const tick = Math.round(stats0[0]);
-    metricTime.textContent = `${formatSimTime(tick)} (tick ${tick})`;
+    metricTime.textContent = `${clockTime(tick)} (tick ${tick})`;
     const totalAnts = Math.round(stats0[1]) + (state.colonies === 2 ? Math.round(stats1[1]) : 0);
     metricAnts.textContent = `${totalAnts.toLocaleString()} ants`;
 
@@ -500,8 +521,8 @@ async function boot() {
   document.getElementById("btn-settings-close").addEventListener("click", () => setSettings(false));
   window.addEventListener("keydown", (ev) => {
     if (ev.key !== "Tab" || settings.hidden || !sheetScreen.matches || state.activeMode !== "living") return;
-    const stops = [...settings.querySelectorAll("button, input, select, summary, a[href], textarea")]
-      .filter((el) => !el.disabled && el.getClientRects().length);
+    // The notice is outside the sheet, and its Stop button must be reachable while a link is checked
+    const stops = tabStops(settings, document.getElementById("link-notice"));
     const at = stops.indexOf(document.activeElement);
     // From the title or from outside, Tab goes to the first stop; past either end it goes round
     const next = at < 0 ? (ev.shiftKey ? stops.length - 1 : 0) : (at + (ev.shiftKey ? -1 : 1) + stops.length) % stops.length;
@@ -1348,10 +1369,12 @@ async function boot() {
   const runStatus = document.getElementById("run-status");
 
   // Every change the visitor or a strategist makes to the world goes through here.
-  function command(entry) {
+  function command(entry, byVisitor = true) {
     endFastStart();
     const ok = state.run.apply(state.world, state.worldTick, entry);
+    if (byVisitor) pending.edit(ok);
     if (ok && state.replay) {
+      state.replay.notice?.stopped();
       state.replay = null;
       showTips();
       runStatus.textContent = "Replay stopped because the world was changed.";
@@ -1369,21 +1392,24 @@ async function boot() {
     if (out) out.textContent = value.toFixed(2);
   }
 
-  // Sets the commands a replay owes at this tick, and ends it with a hash check.
+  // Sets the commands a replay owes at this tick, and ends it with a hash check. Many commands at one tick
+  // are spread over frames: replay.room() is 0 until the last is set.
   function advanceReplay() {
     const replay = state.replay;
     if (!replay) return;
-    for (const entry of replay.due(state.worldTick)) {
+    const began = performance.now();
+    const set = (entry) => {
       state.run.apply(state.world, entry.tick, entry);
       if (entry.type === "set" && entry.colony === 0) showKey(entry.key, entry.value);
       state.stale = true;
-    }
-    if (state.worldTick >= replay.endTick) {
+    };
+    if (replay.settle(state.worldTick, set, () => performance.now() - began >= 12)) {
       const same = String(state.world.hash()) === replay.hash;
       if (loaded.isStandin) runStatus.textContent = `Replay finished at tick ${state.worldTick}. The JavaScript stand-in cannot check it.`;
       else runStatus.textContent = same
         ? `Replay finished at tick ${state.worldTick}: the world matches the recording.`
         : `Replay finished at tick ${state.worldTick}: the world does NOT match the recording.`;
+      replay.notice?.finished(same);
       state.replay = null;
       showTips();
       setPaused(true);
@@ -1422,16 +1448,21 @@ async function boot() {
     state.brain1 = start.brain1;
     selectBrain0.value = String(start.brain0);
     selectBrain1.value = String(start.brain1);
-    for (const [key, value] of Object.entries(start.keys)) if (key !== "21") showKey(Number(key), value);
+    // Only what the loaded engine knows. A file without a setting means the engine's own.
+    for (const key of Object.keys(state.keys)) showKey(Number(key), start.keys[key] ?? SETTINGS[key].missing);
   }
 
-  function startReplay(saved) {
+  function startReplay(saved, fromLink = false, note = "", keepAddress = fromLink) {
     for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
     showStart(saved.start);
     const dig = saved.start.keys[21] === 1; // a file without the key was made without digging
+    const address = location.href;
     createFreshWorld(saved.start.adults, dig);
+    if (keepAddress) history.replaceState(null, "", address); // it still names this colony
     state.run.strategists = saved.strategists;
     state.replay = Object.assign(createReplay(saved.commands, saved.endTick), { hash: saved.hash, saved });
+    // Before the first advance: a replay of no ticks is over at once
+    if (fromLink) state.replay.notice = linkReplay(saved.endTick, linkStatus, note);
     runStatus.textContent = `Replaying ${saved.commands.length} commands up to tick ${saved.endTick}.${dig ? "" : " It was made without digging."}`;
     showTips();
     setPaused(false);
@@ -1439,49 +1470,134 @@ async function boot() {
   }
 
   document.getElementById("btn-replay-run").addEventListener("click", () => {
-    startReplay(state.replay ? state.replay.saved : snapshotRun());
+    // The same colony again, so the address still names it
+    startReplay(state.replay ? state.replay.saved : snapshotRun(), false, "", true);
   });
 
-  // A file is checked in a world of its own first. Only one that ends on its hash replaces the run.
+  // A run is replayed in a world of its own first. Only one that ends on its hash replaces this one.
+  // `status` says how it goes. Resolves to true when the replay has started.
+  async function checkAndReplay(saved, token, status, what, refusal, { saysWhy = true, note = "" } = {}) {
+    const check = createCheck(engine, saved, worldSize());
+    if (status === linkStatus) status.textContent = LINK_CHECKING;
+    const started = performance.now();
+    const result = await pending.run(token, status, check, {
+      slice() {
+        const began = performance.now();
+        const expired = () => performance.now() - began >= 12;
+        let next;
+        do next = check.step(4, expired);
+        while (!next.done && !expired());
+        return next;
+      },
+      // The link's line is read aloud, so it says once that a check runs, and the count goes beside it
+      progress({ tick }) {
+        const done = howFar(tick, saved.endTick, performance.now() - started);
+        if (status === linkStatus) linkProgress.textContent = done;
+        else status.textContent = `Checking the ${what}: ${done}.`;
+      },
+      rest: () => new Promise((resolve) => setTimeout(resolve, 0)),
+    });
+    if (!result) return false;
+    if (!result.ok) {
+      status.textContent = saysWhy && result.why ? `This ${what} cannot be used: ${result.why}. Nothing was changed.` : refusal;
+      return false;
+    }
+    if (what === "link") showLivingColony();
+    startReplay(saved, what === "link", note);
+    return true;
+  }
+
+  function showLivingColony() {
+    arenaViewer.endMatch();
+    switchMode("living");
+  }
+
   async function loadRecording(file) {
-    const token = ++loadToken;
+    const token = pending.claim();
     if (file.size > MAX_FILE_BYTES) {
       runStatus.textContent = "This recording cannot be loaded: the file is larger than 8 MB. Nothing was changed.";
       return;
     }
-    const read = readRecording(await file.text(), worldSize());
-    if (token !== loadToken) return;
-    if (read.error) {
-      runStatus.textContent = read.error;
-      return;
-    }
-    const check = createCheck(engine, read.saved, worldSize());
-    let result = { done: false, tick: 0 };
-    while (!result.done) {
-      const began = performance.now();
-      do result = check.step(4);
-      while (!result.done && performance.now() - began < 12);
-      if (result.done) break;
-      runStatus.textContent = `Checking the recording: tick ${result.tick} of ${read.saved.endTick}.`;
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      if (token !== loadToken) {
-        check.cancel();
+    // From here a change by the visitor ends the load and says so
+    pending.show(runStatus);
+    try {
+      const read = readRecording(await file.text(), worldSize());
+      if (!pending.current(token)) return;
+      if (read.error) {
+        runStatus.textContent = read.error;
         return;
       }
-    }
-    if (!result.ok) {
-      runStatus.textContent =
+      const refusal =
         "This recording cannot be loaded: replaying it does not end on its saved hash. It was altered, or made by another version. Nothing was changed.";
+      await checkAndReplay(read.saved, token, runStatus, "recording", refusal);
+    } finally {
+      if (pending.current(token)) pending.done();
+    }
+  }
+
+  // --- A living colony as a link ---
+  const btnCopyLink = document.getElementById("btn-copy-link");
+
+  // Worked out once, for the links: the module does not change while the page is open
+  const colonyBuild = loaded.isStandin ? Promise.resolve("") : moduleBuild(loaded.moduleBytes);
+
+  async function copyColonyLink() {
+    pending.cancel();
+    const build = await colonyBuild;
+    const link = encodeColonyLink({
+      format: 1,
+      start: state.run.start,
+      commands: state.run.commands,
+      endTick: state.worldTick,
+      hash: String(state.world.hash()),
+      build: build || undefined,
+    });
+    if (!link) {
+      linkStatus.textContent = "This run is too long for a link. Use Save recording and share the file.";
+      document.getElementById("btn-save-run").focus();
       return;
     }
-    startReplay(read.saved);
+    history.replaceState(null, "", link);
+    await sayCopied(pending, () => navigator.clipboard.writeText(location.href), linkStatus);
+  }
+  btnCopyLink.addEventListener("click", copyColonyLink);
+
+  async function openColonyLink() {
+    const { hash } = location;
+    let left;
+    holdFocus(() => (left = leaveLink(pending, linkStatus, hash)));
+    if (left) return;
+    const token = pending.claim();
+    // The sheet on a small screen would keep the keyboard from the notice
+    if (sheetScreen.matches && !settings.hidden) setSettings(false, { remember: false });
+    const read = loaded.isStandin
+      ? { error: NO_ENGINE }
+      : decodeColonyLink(hash, worldSize());
+    const here = await colonyBuild;
+    if (!pending.current(token)) return;
+    await openShared({
+      read,
+      here,
+      line: linkStatus,
+      replay: (saved, how) => checkAndReplay(saved, token, linkStatus, "link", how.refusal, how),
+    });
+  }
+
+  function followColonyLinks() {
+    const follow = () =>
+      openColonyLink().catch((err) => {
+        console.error(err);
+        linkStatus.textContent = "This colony link cannot be used: replaying it failed. Nothing was changed.";
+      });
+    window.addEventListener("hashchange", follow);
+    follow();
   }
 
   const inputRun = document.getElementById("input-load-run");
   const btnLoadRun = document.getElementById("btn-load-run");
   // The stand-in's hash leaves out most of the world, so it cannot tell an altered file.
   if (loaded.isStandin) {
-    btnLoadRun.disabled = true;
+    btnLoadRun.disabled = btnCopyLink.disabled = true;
     runStatus.textContent = "Loading is off: the page is running its JavaScript stand-in, which cannot check a recording.";
   }
   btnLoadRun.addEventListener("click", () => inputRun.click());
@@ -1495,7 +1611,7 @@ async function boot() {
   });
 
   // --- Environment & Colony A sliders (keys 1-7) ---
-  for (const keyNum of [1, 2, 3, 4, 5, 6, 7]) {
+  for (const keyNum of Object.keys(SETTINGS).filter((k) => SETTINGS[k].slider).map(Number)) {
     const sl = document.getElementById(`slider-key-${keyNum}`);
     const out = document.getElementById(`val-key-${keyNum}`);
     if (!sl || !out) continue;
@@ -1702,7 +1818,7 @@ async function boot() {
           }
           const appliedTick = state.worldTick;
           const applied = applyActions({
-            world: { set: (colony, key, value) => command({ type: "set", colony, key, value }) },
+            world: { set: (colony, key, value) => command({ type: "set", colony, key, value }, false) },
             colony: c,
             actions,
             tick: appliedTick,
@@ -1992,6 +2108,7 @@ async function boot() {
           const setup = readArenaSetup();
           if (!setup) return;
           const { a: entryA, b: entryB, seed, ticks } = setup;
+          pending.cancel();
 
           let cancelled = false;
           let matchHandle = null;
@@ -2351,31 +2468,29 @@ async function boot() {
 
       let ticksBudget = Math.floor(accumulatorMs / TICK_MS);
       if (fastSince !== null) ticksBudget = Math.min(ticksBudget, FAST_TICKS - state.worldTick); // not past its end
-      if (ticksBudget > 0) {
-        let ticksDone = 0;
-        const stepChunk = state.speed >= 16 ? 4 : 1;
-        while (ticksDone < ticksBudget) {
-          const room = state.replay ? state.replay.room(state.worldTick) : Infinity;
-          const runN = Math.min(stepChunk, ticksBudget - ticksDone, room);
-          if (runN <= 0) break;
-          try {
-            state.worldTick = Number(state.world.step(runN));
-          } catch (err) {
-            return stopOnFault(err);
-          }
-          state.stale = true;
-          ticksDone += runN;
-          advanceReplay();
-          if (state.paused || colonyEnd.check(state.world, state.colonies, !state.watch && !state.replay)) break;
-          if (performance.now() - simStart >= MAX_FRAME_SIM_MS) {
+      const stepChunk = state.speed >= 16 ? 4 : 1;
+      let ticksDone = 0;
+      try {
+        ticksDone = stepFrame(ticksBudget, {
+          advance: advanceReplay,
+          paused: () => state.paused,
+          room: () => Math.min(stepChunk, state.replay ? state.replay.room(state.worldTick) : Infinity),
+          step(ticks) {
+            state.worldTick = Number(state.world.step(ticks));
+            state.stale = true;
+            // Nothing runs after the end of the last colony
+            if (colonyEnd.check(state.world, state.colonies, !state.watch && !state.replay)) return false;
+            if (performance.now() - simStart < MAX_FRAME_SIM_MS) return true;
             // Machine is behind: drop remaining accumulated ticks rather than freezing
             accumulatorMs = 0;
-            break;
-          }
-        }
-        if (accumulatorMs > 0) {
-          accumulatorMs -= ticksDone * TICK_MS;
-        }
+            return false;
+          },
+        });
+      } catch (err) {
+        return stopOnFault(err);
+      }
+      if (accumulatorMs > 0) {
+        accumulatorMs -= ticksDone * TICK_MS;
       }
     }
     const simElapsed = performance.now() - simStart;
@@ -2568,7 +2683,8 @@ async function boot() {
   // --- Watching an Arena match on the field (arena-view.js) ---
   function redrawAll() {
     state.worldEpoch++;
-    loadToken++;
+    pending.cancel();
+    linkStatus.textContent = ""; // an old answer does not follow
     camera.reset();
     viewChanged();
     inspEmpty.textContent = INSPECT_HINT;
@@ -2622,7 +2738,7 @@ async function boot() {
     field: canvas,
     events: window,
     loop: tickLoop,
-    formatTime: formatSimTime,
+    formatTime: clockTime,
     statsLength: STATS_LEN,
     onStop: () => {
       endFastStart();
@@ -2667,7 +2783,9 @@ async function boot() {
     hideMatch,
     openArena: () => switchMode("arena"),
     finish: finishMatch,
+    turn: () => turn,
   });
+  followColonyLinks();
   colonyEnd.start();
 }
 
