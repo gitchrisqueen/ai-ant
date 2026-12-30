@@ -634,17 +634,17 @@ priv fn step_lifecycle(
         let at_nest = dx * dx + dy * dy <= NEST_RADIUS * NEST_RADIUS
         let in_nest = if w.dig.walk { inside } else { st == STATE_NEST || at_nest }
 
-        // Refill energy in nest for 0.25 food per full tank.
+        // Refill energy in nest: a full tank costs 0.25 food, or what key 25 says.
         if !held && in_nest && e < 0.7f32 && w.food_stored[cu] > 0.0f64 {
             let need = 1.0f32 - (if e < 0.0f32 { 0.0f32 } else { e })
-            let cost = need.to_f64() * 0.25f64
+            let cost = need.to_f64() * w.meal.to_f64()
             if w.food_stored[cu] >= cost {
                 w.food_stored[cu] -= cost
                 w.food_eaten += cost
                 e = 1.0f32
             } else {
                 let rest = w.food_stored[cu]
-                e = clamp_f32((if e < 0.0f32 { 0.0f32 } else { e }) + rest.to_f32() * 4.0f32, 0.0f32, 1.0f32)
+                e = clamp_f32((if e < 0.0f32 { 0.0f32 } else { e }) + rest.to_f32() / w.meal, 0.0f32, 1.0f32)
                 w.food_eaten += rest
                 w.food_stored[cu] = 0.0f64
             }
