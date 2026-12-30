@@ -2202,6 +2202,7 @@ button.term-link:hover:not(:disabled) {
 /* The keyboard help is the longest run of text, with the narrowest letters. */
 #field-help {
   max-width: 58ch;
+}
 
 /* A shared link's answer, over whatever view is open. Above the Settings sheet. */
 .link-notice {
