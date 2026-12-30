@@ -34,7 +34,7 @@ function section() {
 test("the committed standings are read", () => {
   const shown = readStandings(real);
   assert.equal(shown.rows.length, real.rows.length);
-  assert.match(shown.made, /^Made on \d{4}-\d{2}-\d{2}\. Engine build [0-9a-f]{12}, defaults \d+\.$/);
+  assert.match(shown.made, /^Made on \d{4}-\d{2}-\d{2}\. League rules \d+, engine build [0-9a-f]{12}, defaults \d+\.$/);
   assert.deepEqual(shown.rows.map((row) => row[1]), real.rows.map((row) => row.entry));
   assert.equal(shown.rows.find((row) => row[1] === "house/default-rules")[2], "1000 (fixed)");
 });

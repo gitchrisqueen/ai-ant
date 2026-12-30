@@ -10,6 +10,19 @@ The first, small part of the [league design](../../docs/arena-league.md). One co
 
 `play` and `standings` need `build/ant.wasm` (`./dev wasm`). `--jobs <n>` sets the matches at once; the default is 2.
 
+## A match
+
+A match is the one of [the Arena page](../../web/arena-rounds.js): four worlds, and in each world the two setups play
+twice, once on each side. In a world, the better of food, colony size and long lives over both sides wins; closer than
+2% is a draw. Whoever wins more worlds wins the match. The page also plays each setup alone. Those rounds never decide
+a match, so the league does not play them.
+
+Before anything is ranked, the played rounds are compared with the schedule: each seed, world and side exactly once.
+A missing or doubled round stops the run and is named.
+
+Every result names the engine (its SHA-256) and the league's rules number. Results that differ in either are never
+ranked together.
+
 ## Entries
 
 An entry is one file, `entries/<login>/<name>.json`, in the format of [the Arena](../README.md).
@@ -35,16 +48,16 @@ Near copies are allowed. A setup that differs by a very small number is a new se
 
 ## Limits of one entry pull request
 
-- At most 10 opponents, 3 seeds and both sides: 60 matches.
+- At most 10 opponents and 3 seeds: 30 matches, which are 240 rounds.
 - Opponents are the top of `standings.json`, then the setups in `arena/entries/`, then other entries by folder and file name.
-  A `standings.json` made by another engine, or with one bad row, is ignored.
+  A `standings.json` made by another engine or rules number, or with one bad row, is ignored.
 
 ## Standings
 
 Run `standings` by hand after entries are merged, and commit the two files by pull request. Nothing runs it on a timer.
 It plays every match again each time, so results of two engines are never mixed. The same code, entries and engine
-and date give the same bytes (`--date` sets it). It has no result cache, and each pair of setups plays 20 matches,
-so the number of matches grows with the square of the number of setups.
+and date give the same bytes (`--date` sets it). It has no result cache, and each pair of setups plays 10 matches
+(80 rounds), so the work grows with the square of the number of setups.
 
 A setup is shown as `login/name`. The `name`, `author` and `notes` in its file are never printed or written.
 

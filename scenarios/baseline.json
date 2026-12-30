@@ -9,7 +9,12 @@
     "inherit-genes": "pass",
     "survive": "pass",
     "queen": "pass",
-    "dig-size": "known-failure",
-    "dig-branches": "known-failure"
+    "dig-size": "pass",
+    "dig-branches": "pass",
+    "spider-group": "known-failure",
+    "full-map": "pass",
+    "turn-at-edges": "pass",
+    "foreign-scent": "pass",
+    "nurses": "known-failure"
   }
 }
