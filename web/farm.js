@@ -511,16 +511,19 @@ function drawRooms(ctx, doc, colony, rooms, theme, dpr) {
   ctx.font = `600 ${font * dpr}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
   // With food in the nest's cells the store is a number here: the seeds themselves lie in the tunnels.
   const counted = Boolean(colony.nest?.food);
+  // In a row the number takes only its own width, up to four digits, and the two rooms left share the rest.
+  const slim = counted && !rooms.upright ? Math.min(cw, ctx.measureText("Food 8888")?.width + 24 * dpr || cw) : 0;
   for (let room = 0; room < 3; room++) {
     const label = (font + 6) * dpr;
     const plain = room === 0 && counted;
     // In a column of rooms a number needs only its own line, and the two rooms left share the rest.
     const stacked = rooms.upright && counted;
     const tall = !stacked ? ch : plain ? label + 6 * dpr : (h - label - 6 * dpr) / 2;
-    const left = x0 + (rooms.upright ? 0 : room * cw);
+    const wide = !slim ? cw : plain ? slim : (w - slim) / 2;
+    const left = x0 + (rooms.upright || room === 0 ? 0 : slim ? slim + (room - 1) * wide : room * cw);
     const top = y0 + (!rooms.upright || room === 0 ? 0 : stacked ? label + 6 * dpr + (room - 1) * tall : room * ch);
-    const cx = left + cw / 2, cy = top + label + (tall - label) / 2;
-    const rx = Math.max(8, cw / 2 - 6 * dpr), ry = Math.max(8, (tall - label) / 2 - 3 * dpr);
+    const cx = left + wide / 2, cy = top + label + (tall - label) / 2;
+    const rx = Math.max(8, wide / 2 - 6 * dpr), ry = Math.max(8, (tall - label) / 2 - 3 * dpr);
     ctx.lineWidth = 5 * dpr;
     if (!plain) oval(ctx, cx, cy, rx, ry, 0, T.open, T.wall);
     ctx.lineWidth = dpr * 0.8;
@@ -557,14 +560,15 @@ function drawRooms(ctx, doc, colony, rooms, theme, dpr) {
       ctx.restore();
     }
     // The label, on a card so that it reads on any soil
-    const wide = Math.min(cw - 4 * dpr, ctx.measureText(labels[room])?.width + 12 * dpr || cw - 8 * dpr);
+    const cardW = Math.min(wide - 4 * dpr, ctx.measureText(labels[room])?.width + 12 * dpr || wide - 8 * dpr);
+    const cardH = (font + 4) * dpr, cardY = plain && slim ? y0 + (h - cardH) / 2 : top + 4 * dpr;
     ctx.fillStyle = card.fill;
-    ctx.fillRect(cx - wide / 2, top + 4 * dpr, wide, (font + 4) * dpr);
+    ctx.fillRect(cx - cardW / 2, cardY, cardW, cardH);
     ctx.strokeStyle = card.edge;
     ctx.lineWidth = dpr;
-    ctx.strokeRect(cx - wide / 2, top + 4 * dpr, wide, (font + 4) * dpr);
+    ctx.strokeRect(cx - cardW / 2, cardY, cardW, cardH);
     ctx.fillStyle = card.text;
-    ctx.fillText(labels[room], cx, top + 4 * dpr + ((font + 4) * dpr) / 2 + dpr);
+    ctx.fillText(labels[room], cx, cardY + cardH / 2 + dpr);
   }
 }
 
