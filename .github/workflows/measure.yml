@@ -83,6 +83,10 @@ jobs:
           path: build/ant.wasm
           key: ${{ steps.key.outputs.key }}
 
+      - name: Engine
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: ./dev wasm
+
       - name: Scenarios
         id: scenarios
         env:

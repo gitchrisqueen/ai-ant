@@ -36,6 +36,11 @@ test("a run of another ref's code saves no cache", () => {
   }
 });
 
+test("a measurement builds the engine when the cache has none", () => {
+  assert.match(measure, /if: steps\.engine\.outputs\.cache-hit != 'true'\n {8}run: \.\/dev wasm\n/);
+  assert.ok(measure.indexOf("run: ./dev wasm") < measure.indexOf("node scenarios/run.mjs"));
+});
+
 test("a measurement takes a list of scenario names", () => {
   const script = measure.split("        run: |\n")[1].split(/\n\n/)[0].replace(/^ {10}/gm, "");
   const passes = (SCENARIO) =>
