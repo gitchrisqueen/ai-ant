@@ -1463,6 +1463,66 @@ body:not(.is-watching) .watch-only {
     text-align: right;
   }
 }
+.arena-worlds-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.arena-worlds-pick label {
+  font-weight: 600;
+}
+.arena-rounds details > summary {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* Two routes: loads through the near gap above the line, through the far gap below */
+.rounds-routes {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+.rounds-figure {
+  margin: 0;
+}
+.rounds-route {
+  display: block;
+  width: 100%;
+  height: 120px;
+  margin: 4px 0;
+}
+.rounds-route rect {
+  stroke: currentColor; /* the food colour alone is too pale on the light panel */
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.rounds-route .near {
+  fill: var(--accent-food);
+}
+.rounds-route .far {
+  fill: var(--muted);
+}
+.rounds-route line {
+  stroke: currentColor;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.rounds-route .closes {
+  stroke-dasharray: 4 3;
+}
+.rounds-loads {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.rounds-loads :is(th, td) {
+  padding: 2px 8px;
+  border-top: 1px solid var(--border);
+  text-align: left;
+}
 .rounds-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
@@ -1625,7 +1685,7 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
   }
 
   .arena-go .primary-btn,
-  #btn-arena-rounds {
+  .arena-worlds-pick > * {
     width: 100%;
   }
 

@@ -12,6 +12,8 @@ A new world has one queen in each colony: she lays every egg and workers never b
 | `app.js` | Simulation loop, controls, inspector, Arena view |
 | `colony-end.js` | Says that a colony died out, and stops ticks and frames when none is left |
 | `arena-match.js`, `arena-view.js` | Arena sliders, watching a match, replaying a results file and match links |
+| `arena-rounds.js` | Four rounds per match, the table and the winner |
+| `arena-worlds.js`, `arena-route.js` | The four worlds, and the loads by gap in Two routes |
 | `renderer.js` | Draws the world with WebGL2 |
 | `nest.js`, `farm.js` | The panel for one nest, and the ant farm it draws while the ants dig, which every new colony does |
 | `charts.js` | Population and food chart, and the numbers behind the trait bars |

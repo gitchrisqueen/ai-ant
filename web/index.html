@@ -406,16 +406,22 @@
       <h2>Arena</h2>
       <button type="button" id="btn-back-living-arena">Return to Living Colony</button>
     </div>
-    <p class="arena-lead">Two colonies share one field. The colony that brings home more food wins the match. If only one is still alive, that one wins. If both die, it is a draw.</p>
+    <p class="arena-lead">Two colonies share one field. The colony that brings home more food wins the match. If only one is still alive, that one wins. If both die, it is a draw. The four rounds below are a longer test with its own score.</p>
     <p id="arena-status" class="note-box">Checking for Arena module…</p>
     <div id="arena-controls" class="arena-controls hidden">
       <div class="arena-go">
         <button type="button" id="btn-arena-watch" class="primary-btn">Watch match</button>
-        <button type="button" id="btn-arena-rounds">Play four rounds</button>
         <p class="status-line">Two examples are ready. Pause, speed and zoom work while you watch.</p>
         <span id="arena-progress" class="status-line" role="status"></span>
       </div>
-      <p class="status-line arena-rounds-intro"><strong>Play four rounds</strong> is a longer test: the two setups meet twice, once on each side, then each plays alone. Food alone does not win it: colony size and how many ants live to old age count too.</p>
+      <div class="arena-worlds-pick">
+        <label for="arena-world">World</label>
+        <select id="arena-world" aria-describedby="arena-world-about"></select>
+        <button type="button" id="btn-arena-rounds">Play four rounds</button>
+        <button type="button" id="btn-arena-all">Play all four worlds</button>
+      </div>
+      <p class="status-line arena-rounds-intro" id="arena-world-about"></p>
+      <p class="status-line arena-rounds-intro">A setup is one colony with its settings. <strong>Play four rounds</strong> plays four short matches in the world you picked: A against B, the same with sides swapped, then each setup alone. <strong>Play all four worlds</strong> does that in every world. Food alone does not win here: colony size and how many ants live to old age count too.</p>
       <p id="arena-rounds-status" class="status-line" role="status"></p>
       <div id="arena-rounds" class="arena-rounds" hidden></div>
       <div id="arena-output" class="arena-results hidden"></div>

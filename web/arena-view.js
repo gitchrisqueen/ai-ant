@@ -10,9 +10,11 @@ import {
   readResults,
   encodeLink,
   decodeLink,
+  MATCH_WIDTH,
   dropMatchAddress,
   MAX_RESULTS_BYTES,
 } from "./arena-match.js";
+import { padScent } from "./arena-worlds.js";
 
 // Average starting genes from core/brain.blood (FOUNDER_TRAITS and FOUNDER_WEIGHTS)
 // and starting colony settings from core/world.blood (keys "5" and "7").
@@ -188,7 +190,7 @@ export function mountArenaViewer(page) {
     return problem && `Warning: ${problem}, so a replay here cannot check it.`;
   }
 
-  function show({ a, b, spec, recorded = null, engine = page.engine, note = "" }, arena) {
+  function show({ a, b, spec, recorded = null, engine = page.engine, world = null, note = "" }, arena) {
     if (page.isStandin) throw new Error(NO_STANDIN);
     // A round of four names the setups, and a solo round has nobody on the second side.
     const { letters = ["A", "B"], empty, ...plain } = spec;
@@ -214,7 +216,7 @@ export function mountArenaViewer(page) {
       if (result || performance.now() - drawn >= 160) {
         drawn = performance.now();
         put(el("watch-clock"), `${clock(tick)} of ${clock(spec.ticks)} (tick ${tick} of ${spec.ticks})`);
-        put(el("watch-seed"), `Seed ${spec.seed}`);
+        put(el("watch-seed"), world ? `${world.name}, seed ${spec.seed}` : `Seed ${spec.seed}`);
         cells.forEach(({ food, ants }, i) => {
           put(food, String(Math.round(stats[i][10])));
           put(ants, ` food · ${Math.round(stats[i][1])} ants`);
@@ -247,22 +249,25 @@ export function mountArenaViewer(page) {
     };
     const watch = createWatch(arena, engine, a, b, plain, onStep);
     current?.watch.cancel();
-    current = { watch, a, b, spec, recorded, engine, note };
+    current = { watch, a, b, spec, recorded, engine, world, note };
     // The field marks its two sides A and B, whichever setup stands there.
     el("watch-swapped").textContent = letters[0] === "B" ? "The setups have swapped sides: on the field, the nest marked A runs setup B." : "";
     el("watch-verdict").textContent = warning || (recorded ? "Replaying a recorded match. At the end the page says whether it went the same way." : "");
     if (warning) el("watch-verdict").dataset.same = "unknown";
     else delete el("watch-verdict").dataset.same;
     el("watch-details").classList.add("hidden");
-    page.showMatch(watch.world, [a.brain, b.brain], () => show(current, arena));
+    // A world of the four is smaller than the page's field: its scent map is padded, and the view closes in on it.
+    const drawn_ = world ? padScent(watch.world, world.width, world.height, MATCH_WIDTH >> 2) : watch.world;
+    page.showMatch(drawn_, [a.brain, b.brain], () => show(current, arena), world);
     bar.classList.remove("hidden"); // first, so that the status is read aloud
     foot.classList.remove("hidden");
     if (note) el("watch-verdict").textContent = note; // once the bar shows, so that it is read aloud
     watch.report();
 
-    // A link names a match of two colonies, so a solo round has none.
-    const link = solo ? null : encodeLink(a, b, { ...plain, build: engineBuild(arena) });
-    el("watch-no-link").textContent = solo ? "A round without a rival has no link." : "These setups are too big for a link.";
+    // A link names a match of two colonies on the page's field, so a solo round and a world have none.
+    const link = solo || world ? null : encodeLink(a, b, { ...plain, build: engineBuild(arena) });
+    el("watch-no-link").textContent = solo ? "A round without a rival has no link."
+      : world ? "A match in one of these worlds has no link." : "These setups are too big for a link.";
     linkRow.classList.toggle("hidden", !link);
     el("watch-no-link").classList.toggle("hidden", Boolean(link));
     linkField.value = link ? `${location.href.split("#")[0]}${link}` : "";
@@ -376,7 +381,7 @@ export function mountArenaViewer(page) {
   window.addEventListener("hashchange", openLink);
   openLink();
 
-  /** Shows one round on the field: { a, b, spec, engine }. */
+  /** Shows one round on the field: { a, b, spec, engine, world }. */
   const watchRound = async (match) => tryShow(match, await page.loadArena(), el("arena-progress"));
   return { mountSliders, syncSliders, watchRound, endMatch: end };
 }

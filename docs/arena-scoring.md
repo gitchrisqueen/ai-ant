@@ -44,8 +44,8 @@ total              = the average over all 70 worlds
 
 1000 × 1.206 × 1.467 × 0.937 = **1,658**. The page shows: "1,658: food 1.6×, size 2.6×, 72% full lives".
 
-The page's [four rounds](contract.md#four-rounds-page) use this formula in today's world, with today's match length, not
-the worlds and length proposed here.
+The page's [four rounds](contract.md#four-rounds-page) use this formula in [their own four worlds](contract.md#worlds),
+not in the worlds and length proposed here.
 
 ## 3. Circles
 
