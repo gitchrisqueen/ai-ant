@@ -6,6 +6,7 @@ New here? Read the first group. To change the code, read the second. The third h
 
 | File | What it is |
 |---|---|
+| [`settings.md`](settings.md) | Every setting, what changing it did in a run, and five to try first |
 | [`classroom.md`](classroom.md) | Three experiments to try in the browser |
 | [`research/ants.md`](research/ants.md) | What is known about real ants, with sources |
 | [`scope.md`](scope.md) | The goal, what a new mechanism must meet, and the order of work |
