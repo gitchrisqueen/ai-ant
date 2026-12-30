@@ -39,9 +39,35 @@ Measured on real ants:
 Our choices, not measured on ants:
 
 - **How fast an ant turns.** We found no measured turning speed in the sources we could open. The engine's 0.05 to 0.29 radians a tick is a choice.
-- **Turning round on the spot at food and in the nest.** Ants can turn on the spot, but we have no source for this place or this time.
+- **Turning round slowly at food and in the nest.** Ants can turn on the spot, but we have no source for this place or this time. Two versions were tried, and both failed: see below.
 - **No attraction to edges.** The engine has none. Ants stay longer at an edge only because they need time to turn.
 - **No home range.** Ants do not turn back because they are far from home. In the test `turn-at-edges` ants are within 20 units of the edge for 3.65% of their time, where an even spread is 9.91%, so the edge is not crowded.
+
+#### Trial: a slow turn at food and in the nest. Result: failed
+
+Today an ant turns round in one tick when it picks up or drops food. Two versions let it turn at its own rate
+instead: on the spot, and in a curve while it walks on. The rule was set before the curve was measured: the clause
+`hungerKills` of `growth` holds in at least 8 of 10 seeds, and the mean food per world is within 5% of the version
+that turns slowly only at edges and walls, so at least 5,010.
+
+| Version | Commit | `hungerKills` holds in | Fed colony at the end, median | Food per world, mean |
+|---|---|---|---|---|
+| Slow turn at edges and walls only | `497aa67` | 9 of 10 | 1,815 | 5,274 |
+| And on the spot at food and nest | `183ffc6` | 6 of 10 | 1,275 | 4,953 |
+| And in a curve at food and nest | `3746cd4` | **7 of 10** | 1,280 | **4,627** |
+
+The fed colony is from `growth`, seeds 101 to 110. The food is from `turn-at-edges`, worlds 701 to 710. The curve
+also fails the clause `foodComesHome`: its median is 4,587 and the floor is 4,653. The curve runs are
+[growth](https://github.com/gitchrisqueen/ai-ant/actions/runs/52664792745) and
+[turn-at-edges](https://github.com/gitchrisqueen/ai-ant/actions/runs/52664803292). To repeat them on a commit:
+
+```
+./dev wasm
+node scenarios/run.mjs --only growth,turn-at-edges --no-bench
+```
+
+So the curve does not win the food back. We did not measure why. One guess: after the curve the ant walks beside its
+trail and not on it. Neither version is used, and there was no second round.
 
 ---
 
