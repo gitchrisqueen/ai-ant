@@ -119,6 +119,7 @@ input[type="range"] {
   width: 100%;
   accent-color: var(--accent-a);
   cursor: pointer;
+  background: transparent; /* the browser's own white or grey is no colour of the page */
 }
 
 /* Top header bar */
@@ -794,15 +795,132 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   gap: 4px;
 }
 
-.legend-line {
-  display: inline-block;
-  width: 12px;
-  height: 2px;
+/* Trait bars: colony A is the upper bar in each track, colony B the lower one */
+.kind-key {
+  width: 14px;
+  height: 7px;
 }
 
-.legend-line.dashed {
-  border-top: 2px dashed currentColor;
-  height: 0;
+.kind-key.a,
+.kind-bar.a {
+  background: var(--accent-a);
+}
+
+.kind-key.b,
+.kind-bar.b {
+  background: var(--accent-b);
+}
+
+.kind-key.queen {
+  width: 2px;
+  background: var(--ink);
+}
+
+.kind-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.kind-row,
+.kind-axis {
+  display: grid;
+  grid-template-columns: 118px 1fr;
+  column-gap: 8px;
+  align-items: center;
+  font-size: 12px;
+}
+
+.kind-row {
+  position: relative;
+  padding: 3px 0;
+}
+
+.kind-track {
+  position: relative;
+  height: 30px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.kind-track::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--border);
+}
+
+.kind-bar {
+  position: absolute;
+  height: 7px;
+  min-width: 3px;
+}
+
+.kind-bar.a {
+  top: 6px;
+}
+
+.kind-bar.b {
+  top: 15px;
+}
+
+.kind-mark {
+  position: absolute;
+  width: 2px;
+  height: 5px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+
+.kind-mark.a {
+  top: 0;
+}
+
+.kind-mark.b {
+  top: 23px;
+}
+
+.kind-off {
+  position: absolute;
+  left: 4px;
+  font-size: 11px;
+  line-height: 13px;
+  color: var(--muted);
+}
+
+.kind-off.a {
+  top: 1px;
+}
+
+.kind-off.b {
+  top: 14px;
+}
+
+.kind-axis {
+  grid-template-columns: 118px 1fr 1fr 1fr;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.kind-axis span:nth-child(1) {
+  grid-column: 2;
+}
+
+.kind-axis span:nth-child(2) {
+  text-align: center;
+}
+
+.kind-axis span:nth-child(3) {
+  text-align: right;
+}
+
+.kind-note {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 /* Ant Inspector */
@@ -870,16 +988,6 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   color: var(--ink);
 }
 
-.strategist-meta {
-  font-size: 12px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  padding: 7px 9px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
 .strat-card {
   background: var(--bg);
   border: 1px solid var(--border);
@@ -892,10 +1000,6 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
 
 .strat-card.col-a {
   border-left-color: var(--accent-a);
-}
-
-.strat-card.col-b {
-  border-left-color: var(--accent-b);
 }
 
 .strat-head {
@@ -934,6 +1038,7 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
 }
 
 .strat-answer {
+  max-width: 72ch;
   font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.4;
@@ -1406,12 +1511,6 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
   }
 }
 
-.source-list {
-  margin: 2px 0 0;
-  padding-left: 16px;
-  overflow-wrap: anywhere;
-}
-
 /* The 2D drawing over a WebGL canvas that did not come back */
 .fallback-sheet {
   position: absolute;
@@ -1840,6 +1939,139 @@ button.term-link:hover:not(:disabled) {
   height: 100%;
 }
 
+.nest-frame.is-farm {
+  overflow: hidden;
+}
+
+.nest-dig {
+  align-self: flex-start;
+  font-weight: 600;
+}
+
+.nest-dig[hidden] {
+  display: none;
+}
+
+.nest-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.nest-hint[hidden] {
+  display: none;
+}
+
+/* Settings takes width from the stage: tighten, so that the nest's heading and "Nest view" keep their rows. */
+@media (min-width: 1025px) {
+  .workspace.has-settings .nest-head {
+    column-gap: 4px;
+  }
+
+  .workspace.has-settings .nest-switch button {
+    padding-inline: 6px;
+  }
+
+  .workspace.has-settings .field-tools {
+    column-gap: 8px;
+  }
+
+  .workspace.has-settings .field-tools .tool-btn {
+    gap: 4px;
+    padding-inline: 5px;
+  }
+
+  .workspace.has-settings .brush-row {
+    width: 96px;
+  }
+}
+
+.nest-zoom {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  display: flex;
+  gap: 4px;
+}
+
+.nest-zoom button {
+  white-space: nowrap;
+}
+
+/* "Ant N died": on the field, clear of the small map at the foot, readable on any ground. */
+.stage-frame > #follow-note {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  max-width: calc(100% - 12px);
+  margin: 0;
+  padding: 4px 8px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+.stage-frame > #follow-note:empty {
+  display: none;
+}
+
+.stage-frame > #btn-follow {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+}
+
+.stage-frame > #btn-follow.hidden {
+  display: none;
+}
+
+/* Four buttons must fit over the soil beside the rooms on a phone. */
+@media (max-width: 480px) {
+  .nest-zoom {
+    gap: 2px;
+  }
+
+  .nest-zoom button {
+    padding-inline: 4px;
+  }
+}
+
+.nest-zoom[hidden],
+.nest-zoom button.hidden {
+  display: none;
+}
+
+.nest-follow {
+  margin: 0;
+  font-size: 13px;
+}
+
+.nest-follow:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.nest-zoom button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 2px 8px;
+  font-size: 13px;
+}
+
+@media (pointer: coarse) {
+  .nest-zoom button {
+    min-width: 38px;
+    min-height: 38px;
+  }
+}
+
 @media (min-width: 1025px) {
   .nest-frame {
     height: auto;
@@ -1865,7 +2097,8 @@ button.term-link:hover:not(:disabled) {
     inset: -3px 0 -10px;
   }
 
-  .nest-close {
+  .nest-close,
+  .nest-dig {
     min-height: 44px;
   }
 }
@@ -1909,6 +2142,7 @@ button.term-link:hover:not(:disabled) {
 
   .first-steps p,
   .first-steps strong,
+  .nest-hint,
   .nest-note {
     font-size: 16px;
   }
@@ -1922,4 +2156,19 @@ button.term-link:hover:not(:disabled) {
     order: 1;
     margin-left: auto;
   }
+}
+
+/* No line of running text longer than 80 characters: an average letter is narrower than "ch". */
+#kind-note,
+#field-help,
+#inheritance-note,
+.inst-section p,
+.nest-note,
+.nest-hint {
+  max-width: 60ch;
+}
+
+/* The keyboard help is the longest run of text, with the narrowest letters. */
+#field-help {
+  max-width: 58ch;
 }

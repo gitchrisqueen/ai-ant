@@ -1,0 +1,112 @@
+# A behaviour measurement of one branch or commit on a GitHub runner. It judges nothing: the `behaviour`
+# check of ci.yml does. This run is red when a scenario fails, the known failure included.
+# Started by hand, from main only: gh workflow run measure.yml -f ref=BRANCH -f scenario=all
+# It runs the code of that ref on purpose, so it has a read-only token and no secret.
+name: measure
+run-name: "measure: ${{ inputs.scenario }} at ${{ inputs.ref }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or full commit SHA of this repository
+        required: true
+        type: string
+      scenario:
+        description: A scenario name from scenarios/scenarios.mjs, or all
+        required: true
+        type: string
+      seeds:
+        description: Comma-separated seeds. Empty runs the full seeds
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: measure
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check the ref and the inputs
+        env:
+          FROM: ${{ github.ref }}
+          REF: ${{ inputs.ref }}
+          SCENARIO: ${{ inputs.scenario }}
+          SEEDS: ${{ inputs.seeds }}
+        run: |
+          refuse() { echo "::error::$1"; exit 1; }
+          [ "$FROM" = refs/heads/main ] || refuse "Start the measurement from main. The ref input chooses the code."
+          [[ "$REF" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ && "$REF" != refs/* ]] || refuse "ref must be a branch name or a full commit SHA."
+          [[ "$SCENARIO" =~ ^[a-z]+(-[a-z]+)*$ ]] || refuse "scenario must be one scenario name, or all."
+          [[ "$SEEDS" =~ ^([1-9][0-9]*(,[1-9][0-9]*)*)?$ ]] || refuse "seeds must be numbers separated by commas."
+
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A commit of a fork can be fetched by its SHA. Nothing of it runs unless a branch here holds it.
+      - name: The commit is on a branch of this repository
+        run: |
+          if [ -z "$(git branch --remotes --contains HEAD)" ]; then
+            echo "::error::No branch of this repository holds this commit."
+            exit 1
+          fi
+
+      # actions/setup-node v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "22.23.4"
+          package-manager-cache: false
+
+      - name: Engine
+        run: ./dev wasm
+
+      - name: Scenarios
+        id: scenarios
+        env:
+          SCENARIO: ${{ inputs.scenario }}
+          SEEDS: ${{ inputs.seeds }}
+        run: |
+          args=(--no-bench --jobs 3 --out "$RUNNER_TEMP/measure.json")
+          [ "$SCENARIO" = all ] || args+=(--only "$SCENARIO")
+          [ -z "$SEEDS" ] || args+=(--seeds "$SEEDS")
+          node scenarios/run.mjs "${args[@]}"
+
+      - name: Clauses in the job summary
+        if: ${{ !cancelled() && steps.scenarios.conclusion != 'skipped' }}
+        run: |
+          node --input-type=module <<'TABLE'
+          import { appendFileSync, existsSync, readFileSync } from "node:fs";
+          const file = `${process.env.RUNNER_TEMP}/measure.json`;
+          // The text comes from the measured code: only plain characters reach the Markdown.
+          const plain = (value) => String(value).replace(/[^\w .,:-]/g, "?");
+          const lines = ["### Measurement (judges nothing)", ""];
+          if (!existsSync(file)) lines.push("No result file.");
+          else {
+            const report = JSON.parse(readFileSync(file, "utf8"));
+            lines.push(`${plain(report.verdict)}, rules v${plain(report.rulesVersion)}, seeds ${plain(report.seeds)}`, "");
+            lines.push("| Scenario | Clause | Result |", "|---|---|---|");
+            for (const { name, clauses, error } of report.results) {
+              if (error) lines.push(`| ${plain(name)} | (did not finish) | ERROR |`);
+              for (const [clause, held] of Object.entries(clauses ?? {})) {
+                lines.push(`| ${plain(name)} | ${plain(clause)} | ${held ? "pass" : "FAIL"} |`);
+              }
+            }
+          }
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join("\n")}\n`);
+          TABLE
+
+      # actions/upload-artifact v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() && steps.scenarios.conclusion != 'skipped' }}
+        with:
+          name: measurement
+          path: ${{ runner.temp }}/measure.json
+          retention-days: 14
+          if-no-files-found: warn

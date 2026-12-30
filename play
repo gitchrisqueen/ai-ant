@@ -60,7 +60,7 @@ if [[ "$need_build" -eq 1 ]]; then
     fi
     exit 1
   fi
-  ./dev site # AI models stay off unless AI_ANT_AI_MODELS=1 is set
+  ./dev site
 fi
 
 if [[ ! -d "$SITE_DIR" || ! -f "$SITE_DIR/index.html" ]]; then
