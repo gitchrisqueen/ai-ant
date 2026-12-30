@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
+import { decide } from "./precheck.mjs";
 
 const workflow = readFileSync(new URL("../../.github/workflows/release.yml", import.meta.url), "utf8");
 const job = (name) => workflow.split(`\n  ${name}:\n`)[1].split(/\n\n(?:  #.*\n)?  [a-z]+:\n/)[0];
@@ -389,6 +390,22 @@ test("the last good release is the highest earlier one with a stored site", () =
   ]);
   assert.equal(good.status, 0, good.log);
   assert.equal(good.output, "tag=v0.6.0\nsha=abc\n");
+});
+
+test("a stop issue does not hold the site that fallback puts back", () => {
+  // The failed release has no site file, as `assets` leaves it.
+  const releases = [release("v0.10.0", { site: false }), release("v0.9.0"), release("v0.2.0")];
+  const tag = picked(releases).output.match(/^tag=(.*)$/m)[1];
+  const api = (path) => {
+    if (path.endsWith("/labels/stop")) return "stop";
+    if (path.includes("/issues?")) return JSON.stringify([[{ number: 7 }]]);
+    if (path.includes("/releases?")) return JSON.stringify([releases]);
+    return path.includes("/releases/tags/") ? "false" : "1";
+  };
+  const git = () => "a".repeat(40);
+  assert.equal(decide({ given: tag, repo: "o/r", git, api }).tag, "v0.9.0");
+  assert.throws(() => decide({ given: "v0.2.0", repo: "o/r", git, api }), /only the last good release, v0\.9\.0/);
+  for (const name of ["restore", "fallback", "redeploy"]) assert.doesNotMatch(job(name), /labels\/stop/, name);
 });
 
 test("nothing is put back over a newer release, or without a stored site", () => {

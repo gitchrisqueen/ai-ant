@@ -230,8 +230,8 @@ In a run without a tag, an open `stop` issue holds this job too.
 - While a `stop` issue is open, a run for a named tag deploys only the last good release: the highest version
   with `ai-ant-site.tar.gz` attached. Any other tag fails in `precheck`. To go back further, delete that file
   from the bad release (`gh release delete-asset vX.Y.Z ai-ant-site.tar.gz`), after you saved a copy.
-- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: nothing opens
-  or closes the `stop` issue by itself. A half-done release is finished by hand.
+- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: the workflow
+  itself opens and closes no `stop` issue. A half-done release is finished by hand.
 
 ## When the live check is red
 
@@ -248,8 +248,9 @@ When the run made a new release and the check says `BROKEN` or `NOT UPDATED`:
 2. `redeploy` deploys it, and `recheck` runs the live check on it. The run stays red.
 
 It happens once, in the first attempt of the run only. It does not happen for a run with a `tag`, while
-`RELEASES_PAUSED` is `true`, when a newer release exists, or when the check did not run. It opens no issue: **open
-one with the label `stop`**, with the address of the run, or the next releasable commit is released as usual. If
+`RELEASES_PAUSED` is `true`, when a newer release exists, or when the check did not run. The workflow opens no
+issue. The outside watcher (`tools/watch`, with `--act`) opens one where it is installed. Elsewhere, **open one with
+the label `stop`**, with the address of the run, or the next releasable commit is released as usual. If
 `fallback`, `redeploy` or `recheck` is red, roll back by hand.
 
 ```bash
