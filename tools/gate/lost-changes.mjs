@@ -1,99 +1,47 @@
-// Compare the tree Git would merge with the work already on main.
-import { execFileSync, spawnSync } from "node:child_process";
+// Check what a branch would remove or revive on the main commit it already holds.
+import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
-import { needsRead } from "../../.github/scripts/needs-read.mjs";
-import { decide } from "./behaviour-needed.mjs";
-import { isPureRevert } from "./revert.mjs";
+import { revertedCommit } from "./revert.mjs";
 
 const SHA = /^[0-9a-f]{40}$/;
-const squashNumber = (title) => title.match(/ \(#([1-9]\d*)\)$/)?.[1];
-const options = (cwd) => ({ cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
-const git = (cwd, ...args) => execFileSync("git", args, options(cwd));
-const commit = (cwd, ref) => git(cwd, "rev-parse", "--verify", "--end-of-options", ref + "^{commit}").trim();
-function pathsBetween(cwd, from, to) {
-  const paths = git(cwd, "diff", "--no-renames", "--name-only", "-z", from, to);
-  if (paths.includes("\uFFFD")) throw new Error("a changed file name is not UTF-8");
-  return paths.split("\0").filter(Boolean);
-}
-
-function mergeTree(cwd, main, head) {
-  const args = ["merge-tree", "--write-tree", main, head];
-  const merge = spawnSync("git", args, options(cwd));
-  if (merge.status === 1 && SHA.test(merge.stdout.split("\n")[0])) return null;
-  const tree = merge.stdout?.trim();
-  if (merge.status !== 0 || !SHA.test(tree)) {
-    throw new Error(`git merge-tree failed (${merge.status ?? merge.error?.code}): ${merge.stderr?.trim() ?? ""}`);
-  }
-  return tree;
-}
-
-function overlap(mainFiles, branchFiles) {
-  const main = new Set(mainFiles);
-  return {
-    shared: branchFiles.filter((path) => main.has(path)),
-    behaviour: decide(mainFiles).run && decide(branchFiles).run,
-    checks: mainFiles.filter((path) => !/\.md$/i.test(path) && needsRead(path)),
-  };
-}
-
-/** gateBase is the main commit used for the full gate, if it has already run. */
-export function inspectMerge(mainRef, headRef, { cwd = process.cwd(), gateBase } = {}) {
-  if (git(cwd, "rev-parse", "--is-shallow-repository").trim() !== "false") {
-    throw new Error("the lost-changes check needs full git history");
-  }
-  const main = commit(cwd, mainRef);
-  const head = commit(cwd, headRef);
-  const base = git(cwd, "merge-base", main, head).trim();
-  const tree = mergeTree(cwd, main, head);
-  const sides = overlap(pathsBetween(cwd, base, main), pathsBetween(cwd, base, head));
-  const reasons = [];
-  if (sides.shared.length) reasons.push(`shared files: ${sides.shared.map((path) => JSON.stringify(path)).join(", ")}`);
-  if (sides.behaviour) reasons.push("both sides changed the engine, scenarios or Arena area");
-  if (sides.checks.length) reasons.push(`main changed checks or build files: ${sides.checks.map((path) => JSON.stringify(path)).join(", ")}`);
-  if (!tree) reasons.push("Git reports a merge conflict");
-
-  if (gateBase && gateBase !== main) {
-    const judged = commit(cwd, gateBase);
-    if (git(cwd, "merge-base", judged, main).trim() !== judged) throw new Error("the gate base is no longer on main. Run the gate again.");
-    const testedTree = mergeTree(cwd, judged, head);
-    if (!testedTree) throw new Error("the PR conflicts with the gate base. Run the gate again.");
-    const sinceGate = overlap(pathsBetween(cwd, judged, main), pathsBetween(cwd, judged, testedTree));
-    const extraShared = sinceGate.shared.filter((path) => !sides.shared.includes(path));
-    const extraChecks = sinceGate.checks.filter((path) => !sides.checks.includes(path));
-    if (extraShared.length) reasons.push(`files changed since the gate: ${extraShared.map((path) => JSON.stringify(path)).join(", ")}`);
-    if (sinceGate.behaviour && !sides.behaviour) reasons.push("main changed the engine, scenarios or Arena area since the gate");
-    if (extraChecks.length) reasons.push(`checks or build files changed since the gate: ${extraChecks.map((path) => JSON.stringify(path)).join(", ")}`);
-  }
-  return { main, head, base, tree, reasons };
-}
-
+const prNumber = (title) => (title.match(/^Merge pull request #([1-9]\d*)\b/) ?? title.match(/ \(#([1-9]\d*)\)$/))?.[1];
+const git = (cwd, ...args) => execFileSync("git", args, {
+  cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
+});
+const log = (cwd, format, ...args) => git(cwd, "log", "--no-show-signature", "--no-notes", `--format=${format}`, ...args);
 function history(cwd, ...args) {
-  return git(cwd, "log", "--no-show-signature", "--no-notes", "--format=%H%x00%T%x00%ct%x00%s", ...args).trimEnd().split("\n").filter(Boolean).map((row) => {
-    const [id, tree, date, title] = row.split("\0");
-    if (!SHA.test(id) || !SHA.test(tree) || !/^\d+$/.test(date)) throw new Error("cannot read a commit from git log");
-    return { id, tree, date: Number(date), title };
+  return log(cwd, "%H%x00%T%x00%ct%x00%at%x00%s", ...args).trimEnd().split("\n").filter(Boolean).map((row) => {
+    const [id, tree, date, author, title] = row.split("\0");
+    if (!SHA.test(id) || !SHA.test(tree) || !/^\d+$/.test(date) || !/^\d+$/.test(author)) {
+      throw new Error("cannot read a commit from git log");
+    }
+    return { id, tree, date: Number(date), author: Number(author), title };
   });
 }
 
-function firstOwnCommit(cwd, { main, head, base }, onMain) {
-  const own = history(cwd, "--reverse", "--topo-order", "--no-merges", `${main}..${head}`);
-  if (!own.length) return history(cwd, "-1", base)[0];
-  // Use the committer date of the first branch commit in ancestry order: the author date
-  // can predate the branch. A prefix that reproduced an earlier squash belongs to that PR.
-  const sinceFork = new Set(history(cwd, "--first-parent", `${own[0].id}^..${main}`).map(({ id }) => id));
-  const landed = onMain.filter(({ id, title }) => sinceFork.has(id) && squashNumber(title));
-  const squash = own.findLastIndex((candidate) => landed.some(({ id, tree, date }) =>
-    candidate.tree === tree ||
-    (candidate.date <= date && mergeTree(cwd, `${id}^1`, candidate.id) === tree)));
-  return own[squash + 1] ?? history(cwd, "-1", base)[0];
+function recentCommits(cwd, main, head, onMain) {
+  const own = history(cwd, "--reverse", "--topo-order", `${main}..${head}`);
+  if (!own.length) return new Set();
+  const first = own[0];
+  const outside = (id) => new Set(log(cwd, "%H", "--first-parent", `${id}..${main}`).trim().split("\n"));
+  const unseen = outside(first.id);
+  // A reused branch may still hold the commits that went in as a squash. Its matching
+  // tree starts a new interval at the squash, before any subsequent work on main.
+  const trees = new Set(own.map(({ tree }) => tree));
+  const squash = onMain.find(({ id, title, tree }) => unseen.has(id) && prNumber(title) && trees.has(tree));
+  if (squash) return outside(squash.id);
+  // Rebasing changes the committer date. Include work absent from the first commit's
+  // ancestry too, since editing a stale checkout can start after newer work lands.
+  const since = Math.min(first.date, first.author);
+  return new Set(onMain.filter(({ id, date }) => unseen.has(id) || date > since).map(({ id }) => id));
 }
 
 // A path can be a file in one tree and a directory in another. Keep its children out of the diff.
 const exactPath = (path) => [`:(literal)${path}`, `:(exclude,literal)${path}/`];
 
 function diffLines(cwd, from, to, path) {
-  const patch = git(cwd, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color",
+  const patch = git(cwd, "diff", "--text", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color",
     "--ignore-all-space", "--unified=0", "--inter-hunk-context=0", "--output-indicator-old=-",
     "--output-indicator-new=+", "--output-indicator-context= ", from, to, "--", ...exactPath(path));
   const removed = [];
@@ -117,7 +65,7 @@ function blamedLines(cwd, main, path, removed) {
     if (range && range[1] === number - 1) range[1] = number;
     else ranges.push([number, number]);
   }
-  const blame = git(cwd, "blame", "--line-porcelain", "-w", ...ranges.map(([a, b]) => `-L${a},${b}`), main, "--", path);
+  const blame = git(cwd, "blame", "--first-parent", "--line-porcelain", "-w", ...ranges.map(([a, b]) => `-L${a},${b}`), main, "--", path);
   const owners = new Map();
   for (const match of blame.matchAll(/^([0-9a-f]{40}) \d+ (\d+)(?: \d+)?$/gm)) owners.set(Number(match[2]), match[1]);
   return removed.map(({ number, text }) => {
@@ -128,70 +76,79 @@ function blamedLines(cwd, main, path, removed) {
 }
 
 const normalized = (line) => line.replace(/\s+/g, "");
-const substantive = (line, minimum) => normalized(line).length >= minimum && /[\p{L}\p{N}_]/u.test(line);
+const substantive = (line) => normalized(line).length >= 30 && /[\p{L}\p{N}_]/u.test(line);
 const replacements = (body) => new Set(
   body.split(/\r?\n/).filter((line) => /^Replaces: #[1-9]\d*(?:, #[1-9]\d*)*$/.test(line))
     .flatMap((line) => [...line.matchAll(/#(\d+)/g)].map((match) => match[1])),
 );
 
-/** Return findings even when acknowledged, so callers can explain or audit the decision. */
-export function findLostChanges(merge, { cwd = process.cwd(), body = "", revertDepth = 50, revivalMinimum = 30 } = {}) {
-  const { main, tree } = merge;
-  if (!tree) throw new Error("cannot check for lost changes until Git can merge without conflicts");
-  const revert = isPureRevert(main, tree, cwd, revertDepth);
-  const findings = [];
-  if (revert) return { revert, findings };
+/** Return findings even when the PR description acknowledges them. */
+export function findLostChanges(baseRef, headRef, { cwd = process.cwd(), body = "", revertOf } = {}) {
+  const commit = (ref) => git(cwd, "rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`).trim();
+  const main = commit(baseRef);
+  const head = commit(headRef);
+  if (git(cwd, "rev-parse", "--is-shallow-repository").trim() !== "false") throw new Error("the lost-changes check needs full git history");
+  if (git(cwd, "merge-base", main, head).trim() !== main) throw new Error("the branch does not hold the head of main. Update it first.");
+
   const onMain = history(cwd, "--first-parent", main);
-  const first = firstOwnCommit(cwd, merge, onMain);
-  // Git records whole seconds. Treat a tie outside the first commit's history as concurrent.
-  const tied = onMain.some(({ date }) => date === first.date)
-    ? new Set(history(cwd, "--first-parent", `${first.id}..${main}`).map(({ id }) => id))
-    : new Set();
-  const recent = new Map(onMain.filter(({ id, date }) => date > first.date || (date === first.date && tied.has(id)))
-    .map((entry) => [entry.id, entry]));
-  if (!recent.size) return { revert, findings };
+  const recent = recentCommits(cwd, main, head, onMain);
+  const byId = new Map(onMain.map((entry) => [entry.id, entry]));
   const named = replacements(body);
-  const groups = new Map();
+  const findings = new Map();
   function record(kind, id, file, line) {
-    const { title } = recent.get(id);
-    const pr = squashNumber(title);
+    const { title } = byId.get(id);
+    const pr = prNumber(title);
     const key = JSON.stringify([kind, id, file]);
-    if (!groups.has(key)) {
-      const finding = { kind, id, title, pr, file, lines: [], acknowledged: named.has(pr) };
-      groups.set(key, finding);
-      findings.push(finding);
-    }
-    groups.get(key).lines.push(line);
+    if (!findings.has(key)) findings.set(key, { kind, title, pr, file, lines: [], acknowledged: named.has(pr) });
+    findings.get(key).lines.push(line);
   }
 
-  for (const file of pathsBetween(cwd, main, tree)) {
-    const { removed, added } = diffLines(cwd, main, tree, file);
+  const delta = git(cwd, "diff", "--raw", "--no-abbrev", "--no-renames", "-z", main, head).split("\0");
+  for (let i = 0; i + 1 < delta.length; i += 2) {
+    const [, , oldBlob, newBlob] = delta[i].split(" ");
+    const file = delta[i + 1];
+    if (file.includes("\uFFFD")) throw new Error("a changed file name is not UTF-8");
+    const { removed, added } = diffLines(cwd, main, head, file);
     for (const { id, text } of blamedLines(cwd, main, file, removed.filter(({ text }) => !/^[\s()[\]{};,]*$/.test(text)))) {
       if (recent.has(id)) record("undone", id, file, text);
     }
 
-    const candidates = new Map(added.filter((line) => substantive(line, revivalMinimum)).map((line) => [normalized(line), line]));
+    const commits = log(cwd, "%H", "--first-parent", "--full-history", "--diff-merges=first-parent",
+      "--raw", "--no-abbrev", "--no-renames", main, "--", ...exactPath(file));
+    // Raw records carry the old blob even for a binary or a deletion.
+    const touches = [...commits.matchAll(/^([0-9a-f]{40})\n\n:\d+ \d+ ([0-9a-f]{40}) /gm)];
+    if (newBlob !== oldBlob && !/^0+$/.test(newBlob) && touches.some(([, , previous]) => previous === newBlob)) {
+      record("old-file", touches[0][1], file, "whole file matches an older version on main");
+    }
+
+    const candidates = new Map(added.filter(substantive).map((line) => [normalized(line), line]));
     if (!candidates.size) continue;
-    // A file can be new in the merge; get its main-side text only when a blob exists there.
-    const entries = git(cwd, "--literal-pathspecs", "ls-tree", "-z", main, "--", file);
-    const blob = entries.match(/^[0-9]+ blob ([0-9a-f]{40})\t/)?.[1];
-    if (blob) for (const line of git(cwd, "cat-file", "blob", blob).split("\n")) candidates.delete(normalized(line));
-    if (!candidates.size) continue;
-    for (const id of git(cwd, "log", "--no-show-signature", "--no-notes", "--first-parent", "--full-history", "--format=%H", main, "--", ...exactPath(file)).trim().split("\n")) {
-      if (!recent.has(id)) continue;
-      const { removed: deleted } = diffLines(cwd, `${id}^1`, id, file);
-      for (const { text } of deleted) {
+    if (!/^0+$/.test(oldBlob) && !delta[i].startsWith(":160000 ")) {
+      for (const line of git(cwd, "cat-file", "blob", oldBlob).split("\n")) candidates.delete(normalized(line));
+    }
+    for (const [, id] of touches) {
+      if (!candidates.size || !recent.has(id)) continue;
+      // A root commit cannot delete any lines.
+      if (id === onMain.at(-1).id) continue;
+      for (const { text } of diffLines(cwd, `${id}^1`, id, file).removed) {
         const line = candidates.get(normalized(text));
         if (line !== undefined) record("revived", id, file, line);
       }
     }
   }
-  return { revert, findings };
+  const reverted = revertOf === undefined ? revertedCommit(main, head, cwd) : revertOf;
+  if (reverted && ![...findings.values()].some(({ pr }) => pr && pr === prNumber(byId.get(reverted).title))) {
+    record("revert", reverted, delta[1], "the full change is a pure revert");
+  }
+  return [...findings.values()];
 }
 
 export function lostChangesMessage(findings) {
   return findings.filter(({ acknowledged }) => !acknowledged).map(({ kind, title, file, pr, lines }) => {
-    const change = kind === "undone" ? "Removes work from" : "Brings back work deleted by";
+    const change = {
+      undone: "Removes work from", revived: "Brings back work deleted by",
+      "old-file": "Restores a file last changed by", revert: "Reverts",
+    }[kind];
     const action = pr ? `name the intended replacement on its own line: Replaces: #${pr}` : "contact the maintainer about the commit with no PR number";
     return `${change} ${JSON.stringify(title)} in ${JSON.stringify(file)}:\n` +
       lines.slice(0, 5).map((line) => `  ${JSON.stringify(line)}`).join("\n") +
@@ -205,8 +162,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (!SHA.test(main) || !SHA.test(head) || extra.length) {
       throw new Error("usage: node tools/gate/lost-changes.mjs <main SHA> <head SHA> (PR body in PR_BODY)");
     }
-    const merge = inspectMerge(main, head);
-    const { findings } = findLostChanges(merge, { body: process.env.PR_BODY ?? "" });
+    const findings = findLostChanges(main, head, { body: process.env.PR_BODY ?? "" });
     const why = lostChangesMessage(findings);
     if (why) throw new Error(why);
   } catch (error) {

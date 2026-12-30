@@ -10,7 +10,7 @@ import { after, test } from "node:test";
 import { compare } from "../../scenarios/check-baseline.mjs";
 import { loadEngine } from "../../scenarios/host.mjs";
 import { ALL_SCENARIOS, FULL_SEEDS } from "../../scenarios/scenarios.mjs";
-import { changedFiles, decide } from "./behaviour-needed.mjs";
+import { bloodNote, changedFiles, decide } from "./behaviour-needed.mjs";
 import { check, serve } from "./browser-check.mjs";
 import { firstDifference, INPUTS, verdict, WORLDS } from "./defaults-check.mjs";
 import { isPureRevert } from "./revert.mjs";
@@ -67,16 +67,73 @@ test("the checker refuses results of an older module", () => {
   assert.equal(check().status, 0, check().stdout);
 });
 
-test("behaviour runs for the engine, and fails when the change cannot be listed", () => {
-  assert.deepEqual(changedFiles("0".repeat(40), "HEAD"), null);
-  assert.deepEqual(changedFiles("f".repeat(40), "HEAD"), null);
-  const cli = spawnSync(process.execPath, ["tools/gate/behaviour-needed.mjs", "f".repeat(40), "HEAD"], { encoding: "utf8" });
-  assert.equal(cli.status, 1);
-  assert.match(cli.stderr, /cannot list/);
-  for (const file of ["core/step.blood", "dev", "Dockerfile", "bench/Dockerfile"]) assert.equal(decide([file]).engine, true, file);
-  assert.equal(decide(["arena/index.js"]).run, true);
-  assert.equal(decide(["scenarios/lib.mjs"]).engine, false);
-  assert.equal(decide(["web/app.js", "README.md"]).run, false);
+const runsAll = { run: true, engine: true, tools: true };
+const flags = (files) => {
+  const { run, engine, tools } = decide(files);
+  return { run, engine, tools };
+};
+
+test("the engine, and what builds or checks it, makes everything run", () => {
+  const files = ["core/step.blood", "dev", "Dockerfile", "bench/Dockerfile", ".github/actions/toolchain/action.yml"];
+  for (const file of [...files, ".github/workflows/ci.yml", ".github/scripts/check-blood-lint.mjs"]) {
+    assert.deepEqual(flags([file]), runsAll, file);
+  }
+});
+
+test("the scenarios and the Arena run the behaviour scenarios and the tool tests, not the Blood checks", () => {
+  for (const file of ["scenarios/lib.mjs", "arena/index.js"]) {
+    assert.deepEqual(flags(["README.md", file]), { run: true, engine: false, tools: true }, file);
+  }
+});
+
+test("a file that a tool test reads runs the tool tests", () => {
+  const read = ["tools/gate/revert.mjs", ".github/dependabot.yml", ".claude/skills/release/SKILL.md", "web/build-site.mjs"];
+  for (const file of [...read, "LICENSE", "THIRD-PARTY-NOTICES.md"]) {
+    assert.deepEqual(flags([file]), { run: false, engine: false, tools: true }, file);
+  }
+});
+
+test("a page or a document change runs none of the three", () => {
+  const files = ["web/app.js", "web/home/index.html", "README.md", "docs/design.md", ".claude/skills/blood-lang/SKILL.md"];
+  assert.deepEqual(flags(files), { run: false, engine: false, tools: false });
+});
+
+test("everything runs on a push, and when the change cannot be listed", () => {
+  assert.equal(changedFiles("0".repeat(40), "HEAD"), null);
+  assert.equal(changedFiles("f".repeat(40), "HEAD"), null);
+  assert.deepEqual(flags(null), runsAll);
+  const cli = (base, event) =>
+    spawnSync(process.execPath, ["tools/gate/behaviour-needed.mjs", base, "HEAD"], {
+      encoding: "utf8",
+      env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_STEP_SUMMARY: "" },
+    });
+  const unreadable = cli("f".repeat(40), "pull_request");
+  assert.equal(unreadable.stdout, "run=true\nengine=true\ntools=true\n", unreadable.stderr);
+  assert.match(unreadable.stderr, /cannot list/);
+  // Nothing differs between HEAD and HEAD: only the push makes it run.
+  assert.equal(cli("HEAD", "push").stdout, "run=true\nengine=true\ntools=true\n");
+  assert.equal(cli("HEAD", "pull_request").stdout, "run=false\nengine=false\ntools=false\n");
+});
+
+test("the note for the job blood names what it skips", () => {
+  assert.match(bloodNote(decide(["web/app.js"])), /^Skipped: Blood check.*tests under tools\//);
+  assert.doesNotMatch(bloodNote(decide(["tools/gate/revert.mjs"])), /tests under/);
+  assert.match(bloodNote(decide(["core/step.blood"])), /^Nothing skipped/);
+});
+
+test("the job blood never puts its checks of every change behind a condition", () => {
+  const steps = readFileSync(".github/workflows/ci.yml", "utf8").split("\n  behaviour")[0].split(/\n(?=      - )/);
+  const always = ["Relative links", "Markdown lint", "Workflow files", "Secret scan"];
+  for (const name of always) {
+    const step = steps.find((text) => text.includes(`name: ${name}`));
+    assert.ok(step, name);
+    assert.doesNotMatch(step, /^\s+if:/m, name);
+  }
+});
+
+// The job `blood` leaves determinism to the job `behaviour`, so the baseline must keep requiring it.
+test("the baseline requires determinism", () => {
+  assert.equal(baseline.scenarios.determinism, "pass");
 });
 
 test("CI fails the defaults step when the base cannot be read", () => {
@@ -294,12 +351,9 @@ writeFileSync("build/site/simulation/ant.wasm", other ? "another" : readFileSync
 if (existsSync("web/extra.js")) writeFileSync("build/site/extra.js", "");
 `,
   "web/app.test.mjs": `import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 test("app", () => assert.doesNotMatch(readFileSync("web/app.js", "utf8"), /BROKEN/));
-test("keep main", () => {
-  if (existsSync("web/keep-main.js")) assert.equal(readFileSync("web/app.js", "utf8"), "// two\\n");
-});
 `,
   "tools/release/prepare-site.mjs": `import { readFileSync, writeFileSync } from "node:fs";
 if (/SWAPWASM/.test(readFileSync("web/app.js", "utf8"))) {
@@ -326,7 +380,7 @@ function setUp() {
   git("config", "user.name", "test");
   git("config", "user.email", "test@example.invalid");
   git("config", "commit.gpgsign", "false");
-  const real = ["verify-pr.sh", "verify-pr.mjs", "ready-to-merge.mjs", "lost-changes.mjs", "behaviour-needed.mjs", "revert.mjs"].map((name) => `tools/gate/${name}`);
+  const real = ["verify-pr.sh", "verify-pr.mjs", "lost-changes.mjs", "behaviour-needed.mjs", "revert.mjs"].map((name) => `tools/gate/${name}`);
   for (const path of [...real, ".github/scripts/needs-read.mjs", ".github/scripts/run-tests.mjs", "scenarios/host.mjs"]) {
     cpSync(path, join(work, path), { recursive: true });
   }
@@ -347,8 +401,6 @@ function setUp() {
 const env = process.env;
 if (process.argv[2] === "auth") {
   process.exit(env.FAKE_LOGIN === "none" ? 1 : 0);
-} else if (process.argv[2] === "run") {
-  console.log(env.FAKE_CI || '[{"conclusion":"success"}]');
 } else if (process.argv[2] === "label") {
   console.log(env.FAKE_LABELS || '[{"name":"stop"}]');
 } else if (process.argv[2] === "issue") {
@@ -511,21 +563,12 @@ test("the gate refuses tracked build output and names that are not UTF-8", () =>
   assert.match(gate({ make: odd }), /not UTF-8/);
 });
 
-test("the gate rechecks overlap when main moves during the run", () => {
+test("the gate refuses when main moves during the run", () => {
   const main = git("rev-parse", "main");
-  for (const overlap of [false, true]) {
-    git("checkout", "--quiet", "-B", "later", "main");
-    write(work, overlap ? "web/app.js" : "web/other.js", "// newer main work\n");
-    git("add", "-A");
-    git("commit", "--quiet", "-m", "later");
-    git("push", "--quiet", "--force", "origin", "later");
-    git("checkout", "--quiet", "main");
-    git("fetch", "--quiet", "origin");
-    const options = { files: { "web/app.js": "// MOVE\n" }, passes: !overlap };
-    if (overlap) assert.match(gate(options), /shared files: "web\/app.js"/);
-    else assert.match(gate(options), new RegExp(`PASSED head [0-9a-f]+ base ${main}`));
-    git("push", "--quiet", "--force", "origin", `${main}:refs/heads/main`);
-  }
+  git("push", "--quiet", "origin", `${git("commit-tree", "-p", main, "-m", "later", `${main}^{tree}`)}:refs/heads/later`);
+  git("fetch", "--quiet", "origin");
+  assert.match(gate({ files: { "web/app.js": "// MOVE\n" } }), /main moved during the run/);
+  git("push", "--quiet", "--force", "origin", `${main}:refs/heads/main`);
 });
 
 test("the published list may change with the product, only as the site does", () => {
@@ -536,43 +579,25 @@ test("the published list may change with the product, only as the site does", ()
   assert.match(gate({ files: { ...added, [list]: "index.html\nsimulation/ant.wasm\nextra.js\n" }, passes: true }), /"\+extra.js"/);
 });
 
-test("the gate refuses a fork or overlap, and keeps main's files when the branch is behind", () => {
+test("the gate refuses a fork and a branch behind main", () => {
   assert.match(gate({ files: { "web/app.js": "// three\n" }, fork: true }), /comes from a fork/);
-  const old = () => git("reset", "--quiet", "--hard", "main~1");
-  assert.match(gate({ make: () => {
-    old();
-    write(work, "web/app.js", "// stale edit\n");
-  } }), /shared files: "web\/app.js"/);
-  gate({ make: () => {
-    old();
-    write(work, "web/keep-main.js", "// unrelated branch file\n");
-    // If the gate overlaid the branch's older web/app.js, main's test would fail.
-  }, passes: true });
+  assert.match(gate({ make: () => git("reset", "--quiet", "--hard", "main~1") }), /does not hold the head of main/);
 });
 
-test("the gate and the quick check read main CI and use the tested base", () => {
-  const files = { "web/app.js": "// three\n" };
-  const red = { FAKE_CI: '[{"conclusion":"failure"}]' };
-  assert.match(gate({ files, extra: red }), /main is red: repair or revert first/);
-  gate({ make: () => git("revert", "--no-edit", "HEAD"), extra: red, args: ["--recovery"], passes: true });
-  const env = propose({ files });
-  const head = JSON.parse(env.FAKE_PR).headRefOid;
-  const base = git("rev-parse", "main");
-  const ready = (extra = {}) => spawnSync(process.execPath,
-    ["tools/gate/ready-to-merge.mjs", "1", "--head", head, "--gate-base", base],
-    { cwd: work, encoding: "utf8", env: { ...env, ...extra } });
-  const good = ready();
-  assert.equal(good.status, 0, good.stderr);
-  assert.equal(good.stdout.trim(), `READY 1 ${head} on ${base}`);
-  const bad = ready(red);
-  assert.equal(bad.status, 1, bad.stderr);
-  assert.equal(bad.stderr.trim(), "NOT READY: main is red: repair or revert first");
-  const stopped = ready({ FAKE_STOP: '[{"number":7}]' });
-  assert.equal(stopped.status, 1, stopped.stderr);
-  assert.match(stopped.stderr, /^NOT READY: stopped by open issue #7/);
-  const moved = ready({ FAKE_LATER: JSON.stringify({ ...JSON.parse(env.FAKE_PR), headRefOid: "f".repeat(40) }) });
-  assert.equal(moved.status, 1, moved.stderr);
-  assert.match(moved.stderr, /^NOT READY: the head moved/);
+test("only recovery can bypass the gate's lost-changes check", (t) => {
+  const main = git("rev-parse", "main");
+  t.after(() => {
+    git("reset", "--hard", main);
+    git("push", "--quiet", "--force", "origin", "main");
+  });
+  write(work, "web/app.js", "// a third version\n");
+  git("commit", "-qam", "fix: third version (#60)");
+  git("push", "--quiet", "origin", "main");
+  const make = () => git("revert", "--no-edit", "HEAD");
+  assert.match(gate({ make }), /Replaces: #60/);
+  gate({ make, pr: { body: "Replaces: #60" }, passes: true });
+  assert.match(gate({ make, pr: { body: "Replaces: #60" }, later: { body: "" } }), /body changed during the run/);
+  gate({ make, args: ["--recovery"], passes: true });
 });
 
 test("the gate refuses while stopped, or when the label cannot be read", () => {

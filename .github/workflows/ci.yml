@@ -59,6 +59,13 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: node tools/gate/lost-changes.mjs "$BASE" "$HEAD"
 
+      # Only the steps below that name an output of this one can be skipped. The others always run.
+      - name: What did the change touch?
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node tools/gate/behaviour-needed.mjs "$BASE" HEAD --blood >> "$GITHUB_OUTPUT"
+
       - name: Say when a reviewer has to read the change
         if: github.event_name == 'pull_request'
         env:
@@ -100,39 +107,66 @@ jobs:
           git cat-file -e "$BASE^{commit}" 2>/dev/null || range="$HEAD"
           "$RUNNER_TEMP/gitleaks" git --redact --no-banner --log-opts="$range" .
 
+      # build/ant.wasm from main is used again only when every input of the build is the same: paths, modes and
+      # contents. Exact key only, so no restore-keys. Only main saves. The release workflow never uses this.
+      - name: Key of the engine build
+        id: key
+        shell: bash
+        run: |
+          inputs=$(git ls-files -s -- core dev Dockerfile .github/actions/toolchain | sha256sum | cut -d' ' -f1)
+          echo "key=engine-$RUNNER_OS-$AI_ANT_IMAGE-$inputs" >> "$GITHUB_OUTPUT"
+
+      - name: Engine from the cache
+        id: engine
+        if: github.event_name == 'pull_request'
+        # actions/cache v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: build/ant.wasm
+          key: ${{ steps.key.outputs.key }}
+
       - uses: ./.github/actions/toolchain
+        if: steps.changes.outputs.engine != 'false' || steps.engine.outputs.cache-hit != 'true'
         with:
           save: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Blood check, lint and tests
+        if: steps.changes.outputs.engine != 'false'
         run: |
           ./dev check
           ./dev lint
           ./dev test
 
       - name: WebAssembly build and engine smoke test
+        if: steps.engine.outputs.cache-hit != 'true'
         run: ./dev smoke
+
+      - name: Engine smoke test of the cached module
+        if: steps.engine.outputs.cache-hit == 'true'
+        run: |
+          echo "Skipped: the engine build (no input of it changed, so build/ant.wasm is the cached one)." >> "$GITHUB_STEP_SUMMARY"
+          node smoke/smoke.mjs build/ant.wasm
+
+      - name: Keep the engine for pull requests
+        if: github.ref == 'refs/heads/main'
+        # actions/cache v6.1.0
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: build/ant.wasm
+          key: ${{ steps.key.outputs.key }}
 
       - name: Site build
         run: node web/build-site.mjs
 
       - name: JavaScript tests
-        run: node .github/scripts/run-tests.mjs
-
-      - name: Determinism scenario
-        run: node scenarios/run.mjs --only determinism --no-bench
-
-      - name: Other behaviour scenarios (reported, not enforced)
-        continue-on-error: true
-        timeout-minutes: 3
+        env:
+          TOOLS: ${{ steps.changes.outputs.tools }}
         run: |
-          node scenarios/run.mjs --quick --no-bench > "$RUNNER_TEMP/scenarios.txt" 2>&1 || true
-          {
-            echo "### Behaviour scenarios, quick smoke run (not a verdict, not enforced)"
-            echo '```text'
-            cat "$RUNNER_TEMP/scenarios.txt"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$TOOLS" = false ]; then
+            node .github/scripts/run-tests.mjs --without-tools
+          else
+            node .github/scripts/run-tests.mjs
+          fi
 
       # Last, so that every other check has reported before this one can fail.
       - name: Public build holds only what a browser needs

@@ -39,7 +39,7 @@ machine with the toolchain image already built. The first run also builds the im
 | `node scenarios/run.mjs --quick --no-bench` | Smoke run of behaviour tests | 20 s |
 | `node scenarios/run.mjs --no-bench` | Behaviour tests, 10 seeds | 5 min |
 | `node tools/gate/browser-check.mjs --serve build/site --expect-commit "$(git rev-parse --short HEAD)"` | The built pages in an installed Chrome. After `./dev site` | under 1 min |
-| `tools/gate/verify-pr.sh <number>` | The merge gate, from a clean `main`. `--help` has its needs (`CHROME`, `CHROME_FLAGS`) and the clean-up after a kill | about 10 min |
+| `tools/gate/verify-pr.sh <number>` | The merge gate, from a clean `main`, here or [on GitHub](#runs-on-github). `--help` has its needs (`CHROME`, `CHROME_FLAGS`) and the clean-up after a kill | about 10 min |
 | `node .github/scripts/check-docs.mjs` | Relative links, and `CLAUDE.md` beside each `AGENTS.md` | 1 s |
 | `npm ci --ignore-scripts --prefix tools/release && bash tools/release/dry-run.sh` | Which version a fix, feature or breaking change gets. Needs Node 26.13 or later | under 1 min |
 
@@ -54,34 +54,45 @@ machine with the toolchain image already built. The first run also builds the im
 - No invented numbers. A number in text has a source in the repo or a commit.
 - No personal data, secrets or private paths.
 - Commit and pull request titles use the conventional form (`feat:`, `fix:`, `docs:` …). They set the version.
-- One builder per folder at a time. Outside your folder, ask for the change.
-- One open PR per group: `web/app.js`, `web/index.html`, `web/styles.css`; `core/step.blood`,
-  `core/world.blood`, `core/main.blood`; `scenarios/scenarios.mjs`, `scenarios/baseline.json`.
-  `docs/contract.md` and `tools/release/published.txt` go with the group of the feature.
-- Put new behaviour in a new module and wire it in through those files. Add a test that fails without each bug fix.
-- The branch builder resolves conflicts by hand and keeps both sides. Never use `-X ours`, `-X theirs`,
-  `checkout --ours` or copy a whole file from an older branch.
-- Use `git merge -s ours origin/main` only right after a squash merge of that branch and only when
-  `git diff --quiet <merged head> origin/main` confirms equal trees.
+- One builder per folder. One open PR per group: `web/{app.js,index.html,styles.css}`; `core/{step,world,main}.blood`; `scenarios/{scenarios.mjs,baseline.json}`. The contract and published list follow the feature.
+- Put new behaviour in a new module with only wiring in shared files. Add a test that fails without each fix.
+- Resolve conflicts by hand and keep both sides. Never use `-X ours`, `-X theirs`, `checkout --ours` or a whole old file.
+- Use `git merge -s ours origin/main` only just after a squash of that branch, and only if `git diff --quiet <merged head> origin/main` confirms equal trees.
+
+## Runs on GitHub
+
+The merge gate and a long behaviour measurement can run on GitHub's runners. Start both by hand, from `main`:
+
+```bash
+gh workflow run gate.yml -f pr=N
+gh workflow run measure.yml -f ref=BRANCH_OR_FULL_SHA -f scenario=NAME_OR_all   # -f seeds=101,102 is optional
+```
+
+A gate run on GitHub counts the same as a local one if it is green and its branch is `main`; a run from another
+ref does not count. The job summary names the head and the base. Check the branch with
+`gh run view RUN_ID --json headBranch,conclusion,displayTitle`. A measurement judges nothing.
 
 ## The `main` branch
 
 - Changes arrive only through a pull request. No force-push and no deletion.
 - The required checks are `blood` and `behaviour`. Keep those job ids and names in `ci.yml`.
-- A PR may be behind `main` once the GitHub up-to-date rule is off. Update it first if files overlap,
-  Git reports a conflict, both sides touch the behaviour area, or main's checks or build changed.
-- CI and the gate catch recent changes that the merge discards or restores. Name intentional
-  replacements in the PR body on a line such as `Replaces: #60, #64`.
-- Run `node tools/gate/ready-to-merge.mjs <PR> --head <SHA> --gate-base <SHA>` just before a normal squash
-  merge, using the gate's two SHAs. During a stop or red main, use the gate's pure-revert recovery path.
+- The repository rule "require branches to be up to date" is on, and the gate also checks that the branch holds
+  the head of `main`.
+- CI and the gate check for undone work. Name intended replacements in the PR body on a line of its own, such as `Replaces: #60, #64`.
 - Review threads must be resolved before merge.
 - Squash merge and keep the pull request title as the commit title: CI checks it.
 - Releases create tags and GitHub Releases. They never push to `main`.
-- The check `behaviour` runs all behaviour scenarios when `core/`, `scenarios/`, `arena/`, `dev` or a
-  `Dockerfile` changed, and compares them with `scenarios/baseline.json`.
+- The check `behaviour` runs all behaviour scenarios when `core/`, `scenarios/`, `arena/`, `dev`, a
+  `Dockerfile`, `ci.yml`, the toolchain action or the Blood lint check changed, and on every push to `main`. It
+  compares them with `scenarios/baseline.json`.
+- On a pull request the check `blood` skips what the change cannot reach: the Blood check, lint and tests, the
+  tests under `tools/` and `.github/`, and the engine build when `main` cached a module with the same inputs.
+  `tools/gate/behaviour-needed.mjs` decides. A test under those two folders that reads a new file adds it there.
+  On a push to `main` nothing is skipped.
 - A change to the engine's default behaviour raises `defaultsVersion` in `core/defaults.json` and gives a new reason.
 - Both checks run the workflow and tests of the pull request itself. So the merging agent also runs
-  `tools/gate/verify-pr.sh <number>` from a clean checkout of `main`, and merges only the head it passed.
+  `tools/gate/verify-pr.sh <number>` from a clean checkout of `main`, or starts it [on GitHub](#runs-on-github),
+  and merges only the head it passed.
 - A change to what checks, builds or publishes, or to what agents are told (`AGENTS.md`, `CLAUDE.md`, `.claude/`), is
   read by an independent reviewing agent before merging, however green it is. The list is
   `.github/scripts/needs-read.mjs`. The gate does not judge those files.
@@ -91,6 +102,7 @@ machine with the toolchain image already built. The first run also builds the im
 - `tools/release/published.txt` changes with the product change that adds or removes the published file.
 - While an issue labelled `stop` is open, nothing merges but a proven pure revert (`--recovery`). The release
   workflow then releases nothing new. A run for a named tag does not ask, so a rollback still works.
+  Revert PRs name the reverted PR with `Replaces:` for CI. Only the gate's proven `--recovery` path is exempt.
 - A pull request from a fork is never merged directly. It is read, then a maintainer makes it again on a
   branch of this repository and credits the author.
 - Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: finishing a
