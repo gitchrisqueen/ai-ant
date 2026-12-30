@@ -25,6 +25,9 @@ be tried. If both failed, the plan for the main run was dropped.
 | Ants pay for their body and need nurses (keys 23 and 24) | +4.8% (95% range 3.2 to 6.3) | **fail** |
 | The same, and a full meal costs four times as much (key 25 at 1) | +2.2% (0.6 to 3.8) | **fail** |
 
+The numbers are `perWorld.average` in [strategies-meal-0.25.json](strategies-meal-0.25.json) and
+[strategies-meal-1.json](strategies-meal-1.json).
+
 Both failed, so **that plan is dropped**. Its first claim was that a blind answer beats the best fixed setup that a
 search found. The [same measurement](strategies.md) shows why this is a poor claim: even the best rules from 500 trials
 are only 4.2% (2.4 to 6.0) better than that fixed setup. There is almost no room above it.
