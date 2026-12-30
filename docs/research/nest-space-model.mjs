@@ -15,8 +15,9 @@ const EGG = 300, LARVA = 540, PUPA = 360; // ticks
 export const OFF = {
   dig: 1, // 0 no digging, 1 digging, 3 no ant senses another (key 21)
   foot: false, // walking alone (nest-walk): today's shaft, food and brood as counts, in and out on foot
-  places: false, // food and brood have places, ants walk in and out, the queen walks
-  foodRoom: 8, broodRoom: 2, // per cell; a cell holds food or brood, not both
+  places: false, // food and brood have places, ants walk in and out, the queen walks. With foot: the room behind the door of nest-walk
+  foodRoom: 8, broodRoom: 2, // per cell; a cell holds food or brood, not both. broodRoom 0: brood has no place, the queen does not walk
+  mixed: false, // food and brood may lie in the same cell, each with its own limit
   feelFull: true, // a full cell feels like one more ant
   meet: 0, // tunnels may meet if the way between them on foot is at least this long
   feeding: "count", // count | nurses (#71) | carry
@@ -26,7 +27,9 @@ export const OFF = {
   crowdOut: false, // a crowded ant may leave although enough ants are outside
   moveCost: 0, // extra energy for each bite of soil
   share: 0.35, start: 100, hold: false,
-  supply: 0.144, // food falling on the field per tick, key 2 at 0.4
+  // Food falling on the field per tick. The engine gives key 2 x 0.012 heaps of 120 on average: 0.288 at key 2 = 0.2
+  // and 0.576 at 0.4. The first two rounds called 0.072 and 0.144 "half" and "all" of the default: 4 times too little.
+  supply: 0.144,
   field: 400, seed: 1,
 };
 // Chance per tick that one searching ant finds food; the food on the field and the number of searching
@@ -80,7 +83,7 @@ export class Colony {
     for (let y = 0; y < 5; y++) for (let x = ENT - 1; x <= ENT + 1; x++) dig(x, SURF + y, y);
     if (o.places) {
       // The first room: 15 by 5 cells under the shaft. The store at the start must lie somewhere.
-      for (let y = 5; y < 10; y++) for (let x = ENT - 7; x <= ENT + 7; x++) dig(x, SURF + y, Math.max(y, y - 5 + Math.abs(x - ENT) + 4));
+      for (let y = 5; y < 10; y++) for (let x = ENT - 7; x <= ENT + 7; x++) dig(x, SURF + y, o.foot ? 4 + Math.max(y - 4, Math.abs(x - ENT) - 1) : Math.max(y, y - 5 + Math.abs(x - ENT) + 4));
       this.queen = { i: (SURF + 7) * W + ENT, dir: 4 };
       for (let k = 0; k < 200; k++) {
         const x = ENT - 7 + Math.floor(k / 8 / 5);
@@ -108,7 +111,7 @@ export class Colony {
 
   // ---- things in cells
   touchFull(i) {
-    this.full[i] = !this.o.totals && (this.food[i] >= this.o.foodRoom || this.room[i] >= this.o.broodRoom) ? 1 : 0;
+    this.full[i] = !this.o.totals && (this.food[i] >= this.o.foodRoom || (this.o.broodRoom && this.room[i] >= this.o.broodRoom)) ? 1 : 0;
   }
   putFood(i) {
     if (this.food[i]++ === 0) { this.foodAt[i] = this.foodCells.length; this.foodCells.push(i); }
@@ -132,12 +135,12 @@ export class Colony {
   foodFits(i) {
     if (this.way[i] < 5 || this.cell[i] !== OPEN) return false;
     if (this.o.totals) return this.stored < this.o.foodRoom * 0.25 * this.open;
-    return this.room[i] === 0 && this.food[i] < this.o.foodRoom;
+    return (this.o.mixed || this.room[i] === 0) && this.food[i] < this.o.foodRoom;
   }
   broodFits(i, size) {
     if (this.way[i] < 5) return false;
     if (this.o.totals) return this.young.length < this.o.broodRoom * 0.25 * this.open;
-    return this.food[i] === 0 && this.room[i] + size <= this.o.broodRoom;
+    return (this.o.mixed || this.food[i] === 0) && this.room[i] + size <= this.o.broodRoom;
   }
   size(stage) { return this.o.stages ? [0.25, 1, 0.5][stage] : 1; }
 
@@ -208,7 +211,7 @@ export class Colony {
   enter(a, flags = 0) {
     const x = ENT - 1 + (this.r() % 3), y = SURF + (this.r() % 5), dir = 3 + (this.r() % 3), i = y * W + x;
     // With places an ant without a load waits on the doorstep until there is room.
-    if (this.occ[i] >= (this.o.places && !flags ? 2 : 255)) return false;
+    if (this.occ[i] >= (this.o.places && !this.o.foot && !flags ? 2 : 255)) return false;
     this.place(a, i, dir, IN | flags);
     a.since = this.tick;
     return true;
@@ -224,7 +227,10 @@ export class Colony {
   }
   unload(a) { a.load = 0; this.jaws--; this.store++; this.delivered++; }
   leave(a) {
-    if (this.o.foot && a.f & LOAD) this.unload(a); // it died inside: its load is in the nest
+    if (this.o.foot && a.f & LOAD) {
+      // It died inside: its load is in the nest. With places it is dropped on the field, as outside.
+      if (this.o.places) { a.load = 0; this.jaws--; this.ground++; } else this.unload(a);
+    }
     if (a.f & IN && !(a.f & SURFACE)) this.occ[a.y * W + a.x]--;
     if (a.load) { this.jaws -= a.load; this.lost += a.load; a.load = 0; }
     a.f = 0;
@@ -308,7 +314,7 @@ export class Colony {
       if (this.cell[i + OFFS[outDir]] === OPEN) this.go(a, i, outDir);
       return;
     }
-    if (a.f & LOAD && o.foot) {
+    if (a.f & LOAD && o.foot && !o.places) {
       if (own < 4) return this.walk(a, i, 255);
       this.unload(a);
       a.f = IN;
@@ -392,7 +398,7 @@ export class Colony {
     }
     const now = this.tick >>> 1, turn = this.tick & 1;
     for (const a of this.ants) if ((a.id & 1) === turn && a.f & IN) this.move(a, now);
-    if (o.places && !o.hold && turn) this.queenMoves();
+    if (o.places && o.broodRoom && !o.hold && turn) this.queenMoves();
     this.tick++;
   }
   queenMoves() {
@@ -465,7 +471,7 @@ export class Colony {
     }
 
     if (this.store >= 10 && this.ants.length) this.lay += this.store;
-    if (!o.places) while (this.lay >= 3000) { this.lay -= 3000; this.egg(-1); }
+    if (!o.places || !o.broodRoom) while (this.lay >= 3000) { this.lay -= 3000; this.egg(-1); }
 
     let care = Infinity;
     if (o.feeding === "nurses") {
@@ -515,7 +521,7 @@ export class Colony {
     let cells = 0;
     for (let i = 0; i < this.food.length; i++) {
       cells += this.food[i];
-      if (this.food[i] && this.room[i]) return "food and brood in one cell";
+      if (!this.o.mixed && this.food[i] && this.room[i]) return "food and brood in one cell";
       if (!this.o.totals && (this.food[i] > this.o.foodRoom || (!this.o.stages && this.room[i] > this.o.broodRoom))) return "a cell above its limit";
     }
     if (cells !== this.stored || this.stored < this.store - 1e-6 || this.stored >= this.store + 1 + 1e-6) return `grid ${cells}, store ${this.store}`;

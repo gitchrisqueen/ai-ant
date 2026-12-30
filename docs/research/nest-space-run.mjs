@@ -11,10 +11,13 @@ import { Colony, shape } from "./nest-space-model.mjs";
 const TICKS = 18000; // 10 minutes
 const WALK = { places: true, foodRoom: 255, broodRoom: 255 };
 const ROOM = { places: true };
+const BOTH = { places: true, foot: true, feelFull: false, supply: 0.288 }; // food and brood have places, as first proposed
+const FOOD = { ...BOTH, broodRoom: 0 }; // only food has places: key 32
 const CARRY = { places: true, feeding: "carry" };
 const SHARES = [0.1, 0.2, 0.35, 0.5, 0.7, 0.9, 1];
 
-/** Every arm, by group, so that groups can run apart. All at half the default food supply. */
+/** Every arm, by group, so that groups can run apart. All at a food supply of 0.072 a tick, an eighth of
+ * the engine's default (first called half of it, by mistake), if the arm names no other. */
 export const GROUPS = {
   steps: {
     today: {},
@@ -65,6 +68,17 @@ export const GROUPS = {
     walkAlone: { foot: true },
     roomPlain: { ...ROOM, feelFull: false },
     roomPlainNoDig: { ...ROOM, feelFull: false, dig: 0 },
+  },
+  // Third round, before any engine run of nest-room: the food of the engine at key 2 = 0.2, and the room behind the
+  // door of nest-walk. dig 3 is key 21 = 3: ants that sense nobody never dig.
+  scale: { today3: { supply: 0.288 }, walk3: { foot: true, supply: 0.288 }, food3: FOOD },
+  scaleControl: { food3NoDig: { ...FOOD, dig: 3 }, food3All: { ...FOOD, share: 1 }, room3: BOTH, room3NoDig: { ...BOTH, dig: 3 } },
+  // Only run on practice worlds 1 to 7, to choose between them.
+  tried: {
+    mixed3: { ...BOTH, mixed: true },
+    mixed3NoDig: { ...BOTH, mixed: true, dig: 3 },
+    broodOnly3: { ...BOTH, mixed: true, foodRoom: 255 },
+    broodOnly3NoDig: { ...BOTH, mixed: true, foodRoom: 255, dig: 3 },
   },
   held: Object.fromEntries(
     [0, 12, 20, 40].flatMap((meet) => [50, 100, 200, 400].map((n) => [`meet${meet}@${n}`, { hold: true, share: 0, start: n, meet }])),
@@ -176,6 +190,16 @@ export const AGAIN = {
   "nest-room, plain: at least 10% more ants than the same room without digging": more("roomPlainNoDig", "roomPlain", 1.1),
   "nest-room, plain: at least 80% of the ants and 90% of the food of walking alone": keeps("walkAlone", "roomPlain", 0.8, 0.9),
 };
+/** Pass lines of the third round, worlds 6001 to 6010, then 7001 to 7010 to confirm. Both sets must pass. */
+export const SCALE = {
+  "engine's food, key 32 (food only): at least 10% more ants than without digging": more("food3NoDig", "food3", 1.1),
+  "engine's food, key 32 (food only): at least 80% of the ants and 90% of the food of walking alone": keeps("walk3", "food3", 0.8, 0.9),
+  "engine's food, food and brood as first proposed: at least 80% of the ants and 90% of the food of walking alone": keeps("walk3", "room3", 0.8, 0.9),
+  "engine's food, key 32: everyone outside brings home at least 10% less food than 35%": (R) => {
+    const n = R.food3All.filter((r, k) => r.delivered <= 0.9 * R.food3[k].delivered).length;
+    return [n >= 8, `${mean(R, "food3All", "delivered").toFixed(0)} against ${mean(R, "food3", "delivered").toFixed(0)} food, in ${n}/10`];
+  },
+};
 
 function run(name, options, seed) {
   if (options.hold) {
@@ -229,7 +253,7 @@ if (!isMainThread) {
     const w = [0, 1, 2].map((k) => (rs.reduce((s, r) => s + r.waits[k], 0) / rs.length).toFixed(2));
     console.log(name.padEnd(14), ["ants", "all", "open", "deep", "store", "delivered", "reared", "starved", "out", "loops", "hole"].map((k) => `${k} ${m(k)}`).join("  "), " wait", w.join("/"));
   }
-  for (const [name, test] of Object.entries({ ...TESTS, ...AGAIN })) {
+  for (const [name, test] of Object.entries({ ...TESTS, ...AGAIN, ...SCALE })) {
     try { const [ok, say] = test(R); console.log(ok ? "PASS" : "FAIL", name, "|", say); } catch { console.log("----", name, "| not run"); }
   }
 } else {
