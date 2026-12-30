@@ -22,7 +22,10 @@ import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay, stepFrame } from "./runlog.js";
 import { createPending } from "./pending.js";
 import { createComparison, MATCH } from "./comparison.js";
-import { howFar, leaveLink, sayCopied, clockTime, tabStops, linkReplay, moduleBuild, openShared, dropColonyLink } from "./link-notice.js";
+import {
+  howFar, keepFocus, leaveLink, sayCopied, clockTime, tabStops, linkReplay, moduleBuild, openShared, dropColonyLink,
+  LINK_CHECKING, LINK_STOPPED, NO_ENGINE,
+} from "./link-notice.js";
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withDigging, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
@@ -182,16 +185,19 @@ async function boot() {
   const linkStatus = document.getElementById("link-status");
   const linkProgress = document.getElementById("link-progress");
   const btnLinkStop = document.getElementById("btn-link-stop");
+  // A button of the notice that goes away while it has focus hands it on: to Close, else to Copy link or the view
+  const afterNotice = ["btn-link-close", "btn-copy-link", "colony-canvas", "btn-settings-close", "btn-settings", "btn-menu"];
+  const holdFocus = (change) =>
+    keepFocus(document.getElementById("link-notice"), afterNotice.map((id) => document.getElementById(id)), change);
   const pending = createPending((busy) => {
     const link = busy && pending.line === linkStatus;
     btnCheckStop.classList.toggle("hidden", !busy || link);
-    btnLinkStop.classList.toggle("hidden", !link);
+    holdFocus(() => btnLinkStop.classList.toggle("hidden", !link));
     linkProgress.textContent = "";
   });
-  for (const button of [btnCheckStop, btnLinkStop]) {
-    button.addEventListener("click", () => pending.cancel("Stopped. Nothing was changed."));
-  }
-  document.getElementById("btn-link-close").addEventListener("click", () => (linkStatus.textContent = ""));
+  btnCheckStop.addEventListener("click", () => pending.cancel("Stopped. Nothing was changed."));
+  btnLinkStop.addEventListener("click", () => pending.cancel(LINK_STOPPED));
+  document.getElementById("btn-link-close").addEventListener("click", () => holdFocus(() => (linkStatus.textContent = "")));
   let turn = 0; // counts the addresses followed, so that an older one that was still loading gives way
   window.addEventListener("hashchange", () => turn++);
   // Break the colony: the button, its one line of answer and its chart
@@ -1528,7 +1534,7 @@ async function boot() {
   // `status` says how it goes. Resolves to true when the replay has started.
   async function checkAndReplay(saved, token, status, what, refusal, { saysWhy = true, note = "" } = {}) {
     const check = createCheck(engine, saved, worldSize());
-    if (status === linkStatus) status.textContent = `Checking the ${what}…`;
+    if (status === linkStatus) status.textContent = LINK_CHECKING;
     const started = performance.now();
     const result = await pending.run(token, status, check, {
       slice() {
@@ -1614,12 +1620,14 @@ async function boot() {
 
   async function openColonyLink() {
     const { hash } = location;
-    if (leaveLink(pending, linkStatus, hash)) return;
+    let left;
+    holdFocus(() => (left = leaveLink(pending, linkStatus, hash)));
+    if (left) return;
     const token = pending.claim();
     // The sheet on a small screen would keep the keyboard from the notice
     if (sheetScreen.matches && !settings.hidden) setSettings(false, { remember: false });
     const read = loaded.isStandin
-      ? { error: "This colony link cannot be checked: the page is running its JavaScript stand-in. Nothing was changed." }
+      ? { error: NO_ENGINE }
       : decodeColonyLink(hash, worldSize());
     const here = await colonyBuild;
     if (!pending.current(token)) return;

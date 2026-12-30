@@ -309,7 +309,8 @@ function openInstance(mod) {
 
       /**
        * The same world in a second instance of the module: the linear memory is copied byte for byte.
-       * The only state outside it is the stack pointer, which between two calls is where it began.
+       * The only state outside it is the stack pointer, which between two calls is where it began
+       * (host-copy.test.mjs counts the module's mutable globals). Throws a RangeError without room for it.
        */
       copy() {
         if (freed) return null;

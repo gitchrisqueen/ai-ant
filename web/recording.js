@@ -177,8 +177,8 @@ export function decodeColonyLink(hash, size) {
 export function createCheck(engine, saved, size) {
   let world = buildWorld(engine, saved.start, size);
   const replay = createReplay(saved.commands, saved.endTick);
-  const noDigging = "it turns on digging, which this engine does not do";
-  const unbuilt = world ? "" : saved.start.keys[21] ? noDigging : "this engine refuses its start settings";
+  const noDigging = "it turns on digging, which this version of the simulation does not do";
+  const unbuilt = world ? "" : saved.start.keys[21] ? noDigging : "this version of the simulation refuses its start settings";
   let tick = 0;
   const finish = (ok, why = unbuilt) => {
     world?.free();

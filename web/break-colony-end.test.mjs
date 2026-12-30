@@ -72,7 +72,7 @@ test("the colony dies and the copy lives: the comparison ends with the numbers u
   const mine = food(world) - before;
   const left = food(copy) - before;
   assert.equal(comparison.died(), true);
-  assert.match(last(), /The colony died out, so the comparison ended early\./);
+  assert.match(last(), /Your ants died out, so the comparison ended early\./);
   assert.ok(last().includes(`had brought home ${mine} food and the untouched copy ${left}.`), last());
   assert.doesNotMatch(last(), /Comparing|brought home more|less food|You changed/);
   assert.equal(comparison.view().busy, false);
@@ -84,7 +84,7 @@ test("a change by the visitor that leaves no colony says it died out, not only t
   comparison.ask();
   die(world, 0, 1);
   comparison.changed();
-  assert.match(last(), /You then changed the colony, and it died out/);
+  assert.match(last(), /You then changed the colony, and your ants died out/);
   assert.equal(comparison.view().busy, false);
 });
 
@@ -102,7 +102,7 @@ test("the colony dies before the cut: nothing was removed, and the button is fre
   comparison.ask();
   die(world, 0, 1);
   assert.equal(comparison.died(), true);
-  assert.equal(last(), "The colony died out before the cut. Nothing was removed.");
+  assert.equal(last(), "Your ants died out before the cut. Nothing was removed.");
   assert.equal(comparison.view().busy, false);
 });
 
@@ -117,7 +117,7 @@ for (const [name, colonies, sentence] of [
     die(worlds.at(-1), ...colonies);
     run(180 * 30);
     assert.equal(comparison.view().busy, false);
-    assert.match(last(), /In 3 minutes this colony brought home \d+ food, the untouched copy \d+\./);
+    assert.match(last(), /In 3 minutes your ants \(both colonies\) brought home \d+ food, the untouched copy \d+\./);
     assert.match(last(), sentence);
     assert.doesNotMatch(last(), /brought home more|less food|as much as/);
   });

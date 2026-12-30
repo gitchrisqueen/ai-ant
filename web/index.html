@@ -41,8 +41,8 @@
   <div id="link-notice" class="link-notice">
     <p id="link-status" role="status"></p>
     <span id="link-progress" aria-hidden="true"></span>
-    <button type="button" id="btn-link-stop" class="hidden">Stop</button>
-    <button type="button" id="btn-link-close">Close</button>
+    <button type="button" id="btn-link-stop" class="hidden">Stop opening the link</button>
+    <button type="button" id="btn-link-close" aria-label="Close this message">Close</button>
   </div>
 
   <main>
@@ -127,10 +127,10 @@
       <section id="break-colony" class="break-bar edits-run" aria-label="Break the colony">
         <button type="button" id="btn-break" class="primary-btn">Remove about half the ants outside</button>
         <p id="break-result" role="status"></p>
-        <canvas id="break-chart" class="break-chart hidden" role="img" aria-label="Food brought home per 30 seconds: this colony, and the same colony left alone"></canvas>
+        <canvas id="break-chart" class="break-chart hidden" role="img" aria-label="Food brought home per 30 seconds: your ants, and the untouched copy"></canvas>
         <div id="break-legend" class="legend-row break-legend hidden">
-          <span class="legend-item"><span class="break-line"></span>This colony</span>
-          <span class="legend-item"><span class="break-line is-left"></span>The same colony, left alone</span>
+          <span class="legend-item"><span class="break-line"></span>Your ants</span>
+          <span class="legend-item"><span class="break-line is-left"></span>The untouched copy</span>
         </div>
         <p class="status-line break-note"><a href="https://github.com/gitchrisqueen/ai-ant/blob/main/scenarios/scenarios.mjs" target="_blank" rel="noopener">The shock behaviour test</a> asks a related question on 10 seeds: does the population recover?</p>
       </section>
@@ -366,7 +366,7 @@
             <input type="file" id="input-load-run" class="hidden" accept=".json,application/json">
           </div>
           <p class="status-line" id="run-status" role="status"></p>
-          <p class="status-line">A link opens the same colony while the page runs the same engine version. A version that runs it differently refuses it.</p>
+          <p class="status-line">A link opens this same colony. If an update to the simulation changes how colonies grow, the page says that the link no longer works.</p>
           <div class="btn-row"><button type="button" id="btn-check-stop" class="hidden">Stop</button></div>
         </div>
       </details>

@@ -2358,6 +2358,22 @@ button.term-link:hover:not(:disabled) {
   margin: 0;
 }
 
+/* While it is shown, the page can be scrolled clear of it, and a control that takes focus is not left under it */
+html:has(#link-status:not(:empty)),
+html:has(#link-status:not(:empty)) .instruments {
+  scroll-padding-bottom: 220px;
+}
+
+body:has(#link-status:not(:empty)) {
+  padding-bottom: 220px;
+}
+
+@media (max-width: 1024px) {
+  html:has(#link-status:not(:empty)) .instruments {
+    padding-bottom: 220px;
+  }
+}
+
 /* With nothing to say it stays in the page, unseen, so that the next message is read aloud */
 .link-notice:has(> p:empty) {
   width: 1px;
