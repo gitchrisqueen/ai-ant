@@ -186,6 +186,7 @@ jobs:
     outputs:
       run: ${{ steps.changes.outputs.run }}
       engine: ${{ steps.changes.outputs.engine }}
+      wasm: ${{ steps.sum.outputs.wasm }}
     env:
       BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
@@ -227,6 +228,12 @@ jobs:
       - name: Engine
         if: steps.changes.outputs.run != 'false' && steps.engine.outputs.cache-hit != 'true'
         run: ./dev wasm
+
+      # A job output cannot be changed by a later job, the artifact can: the parts run the change's own code.
+      - name: Hash of the engine
+        id: sum
+        if: steps.changes.outputs.run != 'false'
+        run: echo "wasm=$(sha256sum build/ant.wasm | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - name: Hand the engine to the other jobs
         if: steps.changes.outputs.run != 'false'
@@ -364,6 +371,12 @@ jobs:
         with:
           name: engine
           path: build
+
+      - name: It is the engine behaviour-changes handed over
+        if: needs.behaviour-changes.outputs.run != 'false'
+        env:
+          WASM: ${{ needs.behaviour-changes.outputs.wasm }}
+        run: echo "$WASM  build/ant.wasm" | sha256sum --check --strict
 
       - uses: ./.github/actions/toolchain
         if: needs.behaviour-changes.outputs.engine != 'false' && steps.base-engine.outputs.cache-hit != 'true'

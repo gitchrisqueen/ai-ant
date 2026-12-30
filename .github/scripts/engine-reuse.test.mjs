@@ -30,6 +30,14 @@ test("the parts and the verdict build no engine of their own", () => {
   assert.doesNotMatch(job("behaviour"), /run: \.\/dev wasm/);
 });
 
+test("the verdict refuses an engine that changed on the way", () => {
+  const verdict = job("behaviour");
+  assert.match(verdict, /WASM: \$\{\{ needs\.behaviour-changes\.outputs\.wasm \}\}\n {8}run: echo "\$WASM {2}build\/ant\.wasm" \| sha256sum --check --strict\n/);
+  assert.ok(verdict.indexOf("sha256sum --check") < verdict.indexOf("defaults-check.mjs"));
+  const check = (WASM) => spawnSync("bash", ["-ec", 'echo "$WASM  package.json" | sha256sum --check --strict'], { cwd: "tools/release", env: { ...process.env, WASM } }).status;
+  for (const WASM of ["", "0".repeat(64)]) assert.notEqual(check(WASM), 0, WASM);
+});
+
 test("a run of another ref's code saves no cache", () => {
   for (const workflow of [measure, load("gate")]) {
     assert.doesNotMatch(workflow, /actions\/cache(\/save)?@|save: /);
