@@ -2,6 +2,7 @@
 // The Arena engine test needs build/ant.wasm: run ./dev wasm first.
 // --without-tools leaves out the tests under tools/ and .github/. CI passes it when nothing they read changed.
 import { execFileSync, spawnSync } from "node:child_process";
+import { availableParallelism } from "node:os";
 
 const args = process.argv.slice(2);
 if (args.some((arg) => arg !== "--without-tools")) {
@@ -19,4 +20,6 @@ if (files.length === 0) {
   process.exit(1);
 }
 console.log(`running ${files.length} test files:\n  ${files.join("\n  ")}`);
-process.exit(spawnSync(process.execPath, ["--test", ...files], { stdio: "inherit" }).status ?? 1);
+// One test file per core. Node's own default leaves one core idle.
+const atOnce = `--test-concurrency=${availableParallelism()}`;
+process.exit(spawnSync(process.execPath, ["--test", atOnce, ...files], { stdio: "inherit" }).status ?? 1);
