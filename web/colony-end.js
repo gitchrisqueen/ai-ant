@@ -19,12 +19,12 @@ export function isDead(stats) {
 export function colonyEndText(deaths, formatTime) {
   const gone = deaths.flatMap((death, colony) => (death ? [{ ...death, colony }] : []));
   if (!gone.length) return "";
-  const when = ({ tick }) => `by ${formatTime(tick)} (tick ${tick})`;
+  const when = ({ tick }) => `by ${formatTime(tick)}`;
   const over = gone.length === deaths.length;
   if (over && gone.length > 1) {
     const each = gone.map((d) => {
       const food = d.noFood ? ", food store empty" : "";
-      return `${NAMES[d.colony]}: no ants and no brood left ${when(d)}${food}.`;
+      return `${NAMES[d.colony]}: no ants, eggs or young left ${when(d)}${food}.`;
     });
     return `Both colonies have died out. ${each.join(" ")} The simulation has stopped.`;
   }
@@ -32,7 +32,7 @@ export function colonyEndText(deaths, formatTime) {
   const who = deaths.length > 1 ? NAMES[death.colony] : "The colony";
   const food = death.noFood ? " Its food store was empty." : "";
   const next = over ? "The simulation has stopped." : `${NAMES[1 - death.colony]} goes on.`;
-  return `${who} has died out. No ants and no brood were left ${when(death)}.${food} ${next}`;
+  return `${who} has died out. No ants, eggs or young were left ${when(death)}.${food} ${next}`;
 }
 
 /**

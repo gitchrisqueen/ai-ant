@@ -2797,7 +2797,9 @@ async function boot() {
       endFastStart();
       metricFps.textContent = "stopped";
       showTips();
-      setPaused(state.paused);
+      const hadFocus = document.activeElement === btnPause;
+      setPaused(state.paused); // switches Pause off, which would drop the focus
+      if (hadFocus) document.getElementById("btn-colony-end").focus({ preventScroll: true });
     },
     onResume: () => {
       lastFrameMs = performance.now();
