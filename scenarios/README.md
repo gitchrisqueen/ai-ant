@@ -323,3 +323,16 @@ still measured and reported in the summary line.
 
 The issue also asks that key 23 off keeps the `ant_hash` of the engine before the price. A scenario sees one engine
 only, so the merge gate's default check and the pull request's hash comparison cover that.
+
+## leaves
+
+The test of [the design](../docs/rain-and-litter.md), section 3, fixed before the engine had a leaf. One colony
+of 100 rules ants (`maxAnts` 100), default settings but no new food. Every heap is erased and one of 2,000 is
+added 200 units from the nest. A puddle (input 8) falls halfway. 32 leaves (input 7) are dropped from 30 to 155
+units along the path and up to 24 to each side, at places the seed decides. After 5,400 ticks, count the leaves
+within 8 units of the line from the nest to the heap, with key 20 at 1 and at 2 (the control).
+
+- Pass: fewer than in the control in at least 8 of 10 seeds. An equal count is not fewer.
+- Both runs of a seed start with the same 32 leaves, and 32 are still there at the end (`ant_read_litter`).
+
+An engine without leaves fails both clauses.

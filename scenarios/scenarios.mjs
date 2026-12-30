@@ -7,6 +7,9 @@ import {
   ANT_STRIDE,
   BRAIN,
   DEFAULT_HEIGHT,
+  DROP_LEAF,
+  LITTER_STRIDE,
+  RAIN,
   CREATURE_STRIDE,
   DEFAULT_WIDTH,
   GENES,
@@ -54,7 +57,7 @@ import { REACTION, SHORT, judge, pairWorld, quietChecks } from "./foreign-scent.
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 26;
+export const RULES_VERSION = 27;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
@@ -2533,6 +2536,111 @@ export const bodyPriceScenario = scenario({
   },
 });
 
+// ---------------------------------------------------------------------------
+// leaves (docs/rain-and-litter.md, section 3). Written before the engine had a leaf.
+// ---------------------------------------------------------------------------
+// Key 20: 1 ants push leaves away from themselves, 2 the control, just as hard in random directions.
+const LITTER_KEY = 20;
+const LEAVES = 32;
+const LEAF_PATH = 200;
+// Leaves are scattered clear of the nest and the heap, up to this far to each side of the path.
+const LEAF_FROM = 30;
+const LEAF_TO = 155;
+const LEAF_SIDE = 24;
+const ON_PATH = 8;
+const LEAF_TICKS = 5400;
+const QUICK_LEAF_TICKS = 1800;
+
+/** One nest of 100 ants, one heap, 32 leaves and a puddle. Null if the engine has no litter. */
+function leafRun(engine, seed, quick, mode) {
+  if (!WebAssembly.Module.exports(engine.module).some((x) => x.name === "ant_read_litter")) return null;
+  const w = createOrThrow(engine, { seed, maxAnts: 100, colonies: 1 });
+  try {
+    assertSet(w, 0, SETTING.START_ADULTS, 100, "START_ADULTS");
+    assertSet(w, 0, SETTING.FOOD_SPAWN, 0, "FOOD_SPAWN");
+    if (!w.set(0, LITTER_KEY, mode)) return null;
+    const nest = findNest(w, 0);
+    assertEraseAllFood(w);
+    assertAddFood(w, nest.x + LEAF_PATH, nest.y, 2000, "the heap");
+    assertInput(w, RAIN, nest.x + LEAF_PATH / 2, nest.y, 1, "rain halfway");
+    // Its own numbers, from the seed: both runs of a seed start with the same leaves.
+    let state = seed >>> 0;
+    const random = () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(state ^ (state >>> 15), state | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    for (let i = 0; i < LEAVES; i++) {
+      const x = nest.x + LEAF_FROM + random() * (LEAF_TO - LEAF_FROM);
+      const y = nest.y + (random() * 2 - 1) * LEAF_SIDE;
+      assertInput(w, DROP_LEAF, x, y, 1, "a leaf");
+    }
+    const buf = new Float32Array((LEAVES + 1) * LITTER_STRIDE);
+    const leaves = () => {
+      const n = w.readLitter(buf);
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        const o = i * LITTER_STRIDE;
+        if (buf[o] === 1) out.push([buf[o + 1], buf[o + 2]]);
+      }
+      return out;
+    };
+    // Distance to the straight line from the nest to the heap, ends included.
+    const onPath = (all) =>
+      all.filter(([x, y]) => Math.hypot(x - Math.min(Math.max(x, nest.x), nest.x + LEAF_PATH), y - nest.y) <= ON_PATH).length;
+    const before = leaves();
+    w.step(quick ? QUICK_LEAF_TICKS : LEAF_TICKS);
+    const after = leaves();
+    const moved = after.filter(([x, y], i) => before[i] && (before[i][0] !== x || before[i][1] !== y)).length;
+    return {
+      start: before,
+      count: after.length,
+      onStart: onPath(before),
+      onEnd: onPath(after),
+      moved,
+      delivered: getDelivered(w),
+    };
+  } finally {
+    w.free();
+  }
+}
+
+export const leavesScenario = scenario({
+  name: "leaves",
+  passRule:
+    "one nest of 100 ants, one heap 200 units away, 32 leaves scattered around the path, one puddle halfway, 5400 ticks, key 20 = 1 against key 20 = 2 (pushes just as hard, random directions): fewer leaves within 8 units of the path than in the control in >= 80% seeds; both runs of a seed start with the same 32 leaves and end with 32",
+  runSeed(engine, seed, quick) {
+    const push = leafRun(engine, seed, quick, 1);
+    const control = push && leafRun(engine, seed, quick, 2);
+    return control ? { seed, push, control } : { seed, refused: true };
+  },
+  aggregate(perSeed) {
+    const names = ["fewerOnPathThanControl", "sameLeaves"];
+    const refused = perSeed.filter((r) => r.refused).length;
+    if (refused) {
+      return {
+        clauses: Object.fromEntries(names.map((name) => [name, false])),
+        summary: `the engine has no leaves: it refused them in ${refused}/${perSeed.length} seeds`,
+        metrics: {},
+      };
+    }
+    const n = perSeed.length;
+    const fewer = perSeed.filter((r) => r.push.onEnd < r.control.onEnd).length;
+    const same = perSeed.every(
+      (r) => r.push.count === LEAVES && r.control.count === LEAVES && String(r.push.start) === String(r.control.start),
+    );
+    const med = (run, k) => fmt(median(perSeed.map((r) => r[run][k])), 1);
+    return {
+      clauses: { fewerOnPathThanControl: fewer >= Math.ceil(n * 0.8), sameLeaves: same },
+      summary:
+        `fewer leaves on the path than the control in ${fewer}/${n}; median on the path ${med("push", "onStart")} at the start, ` +
+        `${med("push", "onEnd")} at the end, control ${med("control", "onEnd")}`,
+      metrics: { fewer },
+    };
+  },
+});
+
 export const ALL_SCENARIOS = [
   determinismScenario,
   trailScenario,
@@ -2553,4 +2661,5 @@ export const ALL_SCENARIOS = [
   nestWalkScenario,
   nestRoomScenario,
   bodyPriceScenario,
+  leavesScenario,
 ];
