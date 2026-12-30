@@ -1,0 +1,53 @@
+$ node docs/research/recovery-run.mjs
+engine SHA-256 04d510daf6bdf1e8e7bf54d17413a9f19c313f763ce774090215ada0f2f008ab
+disturbance at 120 s (tick 3600)
+wall: at 0.35 of the way from nest to heap, length 160, circles of radius 10 every 14
+
+food in the first 30 s after, as a share of the untouched copy's; then recovery in seconds, or - for none (. = no drop)
+seed | before | nothing done | one ant removed | wipe all scent | wall across each busiest trail
+301 | 336 | 100% . | 115% . | 132% . | 108% .
+302 | 453 | 100% . | 101% . | 112% . | 92% .
+303 | 348 | 100% . | 87% 60 | 102% . | 84% 99
+304 | 374 | 100% . | 113% . | 109% . | 126% .
+305 | 311 | 100% . | 91% . | 104% . | 97% .
+306 | 382 | 100% . | 124% . | 108% . | 112% .
+307 | 463 | 100% . | 103% . | 129% . | 105% .
+308 | 489 | 100% . | 90% . | 104% . | 99% .
+309 | 394 | 100% . | 98% . | 103% . | 81% 167
+310 | 411 | 100% . | 112% . | 122% . | 112% .
+311 | 440 | 100% . | 101% . | 110% . | 89% 71
+312 | 413 | 100% . | 120% . | 101% . | 90% .
+313 | 606 | 100% . | 92% . | 120% . | 101% .
+314 | 544 | 100% . | 103% . | 95% . | 109% .
+315 | 585 | 100% . | 116% . | 127% . | 97% .
+316 | 331 | 100% . | 98% . | 106% . | 120% .
+317 | 538 | 100% . | 105% . | 96% . | 80% 114
+318 | 472 | 100% . | 173% . | 108% . | 126% .
+319 | 529 | 100% . | 102% . | 114% . | 96% .
+320 | 286 | 100% . | 89% 31 | 100% . | 76% 84
+
+wall circles placed: 24/24 24/24 24/24 24/24 24/24 24/24 24/24 24/24 24/24 24/24 24/24 24/24 24/24 24/24 22/24 24/24 24/24 24/24 24/24 24/24
+nothing done: drop in 0 of 20, recovered within 180 s in 0 of those; food in 180 s, median share 100%, below 90% in 0; below 90% of the pace before (not part of the rule) in 4
+one ant removed: drop in 2 of 20, recovered within 180 s in 2 of those, median 45.5 s; food in 180 s, median share 100%, below 90% in 2; below 90% of the pace before (not part of the rule) in 1
+wipe all scent: drop in 0 of 20, recovered within 180 s in 0 of those; food in 180 s, median share 99%, below 90% in 2; below 90% of the pace before (not part of the rule) in 2
+wall across each busiest trail: drop in 5 of 20, recovered within 180 s in 5 of those, median 99 s; food in 180 s, median share 93%, below 90% in 6; below 90% of the pace before (not part of the rule) in 3
+
+same numbers from a world made new: 20 of 20
+seeds with under 30 food in the 30 s before (the page would not measure): 0
+noise check: removing one ant does not meet the rule
+wipe all scent: FAIL
+wall across each busiest trail: FAIL
+
+$ node docs/research/recovery-run.mjs --train
+engine SHA-256 04d510daf6bdf1e8e7bf54d17413a9f19c313f763ce774090215ada0f2f008ab
+disturbance at 120 s (tick 3600)
+training seeds 201 202 203 204 205 206; food in the 30 s before: 356 611 459 382 513 441
+wall at 0.35, length 80: drop in 2 of 6, recovered 2, first 30 s 90% 88% 99% 92% 91% 87%, circles 12/12 12/12 12/12 12/12 12/12 12/12
+wall at 0.35, length 160: drop in 3 of 6, recovered 3, first 30 s 91% 79% 85% 71% 91% 115%, circles 24/24 24/24 24/24 24/24 24/24 24/24
+wall at 0.35, length 240: drop in 2 of 6, recovered 2, first 30 s 98% 76% 96% 104% 94% 83%, circles 36/36 36/36 36/36 36/36 36/36 36/36
+wall at 0.5, length 80: drop in 1 of 6, recovered 1, first 30 s 92% 90% 102% 77% 99% 93%, circles 12/12 12/12 12/12 12/12 12/12 12/12
+wall at 0.5, length 160: drop in 3 of 6, recovered 3, first 30 s 89% 98% 99% 73% 97% 78%, circles 24/24 24/24 24/24 24/24 24/24 24/24
+wall at 0.5, length 240: drop in 2 of 6, recovered 2, first 30 s 95% 82% 111% 73% 100% 92%, circles 36/36 36/36 36/36 36/36 36/36 36/36
+wall at 0.65, length 80: drop in 0 of 6, recovered 0, first 30 s 100% 93% 107% 91% 125% 99%, circles 12/12 12/12 12/12 12/12 12/12 12/12
+wall at 0.65, length 160: drop in 2 of 6, recovered 1, first 30 s 87% 108% 99% 73% 96% 99%, circles 24/24 24/24 24/24 24/24 24/24 24/24
+wall at 0.65, length 240: drop in 2 of 6, recovered 1, first 30 s 86% 96% 99% 73% 98% 97%, circles 36/36 36/36 36/36 36/36 36/36 36/36
