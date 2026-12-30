@@ -67,7 +67,7 @@ The merge gate and a long behaviour measurement can run on GitHub's runners. Sta
 
 ```bash
 gh workflow run gate.yml -f pr=N
-gh workflow run measure.yml -f ref=BRANCH_OR_FULL_SHA -f scenario=NAME_OR_all   # -f seeds=101,102 is optional
+gh workflow run measure.yml -f ref=BRANCH_OR_FULL_SHA -f scenario=NAME[,NAME]_OR_all   # -f seeds=101,102 is optional
 ```
 
 A gate run on GitHub counts the same as a local one if it is green and its branch is `main`; a run from another
@@ -87,13 +87,15 @@ ref does not count. The job summary names the head and the base. Check the branc
 - Squash merge and keep the pull request title as the commit title: CI checks it.
 - Releases create tags and GitHub Releases. They never push to `main`.
 - The check `behaviour` runs all behaviour scenarios when `core/`, `scenarios/`, `arena/`, `dev`, a
-  `Dockerfile`, `ci.yml`, the toolchain action or the Blood lint check changed, and on every push to `main`. It
+  `Dockerfile`, `ci.yml`, the toolchain action, the engine key script or the Blood lint check changed, and on every push to `main`. It
   compares them with `scenarios/baseline.json`. They run in parallel `behaviour-part` jobs; a new scenario goes
-  into one part in `scenarios/parts.mjs`.
+  into one part in `scenarios/parts.mjs`. The job `behaviour-changes` builds the engine, or takes it from main's
+  cache, once, and hands it to the other jobs. `.github/scripts/engine-key.sh` names the cache entry.
 - On a pull request the check `blood` skips what the change cannot reach: the Blood check, lint and tests, the
   tests under `tools/` and `.github/`, and the engine build when `main` cached a module with the same inputs.
   `tools/gate/behaviour-needed.mjs` decides. A test under those two folders that reads a new file adds it there.
-  On a push to `main` nothing is skipped.
+  A Markdown file in `core/`, `scenarios/` or `arena/` starts neither the scenarios nor an engine build. On a push
+  to `main` nothing is skipped.
 - A change to the engine's default behaviour raises `defaultsVersion` in `core/defaults.json` and gives a new reason.
 - Both checks run the workflow and tests of the pull request itself. So the merging agent also runs
   `tools/gate/verify-pr.sh <number>` from a clean checkout of `main`, or starts it [on GitHub](#runs-on-github),
