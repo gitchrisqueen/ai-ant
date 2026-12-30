@@ -289,12 +289,14 @@ priv fn step_one_tick(mut w: World) {
 
         // Gene 67: a searching ant that sees no food turns away from the other colony's food scent, or
         // towards it. It smells it at its own left and right points, whatever its brain is.
-        let g_foreign = w.ant_genes[gbase + FOREIGN_GENE]
-        if g_foreign != 0.0f32 && w.colonies == 2u32 && state == STATE_SEARCH && near_food < 0i32 {
-            let foreign = (1u64 - cu) * 2u64 * w.plane_len
-            let f_left = sample_scent(w, foreign, x + w.cos_lut[l_idx] * sense_dist, y + w.sin_lut[l_idx] * sense_dist)
-            let f_right = sample_scent(w, foreign, x + w.cos_lut[r_idx] * sense_dist, y + w.sin_lut[r_idx] * sense_dist)
-            a_turn = clamp_f32(a_turn + 2.5f32 * g_foreign * (f_right - f_left), -1.0f32, 1.0f32)
+        if w.colonies == 2u32 && state == STATE_SEARCH && near_food < 0i32 {
+            let g_foreign = w.ant_genes[gbase + FOREIGN_GENE]
+            if g_foreign != 0.0f32 {
+                let foreign = (1u64 - cu) * 2u64 * w.plane_len
+                let f_left = sample_scent(w, foreign, x + w.cos_lut[l_idx] * sense_dist, y + w.sin_lut[l_idx] * sense_dist)
+                let f_right = sample_scent(w, foreign, x + w.cos_lut[r_idx] * sense_dist, y + w.sin_lut[r_idx] * sense_dist)
+                a_turn = clamp_f32(a_turn + 2.5f32 * g_foreign * (f_right - f_left), -1.0f32, 1.0f32)
+            }
         }
 
         // Wall-following steering override while hugging a wall edge.
