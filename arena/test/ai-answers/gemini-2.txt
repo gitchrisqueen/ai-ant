@@ -1,0 +1,19 @@
+{
+  "name": "swift-sweep",
+  "body": {
+    "speed": 1,
+    "sense_distance": 1,
+    "sense_angle": 0.3,
+    "turn": 1,
+    "wander": 0.1,
+    "scent_laid": 1,
+    "scent_pull": 0.9,
+    "trail": 1
+  },
+  "start": {
+    "foragers": 0.8,
+    "scent": 1.2,
+    "brood": 0.5
+  },
+  "why": "Max speed (no energy cost) and max sense distance (57-unit food vision) find and haul heaps fast, paired with max turn, narrower feeler angle (0.3), and low wander (0.1) for clean sweeps and sharp trail tracking. Strong scent pull (0.9) and 1.2 combined scent offset high speed without long ghost trails. 80% foragers grab food early while keeping a 20% nest reserve, with brood at 0.5 for full-speed growth."
+}

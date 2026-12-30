@@ -39,6 +39,23 @@ Shipped baselines live in `arena/entries/`:
 - `trail-harvesters.json`: strong scent trails and close trail following
 - `fast-scouts.json`: fast, wide-ranging scouts with heavy brood feeding
 - `cautious-keepers.json`: slower movement with more ants kept inside the nest
+- `everything-at-maximum.json`: every number at the top of its range, the simplest plan to compare a setup with
+
+## Let an AI assistant set up a colony
+
+```bash
+node arena/cli.mjs brief                 # the rules: paste them into any AI assistant
+node arena/cli.mjs setup answer.json     # its saved reply, turned into an entry
+```
+
+The assistant answers once, with a JSON object that names the options of [options.js](options.js). Text and code marks
+around the object are ignored. A number left out gets its default, and `setup` names it. With no `body` number at all,
+the entry has no genes and the seed draws the founders, as with the page's sliders. A list, a second object, braces in
+the words around it, a name written twice, an unknown name or a value out of range is refused, with a message you can send back to
+the assistant. The result is a normal entry (format 1, brain 0).
+
+Nothing here shows that an assistant plans well. `node arena/ai-setup-pass.mjs` compares answers with random setups and
+with `everything-at-maximum`; its saved answers go in [test/ai-answers](test/ai-answers/README.md).
 
 ### 2. Check an entry
 

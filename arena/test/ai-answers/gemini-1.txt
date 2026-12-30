@@ -1,0 +1,19 @@
+{
+  "name": "swift-sweepers",
+  "body": {
+    "speed": 1,
+    "sense_distance": 1,
+    "sense_angle": 0.25,
+    "turn": 1,
+    "wander": 0.1,
+    "scent_laid": 0.9,
+    "scent_pull": 0.9,
+    "trail": 0.9
+  },
+  "start": {
+    "foragers": 0.8,
+    "scent": 1.2,
+    "brood": 0.5
+  },
+  "why": "Max speed (free of energy cost) and max sense distance sweep food fast, reduce starvation, and snowball nest food for faster egg-laying. Max turn, narrow feeler angle, low wander, strong scent pull, and ~2x scent let fast ants lock onto trails cleanly. Foragers at 0.8 maximize gathering with a 20% nest reserve, and brood at 0.5 hits full growth."
+}
