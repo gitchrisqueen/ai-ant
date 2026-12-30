@@ -225,13 +225,13 @@ export function matchWinner(leads) {
 }
 
 function matchVerdict({ side, a, b, draws }, names, worlds) {
-  const drawn = draws ? ` ${draws} ${draws === 1 ? "world was a draw" : "worlds were draws"}.` : "";
-  if (side === null) return { title: "Draw", why: `Against each other, A and B each won ${a} of ${worlds} worlds.${drawn}` };
+  const drawn = draws ? `, and ${draws} ${draws === 1 ? "was a draw" : "were draws"}` : "";
+  if (side === null) return { title: "Draw", why: `Against each other, A and B each won ${a} of ${worlds} worlds${drawn}.` };
   const [win, lose] = side === "a" ? [a, b] : [b, a];
   const [winner, loser] = (side === "a" ? ["a", "b"] : ["b", "a"]).map((key) => key.toUpperCase());
   return {
     title: `${winner} wins: ${names[side]}`,
-    why: `Against each other, ${winner} won ${win} of ${worlds} worlds and ${loser} won ${lose}.${drawn}`,
+    why: `Against each other, ${winner} won ${win} of ${worlds} worlds${draws ? "," : " and"} ${loser} won ${lose}${drawn}.`,
   };
 }
 
