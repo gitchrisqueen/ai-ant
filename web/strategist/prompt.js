@@ -1,4 +1,4 @@
-// Compact prompt builder from colony 0 stats (20 floats) and recent history (up to 12 entries).
+// Colony 0 stats (20 floats) and recent history (up to 12 entries) helpers for scripted.js.
 // Stats layout from docs/contract.md:
 //   0 tick, 1 ants alive, 2 eggs, 3 larvae, 4 pupae, 5 food stored,
 //   6 total births, 7 total deaths, 8 mean generation, 9 highest generation,
@@ -6,15 +6,6 @@
 
 export const STATS_LENGTH = 20;
 export const TICKS_PER_SECOND = 30;
-
-export const SYSTEM_PROMPT = [
-  "You steer one ant colony using at most 3 tools.",
-  "Reply ONLY with a JSON object whose optional keys are:",
-  '- "set_foragers": {"value": <0..1>, "reason": "<2-5 words>"} (share of ants outside nest)',
-  '- "set_scent": {"value": <0..2>, "reason": "<2-5 words>"} (trail pheromone strength)',
-  '- "set_brood_feed": {"value": <0..1>, "reason": "<2-5 words>"} (share of food fed to brood)',
-  "Use {} to change nothing. Pick decimal values inside each range. Keep reasons very short.",
-].join("\n");
 
 function finiteOrZero(v) {
   return typeof v === "number" && Number.isFinite(v) ? v : 0;
@@ -106,10 +97,6 @@ export function summarizeHistory(current, history) {
   const dBirths = current.births - oldest.births;
   const deliveryPerSec = dtSec > 0 ? round(dDelivered / dtSec, 2) : 0;
 
-  const recentTail = valid.slice(-3).map((h) =>
-    `t${h.tick}:a${h.ants}/c${h.carrying}/b${h.brood}/f${Math.round(h.food)}`
-  );
-
   return {
     windowSec: round(dtSec, 1),
     dAnts,
@@ -119,52 +106,5 @@ export function summarizeHistory(current, history) {
     dBirths,
     dDeaths,
     deliveryPerSec,
-    recentTail,
   };
-}
-
-function signed(n) {
-  return n >= 0 ? `+${n}` : `${n}`;
-}
-
-/**
- * Build short chat messages ([system, user]) for the strategist model.
- */
-export function buildPromptMessages(stats, history = [], options = {}) {
-  const s = parseStats(stats);
-  const trend = summarizeHistory(s, history);
-
-  const lines = [
-    `Now t=${s.tick} (${s.seconds}s): ants=${s.ants}, carrying=${s.carrying} (${Math.round(s.carryingRatio * 100)}%), brood=${s.brood} (egg=${s.eggs}, larva=${s.larvae}, pupa=${s.pupae}).`,
-    `Food: store=${s.food} (${s.foodPerAnt}/ant), delivered=${s.delivered}. Life: births=${s.births}, deaths=${s.deaths}${s.maxGen > 0 ? `, gen=${s.meanGen} (max ${s.maxGen})` : ""}.`,
-    `Genes(mean): speed=${round(s.genes[0], 2)}, sense=${round(s.genes[1], 2)}, scent=${round(s.genes[5], 2)}, pull=${round(s.genes[6], 2)}.`,
-  ];
-
-  if (trend) {
-    lines.push(
-      `Trend(${trend.windowSec}s): ants ${signed(trend.dAnts)}, brood ${signed(trend.dBrood)}, food ${signed(trend.dFood)}, delivered ${signed(trend.dDelivered)} (${trend.deliveryPerSec}/s), births ${signed(trend.dBirths)}, deaths ${signed(trend.dDeaths)}.`
-    );
-    lines.push(`Recent: ${trend.recentTail.join(" -> ")}`);
-  } else {
-    lines.push("Trend: first observation.");
-  }
-
-  if (options.lastApplied && typeof options.lastApplied === "object") {
-    const parts = [];
-    for (const [k, v] of Object.entries(options.lastApplied)) {
-      if (typeof v === "number" && Number.isFinite(v)) {
-        parts.push(`${k}=${round(v, 2)}`);
-      }
-    }
-    if (parts.length > 0) {
-      lines.push(`Last set: ${parts.join(", ")}.`);
-    }
-  }
-
-  lines.push("Choose settings as JSON:");
-
-  return [
-    { role: "system", content: SYSTEM_PROMPT },
-    { role: "user", content: lines.join("\n") },
-  ];
 }
