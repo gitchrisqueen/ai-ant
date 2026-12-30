@@ -10,6 +10,7 @@ New here? Read the first group. To change the code, read the second. The third h
 | [`research/ants.md`](research/ants.md) | What is known about real ants, with sources |
 | [`scope.md`](scope.md) | The goal, what a new mechanism must meet, and the order of work |
 | [`2009-behaviour.md`](2009-behaviour.md) | What the 2009 Java program did, as far as its [source](../legacy/README.md) shows |
+| [`how-it-was-made.md`](how-it-was-made.md) | Which AI tools built this, what a person decided, and how to cite it |
 
 ## How it works now
 
