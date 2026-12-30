@@ -4,11 +4,13 @@
 import {
   createWatch,
   replayVerdict,
+  engineProblem,
   standing,
   outcome,
   readResults,
   encodeLink,
   decodeLink,
+  dropMatchAddress,
   MAX_RESULTS_BYTES,
 } from "./arena-match.js";
 
@@ -178,9 +180,18 @@ export function mountArenaViewer(page) {
   let rows = [];
   let fileToken = 0;
 
+  // "" when the file came from the engine that is loaded, else what to say before any replay.
+  function buildWarning(recordedSha256, arena) {
+    if (page.isStandin) return "";
+    moduleSha256 ??= arena.sha256Hex(page.moduleBytes);
+    const problem = engineProblem(recordedSha256, moduleSha256);
+    return problem && `Warning: ${problem}, so a replay here cannot check it.`;
+  }
+
   function show({ a, b, spec, recorded = null, note = "" }, arena) {
     if (page.isStandin) throw new Error(NO_STANDIN);
     const names = [a.name, b.name];
+    const warning = recorded ? buildWarning(recorded.moduleSha256, arena) : "";
     let shown = status.textContent; // the last match's line, so that the first report clears it
     // The score large, then what it counts: made once a match
     const cells = names.map((name, i) => {
@@ -226,8 +237,9 @@ export function mountArenaViewer(page) {
     const watch = createWatch(arena, page.engine, a, b, spec, onStep);
     current?.watch.cancel();
     current = { watch, a, b, spec, recorded, note };
-    el("watch-verdict").textContent = recorded ? "Replaying a recorded match. At the end the page says whether it went the same way." : "";
-    delete el("watch-verdict").dataset.same;
+    el("watch-verdict").textContent = warning || (recorded ? "Replaying a recorded match. At the end the page says whether it went the same way." : "");
+    if (warning) el("watch-verdict").dataset.same = "unknown";
+    else delete el("watch-verdict").dataset.same;
     el("watch-details").classList.add("hidden");
     page.showMatch(watch.world, [a.brain, b.brain], () => show(current, arena));
     bar.classList.remove("hidden"); // first, so that the status is read aloud
@@ -249,7 +261,7 @@ export function mountArenaViewer(page) {
     current = null;
     bar.classList.add("hidden");
     foot.classList.add("hidden");
-    history.replaceState(null, "", location.pathname + location.search);
+    dropMatchAddress(location, history);
   }
 
   // Shows what went wrong where the visitor is looking.
@@ -302,7 +314,7 @@ export function mountArenaViewer(page) {
     btnRow.disabled = page.isStandin;
     if (rows.length) rowSelect.selectedIndex = 0;
     showRow();
-    replayStatus.textContent = read.error ?? `${rows.length} matches. Pick one and watch it.`;
+    replayStatus.textContent = read.error ?? `${rows.length} matches. Pick one and watch it. ${buildWarning(read.moduleSha256, arena)}`.trim();
   });
 
   // A narrow list cuts a long row off, so the chosen one is written out under it.
@@ -335,8 +347,10 @@ export function mountArenaViewer(page) {
     if (!hash.startsWith("#match=")) return;
     end(); // a match already on the field makes way
     page.openArena();
+    const turn = page.turn?.(); // a page that counts no addresses has nothing to give way to
     const arena = await page.loadArena();
-    if (!arena) return; // the Arena view says why
+    // Another link was followed while this one loaded
+    if (!arena || turn !== page.turn?.()) return; // without an arena, the Arena view says why
     const match = decodeLink(arena, hash);
     if (match.error) el("arena-progress").textContent = match.error;
     else {
@@ -347,5 +361,5 @@ export function mountArenaViewer(page) {
   window.addEventListener("hashchange", openLink);
   openLink();
 
-  return { mountSliders, syncSliders };
+  return { mountSliders, syncSliders, endMatch: end };
 }
