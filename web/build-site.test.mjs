@@ -156,12 +156,12 @@ test("the published site holds no Node-only Arena files or package manifests", a
     const siteDir = join(tmp, "site");
     await buildSite({ buildDir: tmp, siteDir, singleHtmlPath: join(tmp, "ai-ant.html") });
     const play = join(siteDir, "simulation");
-    assert.deepEqual(readdirSync(join(play, "arena")), ["index.js"]);
+    assert.deepEqual(readdirSync(join(play, "arena")), ["index.js", "options.js", "setup.js"]);
+    // The single file holds them too, so the page works from file://.
+    const single = readFileSync(join(tmp, "ai-ant.html"), "utf8");
+    assert.match(single, /globalThis\.__AI_ANT_ARENA_SETUP__ = __mods\["\.\/arena\/setup\.js"\];/);
     assert.equal(existsSync(join(play, "strategist", "package.json")), false);
-    // The test bench downloads models and can run an unhealthy one: local use only.
-    assert.equal(existsSync(join(__dirname, "strategist", "bench.html")), true);
     assert.equal(existsSync(join(play, "strategist", "bench.html")), false);
-    assert.equal(existsSync(join(play, "strategist", "models.json")), true);
     assert.equal(existsSync(join(play, "home")), false, "the home page's sources are not published");
   } finally {
     rmSync(tmp, { recursive: true, force: true });
@@ -190,44 +190,43 @@ test("the licence is linked in the site, carried in the single file, and never a
   }
 });
 
-test("the public build offers no AI model, and a local build can", async () => {
-  const tmp = mkdtempSync(join(tmpdir(), "ai-ant-flag-"));
-  const before = process.env.AI_ANT_AI_MODELS;
-  delete process.env.AI_ANT_AI_MODELS;
+test("the built site offers no downloadable AI model and keeps Scripted", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), "ai-ant-nomodel-"));
+  const oldEnvKey = ["AI_ANT", "AI", "MODELS"].join("_");
+  const before = process.env[oldEnvKey];
   try {
-    const build = async (options) => {
+    const checkBuild = async (options = {}) => {
       const siteDir = join(tmp, "site");
       const single = join(tmp, "ai-ant.html");
       await buildSite({ buildDir: tmp, siteDir, singleHtmlPath: single, ...options });
       const play = join(siteDir, "simulation");
-      const read = (path) => readFileSync(join(play, path), "utf8");
-      return { siteDir: play, html: read("index.html"), flags: read("flags.js"), single: readFileSync(single, "utf8") };
+      const html = readFileSync(join(play, "index.html"), "utf8");
+      const singleHtml = readFileSync(single, "utf8");
+      for (const page of [html, singleHtml.replace(/<script>[\s\S]*<\/script>/, "")]) {
+        assert.doesNotMatch(page, /data-strat-mode="ai"/);
+        assert.doesNotMatch(page, /\d MB/);
+        assert.match(page, /data-strat-mode="scripted"/);
+      }
+      for (const path of ["worker.js", "adapters", "bench.html", "sensible.js"]) {
+        assert.equal(existsSync(join(play, "strategist", path)), false, path);
+      }
+      assert.equal(existsSync(join(play, "strategist", "scripted.js")), true);
+      const flagsSrc = join(__dirname, "flags.js");
+      if (existsSync(flagsSrc)) {
+        const flagsBuilt = readFileSync(join(play, "flags.js"), "utf8");
+        assert.match(flagsBuilt, /^export const \w+ = false;\n$/);
+        assert.match(singleHtml, /__mods\["\.\/flags\.js"\] = \(\(\) => \{\s*const \w+ = false;/);
+      }
     };
 
-    const off = await build({});
-    assert.match(off.flags, /AI_MODELS = false/);
-    assert.match(off.single, /AI_MODELS = false/);
-    for (const html of [off.html, off.single.replace(/<script>[\s\S]*<\/script>/, "")]) {
-      assert.doesNotMatch(html, /data-strat-mode="ai"/);
-      assert.doesNotMatch(html, /\d MB/);
-      assert.match(html, /data-strat-mode="scripted"/);
-      assert.equal(html.split("The AI adviser is being tested and can be tried from a local copy.").length, 2);
-    }
-    for (const path of ["worker.js", "adapters", "bench.html", "sensible.js"]) {
-      assert.equal(existsSync(join(off.siteDir, "strategist", path)), false, path);
-    }
-    assert.equal(existsSync(join(off.siteDir, "strategist", "scripted.js")), true);
-
-    const on = await build({ aiModels: true });
-    assert.match(on.flags, /AI_MODELS = true/);
-    assert.match(on.html, /data-strat-mode="ai"/);
-    assert.equal(existsSync(join(on.siteDir, "strategist", "worker.js")), true);
-
-    process.env.AI_ANT_AI_MODELS = "1";
-    assert.match((await build({})).flags, /AI_MODELS = true/);
+    delete process.env[oldEnvKey];
+    await checkBuild();
+    process.env[oldEnvKey] = "1";
+    await checkBuild();
+    await checkBuild({ aiModels: true });
   } finally {
-    if (before === undefined) delete process.env.AI_ANT_AI_MODELS;
-    else process.env.AI_ANT_AI_MODELS = before;
+    if (before === undefined) delete process.env[oldEnvKey];
+    else process.env[oldEnvKey] = before;
     rmSync(tmp, { recursive: true, force: true });
   }
 });

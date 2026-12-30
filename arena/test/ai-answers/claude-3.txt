@@ -1,0 +1,6 @@
+{
+  "name": "swift-trail",
+  "body": { "speed": 0.85, "sense_distance": 0.7, "sense_angle": 0.5, "turn": 0.7, "wander": 0.2, "scent_laid": 0.7, "scent_pull": 0.7, "trail": 0.8 },
+  "start": { "foragers": 0.4, "scent": 1, "brood": 0.5 },
+  "why": "Speed costs no energy, so faster ants reach food and return sooner, and longer sensing and sharper turns help them follow trails to heaps. Brood is set to exactly 0.5, the full-speed point, since higher values add nothing."
+}

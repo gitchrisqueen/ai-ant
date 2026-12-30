@@ -3,7 +3,11 @@ namespace antcore
 // Core world data structures, constants, deterministic PRNG, trig lookup table,
 // spatial grids, and initialization/rebuild logic.
 
-priv const MAX_THINGS: u64 = 256
+// Each kind has its own limit, and the list is as long as all of them together, with a nest a colony.
+// So no kind can take the place of another.
+priv const MAX_WALLS: u64 = 256
+priv const MAX_HEAPS: u64 = 256
+priv const MAX_THINGS: u64 = MAX_WALLS + MAX_HEAPS + 64 + 2
 priv const MAX_ANTS_LIMIT: u32 = 20_000
 priv const MAX_START_ADULTS: u32 = 10_000
 priv const MAX_ANT_ID: u32 = 16_777_216
@@ -18,12 +22,10 @@ priv const FOOD_DROPPED: i8 = -2
 priv const DROP_CAP: u32 = 64
 // Largest food heap: taking one load from it is always exact in f32.
 priv const MAX_HEAP: f32 = 65_536.0
-// A gliding ant is held this far outside a wall.
-priv const WALL_PAD: f32 = 1.5
+// The wall timer of an ant that could not walk on in the last tick.
+priv const BLOCKED: u8 = 40
 // Ants stay at least this far outside every wall.
 priv const WALL_SKIN: f32 = 0.05
-// Headings tried around a blocked ant, as a step through the trig table (32 in a full turn).
-priv const FAN_STEP: u64 = 32
 priv const ANT_RECORD_FLOATS: u64 = 8
 priv const THING_RECORD_FLOATS: u64 = 5
 priv const STATS_FLOATS: u64 = 20
@@ -200,7 +202,7 @@ priv struct World {
     brood_gen: Vec<u32>
     brood_genes: Vec<f32>
 
-    // Things SoA (fixed capacity = MAX_THINGS = 256)
+    // Things SoA (fixed capacity = MAX_THINGS)
     thing_count: u32
     // Things that are dropped loads.
     drop_count: u32
@@ -242,6 +244,9 @@ priv struct World {
     // Trig lookup tables (1024 entries)
     sin_lut: Vec<f32>
     cos_lut: Vec<f32>
+
+    // The nests (keys 21 and 22)
+    dig: Dig
 }
 
 priv fn world_new(
@@ -433,6 +438,8 @@ priv fn world_new(
 
         sin_lut
         cos_lut
+
+        dig: dig_off()
     }
 
     init_things(mut w)
@@ -445,15 +452,22 @@ priv fn world_new(
     .Some(move w)
 }
 
+// Things of one kind, without the dropped loads, which are counted apart.
+priv fn count_placed(w: World, kind: u8) -> u64 {
+    let n: u64 = 0u64
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] == kind && w.thing_colony[t] != FOOD_DROPPED { n += 1u64 }
+    }
+    n
+}
+
 priv fn add_thing(mut w: World, kind: u8, x: f32, y: f32, size: f32, colony: i8) -> bool {
-    // A dropped load gives up its place to anything else; its food is lost.
-    if w.thing_count.to_u64() >= MAX_THINGS && colony != FOOD_DROPPED && w.drop_count > 0u32 {
-        for t in 0u64..MAX_THINGS {
-            if w.thing_colony[t] == FOOD_DROPPED {
-                remove_thing_at(mut w, t)
-                break
-            }
-        }
+    if colony == FOOD_DROPPED {
+        if w.drop_count >= DROP_CAP { return false }
+    } else if kind == THING_WALL {
+        if count_placed(w, THING_WALL) >= MAX_WALLS { return false }
+    } else if kind == THING_FOOD {
+        if count_placed(w, THING_FOOD) >= MAX_HEAPS { return false }
     }
     let idx = w.thing_count.to_u64()
     if idx >= MAX_THINGS { return false }
@@ -742,6 +756,7 @@ priv fn kill_ant_at(mut w: World, idx: u64) {
     // Before the last ant moves into this slot.
     if w.ant_state[idx] == STATE_CARRY { drop_load(mut w, w.ant_x[idx], w.ant_y[idx]) }
     let last = w.alive.to_u64() - 1u64
+    dig_remove(mut w.dig, idx, cu, last)
     if idx != last {
         w.ant_x[idx] = w.ant_x[last]
         w.ant_y[idx] = w.ant_y[last]

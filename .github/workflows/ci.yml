@@ -1,5 +1,5 @@
-# One job, because private-repo minutes are billed per job, rounded up.
-# The job id and name stay `blood`: the rule on main requires a check with that name.
+# The ids and names of the jobs `blood` and `behaviour` stay: the rule on main requires checks with those names.
+# The behaviour scenarios run in parallel parts; `behaviour` is the one verdict on them.
 name: ci
 
 on:
@@ -51,6 +51,21 @@ jobs:
         with:
           node-version: "22.23.4"
 
+      - name: Preserve recent work on main
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node tools/gate/lost-changes.mjs "$BASE" "$HEAD"
+
+      # Only the steps below that name an output of this one can be skipped. The others always run.
+      - name: What did the change touch?
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node tools/gate/behaviour-needed.mjs "$BASE" HEAD --blood >> "$GITHUB_OUTPUT"
+
       - name: Say when a reviewer has to read the change
         if: github.event_name == 'pull_request'
         env:
@@ -92,39 +107,66 @@ jobs:
           git cat-file -e "$BASE^{commit}" 2>/dev/null || range="$HEAD"
           "$RUNNER_TEMP/gitleaks" git --redact --no-banner --log-opts="$range" .
 
+      # build/ant.wasm from main is used again only when every input of the build is the same: paths, modes and
+      # contents. Exact key only, so no restore-keys. Only main saves. The release workflow never uses this.
+      - name: Key of the engine build
+        id: key
+        shell: bash
+        run: |
+          inputs=$(git ls-files -s -- core dev Dockerfile .github/actions/toolchain | sha256sum | cut -d' ' -f1)
+          echo "key=engine-$RUNNER_OS-$AI_ANT_IMAGE-$inputs" >> "$GITHUB_OUTPUT"
+
+      - name: Engine from the cache
+        id: engine
+        if: github.event_name == 'pull_request'
+        # actions/cache v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: build/ant.wasm
+          key: ${{ steps.key.outputs.key }}
+
       - uses: ./.github/actions/toolchain
+        if: steps.changes.outputs.engine != 'false' || steps.engine.outputs.cache-hit != 'true'
         with:
           save: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Blood check, lint and tests
+        if: steps.changes.outputs.engine != 'false'
         run: |
           ./dev check
           ./dev lint
           ./dev test
 
       - name: WebAssembly build and engine smoke test
+        if: steps.engine.outputs.cache-hit != 'true'
         run: ./dev smoke
+
+      - name: Engine smoke test of the cached module
+        if: steps.engine.outputs.cache-hit == 'true'
+        run: |
+          echo "Skipped: the engine build (no input of it changed, so build/ant.wasm is the cached one)." >> "$GITHUB_STEP_SUMMARY"
+          node smoke/smoke.mjs build/ant.wasm
+
+      - name: Keep the engine for pull requests
+        if: github.ref == 'refs/heads/main'
+        # actions/cache v6.1.0
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: build/ant.wasm
+          key: ${{ steps.key.outputs.key }}
 
       - name: Site build
         run: node web/build-site.mjs
 
       - name: JavaScript tests
-        run: node .github/scripts/run-tests.mjs
-
-      - name: Determinism scenario
-        run: node scenarios/run.mjs --only determinism --no-bench
-
-      - name: Other behaviour scenarios (reported, not enforced)
-        continue-on-error: true
-        timeout-minutes: 3
+        env:
+          TOOLS: ${{ steps.changes.outputs.tools }}
         run: |
-          node scenarios/run.mjs --quick --no-bench > "$RUNNER_TEMP/scenarios.txt" 2>&1 || true
-          {
-            echo "### Behaviour scenarios, quick smoke run (not a verdict, not enforced)"
-            echo '```text'
-            cat "$RUNNER_TEMP/scenarios.txt"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$TOOLS" = false ]; then
+            node .github/scripts/run-tests.mjs --without-tools
+          else
+            node .github/scripts/run-tests.mjs
+          fi
 
       # Last, so that every other check has reported before this one can fail.
       - name: Public build holds only what a browser needs
@@ -136,12 +178,13 @@ jobs:
         timeout-minutes: 3
         run: node tools/gate/browser-check.mjs --serve build/site --expect-commit "$(git rev-parse --short HEAD)"
 
-  # Always reports a result, so that it can be a required check. It skips steps, never the job.
-  behaviour:
-    name: behaviour
+  behaviour-changes:
+    name: behaviour-changes
     runs-on: ubuntu-24.04
-    # A hosted run with every scenario took 9 min 18 s.
-    timeout-minutes: 20
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.changes.outputs.run }}
+      engine: ${{ steps.changes.outputs.engine }}
     env:
       BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
@@ -160,15 +203,102 @@ jobs:
         id: changes
         run: node tools/gate/behaviour-needed.mjs "$BASE" HEAD >> "$GITHUB_OUTPUT"
 
+  behaviour-part:
+    name: behaviour-part
+    needs: behaviour-changes
+    if: needs.behaviour-changes.outputs.run != 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # actions/setup-node v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "22.23.4"
+
       - uses: ./.github/actions/toolchain
-        if: steps.changes.outputs.run != 'false'
 
       - name: Engine
-        if: steps.changes.outputs.run != 'false'
+        run: ./dev wasm
+
+      - name: All behaviour scenarios, 10 seeds, one part
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          # run.mjs exits 0 when all pass and 1 when a scenario failed, as the known failure does: then the baseline decides.
+          only=$(node scenarios/parts.mjs "$PART")
+          rm -f build/scenarios.json
+          status=0
+          node scenarios/run.mjs --no-bench --jobs 3 --only "$only" || status=$?
+          if [ "$status" -gt 1 ]; then
+            echo "::error::The scenario runner stopped with exit status $status."
+            exit 1
+          fi
+
+      - name: Results of this part
+        # actions/upload-artifact v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: behaviour-part-${{ matrix.part }}
+          path: build/scenarios.json
+          if-no-files-found: error
+          retention-days: 1
+          # So that running a failed job again can upload under the same name.
+          overwrite: true
+
+  # Always reports a result, so that it can be a required check. It fails unless every job it needs did its work.
+  behaviour:
+    name: behaviour
+    needs: [behaviour-changes, behaviour-part]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+    steps:
+      - name: Every needed job succeeded
+        env:
+          RUN: ${{ needs.behaviour-changes.outputs.run }}
+          CHANGES: ${{ needs.behaviour-changes.result }}
+          PARTS: ${{ needs.behaviour-part.result }}
+        run: |
+          # The parts may be skipped only when the decision script said that nothing relevant changed.
+          want=success
+          if [ "$RUN" = false ]; then want=skipped; fi
+          if [ "$CHANGES" != success ] || [ "$PARTS" != "$want" ]; then
+            echo "::error::behaviour-changes: $CHANGES, behaviour-part: $PARTS, expected: success, $want."
+            exit 1
+          fi
+
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # actions/setup-node v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "22.23.4"
+
+      - uses: ./.github/actions/toolchain
+        if: needs.behaviour-changes.outputs.run != 'false'
+
+      - name: Engine
+        if: needs.behaviour-changes.outputs.run != 'false'
         run: ./dev wasm
 
       - name: Defaults unchanged, or the version raised
-        if: steps.changes.outputs.engine != 'false'
+        if: needs.behaviour-changes.outputs.engine != 'false'
         run: |
           if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             echo "::error::Cannot read the base commit, so the defaults cannot be compared."
@@ -183,15 +313,16 @@ jobs:
           node tools/gate/defaults-check.mjs "$RUNNER_TEMP/base/build/ant.wasm" build/ant.wasm \
             --old-root "$RUNNER_TEMP/base" --new-root . "${revert[@]}"
 
-      - name: All behaviour scenarios, 10 seeds, against the baseline
-        if: steps.changes.outputs.run != 'false'
+      - name: Results of the parts
+        if: needs.behaviour-changes.outputs.run != 'false'
+        # actions/download-artifact v8.0.2
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: behaviour-part-*
+          path: build/parts
+
+      - name: Every scenario against the baseline
+        if: needs.behaviour-changes.outputs.run != 'false'
         run: |
-          # run.mjs exits 0 when all pass and 1 when a scenario failed, as the known failure does: then the baseline decides.
-          rm -f build/scenarios.json
-          status=0
-          node scenarios/run.mjs --no-bench --jobs 3 || status=$?
-          if [ "$status" -gt 1 ]; then
-            echo "::error::The scenario runner stopped with exit status $status."
-            exit 1
-          fi
+          node scenarios/parts.mjs join build/scenarios.json build/parts/behaviour-part-*/scenarios.json
           node scenarios/check-baseline.mjs

@@ -7,12 +7,16 @@ import {
   ANT_STRIDE,
   BRAIN,
   DEFAULT_HEIGHT,
+  CREATURE_STRIDE,
   DEFAULT_WIDTH,
   GENES,
   INPUT,
+  MAX_HEAPS,
+  MAX_WALLS,
   NEST_COLS,
   NEST_ROWS,
   SETTING,
+  SPAWN_SPIDER,
   THING_KIND,
   STAT,
   STATS_LEN,
@@ -23,6 +27,7 @@ import {
   assertEraseAllFood,
   assertEraseFoodAt,
   assertNoSpawnedFood,
+  DROPPED_FOOD,
   placedOrSpawnedHeaps,
   assertScentFieldPresent,
   assertScentFieldZero,
@@ -43,10 +48,11 @@ import {
   readStatsOrThrow,
   sampleCorridors,
 } from "./lib.mjs";
+import { REACTION, SHORT, judge, pairWorld, quietChecks } from "./foreign-scent.mjs";
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 11;
+export const RULES_VERSION = 22;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
@@ -1575,6 +1581,494 @@ export const digBranchesScenario = scenario({
   },
 });
 
+// ---------------------------------------------------------------------------
+// 9. spider-group (docs/defence.md, sections 2, 3 and 8). Written before the engine had a spider.
+// ---------------------------------------------------------------------------
+// Key 13: ants may fight. Mood bytes: 0 calm, 1 coming, 2 biting, 3 fleeing.
+const FIGHT_KEY = 13;
+const SPIDER_DISTANCE = 40;
+// A spider stays 90 s at most.
+const SPIDER_TICKS = 2700;
+const SPIDER_SENSE = 24;
+
+// The shared loader keeps these optional, so that it still loads an older engine. This scenario needs them.
+const SPIDER_EXPORTS = ["ant_read_creatures", "ant_read_moods"];
+
+/** One colony of `ants` ants and one spider 40 units from the nest. Null if the engine has no spider. */
+function spiderFight(engine, seed, quick, ants, fight) {
+  const have = new Set(WebAssembly.Module.exports(engine.module).map((x) => x.name));
+  if (!SPIDER_EXPORTS.every((name) => have.has(name))) return null;
+  const { width, height } = worldDims(quick);
+  const w = createOrThrow(engine, { seed, width, height, maxAnts: ants, colonies: 1 });
+  try {
+    assertSet(w, 0, SETTING.FORAGER_SHARE, 1, "FORAGER_SHARE");
+    assertSet(w, 0, SETTING.START_ADULTS, ants, "START_ADULTS");
+    if (!fight && !w.set(0, FIGHT_KEY, 0)) return null;
+    const nest = findNest(w, 0);
+    const angle = ((seed % 8) * Math.PI) / 4;
+    const x = nest.x + SPIDER_DISTANCE * Math.cos(angle);
+    const y = nest.y + SPIDER_DISTANCE * Math.sin(angle);
+    if (!w.input(SPAWN_SPIDER, x, y, 1)) return null;
+
+    const spider = new Float32Array(CREATURE_STRIDE);
+    const buf = new Float32Array(ants * ANT_STRIDE);
+    const moods = new Uint8Array(ants);
+    if (w.readCreatures(spider) !== 1) throw new Error("the released spider cannot be read");
+    let fighting = 0;
+    let unseen = 0;
+    let tick = 0;
+    while (tick < SPIDER_TICKS) {
+      w.step(1);
+      tick++;
+      const there = w.readCreatures(spider);
+      const n = w.readAnts(buf);
+      if (w.readMoods(moods) !== n) throw new Error("readMoods and readAnts disagree on the ants");
+      for (let i = 0; i < n; i++) {
+        if (moods[i] !== 1 && moods[i] !== 2) continue;
+        fighting++;
+        const d = there ? Math.hypot(buf[i * ANT_STRIDE] - spider[1], buf[i * ANT_STRIDE + 1] - spider[2]) : Infinity;
+        if (d > SPIDER_SENSE + 0.01) unseen++;
+      }
+      if (!there) break;
+    }
+    // The engine's own count: a spider that walked off is not a kill.
+    const killed = w.readSpiderKills() > 0;
+    return { killed, ticks: tick, alive: getAlive(w), fighting, unseen };
+  } finally {
+    w.free();
+  }
+}
+
+export const spiderGroupScenario = scenario({
+  name: "spider-group",
+  passRule:
+    "one colony, key 5 = 1, a spider released 40 units from the nest, up to 2700 ticks: 40 ants kill it in >= 90% seeds; 6 ants kill it in <= 10% seeds; with key 13 = 0, 40 ants kill it in no seed and no ant is ever coming or biting; a kill is the engine's count of spiders killed; on every tick every ant that is coming or biting is within 24 units of a spider, and each 40-ant run has such an ant",
+  runSeed(engine, seed, quick) {
+    const large = spiderFight(engine, seed, quick, 40, true);
+    const small = large && spiderFight(engine, seed, quick, 6, true);
+    const control = small && spiderFight(engine, seed, quick, 40, false);
+    return control ? { seed, large, small, control } : { seed, refused: true };
+  },
+  aggregate(perSeed) {
+    const names = ["fortyKill", "sixDoNot", "noFightNoKill", "fightersSenseIt"];
+    const refused = perSeed.filter((r) => r.refused).length;
+    if (refused) {
+      return {
+        clauses: Object.fromEntries(names.map((name) => [name, false])),
+        summary: `the engine has no spider: it refused it in ${refused}/${perSeed.length} seeds`,
+        metrics: {},
+      };
+    }
+    const n = perSeed.length;
+    const kills = (key) => perSeed.filter((r) => r[key].killed).length;
+    const sum = (k) => perSeed.reduce((a, r) => a + r.large[k] + r.small[k] + r.control[k], 0);
+    return {
+      clauses: {
+        fortyKill: kills("large") >= Math.ceil(n * 0.9),
+        sixDoNot: kills("small") <= Math.floor(n * 0.1),
+        noFightNoKill: kills("control") === 0 && perSeed.every((r) => r.control.fighting === 0),
+        fightersSenseIt: sum("unseen") === 0 && perSeed.every((r) => r.large.fighting > 0),
+      },
+      summary:
+        `40 ants killed it in ${kills("large")}/${n}, 6 ants in ${kills("small")}/${n}, 40 ants that may not fight in ${kills("control")}/${n}; ` +
+        `median alive at the end ${fmt(median(perSeed.map((r) => r.large.alive)), 0)} of 40; ` +
+        `${sum("fighting")} fighting ant-ticks, ${sum("unseen")} of them out of sensing range`,
+      metrics: { large: kills("large"), small: kills("small"), control: kills("control"), unseen: sum("unseen") },
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// 13. full-map (issue 75): a full list of one kind leaves room for the others. Written before the fix.
+// ---------------------------------------------------------------------------
+// The ten fixed seeds 101 to 110 are the worlds 601 to 610, used by nothing else.
+const MAP_SEED_OFFSET = 500;
+// Six minutes are enough: without its own limits no seed sees a new heap at all, and a new heap in every two
+// minutes of the first six is what a ten-minute run of the same world saw too.
+const MAP_TICKS = 10800;
+const QUICK_MAP_TICKS = 3600;
+// A new heap must appear in every two minutes.
+const MAP_WINDOW = 3600;
+const MAP_LOOK = 150;
+const MAP_WALL_RADIUS = 8;
+
+// Along the top and bottom edges, where they shut nothing in.
+const EDGE_WALLS = Array.from({ length: 256 }, (_, i) => [4 + Math.floor(i / 2) * 8, i % 2 ? 632 : 8]);
+// A 20 by 13 grid over the whole map, in an order that stays spread out wherever it stops.
+const SPREAD_WALLS = Array.from({ length: 260 }, (_, i) => {
+  const k = (i * 97) % 260;
+  return [((k % 20) + 0.5) * 51.2, (Math.floor(k / 20) + 0.5) * (640 / 13)];
+});
+
+const countKind = (w, kind) =>
+  readAllThings(w).filter((t) => t.kind === kind && t.colony !== DROPPED_FOOD).length;
+
+function mapWorld(engine, seed) {
+  return createOrThrow(engine, { seed: seed + MAP_SEED_OFFSET, colonies: 2 });
+}
+
+/** Adds walls at every place that takes one, and returns how many the world holds. */
+function addWalls(w, places) {
+  for (const [x, y] of places) w.input(INPUT.ADD_WALL, x, y, MAP_WALL_RADIUS);
+  return countKind(w, THING_KIND.WALL);
+}
+
+/** Walls first, then six minutes. Which two-minute windows saw a new heap, and who is left. */
+function liveWithWalls(engine, seed, quick, places) {
+  const w = mapWorld(engine, seed);
+  try {
+    const walls = addWalls(w, places);
+    const key = (t) => `${t.x},${t.y}`;
+    const seen = new Set(placedOrSpawnedHeaps(w).map(key));
+    const ticks = quick ? QUICK_MAP_TICKS : MAP_TICKS;
+    const windows = new Array(ticks / MAP_WINDOW).fill(0);
+    for (let t = 0; t < ticks; t += MAP_LOOK) {
+      w.step(MAP_LOOK);
+      for (const heap of placedOrSpawnedHeaps(w)) {
+        if (!seen.has(key(heap))) windows[Math.floor(t / MAP_WINDOW)]++;
+        seen.add(key(heap));
+      }
+    }
+    return { walls, windows, alive: [getAlive(w, 0), getAlive(w, 1)] };
+  } finally {
+    w.free();
+  }
+}
+
+/** Fill one kind until the engine refuses it, then add the other by hand. */
+function fillOne(engine, seed, fill) {
+  const w = mapWorld(engine, seed);
+  try {
+    if (fill === "walls") {
+      const full = addWalls(w, [...EDGE_WALLS, [512, 40]]);
+      return { full, other: w.input(INPUT.ADD_FOOD, 512, 100, 100) };
+    }
+    for (let i = 0; i < 2 * MAX_HEAPS; i++) w.input(INPUT.ADD_FOOD, 8 + (i % 100) * 10, 40 + Math.floor(i / 100) * 10, 2);
+    return { full: countKind(w, THING_KIND.FOOD), other: w.input(INPUT.ADD_WALL, 512, 600, MAP_WALL_RADIUS) };
+  } finally {
+    w.free();
+  }
+}
+
+export const fullMapScenario = scenario({
+  name: "full-map",
+  passRule:
+    "two colonies, 1024x640, 10800 ticks, worlds 601 to 610: with 256 walls of radius 8 along the edges a new food heap appears in every two minutes and both colonies are alive at the end in >= 90% seeds; 256 walls still let food be added and 256 heaps still let a wall be added, in every seed; with walls of radius 8 spread over the map until no more are accepted a new heap appears in every two minutes in every seed",
+  runSeed(engine, seed, quick) {
+    return {
+      seed,
+      edges: liveWithWalls(engine, seed, quick, EDGE_WALLS),
+      wallsFull: fillOne(engine, seed, "walls"),
+      heapsFull: fillOne(engine, seed, "heaps"),
+      spread: liveWithWalls(engine, seed, quick, SPREAD_WALLS),
+    };
+  },
+  aggregate(perSeed) {
+    const n = perSeed.length;
+    const fed = (r) => r.windows.every((heaps) => heaps > 0);
+    const edges = perSeed.filter((r) => fed(r.edges) && r.edges.alive.every((a) => a > 0)).length;
+    const hand = perSeed.filter(
+      (r) => r.wallsFull.full === MAX_WALLS && r.wallsFull.other && r.heapsFull.full === MAX_HEAPS && r.heapsFull.other,
+    ).length;
+    const spread = perSeed.filter((r) => fed(r.spread)).length;
+    const range = (values) => `${Math.min(...values)} to ${Math.max(...values)}`;
+    return {
+      clauses: { edgeWalls: edges >= Math.ceil(n * 0.9), addByHand: hand === n, spreadWalls: spread === n },
+      summary:
+        `walls on the edges: food and both colonies in ${edges}/${n} (walls taken ${range(perSeed.map((r) => r.edges.walls))}); ` +
+        `one kind full, the other added by hand: ${hand}/${n}; walls spread: a heap every two minutes in ${spread}/${n} ` +
+        `(walls taken ${range(perSeed.map((r) => r.spread.walls))})`,
+      metrics: { edges, hand, spread },
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// 14. turn-at-edges (issue 82): no edge or wall turns an ant faster than its own limit. Written before the change.
+// ---------------------------------------------------------------------------
+// The ten fixed seeds 101 to 110 are the worlds 701 to 710, used by nothing else.
+const EDGE_SEED_OFFSET = 600;
+const EDGE_TICKS = 9000;
+const EDGE_WALL_TICKS = 3000;
+const EDGE_MAX_ANTS = 5000;
+const EDGE_BAND = 20;
+// An ant is kept this far inside the map (docs/contract.md, "Walls").
+const EDGE_MARGIN = 2;
+// Room for rounding in 32-bit floats.
+const ROUNDING = 1e-3;
+// Without a wall, an ant on the engine of f3f6b38 is near the edge for 2.46% of the time (worlds 701 to
+// 704). An even spread over the map is 9.91%. The limit is about twice today's share and half the even one.
+const EDGE_SHARE_LIMIT = 0.05;
+// The same four runs brought home 20,678 loads, 5,170 a world. The floor is 90% of that.
+const EDGE_FOOD_FLOOR = 4653;
+// The slowest gene turns 0.05 a tick, so a full circle takes 126 ticks. Two circles is stuck.
+const STILL_LIMIT = 252;
+const STILL_RADIUS = 4;
+
+// Single walls, two that meet, walls against the edges and one in a corner of the map.
+const TURN_WALLS = [
+  ...Array.from({ length: 60 }, (_, i) => [((i % 10) + 0.5) * 102.4, (Math.floor(i / 10) + 0.5) * 106.6, 10 + (i % 3) * 6]),
+  [0, 200, 20], [18, 236, 20], [1024, 400, 25], [512, 0, 30], [560, 0, 30], [300, 640, 20], [340, 640, 21], [0, 0, 12],
+];
+
+/** Follows every ant outside a nest, tick by tick. Colony 0 has the rules brain, colony 1 the network. */
+function watchTurns(engine, seed, ticks, places) {
+  const w = createOrThrow(engine, {
+    seed: seed + EDGE_SEED_OFFSET, colonies: 2, maxAnts: EDGE_MAX_ANTS, brain0: BRAIN.RULES, brain1: BRAIN.NET,
+  });
+  try {
+    for (const [x, y, r] of places) w.input(INPUT.ADD_WALL, x, y, r);
+    const walls = readAllThings(w).filter((t) => t.kind === THING_KIND.WALL);
+    const buf = new Float32Array(EDGE_MAX_ANTS * ANT_STRIDE);
+    const genes = new Float32Array(GENES);
+    const limits = new Map();
+    let before = new Map();
+    let outside = 0;
+    let near = 0;
+    let tooFar = 0;
+    let largest = 0;
+    let largestFoodTurn = 0;
+    let astray = 0;
+    let still = 0;
+    for (let t = 0; t < ticks; t++) {
+      w.step(1);
+      const n = w.readAnts(buf);
+      const now = new Map();
+      for (let i = 0; i < n; i++) {
+        const o = i * ANT_STRIDE;
+        const state = buf[o + 3];
+        if (state === ANT_STATE.NEST) continue;
+        const x = buf[o];
+        const y = buf[o + 1];
+        const heading = buf[o + 2];
+        const id = buf[o + 7];
+        const edge = Math.min(x, y, w.width - x, w.height - y);
+        outside++;
+        if (edge <= EDGE_BAND) near++;
+        if (edge < EDGE_MARGIN - ROUNDING || walls.some((q) => Math.hypot(q.x - x, q.y - y) < q.size)) astray++;
+        const ant = { state, heading, x, y, since: t };
+        const old = before.get(id);
+        if (old) {
+          let turn = Math.abs(heading - old.heading) % (2 * Math.PI);
+          if (turn > Math.PI) turn = 2 * Math.PI - turn;
+          if (old.state !== state) {
+            // An ant turns round when it picks up or drops food: reported, not judged.
+            largestFoodTurn = Math.max(largestFoodTurn, turn);
+          } else {
+            if (!limits.has(id)) {
+              if (!w.readGenes(id, genes)) throw new Error(`no genes for ant ${id}`);
+              // The most the engine lets this ant turn in open ground: its turn rate and its wander.
+              limits.set(id, 0.05 + 0.24 * genes[3] + 0.04 + 0.2 * genes[4]);
+            }
+            largest = Math.max(largest, turn);
+            if (turn > limits.get(id) + ROUNDING) tooFar++;
+          }
+          if (Math.hypot(x - old.x0, y - old.y0) < STILL_RADIUS) {
+            ant.since = old.since;
+            ant.x0 = old.x0;
+            ant.y0 = old.y0;
+          }
+        }
+        ant.x0 ??= x;
+        ant.y0 ??= y;
+        still = Math.max(still, t - ant.since);
+        now.set(id, ant);
+      }
+      before = now;
+    }
+    if (outside === 0) throw new Error("no ant went outside");
+    return {
+      walls: walls.length, share: near / outside, tooFar, largest, largestFoodTurn, astray, still,
+      delivered: getDelivered(w, 0) + getDelivered(w, 1), alive: [getAlive(w, 0), getAlive(w, 1)],
+    };
+  } finally {
+    w.free();
+  }
+}
+
+export const turnAtEdgesScenario = scenario({
+  name: "turn-at-edges",
+  passRule:
+    "two colonies (rules, network), 1024x640, worlds 701 to 710, 9000 ticks without walls and 3000 with walls: in every seed no ant outside turns more in one tick than its own turn rate plus wander, except on the tick it picks up or drops food; no ant is ever nearer than 2 units to the edge or inside a wall; no ant stays within 4 units for more than 252 ticks; without walls: ants are within 20 units of the edge for at most 5% of their time over all seeds, median food delivered by both colonies >= 4653; with and without walls: both colonies have >= 50 ants at the end in >= 90% seeds",
+  runSeed(engine, seed, quick) {
+    return {
+      seed,
+      open: watchTurns(engine, seed, quick ? EDGE_TICKS / 10 : EDGE_TICKS, []),
+      walled: watchTurns(engine, seed, quick ? EDGE_WALL_TICKS / 10 : EDGE_WALL_TICKS, TURN_WALLS),
+    };
+  },
+  aggregate(perSeed) {
+    const runs = perSeed.flatMap((r) => [r.open, r.walled]);
+    const sum = (k) => runs.reduce((a, r) => a + r[k], 0);
+    const most = (k) => Math.max(...runs.map((r) => r[k]));
+    const share = mean(perSeed.map((r) => r.open.share));
+    const food = median(perSeed.map((r) => r.open.delivered));
+    const lived = (r) => [...r.open.alive, ...r.walled.alive].every((a) => a >= 50);
+    return {
+      clauses: {
+        turnsInLimit: sum("tooFar") === 0,
+        staysOnMap: sum("astray") === 0,
+        neverStuck: most("still") <= STILL_LIMIT,
+        edgeNotCrowded: share <= EDGE_SHARE_LIMIT,
+        foodComesHome: food >= EDGE_FOOD_FLOOR,
+        coloniesLive: atLeast(perSeed, 0.9, lived),
+      },
+      summary:
+        `${sum("tooFar")} turns past an ant's own limit, largest ${fmt(most("largest"))} rad (at food or nest, not judged: ${fmt(most("largestFoodTurn"))}); ` +
+        `${sum("astray")} ant-ticks off the map or in a wall; longest stay ${most("still")} ticks; ` +
+        `near the edge ${fmt(100 * share)}% of the time; food ${fmt(food, 0)}; both colonies live, with and without walls, in ${perSeed.filter(lived).length}/${perSeed.length}`,
+      metrics: { tooFar: sum("tooFar"), astray: sum("astray"), still: most("still"), share, food },
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// 15. nurses (issue 71). Written before the engine had nurses.
+// ---------------------------------------------------------------------------
+// Key 24 = 1: larvae need resting ants to care for them.
+// Near is Meadow: six heaps of 40 on a ring of 70 to 135 and one more every 8 s. Far is one heap of 6000,
+// 230 units left or right.
+const NURSE_KEY = 24;
+// The ten fixed seeds 101 to 110 are the worlds 1101 to 1110, used by nothing else.
+const NURSE_SEED_OFFSET = 1000;
+const NURSE_TICKS = 7200;
+const QUICK_NURSE_TICKS = 1800;
+const SHARES = [0.1, 0.25, 0.35, 0.5, 0.7, 1];
+const DEFAULT_SHARE = 0.35;
+
+/** The default colony alone with this share outside (key 5), or null if the engine refuses key 24. */
+function nurseRun(engine, seed, quick, world, share) {
+  const w = createOrThrow(engine, { seed: seed + NURSE_SEED_OFFSET, width: 640, height: 400, colonies: 1 });
+  try {
+    if (!w.set(0, NURSE_KEY, 1)) return null;
+    assertSet(w, 0, SETTING.FOOD_SPAWN, 0, "FOOD_SPAWN");
+    assertSet(w, 0, SETTING.FORAGER_SHARE, share, "FORAGER_SHARE");
+    const nest = findNest(w, 0);
+    assertEraseAllFood(w);
+    let state = (seed + NURSE_SEED_OFFSET) >>> 0;
+    const random = () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(state ^ (state >>> 15), state | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const meadowHeap = () => {
+      const angle = random() * 2 * Math.PI;
+      const distance = 70 + random() * 65;
+      w.input(INPUT.ADD_FOOD, nest.x + distance * Math.cos(angle), nest.y + distance * Math.sin(angle), 40);
+    };
+    if (world === "near") {
+      for (let i = 0; i < 6; i++) meadowHeap();
+    } else {
+      const angle = (random() < 0.5 ? 0 : Math.PI) + (random() - 0.5) * 0.6;
+      assertAddFood(w, nest.x + 230 * Math.cos(angle), nest.y + 230 * Math.sin(angle), 6000, "the far heap");
+    }
+    const start = getAlive(w);
+    const ticks = quick ? QUICK_NURSE_TICKS : NURSE_TICKS;
+    for (let t = 0; t < ticks; t += 240) {
+      if (world === "near" && t > 0) meadowHeap();
+      w.step(Math.min(240, ticks - t));
+    }
+    const stats = readStatsOrThrow(w, 0, new Float32Array(23));
+    const food = stats[STAT.TOTAL_FOOD_DELIVERED];
+    const size = (stats[21] * 16777216 + stats[22]) / ticks;
+    const deaths = stats[STAT.TOTAL_DEATHS];
+    const lives = deaths > 0 ? stats[20] / deaths : 1;
+    return { score: food ** 0.4 * size ** 0.4 * lives ** 0.2, food, start, end: stats[STAT.ANTS_ALIVE] };
+  } finally {
+    w.free();
+  }
+}
+
+export const nursesScenario = scenario({
+  name: "nurses",
+  passRule:
+    "key 24 = 1, the default colony alone on 640x400, a Near world (heaps of 40 close by) and a Far world (one heap of 6000 at 230 units), 7200 ticks, worlds 1101 to 1110, shares outside 0.1, 0.25, 0.35, 0.5, 0.7 and 1, score food^0.4 x adults^0.4 x lives^0.2, best = highest mean score over the seeds: in both worlds the best share is neither 0.1 nor 1; it is at least as high in Far as in Near; in both, share 1 scores >= 10% under the best in >= 80% seeds; at share 0.35 the colony ends with more adults than it started with on average, in both worlds, and is alive in every seed",
+  runSeed(engine, seed, quick) {
+    const out = { seed, near: [], far: [] };
+    for (const world of ["near", "far"]) {
+      for (const share of SHARES) {
+        const run = nurseRun(engine, seed, quick, world, share);
+        if (!run) return { seed, refused: true };
+        out[world].push(run);
+      }
+    }
+    return out;
+  },
+  aggregate(perSeed) {
+    const names = ["bestInside", "farNotLower", "allOutLoses", "defaultGrows", "defaultLives"];
+    const refused = perSeed.filter((r) => r.refused).length;
+    if (refused) {
+      return {
+        clauses: Object.fromEntries(names.map((name) => [name, false])),
+        summary: `the engine has no nurses: it refused key 24 in ${refused}/${perSeed.length} seeds`,
+        metrics: {},
+      };
+    }
+    const n = perSeed.length;
+    const worlds = ["near", "far"];
+    const at = SHARES.indexOf(DEFAULT_SHARE);
+    const scores = {};
+    const best = {};
+    const behind = {};
+    const adults = {};
+    for (const world of worlds) {
+      scores[world] = SHARES.map((_, i) => mean(perSeed.map((r) => r[world][i].score)));
+      best[world] = scores[world].indexOf(Math.max(...scores[world]));
+      behind[world] = perSeed.filter((r) => r[world].at(-1).score <= 0.9 * r[world][best[world]].score).length;
+      adults[world] = [mean(perSeed.map((r) => r[world][at].start)), mean(perSeed.map((r) => r[world][at].end))];
+    }
+    const alive = perSeed.filter((r) => worlds.every((world) => r[world][at].end > 0)).length;
+    const list = (values) => values.map((v) => fmt(v, 0)).join("/");
+    return {
+      clauses: {
+        bestInside: worlds.every((world) => best[world] > 0 && best[world] < SHARES.length - 1),
+        farNotLower: best.far >= best.near,
+        allOutLoses: worlds.every((world) => behind[world] >= Math.ceil(n * 0.8)),
+        defaultGrows: worlds.every((world) => adults[world][1] > adults[world][0]),
+        defaultLives: alive === n,
+      },
+      summary:
+        `best share near ${SHARES[best.near]}, far ${SHARES[best.far]} (mean scores by share: near ${list(scores.near)}, far ${list(scores.far)}); ` +
+        `share 1 10% behind in ${behind.near} near and ${behind.far} far; adults at share ${DEFAULT_SHARE}: near ${list(adults.near)}, far ${list(adults.far)}, alive ${alive}/${n}`,
+      metrics: { near: SHARES[best.near], far: SHARES[best.far], behindNear: behind.near, behindFar: behind.far },
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// 15. foreign-scent (issue 83, part 2): avoid, ignore and approach. Written before the engine had the trait.
+// ---------------------------------------------------------------------------
+// The ten fixed seeds 101 to 110 are the worlds 1301 to 1310 and 1401 to 1410, used by nothing else.
+const FOREIGN_OFFSETS = [1200, 1300];
+
+export const foreignScentScenario = scenario({
+  name: "foreign-scent",
+  passRule:
+    "two equal colonies with the same gene 67, 640x400, no starting heaps, 3600 ticks, worlds 1301 to 1310 and 1401 to 1410: mean shared ground of the ants at -1 is <= 80% of that at 0 and lower in >= 70% of worlds, at 1 it is >= 120% and higher in >= 70%; at each value colony 0 scores 25% to 75% of the points; at -1 and at 1 at most one colony fewer than at 0 has 50 ants or more; at -1 both together bring home >= 90% of the food at 0; without founder genes gene 67 stays 0 in every ant, with key 3 at 1; one colony has the same ants and stats at -1, 0 and 1",
+  runSeed(engine, seed, quick) {
+    const arms = {};
+    for (const [name, r] of Object.entries(REACTION)) {
+      arms[name] = FOREIGN_OFFSETS.slice(0, quick ? 1 : 2).map((offset) => pairWorld(engine, seed + offset, SHORT, [r, r]));
+      if (arms[name].includes(null)) return { seed, refused: true };
+    }
+    return { seed, arms, quiet: quietChecks(engine, seed) };
+  },
+  aggregate(perSeed) {
+    if (perSeed.some((r) => r.refused)) {
+      const names = ["avoid", "approach", "noSideWins", "survives", "foodHolds", "zeroStays", "oneColonySame"];
+      return {
+        clauses: Object.fromEntries(names.map((name) => [name, false])),
+        summary: `the engine has no such trait: it lost gene 67 in ${perSeed.filter((r) => r.refused).length}/${perSeed.length} seeds`,
+        metrics: {},
+      };
+    }
+    const res = judge(Object.fromEntries(Object.keys(REACTION).map((k) => [k, perSeed.flatMap((r) => r.arms[k])])));
+    for (const key of ["zeroStays", "oneColonySame"]) res.clauses[key] = perSeed.every((r) => r.quiet[key]);
+    return res;
+  },
+});
+
 export const ALL_SCENARIOS = [
   determinismScenario,
   trailScenario,
@@ -1587,4 +2081,9 @@ export const ALL_SCENARIOS = [
   queenScenario,
   digSizeScenario,
   digBranchesScenario,
+  spiderGroupScenario,
+  fullMapScenario,
+  turnAtEdgesScenario,
+  foreignScentScenario,
+  nursesScenario,
 ];

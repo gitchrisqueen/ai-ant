@@ -119,6 +119,7 @@ input[type="range"] {
   width: 100%;
   accent-color: var(--accent-a);
   cursor: pointer;
+  background: transparent; /* the browser's own white or grey is no colour of the page */
 }
 
 /* Top header bar */
@@ -184,11 +185,6 @@ input[type="range"] {
   min-height: 30px;
 }
 
-.mode-btn.is-coming {
-  color: var(--muted);
-  border-style: dashed;
-}
-
 .transport {
   display: flex;
   flex-wrap: wrap;
@@ -231,27 +227,36 @@ input[type="range"] {
   font-size: 12px;
 }
 
-/* Main workspace layout */
+/* Main workspace layout: the field and what belongs to it, and Settings beside them when open */
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  min-height: calc(100vh - 50px);
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  align-items: start;
 }
 
-/* Colony stage */
+/* Colony stage. app.js puts its parts in the order they are read in at each width. */
 .stage-col {
-  display: flex;
-  flex-direction: column;
+  /* The height of everything on a desktop screen that is not the field, so that the tools and both colonies stay in view */
+  --chrome: 250px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   min-width: 0;
-  padding: 12px 14px 14px;
-  gap: 8px;
+  padding: 10px 14px 14px;
+  gap: 8px 12px;
+}
+
+.stage-col > * {
+  grid-column: 1 / -1;
+  min-width: 0;
 }
 
 .stage-frame {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 10;
-  max-height: calc(100vh - 116px);
+  justify-self: center;
   border: 1px solid var(--border-strong);
   background: var(--panel);
   overflow: hidden;
@@ -299,12 +304,272 @@ input[type="range"] {
   font-size: 12px;
 }
 
-/* Side instrument column */
+/* The three first steps, and the line that labels the fast start */
+.first-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 7px 12px;
+  font-size: 15px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent-a);
+}
+
+.first-steps[hidden],
+.first-steps button[hidden] {
+  display: none;
+}
+
+.first-steps p {
+  flex: 1 1 280px;
+  margin: 0;
+}
+
+.first-steps strong {
+  margin-right: 6px;
+  font: 600 17px var(--font-serif);
+}
+
+.tip-count {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.primary-btn {
+  font-weight: 600;
+  background: var(--btn-active-bg);
+  color: var(--btn-active-ink);
+  border-color: var(--btn-active-bg);
+}
+
+button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
+  background: var(--btn-active-bg);
+  opacity: 0.88;
+}
+
+.primary-btn[aria-pressed="true"] {
+  outline: 2px solid var(--accent-a);
+  outline-offset: -4px;
+}
+
+.field-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.field-tools .tool-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.brush-row {
+  width: 132px;
+}
+
+.brush-row .slider-head {
+  font-size: 11.5px;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.field-tools .tool-btn {
+  gap: 8px;
+}
+
+.field-tools .zoom-group {
+  margin-left: auto;
+}
+
+.field-tools .nest-toggle {
+  font-size: 12px;
+  min-height: 32px;
+}
+
+.key-help-btn {
+  font-size: 12px;
+  min-height: 26px;
+  padding: 2px 8px;
+}
+
+.colony-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.colony-line {
+  flex: 1 1 320px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 18px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent-a);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.colony-line.col-b {
+  border-left-color: var(--accent-b);
+}
+
+.colony-line .colony-name {
+  margin-right: auto;
+  color: var(--ink);
+}
+
+.colony-line b {
+  font: 600 16px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.field-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field-notes:not(:has(.field-help.is-shown, #field-full:not(:empty))) {
+  margin-top: -8px; /* nothing to read here, so it takes no gap */
+}
+
+/* The long keyboard text is for screen readers until "Keyboard help" shows it */
+.field-help:not(.is-shown) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Settings */
 .instruments {
   background: var(--panel);
   border-left: 1px solid var(--border);
   display: flex;
   flex-direction: column;
+}
+
+.instruments[hidden] {
+  display: none;
+}
+
+.instruments > * {
+  flex: none;
+}
+
+.settings-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-head h2 {
+  margin: 0;
+  font: 600 17px var(--font-serif);
+}
+
+.settings-foot {
+  padding: 11px 14px;
+}
+
+.about {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.seed-section .btn-row {
+  align-items: center;
+}
+
+@media (min-width: 1025px) {
+  .workspace.has-settings {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+
+  .instruments {
+    position: sticky;
+    top: 0;
+    max-height: 100vh;
+    overflow-y: auto;
+  }
+
+  .stage-col.has-nest {
+    grid-template-columns: minmax(0, min(68%, calc((100vh - var(--chrome)) * 1.6))) minmax(0, 1fr);
+  }
+
+  .stage-col.has-nest > .stage-frame,
+  .stage-col.has-nest > .nest-panel {
+    grid-column: auto;
+  }
+
+  /* The nest stands as high as the field, never higher */
+  .stage-col.has-nest > .nest-panel {
+    contain: size;
+    align-self: stretch;
+    overflow-y: auto;
+  }
+
+  .stage-col:has(> .first-steps:not([hidden])) {
+    --chrome: 304px;
+  }
+
+  .stage-col:not(.has-nest) > .stage-frame {
+    max-width: calc((100vh - var(--chrome)) * 1.6);
+  }
+}
+
+/* Narrower screens: Settings is a sheet at the foot, so that the field stays in view above it */
+@media (max-width: 1024px) {
+  .instruments {
+    position: fixed;
+    z-index: 20;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 46vh;
+    height: 46dvh;
+    overflow-y: auto;
+    border-left: none;
+    border-top: 2px solid var(--border-strong);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .workspace.has-settings {
+    padding-bottom: 46vh;
+    padding-bottom: 46dvh;
+  }
+}
+
+/* On a phone the field is short, so the sheet can take all the room under it */
+@media (max-width: 640px) {
+  .instruments {
+    height: max(46vh, calc(100vh - 290px));
+    height: max(46dvh, calc(100dvh - 290px));
+  }
+
+  .workspace.has-settings {
+    padding-bottom: max(46dvh, calc(100dvh - 290px));
+  }
 }
 
 .inst-section {
@@ -458,12 +723,6 @@ input[type="range"] {
 }
 
 /* Tool palette */
-.tool-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
-}
-
 .tool-btn {
   display: flex;
   align-items: center;
@@ -536,15 +795,132 @@ input[type="range"] {
   gap: 4px;
 }
 
-.legend-line {
-  display: inline-block;
-  width: 12px;
-  height: 2px;
+/* Trait bars: colony A is the upper bar in each track, colony B the lower one */
+.kind-key {
+  width: 14px;
+  height: 7px;
 }
 
-.legend-line.dashed {
-  border-top: 2px dashed currentColor;
-  height: 0;
+.kind-key.a,
+.kind-bar.a {
+  background: var(--accent-a);
+}
+
+.kind-key.b,
+.kind-bar.b {
+  background: var(--accent-b);
+}
+
+.kind-key.queen {
+  width: 2px;
+  background: var(--ink);
+}
+
+.kind-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.kind-row,
+.kind-axis {
+  display: grid;
+  grid-template-columns: 118px 1fr;
+  column-gap: 8px;
+  align-items: center;
+  font-size: 12px;
+}
+
+.kind-row {
+  position: relative;
+  padding: 3px 0;
+}
+
+.kind-track {
+  position: relative;
+  height: 30px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.kind-track::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--border);
+}
+
+.kind-bar {
+  position: absolute;
+  height: 7px;
+  min-width: 3px;
+}
+
+.kind-bar.a {
+  top: 6px;
+}
+
+.kind-bar.b {
+  top: 15px;
+}
+
+.kind-mark {
+  position: absolute;
+  width: 2px;
+  height: 5px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+
+.kind-mark.a {
+  top: 0;
+}
+
+.kind-mark.b {
+  top: 23px;
+}
+
+.kind-off {
+  position: absolute;
+  left: 4px;
+  font-size: 11px;
+  line-height: 13px;
+  color: var(--muted);
+}
+
+.kind-off.a {
+  top: 1px;
+}
+
+.kind-off.b {
+  top: 14px;
+}
+
+.kind-axis {
+  grid-template-columns: 118px 1fr 1fr 1fr;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.kind-axis span:nth-child(1) {
+  grid-column: 2;
+}
+
+.kind-axis span:nth-child(2) {
+  text-align: center;
+}
+
+.kind-axis span:nth-child(3) {
+  text-align: right;
+}
+
+.kind-note {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 /* Ant Inspector */
@@ -612,16 +988,6 @@ input[type="range"] {
   color: var(--ink);
 }
 
-.strategist-meta {
-  font-size: 12px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  padding: 7px 9px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
 .strat-card {
   background: var(--bg);
   border: 1px solid var(--border);
@@ -634,10 +1000,6 @@ input[type="range"] {
 
 .strat-card.col-a {
   border-left-color: var(--accent-a);
-}
-
-.strat-card.col-b {
-  border-left-color: var(--accent-b);
 }
 
 .strat-head {
@@ -676,6 +1038,7 @@ input[type="range"] {
 }
 
 .strat-answer {
+  max-width: 72ch;
   font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.4;
@@ -718,7 +1081,8 @@ input[type="range"] {
 
 .arena-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
   gap: 14px;
 }
 
@@ -798,6 +1162,31 @@ input[type="range"]:disabled {
   resize: vertical;
 }
 
+.arena-ai {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.arena-box textarea.arena-ai-answer {
+  min-height: 72px;
+}
+
+.arena-ai textarea[hidden] {
+  display: none;
+}
+
+/* The message can hold a long name without a space. */
+.arena-ai-out {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.arena-ai-out[data-kind="bad"] {
+  color: var(--accent-a);
+}
+
 .arena-results {
   background: var(--panel);
   border: 1px solid var(--border);
@@ -821,30 +1210,95 @@ body:not(.is-watching) .watch-only {
 .watch-bar {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-bottom: 8px;
-  padding: 8px 12px;
+  gap: 4px;
+  padding: 7px 12px;
   background: var(--panel);
   border: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
 
 .watch-head,
-.watch-sides,
 .watch-actions,
 .watch-link {
   display: flex;
   flex-wrap: wrap;
 }
 
-.watch-head,
-.watch-sides {
-  gap: 4px 24px;
+.watch-head {
+  gap: 4px 20px;
   font-variant-numeric: tabular-nums;
 }
 
-.watch-sides strong {
-  margin-right: 10px;
+/* One line per colony, the score large */
+.watch-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 40px;
+  font-variant-numeric: tabular-nums;
+}
+
+.watch-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+.watch-who .swatch {
+  margin-right: 5px;
+}
+
+.watch-score {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.watch-score b {
+  margin-right: 3px;
+  font: 700 22px/1.2 var(--font-mono);
+  color: var(--ink);
+}
+
+@media (max-width: 640px) {
+  .watch-sides {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .watch-side {
+    flex-wrap: nowrap;
+  }
+
+  .watch-who {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .watch-score {
+    flex: none;
+  }
+
+  /* The bar is a scoreboard: its name is for screen readers, so that the clock and seed get the line */
+  .watch-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #view-glossary {
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  #glossary-terms dd {
+    line-height: 1.35;
+  }
 }
 
 .watch-text {
@@ -878,6 +1332,110 @@ body:not(.is-watching) .watch-only {
   min-width: 0;
 }
 
+.is-watching .stage-col {
+  --chrome: 340px;
+}
+
+/* Arena: the match first, the settings after it */
+.arena-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.arena-lead {
+  font-size: 15px;
+  max-width: 640px;
+}
+
+.arena-go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.arena-go .primary-btn {
+  padding: 12px 28px;
+  font-size: 16px;
+}
+
+.arena-go p {
+  margin: 0;
+}
+
+#arena-progress:empty {
+  display: none;
+}
+
+.arena-fold > summary {
+  cursor: pointer;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+}
+
+.arena-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.arena-fold > summary::before {
+  content: "+";
+  font-family: var(--font-mono);
+}
+
+.arena-fold[open] > summary::before {
+  content: "−";
+}
+
+.arena-fold > :not(summary) {
+  margin-top: 6px;
+}
+
+.arena-fold textarea {
+  display: block;
+}
+
+.arena-box .colony-name {
+  font: 600 18px var(--font-serif);
+}
+
+.arena-vs {
+  align-self: start;
+  margin-top: 46px;
+  font: 600 18px var(--font-serif);
+  color: var(--muted);
+}
+
+body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn-settings) {
+  display: none;
+}
+
+/* Glossary: six words first, the rest folded */
+.gloss-group > summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.gloss-group > summary::before {
+  content: "+";
+  font-family: var(--font-mono);
+}
+
+.gloss-group[open] > summary::before {
+  content: "−";
+}
+
+.gloss-group > summary h3 {
+  display: inline;
+}
+
 #view-arena > p {
   margin: 0;
 }
@@ -894,35 +1452,10 @@ body:not(.is-watching) .watch-only {
   overflow-wrap: anywhere;
 }
 
-/* On a touch phone the two tools a match allows are under the field, so the panel would be empty */
-@media (pointer: coarse) and (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
-  .is-watching .world-tools {
-    display: none;
-  }
-}
-
 /* Tablet breakpoint (<= 1024px) */
 @media (max-width: 1024px) {
-  .workspace {
-    grid-template-columns: 1fr;
-    min-height: auto;
-  }
-
   .stage-frame {
-    max-height: 62vh;
-  }
-
-  .instruments {
-    border-left: none;
-    border-top: 1px solid var(--border);
-    max-height: none;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
-
-  .inst-section {
-    border-right: 1px solid var(--border);
+    max-width: calc(62vh * 1.6);
   }
 }
 
@@ -943,20 +1476,44 @@ body:not(.is-watching) .watch-only {
     padding: 8px 10px 10px;
   }
 
-  .instruments {
-    grid-template-columns: 1fr;
+  .colony-strip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
   }
 
-  .inst-section {
-    border-right: none;
+  .colony-line {
+    flex-direction: column;
+    padding: 7px 9px;
+  }
+
+  .colony-strip:has(.colony-line.hidden) > .colony-line {
+    grid-column: 1 / -1;
   }
 
   .arena-grid {
     grid-template-columns: 1fr;
+    align-items: stretch;
+  }
+
+  .arena-vs {
+    display: none;
+  }
+
+  .arena-go .primary-btn {
+    width: 100%;
+  }
+
+  #glossary-terms .glossary > div {
+    padding: 5px 4px;
+  }
+
+  #glossary-terms .glossary {
+    font-size: 13px;
   }
 }
 
-/* Charts under the world (app.js moves them there on wide screens) */
+/* Charts under the world */
 .stage-col .inst-section {
   border: 1px solid var(--border);
   background: var(--panel);
@@ -973,10 +1530,10 @@ body:not(.is-watching) .watch-only {
   height: 150px;
 }
 
-.source-list {
-  margin: 2px 0 0;
-  padding-left: 16px;
-  overflow-wrap: anywhere;
+@media (max-width: 640px) {
+  .stage-col .chart-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* The 2D drawing over a WebGL canvas that did not come back */
@@ -1084,13 +1641,6 @@ details.licence-link pre {
   display: none;
 }
 
-.planned {
-  margin-left: 4px;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
 .menu-btn,
 .quickbar,
 .touch-help {
@@ -1132,13 +1682,8 @@ details.licence-link pre {
     display: block;
   }
 
-  #field-help {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  .key-help-btn {
+    display: none;
   }
 }
 
@@ -1182,12 +1727,10 @@ details.licence-link pre {
   }
 
   .mode-nav,
-  .seed-control,
-  .seed-error,
   #btn-restart,
-  #btn-random-seed,
+  #btn-settings,
   #btn-theme,
-  .licence-link {
+  .about {
     order: 3;
   }
 
@@ -1197,19 +1740,11 @@ details.licence-link pre {
   }
 
   .topbar:not(.menu-open) .mode-nav,
-  .topbar:not(.menu-open) .seed-control,
-  .topbar:not(.menu-open) .seed-error,
   .topbar:not(.menu-open) #btn-restart,
-  .topbar:not(.menu-open) #btn-random-seed,
+  .topbar:not(.menu-open) #btn-settings,
   .topbar:not(.menu-open) #btn-theme,
-  .topbar:not(.menu-open) .licence-link,
-  .mode-btn.is-coming {
+  .topbar:not(.menu-open) .about {
     display: none;
-  }
-
-  .workspace {
-    grid-template-columns: 1fr;
-    min-height: 0;
   }
 
   .stage-col {
@@ -1217,12 +1752,19 @@ details.licence-link pre {
     gap: 6px;
   }
 
+  #section-inspector .inst-body,
+  #section-inspector .gene-bars {
+    gap: 3px;
+  }
+
   /* As wide as the screen, but short enough that the tools stay in view. dvh follows Safari's bars. */
   .stage-frame {
-    max-height: none;
     max-width: calc((100vh - 130px) * 1.6);
     max-width: calc((100dvh - 130px - env(safe-area-inset-top)) * 1.6);
-    margin-inline: auto;
+  }
+
+  .field-tools .zoom-group {
+    margin-left: 0;
   }
 
   .quickbar {
@@ -1344,17 +1886,8 @@ button.term-link:hover:not(:disabled) {
 }
 
 /* Side-view nest cutaway panel */
-.stage-main {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
 .nest-toggle {
-  font-size: 12px;
   padding: 2px 8px;
-  min-height: 26px;
 }
 
 .nest-panel {
@@ -1373,125 +1906,211 @@ button.term-link:hover:not(:disabled) {
 
 .nest-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 6px 8px;
 }
 
 .nest-title {
-  margin: 0;
-  font-size: 11.5px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted);
+  margin: 0 auto 0 0;
+  font: 600 16px var(--font-serif);
+}
+
+.nest-switch button[hidden] {
+  display: none;
+}
+
+/* Shows or hides a panel, so it is marked but not filled like a chosen tool */
+.nest-toggle[aria-pressed="true"] {
+  background: var(--btn-bg);
+  color: var(--ink);
+  border-color: var(--ink);
+  box-shadow: inset 0 -3px 0 var(--ink);
 }
 
 .nest-close {
   font-size: 12px;
   padding: 2px 8px;
-  min-height: 26px;
+  min-height: 30px;
 }
 
 .nest-note {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.4;
+  max-width: 60ch;
   color: var(--muted);
 }
 
-.nest-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.nest-grid.is-single {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.nest-card {
-  margin: 0;
-  padding: 7px 8px;
-  background: var(--bg);
+/* The box a nest is drawn in: any shape, upright or wide. The canvas fills it. */
+.nest-frame {
+  position: relative;
+  flex: 1 1 auto;
+  height: 300px;
+  min-height: 160px;
   border: 1px solid var(--border);
-  border-left-width: 3px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
+  border-left: 3px solid var(--accent-a);
 }
 
-.nest-card.col-a {
-  border-left-color: var(--accent-a);
-}
-
-.nest-card.col-b {
+.nest-frame.col-b {
   border-left-color: var(--accent-b);
 }
 
-.nest-card[hidden] {
+.nest-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.nest-frame.is-farm {
+  overflow: hidden;
+}
+
+.nest-dig {
+  align-self: flex-start;
+  font-weight: 600;
+}
+
+.nest-dig[hidden] {
   display: none;
 }
 
-.nest-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.nest-canvas {
-  display: block;
-  width: 100%;
-  height: 172px;
-  border: 1px solid var(--border);
-}
-
-.nest-summary {
+.nest-hint {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.4;
   color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 
-@media (min-width: 1200px) {
-  .stage-col.has-nest {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 292px;
-    gap: 8px 12px;
-    align-content: start;
+.nest-hint[hidden] {
+  display: none;
+}
+
+/* Settings takes width from the stage: tighten, so that the nest's heading and "Nest view" keep their rows. */
+@media (min-width: 1025px) {
+  .workspace.has-settings .nest-head {
+    column-gap: 4px;
   }
 
-  .stage-col.has-nest > .stage-main {
-    grid-column: 1;
+  .workspace.has-settings .nest-switch button {
+    padding-inline: 6px;
   }
 
-  .stage-col.has-nest > .nest-panel {
-    grid-column: 2;
-    align-self: start;
+  .workspace.has-settings .field-tools {
+    column-gap: 8px;
   }
 
-  .stage-col.has-nest > .inst-section {
-    grid-column: 1 / -1;
+  .workspace.has-settings .field-tools .tool-btn {
+    gap: 4px;
+    padding-inline: 5px;
   }
 
-  .stage-col.has-nest .nest-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .workspace.has-settings .brush-row {
+    width: 96px;
+  }
+}
+
+.nest-zoom {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  display: flex;
+  gap: 4px;
+}
+
+.nest-zoom button {
+  white-space: nowrap;
+}
+
+/* "Ant N died": on the field, clear of the small map at the foot, readable on any ground. */
+.stage-frame > #follow-note {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  max-width: calc(100% - 12px);
+  margin: 0;
+  padding: 4px 8px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+.stage-frame > #follow-note:empty {
+  display: none;
+}
+
+.stage-frame > #btn-follow {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+}
+
+.stage-frame > #btn-follow.hidden {
+  display: none;
+}
+
+/* Four buttons must fit over the soil beside the rooms on a phone. */
+@media (max-width: 480px) {
+  .nest-zoom {
+    gap: 2px;
+  }
+
+  .nest-zoom button {
+    padding-inline: 4px;
+  }
+}
+
+.nest-zoom[hidden],
+.nest-zoom button.hidden {
+  display: none;
+}
+
+.nest-follow {
+  margin: 0;
+  font-size: 13px;
+}
+
+.nest-follow:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.nest-zoom button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 2px 8px;
+  font-size: 13px;
+}
+
+@media (pointer: coarse) {
+  .nest-zoom button {
+    min-width: 38px;
+    min-height: 38px;
+  }
+}
+
+@media (min-width: 1025px) {
+  .nest-frame {
+    height: auto;
   }
 }
 
 @media (max-width: 640px) {
-  .nest-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .nest-frame {
+    height: 216px;
+    flex: none;
   }
 }
 
 @media (pointer: coarse) and (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
-  .stage-main {
-    gap: 6px;
-  }
-
   .nest-toggle {
     position: relative;
   }
@@ -1503,7 +2122,142 @@ button.term-link:hover:not(:disabled) {
     inset: -3px 0 -10px;
   }
 
-  .nest-close {
+  .nest-close,
+  .nest-dig {
     min-height: 44px;
   }
+}
+
+/* The narrowest phones: the header stays one row, also with "Resume" */
+@media (pointer: coarse) and (max-width: 380px) {
+  .topbar {
+    gap: 4px;
+    padding-left: max(8px, env(safe-area-inset-left));
+    padding-right: max(8px, env(safe-area-inset-right));
+  }
+
+  .topbar .speed-group button {
+    min-width: 40px;
+  }
+
+  .topbar #btn-pause,
+  .topbar .menu-btn {
+    padding-inline: 8px;
+  }
+}
+
+/* Running text keeps a readable measure */
+.field-help,
+.touch-help {
+  max-width: 60ch;
+}
+
+.arena-slider-note,
+.arena-lead,
+#arena-replay p,
+#inheritance-note,
+.glossary dd {
+  max-width: 70ch;
+}
+
+/* A ch is the width of "0", wider than the average letter: 70ch held 87 characters here */
+.arena-slider-note,
+.arena-lead {
+  max-width: 62ch;
+}
+
+@media (max-width: 480px) {
+  body {
+    font-size: 16px;
+  }
+
+  .first-steps p,
+  .first-steps strong,
+  .nest-hint,
+  .nest-note {
+    font-size: 16px;
+  }
+
+  /* Fast start: the sentence on its own line, then the button on the left and "Then 1×" on the right */
+  .first-steps.is-fast p {
+    flex-basis: 100%;
+  }
+
+  .first-steps.is-fast .tip-count {
+    order: 1;
+    margin-left: auto;
+  }
+}
+
+/* No line of running text longer than 80 characters: an average letter is narrower than "ch". */
+#kind-note,
+#field-help,
+#inheritance-note,
+.inst-section p,
+.nest-note,
+.nest-hint {
+  max-width: 60ch;
+}
+
+/* The keyboard help is the longest run of text, with the narrowest letters. */
+#field-help {
+  max-width: 58ch;
+}
+
+/* A shared link's answer, over whatever view is open. Above the Settings sheet. */
+.link-notice {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 10px 12px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--accent-a);
+}
+
+.link-notice p {
+  flex: 1 1 240px;
+  max-width: 560px;
+  margin: 0;
+}
+
+/* While it is shown, the page can be scrolled clear of it, and a control that takes focus is not left under it */
+html:has(#link-status:not(:empty)),
+html:has(#link-status:not(:empty)) .instruments {
+  scroll-padding-bottom: 220px;
+}
+
+body:has(#link-status:not(:empty)) {
+  padding-bottom: 220px;
+}
+
+@media (max-width: 1024px) {
+  html:has(#link-status:not(:empty)) .instruments {
+    padding-bottom: 220px;
+  }
+}
+
+/* With nothing to say it stays in the page, unseen, so that the next message is read aloud */
+.link-notice:has(> p:empty) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.link-notice:has(> p:empty) button,
+#btn-link-stop:not(.hidden) ~ #btn-link-close {
+  display: none;
 }

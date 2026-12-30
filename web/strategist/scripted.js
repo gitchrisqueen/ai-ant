@@ -1,6 +1,5 @@
-// Plain scripted strategist with the same contract interface and no AI model.
-// Used both as a fair non-AI comparison baseline and as an explicit fallback.
-// Does NOT claim to beat or lose to any AI model; that requires measured matches.
+// Plain scripted strategist demonstration with the same contract interface.
+// Follows fixed rules and does not play better than fixed settings.
 
 import { parseStats, summarizeHistory } from "./prompt.js";
 import { validateActions } from "./schema.js";

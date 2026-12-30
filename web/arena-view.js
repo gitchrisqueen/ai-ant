@@ -4,11 +4,13 @@
 import {
   createWatch,
   replayVerdict,
+  engineProblem,
   standing,
   outcome,
   readResults,
   encodeLink,
   decodeLink,
+  dropMatchAddress,
   MAX_RESULTS_BYTES,
 } from "./arena-match.js";
 
@@ -29,6 +31,9 @@ export const DEFAULT_NETWORK_WEIGHTS = Object.freeze([
 ]);
 
 export const DEFAULT_SLIDER_VALUES = Object.freeze({ speed: 0.6, outside: 0.35, brood: 0.5 });
+const MAY_DIFFER = "The match still plays, but it may not end the same way as when the link was made.";
+export const OTHER_ENGINE_MSG = `This match link was made with another version of the simulation. ${MAY_DIFFER}`;
+export const NO_ENGINE_MSG = `This match link does not say which version of the simulation it was made with. ${MAY_DIFFER}`;
 export const SLIDERS_INVALID_MSG = "Fix the setup to use the sliders";
 export const GENES_ADDED_MSG =
   "Moving Ant walking speed added a list called “genes” to that colony’s setup text. To go back, delete that whole list there. Picking an example replaces the whole setup.";
@@ -109,6 +114,7 @@ export function applySliderChange(arena, rawText, key, rawValue) {
 export function mountArenaViewer(page) {
   const el = (id) => document.getElementById(id);
   const bar = el("watch-bar");
+  const foot = el("watch-foot"); // the link and the buttons, under the field
   const linkField = el("watch-link");
   const linkRow = el("watch-link-row");
   const status = el("watch-status");
@@ -168,31 +174,58 @@ export function mountArenaViewer(page) {
   }
 
   let current = null; // { watch, a, b, spec, recorded }
-  let moduleSha256 = null; // of the loaded engine, worked out for the first recorded match
+  let moduleSha256 = null; // of the loaded engine, worked out when first needed
+  const engineSha256 = (arena) => (moduleSha256 ??= arena.sha256Hex(page.moduleBytes));
+  const engineBuild = (arena) => engineSha256(arena).slice(0, 16); // the short digest a match link carries
   let rows = [];
   let fileToken = 0;
 
-  function show({ a, b, spec, recorded = null }, arena) {
+  // "" when the file came from the engine that is loaded, else what to say before any replay.
+  function buildWarning(recordedSha256, arena) {
+    if (page.isStandin) return "";
+    moduleSha256 ??= arena.sha256Hex(page.moduleBytes);
+    const problem = engineProblem(recordedSha256, moduleSha256);
+    return problem && `Warning: ${problem}, so a replay here cannot check it.`;
+  }
+
+  function show({ a, b, spec, recorded = null, note = "" }, arena) {
     if (page.isStandin) throw new Error(NO_STANDIN);
     const names = [a.name, b.name];
-    if (recorded) moduleSha256 ??= arena.sha256Hex(page.moduleBytes);
-    let shown = "";
+    const warning = recorded ? buildWarning(recorded.moduleSha256, arena) : "";
+    let shown = status.textContent; // the last match's line, so that the first report clears it
+    // The score large, then what it counts: made once a match
+    const cells = names.map((name, i) => {
+      el(`watch-name-${i}`).textContent = name;
+      const food = document.createElement("b");
+      const ants = document.createTextNode("");
+      el(`watch-score-${i}`).replaceChildren(food, ants);
+      return { food, ants };
+    });
+    const put = (node, text) => {
+      if (node.textContent !== text) node.textContent = text;
+    };
+    let drawn = -Infinity;
     const onStep = ({ tick, stats, result }) => {
-      el("watch-clock").textContent = `${clock(tick)} of ${clock(spec.ticks)} (tick ${tick} of ${spec.ticks})`;
-      el("watch-seed").textContent = `Seed ${spec.seed}`;
-      names.forEach((name, i) => {
-        const s = stats[i];
-        el(`watch-name-${i}`).textContent = name;
-        el(`watch-score-${i}`).textContent = `${Math.round(s[10])} food brought home · ${Math.round(s[1])} ants`;
-      });
+      // At the pace of the other numbers on the page; the end is always shown
+      if (result || performance.now() - drawn >= 160) {
+        drawn = performance.now();
+        put(el("watch-clock"), `${clock(tick)} of ${clock(spec.ticks)} (tick ${tick} of ${spec.ticks})`);
+        put(el("watch-seed"), `Seed ${spec.seed}`);
+        cells.forEach(({ food, ants }, i) => {
+          put(food, String(Math.round(stats[i][10])));
+          put(ants, ` food · ${Math.round(stats[i][1])} ants`);
+        });
+      }
       const score = arena.scoreColonies(stats[0], stats[1]);
-      let text = standing(score, names);
+      // Nothing to say before either colony has brought food home
+      const level = score.foodA || score.foodB ? "Level so far." : "";
+      let text = score.winner === "draw" ? level : standing(score, names);
       if (result) {
         text = outcome(score, names);
         el("watch-hash").textContent = result.ant_hash;
         el("watch-details").classList.remove("hidden");
         if (recorded) {
-          const verdict = replayVerdict(result, recorded, moduleSha256);
+          const verdict = replayVerdict(result, recorded, engineSha256(arena));
           el("watch-verdict").textContent = verdict.text;
           el("watch-verdict").dataset.same = verdict.same;
         }
@@ -203,15 +236,18 @@ export function mountArenaViewer(page) {
     };
     const watch = createWatch(arena, page.engine, a, b, spec, onStep);
     current?.watch.cancel();
-    current = { watch, a, b, spec, recorded };
-    el("watch-verdict").textContent = recorded ? "Replaying a recorded match. At the end the page says whether it went the same way." : "";
-    delete el("watch-verdict").dataset.same;
+    current = { watch, a, b, spec, recorded, note };
+    el("watch-verdict").textContent = warning || (recorded ? "Replaying a recorded match. At the end the page says whether it went the same way." : "");
+    if (warning) el("watch-verdict").dataset.same = "unknown";
+    else delete el("watch-verdict").dataset.same;
     el("watch-details").classList.add("hidden");
     page.showMatch(watch.world, [a.brain, b.brain], () => show(current, arena));
     bar.classList.remove("hidden"); // first, so that the status is read aloud
+    foot.classList.remove("hidden");
+    if (note) el("watch-verdict").textContent = note; // once the bar shows, so that it is read aloud
     watch.report();
 
-    const link = encodeLink(a, b, spec);
+    const link = encodeLink(a, b, { ...spec, build: engineBuild(arena) });
     linkRow.classList.toggle("hidden", !link);
     el("watch-no-link").classList.toggle("hidden", Boolean(link));
     linkField.value = link ? `${location.href.split("#")[0]}${link}` : "";
@@ -224,7 +260,8 @@ export function mountArenaViewer(page) {
     current.watch.cancel();
     current = null;
     bar.classList.add("hidden");
-    history.replaceState(null, "", location.pathname + location.search);
+    foot.classList.add("hidden");
+    dropMatchAddress(location, history);
   }
 
   // Shows what went wrong where the visitor is looking.
@@ -277,7 +314,7 @@ export function mountArenaViewer(page) {
     btnRow.disabled = page.isStandin;
     if (rows.length) rowSelect.selectedIndex = 0;
     showRow();
-    replayStatus.textContent = read.error ?? `${rows.length} matches. Pick one and watch it.`;
+    replayStatus.textContent = read.error ?? `${rows.length} matches. Pick one and watch it. ${buildWarning(read.moduleSha256, arena)}`.trim();
   });
 
   // A narrow list cuts a long row off, so the chosen one is written out under it.
@@ -310,14 +347,19 @@ export function mountArenaViewer(page) {
     if (!hash.startsWith("#match=")) return;
     end(); // a match already on the field makes way
     page.openArena();
+    const turn = page.turn?.(); // a page that counts no addresses has nothing to give way to
     const arena = await page.loadArena();
-    if (!arena) return; // the Arena view says why
+    // Another link was followed while this one loaded
+    if (!arena || turn !== page.turn?.()) return; // without an arena, the Arena view says why
     const match = decodeLink(arena, hash);
     if (match.error) el("arena-progress").textContent = match.error;
-    else tryShow(match, arena, el("arena-progress"));
+    else {
+      const note = !match.build ? NO_ENGINE_MSG : match.build === engineBuild(arena) ? "" : OTHER_ENGINE_MSG;
+      tryShow({ ...match, note }, arena, el("arena-progress"));
+    }
   }
   window.addEventListener("hashchange", openLink);
   openLink();
 
-  return { mountSliders, syncSliders };
+  return { mountSliders, syncSliders, endMatch: end };
 }

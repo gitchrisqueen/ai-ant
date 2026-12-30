@@ -1,0 +1,4 @@
+{ "name": "swift-harvest",
+  "body": { "speed": 1, "sense_distance": 1, "sense_angle": 0.45, "turn": 0.75, "wander": 0.2, "scent_laid": 0.75, "scent_pull": 0.75, "trail": 0.8 },
+  "start": { "foragers": 0.7, "scent": 1.1, "brood": 0.5 },
+  "why": "Walking faster costs no energy, so top speed and long senses find heaps sooner and give more trips per life. A high forager share gathers food early, which speeds up egg laying, while some adults stay in the nest as a reserve. Sharper turning keeps fast ants on the trail, and moderate wander still finds new heaps." }
