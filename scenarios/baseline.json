@@ -14,7 +14,7 @@
     "spider-group": "known-failure",
     "full-map": "pass",
     "turn-at-edges": "pass",
-    "foreign-scent": "known-failure",
+    "foreign-scent": "pass",
     "nurses": "known-failure",
     "body-price": "known-failure"
   }
