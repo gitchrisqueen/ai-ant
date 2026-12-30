@@ -2455,6 +2455,13 @@ button.term-link:hover:not(:disabled) {
   white-space: nowrap;
 }
 
+/* These buttons lie on the picture. A see-through one would show the slab through its label. */
+.nest-zoom button:disabled {
+  opacity: 1;
+  color: var(--border-input);
+  border-color: var(--border);
+}
+
 /* "Ant N died": on the field, clear of the small map at the foot, readable on any ground. */
 .stage-frame > #follow-note {
   position: absolute;
@@ -2486,7 +2493,7 @@ button.term-link:hover:not(:disabled) {
   display: none;
 }
 
-/* Four buttons must fit over the soil beside the rooms on a phone. */
+/* The buttons must fit over the soil beside the rooms on a phone. */
 @media (max-width: 480px) {
   .nest-zoom {
     gap: 2px;
