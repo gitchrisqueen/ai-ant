@@ -18,7 +18,9 @@ priv fn assert_genes_in_range(genes: [f32]) {
         assert genes[i].is_finite()
         assert genes[i] >= -4.0 && genes[i] <= 4.0
     }
-    for i in 67u64..GENES {
+    // The reaction to foreign scent (issue 83). An engine without it keeps it at 0.
+    assert genes[67] >= -1.0 && genes[67] <= 1.0
+    for i in 68u64..GENES {
         assert genes[i] == 0.0
     }
 }
