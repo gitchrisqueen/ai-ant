@@ -896,7 +896,7 @@ A web address that holds a colony, with its starting settings and your changes. 
 
 ## How it was measured
 
-Each effect compares a tested low or high value with the start value. It uses 10 seeds, one colony, a small field and 10 simulated minutes. Everything else stays at its start value. A difference counts only when its average is larger than the spread of the ten paired differences. Ordinary founders vary around the starting number of a trait. Trait runs use founders without that variation.
+Each effect compares a tested low or high value with the start value. Everything else stays at its start value. Each value ran in the same 10 worlds (seeds 1 to 10): one colony, a small field, 10 simulated minutes. An effect counts only when its average is larger than its spread from world to world. “No clear effect” means that these runs could not tell a difference, not that the setting does nothing. In runs of a trait, all the first ants have exactly the tested number. In an ordinary colony they vary a little around it.
 Each table gives the average and the spread between seeds.
 Simulation file (SHA-256): `04d510daf6bdf1e8e7bf54d17413a9f19c313f763ce774090215ada0f2f008ab`.
 
@@ -909,13 +909,5 @@ Simulation file (SHA-256): `04d510daf6bdf1e8e7bf54d17413a9f19c313f763ce774090215
 
 ## Pass test with AI assistants
 
-Run on 2026-12-29 with the `settings.json` of commit `bdac966`, an earlier version of this guide. Each assistant got that file and ten questions.
-
-| Assistant | Correct |
-|---|---|
-| Claude Sonnet | 10 of 10 |
-| Codex | 10 of 10 |
-| Gemini | 10 of 10 |
-
-The [ten questions and the answer key](settings-pass-test.md) are kept with this guide.
-The file has new entries and new numbers since then. The test was not run again on this version.
+AI assistants got only `settings.json` and ten questions. [The pass test](settings-pass-test.md) has the questions, the answer
+key, the replies and the results. It names the exact file that each run used.

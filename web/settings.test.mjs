@@ -466,8 +466,8 @@ const OURS = {
 
 // Everyday words. A new word goes here only if a reader needs no explanation for it.
 const EVERYDAY = new Set(`
-can
-others
+can could
+exactly others ran setting tell
 address against ai alone answer author away a’s be behave better between bites bodies bold bolder born cannot care
 cares carried changed choices clock code colony’s colours comparison control costly dark data decide demonstration
 describing detail device did door draws edge enough erasing famine feast feels fight fights fits five follows group

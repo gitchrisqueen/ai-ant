@@ -759,16 +759,15 @@ button.term-link[data-help] {
   vertical-align: middle;
 }
 
-/* The "?" keeps the top right corner of its label, so it never drops to a line of its own. */
-.slider-name {
-  position: relative;
-  padding-right: 28px;
+/* The "?" follows the last word of its label. It stands in the label's own padding and takes no room in the line, so it
+   never wraps to a line of its own. */
+.slider-name label {
+  padding-right: 31px;
 }
 
 .slider-name button.term-link[data-help] {
   position: absolute;
-  top: 0;
-  right: 0;
+  margin: -3px 0 0 -28px;
 }
 
 /* What a setting does when it is changed. Folded, so that the glossary stays short to scan. */
@@ -788,6 +787,21 @@ button.term-link[data-help] {
 .glossary dd,
 .gloss-effects p {
   text-wrap: pretty;
+}
+
+/* Back stays in view: an entry can be far down the page. */
+#view-glossary .panel-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 8px 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+/* The keyboard focus never ends under that bar. */
+#view-glossary :is(summary, a, .glossary > div) {
+  scroll-margin-top: 64px;
 }
 
 #view-glossary .status-line a {

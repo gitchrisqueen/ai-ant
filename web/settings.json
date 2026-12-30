@@ -2,7 +2,7 @@
  "about": "Every setting of AI_ANT, an ant simulator. Each entry says what a setting means, its range and what a run showed.",
  "simulation": "https://gitchrisqueen.github.io/ai-ant/simulation/",
  "engineSha256": "04d510daf6bdf1e8e7bf54d17413a9f19c313f763ce774090215ada0f2f008ab",
- "howMeasured": "Each effect compares a tested low or high value with the start value. It uses 10 seeds, one colony, a small field and 10 simulated minutes. Everything else stays at its start value. A difference counts only when its average is larger than the spread of the ten paired differences. Ordinary founders vary around the starting number of a trait. Trait runs use founders without that variation.",
+ "howMeasured": "Each effect compares a tested low or high value with the start value. Everything else stays at its start value. Each value ran in the same 10 worlds (seeds 1 to 10): one colony, a small field, 10 simulated minutes. An effect counts only when its average is larger than its spread from world to world. “No clear effect” means that these runs could not tell a difference, not that the setting does nothing. In runs of a trait, all the first ants have exactly the tested number. In an ordinary colony they vary a little around it.",
  "notMeasured": [
   "Pairs of settings.",
   "Values between the tested ones.",

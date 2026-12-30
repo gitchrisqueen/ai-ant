@@ -30,19 +30,11 @@ const NOT_MEASURED = [
   `These entries: ${GUIDE.filter((e) => !e.measured && e.id !== "rules").map((e) => e.name).join(", ")}.`,
 ];
 
-// The pass test of issue 76, point 5. The questions and the answer key are in docs/settings-pass-test.md.
+// The results, the questions and the answer key are only in docs/settings-pass-test.md, so that they cannot disagree.
 const PASS_TEST = `## Pass test with AI assistants
 
-Run on 2026-12-29 with the \`settings.json\` of commit \`bdac966\`, an earlier version of this guide. Each assistant got that file and ten questions.
-
-| Assistant | Correct |
-|---|---|
-| Claude Sonnet | 10 of 10 |
-| Codex | 10 of 10 |
-| Gemini | 10 of 10 |
-
-The [ten questions and the answer key](settings-pass-test.md) are kept with this guide.
-The file has new entries and new numbers since then. The test was not run again on this version.
+AI assistants got only \`settings.json\` and ten questions. [The pass test](settings-pass-test.md) has the questions, the answer
+key, the replies and the results. It names the exact file that each run used.
 `;
 
 export function guideJson() {

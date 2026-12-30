@@ -78,10 +78,11 @@ export function needsText(s) {
 }
 
 /** How the effects were measured, said once: at the top of the page's guide, in the document and in the file. */
-export const HOW_MEASURED = `Each effect compares a tested low or high value with the start value. It uses ${MEASURED.seeds.length} seeds, `
-  + "one colony, a small field and 10 simulated minutes. Everything else stays at its start value. "
-  + "A difference counts only when its average is larger than the spread of the ten paired differences. "
-  + "Ordinary founders vary around the starting number of a trait. Trait runs use founders without that variation.";
+export const HOW_MEASURED = "Each effect compares a tested low or high value with the start value. Everything else stays at its start value. "
+  + `Each value ran in the same ${MEASURED.seeds.length} worlds (seeds ${MEASURED.seeds[0]} to ${MEASURED.seeds.at(-1)}): one colony, a small field, 10 simulated minutes. `
+  + "An effect counts only when its average is larger than its spread from world to world. "
+  + `“${NONE[0].toUpperCase()}${NONE.slice(1)}” means that these runs could not tell a difference, not that the setting does nothing. `
+  + "In runs of a trait, all the first ants have exactly the tested number. In an ordinary colony they vary a little around it.";
 
 function howWeKnow(s, row) {
   const lines = [row ? RUNS : s.known ?? NOT_MEASURED];
