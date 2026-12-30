@@ -31,7 +31,8 @@ blood() {
   local store=()
   if [[ "${AI_ANT_BLOOD_STORE:-on}" != off ]]; then
     mkdir -p "$STORE"
-    store=(-e "HOME=/work/$STORE" -e "BLOOD_DB=/work/$STORE/db")
+    # Mounted a second time, outside /work, and found through HOME: Blood refuses a BLOOD_DB inside the checkout.
+    store=(-v "$PWD/$STORE:/blood-cache" -e HOME=/blood-cache)
   fi
   # ${store[@]+...}: an empty array is an unset variable to the bash that macOS ships.
   docker run --rm --platform "$PLATFORM" --cpus "$CPUS" --memory "$MEMORY" --user "$(id -u):$(id -g)" -v "$PWD:/work" ${store[@]+"${store[@]}"} -w /work/core "$IMAGE" blood "$@"

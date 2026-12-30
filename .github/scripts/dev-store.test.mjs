@@ -20,7 +20,10 @@ test("./dev gives Blood a store under build/, unless AI_ANT_BLOOD_STORE is off",
     };
     assert.doesNotMatch(check("off"), /BLOOD_DB|HOME=/);
     assert.equal(existsSync(join(root, "build")), false);
-    assert.match(check(""), /-e HOME=\/work\/build\/blood-cache -e BLOOD_DB=\/work\/build\/blood-cache\/db/);
+    // Under /work, or with BLOOD_DB, Blood 0.0.25 refuses the store as part of the checkout.
+    const given = check("");
+    assert.match(given, /-v \S+\/build\/blood-cache:\/blood-cache -e HOME=\/blood-cache /);
+    assert.doesNotMatch(given, /BLOOD_DB/);
     assert.ok(existsSync(join(root, "build", "blood-cache")));
   } finally {
     rmSync(root, { recursive: true, force: true });
