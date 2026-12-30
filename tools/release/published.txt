@@ -34,6 +34,7 @@ simulation/arena-view.js
 simulation/arena-worlds.js
 simulation/arena/index.js
 simulation/arena/options.js
+simulation/arena/scoring/rules.mjs
 simulation/arena/setup.js
 simulation/camera.js
 simulation/charts.js
