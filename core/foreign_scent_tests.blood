@@ -4,7 +4,7 @@ namespace antcore
 
 // The heading of one ant after a tick, minus its heading in the same world with gene 67 at 0. Every ant stands
 // in the middle, faces +x and has the other colony's food scent on its right only. 9 if there is no world.
-priv fn turn_by_gene(gene: f32, colony: u32, colonies: u32, brain: u32, state: u8) -> f32 {
+priv fn turn_by_gene(gene: f32, colony: u32, colonies: u32, brain: u32, state: u8, timer: u8) -> f32 {
     let heads: [f32; 2] = [0.0f32; 2]
     for run in 0u64..2u64 {
         let .Some(w) = world_new(5u32, 256u32, 160u32, 20u32, colonies, brain, brain) else { return 9.0f32 }
@@ -18,6 +18,8 @@ priv fn turn_by_gene(gene: f32, colony: u32, colonies: u32, brain: u32, state: u
             w.ant_dir_x[i] = 1.0f32
             w.ant_dir_y[i] = 0.0f32
             w.ant_state[i] = state
+            w.ant_wall_side[i] = if timer > 0u8 { 1i8 } else { 0i8 }
+            w.ant_wall_timer[i] = timer
             w.ant_genes[i * GENES + FOREIGN_GENE] = if run == 0u64 { gene } else { 0.0f32 }
         }
         // With one colony there is no foreign layer: fill its own, which must not count as foreign.
@@ -35,21 +37,29 @@ priv fn turn_by_gene(gene: f32, colony: u32, colonies: u32, brain: u32, state: u
 test "foreign scent: avoid turns away, approach turns towards, the same for both colonies and brains" {
     for brain in 0u32..2u32 {
         for colony in 0u32..2u32 {
-            let away = turn_by_gene(-1.0f32, colony, 2u32, brain, STATE_SEARCH)
-            let towards = turn_by_gene(1.0f32, colony, 2u32, brain, STATE_SEARCH)
+            let away = turn_by_gene(-1.0f32, colony, 2u32, brain, STATE_SEARCH, 0u8)
+            let towards = turn_by_gene(1.0f32, colony, 2u32, brain, STATE_SEARCH, 0u8)
             // Right is a positive turn.
             assert away < -0.01f32 && away > -1.0f32
             assert towards > 0.01f32 && towards < 1.0f32
-            assert turn_by_gene(0.0f32, colony, 2u32, brain, STATE_SEARCH) == 0.0f32
+            assert turn_by_gene(0.0f32, colony, 2u32, brain, STATE_SEARCH, 0u8) == 0.0f32
         }
     }
 }
 
 test "foreign scent: a carrying ant and a colony alone do not react" {
     for brain in 0u32..2u32 {
-        assert turn_by_gene(1.0f32, 0u32, 2u32, brain, STATE_CARRY) == 0.0f32
-        assert turn_by_gene(-1.0f32, 1u32, 2u32, brain, STATE_CARRY) == 0.0f32
-        assert turn_by_gene(1.0f32, 0u32, 1u32, brain, STATE_SEARCH) == 0.0f32
+        assert turn_by_gene(1.0f32, 0u32, 2u32, brain, STATE_CARRY, 0u8) == 0.0f32
+        assert turn_by_gene(-1.0f32, 1u32, 2u32, brain, STATE_CARRY, 0u8) == 0.0f32
+        assert turn_by_gene(1.0f32, 0u32, 1u32, brain, STATE_SEARCH, 0u8) == 0.0f32
+    }
+}
+
+test "foreign scent: an ant that turns away from an edge or a wall does not react" {
+    // Issue 82: a blocked ant turns to its chosen side at its own limit until the way is free.
+    for brain in 0u32..2u32 {
+        assert turn_by_gene(1.0f32, 0u32, 2u32, brain, STATE_SEARCH, BLOCKED) == 0.0f32
+        assert turn_by_gene(-1.0f32, 1u32, 2u32, brain, STATE_SEARCH, BLOCKED) == 0.0f32
     }
 }
 
