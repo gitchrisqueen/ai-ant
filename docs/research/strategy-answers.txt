@@ -1,0 +1,64 @@
+$ node arena/score-answers.mjs docs/research/strategy-answers
+random 1 of 50: 713
+random 2 of 50: 806
+random 3 of 50: 949
+random 4 of 50: 819
+random 5 of 50: 597
+random 6 of 50: 509
+random 7 of 50: 947
+random 8 of 50: 729
+random 9 of 50: 216
+random 10 of 50: 842
+random 11 of 50: 805
+random 12 of 50: 629
+random 13 of 50: 281
+random 14 of 50: 859
+random 15 of 50: 829
+random 16 of 50: 559
+random 17 of 50: 551
+random 18 of 50: 993
+random 19 of 50: 821
+random 20 of 50: 845
+random 21 of 50: 772
+random 22 of 50: 842
+random 23 of 50: 610
+random 24 of 50: 774
+random 25 of 50: 721
+random 26 of 50: 524
+random 27 of 50: 817
+random 28 of 50: 889
+random 29 of 50: 664
+random 30 of 50: 312
+random 31 of 50: 579
+random 32 of 50: 788
+random 33 of 50: 681
+random 34 of 50: 694
+random 35 of 50: 944
+random 36 of 50: 812
+random 37 of 50: 717
+random 38 of 50: 659
+random 39 of 50: 716
+random 40 of 50: 815
+random 41 of 50: 982
+random 42 of 50: 642
+random 43 of 50: 866
+random 44 of 50: 823
+random 45 of 50: 837
+random 46 of 50: 992
+random 47 of 50: 577
+random 48 of 50: 944
+random 49 of 50: 778
+random 50 of 50: 452
+engine 84b44c405bf09e45fc29bd1ac090597c14e615351f2970b10c7ef747a427bb17, seeds 751001 to 751012, 50 random strategies
+haiku-1.json: 1039 points, beats 100% of the random strategies
+haiku-2.json: 1063 points, beats 100% of the random strategies
+haiku-3.json: 1091 points, beats 100% of the random strategies
+opus-1.json: 1041 points, beats 100% of the random strategies
+opus-2.json: 1031 points, beats 100% of the random strategies
+opus-3.json: 1037 points, beats 100% of the random strategies
+sonnet-1.json: 1023 points, beats 100% of the random strategies
+sonnet-2.json: 992 points, beats 98% of the random strategies
+sonnet-3.json: 1046 points, beats 100% of the random strategies
+sonnet-4.json: 1070 points, beats 100% of the random strategies
+middle answer: 1040 points, beats 100% (test 4 wants 80%)
+best 1091, worst 992: they differ by 9.1% of the best (test 4 wants 10%)

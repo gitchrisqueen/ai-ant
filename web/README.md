@@ -16,6 +16,7 @@ A new world has one queen in each colony: she lays every egg and workers never b
 | `arena-worlds.js`, `arena-route.js` | The four worlds, and the loads by gap in Two routes |
 | `renderer.js` | Draws the world with WebGL2 |
 | `nest.js`, `farm.js` | The panel for one nest, and the ant farm it draws while the ants dig, which every new colony does |
+| `nest-food.js` | The seeds in the nest's cells, and when to say there is no room for food |
 | `charts.js` | Population and food chart, and the numbers behind the trait bars |
 | `engine.js` | Loads the engine, or the stand-in when there is no module |
 | `standin.js` | JavaScript stand-in with the same exports. It does not reproduce the engine's hashes |

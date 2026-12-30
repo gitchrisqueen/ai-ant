@@ -216,15 +216,36 @@ At 1, young ants need resting ants to care for them. Five resting ants can care 
 | start (0) | 1598.1 ± 76.6 | 10211.3 ± 242.1 | 5638.4 ± 217 |
 | high (1) | 2996.5 ± 272.3 | 9796 ± 256.7 | 4070.8 ± 86.3 |
 
+### Price on energy
+
+How much stored food an adult ant eats to go from no energy to 100%. It starts at 0.25. At 1, the same energy costs four times as much food.
+
+- **Id:** `meal-price`, key 25
+- **Range:** 0.25 to 1. It starts at 0.25.
+- **Outside the range:** A value outside is refused.
+- **Applies to:** The whole world. Only before the first step.
+- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
+- **Turn it up:** At 1: fewer ants alive and fewer deaths.
+- **Turn it down:** It already starts at its lowest tested value.
+- **Costs:** At 1: fewer ants alive.
+- **Watch for:** Look at the stored food and the number of ants.
+- **Works together with:** Share outside nest, New food appearing
+- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes.
+
+| Run | Ants alive | Food brought home | Deaths |
+|---|---|---|---|
+| low (0.25) | 1598.1 ± 76.6 | 10211.3 ± 242.1 | 5638.4 ± 217 |
+| start (0.25) | 1598.1 ± 76.6 | 10211.3 ± 242.1 | 5638.4 ± 217 |
+| high (1) | 650.7 ± 81.3 | 10100.2 ± 414.3 | 4026.7 ± 193.9 |
+
 ### Walking in and out
 
-At 1, ants walk into the nest and out of it, and do not jump. A load counts only when it is carried inside. It is off at 0.
+At 1, ants walk into the nest and out of it, and do not jump. A load counts only when it is carried inside. It is off at 0. The page starts new colonies with it on.
 
 - **Id:** `walking`, key 31
 - **Range:** 0 to 1. It starts at 0.
 - **Outside the range:** A value outside is refused.
 - **Applies to:** The whole world. Only before the first step.
-- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
 - **First:** Set these on first, in this order: Digging.
 - **Turn it up:** At 1: fewer ants alive, less food brought home and fewer deaths.
 - **Turn it down:** It already starts at its lowest tested value.
@@ -241,13 +262,12 @@ At 1, ants walk into the nest and out of it, and do not jump. A load counts only
 
 ### Places for food
 
-At 1, stored food lies in places inside the nest. An ant with a load must walk to a place with room. It is off at 0.
+At 1, stored food lies in places inside the nest. An ant with a load must walk to a place with room. It is off at 0. The page starts new colonies with it on.
 
 - **Id:** `food-places`, key 32
 - **Range:** 0 to 1. It starts at 0.
 - **Outside the range:** A value outside is refused.
 - **Applies to:** The whole world. Only before the first step.
-- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
 - **First:** Set these on first, in this order: Digging, then Walking in and out.
 - **Turn it up:** At 1: no clear effect.
 - **Turn it down:** It already starts at its lowest tested value.
@@ -722,8 +742,7 @@ A hunter of ants. An ant that senses one runs, or fights if it is bold enough. A
 - **Range:** Any number above 0.
 - **Outside the range:** Any size above 0 works. A size of 0 or less is refused.
 - **Applies to:** The whole world. At any time.
-- **How to set it:** The page has no button for it. A recording or a colony link can hold one.
-- **Watch for:** Look at the number of deaths.
+- **Watch for:** Look at what the ants do near it, and read the text on the field.
 - **Works together with:** Ants may fight, Walking in and out
 - **How we know:** Not measured.
 
@@ -898,7 +917,7 @@ A web address that holds a colony, with its starting settings and your changes. 
 
 Each effect compares a tested low or high value with the start value. Everything else stays at its start value. Each value ran in the same 10 worlds (seeds 1 to 10): one colony, a small field, 10 simulated minutes. An effect counts only when its average is larger than its spread from world to world. “No clear effect” means that these runs could not tell a difference, not that the setting does nothing. In runs of a trait, all the first ants have exactly the tested number. In an ordinary colony they vary a little around it.
 Each table gives the average and the spread between seeds.
-Simulation file (SHA-256): `04d510daf6bdf1e8e7bf54d17413a9f19c313f763ce774090215ada0f2f008ab`.
+Simulation file (SHA-256): `84b44c405bf09e45fc29bd1ac090597c14e615351f2970b10c7ef747a427bb17`.
 
 ## Not measured
 

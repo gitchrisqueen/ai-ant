@@ -19,6 +19,7 @@ import {
   DEFAULT_BT_PRIOR_DRAWS,
   checkEntry,
   playMatch,
+  rulesNumber,
   runTournament,
   computeRanking,
   verifyResults,
@@ -341,7 +342,7 @@ function printTournamentSummary(results, engineMeta) {
   const rows = results.ranking.map((r) => [
     r.rankLabel,
     r.name,
-    r.brain === 0 ? "rules" : "net",
+    r.brain === 1 ? "net" : "rules",
     r.isAnchor
       ? `${r.elo.toFixed(0)} (anchor)`
       : `${r.elo.toFixed(0)} [${r.eloCi[0].toFixed(0)}, ${r.eloCi[1].toFixed(0)}]`,
@@ -392,7 +393,7 @@ async function cmdCheck(opts, files) {
     }
     if (res.ok) {
       console.log(
-        `OK   ${printable(file)}  name=${JSON.stringify(res.entry.name)}  brain=${res.entry.brain}  sha256=${res.hash.slice(0, 12)}`,
+        `OK   ${printable(file)}  name=${JSON.stringify(res.entry.name)}  brain=${res.entry.brain ?? "rules"}  sha256=${res.hash.slice(0, 12)}`,
       );
     } else {
       allOk = false;
@@ -481,6 +482,7 @@ async function cmdRun(opts, files) {
     startingAdults: opts["starting-adults"] ? Number(opts["starting-adults"]) : null,
     worldSettings: opts.world ? parseWorldSettings(opts.world) : {},
     bootstrapSamples: opts.bootstrap ? Number(opts.bootstrap) : DEFAULT_BOOTSTRAP_SAMPLES,
+    rules: rulesNumber(validated.map((item) => item.entry)),
   };
 
   let results;
@@ -510,6 +512,7 @@ async function cmdRun(opts, files) {
                 ticks: tournamentOptions.ticks,
                 startingAdults: tournamentOptions.startingAdults,
                 worldSettings: tournamentOptions.worldSettings,
+                rules: tournamentOptions.rules,
               },
             });
           }
@@ -541,6 +544,7 @@ async function cmdRun(opts, files) {
       maxAnts: tournamentOptions.maxAnts,
       ticks: tournamentOptions.ticks,
       worldSettings: tournamentOptions.worldSettings,
+      rules: tournamentOptions.rules,
     };
     if (tournamentOptions.startingAdults !== null) {
       matchSettings.startingAdults = tournamentOptions.startingAdults;
@@ -635,6 +639,7 @@ async function cmdVerify(opts, files) {
             ticks: ms.ticks,
             startingAdults: ms.startingAdults ?? null,
             worldSettings: ms.worldSettings,
+            rules: ms.rules ?? 1,
           },
         };
       });

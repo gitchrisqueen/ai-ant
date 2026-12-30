@@ -269,7 +269,8 @@ export async function loadValidatedArenaEntries(arenaDir) {
  * script-tag sanitization, and function-callback `.replace()` (so `$&`/`$'` are never expanded).
  */
 export function assembleSingleHtml(parts) {
-  const { htmlTemplate, cssText, hostSource, wasmBytes, arenaSource, arenaEntries, setup, modules } = parts;
+  const { htmlTemplate, cssText, hostSource, wasmBytes, arenaSource, rulesSource, strategyText, arenaEntries, setup, modules } =
+    parts;
   let bundle = "(() => {\n  const __mods = Object.create(null);\n";
   const seenIds = new Map();
   const addMod = (id, src, exports) => {
@@ -288,12 +289,17 @@ export function assembleSingleHtml(parts) {
     if (/^export\s+(?:async\s+)?function\s+createMatch\b/m.test(arenaSource)) {
       arenaExports.push("createMatch");
     }
+    // The Arena's one import goes in before it.
+    if (rulesSource) {
+      addMod("./arena/scoring/rules.mjs", rulesSource, ["BODY", "DECIDE_TICKS", "STATS_NEEDED", "nestRules", "readEntry"]);
+    }
     addMod("./arena/index.js", arenaSource, arenaExports);
     bundle += '  globalThis.__AI_ANT_ARENA_MODULE__ = __mods["./arena/index.js"];\n';
     if (arenaEntries && arenaEntries.length > 0) {
       bundle += `  globalThis.__AI_ANT_ARENA_ENTRIES__ = ${safeJsonForScript(arenaEntries)};\n`;
     }
   }
+  if (strategyText) bundle += `  globalThis.__AI_ANT_STRATEGY_RULES__ = ${safeJsonForScript(strategyText)};\n`;
   for (const m of modules) {
     addMod(m.id, m.src, m.exports);
     // The page's way into the AI setup modules, set before the page's own modules run.
@@ -375,6 +381,8 @@ function isPublished(path) {
   return !/(\.md|\.test\.m?js|(^|[\\/])package\.json|[\\/]strategist[\\/]bench\.html)$|[\\/]test$/.test(path);
 }
 
+const readText = (path) => (existsSync(path) ? readFileSync(path, "utf8") : "");
+
 // Removes model-only files if a tree still has them.
 const UNPUBLISHED_STRATEGIST_FILES = ["strategist/worker.js", "strategist/adapters", "strategist/sensible.js"];
 
@@ -449,10 +457,18 @@ export async function buildSite(options = {}) {
 
   const { arenaSource, arenaEntries } = await loadValidatedArenaEntries(arenaDir);
   let setup = null;
+  let rulesSource = null;
   if (arenaSource) {
     // Only the modules the browser imports. The rest of arena/ is command-line tooling for Node.
     mkdirSync(join(simulationDir, "arena"), { recursive: true });
     cpSync(join(arenaDir, "index.js"), join(simulationDir, "arena", "index.js"));
+    // The checker of strategies with rules, which index.js imports
+    const rulesPath = join(arenaDir, "scoring", "rules.mjs");
+    if (existsSync(rulesPath)) {
+      rulesSource = readFileSync(rulesPath, "utf8");
+      mkdirSync(join(simulationDir, "arena", "scoring"), { recursive: true });
+      writeFileSync(join(simulationDir, "arena", "scoring", "rules.mjs"), rulesSource, "utf8");
+    }
     for (const name of AI_SETUP_FILES) {
       const source = join(arenaDir, name);
       if (!existsSync(source)) continue;
@@ -483,6 +499,8 @@ export async function buildSite(options = {}) {
     hostSource,
     wasmBytes,
     arenaSource,
+    rulesSource,
+    strategyText: readText(join(webDir, "strategy-rules.txt")),
     arenaEntries,
     setup,
     modules,

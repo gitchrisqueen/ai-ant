@@ -1,0 +1,37 @@
+{
+  "format": 2,
+  "name": "hide-from-danger",
+  "author": "ai-ant",
+  "why": "The same colony, but it stays in while ants are being killed, as long as there is food in store.",
+  "body": {
+    "speed": 0.35,
+    "scent": 0.1,
+    "sense_distance": 0.2
+  },
+  "start": {
+    "outside": 0.55
+  },
+  "nest": [
+    {
+      "if": [
+        "losses > 2",
+        "store_per_ant > 1.2"
+      ],
+      "do": {
+        "outside": 0.05
+      },
+      "for": 10,
+      "why": "Ants are dying and we can afford to wait."
+    },
+    {
+      "if": [
+        "hungry_larvae > 0.46"
+      ],
+      "do": {
+        "outside": 0.05
+      },
+      "for": 10,
+      "why": "Too many larvae wait: nearly everyone stays home."
+    }
+  ]
+}

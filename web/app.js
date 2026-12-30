@@ -26,11 +26,12 @@ import {
   howFar, keepFocus, leaveLink, sayCopied, clockTime, tabStops, linkReplay, moduleBuild, openShared, dropColonyLink,
   LINK_CHECKING, LINK_STOPPED, NO_ENGINE,
 } from "./link-notice.js";
-import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withDigging, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
+import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withNest, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
 import { createRenderer, DRAWING_QUALITY, readDrawingQuality, writeDrawingQuality } from "./renderer.js";
 import { wipeNote } from "./settings-guide.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { createColonyEnd } from "./colony-end.js";
+import { createSpiderWatch, NO_STANDIN } from "./spider.js";
 import { mountAiSetup } from "./ai-setup.js";
 import { mountRounds } from "./arena-rounds.js";
 import { GENE_LABELS, drawPopulationChart, createKinds, drawRecoveryChart } from "./charts.js";
@@ -47,6 +48,7 @@ const TOOL_TO_KIND = {
   erase: 3,
   "remove-ants": 4,
   "wipe-scent": 5,
+  spider: 6,
 };
 
 function formatBytes(n) {
@@ -248,7 +250,7 @@ async function boot() {
   });
   let parked = null; // the living colony, kept as it was while a match is on the field
 
-  // A new colony digs (key 21) from before its first step, whatever the last one did. The stand-in cannot.
+  // A new colony digs (keys 21, 31 and 32) from before its first step, whatever the last one did. The stand-in cannot.
   // "Restart without digging" and a replay say otherwise, and an Arena match never digs.
   function createFreshWorld(customStartAdults, dig = !loaded.isStandin) {
     endFastStart();
@@ -268,13 +270,13 @@ async function boot() {
       brain0: state.brain0,
       brain1: state.brain1,
       adults: customStartAdults ?? state.startAdults,
-      keys: withDigging(state.keys, dig),
+      keys: withNest(state.keys, dig),
     };
     const w = buildWorld(engine, start, worldSize());
     if (!w) {
       throw new Error("Engine failed to create world.");
     }
-    state.dig = dig;
+    state.dig = Boolean(dig);
     state.replay = null;
     showTips(); // a restart during a replay brings the first steps back
     // What was said about the last world goes with it. The stand-in's line says why loading is off, and stays.
@@ -350,6 +352,7 @@ async function boot() {
       if (food) w.readField(1, 0, field1Food);
       if (home) w.readField(1, 1, field1Home);
     }
+    spiders.sync(w, state.worldTick);
     w.readStats(0, stats0);
     if (state.colonies === 2) {
       w.readStats(1, stats1);
@@ -984,6 +987,7 @@ async function boot() {
 
   function setTool(t) {
     if (state.watch && t !== "inspect" && t !== "pan") return; // a watched match is not changed
+    if (t === "spider" && loaded.isStandin) return;
     state.tool = t;
     for (const b of toolBtns) {
       b.setAttribute("aria-pressed", String(b.dataset.tool === t));
@@ -1002,6 +1006,16 @@ async function boot() {
     state.brushValue = Number(sliderBrush.value);
     valBrush.textContent = String(state.brushValue);
   });
+
+  const spiders = createSpiderWatch({
+    line: document.getElementById("spider-status"),
+    said: document.getElementById("spider-said"),
+    maxAnts: maxAntsCap,
+  });
+  if (loaded.isStandin) {
+    for (const b of toolBtns) if (b.dataset.tool === "spider") b.disabled = true;
+    document.getElementById("spider-off").textContent = NO_STANDIN;
+  }
 
   // --- The camera: camera.js alone holds which part of the world is on screen ---
   const camera = createCamera(WORLD_W, WORLD_H);
@@ -1180,7 +1194,7 @@ async function boot() {
     const ants = removes ? state.world.readAnts(antsBuf) : 0;
     const ok = command({ type: "input", kind, x: wx, y: wy, value: val });
     // A drag calls this many times. The same text again changes nothing on the screen.
-    fieldFull.textContent = !ok ? fullMessage(state.tool) : state.tool === "wipe-scent" ? scentWiped() : "";
+    fieldFull.textContent = !ok ? (kind === 6 ? spiders.refusal(state.world) : fullMessage(state.tool)) : state.tool === "wipe-scent" ? scentWiped() : "";
     // Removing counts only when there were ants to remove
     const missed = ok && removes && state.world.readAnts(antsBuf) >= ants;
     if (ok && !missed) toolUsed(state.tool);
@@ -1220,6 +1234,7 @@ async function boot() {
   // A drag places food by time, and the other tools one brush radius apart. The circles then overlap,
   // so a fast wall has no gaps, and a long one does not use up the pieces a world can hold.
   function paintTo(point) {
+    if (state.tool === "spider") return; // one click, one spider
     if (state.tool === "food") {
       if (performance.now() - lastPaintTime >= 45) paintAt(point);
       return;
@@ -1338,7 +1353,7 @@ async function boot() {
   function placeBrush(x, y) {
     state.brush.x = x;
     state.brush.y = y;
-    state.brush.radius = state.tool === "food" ? clamp(2 * Math.sqrt(state.brushValue * 4), 6, 40) : state.brushValue;
+    state.brush.radius = state.tool === "food" ? clamp(2 * Math.sqrt(state.brushValue * 4), 6, 40) : state.tool === "spider" ? 12 : state.brushValue;
     state.brush.visible = state.tool !== "inspect" && state.tool !== "pan";
   }
 
@@ -1351,7 +1366,7 @@ async function boot() {
   const scentWiped = () => `Scent wiped. ${whyBack()}`.trim();
   const cursor = { x: WORLD_W / 2, y: WORLD_H / 2 };
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-  const TOOL_DONE = { food: "Food added", wall: "Wall added", erase: "Erased", "remove-ants": "Ants removed", "wipe-scent": "Scent wiped" };
+  const TOOL_DONE = { food: "Food added", wall: "Wall added", erase: "Erased", "remove-ants": "Ants removed", "wipe-scent": "Scent wiped", spider: "Spider released" };
   let enterHeld = false;
 
   function showCursor() {
@@ -1408,7 +1423,7 @@ async function boot() {
       cursor.x = clamp(cursor.x + arrow[0] * step, 0, camera.world.w);
       cursor.y = clamp(cursor.y + arrow[1] * step, 0, camera.world.h);
       revealCursor();
-      if (enterHeld && state.tool !== "inspect") {
+      if (enterHeld && state.tool !== "inspect" && state.tool !== "spider") {
         // A long step would leave gaps in a wall, so fill the way there. Food is placed once.
         const parts = state.tool === "food" ? 1 : Math.ceil(step / state.brushValue);
         for (let i = 1; i < parts; i++) {
@@ -1462,6 +1477,7 @@ async function boot() {
     const ok = state.run.apply(state.world, state.worldTick, entry);
     if (byVisitor) pending.edit(ok);
     if (ok) comparison.changed();
+    if (ok && entry.kind === 6) spiders.released(state.world, state.worldTick);
     if (ok && state.replay) {
       state.replay.notice?.stopped();
       state.replay = null;
@@ -1488,7 +1504,8 @@ async function boot() {
     if (!replay) return;
     const began = performance.now();
     const set = (entry) => {
-      state.run.apply(state.world, entry.tick, entry);
+      const ok = state.run.apply(state.world, entry.tick, entry);
+      if (ok && entry.kind === 6) spiders.released(state.world, entry.tick);
       if (entry.type === "set" && entry.colony === 0) showKey(entry.key, entry.value);
       else if (entry.type === "set" && entry.key === 6) state.scentB = entry.value;
       state.stale = true;
@@ -1547,7 +1564,7 @@ async function boot() {
     showStart(saved.start);
     const dig = saved.start.keys[21] === 1; // a file without the key was made without digging
     const address = location.href;
-    createFreshWorld(saved.start.adults, dig);
+    createFreshWorld(saved.start.adults, dig && saved.start.keys); // the keys the file holds, no others
     if (keepAddress) history.replaceState(null, "", address); // it still names this colony
     state.run.strategists = saved.strategists;
     state.replay = Object.assign(createReplay(saved.commands, saved.endTick), { hash: saved.hash, saved });
@@ -2017,6 +2034,18 @@ async function boot() {
     return null;
   }
 
+  /** strategy-rules.txt, the text an AI assistant gets; "" where it cannot be read. */
+  async function loadStrategyText() {
+    if (globalThis.__AI_ANT_STRATEGY_RULES__) return globalThis.__AI_ANT_STRATEGY_RULES__;
+    if (location.protocol === "file:") return "";
+    try {
+      const response = await fetch("./strategy-rules.txt");
+      return response.ok ? await response.text() : "";
+    } catch {
+      return "";
+    }
+  }
+
   async function loadArenaPresets(mod) {
     if (Array.isArray(globalThis.__AI_ANT_ARENA_ENTRIES__) && globalThis.__AI_ANT_ARENA_ENTRIES__.length > 0) {
       return globalThis.__AI_ANT_ARENA_ENTRIES__;
@@ -2063,7 +2092,8 @@ async function boot() {
   let arenaRounds = null;
 
   function showValidEntry(side, statusEl, entry) {
-    statusEl.textContent = `Valid entry: ${entry.name || "Unnamed"} (brain ${entry.brain ?? 0})`;
+    const kind = entry.format === 2 ? `rules: ${entry.nest.length}` : `brain ${entry.brain ?? 0}`;
+    statusEl.textContent = `Valid entry: ${entry.name || "Unnamed"} (${kind})`;
     arenaViewer?.syncSliders(side, entry);
   }
 
@@ -2175,6 +2205,7 @@ async function boot() {
         const aiSetup = await loadAiSetup();
         if (aiSetup) {
           mountAiSetup({
+            strategyText: await loadStrategyText(),
             setup: aiSetup,
             checkEntry: mod.checkEntry,
             isStandin: loaded.isStandin,
@@ -2413,6 +2444,7 @@ async function boot() {
     else if (ev.key === "5") setTool("remove-ants");
     else if (ev.key === "6") setTool("wipe-scent");
     else if (ev.key === "7") setTool("pan");
+    else if (ev.key === "8") setTool("spider");
     else if (inerted.length && ["+", "=", "-", "_", "0"].includes(ev.key)) return; // the field is behind a dialog
     else if (ev.key === "+" || ev.key === "=") zoomBy(1.5);
     else if (ev.key === "-" || ev.key === "_") zoomBy(1 / 1.5);
@@ -2586,10 +2618,11 @@ async function boot() {
           advance: advanceReplay,
           paused: () => state.paused,
           // Never past a whole second of the living colony, where the food is noted
-          room: () => Math.min(stepChunk, state.watch ? Infinity : comparison.room(), state.replay ? state.replay.room(state.worldTick) : Infinity),
+          room: () => Math.min(spiders.out(state.world) ? 1 : stepChunk, state.watch ? Infinity : comparison.room(), state.replay ? state.replay.room(state.worldTick) : Infinity),
           step(ticks) {
             state.worldTick = state.watch ? Number(state.world.step(ticks)) : comparison.step(ticks);
             state.stale = true;
+            spiders.tick(state.world, state.worldTick);
             // Nothing runs after the end of the last colony
             if (colonyEnd.check(state.world, state.colonies, !state.watch && !state.replay)) return false;
             if (performance.now() - simStart < MAX_FRAME_SIM_MS) return true;
@@ -2649,6 +2682,7 @@ async function boot() {
       reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
       timeSec: state.frozen ? state.worldTick / 30 : now * 0.001,
       quality: DRAWING_QUALITY[drawingQuality],
+      spiders: spiders.view(state.world),
     });
     const renderElapsed = performance.now() - renderStart;
     updateNest(colonyEnd.stopped, now);

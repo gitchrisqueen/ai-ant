@@ -49,12 +49,17 @@ test("sanitizeScriptForHtml neutralizes all HTML5 closing script spellings and H
   new Function(safe);
 });
 
+/** arena/index.js and what it imports, so that a made-up Arena folder can be loaded. */
+function copyArena(to) {
+  for (const file of ["index.js", "scoring/rules.mjs"]) cpSync(join(ROOT, "arena", file), join(to, file));
+}
+
 test("buildSite safely embeds hostile Arena entries and parses back cleanly from the final HTML", async () => {
   const tmp = mkdtempSync(join(tmpdir(), "ai-ant-bundler-test-"));
   try {
     const fakeArena = join(tmp, "arena");
     mkdirSync(join(fakeArena, "entries"), { recursive: true });
-    cpSync(join(ROOT, "arena", "index.js"), join(fakeArena, "index.js"));
+    copyArena(fakeArena);
 
     const hostileEntry = {
       format: 1,
@@ -112,7 +117,7 @@ test("loadValidatedArenaEntries rejects malformed and oversized (>16 KiB) preset
   try {
     const fakeArena = join(tmp, "arena");
     mkdirSync(join(fakeArena, "entries"), { recursive: true });
-    cpSync(join(ROOT, "arena", "index.js"), join(fakeArena, "index.js"));
+    copyArena(fakeArena);
 
     // 1. Malformed JSON must throw (never silently skip)
     writeFileSync(join(fakeArena, "entries", "broken.json"), "{ not valid json", "utf8");
@@ -156,7 +161,11 @@ test("the published site holds no Node-only Arena files or package manifests", a
     const siteDir = join(tmp, "site");
     await buildSite({ buildDir: tmp, siteDir, singleHtmlPath: join(tmp, "ai-ant.html") });
     const play = join(siteDir, "simulation");
-    assert.deepEqual(readdirSync(join(play, "arena")), ["index.js", "options.js", "setup.js"]);
+    // scoring/ holds the checker of strategies with rules, where the page uses it, and nothing else
+    const arenaFiles = readdirSync(join(play, "arena")).filter((name) => name !== "scoring");
+    assert.deepEqual(arenaFiles, ["index.js", "options.js", "setup.js"]);
+    const scoring = join(play, "arena", "scoring");
+    if (existsSync(scoring)) assert.deepEqual(readdirSync(scoring), ["rules.mjs"]);
     // The single file holds them too, so the page works from file://.
     const single = readFileSync(join(tmp, "ai-ant.html"), "utf8");
     assert.match(single, /globalThis\.__AI_ANT_ARENA_SETUP__ = __mods\["\.\/arena\/setup\.js"\];/);
@@ -339,10 +348,10 @@ test("buildSite and assembleSingleHtml fail when two modules clash in the single
     async (opts, tmp) => {
       const fakeArena = join(tmp, "arena");
       mkdirSync(fakeArena, { recursive: true });
-      cpSync(join(ROOT, "arena", "index.js"), join(fakeArena, "index.js"));
+      copyArena(fakeArena);
       await assert.rejects(
         () => buildSite({ ...opts, arenaDir: fakeArena }),
-        /Module "\.\/arena\/index\.js" clashes/,
+        /Module "\.\/arena\/(index\.js|scoring\/rules\.mjs)" clashes/,
       );
     },
   );

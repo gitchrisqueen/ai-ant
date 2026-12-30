@@ -37,7 +37,9 @@ you really read, next to the number.
 
 1. Open **Settings** and press **1 colony**.
 2. In **Settings**, open **Environment** and drag **New food appearing** to 0.
-3. In **Settings**, type the experiment's number in **Seed**. Press **Close** at the top of **Settings**, then **Restart**, then **Pause** at once.
+3. In **Settings**, type the experiment's number in **Seed**. Press **Close** at the top of **Settings**, then **Restart**.
+   Under the nest picture press **Restart without digging**, then **Pause** at once. The three tests run without
+   digging, so your colony then lives by the same rules.
 4. You now see one nest, a ring marked **A**, and small yellow heaps of food. Choose **Erase** and set
    **Brush size** to 80. Click or tap each heap once, until no yellow is left.
 5. Choose **Add food**. Click or tap one spot 15 times, about halfway between the nest and the right edge of

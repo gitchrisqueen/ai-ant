@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "name": "steady-nurse",
+  "body": { "speed": 0.4, "scent": 0.8, "sense_distance": 0.5 },
+  "start": { "outside": 0.6 },
+  "nest": [
+    { "if": ["losses > 2"], "do": { "outside": 0.25 }, "for": 20, "why": "Ants are dying early, so bring them home to eat." },
+    { "if": ["hungry_larvae > 0.3"], "do": { "outside": 0.35 }, "for": 15, "why": "Many larvae wait, so keep more ants home to nurse." },
+    { "if": ["store_per_ant < 0.5", "income_per_ant < 1"], "do": { "outside": 0.85 }, "for": 15, "why": "Stores are low and income is weak, so send more ants to search." },
+    { "if": ["store_per_ant > 2.5"], "do": { "outside": 0.4 }, "for": 10, "why": "Stores are full, so nurse more and save the food." }
+  ],
+  "why": "Cheap, moderately fast ants with a clear trail give a large colony. Rules protect adults and larvae first, then search harder when food runs low."
+}

@@ -450,7 +450,7 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   gap: 4px;
 }
 
-.field-notes:not(:has(.field-help.is-shown, #field-full:not(:empty))) {
+.field-notes:not(:has(.field-help.is-shown, #field-full:not(:empty), #spider-off:not(:empty))) {
   margin-top: -8px; /* nothing to read here, so it takes no gap */
 }
 
@@ -1263,6 +1263,14 @@ input[type="range"]:disabled {
   display: none;
 }
 
+/* A finger needs 44 px */
+@media (max-width: 640px) {
+  .arena-ai button,
+  details[id^="arena-ai-"] > summary {
+    min-height: 44px;
+  }
+}
+
 /* The message can hold a long name without a space. */
 .arena-ai-out {
   white-space: pre-line;
@@ -1340,6 +1348,27 @@ body:not(.is-watching) .watch-only {
   color: var(--muted);
 }
 
+/* The rule that is on. All texts lie in one place, so the line is as high as the longest one. */
+.watch-rule {
+  display: grid;
+  flex-basis: 100%;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.watch-rule[hidden] {
+  display: none;
+}
+
+.watch-rule span {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.watch-rule span.is-on {
+  visibility: visible;
+}
+
 .watch-score b {
   margin-right: 3px;
   font: 700 22px/1.2 var(--font-mono);
@@ -1354,6 +1383,16 @@ body:not(.is-watching) .watch-only {
 
   .watch-side {
     flex-wrap: nowrap;
+  }
+
+  /* With a rule line: name and score on the first row, the rule over the whole width under them */
+  .watch-side:has(.watch-rule:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .watch-side .watch-rule {
+    grid-column: 1 / -1;
   }
 
   .watch-who {
@@ -1813,6 +1852,42 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
   inset: 0;
   width: 100%;
   height: 100%;
+  pointer-events: none;
+}
+
+/* The spider and the marks on ants, over the field */
+.spider-sheet {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#spider-off:empty,
+.stage-frame > #spider-status:empty {
+  display: none;
+}
+
+/* What the spider does, on the field: bottom left, clear of the overview at the bottom right */
+.stage-frame > #spider-status {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 2;
+  max-width: calc(100% - min(160px, 30%) - 26px);
+  margin: 0;
+  padding: 2px 7px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 13px;
+  line-height: 1.3;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
   pointer-events: none;
 }
 
@@ -2600,4 +2675,14 @@ body:has(#link-status:not(:empty)) {
 .break-bar button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: default;
+}
+
+/* Under the nest picture, while the colony has no cell left for its food. */
+.nest-hungry {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+.nest-hungry:empty {
+  display: none;
 }

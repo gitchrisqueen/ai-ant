@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "name": "steady-harvest",
+  "body": { "speed": 0.4, "scent": 0.9, "sense_distance": 0.5 },
+  "start": { "outside": 0.6 },
+  "nest": [
+    { "if": ["losses > 2.5", "store_per_ant > 0.6"], "do": { "outside": 0.4 }, "for": 10, "why": "Ants die early although the nest has food, so bring them closer to it." },
+    { "if": ["hungry_larvae > 0.45", "store_per_ant > 0.4"], "do": { "outside": 0.45 }, "for": 10, "why": "Many larvae wait and there is food to raise them, so add nurses." },
+    { "if": ["income_per_ant > 2"], "do": { "outside": 0.75 }, "for": 5, "why": "Food is easy to find now, so send more ants to collect it." },
+    { "if": ["income_per_ant < 0.4", "store_per_ant < 0.9"], "do": { "outside": 0.45 }, "for": 5, "why": "Trips bring little and stores are low, so save meals but keep scouts out." }
+  ],
+  "why": "A fairly cheap body keeps numbers high, while good scent helps ants return to big heaps. The colony sends more ants out when food is plentiful and pulls some back when larvae wait, ants die early or food runs short."
+}
