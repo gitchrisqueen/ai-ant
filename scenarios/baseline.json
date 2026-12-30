@@ -13,7 +13,8 @@
     "dig-branches": "pass",
     "spider-group": "pass",
     "full-map": "pass",
-    "turn-at-edges": "known-failure",
+    "turn-at-edges": "pass",
+    "foreign-scent": "known-failure",
     "nurses": "known-failure"
   }
 }

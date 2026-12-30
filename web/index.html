@@ -38,6 +38,7 @@
   </header>
 
   <main>
+  <p id="colony-end-status" class="visually-hidden" role="status"></p>
   <div id="view-living" class="workspace">
     <section class="stage-col" aria-label="Colony field">
       <div id="watch-bar" class="watch-bar hidden" role="group" aria-label="Arena match">
@@ -62,6 +63,10 @@
         <span id="tip-count" class="tip-count"></span>
         <button type="button" id="btn-tip" class="primary-btn"></button>
         <button type="button" id="btn-tips-hide">Hide tips</button>
+      </section>
+      <section id="colony-end" class="first-steps" aria-label="Colony died out" hidden>
+        <p id="colony-end-text"></p>
+        <button type="button" id="btn-colony-end" class="primary-btn">Start a new colony</button>
       </section>
       <div class="stage-frame">
         <canvas id="colony-canvas" width="1024" height="640" tabindex="0" role="application" aria-label="Colony field" aria-describedby="field-help"></canvas>
