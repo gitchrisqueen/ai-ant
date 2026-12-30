@@ -133,7 +133,8 @@ export function readRecording(text, size) {
   return { saved };
 }
 
-// A colony link is a saved file after `#`, without the strategist's log.
+// A colony link is a saved file after `#`, without the strategist's log, and with `build`, the short digest
+// of the engine that made it.
 const LINK_PREFIX = "#colony=";
 const MAX_LINK_CHARS = 8000;
 const MAX_LINK_TICKS = 30 * 60 * 60; // one simulated hour: a link is replayed as soon as it is opened
@@ -146,18 +147,26 @@ export function encodeColonyLink({ strategists: _log, ...saved }) {
   return link.length <= MAX_LINK_CHARS ? link : null;
 }
 
-/** Read a link from a stranger. Returns { saved } or { error }, and touches nothing. */
+/**
+ * Read a link from a stranger. Returns { saved } or { error }, and touches nothing. `build` is added when the
+ * link names an engine: a stranger's text, only ever to be compared.
+ */
 export function decodeColonyLink(hash, size) {
   const refused = { error: "This colony link cannot be used: it is damaged, too long or not one this page reads. Nothing was changed." };
   if (!hash.startsWith(LINK_PREFIX) || hash.length > MAX_LINK_CHARS) return refused;
   let read;
+  let named = {};
   try {
-    read = readRecording(atob(hash.slice(LINK_PREFIX.length).replace(/-/g, "+").replace(/_/g, "/")), size);
+    const text = atob(hash.slice(LINK_PREFIX.length).replace(/-/g, "+").replace(/_/g, "/"));
+    // Read before the rest is judged: a link another version made may hold what this one cannot read
+    const build = JSON.parse(text)?.build;
+    if (typeof build === "string") named = { build };
+    read = readRecording(text, size);
   } catch {
-    return refused;
+    return { ...refused, ...named };
   }
-  if (!read.saved || read.saved.endTick > MAX_LINK_TICKS) return refused;
-  return { saved: { ...read.saved, strategists: [] } };
+  if (!read.saved || read.saved.endTick > MAX_LINK_TICKS) return { ...refused, ...named };
+  return { saved: { ...read.saved, strategists: [] }, ...named };
 }
 
 /**

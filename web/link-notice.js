@@ -3,6 +3,36 @@
 export const SAME_COLONY =
   "It opens the same colony while the page runs the same engine version. A version that runs it differently refuses it.";
 
+export const OTHER_VERSION =
+  "This colony link was made with another version of the simulation, which does not give the same colony, so none is shown. Nothing was changed.";
+export const DIFFERS = "This colony link does not end on the same world: it was altered, or this engine runs it differently. Nothing was changed.";
+const OTHER_BUT_SAME = "It was made with another version of the simulation, and still ends on the same world. ";
+
+/** The short digest of the engine module, which a link carries, or "" where the browser cannot work one out. */
+export async function moduleBuild(bytes, subtle = globalThis.crypto?.subtle) {
+  try {
+    const digest = await subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest, 0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Follow a colony link that decodeColonyLink() has read, with `here` the loaded engine's digest.
+ * `replay(saved, { refusal, saysWhy, note })` shows the colony only if it ends on the link's world. A link
+ * made with another version says so, whatever else is wrong with it.
+ */
+export async function openShared({ read, here, line, replay }) {
+  const other = Boolean(read.build && here && read.build !== here);
+  if (read.error) {
+    line.textContent = other ? OTHER_VERSION : read.error;
+    return false;
+  }
+  const how = { refusal: other ? OTHER_VERSION : DIFFERS, saysWhy: !other, note: other ? OTHER_BUT_SAME : "" };
+  return replay(read.saved, how);
+}
+
 /** Simulated time as the page shows it. 30 ticks are a second. */
 export function clockTime(ticks) {
   const seconds = Math.floor(ticks / 30);
@@ -15,8 +45,8 @@ export const linkGood = (endTick) => `The link is good. Replaying this colony up
  * The line for the replay that a link started: it follows the replay to its end. Once the visitor has
  * closed it, or something else has taken it, it stays as it is.
  */
-export function linkReplay(endTick, line) {
-  let said = linkGood(endTick);
+export function linkReplay(endTick, line, note = "") {
+  let said = note + linkGood(endTick);
   line.textContent = said;
   const say = (text) => {
     if (line.textContent === said) line.textContent = said = text;

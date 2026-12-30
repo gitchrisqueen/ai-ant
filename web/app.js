@@ -22,7 +22,7 @@ import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay, stepFrame } from "./runlog.js";
 import { createPending } from "./pending.js";
 import { createComparison, MATCH } from "./comparison.js";
-import { howFar, leaveLink, sayCopied, clockTime, tabStops, linkReplay } from "./link-notice.js";
+import { howFar, leaveLink, sayCopied, clockTime, tabStops, linkReplay, moduleBuild, openShared } from "./link-notice.js";
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withDigging, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
@@ -1492,7 +1492,7 @@ async function boot() {
     for (const key of Object.keys(state.keys)) showKey(Number(key), start.keys[key] ?? SETTINGS[key].missing);
   }
 
-  function startReplay(saved, fromLink = false) {
+  function startReplay(saved, fromLink = false, note = "") {
     for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
     showStart(saved.start);
     const dig = saved.start.keys[21] === 1; // a file without the key was made without digging
@@ -1500,7 +1500,7 @@ async function boot() {
     state.run.strategists = saved.strategists;
     state.replay = Object.assign(createReplay(saved.commands, saved.endTick), { hash: saved.hash, saved });
     // Before the first advance: a replay of no ticks is over at once
-    if (fromLink) state.replay.notice = linkReplay(saved.endTick, linkStatus);
+    if (fromLink) state.replay.notice = linkReplay(saved.endTick, linkStatus, note);
     runStatus.textContent = `Replaying ${saved.commands.length} commands up to tick ${saved.endTick}.${dig ? "" : " It was made without digging."}`;
     showTips();
     setPaused(false);
@@ -1513,7 +1513,7 @@ async function boot() {
 
   // A run is replayed in a world of its own first. Only one that ends on its hash replaces this one.
   // `status` says how it goes. Resolves to true when the replay has started.
-  async function checkAndReplay(saved, token, status, what, refusal) {
+  async function checkAndReplay(saved, token, status, what, refusal, { saysWhy = true, note = "" } = {}) {
     const check = createCheck(engine, saved, worldSize());
     if (status === linkStatus) status.textContent = `Checking the ${what}…`;
     const started = performance.now();
@@ -1536,11 +1536,11 @@ async function boot() {
     });
     if (!result) return false;
     if (!result.ok) {
-      status.textContent = result.why ? `This ${what} cannot be used: ${result.why}. Nothing was changed.` : refusal;
+      status.textContent = saysWhy && result.why ? `This ${what} cannot be used: ${result.why}. Nothing was changed.` : refusal;
       return false;
     }
     if (what === "link") showLivingColony();
-    startReplay(saved, what === "link");
+    startReplay(saved, what === "link", note);
     return true;
   }
 
@@ -1575,14 +1575,19 @@ async function boot() {
   // --- A living colony as a link ---
   const btnCopyLink = document.getElementById("btn-copy-link");
 
+  // Worked out once, for the links: the module does not change while the page is open
+  const colonyBuild = loaded.isStandin ? Promise.resolve("") : moduleBuild(loaded.moduleBytes);
+
   async function copyColonyLink() {
     pending.cancel();
+    const build = await colonyBuild;
     const link = encodeColonyLink({
       format: 1,
       start: state.run.start,
       commands: state.run.commands,
       endTick: state.worldTick,
       hash: String(state.world.hash()),
+      build: build || undefined,
     });
     if (!link) {
       linkStatus.textContent = "This run is too long for a link. Use Save recording and share the file.";
@@ -1603,13 +1608,14 @@ async function boot() {
     const read = loaded.isStandin
       ? { error: "This colony link cannot be checked: the page is running its JavaScript stand-in. Nothing was changed." }
       : decodeColonyLink(hash, worldSize());
-    if (read.error) linkStatus.textContent = read.error;
-    else {
-      const refusal = "This colony link does not end on the same world: it was altered, or this engine runs it differently. Nothing was changed.";
-      if (await checkAndReplay(read.saved, token, linkStatus, "link", refusal)) {
-        return;
-      }
-    }
+    const here = await colonyBuild;
+    if (!pending.current(token)) return;
+    await openShared({
+      read,
+      here,
+      line: linkStatus,
+      replay: (saved, how) => checkAndReplay(saved, token, linkStatus, "link", how.refusal, how),
+    });
   }
 
   function followColonyLinks() {
