@@ -300,6 +300,11 @@ An AI assistant gets the rules once, answers once, and the engine runs the match
 - The result is an entry of format 1, brain 0, author `ai-assistant`; `why` becomes `notes`. `checkEntry` decides. No
   new saved or shared format.
 - `node arena/cli.mjs brief` prints the rules text; `node arena/cli.mjs setup <file>` prints the entry.
+- Page: in a fold of its own for each colony, a button that copies the rules text and a box for the answer, with a button
+  that uses it. If the browser does not let the page copy, the text is shown to copy by hand. After a good answer the
+  page lists the numbers, those left out and the reason; after a refused one, what to send back, and the setup stays. A
+  hand edit marks the picker "Edited by hand" and clears the message. With the stand-in engine an answer is only
+  checked. Names, reasons and messages are plain text. The page sends nothing.
 - The page and the documents do not say that an AI plays well unless it brings home at least 5% more food than
   `everything-at-maximum`, with a 95% range above zero, paired by seed, on at least 10 seeds.
 
