@@ -10,9 +10,11 @@ import {
   readResults,
   encodeLink,
   decodeLink,
+  MATCH_WIDTH,
   dropMatchAddress,
   MAX_RESULTS_BYTES,
 } from "./arena-match.js";
+import { padScent } from "./arena-worlds.js";
 
 // Average starting genes from core/brain.blood (FOUNDER_TRAITS and FOUNDER_WEIGHTS)
 // and starting colony settings from core/world.blood (keys "5" and "7").
@@ -188,14 +190,18 @@ export function mountArenaViewer(page) {
     return problem && `Warning: ${problem}, so a replay here cannot check it.`;
   }
 
-  function show({ a, b, spec, recorded = null, note = "" }, arena) {
+  function show({ a, b, spec, recorded = null, engine = page.engine, world = null, note = "" }, arena) {
     if (page.isStandin) throw new Error(NO_STANDIN);
-    const names = [a.name, b.name];
+    // A round of four names the setups, and a solo round has nobody on the second side.
+    const { letters = ["A", "B"], empty, ...plain } = spec;
+    const solo = empty !== undefined;
+    const names = [a.name, solo ? "No rival" : b.name];
     const warning = recorded ? buildWarning(recorded.moduleSha256, arena) : "";
     let shown = status.textContent; // the last match's line, so that the first report clears it
     // The score large, then what it counts: made once a match
     const cells = names.map((name, i) => {
       el(`watch-name-${i}`).textContent = name;
+      el(`watch-letter-${i}`).textContent = letters[i] ? `${letters[i]}: ` : "";
       const food = document.createElement("b");
       const ants = document.createTextNode("");
       el(`watch-score-${i}`).replaceChildren(food, ants);
@@ -210,7 +216,7 @@ export function mountArenaViewer(page) {
       if (result || performance.now() - drawn >= 160) {
         drawn = performance.now();
         put(el("watch-clock"), `${clock(tick)} of ${clock(spec.ticks)} (tick ${tick} of ${spec.ticks})`);
-        put(el("watch-seed"), `Seed ${spec.seed}`);
+        put(el("watch-seed"), world ? `${world.name}, seed ${spec.seed}` : `Seed ${spec.seed}`);
         cells.forEach(({ food, ants }, i) => {
           put(food, String(Math.round(stats[i][10])));
           put(ants, ` food · ${Math.round(stats[i][1])} ants`);
@@ -219,9 +225,16 @@ export function mountArenaViewer(page) {
       const score = arena.scoreColonies(stats[0], stats[1]);
       // Nothing to say before either colony has brought food home
       const level = score.foodA || score.foodB ? "Level so far." : "";
-      let text = score.winner === "draw" ? level : standing(score, names);
+      // One round of four has no winner of its own: food alone does not decide the four rounds.
+      const oneOfFour = spec.letters !== undefined;
+      let text = solo || oneOfFour ? "" : score.winner === "draw" ? level : standing(score, names);
       if (result) {
-        text = outcome(score, names);
+        const [first, second] = [Math.round(score.foodA), Math.round(score.foodB)];
+        text = !oneOfFour
+          ? outcome(score, names)
+          : solo
+            ? `Round finished: ${letters[0]} alone brought home ${first} food.`
+            : `Round finished: ${letters[0]} brought home ${first} food and ${letters[1]} ${second}. All four rounds decide the match.`;
         el("watch-hash").textContent = result.ant_hash;
         el("watch-details").classList.remove("hidden");
         if (recorded) {
@@ -234,20 +247,27 @@ export function mountArenaViewer(page) {
       // The status is read aloud, so it changes only when it says something new.
       if (text !== shown) status.textContent = shown = text;
     };
-    const watch = createWatch(arena, page.engine, a, b, spec, onStep);
+    const watch = createWatch(arena, engine, a, b, plain, onStep);
     current?.watch.cancel();
-    current = { watch, a, b, spec, recorded, note };
+    current = { watch, a, b, spec, recorded, engine, world, note };
+    // The field marks its two sides A and B, whichever setup stands there.
+    el("watch-swapped").textContent = letters[0] === "B" ? "The setups have swapped sides: on the field, the nest marked A runs setup B." : "";
     el("watch-verdict").textContent = warning || (recorded ? "Replaying a recorded match. At the end the page says whether it went the same way." : "");
     if (warning) el("watch-verdict").dataset.same = "unknown";
     else delete el("watch-verdict").dataset.same;
     el("watch-details").classList.add("hidden");
-    page.showMatch(watch.world, [a.brain, b.brain], () => show(current, arena));
+    // A world of the four is smaller than the page's field: its scent map is padded, and the view closes in on it.
+    const drawn_ = world ? padScent(watch.world, world.width, world.height, MATCH_WIDTH >> 2) : watch.world;
+    page.showMatch(drawn_, [a.brain, b.brain], () => show(current, arena), world);
     bar.classList.remove("hidden"); // first, so that the status is read aloud
     foot.classList.remove("hidden");
     if (note) el("watch-verdict").textContent = note; // once the bar shows, so that it is read aloud
     watch.report();
 
-    const link = encodeLink(a, b, { ...spec, build: engineBuild(arena) });
+    // A link names a match of two colonies on the page's field, so a solo round and a world have none.
+    const link = solo || world ? null : encodeLink(a, b, { ...plain, build: engineBuild(arena) });
+    el("watch-no-link").textContent = solo ? "A round without a rival has no link."
+      : world ? "A match in one of these worlds has no link." : "These setups are too big for a link.";
     linkRow.classList.toggle("hidden", !link);
     el("watch-no-link").classList.toggle("hidden", Boolean(link));
     linkField.value = link ? `${location.href.split("#")[0]}${link}` : "";
@@ -361,5 +381,7 @@ export function mountArenaViewer(page) {
   window.addEventListener("hashchange", openLink);
   openLink();
 
-  return { mountSliders, syncSliders, endMatch: end };
+  /** Shows one round on the field: { a, b, spec, engine, world }. */
+  const watchRound = async (match) => tryShow(match, await page.loadArena(), el("arena-progress"));
+  return { mountSliders, syncSliders, watchRound, endMatch: end };
 }

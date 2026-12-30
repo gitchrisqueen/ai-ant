@@ -264,6 +264,7 @@ Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). Th
 - Shows population and food over time, what kind of ants each colony has (one bar per trait that holds about 9 in 10 of its ants, with a mark for what the queen and her mate pass on before mutation), and who breeds. Generation is shown only when it is above 0, which happens only in the JavaScript stand-in. A recording, results file or match link whose key 9 is not 2 is refused: it was made when workers bred. A results file or match link that does not name key 9 runs with one queen; for a results file of another engine build the page says it could not check the result. A recording ends on its saved hash only in an engine build with the same `ant_hash`, so other recordings are refused. Click an ant to see its genes. A match link carries the first 16 characters of the engine module's SHA-256; a link with none or another one is played, with one line saying that the match may not end the same way.
 - While an ant is inspected and the field is zoomed in, the view follows it and keeps it near the middle, up to the edge of the field. A button beside the zoom buttons stops and resumes this; moving the view by hand stops it, zooming does not. It ends when the ant is deselected or dies, and on Restart. With reduced motion the view jumps in steps. Nothing about it is saved in a recording.
 - Mode menu: **Living Colony** opens by default. The other modes are **Arena** and **Glossary**. If `arena/index.js` is present, Arena opens a simple page: pick two entries or paste one, then run the match for the score, or watch it on the field with both names and live scores. A watched match takes no changes, so it ends on the same `ant_hash` as a run one. A row of a results file can be watched, and the page says whether its final hash and score match the record. A match whose seed and setups fit a short address can be opened by that link.
+- **Break the colony:** one button by the field tools removes about half of the ants outside, with ordinary "remove ants" inputs, at a whole simulated second. The engine's remove command takes every ant in its circle, so there are at most 4 circles for each colony, each short of the nearest resting ant, and the page shows how many ants outside really went. With fewer than 10 ants outside it says they are too few; with no circles that take 40 to 60% of them it says no fair cut can be made. Both remove nothing. A replay goes on until the first removal is taken. At the tick of the cut the page copies the world (`copy()`) and leaves the copy alone. Both step together for 3 simulated minutes. The page then gives the food each brought home in that time and one sentence on them: more, exactly as much, or how much less food this colony brought home than the copy, without saying why. It always adds that two copies drift apart after any change, even one ant ([how much](research/break-the-colony.md)). Any accepted change, a new world or a match ends the comparison and frees the copy. A colony that dies out during a comparison ends it too, and the page gives the food each had brought home up to then; once it has died out, a press removes nothing. A result whose untouched copy lost a colony says so and calls neither one better. Below 30 food in the 30 seconds before, with a strategist on, or without the engine, it removes nothing and says so. `?mode=break-the-colony` opens the page with the button focused.
 - **Colony link:** Copy link puts the start settings and accepted commands after `#colony=`, in at most 8,000 characters and one simulated hour. A longer run is shared as a file. Opening it replays the run out of sight, and starts the replay only if it ends on the same hash. The link also names the engine module by a short digest. What decides is that the replay ends on the same world: only then is it shown. A link from another module that does not end there, or that this page cannot read, says it was made with another version of the simulation; one that does end there says so too. A change by the visitor, a match, another link or a Stop button ends a check under way. The link's answer and its Stop button are shown over every view and Settings, and a screen reader hears each answer once. While it checks, it says that the shared colony is being rebuilt out of sight and that stopping keeps what is on screen, and it shows the share of the run checked and about how long is left. When its Stop or Close button goes away, keyboard focus moves to a control that is still there. It says when the link's replay is over, or was stopped by a change. The message goes when the address leaves the link. A new colony that the visitor starts, by restart, new seed or changed settings, or a loaded recording, takes the link out of the address, so that a reload does not open it again. A link to a colony that died is replayed like any other: the page says that it died out when the replay ends.
 - `./dev site` builds `build/site/` and one self-contained file, `build/ai-ant.html`, with the module inside it. `./play` opens it.
 - Where WebAssembly does not run, the page uses a JavaScript stand-in with these same exports. It has no queen: its workers breed, key 9 also takes 0 and 1 there, and `readQueen` returns 0. The page says so.
@@ -321,6 +322,47 @@ An AI assistant gets the rules once, answers once, and the engine runs the match
   checked. Names, reasons and messages are plain text. The page sends nothing.
 - The page and the documents do not say that an AI plays well unless it brings home at least 5% more food than
   `everything-at-maximum`, with a 95% range above zero, paired by seed, on at least 10 seeds.
+
+## Four rounds (page)
+
+"Play four rounds" plays one world, with the form's seed, four times: A against B, B against A, A alone, B alone. Both
+solo rounds are on the left. "Play all four worlds" does this in every world. The code is `web/arena-rounds.js`.
+
+- **Empty side:** key 8 at 1 for that colony, then "remove ants" on its nest, before the first step. It has no adults,
+  brood or food at any tick and lays no eggs. Its birth counter reads 1: the counter includes starting ants.
+- **Winner:** more worlds won against each other; equal is a draw. A match of one world is won by the winner of that
+  world. The solo rounds are shown beside it and never decide it. The two scores are never mixed into one number.
+  Decided by the owner on 2026-12-30.
+- **Against each other:** `food^0.4 x size^0.4 x lives^0.2` for each colony. Multiply a setup's values from the two
+  shared rounds, compare, and take the square root of the ratio. Within 2% is a draw of that world.
+- **Alone:** the scale of [the formula](arena-scoring.md#2-the-formula), where the references are the default colony
+  alone on the left of the same world. Food and size count up to 3 times the reference.
+- **The rival cost:** 1 minus the value of `food^0.4 x size^0.4 x lives^0.2` in the shared round on the left, divided
+  by the value of the same setup alone.
+- Each round can be watched. A round of a world, and a solo round, have no match link. A solo round is played again only
+  if the setup, seed or world changed.
+
+### Worlds
+
+A world is a list of events made from the seed alone (`web/arena-worlds.js`). It goes into the engine through its normal
+inputs, so the engine does not change. An event is `{at, kind, x, y}` with `amount` for `food` and `radius` for `wall`
+and `clear`; `at` is the tick before whose step it happens. `clear` removes walls and food. Any other kind is refused,
+and so is a wall that the engine refuses. A test checks that both nests have a way to every heap, on a grid of 4 units,
+before and after each wall event, for 200 seeds.
+
+All worlds are 640 x 400 with 7,200 ticks, nests at (160, 200) and (480, 200), and new food (key 2) off. Each starts with
+a `clear`, which takes away the engine's own first heaps. "Ring" is a random angle and distance around the left nest.
+All is mirrored to the right side except Far side.
+
+| World | Food and walls |
+|---|---|
+| Meadow | 6 heaps of 40 on a ring of 70 to 135, one more every 8 s |
+| Far side | 4 heaps of 1,200, 25 to 70 from the left or the right edge (the seed picks) |
+| Two routes | Walls at x = 240 and 400 (circles of radius 9, one every 14). One heap of 8,000 between them, opposite the near gap, which is 50 wide with its middle 130 to 170 from one end. The far gap is 50 wide at the other end. The near gap closes after 80 to 120 s. A heap of 12 near the nest every 15 s |
+| Feast and famine | 9 heaps of 60 on the ring for 25 s, then all food goes. The next feast 50 to 80 s later. A crumb of 5 every 15 s |
+
+In Two routes each solo round counts the left colony's loads by the gap they came through, and the page charts them every
+10 s. A load counts when an ant that carried it over x = 240 puts it down at its nest.
 
 ## Speed targets
 

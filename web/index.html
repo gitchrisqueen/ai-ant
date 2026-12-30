@@ -56,10 +56,11 @@
           <button type="button" class="term-link" data-term="seed" aria-describedby="term-hint"><span id="watch-seed"></span></button>
         </div>
         <div class="watch-sides">
-          <div class="watch-side"><span class="watch-who"><span class="swatch a"></span>A: <strong id="watch-name-0"></strong></span><span class="watch-score" id="watch-score-0"></span></div>
-          <div class="watch-side"><span class="watch-who"><span class="swatch b"></span>B: <strong id="watch-name-1"></strong></span><span class="watch-score" id="watch-score-1"></span></div>
+          <div class="watch-side"><span class="watch-who"><span class="swatch a"></span><span id="watch-letter-0">A: </span><strong id="watch-name-0"></strong></span><span class="watch-score" id="watch-score-0"></span></div>
+          <div class="watch-side"><span class="watch-who"><span class="swatch b"></span><span id="watch-letter-1">B: </span><strong id="watch-name-1"></strong></span><span class="watch-score" id="watch-score-1"></span></div>
         </div>
         <p id="watch-status" class="watch-text" role="status"></p>
+        <p id="watch-swapped" class="watch-text"></p>
         <p id="watch-verdict" class="watch-text watch-verdict" role="status"></p>
         <details id="watch-details" class="hidden">
           <summary>Technical details</summary>
@@ -123,6 +124,16 @@
           <button type="button" id="btn-follow" class="hidden">Stop following</button>
         </div>
       </div>
+      <section id="break-colony" class="break-bar edits-run" aria-label="Break the colony">
+        <button type="button" id="btn-break" class="primary-btn">Remove about half the ants outside</button>
+        <p id="break-result" role="status"></p>
+        <canvas id="break-chart" class="break-chart hidden" role="img" aria-label="Food brought home per 30 seconds: this colony, and the same colony left alone"></canvas>
+        <div id="break-legend" class="legend-row break-legend hidden">
+          <span class="legend-item"><span class="break-line"></span>This colony</span>
+          <span class="legend-item"><span class="break-line is-left"></span>The same colony, left alone</span>
+        </div>
+        <p class="status-line break-note"><a href="https://github.com/gitchrisqueen/ai-ant/blob/main/scenarios/scenarios.mjs" target="_blank" rel="noopener">The shock behaviour test</a> asks a related question on 10 seeds: does the population recover?</p>
+      </section>
       <div id="quickbar" class="quickbar" role="group" aria-label="Field tools">
         <button type="button" data-tool="inspect" aria-pressed="true">Inspect</button>
         <button type="button" class="edits-run" data-tool="food" aria-pressed="false">Food</button>
@@ -403,6 +414,16 @@
         <p class="status-line">Two examples are ready. Pause, speed and zoom work while you watch.</p>
         <span id="arena-progress" class="status-line" role="status"></span>
       </div>
+      <div class="arena-worlds-pick">
+        <label for="arena-world">World for the four rounds</label>
+        <select id="arena-world" aria-describedby="arena-world-about"></select>
+        <button type="button" id="btn-arena-rounds">Play four rounds</button>
+        <button type="button" id="btn-arena-all">Play all four worlds</button>
+      </div>
+      <p class="status-line arena-rounds-intro" id="arena-world-about"></p>
+      <p class="status-line arena-rounds-intro">Four rounds: the two setups meet twice, once on each side, then each plays alone. The winner is named by food brought home, colony size and long lives. All four worlds take longer. The match length above is for Watch match.</p>
+      <p id="arena-rounds-status" class="status-line" role="status"></p>
+      <div id="arena-rounds" class="arena-rounds" hidden></div>
       <div id="arena-output" class="arena-results hidden"></div>
       <div class="arena-grid">
         <div class="arena-box col-a">
