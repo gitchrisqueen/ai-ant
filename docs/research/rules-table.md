@@ -81,3 +81,62 @@ limits were fixed. Each limit is 0.9 times the full colony's lowest value on the
 
 The engine of these runs has SHA-256 `04d510daf6bdf1e8e7bf54d17413a9f19c313f763ce774090215ada0f2f008ab`, built from
 commit `a82f681`.
+
+## Result: the claim failed
+
+Run on 2026-12-30, once on the test seeds, after the plan (commit `abbb35e`) was pushed. Only laying scent was needed
+for any behaviour.
+
+| Switched off | A trail forms | The nearer food is chosen | A new route after the old one closes |
+|---|---|---|---|
+| Laying scent (key 6 = 0) | **needed**, 19 of 20 (yes: full 19, without 0) | **not shown**, 0 of 20 (yes: full 20, without 20) | **needed**, 20 of 20 (yes: full 20, without 0) |
+| Scent fading (key 1 = 0) | **not shown**, 0 of 20 (yes: full 19, without 20) | **not shown**, 0 of 20 (yes: full 20, without 20) | **not shown**, 0 of 20 (yes: full 20, without 20) |
+| Wandering, weakened only (gene 4 = 0) | **not shown**, 5 of 20 (yes: full 19, without 14) | **not shown**, 0 of 20 (yes: full 20, without 20) | **not shown**, 0 of 20 (yes: full 20, without 20) |
+
+The number before "yes" counts the seeds where the full colony said yes and the colony without the rule said no.
+
+| Switched off | Share of searching ants on the line | Share of loads from the near heap | Best 20 s of loads through the far gap |
+|---|---|---|---|
+| Nothing (full colony) | 0.45 | 0.79 | 148 |
+| Laying scent | 0.08 | 0.92 | 11 |
+| Scent fading | 0.55 | 0.77 | 160.50 |
+| Wandering, weakened only | 0.38 | 0.79 | 141.50 |
+
+These are medians over the 20 seeds.
+
+Every seed is in [`rules-table.txt`](rules-table.txt). To make it again, from a checkout with the engine of commit
+`a82f681`:
+
+```bash
+./dev wasm
+node scenarios/rules-table.mjs
+```
+
+The script of the run is commit `d1cf46b`. It was run twice from nothing and gave the same output, byte for byte. Both
+runs used `--resume`, which saves each seed, because they were run in parts.
+
+## What it means
+
+**Laying scent holds the trail up.** Without it, 0.05 to 0.13 of the searching ants were on the line. With it, the
+median was 0.45.
+
+**The "needed" for a new route says less than it seems.** Without scent, no seed had an old route to lose: 12 to 48
+loads came through the near gap in the 20 s before closing, where the limit is 96. So the table shows that this colony
+needs scent to have a busy route at all. It does not show that scent is what finds the second one.
+
+**The nearer heap wins without scent too.** A nearer heap is found more often and the trip is shorter. Without scent
+the share from the near heap was even higher. But the colony brought home fewer loads: the median of the per-seed
+totals was 764.5, and 1347 with scent. This measure shows where the food came from, not that the colony compared the
+two heaps.
+
+**Scent fading was not shown to be needed for any of the three.** No seed had a yes with fading and a no without it.
+Fading is slow at the default, and scent also thins because it
+spreads. A guess, not tested: in runs this short, that is enough.
+
+**Weaker wandering changed little.** The trail cell had 5 of 20 seeds, far from 17. This says nothing about a colony
+with no wandering at all, which today's settings cannot make.
+
+**Not tested:** longer runs, two rules off at once, other distances and other worlds, the network brain, and the page
+with digging on.
+
+The table shows what this program needs, not what real ants need.
