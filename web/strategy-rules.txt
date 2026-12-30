@@ -68,7 +68,7 @@ THE WORLDS
 
 Your strategy must work in all of these worlds.
 
-- Meadow: many small heaps around each nest. One more arrives every 8 seconds.
+- Meadow: many small heaps around each nest. Each nest gets one more every 8 seconds.
 - Far side: big heaps along one edge of the field. It may be your side or the other one.
 - Two routes: walls stand between the nests, with one big heap in the middle. There is a near gap and a far gap.
   After 80 to 120 seconds the near gap closes. Near the nest there are only small heaps.
