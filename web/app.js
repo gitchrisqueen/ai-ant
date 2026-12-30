@@ -25,6 +25,7 @@ import { howFar, leaveLink, sayCopied, clockTime, tabStops, linkReplay } from ".
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withDigging, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
+import { mountAiSetup } from "./ai-setup.js";
 import { GENE_LABELS, drawPopulationChart, createKinds } from "./charts.js";
 import { createNestView } from "./nest.js";
 
@@ -1887,6 +1888,20 @@ async function boot() {
     return arenaLoadPromise;
   }
 
+  /** arena/setup.js, or null where the build has none: the block for it then stays hidden. */
+  async function loadAiSetup() {
+    if (globalThis.__AI_ANT_ARENA_SETUP__) return globalThis.__AI_ANT_ARENA_SETUP__;
+    if (location.protocol === "file:") return null;
+    for (const url of ["./arena/setup.js", "../arena/setup.js"]) {
+      try {
+        return await import(url);
+      } catch {
+        // Missing in this checkout/build
+      }
+    }
+    return null;
+  }
+
   async function loadArenaPresets(mod) {
     if (Array.isArray(globalThis.__AI_ANT_ARENA_ENTRIES__) && globalThis.__AI_ANT_ARENA_ENTRIES__.length > 0) {
       return globalThis.__AI_ANT_ARENA_ENTRIES__;
@@ -2041,6 +2056,19 @@ async function boot() {
         arenaViewer?.mountSliders(mod, (side, entry) =>
           showValidEntry(side, side === "a" ? arenaValidA : arenaValidB, entry),
         );
+        const aiSetup = await loadAiSetup();
+        if (aiSetup) {
+          mountAiSetup({
+            setup: aiSetup,
+            checkEntry: mod.checkEntry,
+            isStandin: loaded.isStandin,
+            useEntry: (side, entry) => {
+              const textarea = side === "a" ? arenaJsonA : arenaJsonB;
+              textarea.value = JSON.stringify(entry, null, 2);
+              validateArenaJson(textarea, side === "a" ? arenaValidA : arenaValidB);
+            },
+          });
+        }
         arenaJsonA.addEventListener("input", () => validateArenaJson(arenaJsonA, arenaValidA));
         arenaJsonB.addEventListener("input", () => validateArenaJson(arenaJsonB, arenaValidB));
         validateArenaJson(arenaJsonA, arenaValidA);

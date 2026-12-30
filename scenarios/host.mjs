@@ -231,7 +231,11 @@ export async function loadEngine(bytes) {
       ? bytes
       : await WebAssembly.compile(toByteSource(bytes));
   validateModule(mod);
+  return { module: mod, create: openInstance(mod).create };
+}
 
+// One instance of the module with its worlds. loadEngine opens one, and world.copy() another.
+function openInstance(mod) {
   const instance = new WebAssembly.Instance(mod, {});
   const e = instance.exports;
 
@@ -294,14 +298,28 @@ export async function loadEngine(bytes) {
       return null;
     }
 
+    return worldFor(handle, { width, height, maxAnts, colonies, seed: seed >>> 0 });
+  }
+
+  function worldFor(handle, shape) {
     let freed = false;
 
     return {
-      width,
-      height,
-      maxAnts,
-      colonies,
-      seed: seed >>> 0,
+      ...shape,
+
+      /**
+       * The same world in a second instance of the module: the linear memory is copied byte for byte.
+       * The only state outside it is the stack pointer, which between two calls is where it began.
+       */
+      copy() {
+        if (freed) return null;
+        const other = openInstance(mod);
+        const pages = (e.memory.buffer.byteLength - other.memory.buffer.byteLength) / 65536;
+        if (pages > 0) other.memory.grow(pages);
+        new Uint8Array(other.memory.buffer).set(new Uint8Array(e.memory.buffer));
+        other.adoptScratch(scratchPtr, scratchCap);
+        return other.worldFor(handle, shape);
+      },
 
       step(n = 1) {
         if (freed) return 0;
@@ -525,7 +543,13 @@ export async function loadEngine(bytes) {
   }
 
   return {
-    module: mod,
     create,
+    worldFor,
+    memory: e.memory,
+    // The copied memory already holds the source's scratch block
+    adoptScratch(ptr, cap) {
+      scratchPtr = ptr;
+      scratchCap = cap;
+    },
   };
 }
