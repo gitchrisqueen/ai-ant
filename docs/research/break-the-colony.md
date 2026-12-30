@@ -1,29 +1,27 @@
 # Break the colony: how much is drift
 
-Measured 2026-12-29 with [`break-the-colony-drift.mjs`](break-the-colony-drift.mjs): seeds 1 to 10, cut at 60 and at 150 simulated seconds, the page's default world. Each number is the food brought home in the 3 minutes after the cut, as a share of an untouched copy of the same world.
-
-Run again on 2026-12-30, after the food limits changed (#79): all four columns came out the same.
+Measured 2026-12-30, for the engine of commit `3a8fbfe` (ants turn at their own rate at edges and walls, #95), with [`break-the-colony-drift.mjs`](break-the-colony-drift.mjs): seeds 1 to 10, cut at 60 and at 150 simulated seconds, the page's default world. Each number is the food brought home in the 3 minutes after the cut, as a share of an untouched copy of the same world.
 
 | Seed | Half removed, 60 s | Half removed, 150 s | One ant removed, 60 s | One ant removed, 150 s |
 |---|---|---|---|---|
-| 1 | 96% | 99% | 113% | 94% |
-| 2 | 126% | 102% | 118% | 117% |
-| 3 | 114% | 100% | 107% | 93% |
-| 4 | 112% | 97% | 97% | 102% |
-| 5 | 89% | 93% | 88% | 96% |
-| 6 | 97% | 89% | 97% | 98% |
-| 7 | 93% | 92% | 90% | 94% |
-| 8 | 118% | 97% | 110% | 98% |
-| 9 | 76% | 99% | 90% | 91% |
-| 10 | 114% | 99% | 109% | 95% |
+| 1 | 104% | 91% | 99% | 100% |
+| 2 | 114% | 109% | 115% | 112% |
+| 3 | 89% | 106% | 93% | 102% |
+| 4 | 107% | 98% | 104% | 103% |
+| 5 | 94% | 93% | 105% | 92% |
+| 6 | 86% | 98% | 95% | 101% |
+| 7 | 92% | 92% | 97% | 100% |
+| 8 | 96% | 100% | 93% | 100% |
+| 9 | 88% | 89% | 96% | 89% |
+| 10 | 98% | 104% | 99% | 98% |
 
 | Removed | Runs at 90% or more of the copy's total |
 |---|---|
-| About half of the ants outside (50% in each of these runs) | 17 of 20 |
+| About half of the ants outside (50% in each of these runs) | 16 of 20 |
 | One ant | 19 of 20 |
 
 - Two copies of a world drift apart after any change, even one ant. One run cannot say what the cut did.
 - Removing about half of the ants outside usually cost less than a tenth of the food over 3 minutes, and in some runs the cut colony brought home more than its copy.
-- A 30-second rate against the copy swung as much after one ant as after half, so the page does not use it.
+- The page does not use a 30-second rate against the copy. On an earlier engine it swung as much after one ant as after half; this script does not measure it, and it was not measured again.
 
 The engine changes these numbers. Run the script again after a change in `core/`.
