@@ -80,7 +80,7 @@ const files = (dir) =>
   );
 
 // A repository with a tag, a release for it, and a built site packed as the build job packs it.
-function world({ pages = "success", draft = false } = {}) {
+function world({ pages = "success", live = "success", draft = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), "restore-"));
   const [bin, repo, built, store] = ["bin", "repo", "built", "store"].map((name) => join(root, name));
   for (const dir of [bin, repo, built, join(store, "v0.2.0")]) mkdirSync(dir, { recursive: true });
@@ -106,7 +106,7 @@ function world({ pages = "success", draft = false } = {}) {
   const attach = () => {
     const dir = mkdtempSync(join(root, "assets-"));
     cpSync(built, dir, { recursive: true, filter: (path) => !path.endsWith("/site") });
-    return bash(attachScript, dir, { TAG: "v0.2.0", PAGES: pages });
+    return bash(attachScript, dir, { TAG: "v0.2.0", PAGES: pages, LIVE: live });
   };
   const attached = attach();
   assert.equal(attached.status, 0, attached.stderr);
@@ -147,6 +147,13 @@ test("the site file is attached only after its deploy succeeded", () => {
     const result = restore();
     assert.equal(result.deploys, false);
     assert.match(result.output, /has no ai-ant-site\.tar\.gz with a recorded digest/);
+  }
+});
+
+test("the site file is attached only after the live check passed", () => {
+  for (const live of ["skipped", "failure", "cancelled", ""]) {
+    const { release } = world({ live });
+    assert.deepEqual(Object.keys(release().assets), ["ai-ant.html", "ai-ant.html.sha256"], live);
   }
 });
 
@@ -303,7 +310,7 @@ function ran({ inputs = {}, vars = {}, outputs }) {
     const direct = line.replace(/[[\]\s]/g, "").split(",").filter(Boolean);
     return [...direct, ...direct.flatMap(before)];
   };
-  for (const name of ["precheck", "release", "build", "restore", "pages", "assets", "live"]) {
+  for (const name of ["precheck", "release", "build", "restore", "pages", "live", "assets"]) {
     const condition = (job(name).match(/^    if: (.*)$/m)?.[1] ?? "true").replace(/^\$\{\{|\}\}$/g, "");
     const implicit = !condition.includes("cancelled()") && before(name).some((n) => needs[n].result !== "success");
     const holds = new Function("needs", "inputs", "vars", "github", "cancelled", `return (${condition});`);
@@ -317,9 +324,9 @@ test("each kind of run starts the expected jobs", () => {
   const on = { PAGES_ENABLED: "true" };
   const named = { precheck: { should_release: "false", tag: "v0.2.0" } };
   const normal = { precheck: { should_release: "true", tag: "" }, release: { tag: "v0.3.0" } };
-  assert.deepEqual(ran({ inputs: { tag: "v0.2.0" }, vars: on, outputs: named }), ["precheck", "build", "pages", "assets", "live"]);
+  assert.deepEqual(ran({ inputs: { tag: "v0.2.0" }, vars: on, outputs: named }), ["precheck", "build", "pages", "live", "assets"]);
   assert.deepEqual(ran({ inputs: { tag: "v0.2.0", restore: true }, vars: on, outputs: named }), ["precheck", "restore", "pages", "live"]);
-  assert.deepEqual(ran({ vars: on, outputs: normal }), ["precheck", "release", "build", "pages", "assets", "live"]);
+  assert.deepEqual(ran({ vars: on, outputs: normal }), ["precheck", "release", "build", "pages", "live", "assets"]);
   assert.deepEqual(ran({ outputs: normal }), ["precheck", "release", "build", "assets"]);
   assert.match(job("assets"), /^    if: \$\{\{ !cancelled\(\) && needs\.build\.result == 'success' \}\}$/m);
 });
@@ -332,6 +339,6 @@ test("the workflow deploys a restore only after its checks, without a build or a
   assert.match(job("build"), /if: \$\{\{ !cancelled\(\) && !inputs\.restore && /);
   assert.match(job("pages"), /needs: \[precheck, release, build, restore\]/);
   assert.match(job("pages"), /\(needs\.build\.result == 'success' \|\| needs\.restore\.result == 'success'\) &&/);
-  assert.match(job("assets"), /needs: \[precheck, release, build, pages\]/);
+  assert.match(job("assets"), /needs: \[precheck, release, build, pages, live\]/);
   assert.match(job("assets"), /PAGES: \$\{\{ needs\.pages\.result \}\}/);
 });
