@@ -347,10 +347,10 @@ export function mountArenaViewer(page) {
     if (!hash.startsWith("#match=")) return;
     end(); // a match already on the field makes way
     page.openArena();
-    const turn = page.turn();
+    const turn = page.turn?.(); // a page that counts no addresses has nothing to give way to
     const arena = await page.loadArena();
     // Another link was followed while this one loaded
-    if (!arena || turn !== page.turn()) return; // without an arena, the Arena view says why
+    if (!arena || turn !== page.turn?.()) return; // without an arena, the Arena view says why
     const match = decodeLink(arena, hash);
     if (match.error) el("arena-progress").textContent = match.error;
     else {
