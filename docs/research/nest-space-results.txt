@@ -1,0 +1,171 @@
+# Worlds 2001 to 2010
+today          ants 173  all 268  open 450  deep 41  store 156  delivered 1582  reared 1263  starved 0  out 0  loops 0  hole 4  wait 0.00/0.00/0.00
+walk           ants 170  all 271  open 479  deep 42  store 153  delivered 1568  reared 1257  starved 0  out 21  loops 0  hole 5  wait 7.86/0.04/0.14
+brood          ants 171  all 282  open 498  deep 40  store 152  delivered 1575  reared 1261  starved 0  out 22  loops 0  hole 5  wait 7.75/0.14/0.14
+room           ants 189  all 288  open 524  deep 44  store 149  delivered 1569  reared 1262  starved 0  out 28  loops 0  hole 5  wait 11.23/0.29/0.13
+roomNoDig      ants 68  all 87  open 90  deep 9  store 507  delivered 922  reared 473  starved 0  out 150  loops 0  hole 5  wait 324.45/0.96/0.13
+roomBlind      ants 68  all 87  open 90  deep 9  store 507  delivered 922  reared 473  starved 0  out 150  loops 0  hole 5  wait 324.45/0.96/0.13
+roomNotFull    ants 227  all 288  open 413  deep 38  store 177  delivered 1573  reared 1251  starved 0  out 28  loops 0  hole 5  wait 11.93/0.41/0.13
+roomTotals     ants 171  all 280  open 470  deep 41  store 153  delivered 1574  reared 1258  starved 0  out 26  loops 0  hole 5  wait 7.47/0.01/0.13
+food2          ants 227  all 192  open 607  deep 51  store 486  delivered 1420  reared 903  starved 0  out 107  loops 0  hole 5  wait 112.28/0.77/0.13
+food4          ants 251  all 262  open 539  deep 42  store 285  delivered 1559  reared 1177  starved 0  out 47  loops 0  hole 5  wait 25.24/0.60/0.13
+brood1         ants 302  all 280  open 611  deep 46  store 256  delivered 1570  reared 1223  starved 0  out 30  loops 0  hole 5  wait 13.26/0.64/0.13
+brood4         ants 173  all 276  open 482  deep 40  store 151  delivered 1565  reared 1254  starved 0  out 28  loops 0  hole 5  wait 11.17/0.19/0.13
+digCost        ants 194  all 287  open 516  deep 42  store 149  delivered 1574  reared 1262  starved 0  out 28  loops 0  hole 5  wait 11.30/0.31/0.13
+poor           ants 81  all 179  open 403  deep 37  store 71  delivered 965  reared 841  starved 0  out 26  loops 0  hole 5  wait 10.41/0.30/0.13
+poorToday      ants 79  all 157  open 373  deep 35  store 77  delivered 967  reared 836  starved 0  out 0  loops 0  hole 3  wait 0.00/0.00/0.00
+rich           ants 506  all 448  open 753  deep 51  store 520  delivered 2758  reared 1981  starved 0  out 38  loops 0  hole 5  wait 17.81/0.55/0.14
+today@0.1      ants 88  all 115  open 269  deep 32  store 63  delivered 609  reared 598  starved 0  out 0  loops 0  hole 3  wait 0.00/0.00/0.00
+today@0.2      ants 228  all 291  open 455  deep 44  store 148  delivered 1562  reared 1288  starved 0  out 0  loops 0  hole 4  wait 0.00/0.00/0.00
+today@0.35     ants 173  all 268  open 450  deep 41  store 156  delivered 1582  reared 1263  starved 0  out 0  loops 0  hole 4  wait 0.00/0.00/0.00
+today@0.5      ants 174  all 246  open 364  deep 38  store 156  delivered 1578  reared 1237  starved 0  out 0  loops 0  hole 4  wait 0.00/0.00/0.00
+today@0.7      ants 170  all 228  open 248  deep 31  store 153  delivered 1594  reared 1215  starved 0  out 0  loops 0  hole 3  wait 0.00/0.00/0.00
+today@0.9      ants 168  all 213  open 81  deep 18  store 151  delivered 1602  reared 1190  starved 0  out 0  loops 0  hole 3  wait 0.00/0.00/0.00
+today@1        ants 169  all 208  open 15  deep 4  store 150  delivered 1615  reared 1182  starved 0  out 0  loops 0  hole 3  wait 0.00/0.00/0.00
+nurses         ants 217  all 290  open 508  deep 43  store 165  delivered 1574  reared 1264  starved 0  out 29  loops 0  hole 5  wait 11.64/0.36/0.13
+carry          ants 171  all 265  open 504  deep 41  store 133  delivered 1560  reared 1172  starved 1  out 31  loops 0  hole 5  wait 12.23/0.37/0.13
+carryWander    ants 182  all 263  open 451  deep 39  store 151  delivered 1563  reared 1149  starved 63  out 31  loops 0  hole 5  wait 12.63/0.36/0.13
+carryOneMeal   ants 188  all 279  open 496  deep 41  store 146  delivered 1570  reared 1225  starved 2  out 31  loops 0  hole 5  wait 11.68/0.34/0.13
+carryNobody    ants 0  all 0  open 172  deep 23  store 418  delivered 242  reared 0  starved 215  out 42  loops 0  hole 5  wait 21.07/0.89/0.13
+carryStages    ants 156  all 259  open 482  deep 40  store 138  delivered 1567  reared 1170  starved 0  out 29  loops 0  hole 5  wait 10.87/0.21/0.13
+carryCrowdOut  ants 166  all 265  open 466  deep 40  store 135  delivered 1553  reared 1169  starved 0  out 31  loops 0  hole 5  wait 11.86/0.35/0.13
+carryNoDig     ants 67  all 92  open 90  deep 9  store 506  delivered 974  reared 497  starved 0  out 156  loops 0  hole 5  wait 328.53/0.97/0.13
+carryNotFull   ants 172  all 270  open 442  deep 38  store 130  delivered 1559  reared 1171  starved 0  out 30  loops 0  hole 5  wait 11.91/0.37/0.13
+room@0.1       ants 73  all 103  open 307  deep 33  store 50  delivered 519  reared 535  starved 0  out 24  loops 0  hole 5  wait 7.70/0.27/0.16
+room@0.2       ants 296  all 290  open 553  deep 44  store 183  delivered 1568  reared 1289  starved 0  out 29  loops 0  hole 5  wait 11.89/0.41/0.15
+room@0.35      ants 189  all 288  open 524  deep 44  store 149  delivered 1569  reared 1262  starved 0  out 28  loops 0  hole 5  wait 11.23/0.29/0.13
+room@0.5       ants 212  all 290  open 404  deep 39  store 145  delivered 1578  reared 1248  starved 0  out 28  loops 0  hole 5  wait 11.64/0.37/0.13
+room@0.7       ants 290  all 223  open 275  deep 33  store 436  delivered 1554  reared 1049  starved 0  out 43  loops 0  hole 5  wait 22.64/0.71/0.13
+room@0.9       ants 53  all 68  open 109  deep 14  store 672  delivered 988  reared 370  starved 0  out 263  loops 0  hole 5  wait 651.45/0.97/0.13
+room@1         ants 55  all 68  open 90  deep 9  store 526  delivered 829  reared 371  starved 0  out 396  loops 0  hole 5  wait 836.42/0.97/0.13
+nurses@0.1     ants 74  all 103  open 303  deep 31  store 50  delivered 520  reared 536  starved 0  out 24  loops 0  hole 5  wait 7.82/0.27/0.16
+nurses@0.2     ants 299  all 289  open 582  deep 46  store 189  delivered 1567  reared 1286  starved 0  out 29  loops 0  hole 5  wait 12.07/0.44/0.15
+nurses@0.35    ants 217  all 290  open 508  deep 43  store 165  delivered 1574  reared 1264  starved 0  out 29  loops 0  hole 5  wait 11.64/0.36/0.13
+nurses@0.5     ants 410  all 292  open 498  deep 48  store 169  delivered 1570  reared 1301  starved 9  out 35  loops 0  hole 5  wait 14.61/0.55/0.13
+nurses@0.7     ants 10  all 28  open 169  deep 22  store 968  delivered 1028  reared 164  starved 257  out 115  loops 0  hole 5  wait 134.60/0.96/0.13
+nurses@0.9     ants 0  all 1  open 91  deep 9  store 439  delivered 292  reared 20  starved 157  out 173  loops 0  hole 5  wait 277.63/0.96/0.13
+nurses@1       ants 0  all 0  open 90  deep 9  store 435  delivered 263  reared 0  starved 98  out 214  loops 0  hole 5  wait 247.50/0.98/0.13
+carry@0.1      ants 46  all 76  open 290  deep 30  store 28  delivered 435  reared 420  starved 0  out 22  loops 0  hole 5  wait 6.89/0.28/0.16
+carry@0.2      ants 273  all 254  open 522  deep 44  store 184  delivered 1562  reared 1163  starved 0  out 29  loops 0  hole 5  wait 13.00/0.39/0.15
+carry@0.35     ants 171  all 265  open 504  deep 41  store 133  delivered 1560  reared 1172  starved 1  out 31  loops 0  hole 5  wait 12.23/0.37/0.13
+carry@0.5      ants 185  all 263  open 430  deep 40  store 175  delivered 1565  reared 1155  starved 0  out 33  loops 0  hole 5  wait 14.15/0.37/0.13
+carry@0.7      ants 248  all 218  open 292  deep 31  store 402  delivered 1531  reared 1006  starved 1  out 60  loops 0  hole 5  wait 47.29/0.65/0.13
+carry@0.9      ants 40  all 57  open 105  deep 13  store 641  delivered 879  reared 310  starved 0  out 285  loops 0  hole 5  wait 675.55/0.98/0.13
+carry@1        ants 0  all 0  open 90  deep 9  store 434  delivered 262  reared 0  starved 98  out 220  loops 0  hole 5  wait 255.29/0.98/0.13
+noDigWalk      ants 182  all 271  open 90  deep 9  store 153  delivered 1583  reared 1294  starved 0  out 18  loops 0  hole 5  wait 8.82/0.08/0.98
+noDigBrood     ants 246  all 288  open 90  deep 9  store 159  delivered 1581  reared 1295  starved 0  out 19  loops 0  hole 5  wait 10.22/0.56/0.99
+noDigFood      ants 197  all 278  open 90  deep 9  store 150  delivered 1581  reared 1293  starved 0  out 25  loops 0  hole 5  wait 12.73/0.41/0.98
+noDigBoth      ants 68  all 87  open 90  deep 9  store 507  delivered 922  reared 473  starved 0  out 150  loops 0  hole 5  wait 324.45/0.96/0.13
+FAIL food adds up and no cell is above its limit, every arm | roomTotals: food and brood in one cell; roomTotals: food and brood in one cell; roomTotals: food and brood in one cell
+PASS walk: colony lives, at least 80% of today's ants | walk 170, today 173, at least x0.8 in 10/10
+PASS brood limit: at least 80% of today's ants | brood 171, today 173, at least x0.8 in 10/10
+PASS food limit: at least 80% of today's ants | room 189, today 173, at least x0.8 in 10/10
+PASS poor world: at least 50 ants at the end in 9 of 10 | 10/10, today 10/10
+PASS digging gives at least 10% more ants than the first room | room 189, roomNoDig 68, at least x1.1 in 10/10
+PASS control: ants that sense nobody do at least 5% worse | room 189, roomBlind 68, at least x1.05 in 10/10
+FAIL control: ants that do not feel full cells do at least 5% worse | room 189, roomNotFull 227, at least x1.05 in 1/10
+PASS cells per local rules: at least 95% of the ants of colony totals | room 189, roomTotals 171, at least x0.95 in 10/10
+PASS space follows the colony: slope 0.7 to 1.3 over three food supplies | 8/10
+PASS digging stops with the colony: under 5% more cells in the last quarter, poor world | 10/10
+PASS less room for food in a cell: at least 10% more cells per ant (2 against 8) | 10/10
+PASS share, today | best share 0.2, all outside at least 10% behind in 10/10
+PASS share, room | best share 0.2, all outside at least 10% behind in 10/10
+PASS share, nurses of #71 | best share 0.5, all outside at least 10% behind in 10/10
+PASS share, carrying | best share 0.2, all outside at least 10% behind in 10/10
+FAIL tunnels meet, 12 | {"size":8,"big":10,"small":2,"loops":2,"hole":4}, without: {"size":8,"big":10,"small":2,"loops":0,"hole":5}
+FAIL tunnels meet, 20 | {"size":8,"big":10,"small":2,"loops":0,"hole":5}, without: {"size":8,"big":10,"small":2,"loops":0,"hole":5}
+FAIL tunnels meet, 40 | {"size":8,"big":10,"small":2,"loops":0,"hole":5}, without: {"size":8,"big":10,"small":2,"loops":0,"hole":5}
+PASS carrying: at least 80% of the ants without it | carry 171, room 189, at least x0.8 in 9/10
+PASS carrying: nobody fetches, no larva grows up | 10/10
+PASS carrying: 90% outside rears at least 20% fewer larvae per food brought home than 35% | 10/10
+FAIL carrying: step counts give at least 5% more ants than wandering | carry 171, carryWander 182, at least x1.05 in 2/10
+PASS carrying: digging gives at least 10% more ants | carry 171, carryNoDig 67, at least x1.1 in 10/10
+FAIL carrying, control: ants that do not feel full cells do at least 5% worse | carry 171, carryNotFull 172, at least x1.05 in 3/10
+FAIL stages: own room per stage changes the ants by at least 5% | carry 171, stages 156, more 2/10, fewer 5/10
+FAIL crowded ants go out: at least 5% more ants | carryCrowdOut 166, carry 171, at least x1.05 in 3/10
+
+# Worlds 3001 to 3010
+today          ants 173  all 266  open 430  deep 42  store 155  delivered 1569  reared 1255  starved 0  out 0  loops 0  hole 4  wait 0.00/0.00/0.00
+walk           ants 170  all 272  open 475  deep 39  store 152  delivered 1568  reared 1257  starved 0  out 22  loops 0  hole 5  wait 7.73/0.04/0.14
+brood          ants 172  all 283  open 503  deep 42  store 153  delivered 1573  reared 1259  starved 0  out 22  loops 0  hole 5  wait 7.55/0.18/0.14
+room           ants 191  all 289  open 518  deep 42  store 151  delivered 1573  reared 1262  starved 0  out 29  loops 0  hole 5  wait 11.31/0.31/0.13
+roomNoDig      ants 69  all 90  open 90  deep 9  store 511  delivered 938  reared 483  starved 0  out 156  loops 0  hole 5  wait 326.65/0.97/0.13
+roomBlind      ants 69  all 90  open 90  deep 9  store 511  delivered 938  reared 483  starved 0  out 156  loops 0  hole 5  wait 326.65/0.97/0.13
+roomNotFull    ants 222  all 290  open 440  deep 37  store 163  delivered 1565  reared 1256  starved 0  out 29  loops 0  hole 5  wait 12.13/0.38/0.13
+roomTotals     ants 170  all 278  open 477  deep 40  store 152  delivered 1576  reared 1261  starved 0  out 25  loops 0  hole 5  wait 7.49/0.01/0.14
+food2          ants 121  all 146  open 527  deep 45  store 623  delivered 1324  reared 705  starved 0  out 130  loops 0  hole 5  wait 171.98/0.92/0.13
+food4          ants 259  all 274  open 542  deep 44  store 233  delivered 1557  reared 1211  starved 0  out 52  loops 0  hole 5  wait 29.28/0.53/0.13
+brood1         ants 287  all 286  open 624  deep 48  store 231  delivered 1576  reared 1241  starved 0  out 31  loops 0  hole 5  wait 12.75/0.60/0.13
+brood4         ants 174  all 278  open 468  deep 40  store 150  delivered 1569  reared 1258  starved 0  out 28  loops 0  hole 5  wait 11.17/0.21/0.13
+digCost        ants 190  all 288  open 507  deep 41  store 149  delivered 1568  reared 1258  starved 0  out 28  loops 0  hole 5  wait 11.39/0.32/0.13
+poor           ants 79  all 181  open 418  deep 40  store 71  delivered 965  reared 840  starved 0  out 27  loops 0  hole 5  wait 10.23/0.29/0.13
+poorToday      ants 80  all 157  open 367  deep 37  store 78  delivered 968  reared 836  starved 0  out 0  loops 0  hole 4  wait 0.00/0.00/0.00
+rich           ants 477  all 431  open 748  deep 52  store 597  delivered 2757  reared 1893  starved 0  out 39  loops 0  hole 5  wait 21.89/0.61/0.13
+today@0.1      ants 88  all 114  open 270  deep 33  store 61  delivered 604  reared 594  starved 0  out 0  loops 0  hole 4  wait 0.00/0.00/0.00
+today@0.2      ants 228  all 291  open 471  deep 40  store 148  delivered 1560  reared 1285  starved 0  out 0  loops 0  hole 4  wait 0.00/0.00/0.00
+today@0.35     ants 173  all 266  open 430  deep 42  store 155  delivered 1569  reared 1255  starved 0  out 0  loops 0  hole 4  wait 0.00/0.00/0.00
+today@0.5      ants 173  all 245  open 375  deep 38  store 157  delivered 1576  reared 1233  starved 0  out 0  loops 0  hole 4  wait 0.00/0.00/0.00
+today@0.7      ants 172  all 228  open 251  deep 32  store 155  delivered 1595  reared 1217  starved 0  out 0  loops 0  hole 4  wait 0.00/0.00/0.00
+today@0.9      ants 169  all 214  open 74  deep 17  store 152  delivered 1606  reared 1194  starved 0  out 0  loops 0  hole 3  wait 0.00/0.00/0.00
+today@1        ants 167  all 207  open 15  deep 4  store 151  delivered 1607  reared 1175  starved 0  out 0  loops 0  hole 3  wait 0.00/0.00/0.00
+nurses         ants 213  all 293  open 527  deep 42  store 151  delivered 1572  reared 1267  starved 0  out 29  loops 0  hole 5  wait 11.66/0.36/0.13
+carry          ants 159  all 264  open 487  deep 41  store 135  delivered 1562  reared 1164  starved 0  out 30  loops 0  hole 5  wait 12.07/0.31/0.13
+carryWander    ants 176  all 263  open 443  deep 38  store 142  delivered 1556  reared 1158  starved 17  out 30  loops 0  hole 5  wait 12.42/0.37/0.13
+carryOneMeal   ants 188  all 277  open 521  deep 42  store 144  delivered 1572  reared 1224  starved 2  out 30  loops 0  hole 5  wait 11.21/0.31/0.13
+carryNobody    ants 0  all 0  open 180  deep 23  store 420  delivered 244  reared 0  starved 235  out 40  loops 0  hole 5  wait 19.02/0.87/0.13
+carryStages    ants 154  all 258  open 494  deep 43  store 138  delivered 1566  reared 1172  starved 0  out 29  loops 0  hole 5  wait 11.57/0.21/0.13
+carryCrowdOut  ants 186  all 268  open 462  deep 41  store 137  delivered 1561  reared 1176  starved 0  out 32  loops 0  hole 5  wait 12.94/0.32/0.13
+carryNoDig     ants 61  all 92  open 90  deep 9  store 519  delivered 985  reared 493  starved 0  out 152  loops 0  hole 5  wait 306.42/0.97/0.13
+carryNotFull   ants 183  all 268  open 438  deep 38  store 139  delivered 1565  reared 1177  starved 0  out 31  loops 0  hole 5  wait 13.00/0.34/0.13
+room@0.1       ants 73  all 103  open 302  deep 32  store 48  delivered 517  reared 535  starved 0  out 24  loops 0  hole 5  wait 7.87/0.27/0.16
+room@0.2       ants 297  all 290  open 553  deep 43  store 183  delivered 1568  reared 1287  starved 0  out 29  loops 0  hole 5  wait 11.93/0.41/0.15
+room@0.35      ants 191  all 289  open 518  deep 42  store 151  delivered 1573  reared 1262  starved 0  out 29  loops 0  hole 5  wait 11.31/0.31/0.13
+room@0.5       ants 214  all 286  open 441  deep 40  store 149  delivered 1573  reared 1242  starved 0  out 29  loops 0  hole 5  wait 11.81/0.34/0.13
+room@0.7       ants 292  all 244  open 287  deep 31  store 334  delivered 1549  reared 1109  starved 0  out 43  loops 0  hole 5  wait 20.42/0.64/0.13
+room@0.9       ants 47  all 64  open 111  deep 14  store 703  delivered 992  reared 355  starved 0  out 262  loops 0  hole 5  wait 640.30/0.98/0.13
+room@1         ants 56  all 67  open 90  deep 9  store 525  delivered 819  reared 366  starved 0  out 392  loops 0  hole 5  wait 841.83/0.97/0.13
+nurses@0.1     ants 74  all 103  open 305  deep 32  store 49  delivered 521  reared 537  starved 0  out 24  loops 0  hole 5  wait 7.89/0.28/0.16
+nurses@0.2     ants 301  all 289  open 558  deep 43  store 188  delivered 1567  reared 1286  starved 0  out 29  loops 0  hole 5  wait 11.99/0.40/0.15
+nurses@0.35    ants 213  all 293  open 527  deep 42  store 151  delivered 1572  reared 1267  starved 0  out 29  loops 0  hole 5  wait 11.66/0.36/0.13
+nurses@0.5     ants 396  all 291  open 470  deep 42  store 184  delivered 1580  reared 1283  starved 17  out 35  loops 0  hole 5  wait 14.91/0.53/0.13
+nurses@0.7     ants 12  all 30  open 164  deep 22  store 910  delivered 981  reared 174  starved 236  out 140  loops 0  hole 5  wait 186.39/0.96/0.13
+nurses@0.9     ants 0  all 1  open 92  deep 10  store 447  delivered 301  reared 20  starved 159  out 179  loops 0  hole 5  wait 293.78/0.96/0.13
+nurses@1       ants 0  all 0  open 90  deep 9  store 432  delivered 260  reared 0  starved 98  out 204  loops 0  hole 5  wait 237.33/0.98/0.13
+carry@0.1      ants 43  all 73  open 276  deep 33  store 27  delivered 426  reared 411  starved 0  out 23  loops 0  hole 5  wait 7.27/0.30/0.16
+carry@0.2      ants 276  all 254  open 527  deep 47  store 194  delivered 1566  reared 1169  starved 0  out 29  loops 0  hole 5  wait 13.00/0.43/0.15
+carry@0.35     ants 159  all 264  open 487  deep 41  store 135  delivered 1562  reared 1164  starved 0  out 30  loops 0  hole 5  wait 12.07/0.31/0.13
+carry@0.5      ants 199  all 274  open 425  deep 39  store 137  delivered 1567  reared 1179  starved 4  out 32  loops 0  hole 5  wait 13.71/0.39/0.13
+carry@0.7      ants 246  all 214  open 277  deep 31  store 416  delivered 1525  reared 980  starved 1  out 64  loops 0  hole 5  wait 63.85/0.66/0.12
+carry@0.9      ants 40  all 57  open 101  deep 13  store 612  delivered 853  reared 316  starved 0  out 286  loops 0  hole 5  wait 684.86/0.98/0.13
+carry@1        ants 0  all 0  open 90  deep 9  store 434  delivered 262  reared 0  starved 98  out 211  loops 0  hole 5  wait 245.64/0.98/0.13
+noDigWalk      ants 180  all 272  open 90  deep 9  store 153  delivered 1581  reared 1293  starved 0  out 18  loops 0  hole 5  wait 8.43/0.09/0.98
+noDigBrood     ants 248  all 288  open 90  deep 9  store 158  delivered 1581  reared 1299  starved 0  out 19  loops 0  hole 5  wait 10.65/0.55/0.98
+noDigFood      ants 188  all 275  open 90  deep 9  store 150  delivered 1577  reared 1291  starved 0  out 27  loops 0  hole 5  wait 13.31/0.39/0.98
+noDigBoth      ants 69  all 90  open 90  deep 9  store 511  delivered 938  reared 483  starved 0  out 156  loops 0  hole 5  wait 326.65/0.97/0.13
+FAIL food adds up and no cell is above its limit, every arm | roomTotals: food and brood in one cell; roomTotals: food and brood in one cell; roomTotals: food and brood in one cell
+PASS walk: colony lives, at least 80% of today's ants | walk 170, today 173, at least x0.8 in 10/10
+PASS brood limit: at least 80% of today's ants | brood 172, today 173, at least x0.8 in 10/10
+PASS food limit: at least 80% of today's ants | room 191, today 173, at least x0.8 in 10/10
+PASS poor world: at least 50 ants at the end in 9 of 10 | 10/10, today 10/10
+PASS digging gives at least 10% more ants than the first room | room 191, roomNoDig 69, at least x1.1 in 10/10
+PASS control: ants that sense nobody do at least 5% worse | room 191, roomBlind 69, at least x1.05 in 10/10
+FAIL control: ants that do not feel full cells do at least 5% worse | room 191, roomNotFull 222, at least x1.05 in 2/10
+PASS cells per local rules: at least 95% of the ants of colony totals | room 191, roomTotals 170, at least x0.95 in 10/10
+PASS space follows the colony: slope 0.7 to 1.3 over three food supplies | 8/10
+PASS digging stops with the colony: under 5% more cells in the last quarter, poor world | 10/10
+PASS less room for food in a cell: at least 10% more cells per ant (2 against 8) | 10/10
+PASS share, today | best share 0.2, all outside at least 10% behind in 10/10
+PASS share, room | best share 0.2, all outside at least 10% behind in 10/10
+PASS share, nurses of #71 | best share 0.5, all outside at least 10% behind in 10/10
+PASS share, carrying | best share 0.2, all outside at least 10% behind in 10/10
+FAIL tunnels meet, 12 | {"size":9,"big":10,"small":0,"loops":2,"hole":5}, without: {"size":10,"big":10,"small":0,"loops":0,"hole":5}
+FAIL tunnels meet, 20 | {"size":10,"big":10,"small":0,"loops":0,"hole":5}, without: {"size":10,"big":10,"small":0,"loops":0,"hole":5}
+FAIL tunnels meet, 40 | {"size":10,"big":10,"small":0,"loops":0,"hole":5}, without: {"size":10,"big":10,"small":0,"loops":0,"hole":5}
+FAIL carrying: at least 80% of the ants without it | carry 159, room 191, at least x0.8 in 7/10
+PASS carrying: nobody fetches, no larva grows up | 10/10
+PASS carrying: 90% outside rears at least 20% fewer larvae per food brought home than 35% | 10/10
+FAIL carrying: step counts give at least 5% more ants than wandering | carry 159, carryWander 176, at least x1.05 in 2/10
+PASS carrying: digging gives at least 10% more ants | carry 159, carryNoDig 61, at least x1.1 in 10/10
+FAIL carrying, control: ants that do not feel full cells do at least 5% worse | carry 159, carryNotFull 183, at least x1.05 in 1/10
+FAIL stages: own room per stage changes the ants by at least 5% | carry 159, stages 154, more 2/10, fewer 3/10
+FAIL crowded ants go out: at least 5% more ants | carryCrowdOut 186, carry 159, at least x1.05 in 5/10
