@@ -45,6 +45,7 @@ export const GLOSSARY = [
       term("scent-laid", "Scent laid", "A gene: how strong a trail the ant can leave."),
       term("scent-pull", "Pull toward scent", "A gene: how strongly a rules ant steers along a trail. Neural network ants do not use it."),
       term("trail-amount", "Trail amount", "A gene: how much of its trail a rules ant chooses to leave. Neural network ants do not use it."),
+      term("foreign-scent", "Reaction to foreign scent", "A gene: whether a searching ant turns away from the other colony’s food scent (below 0), ignores it (0) or turns towards it (above 0). Every ant here is born with 0."),
       term("weights", "Network weights (59 genes)", "The numbers inside a neural network brain, each from -4 to 4. “mean |w|” and “max |w|” are their average and largest size, ignoring the sign."),
     ],
   },
