@@ -11,7 +11,7 @@ const TICKS = 2400;
 const controls = { 1: 0.04, 2: 0.4, 3: 0.1, 4: 0.65, 5: 0.35, 6: 1, 7: 0.5, 9: 2 };
 const engine = () => loadEngine(readFileSync(new URL("../build/ant.wasm", import.meta.url)));
 
-// A run as the page starts it and saves it.
+// A run with digging alone (key 21), saved the way the page saves one.
 function run(loaded, dig) {
   const start = { seed: 1155, colonies: 2, brain0: 0, brain1: 1, adults: 100, keys: withDigging(controls, dig) };
   const world = buildWorld(loaded, start, size);
