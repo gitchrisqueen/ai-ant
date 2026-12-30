@@ -86,6 +86,11 @@ export async function sayCopied(pending, write, line) {
   if (pending.current(turn)) line.textContent = `${how} ${SAME_COLONY}`;
 }
 
+/** A new colony is not the one in the address: a reload must not open that link again. */
+export function dropColonyLink(location, history) {
+  if (location.hash.startsWith("#colony=")) history.replaceState(null, "", location.pathname + location.search);
+}
+
 /** The address changed. Away from a colony link, its check and its message end. */
 export function leaveLink(pending, line, hash) {
   if (hash.startsWith("#colony=")) return false;
