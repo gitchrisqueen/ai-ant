@@ -1,7 +1,7 @@
 // How much of the "break the colony" answer is drift. For seeds 1 to 10, cut at 60 and at 150 seconds:
 // the food brought home in the 3 minutes after the cut, as a share of an untouched copy's, when half of the
 // ants outside are removed and when one ant is. Needs build/ant.wasm (./dev wasm).
-// Usage: node docs/research/break-the-colony-drift.mjs [60|150] [half|one]   (all of it takes many minutes)
+// Usage: node docs/research/break-the-colony-drift.mjs [60|150] [half|one] [first seed] [last seed]   (all of it takes many minutes)
 import { readFileSync } from "node:fs";
 import { loadEngine } from "../../scenarios/host.mjs";
 import { COMPARE_SECONDS, planCut, SECOND, SMALL_COST } from "../../web/recovery.js";
@@ -52,10 +52,11 @@ const cuts = process.argv[2] ? [Number(process.argv[2])] : [60, 150];
 for (const [name, remove] of Object.entries(removals).filter(([key]) => !process.argv[3] || key === process.argv[3]).map(([, v]) => v)) {
   let kept = 0;
   for (const cut of cuts) {
-    const shares = Array.from({ length: 10 }, (_, i) => share(i + 1, cut, remove));
+    const [first, last] = [Number(process.argv[4] ?? 1), Number(process.argv[5] ?? 10)];
+    const shares = Array.from({ length: last - first + 1 }, (_, i) => share(first + i, cut, remove));
     kept += shares.filter(([s]) => s >= SMALL_COST).length;
     console.log(`${name}, cut at ${cut} s: ${shares.map(([s]) => `${Math.floor(s * 100)}%`).join(" ")}`);
     console.log(`  share of the ants outside removed: ${shares.map(([, gone]) => `${gone}%`).join(" ")}`);
   }
-  console.log(`${name}: ${kept} of ${10 * cuts.length} runs at 90% or more`);
+  console.log(`${name}: ${kept} of ${(Number(process.argv[5] ?? 10) - Number(process.argv[4] ?? 1) + 1) * cuts.length} runs at 90% or more`);
 }
