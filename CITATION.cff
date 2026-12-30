@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use AI_ANT, please cite it as below. Name the release or the commit you used."
+title: "AI_ANT: an ant colony simulation in Blood"
+type: software
+authors:
+  - family-names: Queen
+    given-names: Christopher
+abstract: >-
+  An ant colony simulation. The engine is written in Blood, a pre-alpha language, compiled to WebAssembly and run in
+  the browser. The same seed and the same inputs give the same world. It grew from a Java program of 2009.
+license: MIT
+repository-code: "https://github.com/gitchrisqueen/ai-ant"
+url: "https://gitchrisqueen.github.io/ai-ant/"
+keywords:
+  - ant colony
+  - artificial life
+  - emergence
+  - simulation
+  - Blood
+  - WebAssembly

@@ -151,6 +151,11 @@ pub fn decide(kind: u32, genes: [f32], obs: [f32], mut act: [f32]) {
 - **Determinism first.** Results can be replayed and checked. The cost is that every random draw must come from the world's seed.
 - **Pass rules are written before the run.** A failing behaviour test stays failing until the engine improves.
 
+## How it was made, and how to cite it
+
+AI tools wrote most of the code, directed by a person: [who did what](docs/how-it-was-made.md). To cite the project, use
+"Cite this repository" on GitHub, or [CITATION.cff](CITATION.cff).
+
 ## Licence
 
 [MIT](LICENSE).
