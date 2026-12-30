@@ -1,6 +1,6 @@
 # tools
 
-Developer tooling. Today it is all in `release/`: release tooling and checks of the published site.
+Developer tooling: `release/` releases and checks the published site, and `draw-bench.mjs` times the drawing.
 
 | File in `release/` | What it does |
 |---|---|
@@ -17,5 +17,8 @@ From the repository root:
 ```bash
 node --test tools/release/*.test.mjs
 ```
+
+`draw-bench.mjs` times the drawing of the page, see [bench](../bench/README.md). `draw-bench-lib.mjs` holds its scenes and
+its statistics.
 
 How releases work and how to undo one: [the release notes](../.claude/skills/release/SKILL.md).
