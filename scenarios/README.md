@@ -205,7 +205,7 @@ mean score over the seeds.
 | `defaultLives` | At share 0.35, the colony is alive at the end in 10 of 10 |
 
 The first version also switched on body price (key 23), as the issue's test does. Body price failed its own
-test and was not added, so nurses is judged without it.
+test and was not added, so nurses is judged without it. A second version, judged on speed and not on scent, later passed ([body-price](#body-price)).
 
 It is listed as a known failure because the engine has no nurses yet.
 
