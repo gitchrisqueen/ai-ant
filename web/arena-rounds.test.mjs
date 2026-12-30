@@ -82,11 +82,12 @@ test("the two rounds against each other decide the winner, never the solo rounds
   assert.equal(title, "A wins: one");
   assert.match(why, /A scored 18% more than B\./);
   assert.equal(verdict({ side: null, by: 0.01 }, {}).title, "Draw");
+  assert.match(verdict({ side: "a", by: 0.0234 }, { a: "one" }).why, /A scored 2\.3% more/);
   assert.match(verdict({ side: "b", by: null }, { b: "two" }).why, /A scored nothing/);
 });
 
 test("the rival cost is said in words", () => {
-  assert.deepEqual([null, 0.001, 0.2, -0.03].map(costText), ["—", "nothing", "20%", "nothing: 3% more"]);
+  assert.deepEqual([null, 0.001, 0.2, -0.03].map(costText), ["—", "none", "20%", "none, +3%"]);
 });
 
 test("an old match link still opens, with the same four fields", () => {

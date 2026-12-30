@@ -110,14 +110,14 @@ export function tally([first, second, soloA, soloB], reference) {
 }
 
 const whole = (n) => (n === null ? "—" : Math.round(n).toLocaleString("en-US"));
-// Below half a percent a lead reads "1%", never "0%": it is only shown when it is more than the 2% of a draw.
-const percent = (share) => `${Math.round(Math.abs(share) * 100)}%`;
+// A small lead keeps one decimal, so that a win never reads as "2%", which is a draw.
+const percent = (share) => `${share < 0.1 ? (share * 100).toFixed(1) : Math.round(share * 100)}%`;
 /** What the rival cost, in words. A colony can also score more with a rival than alone. */
 export function costText(cost) {
   if (cost === null) return "—";
   const share = Math.round(cost * 100);
-  if (share === 0) return "nothing";
-  return share > 0 ? `${share}%` : `nothing: ${-share}% more`;
+  if (share === 0) return "none";
+  return share > 0 ? `${share}%` : `none, +${-share}%`;
 }
 
 /** Who won one world, from its `lead`: "a", "b" or null for a draw, and why in one sentence. */
