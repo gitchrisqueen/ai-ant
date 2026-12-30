@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 import * as arena from "../arena/index.js";
 import { loadArenaEngine } from "../arena/loader.mjs";
-import { ROUNDS, costText, createRound, renderRounds, roundValue, tally, verdict } from "./arena-rounds.js";
+import { ROUNDS, costText, createRound, mountRounds, renderRounds, roundValue, tally, verdict } from "./arena-rounds.js";
 import { createWatch, decodeLink } from "./arena-match.js";
 
 const entry = (name) => arena.checkEntry(readFileSync(new URL(`../arena/entries/${name}.json`, import.meta.url), "utf8")).entry;
@@ -68,6 +68,9 @@ test("both scores are worked out as the issue says, and are never added", () => 
   const dead = made([0, 10, 0], EMPTY);
   const none = tally([made([0, 10, 0], [0, 10, 0]), made([0, 10, 0], [0, 10, 0]), dead, dead], reference);
   assert.equal(none.lead.side, null);
+  assert.equal(out.standard, 1000);
+  assert.equal(tally(rounds, made([100, 100, 0.5], EMPTY)).standard, 1000 * 0.5 ** 0.2);
+  assert.equal(tally(rounds, dead).standard, null);
   assert.equal(none.cost.a, null);
   assert.equal(roundValue({ food: 0, size: 50, lives: 1 }), 0);
 });
@@ -88,7 +91,8 @@ test("the two rounds against each other decide the winner, never the solo rounds
 });
 
 test("the rival cost is said in words", () => {
-  assert.deepEqual([null, 0.001, 0.2, -0.03].map(costText), ["—", "none", "20%", "none, 3% higher"]);
+  assert.deepEqual([null, 0.001, 0.2, -0.03].map(costText),
+    [["—"], ["none"], ["20%"], ["none", "It scored 3% more with the rival."]]);
 });
 
 test("an old match link still opens, with the same four fields", () => {
@@ -97,27 +101,57 @@ test("an old match link still opens, with the same four fields", () => {
   assert.deepEqual(Object.keys(match.spec).sort(), ["maxAnts", "seed", "startingAdults", "ticks", "worldSettings"]);
 });
 
-test("the results start with the winner and say that sides matter", () => {
+/** Enough of a document for this file: `text(node)` is what a visitor reads. */
+function onFakePage(run) {
   const element = () => {
+    const classes = new Set();
+    const on = {};
     const self = {
       children: [],
+      classes,
+      on,
+      classList: { toggle: (name, yes) => (yes ? classes.add(name) : classes.delete(name)) },
       append: (...items) => self.children.push(...items),
       replaceChildren: (...items) => (self.children = items),
-      addEventListener() {},
+      addEventListener: (type, listener) => (on[type] = listener),
       setAttribute() {},
     };
     return self;
   };
-  const before = globalThis.document;
-  globalThis.document = { createElement: element };
-  const box = element();
-  const side = { food: 1, size: 1, lives: 1, ants: 1 };
-  const result = { sides: [side, side] };
-  renderRounds(box, { names: { a: "a", b: "b" }, seed: 1, ticks: 1, results: [result, result, result, result], reference: result });
-  globalThis.document = before;
   const text = (node) => (typeof node === "string" ? node : node.children.map(text).join("") + (node.textContent ?? ""));
-  const parts = box.children.map(text);
-  assert.match(parts[0], /^Draw/);
-  assert.ok(parts.some((part) => part.includes("Each setup plays both sides")));
-  assert.ok(parts.some((part) => part.includes("Only the two rounds against each other decide the winner.")));
+  const byId = {};
+  const before = globalThis.document;
+  globalThis.document = { createElement: element, getElementById: (id) => (byId[id] ??= element()) };
+  try {
+    return run({ element, text, byId });
+  } finally {
+    globalThis.document = before;
+  }
+}
+
+test("the results start with the winner and say that sides matter", () => {
+  onFakePage(({ element, text }) => {
+    const box = element();
+    const side = { food: 1, size: 1, lives: 1, ants: 1 };
+    const result = { sides: [side, side] };
+    renderRounds(box, { names: { a: "one", b: "two" }, seed: 1, ticks: 1, results: [result, result, result, result], reference: result });
+    const parts = box.children.map(text);
+    assert.match(parts[0], /^Draw/);
+    for (const said of ["Each setup plays both sides", "Only the two rounds against each other decide the winner.",
+      "The default colony alone scored 1,000 here.", "The rival cost B (two)"]) {
+      assert.ok(parts.some((part) => part.includes(said)), said);
+    }
+  });
+});
+
+test("without the engine the button is off and the page says why", () => {
+  onFakePage(({ byId }) => {
+    const rounds = mountRounds({ isStandin: true, busy() {} });
+    const [button, status] = [byId["btn-arena-rounds"], byId["arena-rounds-status"]];
+    assert.equal(button.disabled, true);
+    assert.match(status.textContent, /engine did not load/);
+    rounds.reset(); // a setup was changed
+    assert.match(status.textContent, /engine did not load/);
+    assert.equal(status.classes.has("visually-hidden"), false);
+  });
 });

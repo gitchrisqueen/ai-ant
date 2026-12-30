@@ -1411,7 +1411,7 @@ body:not(.is-watching) .watch-only {
 .rounds-hint {
   display: block;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 400;
 }
 .rounds-scores {
@@ -2289,7 +2289,7 @@ button.term-link:hover:not(:disabled) {
 .arena-slider-note,
 .arena-lead,
 .arena-rounds-intro,
-.arena-rounds > p {
+.arena-rounds p {
   max-width: 62ch;
 }
 

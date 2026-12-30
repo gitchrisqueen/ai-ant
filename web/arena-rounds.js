@@ -11,6 +11,7 @@ const LEVEL = 0.02; // closer than this against each other is level
 // Stands on the empty side, which loses its ants before the first step. The default colony alone is the 1,000.
 const NOBODY = Object.freeze({ format: 1, name: "nobody", author: "ai-ant", brain: 0 });
 const DEFAULT_COLONY = Object.freeze({ format: 1, name: "default-rules", author: "ai-ant", brain: 0 });
+const NO_ENGINE = "Four rounds cannot be played: the ant engine did not load, so the page runs a simpler stand-in. Reload the page or try a recent browser.";
 
 /** The engine, with one colony of every new world emptied: key 8 at 1, then "remove ants" on its nest. */
 function emptied(engine, colony) {
@@ -106,18 +107,19 @@ export function tally([first, second, soloA, soloB], reference) {
     against: { a: both("a"), b: both("b") },
     lead,
     cost: { a: cost(first.sides[0], soloA), b: cost(second.sides[0], soloB) },
+    standard: scored(base, CAP), // the default colony alone: at most 1,000, less for each ant that dies early
   };
 }
 
 const whole = (n) => (n === null ? "—" : Math.round(n).toLocaleString("en-US"));
 // A small lead keeps one decimal, so that a win never reads as "2%", which is a draw.
 const percent = (share) => `${share < 0.1 ? (share * 100).toFixed(1) : Math.round(share * 100)}%`;
-/** What the rival cost, in words. A colony can also score more with a rival than alone. */
+/** What the rival cost, and a note under it: a colony can also score more with a rival than alone. */
 export function costText(cost) {
-  if (cost === null) return "—";
+  if (cost === null) return ["—"];
   const share = Math.round(cost * 100);
-  if (share === 0) return "none";
-  return share > 0 ? `${share}%` : `none, ${-share}% higher`;
+  if (share >= 0) return [share ? `${share}%` : "none"];
+  return ["none", `It scored ${-share}% more with the rival.`];
 }
 
 /** Who won one world, from its `lead`: "a", "b" or null for a draw, and why in one sentence. */
@@ -152,27 +154,22 @@ const role = (element, name, label) => {
   return element;
 };
 
-const COLUMNS = ["World", "A alone", "B alone", "Against each other", "The rival cost A", "The rival cost B"];
-
-/** The table of the issue: one row for each world, `rows` as [{ name, scores }]. */
-function scoreTable(rows) {
-  const head = role(node("tr", "", ...COLUMNS.map((title) => role(node("th", "", title), "columnheader"))), "row");
-  const body = rows.map(({ name, scores }) => {
-    const { side, by } = scores.lead;
-    const against = side === null ? ["Draw"] : [side.toUpperCase(), node("span", "rounds-hint", by === null ? "ahead" : `ahead by ${percent(by)}`)];
-    const cells = [
-      [whole(scores.alone.a)],
-      [whole(scores.alone.b)],
-      against,
-      [costText(scores.cost.a)],
-      [costText(scores.cost.b)],
-    ].map((content, i) => role(node("td", "", node("span", "rounds-cell", node("b", "", content[0]), ...content.slice(1))), "cell", COLUMNS[i + 1]));
-    return role(node("tr", "", role(node("th", "", name), "rowheader"), ...cells), "row");
-  });
+/** The table of the issue, for one world. Each cell is a value and, if it needs one, a note under it. */
+function scoreTable({ alone, lead: { side, by }, cost }, names) {
+  const columns = [
+    [`A alone (${names.a})`, [whole(alone.a)]],
+    [`B alone (${names.b})`, [whole(alone.b)]],
+    ["Against each other", side === null ? ["Draw"] : [side.toUpperCase(), by === null ? "ahead" : `ahead by ${percent(by)}`]],
+    [`The rival cost A (${names.a})`, costText(cost.a)],
+    [`The rival cost B (${names.b})`, costText(cost.b)],
+  ];
+  const heads = columns.map(([title]) => role(node("th", "", title), "columnheader"));
+  const cells = columns.map(([title, [value, note]]) =>
+    role(node("td", "", node("span", "rounds-cell", node("b", "", value), note ? node("span", "rounds-hint", note) : "")), "cell", title));
   return role(node("table", "rounds-scores",
     node("caption", "visually-hidden", "Scores of the four rounds"),
-    role(node("thead", "", head), "rowgroup"),
-    role(node("tbody", "", ...body), "rowgroup"),
+    role(node("thead", "", role(node("tr", "", ...heads), "row")), "rowgroup"),
+    role(node("tbody", "", role(node("tr", "", ...cells), "row")), "rowgroup"),
   ), "table");
 }
 
@@ -207,13 +204,18 @@ export function renderRounds(box, { names, seed, ticks, results, reference, watc
   box.replaceChildren(
     banner,
     node("p", "status-line rounds-names", who("a", names.a), " against ", who("b", names.b), `. Seed ${seed}, ${whole(ticks)} ticks.`),
-    scoreTable([{ name: "The field", scores }]),
-    node("p", "status-line", "Only the two rounds against each other decide the winner. A score counts food brought home, " +
-      "colony size and the share of ants that reach old age."),
-    node("p", "status-line", "A score alone is shown beside it: 1,000 is what the default colony scores alone here if " +
-      "none of its ants dies early. The rival cost is how much lower a setup scored with the other one on the field."),
-    node("p", "status-line", "Each setup plays both sides, because the side of the field can change a result. " +
-      "Another seed is another world, and can end differently."),
+    scoreTable(scores, names),
+    node("p", "status-line", "A higher score is better. " + (scores.standard === null
+      ? "The default colony alone brought no food home here, so there is nothing to compare with."
+      : `The default colony alone scored ${whole(scores.standard)} here.`)),
+    node("details", "arena-fold",
+      node("summary", "", "How the scores work"),
+      node("p", "status-line", "Only the two rounds against each other decide the winner. A score counts food brought home, " +
+        "colony size and the share of ants that reach old age."),
+      node("p", "status-line", "The rival cost is how much lower a setup scored with the other one on the field."),
+      node("p", "status-line", "Each setup plays both sides, because the side of the field can change a result. " +
+        "Another seed is another world, and can end differently."),
+    ),
     node("ol", "rounds-list", ...results.map((result, i) => roundCard(result, i, names, watch))),
   );
   return scores;
@@ -221,7 +223,7 @@ export function renderRounds(box, { names, seed, ticks, results, reference, watc
 
 /**
  * The button "Play four rounds". `page` gives what app.js has: engine, isStandin, loadArena(), readSetup(),
- * watch(match) and busy(boolean). Returns `{ reset() }`, for when a setup changes.
+ * watch(match) and busy(boolean). Returns `reset()`, for when a setup changes, `leave()` and `isRunning()`.
  */
 export function mountRounds(page) {
   const button = document.getElementById("btn-arena-rounds");
@@ -230,7 +232,9 @@ export function mountRounds(page) {
   const solos = new Map(); // a round with an empty side, kept while setup, seed and length are the same
   let run = 0; // the number of the run whose result is wanted
   let running = false;
-  const say = (text) => {
+  // With the winner on the screen, the line that says the same is only read aloud
+  const say = (text, shown = true) => {
+    status.classList.toggle("visually-hidden", !shown);
     if (status.textContent !== text) status.textContent = text;
   };
   const idle = () => {
@@ -243,7 +247,11 @@ export function mountRounds(page) {
     if (running) idle();
     box.hidden = true;
     box.replaceChildren();
-    say("");
+    say(page.isStandin ? NO_ENGINE : "");
+  }
+  function stop() {
+    reset();
+    say("Stopped.");
   }
 
   async function play(arena, engine, pair, spec, progress) {
@@ -252,19 +260,20 @@ export function mountRounds(page) {
     if (solos.has(key)) return solos.get(key);
     const round = createRound(arena, engine, pair, spec);
     const mine = run;
-    for (let done = false; !done; ) {
-      // Small chunks and a turn for the browser between them, so that the page stays usable
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      if (mine !== run) {
-        round.cancel();
-        return null;
+    try {
+      for (let done = false; !done; ) {
+        // Small chunks and a turn for the browser between them, so that the page stays usable
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        if (mine !== run) return null;
+        const start = performance.now();
+        let step;
+        do step = round.step(4);
+        while (!step.done && performance.now() - start < 12);
+        progress(step.ticksDone / step.ticksTotal);
+        done = step.done;
       }
-      const start = performance.now();
-      let step;
-      do step = round.step(4);
-      while (!step.done && performance.now() - start < 12);
-      progress(step.ticksDone / step.ticksTotal);
-      done = step.done;
+    } finally {
+      round.cancel(); // frees the world, also when the round was stopped or failed
     }
     const [a, b] = round.entries;
     const result = { ...round.result(), match: { a, b, spec: round.spec, engine: round.engine } };
@@ -272,12 +281,10 @@ export function mountRounds(page) {
     return result;
   }
 
+  button.disabled = page.isStandin;
+  reset();
   button.addEventListener("click", async () => {
-    if (running) {
-      reset();
-      say("Stopped.");
-      return;
-    }
+    if (running) return stop();
     if (page.isStandin) return;
     const setup = page.readSetup();
     if (!setup) return;
@@ -316,7 +323,7 @@ export function mountRounds(page) {
         },
       });
       box.hidden = false;
-      say(`The four rounds are done. ${verdict(scores.lead, { a: a.name, b: b.name }).title}.`);
+      say(`The four rounds are done. ${verdict(scores.lead, { a: a.name, b: b.name }).title}.`, false);
       idle();
     } catch (err) {
       if (mine !== run) return;
@@ -324,5 +331,5 @@ export function mountRounds(page) {
       say(`The rounds failed: ${err.message}`);
     }
   });
-  return { reset };
+  return { reset, leave: () => running && stop(), isRunning: () => running };
 }

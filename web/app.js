@@ -2021,6 +2021,7 @@ async function boot() {
   const btnArenaRun = document.getElementById("btn-arena-run");
   const btnArenaCancel = document.getElementById("btn-arena-cancel");
   const btnArenaWatch = document.getElementById("btn-arena-watch");
+  const btnArenaRounds = document.getElementById("btn-arena-rounds");
   const arenaProgress = document.getElementById("arena-progress");
   let arenaSetupDone = false;
   let arenaSetupPromise = null;
@@ -2100,7 +2101,7 @@ async function boot() {
   }
 
   async function openArenaView() {
-    if (activeArenaCancel) return; // a match is running: leave its controls as they are
+    if (activeArenaCancel || arenaRounds?.isRunning()) return; // a match is running: leave its controls as they are
     const mod = await tryLoadArenaModule();
     if (!mod) {
       arenaStatus.textContent =
@@ -2194,7 +2195,7 @@ async function boot() {
             }
           };
 
-          btnArenaRun.disabled = btnArenaWatch.disabled = true;
+          btnArenaRun.disabled = btnArenaWatch.disabled = btnArenaRounds.disabled = true;
           btnArenaCancel.classList.remove("hidden");
           arenaOutput.classList.remove("hidden");
           arenaOutput.textContent = "Running match…";
@@ -2253,7 +2254,7 @@ async function boot() {
             arenaOutput.textContent = `Match failed: ${err && err.message ? err.message : String(err)}`;
           } finally {
             activeArenaCancel = null;
-            btnArenaRun.disabled = btnArenaWatch.disabled = loaded.isStandin;
+            btnArenaRun.disabled = btnArenaWatch.disabled = btnArenaRounds.disabled = loaded.isStandin;
             const onCancel = document.activeElement === btnArenaCancel;
             btnArenaCancel.classList.add("hidden");
             if (onCancel) btnArenaRun.focus();
@@ -2319,8 +2320,9 @@ async function boot() {
 
   function switchMode(mode) {
     // An Arena match keeps running behind the glossary
-    if (mode !== "arena" && mode !== "glossary" && typeof activeArenaCancel === "function") {
-      activeArenaCancel();
+    if (mode !== "arena" && mode !== "glossary") {
+      if (typeof activeArenaCancel === "function") activeArenaCancel();
+      arenaRounds?.leave();
     }
     if (mode !== "living") endFastStart();
     state.activeMode = mode;
