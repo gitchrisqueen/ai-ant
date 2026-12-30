@@ -165,6 +165,7 @@ The JavaScript stand-in does not follow this rule: its ants still turn in one ti
 | 22 | Hold the crew for tests, whole world, only before the first step, default 0: nobody ages, eats, lays or hatches, and so nobody dies of these. A visitor can still remove ants, and a spider can still kill them | 0, 1 |
 | 31 | Ants enter and leave the nest on foot (On foot, below), whole world, only before the first step, default 0; refused while key 21 is 0, and setting key 21 again puts it back to 0 | 0, 1 |
 | 32 | Food takes places in the nest (Places for food, below), whole world, only before the first step, default 0; refused while key 31 is 0. Every accepted call of key 31 or 32 starts the nest afresh, so setting key 21 or 31 again puts key 32 back to 0 | 0, 1 |
+| 25 | Meal price, whole world, only before the first step, default 0.25 (Meal price, below) | 0.25 to 1 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
 
@@ -250,7 +251,7 @@ These are prototype numbers, not biology. Research will replace them. The engine
 | Food at the start | Two heaps of 200, 150 to 250 units from each nest, no wall between |
 | Store at the start | 200 per colony |
 | One load | 1 food |
-| Adult | Full energy lasts 60 s outside the nest and 120 s inside it. Refills in the nest for 0.25 food (under key 31, only inside). Dies at 0 energy, or of age at 90 to 150 s |
+| Adult | Full energy lasts 60 s outside the nest and 120 s inside it. Refills in the nest for 0.25 food, or what key 25 says (under key 31, only inside). Dies at 0 energy, or of age at 90 to 150 s |
 | Queen | Lays `store / 100` eggs per second while the store holds 10 or more, there is room, and an adult is alive. There is no other limit, so the colony grows and shrinks with the food it brings home. Keys 4 and 7 never change laying: they change how fast brood is fed and develops. At exactly 10 the first egg comes after 10 seconds |
 | Egg, larva, pupa | 10 s, 18 s, 12 s. A larva needs 1 food in total, and the store pays exactly that much. Once fed, it keeps developing without more food. A larva that is not yet fed and gets no food for 60 s dies |
 
@@ -302,6 +303,14 @@ Key 24, whole world, 0 or 1, default 0, only before the first step. At 0 nothing
 - Larvae that have eaten all they need (1 food, or with key 23 their price) need no care. Of the others, the most grown are cared for first, growth counted in whole ticks, and among equals the earlier place in the brood list.
 - A larva with care eats and grows at full speed; key 7 is ignored. One without care neither eats nor grows, and after 60 s of that without a break it dies, as a larva without food does.
 - Stat 24 (`ant_read_stats` with room for 25) is the number of the colony's larvae that found no nurse in the last tick.
+
+## Meal price (key 25)
+
+Key 25, whole world, only before the first step: the food for a full refill of an adult, 0.25 (default) to 1. A value outside that range is refused.
+
+- An adult in the nest with energy under 0.7 eats as before, but the food it takes from the store is the missing energy times key 25.
+- With less than that in the store, it takes all of it and gains that food divided by key 25.
+- At 0.25 nothing differs from an engine without the key, and the hash does not cover it. At any other value `ant_hash` also covers the key and the value.
 
 ## The spider
 
