@@ -59,7 +59,7 @@ function checkSetup(arena, raw) {
  * every change, so that watching cannot alter the result. `onStep` gets { tick, stats, result }.
  */
 export function createWatch(arena, engine, a, b, spec, onStep = () => {}) {
-  const match = arena.createMatch(engine, a, b, { ...spec, width: MATCH_WIDTH, height: MATCH_HEIGHT, keepWorld: true });
+  const match = arena.createMatch(engine, a, b, { width: MATCH_WIDTH, height: MATCH_HEIGHT, ...spec, keepWorld: true });
   const stats = [new Float32Array(STATS), new Float32Array(STATS)];
   let tick = 0;
   let result = null;

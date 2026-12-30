@@ -380,6 +380,47 @@ An AI assistant gets the rules once, answers once, and the engine runs the match
 - The page and the documents do not say that an AI plays well unless it brings home at least 5% more food than
   `everything-at-maximum`, with a 95% range above zero, paired by seed, on at least 10 seeds.
 
+## Four rounds (page)
+
+"Play four rounds" plays one world, with the form's seed, four times: A against B, B against A, A alone, B alone. Both
+solo rounds are on the left. "Play all four worlds" does this in every world. The code is `web/arena-rounds.js`.
+
+- **Empty side:** `ant_set` with [key 8](#engine-exports) at 1 for that colony, then the input "remove ants" ([kind 4](#engine-exports))
+  on its nest, before the first step. At the end of a round its counters show no ants, no brood and no food brought
+  home. Its birth counter reads 1: that is the ant from key 8, because the counter includes starting ants.
+- **Winner:** more worlds won against each other; equal is a draw. A match of one world is won by the winner of that
+  world. The solo rounds are shown beside it and never decide it. The two scores are never mixed into one number.
+- **Against each other:** `food^0.4 x size^0.4 x lives^0.2` for each colony. Multiply a setup's values from the two
+  shared rounds, compare, and take the square root of the ratio. Within 2% is a draw of that world.
+- **Alone:** the scale of [the formula](arena-scoring.md#2-the-formula), where the references are the default colony
+  alone on the left of the same world. Food and size count up to 3 times the reference.
+- **The rival cost:** 1 minus the value of `food^0.4 x size^0.4 x lives^0.2` in the shared round on the left, divided
+  by the value of the same setup alone.
+- Each round can be watched. A round of a world, and a solo round, have no match link. A solo round is played again only
+  if the setup, seed or world changed.
+
+### Worlds
+
+A world is a list of events made from the seed alone (`web/arena-worlds.js`). It goes into the engine through its normal
+inputs, so the engine does not change. An event is `{at, kind, x, y}` with `amount` for `food` and `radius` for `wall`
+and `clear`; `at` is the tick before whose step it happens. `clear` removes walls and food. Any other kind is refused,
+and so is a wall that the engine refuses. A test checks that both nests have a way to every heap, on a grid of 4 units,
+before and after each wall event, for 200 seeds.
+
+All worlds are 640 x 400 with 7,200 ticks, nests at (160, 200) and (480, 200), and new food (key 2) off. Each starts with
+a `clear`, which takes away the engine's own first heaps. "Ring" is a random angle and distance around the left nest.
+All is mirrored to the right side except Far side.
+
+| World | Food and walls |
+|---|---|
+| Meadow | 6 heaps of 40 on a ring of 70 to 135, one more every 8 s |
+| Far side | 4 heaps of 1,200, 25 to 70 from the left or the right edge (the seed picks) |
+| Two routes | Walls at x = 240 and 400 (circles of radius 9, one every 14). One heap of 8,000 between them, opposite the near gap, which is 50 wide with its middle 130 to 170 from one end. The far gap is 50 wide at the other end. The near gap closes after 80 to 120 s. A heap of 12 near the nest every 15 s |
+| Feast and famine | 9 heaps of 60 on the ring for 25 s, then all food goes. The next feast 50 to 80 s later. A crumb of 5 every 15 s |
+
+In Two routes each solo round counts the left colony's loads by the gap they came through, and the page charts them every
+10 s. A load counts when an ant that carried it over x = 240 puts it down at its nest.
+
 ## Speed targets
 
 | What | Target |
