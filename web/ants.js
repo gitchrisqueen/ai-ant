@@ -291,8 +291,12 @@ export function createAntPass(gl, maxAnts) {
       }
       if (!n || !textures.field) return;
 
+      const q = frame.quality;
+      const allowClose = q ? q.closeSheet !== false : true;
+      const allowShine = q ? q.shine !== false : true;
+      const allowShadows = q ? q.shadows !== false : true;
       const px = length * pxPerUnit; // ant length on screen, in device pixels
-      const closeMix = textures.close && textures.small ? Math.min(1, Math.max(0, (px - 20) / 8)) : 0;
+      const closeMix = allowClose && textures.close && textures.small ? Math.min(1, Math.max(0, (px - 20) / 8)) : 0;
       gl.useProgram(prog);
       gl.bindVertexArray(vao);
       ["field", "close", "small"].forEach((name, i) => {
@@ -316,13 +320,13 @@ export function createAntPass(gl, maxAnts) {
       gl.uniform3fv(u.u_ground, pal.ground);
       gl.uniform3fv(u.u_reticle, pal.reticle);
       gl.uniform1f(u.u_closeMix, closeMix);
-      gl.uniform1f(u.u_shine, px > 64 ? 1 : 0);
+      gl.uniform1f(u.u_shine, allowShine && px > 64 ? 1 : 0);
       gl.uniform1f(u.u_rim, pal.rim);
       gl.uniform1f(u.u_gain, pal.gain);
       gl.uniform1f(u.u_farRim, pal.farRim);
 
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // the shader gives premultiplied colour
-      if (px > 64 && textures.close) {
+      if (allowShadows && px > 64 && textures.close) {
         gl.uniform1f(u.u_shadow, 1);
         gl.uniform2f(u.u_offset, 0.8, 1.1);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, n);
