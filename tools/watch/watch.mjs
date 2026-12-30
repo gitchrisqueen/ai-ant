@@ -1,8 +1,11 @@
-// Looks at the live site, `main` and the releases from outside GitHub Actions. Usage: node tools/watch/watch.mjs
-// It only reads public addresses, prints one line for each check and exits 1 if any failed. See README.md here.
+// Looks at the live site, `main` and the releases from outside GitHub Actions. Usage: node tools/watch/watch.mjs [--act]
+// It prints one line for each check and exits 1 if any failed. Without --act it only reads public addresses. With
+// --act it also opens or closes its own "stop" issue through `gh`, one write at most. See README.md here.
+import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
-const API = "https://api.github.com/repos/gitchrisqueen/ai-ant";
+const REPO = "gitchrisqueen/ai-ant";
+const API = `https://api.github.com/repos/${REPO}`;
 const SITE = "https://gitchrisqueen.github.io/ai-ant/";
 const VERSION = /^v\d+\.\d+\.\d+$/;
 const HOUR = 60 * 60_000;
@@ -16,7 +19,8 @@ export async function watch({ get, now = Date.now() }) {
   const results = [];
   const check = async (name, look) => {
     try {
-      results.push({ name, ok: true, text: await look() });
+      const found = await look();
+      results.push(found.excused ? { name, ok: true, excused: true, text: found.excused } : { name, ok: true, text: found });
     } catch (error) {
       results.push({ name, ok: false, text: error.message });
     }
@@ -39,7 +43,7 @@ export async function watch({ get, now = Date.now() }) {
     try {
       return await look();
     } catch (error) {
-      if (await releasing) return `not judged, a release run is going (${error.message})`;
+      if (await releasing) return { excused: `not judged, a release run is going (${error.message})` };
       throw error;
     }
   };
@@ -97,6 +101,68 @@ export async function watch({ get, now = Date.now() }) {
   return results;
 }
 
+// Hidden in the body of an issue this program opened. With the author, it says which issues it may close.
+const MARK = "<!-- ai-ant-watch run=";
+const TITLE = "Stopped: a release failed its live check";
+
+/** Fixed sentences and the address of the run, built from its number. Nothing read from a page or an issue. */
+const report = (run) =>
+  [
+    "The outside watcher opened this: the live check of a release run failed, or the run put an older site back.",
+    `Run: https://github.com/${REPO}/actions/runs/${Number(run.id)}`,
+    "While this is open, only a pure revert of the newest release or the last good site goes out.",
+    "The watcher closes it when the newest CI run on main is green, the newest release run that deployed passed its " +
+      "live check, and the live site names the latest release. See .claude/skills/release/SKILL.md.",
+    `${MARK}${Number(run.id)} attempt=${Number(run.run_attempt ?? 1)} -->`,
+  ].join("\n\n");
+
+/** The newest finished release run whose live check ran to an end. Runs that deployed nothing are passed over. */
+async function lastDeploy(get) {
+  const { workflow_runs: runs } = await get(`${API}/actions/workflows/release.yml/runs?branch=main&status=completed&per_page=100`);
+  for (const run of runs) {
+    const { jobs } = await get(`${API}/actions/runs/${Number(run.id)}/jobs?per_page=30`);
+    const ended = (name) => jobs.find((job) => job.name === name && ["success", "failure", "timed_out"].includes(job.conclusion));
+    const live = ended("live");
+    const restored = Boolean(ended("redeploy"));
+    if (live || restored) return { run, passed: live?.conclusion === "success" && !restored };
+  }
+  return null;
+}
+
+/**
+ * Opens or closes this program's own "stop" issue, at most one write. `gh(args)` runs the gh program and returns
+ * its output. `results` are the checks above. Returns what was done, in one sentence.
+ */
+export async function act({ get, gh, results }) {
+  const login = JSON.parse(gh(["api", "user"])).login;
+  if (!login) throw new Error("gh names no login");
+  const issues = async (state) =>
+    (await get(`${API}/issues?labels=stop&state=${state}&per_page=100`)).filter((issue) => !issue.pull_request);
+  const open = await issues("open");
+  const deploy = await lastDeploy(get);
+
+  if (open.length) {
+    const own = open.find((issue) => issue.user?.login === login && String(issue.body).includes(MARK));
+    if (!own) return "nothing done: the open stop issue is not one this program opened";
+    const live = results.find((result) => result.name === "live site");
+    const { workflow_runs: ci } = await get(`${API}/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=1`);
+    if (ci[0]?.status !== "completed" || ci[0].conclusion !== "success") return "stop stays: main's newest CI run is not green";
+    if (!deploy?.passed) return "stop stays: the newest release run that deployed did not pass its live check";
+    if (!live?.ok || live.excused) return "stop stays: the live site does not pass";
+    gh(["api", "--method", "PATCH", `repos/${REPO}/issues/${Number(own.number)}`, "-f", "state=closed"]);
+    return `closed stop issue #${Number(own.number)}`;
+  }
+
+  if (!deploy || deploy.passed) return "nothing to do";
+  // One issue for each failed run: once somebody closed it, it is not opened again.
+  const mark = `${MARK}${Number(deploy.run.id)} attempt=${Number(deploy.run.run_attempt ?? 1)} -->`;
+  if ((await issues("all")).some((issue) => String(issue.body).includes(mark))) {
+    return `nothing done: run ${Number(deploy.run.id)} already had its stop issue`;
+  }
+  gh(["api", "--method", "POST", `repos/${REPO}/issues`, "-f", `title=${TITLE}`, "-f", `body=${report(deploy.run)}`, "-f", "labels[]=stop"]);
+  return `opened a stop issue for run ${Number(deploy.run.id)}`;
+}
+
 /** One printed line. Text from outside cannot break out of it. */
 export const line = ({ name, ok, text }) => `${ok ? "OK  " : "FAIL"} ${name}: ${String(text).replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]+/g, " ")}`;
 
@@ -109,8 +175,22 @@ export async function get(url, { token = process.env.GITHUB_TOKEN, request = fet
   return response.json();
 }
 
+const runGh = (args) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30_000 });
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const results = await watch({ get });
+  const acting = process.argv.includes("--act");
+  // With --act the API is read through gh too, with the login it holds. The site is always read without one.
+  const read = acting
+    ? async (url) => (url.startsWith(`${API}/`) ? JSON.parse(runGh(["api", url.slice("https://api.github.com/".length)])) : get(url))
+    : get;
+  const results = await watch({ get: read });
+  if (acting) {
+    try {
+      results.push({ name: "stop switch", ok: true, text: await act({ get: read, gh: runGh, results }) });
+    } catch (error) {
+      results.push({ name: "stop switch", ok: false, text: error.message });
+    }
+  }
   for (const result of results) console.log(line(result));
   process.exitCode = results.every((result) => result.ok) ? 0 : 1;
 }
