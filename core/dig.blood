@@ -29,6 +29,15 @@ priv const NEST_GRAIN: u8 = 1
 priv const NEST_ON_SURFACE: u8 = 2
 priv const NEST_IN_GRID: u8 = 4
 priv const NEST_LEFT: u8 = 8
+// Key 31: the ant wants in from the field and stands there until a top cell has room.
+priv const NEST_WAIT: u8 = 16
+
+// Key 31: what the move of an ant in the slab asks of the world.
+priv const MOVE_STAYS: u32 = 0
+priv const MOVE_UNLOADS: u32 = 1
+priv const MOVE_LEAVES: u32 = 2
+// A load is put down in the first cell this many steps from the entrance.
+priv const NEST_UNLOAD_WAY: u16 = 4
 
 // Key 21.
 priv const DIG_OFF: u32 = 0
@@ -56,6 +65,8 @@ priv struct Dig {
     mode: u32
     // Key 22: nobody ages, eats, dies, lays or hatches.
     held: bool
+    // Key 31: ants enter and leave the nest on foot.
+    walk: bool
 
     // One slab per colony.
     cell: Vec<u8>
@@ -85,6 +96,7 @@ priv fn dig_off() -> Dig {
     Dig {
         mode: DIG_OFF
         held: false
+        walk: false
         cell: Vec.filled<u8>(0u64, 0u8)
         way: Vec.filled<u16>(0u64, 0u16)
         dug_at: Vec.filled<u32>(0u64, 0u32)
@@ -269,6 +281,20 @@ priv fn dig_enter(mut g: Dig, slot: u64, c: u64) {
     g.ant_mem[slot] = 0u32
 }
 
+// Key 31: an ant on the field draws one of the three top cells and steps in if it has room.
+priv fn dig_arrive(mut g: Dig, slot: u64, c: u64) {
+    let x = NEST_ENTRANCE - 1u64 + (dig_rand(mut g, c) % 3u32).to_u64()
+    let i = c * NEST_CELLS + NEST_SURFACE * NEST_COLS + x
+    if g.occ[i] >= DIG_ROOM || g.walkers[c] >= NEST_WALKERS { return }
+    g.occ[i] += 1u8
+    g.walkers[c] += 1u32
+    g.ant_col[slot] = x.to_u8()
+    g.ant_row[slot] = NEST_SURFACE.to_u8()
+    g.ant_dir[slot] = 4u8
+    g.ant_flags[slot] = NEST_IN_GRID
+    g.ant_mem[slot] = 0u32
+}
+
 // An ant leaves the nest, from wherever it is. A grain in its jaws is carried away.
 priv fn dig_leave(mut g: Dig, slot: u64, c: u64) {
     let flags = g.ant_flags[slot]
@@ -337,11 +363,12 @@ priv fn dig_surface(mut g: Dig, slot: u64, c: u64) {
     g.ant_col[slot] = x.to_u8()
 }
 
-// One move of one ant. It senses its own cell and the 8 around it.
-priv fn dig_ant(mut g: Dig, slot: u64, c: u64, now: u32) {
+// One move of one ant. It senses its own cell and the 8 around it. Without key 31 every ant in the
+// slab has the state nest.
+priv fn dig_ant(mut g: Dig, slot: u64, c: u64, now: u32, state: u8) -> u32 {
     if g.ant_flags[slot] & NEST_ON_SURFACE != 0u8 {
         dig_surface(mut g, slot, c)
-        return
+        return MOVE_STAYS
     }
     let base = c * NEST_CELLS
     let x = g.ant_col[slot].to_i64()
@@ -360,7 +387,8 @@ priv fn dig_ant(mut g: Dig, slot: u64, c: u64, now: u32) {
     let mem = g.ant_mem[slot]
     mem = mem + ((n << 20u32) >> DIG_MEMORY_SHIFT) - (mem >> DIG_MEMORY_SHIFT)
     g.ant_mem[slot] = mem
-    let urge = g.mode == DIG_ALWAYS || (mem >> 10u32) > DIG_THRESHOLD
+    // Only an ant that stays in the nest digs.
+    let urge = state == STATE_NEST && (g.mode == DIG_ALWAYS || (mem >> 10u32) > DIG_THRESHOLD)
 
     // Any ant that finds a shorter way out next to it corrects the mark in its own cell.
     let own = g.way[i]
@@ -380,16 +408,21 @@ priv fn dig_ant(mut g: Dig, slot: u64, c: u64, now: u32) {
     }
     if best.to_u32() + 1u32 < own.to_u32() { g.way[i] = best + 1u16 }
 
-    if g.ant_flags[slot] & NEST_GRAIN != 0u8 {
+    // Deep enough: the load is put down.
+    if state == STATE_CARRY && own >= NEST_UNLOAD_WAY { return MOVE_UNLOADS }
+
+    // The way out: with a grain to the heap, or, under key 31, to forage.
+    if g.ant_flags[slot] & NEST_GRAIN != 0u8 || state == STATE_SEARCH {
         if y == 44i64 {
+            if g.ant_flags[slot] & NEST_GRAIN == 0u8 { return MOVE_LEAVES }
             g.occ[i] -= 1u8
             let left = if (dig_rand(mut g, c) & 1u32) == 1u32 { 0u8 } else { NEST_LEFT }
             g.ant_flags[slot] = g.ant_flags[slot] | NEST_ON_SURFACE | left
-            return
+            return MOVE_STAYS
         }
         if out_dir == 8u32 { out_dir = 0u32 }
         if g.cell[dig_next(i, out_dir)] == CELL_OPEN { dig_move(mut g, slot, i, out_dir) }
-        return
+        return MOVE_STAYS
     }
 
     let dir = g.ant_dir[slot].to_u32()
@@ -415,7 +448,7 @@ priv fn dig_ant(mut g: Dig, slot: u64, c: u64, now: u32) {
             }
             if dig_rand(mut g, c) % 1024u32 < p {
                 dig_bite(mut g, slot, c, t, now)
-                return
+                return MOVE_STAYS
             }
         }
     }
@@ -427,24 +460,39 @@ priv fn dig_ant(mut g: Dig, slot: u64, c: u64, now: u32) {
         let turn = if (t & 1u32) == 1u32 { (t + 1u32) >> 1u32 } else { 8u32 - (t >> 1u32) }
         let e = (want + turn) & 7u32
         let j = dig_next(i, e)
-        if g.cell[j] == CELL_OPEN && g.occ[j] < DIG_ROOM {
+        // An ant with a load squeezes past, as one with a grain does.
+        if g.cell[j] == CELL_OPEN && (state == STATE_CARRY || g.occ[j] < DIG_ROOM) {
             dig_move(mut g, slot, i, e)
-            return
+            return MOVE_STAYS
         }
     }
+    MOVE_STAYS
 }
 
-// The end of a tick. Ants of the nest come into the grid and foragers leave it, then half of the
-// ants move, chosen by ant id.
+// The end of a tick. Ants come into the grid and foragers leave it, then half of the ants move,
+// chosen by ant id.
 priv fn dig_step(mut w: World) {
     if w.dig.mode == DIG_OFF { return }
     let alive = w.alive.to_u64()
+    let outside: [u32; 2] = [0u32, 0u32]
+    let total: [u32; 2] = [0u32, 0u32]
     for i in 0u64..alive {
         let c = w.ant_colony[i].to_u64()
-        if w.ant_state[i] != STATE_NEST {
-            dig_leave(mut w.dig, i, c)
+        total[c] += 1u32
+        if w.ant_state[i] != STATE_NEST { outside[c] += 1u32 }
+        if !w.dig.walk {
+            if w.ant_state[i] != STATE_NEST {
+                dig_leave(mut w.dig, i, c)
+            } else if w.dig.ant_flags[i] & NEST_IN_GRID == 0u8 {
+                dig_enter(mut w.dig, i, c)
+            }
         } else if w.dig.ant_flags[i] & NEST_IN_GRID == 0u8 {
-            dig_enter(mut w.dig, i, c)
+            if w.dig.ant_flags[i] & NEST_WAIT != 0u8 {
+                dig_arrive(mut w.dig, i, c)
+            } else if w.ant_state[i] == STATE_NEST {
+                // Newborn ants and the first crew appear in the shaft.
+                dig_enter(mut w.dig, i, c)
+            }
         }
     }
     let now = w.tick >> 1u32
@@ -452,7 +500,28 @@ priv fn dig_step(mut w: World) {
     for i in 0u64..alive {
         if (w.ant_id[i] & 1u32) != turn || w.dig.ant_flags[i] & NEST_IN_GRID == 0u8 { continue }
         let c = w.ant_colony[i].to_u64()
-        dig_ant(mut w.dig, i, c, now)
+        let did = dig_ant(mut w.dig, i, c, now, w.ant_state[i])
+        if did == MOVE_UNLOADS {
+            w.food_stored[c] += 1.0f64
+            w.total_delivered[c] += 1.0f64
+            if outside[c] > (total[c].to_f32() * w.outside_share[c] + 0.5f32).to_u32() {
+                w.ant_state[i] = STATE_NEST
+                outside[c] -= 1u32
+            } else {
+                w.ant_state[i] = STATE_SEARCH
+            }
+        } else if did == MOVE_LEAVES {
+            // Onto the field, where it has stayed at the nest all along.
+            let head = rng_u01(dig_rand(mut w.dig, c)) * std.f32.TAU
+            let hi = trig_index(head)
+            w.ant_heading[i] = head
+            w.ant_dir_x[i] = w.cos_lut[hi]
+            w.ant_dir_y[i] = w.sin_lut[hi]
+            w.ant_fresh[i] = 1.0f32
+            w.ant_wall_side[i] = 0i8
+            w.ant_wall_timer[i] = 0u8
+            dig_leave(mut w.dig, i, c)
+        }
     }
 }
 
@@ -460,6 +529,7 @@ priv fn dig_hash(w: World, start: u64) -> u64 {
     let h = hash_u64(start, w.dig.mode.to_u64())
     h = hash_u64(h, if w.dig.held { 1u64 } else { 0u64 })
     if w.dig.mode == DIG_OFF { return h }
+    if w.dig.walk { h = hash_u64(h, 31u64) }
     for c in 0u64..w.colonies.to_u64() {
         h = hash_u64(h, w.dig.rng[c].to_u64())
         h = hash_u64(h, w.dig.dug[c].to_u64())
@@ -518,7 +588,9 @@ priv fn read_nest_ants_into(w: World, colony: u32, mut out: [f32]) -> u32 {
         out[at + 1u64] = x.to_f32()
         out[at + 2u64] = row.to_f32()
         out[at + 3u64] = dir.to_f32()
-        out[at + 4u64] = (flags & (NEST_GRAIN | NEST_ON_SURFACE)).to_f32()
+        // 4: it carries food, which only an ant on foot does in the nest.
+        let load = if w.ant_state[i] == STATE_CARRY { 4u8 } else { 0u8 }
+        out[at + 4u64] = ((flags & (NEST_GRAIN | NEST_ON_SURFACE)) | load).to_f32()
         n += 1u64
     }
     n.to_u32()
