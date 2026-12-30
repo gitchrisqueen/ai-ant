@@ -268,11 +268,10 @@ async function main(args) {
   if (tune) {
     const low = (id, key) => Math.min(...results[`${id}/full`].map((v) => v[key]));
     const down = (n, places) => Math.floor(n * 0.9 * 10 ** places) / 10 ** places;
-    console.log(`\nlimits ${JSON.stringify({
-      trailShare: down(low("trail", "share"), 2),
-      nearShare: down(low("nearer", "share"), 2),
-      oldLoads: down(low("reroute", "near"), 0),
-    })}`);
+    const [trailLow, nearLow, oldLow] = [low("trail", "share"), low("nearer", "share"), low("reroute", "near")];
+    console.log(`\nlowest ${trailLow.toFixed(4)}, ${nearLow.toFixed(4)} and ${oldLow}`);
+    const limits = { trailShare: down(trailLow, 2), nearShare: down(nearLow, 2), oldLoads: down(oldLow, 0) };
+    console.log(`limits ${JSON.stringify(limits)}`);
     return;
   }
   for (const line of table(results)) console.log(line);

@@ -75,9 +75,12 @@ limits were fixed. Each limit is 0.9 times the full colony's lowest value on the
 
 | Measure | Lowest of the full colony | Limit |
 |---|---|---|
-| Share of searching ants on the line | 0.40 | 0.35 |
-| Share of loads from the near heap | 0.75 | 0.67 |
+| Share of searching ants on the line | 0.3970 | 0.35 |
+| Share of loads from the near heap | 0.7522 | 0.67 |
 | Loads through the near gap in the 20 s before closing | 107 | 96 |
+
+Every tuning seed is in [`rules-table-tuning.txt`](rules-table-tuning.txt), made with
+`node scenarios/rules-table.mjs --tune`. It lists each seed with two decimals and the lowest values with four.
 
 The engine of these runs has SHA-256 `04d510daf6bdf1e8e7bf54d17413a9f19c313f763ce774090215ada0f2f008ab`, built from
 commit `a82f681`.
