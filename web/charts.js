@@ -277,10 +277,10 @@ export function drawRecoveryChart(canvas, series, isDark) {
   ctx.textBaseline = "bottom";
   ctx.fillText(`${to} s`, w - pad.right, h - 3);
   ctx.textAlign = "left";
-  ctx.fillText(`${from} s`, pad.left, h - 3);
-  ctx.textAlign = "center";
-  ctx.fillText("ants removed", x(0), h - 3);
+  ctx.fillText("ants removed", x(0) + 4, h - 3);
+  // On a narrow chart the first time would touch that label, so it is left out
+  const first = `${from} s`;
+  if (pad.left + ctx.measureText(first).width + 8 <= x(0) + 4) ctx.fillText(first, pad.left, h - 3);
   ctx.textBaseline = "top";
-  ctx.textAlign = "left";
   ctx.fillText("food per 30 s", pad.left + 4, 2);
 }
