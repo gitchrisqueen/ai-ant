@@ -241,6 +241,9 @@ priv struct World {
     food_count: u32
     things_dirty: bool
 
+    // Predators (core/spider.blood)
+    spider: Spiders
+
     // Trig lookup tables (1024 entries)
     sin_lut: Vec<f32>
     cos_lut: Vec<f32>
@@ -435,6 +438,8 @@ priv fn world_new(
         wall_count: 0u32
         food_count: 0u32
         things_dirty: true
+
+        spider: spiders_new(seed, cap, crowd_len)
 
         sin_lut
         cos_lut
@@ -779,6 +784,7 @@ priv fn kill_ant_at(mut w: World, idx: u64) {
             w.ant_genes[dst + k] = w.ant_genes[src + k]
         }
     }
+    spider_ant_moved(mut w, idx, last)
     w.alive -= 1u32
 }
 

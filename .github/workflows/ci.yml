@@ -113,8 +113,8 @@ jobs:
         id: key
         shell: bash
         run: |
-          inputs=$(git ls-files -s -- core dev Dockerfile .github/actions/toolchain | sha256sum | cut -d' ' -f1)
-          echo "key=engine-$RUNNER_OS-$AI_ANT_IMAGE-$inputs" >> "$GITHUB_OUTPUT"
+          key=$(bash .github/scripts/engine-key.sh .)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
 
       - name: Engine from the cache
         id: engine
@@ -178,13 +178,15 @@ jobs:
         timeout-minutes: 3
         run: node tools/gate/browser-check.mjs --serve build/site --expect-commit "$(git rev-parse --short HEAD)"
 
+  # Also gets the engine, once, for the jobs that need it.
   behaviour-changes:
     name: behaviour-changes
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     outputs:
       run: ${{ steps.changes.outputs.run }}
       engine: ${{ steps.changes.outputs.engine }}
+      wasm: ${{ steps.sum.outputs.wasm }}
     env:
       BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
@@ -202,6 +204,47 @@ jobs:
       - name: Did the engine, the scenarios or the Arena change?
         id: changes
         run: node tools/gate/behaviour-needed.mjs "$BASE" HEAD >> "$GITHUB_OUTPUT"
+
+      - name: Key of the engine build
+        id: key
+        if: steps.changes.outputs.run != 'false'
+        run: |
+          key=$(bash .github/scripts/engine-key.sh .)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      # As in the job `blood`: a pull request may use the module main saved under the same key, main builds its own.
+      - name: Engine from the cache
+        id: engine
+        if: steps.changes.outputs.run != 'false' && github.event_name == 'pull_request'
+        # actions/cache v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: build/ant.wasm
+          key: ${{ steps.key.outputs.key }}
+
+      - uses: ./.github/actions/toolchain
+        if: steps.changes.outputs.run != 'false' && steps.engine.outputs.cache-hit != 'true'
+
+      - name: Engine
+        if: steps.changes.outputs.run != 'false' && steps.engine.outputs.cache-hit != 'true'
+        run: ./dev wasm
+
+      # A job output cannot be changed by a later job, the artifact can: the parts run the change's own code.
+      - name: Hash of the engine
+        id: sum
+        if: steps.changes.outputs.run != 'false'
+        run: echo "wasm=$(sha256sum build/ant.wasm | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Hand the engine to the other jobs
+        if: steps.changes.outputs.run != 'false'
+        # actions/upload-artifact v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: engine
+          path: build/ant.wasm
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
 
   behaviour-part:
     name: behaviour-part
@@ -225,10 +268,12 @@ jobs:
         with:
           node-version: "22.23.4"
 
-      - uses: ./.github/actions/toolchain
-
       - name: Engine
-        run: ./dev wasm
+        # actions/download-artifact v8.0.2
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: engine
+          path: build
 
       - name: All behaviour scenarios, 10 seeds, one part
         env:
@@ -290,14 +335,9 @@ jobs:
         with:
           node-version: "22.23.4"
 
-      - uses: ./.github/actions/toolchain
-        if: needs.behaviour-changes.outputs.run != 'false'
-
-      - name: Engine
-        if: needs.behaviour-changes.outputs.run != 'false'
-        run: ./dev wasm
-
-      - name: Defaults unchanged, or the version raised
+      # The engine of the base, for the defaults check: main saved it under the key of the base's own files.
+      - name: Key of the base engine
+        id: base
         if: needs.behaviour-changes.outputs.engine != 'false'
         run: |
           if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
@@ -305,7 +345,52 @@ jobs:
             exit 1
           fi
           git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
-          "$RUNNER_TEMP/base/dev" wasm
+          key=$(bash .github/scripts/engine-key.sh "$RUNNER_TEMP/base")
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      # A cache is found again only under the path it was saved with, so it lands in build/ and is moved away.
+      - name: Base engine from the cache
+        id: base-engine
+        if: needs.behaviour-changes.outputs.engine != 'false'
+        # actions/cache v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: build/ant.wasm
+          key: ${{ steps.base.outputs.key }}
+
+      - name: Set the base engine aside
+        if: steps.base-engine.outputs.cache-hit == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/base/build"
+          mv build/ant.wasm "$RUNNER_TEMP/base/build/ant.wasm"
+
+      - name: Engine
+        if: needs.behaviour-changes.outputs.run != 'false'
+        # actions/download-artifact v8.0.2
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: engine
+          path: build
+
+      - name: It is the engine behaviour-changes handed over
+        if: needs.behaviour-changes.outputs.run != 'false'
+        env:
+          WASM: ${{ needs.behaviour-changes.outputs.wasm }}
+        run: echo "$WASM  build/ant.wasm" | sha256sum --check --strict
+
+      - uses: ./.github/actions/toolchain
+        if: needs.behaviour-changes.outputs.engine != 'false' && steps.base-engine.outputs.cache-hit != 'true'
+
+      - name: Defaults unchanged, or the version raised
+        if: needs.behaviour-changes.outputs.engine != 'false'
+        env:
+          CACHED: ${{ steps.base-engine.outputs.cache-hit }}
+        run: |
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "::error::Cannot read the base commit, so the defaults cannot be compared."
+            exit 1
+          fi
+          if [ "$CACHED" != true ]; then "$RUNNER_TEMP/base/dev" wasm; fi
           revert=()
           if node -e 'import("./tools/gate/revert.mjs").then((m) => process.exit(m.isPureRevert(process.env.BASE, "HEAD") ? 0 : 1))'; then
             revert=(--revert)
