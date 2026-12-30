@@ -15,6 +15,7 @@
     "full-map": "pass",
     "turn-at-edges": "pass",
     "foreign-scent": "known-failure",
-    "nurses": "known-failure"
+    "nurses": "known-failure",
+    "body-price": "known-failure"
   }
 }

@@ -132,6 +132,18 @@ only if the engine counts it: stats slot 23 (`ant_read_stats` with room for 24),
 - Only ants that can sense the spider fight it. After every tick, every ant whose mood byte
   (`ant_read_moods`) is coming or biting must be within 24 units of a spider (`ant_read_creatures`), and every
   40-ant run must have such an ant. This rests on the moods the engine reports.
+- Paired, so that it is the ants nearby that count and not the colony. A colony of 200 goes to a heap 170 units
+  away. The first forager 115 to 135 units from the nest with 19 others within 16 units is the subject, looked for
+  every 150 ticks. A spider is released 20 units from it, and one tick later it comes or bites. In a second copy
+  of the same world, every other ant within 72 units is removed just before the same spider arrives, and the
+  subject flees. Every seed must have a subject.
+
+The first prototype had a spider with 80 health that struck each second, and it failed this test. The health
+went to 50 and the strike to every 2 seconds, and the limits of 90% and 10% never moved.
+
+The spider's numbers are choices of this model, not measurements. One idea has a source: in the ant *Lasius
+niger*, an ant became more aggressive with more nestmates around it, and ants differed among themselves
+([Sakata and Katayama 2001](https://doi.org/10.1046/j.1440-1703.2001.00404.x), abstract only).
 
 An engine without a spider refuses input 6, and every clause fails. It is listed as a known failure because
 the engine has no spider yet.
@@ -249,3 +261,29 @@ least 90% of what a colony brings home when both ignore. The result comes with t
 
 That a value of 0 gives the `ant_hash` of the engine before the trait is checked by the merge gate's default check and
 in the pull request, because a scenario sees one engine only.
+
+## body-price
+
+The pass test of [issue 70](https://github.com/gitchrisqueen/ai-ant/issues/70). One colony on 640 x 400 for
+7,200 ticks, worlds 811 to 820, key 23 = 1, no new food but what the world adds. **Near** is Meadow: six heaps of
+40 on a ring of 70 to 135 and one more every 8 s. **Far** is one heap of 6,000, 230 units left or right. A run is
+scored `food^0.4 x adults^0.4 x lives^0.2` (arena-scoring, section 2; the reference colony only scales the scores
+of one world, so it is left out, and so is its cap). The best speed of a world is the one with the highest mean
+score over the seeds.
+
+| Clause | Holds when |
+|---|---|
+| `bestSpeedMoves` | The best speed (0, 0.2 ... 1) is higher in Far than in Near by at least 0.2 |
+| `fastLosesNear` | In Near, speed 1 scores at least 5% under the best speed in 8 of 10 seeds |
+| `fastLosesFar` | In Far, speed 1 scores under the best speed on average |
+| `offIsSame` | Key 23 set and cleared before the first step gives the `ant_hash` of a world that never had it |
+| `sameHashTwice` | The same seed and setup give the same `ant_hash` twice |
+
+**The issue's test 3, on scent, is not a clause.** It asked that the best scent (0, 0.5, 1 or 2) be lower in Near
+than in Far, and that 2 score at least 10% under the best in 8 of 10 seeds in both. It failed in two rounds of
+trials: scent showed no clear best value that moves with the distance of the food, and we stopped after two tries.
+The issue says what follows when only test 3 fails: the weight of scent goes back to 0.5. The scent numbers are
+still measured and reported in the summary line.
+
+The issue also asks that key 23 off keeps the `ant_hash` of the engine before the price. A scenario sees one engine
+only, so the merge gate's default check and the pull request's hash comparison cover that.
