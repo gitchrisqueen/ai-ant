@@ -83,10 +83,18 @@ function startError(start) {
 function commandError(c, start, size) {
   if (!object(c)) return "is not a command";
   if (c.type === "set") {
-    return whole(c.colony, 0, start.colonies - 1) && Number.isInteger(c.key) && !SETTINGS[c.key]?.startOnly && settingValue(c.key, c.value) ? null : "has a setting out of range";
+    // Key 13 (ants may fight) is not a start field: it is a command at tick 0.
+    const ok = c.key === 13
+      ? c.tick === 0 && typeof c.value === "number" && whole(Math.fround(c.value), 0, 1)
+      : Number.isInteger(c.key) && !SETTINGS[c.key]?.startOnly && settingValue(c.key, c.value);
+    return whole(c.colony, 0, start.colonies - 1) && ok ? null : "has a setting out of range";
   }
   if (c.type === "input") {
-    const ok = whole(c.kind, 1, 5) && within(c.x, 0, size.width) && within(c.y, 0, size.height) && within(c.value, 0, 1000);
+    // A spider takes any value the engine takes: above 0 and finite as a 32-bit float.
+    const value = c.kind === 6
+      ? typeof c.value === "number" && Math.fround(c.value) > 0 && Number.isFinite(Math.fround(c.value))
+      : within(c.value, 0, 1000);
+    const ok = whole(c.kind, 1, 6) && within(c.x, 0, size.width) && within(c.y, 0, size.height) && value;
     return ok ? null : "has a value out of range";
   }
   return "is of an unknown kind";
@@ -125,7 +133,7 @@ export function readRecording(text, size) {
     if (commands[i].type === "set" && commands[i].key === 9 && commands[i].value !== 2) return refuse(WORKERS_BRED);
     if (!whole(commands[i].tick, last, endTick)) return refuse(`command ${i + 1} is out of order or past the end`);
     last = commands[i].tick;
-    if (commands[i].type === "set" && SETTINGS[commands[i].key].first && last > 0) {
+    if (commands[i].type === "set" && SETTINGS[commands[i].key]?.first && last > 0) {
       return refuse(`command ${i + 1} sets something that can only be set before the first step`);
     }
   }
