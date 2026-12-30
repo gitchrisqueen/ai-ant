@@ -78,7 +78,7 @@ test("one colony that dies is said once, and no frame is asked for after it", ()
   p.end.check(w, 1);
   assert.equal(p.seen.stops, 1);
   assert.deepEqual(p.seen.said, [
-    "The colony has died out. No ants and no brood were left by T90 (tick 90). " +
+    "The colony has died out. No ants, eggs or young were left by T90. " +
       "Its food store was empty. The simulation has stopped.",
   ]);
   assert.equal(p.box.hidden, false);
@@ -98,7 +98,7 @@ test("food left in the store is not reported as a reason", () => {
   const text = colonyEndText([{ tick: 3, noFood: false }], String);
   assert.equal(
     text,
-    "The colony has died out. No ants and no brood were left by 3 (tick 3). The simulation has stopped.",
+    "The colony has died out. No ants, eggs or young were left by 3. The simulation has stopped.",
   );
 });
 
@@ -112,22 +112,22 @@ test("with two colonies the page goes on while one lives, then stops", () => {
   assert.equal(p.button.hidden, true);
   assert.equal(
     p.text.textContent,
-    "Colony A has died out. No ants and no brood were left by T60 (tick 60). Colony B goes on.",
+    "Colony A has died out. No ants, eggs or young were left by T60. Colony B goes on.",
   );
   assert.equal(p.seen.said.length, 1);
   w.colonies = [{ tick: 120, stored: 4 }, { tick: 120 }];
   assert.equal(p.end.check(w, 2), true);
   assert.equal(
     p.text.textContent,
-    "Both colonies have died out. Colony A: no ants and no brood left by T60 (tick 60). " +
-      "Colony B: no ants and no brood left by T120 (tick 120), food store empty. The simulation has stopped.",
+    "Both colonies have died out. Colony A: no ants, eggs or young left by T60. " +
+      "Colony B: no ants, eggs or young left by T120, food store empty. The simulation has stopped.",
   );
   assert.equal(p.seen.said.length, 2);
 });
 
 test("when Colony B dies first, Colony A goes on", () => {
   const text = colonyEndText([null, { tick: 3, noFood: false }], String);
-  assert.equal(text, "Colony B has died out. No ants and no brood were left by 3 (tick 3). Colony A goes on.");
+  assert.equal(text, "Colony B has died out. No ants, eggs or young were left by 3. Colony A goes on.");
 });
 
 test("nothing is said before the first ants exist", () => {

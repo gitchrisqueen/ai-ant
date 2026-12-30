@@ -175,12 +175,20 @@ test(name, { skip, timeout: 90_000 }, async (t) => {
 
   // The last colony: a new world with one colony.
   await evaluate('document.getElementById("btn-col-1").click()');
+  // The press on the field takes the focus. Give it to Pause, which is switched off at the end.
+  await evaluate(`(() => {
+    const pause = document.getElementById("btn-pause");
+    document.activeElement.blur();
+    document.getElementById("colony-canvas").addEventListener("focus", () => pause.focus(), { once: true });
+  })()`);
   await removeAnts(0);
   await until('document.getElementById("colony-end-text").textContent.startsWith("The colony has died out.")');
   await wait(500);
   const stopped = await seen();
   await wait(1500);
   assert.deepEqual(await seen(), stopped, "no tick and no frame after the end");
+  const focused = await evaluate("document.activeElement.id");
+  assert.equal(focused, "btn-colony-end", "the focus goes from Pause to the button");
   t.diagnostic(`at the end: ${JSON.stringify(stopped)}; 1.5 s later: ${JSON.stringify(await seen())}`);
 
   // A view change draws once.
