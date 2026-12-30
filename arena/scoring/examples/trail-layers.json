@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "name": "trail-layers",
+  "author": "ai-ant",
+  "why": "Faster ants that lay more scent, for large heaps and hard routes.",
+  "body": {
+    "speed": 0.5,
+    "scent": 0.8,
+    "sense_distance": 0.3
+  },
+  "start": {
+    "outside": 0.5
+  },
+  "nest": [
+    {
+      "if": [
+        "hungry_larvae > 0.3"
+      ],
+      "do": {
+        "outside": 0.2
+      },
+      "for": 0,
+      "why": "Larvae are waiting: keep nurses at home."
+    }
+  ]
+}
