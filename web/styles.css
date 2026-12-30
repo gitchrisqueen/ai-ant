@@ -2203,3 +2203,13 @@ button.term-link:hover:not(:disabled) {
 #field-help {
   max-width: 58ch;
 }
+
+/* Under the nest picture, while the colony has no cell left for its food. */
+.nest-hungry {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+.nest-hungry:empty {
+  display: none;
+}

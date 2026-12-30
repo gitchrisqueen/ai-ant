@@ -22,6 +22,7 @@ export const GLOSSARY = [
       term("carrying", "Carrying", "Adult ants that have a load of food with them right now. One load is 1 unit of food. If the ant dies, the load drops where it died, or joins the food heap it is on. If the field has no room for another heap, the load is lost."),
       term("delivered", "Delivered", "Loads of food the colony’s ants have brought into the nest since this world started. It only goes up."),
       term("stored", "Stored", "Units of food in the nest now. Adults and larvae eat from it, and the queen lays faster when there is more."),
+      term("nest-food", "Food in the nest", "When the ants dig, every unit of stored food is a seed in a cell of the nest, at most 8 to a cell. Ants walk each load down to a cell with room. When there is none they keep searching, and the colony has to dig."),
       term("gen", "Gen (avg/max)", "Generation: the average of living adults, then the highest ever hatched. With one queen every ant is 0, so the page hides it. In the JavaScript stand-in workers breed, and it is shown once it is above 0."),
       term("tuning", "Colony A tuning (foragers, scent, brood)", "Three settings for colony A only: how many ants go out, how strong their scent is, and how much food the larvae get."),
       term("outside", "Share outside nest", "The share of living adults the colony tries to keep out looking for food, from 0 to 1. Tired ants still go home."),
@@ -34,7 +35,7 @@ export const GLOSSARY = [
     terms: [
       term("ant-id", "Ant ID", "A number that tells one ant from another in this world."),
       term("colony-brain", "Colony / Brain", "Which colony the ant belongs to, and whether it decides by rules or by a neural network."),
-      term("activity", "Activity", "Searching (out, looking for food), Carrying food (taking a load home) or Inside nest (resting)."),
+      term("activity", "Activity", "Searching (out, looking for food), Carrying food (taking a load home) or Inside nest (at home, resting or at work)."),
       term("age-energy", "Age / Energy", "Age is how much of its own life span the ant has used: each lives 90 to 150 seconds. Energy at 100% lasts 60 seconds outside or 120 inside at the starting temperature; at 0% the ant dies."),
       term("genes", "What kind of ants are these?", "Genes are numbers an ant is born with. The first eight are traits from 0 to 1, listed below. Each bar holds about 9 in 10 of a colony’s ants. In the compiled engine the queen lays every egg, and the small mark is what she and her mate pass on before mutation."),
       term("speed-gene", "Speed", "A gene: how fast the ant can walk."),

@@ -7,11 +7,22 @@ export const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_COMMANDS = 100000;
 const MAX_TICKS = 30 * 60 * 60 * 10; // ten simulated hours
 const KEY_RANGES = { 1: [0, 1], 2: [0, 1], 3: [0, 1], 4: [0, 1], 5: [0, 1], 6: [0, 2], 7: [0, 1], 9: [0, 2] };
-// Key 21, digging: off unless a run holds it as 1. A file made with digging off does not name it.
-const DIG_KEY = 21;
+// The nest's keys, in the order the engine takes them: 21 digging, 31 ants on foot, 32 food in cells. Each is
+// off unless a run holds it as 1, and each needs the one before it. A file made without one does not name it.
+export const NEST_KEYS = [21, 31, 32];
 
-/** A new world's settings from the page's controls. `dig` is the visitor's choice. */
-export const withDigging = (keys, dig) => (dig ? { ...keys, [DIG_KEY]: 1 } : { ...keys });
+/** The page's controls with key 21 alone, if `dig`: digging that moves no ant on the field. */
+export const withDigging = (keys, dig) => (dig ? { ...keys, 21: 1 } : { ...keys });
+
+/**
+ * A new world's settings on the page. `dig` is the visitor's choice: true takes all the nest's keys, false
+ * none. A recording's own settings give the keys it holds, so an old file replays as it was made.
+ */
+export function withNest(keys, dig) {
+  const out = { ...keys };
+  for (const key of NEST_KEYS) if (dig === true || dig?.[key] === 1) out[key] = 1;
+  return out;
+}
 
 /** A seed as typed, or null if it is not a whole number the engine can hold. */
 export function parseSeed(text) {
@@ -32,7 +43,7 @@ export function buildWorld(engine, start, size) {
     for (let colony = 0; colony < colonies; colony++) ok = world.set(colony, 8, start.adults) && ok;
   }
   for (const key of Object.keys(KEY_RANGES)) ok = world.set(0, Number(key), start.keys[key]) && ok;
-  if (start.keys[DIG_KEY] === 1) ok = world.set(0, DIG_KEY, 1) && ok;
+  for (const key of NEST_KEYS) if (start.keys[key] === 1) ok = world.set(0, key, 1) && ok;
   if (ok) return world;
   world.free();
   return null;
@@ -53,9 +64,10 @@ function startError(start) {
   }
   if (!whole(start.adults, 1, 10000)) return "its starting number of ants is not valid";
   const keys = Object.keys(KEY_RANGES);
-  const dig = start.keys[DIG_KEY];
-  const named = keys.length + (dig === undefined ? 0 : 1);
-  if (Object.keys(start.keys).length !== named || !keys.every((k) => keyValue(k, start.keys[k])) || ![undefined, 0, 1].includes(dig)) {
+  const nest = NEST_KEYS.map((k) => start.keys[k]);
+  const named = keys.length + nest.filter((v) => v !== undefined).length;
+  const nestOk = nest.every((v, i) => [undefined, 0, 1].includes(v) && (v !== 1 || i === 0 || nest[i - 1] === 1));
+  if (Object.keys(start.keys).length !== named || !keys.every((k) => keyValue(k, start.keys[k])) || !nestOk) {
     return "its world settings are not valid";
   }
   return start.keys[9] === 2 ? null : WORKERS_BRED;

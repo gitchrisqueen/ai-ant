@@ -20,7 +20,7 @@ import { createCamera, createFollow, followView, isTwoFingerDrag, MAX_ZOOM } fro
 import { strokePoints } from "./stroke.js";
 import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay } from "./runlog.js";
-import { buildWorld, createCheck, parseSeed, readRecording, withDigging, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
+import { buildWorld, createCheck, parseSeed, readRecording, withNest, NEST_KEYS, MAX_FILE_BYTES, SEED_MESSAGE } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { createColonyEnd } from "./colony-end.js";
@@ -182,7 +182,7 @@ async function boot() {
   let loadToken = 0; // a restart or another file abandons a recording still being checked
   let parked = null; // the living colony, kept as it was while a match is on the field
 
-  // A new colony digs (key 21) from before its first step, whatever the last one did. The stand-in cannot.
+  // A new colony digs (keys 21, 31 and 32) from before its first step, whatever the last one did. The stand-in cannot.
   // "Restart without digging" and a replay say otherwise, and an Arena match never digs.
   function createFreshWorld(customStartAdults, dig = !loaded.isStandin) {
     endFastStart();
@@ -199,13 +199,13 @@ async function boot() {
       brain0: state.brain0,
       brain1: state.brain1,
       adults: customStartAdults ?? state.startAdults,
-      keys: withDigging(state.keys, dig),
+      keys: withNest(state.keys, dig),
     };
     const w = buildWorld(engine, start, worldSize());
     if (!w) {
       throw new Error("Engine failed to create world.");
     }
-    state.dig = dig;
+    state.dig = Boolean(dig);
     state.replay = null;
     showTips(); // a restart during a replay brings the first steps back
     // What was said about the last world goes with it. The stand-in's line says why loading is off, and stays.
@@ -1422,14 +1422,14 @@ async function boot() {
     state.brain1 = start.brain1;
     selectBrain0.value = String(start.brain0);
     selectBrain1.value = String(start.brain1);
-    for (const [key, value] of Object.entries(start.keys)) if (key !== "21") showKey(Number(key), value);
+    for (const [key, value] of Object.entries(start.keys)) if (!NEST_KEYS.includes(Number(key))) showKey(Number(key), value);
   }
 
   function startReplay(saved) {
     for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
     showStart(saved.start);
     const dig = saved.start.keys[21] === 1; // a file without the key was made without digging
-    createFreshWorld(saved.start.adults, dig);
+    createFreshWorld(saved.start.adults, dig && saved.start.keys); // the keys the file holds, no others
     state.run.strategists = saved.strategists;
     state.replay = Object.assign(createReplay(saved.commands, saved.endTick), { hash: saved.hash, saved });
     runStatus.textContent = `Replaying ${saved.commands.length} commands up to tick ${saved.endTick}.${dig ? "" : " It was made without digging."}`;
