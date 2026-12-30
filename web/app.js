@@ -287,7 +287,7 @@ async function boot() {
     if (state.watch || btnBreak.getAttribute("aria-disabled") === "true") return;
     if (colonyEnd.stopped) return sayBreak("The colony has died out. Nothing was removed.");
     if (stratSlots.some((slot) => slot.mode !== "off")) {
-      return sayBreak("Turn the strategist off first: it would change this colony and not the copy. Nothing was removed.");
+      return sayBreak("Set the Strategist to Off in Settings first: it would change your colony and not the copy. Nothing was removed.");
     }
     try {
       // A replay goes on until the first removal is taken: command() ends it then
@@ -626,7 +626,7 @@ async function boot() {
   function showTips() {
     const fast = fastSince !== null;
     firstSteps.classList.toggle("is-fast", fast);
-    firstSteps.hidden = colonyEnd?.stopped || (!fast && (tipsHidden || Boolean(state.replay))); // no tips for the dead
+    firstSteps.hidden = colonyEnd?.stopped || (!fast && (breakMode || tipsHidden || Boolean(state.replay))); // no tips for the dead
     const tip = fast ? FAST_START : STEPS[step] ?? LAST_TIP;
     // Written only when it changes, so that it is announced once
     if (tipBody.textContent !== tip.text) {
@@ -2864,6 +2864,8 @@ async function boot() {
     turn: () => turn,
   });
   followColonyLinks();
+  // Opened for this one action: its button is the only filled one, and the tips stay away
+  btnBreak.classList.toggle("primary-btn", breakMode);
   if (breakMode) {
     requestAnimationFrame(() => {
       btnBreak.scrollIntoView({ block: "center" });

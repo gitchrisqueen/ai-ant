@@ -163,7 +163,7 @@ test("the colony dies during a comparison: a result, a free button, and nothing 
   // Dies between two steps of one frame: the frame has to see it itself
   await evaluate('window.__KILL__ = "living"');
   await until(`${text("colony-end-text")}.includes("died out")`);
-  assert.match(await evaluate(text("break-result")), /Your ants died out, so the comparison ended early\. Since the cut they had brought home \d+ food and the untouched copy \d+\.$/);
+  assert.match(await evaluate(text("break-result")), /Your ants died out, so the comparison ended early\. After the removal they brought home \d+ food and the untouched copy \d+\.$/);
   assert.equal(await evaluate(busy), "false");
   await wait(500);
   const stopped = await evaluate("({ ...window.__SEEN__ })");

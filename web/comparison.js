@@ -4,19 +4,20 @@
 import { isDead } from "./colony-end.js";
 import { COMPARE_SECONDS, createFoodMeter, ENOUGH_FOOD, ENOUGH_OUTSIDE, planCut, SECOND } from "./recovery.js";
 
-export const IDLE = "See what it costs in food, against a copy left alone.";
+export const IDLE = 
+  "Takes away about half of the ants that are outside the nest, then compares the food your ants bring home with an untouched copy, for 3 minutes.";
 export const CHANGED = "You changed the colony, so the comparison stopped.";
 export const MATCH = "A match was opened, so the comparison stopped.";
-export const TOO_FEW = `Fewer than ${ENOUGH_OUTSIDE} ants are outside, too few for a fair cut. Nothing was removed.`;
+export const TOO_FEW = `Fewer than ${ENOUGH_OUTSIDE} ants are outside, too few for a fair test. Nothing was removed.`;
 export const NO_FAIR_CUT =
-  "No circles would take close to half of the ants outside without reaching into a nest or taking far too many. Nothing was removed.";
-export const FAILED = "The cut failed, so there is no comparison.";
-export const REFUSED = "The engine refused a removal, so there is no comparison.";
-export const NO_COPY = "The colony could not be copied, so nothing was removed.";
-export const DIED_BEFORE = "Your ants died out before the cut. Nothing was removed.";
+  "The ants outside stand too close to each other, or to ants in the nest, to take away about half of them. Nothing was removed.";
+export const FAILED = "Something went wrong while taking the ants away, so there is no comparison.";
+export const REFUSED = "The simulation did not allow the removal, so there is no comparison.";
+export const NO_COPY = "The world could not be copied, so nothing was removed.";
+export const DIED_BEFORE = "Your ants died out first. Nothing was removed.";
 const COPY_GONE = "The untouched copy died out before the end, so these totals do not compare two living colonies.";
 const COPY_PARTLY = "A colony of the untouched copy died out before the end, so these totals do not compare like with like.";
-const DRIFT = "Two copies drift apart after any change, even one ant, so one run proves little: try other seeds.";
+const DRIFT = "Two copies drift apart after any change, even one ant, so one run proves little. Press New seed for another world and try again.";
 const RESTING = 2;
 
 /** What the two food totals of the 3 minutes say: the visitor's ants' and the untouched copy's.
@@ -105,7 +106,7 @@ export function createComparison({ apply, say = () => {} }) {
     const too = dead(twin) === colonies ? " The untouched copy died out too." : "";
     const how = changed ? "You then changed the colony, and your ants died out" : "Your ants died out";
     stop();
-    say(`${removed} ${how}, so the comparison ended early. Since the cut they had brought home ${mine} food and the untouched copy ${left}.${too}`);
+    say(`${removed} ${how}, so the comparison ended early. After the removal they brought home ${mine} food and the untouched copy ${left}.${too}`);
     return true;
   }
 
@@ -209,11 +210,11 @@ export function createComparison({ apply, say = () => {} }) {
     ask() {
       if (asked || twin || !enoughFood()) return false;
       if (!world.copy) {
-        say("This needs the ant engine, which did not load. Nothing was removed.");
+        say("The real simulation did not load, so nothing was removed. Reload the page to try again.");
         return false;
       }
       asked = true;
-      say("The cut comes at the next whole second.");
+      say("About half of the ants outside go at the next whole second.");
       if (tick % SECOND === 0) cut();
       return asked || twin !== null;
     },
