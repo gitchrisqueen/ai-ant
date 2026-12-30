@@ -358,6 +358,9 @@ const HIDDEN = ["SOME_API_KEY", "FAKE_SECRET_TOKEN", "DOCKER_PASSWORD", "DOCKER_
 const STUBS = {
   dev: `#!/usr/bin/env bash
 set -e
+echo "dev $1 store=$AI_ANT_BLOOD_STORE"
+if [ "$AI_ANT_BLOOD_STORE" != off ]; then mkdir -p build/blood-cache; fi
+if [ -e build/blood-cache ]; then echo "dev $1 found a kept store"; fi
 mkdir -p build && echo module > build/ant.wasm
 if grep -q RESTORE web/app.js; then git show main:web/app.js > web/app.js; fi
 if grep -q STAGE web/app.js; then git show main:web/app.js > web/app.js; git add web/app.js; fi
@@ -399,6 +402,7 @@ process.exit(existsSync("arena/exit.txt") ? Number(readFileSync("arena/exit.txt"
 `,
   "scenarios/check-baseline.mjs": "\n",
   "tools/gate/browser-check.mjs": "\n",
+  "tools/gate/defaults-check.mjs": "\n",
   ".gitignore": "build/\n",
 };
 
@@ -408,7 +412,7 @@ function setUp() {
   git("config", "user.name", "test");
   git("config", "user.email", "test@example.invalid");
   git("config", "commit.gpgsign", "false");
-  const real = ["verify-pr.sh", "verify-pr.mjs", "behaviour-needed.mjs", "revert.mjs"].map((name) => `tools/gate/${name}`);
+  const real = ["verify-pr.sh", "verify-pr.mjs", "lost-changes.mjs", "behaviour-needed.mjs", "revert.mjs"].map((name) => `tools/gate/${name}`);
   for (const path of [...real, ".github/scripts/needs-read.mjs", ".github/scripts/run-tests.mjs", "scenarios/host.mjs"]) {
     cpSync(path, join(work, path), { recursive: true });
   }
@@ -461,7 +465,7 @@ function propose({ files = {}, make, stop, fork = false, pr = {}, later, extra =
   git("push", "--quiet", "--force", "origin", "pr:refs/pull/1/head");
   git("checkout", "--quiet", "--force", "main");
   git("clean", "-qfdx");
-  const answer = { headRefOid: head, isCrossRepository: fork, baseRefName: "main", state: "OPEN", isDraft: false, ...pr };
+  const answer = { headRefOid: head, isCrossRepository: fork, baseRefName: "main", state: "OPEN", isDraft: false, body: "", ...pr };
   rmSync(join(temp, "gh-seen"), { force: true });
   const env = {
     ...process.env,
@@ -612,6 +616,22 @@ test("the gate refuses a fork and a branch behind main", () => {
   assert.match(gate({ make: () => git("reset", "--quiet", "--hard", "main~1") }), /does not hold the head of main/);
 });
 
+test("only recovery can bypass the gate's lost-changes check", (t) => {
+  const main = git("rev-parse", "main");
+  t.after(() => {
+    git("reset", "--hard", main);
+    git("push", "--quiet", "--force", "origin", "main");
+  });
+  write(work, "web/app.js", "// a third version\n");
+  git("commit", "-qam", "fix: third version (#60)");
+  git("push", "--quiet", "origin", "main");
+  const make = () => git("revert", "--no-edit", "HEAD");
+  assert.match(gate({ make }), /Replaces: #60/);
+  gate({ make, pr: { body: "Replaces: #60" }, passes: true });
+  assert.match(gate({ make, pr: { body: "Replaces: #60" }, later: { body: "" } }), /body changed during the run/);
+  gate({ make, args: ["--recovery"], passes: true });
+});
+
 test("the gate refuses while stopped, or when the label cannot be read", () => {
   const files = { "web/app.js": "// three\n" };
   const stop = '[{"number":7}]';
@@ -656,6 +676,15 @@ test("the gate ignores AI_ANT overrides and refuses a site with another module",
   gate({ files: { "web/app.js": "// three\n" }, extra: { AI_ANT_WASM: join(temp, "planted.wasm") }, passes: true });
   assert.match(gate({ files: { "web/app.js": "// OTHERWASM\n" } }), /not the module in build\/ant.wasm/);
   assert.match(gate({ files: { "web/app.js": "// SWAPWASM\n" } }), /a step replaced build\/ant.wasm: publishable site/);
+});
+
+test("every step of the gate runs without the kept Blood store", () => {
+  // The stand-in for ./dev makes the store unless it is off. An engine change also runs the Blood check and tests.
+  const files = { "core/step.blood": "// new\n" };
+  const out = gate({ files, extra: { AI_ANT_BLOOD_STORE: "on" }, passes: true });
+  const calls = out.split("\n").filter((line) => line.startsWith("dev "));
+  for (const step of ["wasm", "check", "test"]) assert.ok(calls.includes(`dev ${step} store=off`), step);
+  assert.deepEqual(calls.filter((line) => !line.endsWith(" store=off")), []);
 });
 
 test("the gate accepts only the scenario runner's documented exit statuses", () => {
