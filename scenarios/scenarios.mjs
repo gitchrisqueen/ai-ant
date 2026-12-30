@@ -2084,6 +2084,6 @@ export const ALL_SCENARIOS = [
   spiderGroupScenario,
   fullMapScenario,
   turnAtEdgesScenario,
-  nursesScenario,
   foreignScentScenario,
+  nursesScenario,
 ];
