@@ -156,7 +156,10 @@ test("the published site holds no Node-only Arena files or package manifests", a
     const siteDir = join(tmp, "site");
     await buildSite({ buildDir: tmp, siteDir, singleHtmlPath: join(tmp, "ai-ant.html") });
     const play = join(siteDir, "simulation");
-    assert.deepEqual(readdirSync(join(play, "arena")), ["index.js"]);
+    assert.deepEqual(readdirSync(join(play, "arena")), ["index.js", "options.js", "setup.js"]);
+    // The single file holds them too, so the page works from file://.
+    const single = readFileSync(join(tmp, "ai-ant.html"), "utf8");
+    assert.match(single, /globalThis\.__AI_ANT_ARENA_SETUP__ = __mods\["\.\/arena\/setup\.js"\];/);
     assert.equal(existsSync(join(play, "strategist", "package.json")), false);
     assert.equal(existsSync(join(play, "strategist", "bench.html")), false);
     assert.equal(existsSync(join(play, "home")), false, "the home page's sources are not published");

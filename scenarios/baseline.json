@@ -12,7 +12,8 @@
     "dig-size": "pass",
     "dig-branches": "pass",
     "spider-group": "known-failure",
-    "full-map": "known-failure",
+    "full-map": "pass",
+    "nurses": "known-failure",
     "foreign-scent": "known-failure"
   }
 }
