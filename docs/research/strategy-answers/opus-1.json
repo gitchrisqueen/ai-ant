@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "name": "steady-harvest",
+  "body": { "speed": 0.4, "scent": 0.8, "sense_distance": 0.6 },
+  "start": { "outside": 0.6 },
+  "nest": [
+    { "if": ["losses > 3", "store_per_ant > 0.8"], "do": { "outside": 0.4 }, "for": 10, "why": "Ants die early while the nest has food, so bring them closer to it." },
+    { "if": ["hungry_larvae > 0.4", "store_per_ant > 0.5"], "do": { "outside": 0.45 }, "for": 10, "why": "Many larvae wait and there is food to raise them, so add nurses." },
+    { "if": ["income_per_ant > 2"], "do": { "outside": 0.75 }, "for": 5, "why": "Food is easy to find now, so gather it before the rival does." },
+    { "if": ["store_per_ant < 0.6"], "do": { "outside": 0.7 }, "for": 10, "why": "The store is low, so send more ants to search." }
+  ],
+  "why": "Fairly cheap ants with good senses give a larger colony that still finds food quickly. The colony gathers hard when food is easy or the store is low, and shifts to nursing when larvae wait and food is in store."
+}

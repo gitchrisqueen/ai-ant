@@ -28,7 +28,7 @@ against the best fixed setup, not clearly.**
 | 6. The strategy wins at least 60% of 48 pairs of rounds | **fail**: 24 (13 lost, 11 draws) | **fail**: 21 (16 lost, 11 draws) |
 
 The numbers in brackets are 95% ranges over the 12 seeds. Test 4 asks whether assistants can write a strategy from
-the rules text alone, so it needs that text first.
+the rules text alone. It has its own section below: one half passes, the other fails.
 
 At a meal of 1, the gain differs by world:
 
@@ -41,6 +41,29 @@ At a meal of 1, the gain differs by world:
 
 The winning strategy has one rule. When more than 37% of the larvae wait for a nurse, it lets only 15% of the ants
 out, for at least 20 seconds. Otherwise 47% are out. The best fixed setup keeps 39% out all the time.
+
+## Test 4: can an assistant write one from the rules text?
+
+Ten fresh assistants each read only [`strategy-rules.txt`](../../web/strategy-rules.txt) (SHA-256 `318b7364…`), the text
+that the page copies, and gave one answer. No web, no second try, no repair. The split was fixed before the first
+answer: 3 Claude Haiku 5.5, 4 Claude Sonnet 5.5, 3 Claude Opus 5.6. Each answer played alone in the four worlds on 12
+seeds that nothing else used, and so did 50 random strategies. About 1,000 points is what the standard colony gets.
+
+| Part of the test | Result |
+|---|---|
+| The middle answer beats at least 80% of 50 random strategies | **pass**: 1,040 points, more than all 50 |
+| The best and the worst answer differ by at least 10% | **fail**: 1,091 and 992, which is 9.1% of the best |
+
+The page could read all ten answers. Nine beat every random strategy, and the tenth beat 49. The random ones got 216 to
+993 points, with 776 in the middle.
+
+So an assistant can write a good strategy from the text alone. But the ten answers are much alike: nearly all keep
+ants home when many die or larvae wait, and send more out when little food is stored. The scores are too close to say
+which assistant is better, so nothing may rank assistants by one answer each. All ten came from models of one maker.
+
+The answers are in [`strategy-answers/`](strategy-answers/), the full output in
+[`strategy-answers.txt`](strategy-answers.txt). To score them again (about an hour and a half):
+`node arena/score-answers.mjs docs/research/strategy-answers`
 
 ## What follows
 

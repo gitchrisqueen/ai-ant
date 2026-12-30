@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "name": "steady-harvest",
+  "body": { "speed": 0.45, "scent": 1, "sense_distance": 0.6 },
+  "start": { "outside": 0.6 },
+  "nest": [
+    { "if": ["hungry_larvae > 0.5", "store_per_ant > 0.6"], "do": { "outside": 0.42 }, "for": 10, "why": "Many larvae wait and there is food to spare, so more ants nurse." },
+    { "if": ["losses > 3", "income_per_ant < 0.6"], "do": { "outside": 0.4 }, "for": 10, "why": "Ants die early and find little, so fewer go hungry outside while scouts keep looking." },
+    { "if": ["income_per_ant > 2", "hungry_larvae < 0.35"], "do": { "outside": 0.75 }, "for": 10, "why": "Food is easy to find and larvae are cared for, so gather it before the rival does." },
+    { "if": ["store_per_ant < 0.5"], "do": { "outside": 0.68 }, "for": 10, "why": "The store is nearly empty, so more ants must bring food." }
+  ],
+  "why": "A fairly cheap body with good senses and a normal trail keeps numbers high and finds food in every world. The colony gathers hard when food is rich, and moves ants home when larvae wait or foragers die for little gain."
+}

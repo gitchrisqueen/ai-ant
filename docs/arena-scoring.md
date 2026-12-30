@@ -47,6 +47,9 @@ total              = the average over all 70 worlds
 The page's [four rounds](contract.md#four-rounds-page) use this formula in [their own four worlds](contract.md#worlds),
 not in the worlds and length proposed here.
 
+A result and a match link carry `rules: 1` or `rules: 2` ([contract](contract.md#strategies-with-rules)). A missing
+number means 1. The two are never ranked together.
+
 ## 3. Circles
 
 A circle is when A beats B, B beats C and C beats A. **This score can't produce one**, because each entry gets one number from the same worlds, and numbers have an order. A rating of wins can't promise that: Elo, for example, ["bakes-in the assumption that relative skill is transitive"](https://arxiv.org/html/1806.02643v2), which means without circles.
