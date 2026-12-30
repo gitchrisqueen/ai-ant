@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // The pass test of issue 72, tests 1, 2, 3, 5 and 6 and "best per world". Run after ./dev wasm:
-//   node arena/strategies-pass.mjs [--meal 0.25] [--dir build/strategies-pass] [--minutes 0] [--out result.json]
+//   node arena/strategies-pass.mjs [--meal 0.25] [--dir build/strategies-pass] [--minutes 0] [--hours 4.5]
+//     [--only fixed|rules] [--shard 0/1] [--out result.json]
 // Every match is saved in --dir, so a stopped run goes on where it was. Exit 3: run the same command again.
-// Exit 4: the CPU limit (--hours) is used up, and what was not reached is "not decided".
+// Exit 4: the CPU limit (--hours) is used up, and what was not reached is "not decided". Run it with a higher one.
+// Each engine and each meal price needs its own --dir.
 // Two processes can share one --dir: first --only fixed beside --only rules, then --shard 0/2 beside --shard 1/2.
 // --meal is key 25. At 0.25 the key is not set at all, so an engine without it can run the test.
 //
@@ -182,7 +184,7 @@ function store(dir, engine, meta, { deadline, seconds, shard }) {
   mkdirSync(dir, { recursive: true });
   const metaFile = join(dir, "meta.json"), want = JSON.stringify(meta);
   if (!existsSync(metaFile)) writeFileSync(metaFile, want);
-  else if (readFileSync(metaFile, "utf8") !== want) throw new Error(`${dir} holds another engine or meal price`);
+  else if (readFileSync(metaFile, "utf8") !== want) throw new Error(`${dir} holds another engine or meal price: use another --dir`);
   const file = join(dir, `matches-${process.pid}-${Date.now()}.jsonl`), done = new Map();
   const load = () => {
     for (const name of readdirSync(dir).filter((f) => f.endsWith(".jsonl"))) {
