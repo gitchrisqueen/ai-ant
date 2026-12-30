@@ -8,8 +8,9 @@ description: How versions, releases and the Pages site work here, how to undo on
 `.github/workflows/release.yml` runs every hour (at minute 17) and on demand. It releases only when there is a
 releasable commit since the newest `v*` tag, the `ci` run for the head of `main` succeeded, and no issue
 labelled `stop` is open (see "Merges and the `stop` label").
-It creates a tag and a GitHub Release, then attaches `ai-ant.html` and `ai-ant.html.sha256`. After the site
-is deployed, it also attaches the site files as `ai-ant-site.tar.gz`.
+It creates a tag and a GitHub Release, then attaches `ai-ant.html` and `ai-ant.html.sha256`. After the live
+check of the deployed site passes, it also attaches the site files as `ai-ant-site.tar.gz`. So that file marks a
+release that worked.
 It never pushes commits to `main`.
 It does not finish a release that stopped halfway. It reports it: see "A half-done release".
 
@@ -86,7 +87,7 @@ gh run view "${run:?}" --log | grep -E 'Releasing from|No release:|Releases are 
 
 Only "Releasing from" releases. Then check that the newest release has the new tag and these files:
 `ai-ant.html`, `ai-ant.html.sha256` and `ai-ant-site.tar.gz`. The last one is expected only when Pages is on and
-the `pages` job succeeded.
+the `pages` and `live` jobs succeeded.
 
 ```bash
 gh release view --json tagName,assets --jq '.tagName, .assets[].name'
@@ -175,6 +176,7 @@ gh run view "${run:?}" --json jobs --jq '.jobs[] | [.name, .conclusion] | @tsv'
 | `pages` failed or was cancelled | The same |
 | `pages` was skipped because Pages is off, and `assets` failed | Run only the `assets` job again, as below |
 | `pages` succeeded, and `assets` failed or was cancelled | Run only the `assets` job again, as below |
+| `live` failed | Read "When the live check is red" first |
 
 While an issue labelled `stop` is open, wait before a run with `tag=`, as in "A tag without a release".
 
@@ -191,7 +193,7 @@ gh run rerun --job "${job:?}" && sleep 10 && gh run watch "${run:?}" --exit-stat
 ```
 
 Check that the files are attached. This must print `ai-ant.html` and `ai-ant.html.sha256`, and also
-`ai-ant-site.tar.gz` if the `pages` job of that run succeeded:
+`ai-ant-site.tar.gz` if the `pages` and `live` jobs of that run succeeded:
 
 ```bash
 gh release view vX.Y.Z --json assets --jq '.assets[] | select(.state == "uploaded") | .name'
@@ -233,7 +235,8 @@ In a run without a tag, an open `stop` issue holds this job too.
 After a successful `pages` job, the job `live` opens the live site (`tools/release/live-check.mjs`). It waits up
 to 10 minutes for `simulation/version.json` to name the deployed version and commit, then runs
 `tools/gate/browser-check.mjs` there, up to three times. It only reads. A red `live` job leaves the tag, the
-GitHub Release, its files and the site as they are, and nothing is put back by itself.
+GitHub Release, its files and the site as they are, without `ai-ant-site.tar.gz`, and nothing is put back by
+itself.
 
 **It proves**, at that moment and from a GitHub runner, that the site served that version and commit at its own
 addresses, that both pages carry that build's stamp, that the home page said it was ready, and that the simulation ran the WebAssembly engine, drew the colony,

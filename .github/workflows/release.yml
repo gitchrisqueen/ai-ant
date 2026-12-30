@@ -236,9 +236,9 @@ jobs:
           path: site
           retention-days: 7
 
-  # After `pages`, so that the site file is attached only to a release whose site was deployed.
+  # After `live`, so that the site file marks a release whose live check passed: the last good site.
   assets:
-    needs: [precheck, release, build, pages]
+    needs: [precheck, release, build, pages, live]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -283,6 +283,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.release.outputs.tag || needs.precheck.outputs.tag }}
           PAGES: ${{ needs.pages.result }}
+          LIVE: ${{ needs.live.result }}
         run: |
           set -euo pipefail
           if ! names="$(gh release view "$TAG" --json assets --jq '.assets[].name')"; then
@@ -308,8 +309,8 @@ jobs:
           else
             gh release upload "$TAG" ai-ant.html ai-ant.html.sha256
           fi
-          # A release with this file was live before, so it can be restored.
-          if [ "${PAGES:-}" = success ] && ! has ai-ant-site.tar.gz; then
+          # A release with this file passed the live check, so it can be restored.
+          if [ "${PAGES:-}" = success ] && [ "${LIVE:-}" = success ] && ! has ai-ant-site.tar.gz; then
             gh release upload "$TAG" ai-ant-site.tar.gz
           fi
 
@@ -365,6 +366,8 @@ jobs:
     runs-on: ubuntu-24.04
     # 601 s wait + 3 checks of 124.5 s (120 limit, 0.5 pause, 1 exit, 3 cleanup) + 2 x 60 s + 240 s setup = 1335 s < 23 min.
     timeout-minutes: 23
+    outputs:
+      verdict: ${{ steps.check.outputs.verdict }}
     permissions:
       contents: read
     env:
@@ -383,4 +386,5 @@ jobs:
           node-version: "22.23.4"
           package-manager-cache: false
       - name: Check the live site
+        id: check
         run: node tools/release/live-check.mjs "$LIVE_URL"
