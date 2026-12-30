@@ -10,7 +10,7 @@ import { mountAiSetup } from "./ai-setup.js";
 const page = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const IDS = ["", "-copy", "-rules", "-answer", "-use", "-out"];
 
-function stage({ clipboard, isStandin } = {}) {
+function stage({ clipboard, isStandin, missing } = {}) {
   const nodes = new Map();
   const node = () => {
     const listeners = {};
@@ -30,8 +30,9 @@ function stage({ clipboard, isStandin } = {}) {
     return element;
   };
   const get = (id) => nodes.get(id) ?? nodes.set(id, node()).get(id);
+  const find = (id) => (id === missing ? null : get(id));
   const used = [];
-  globalThis.document = { getElementById: get, createElement: node };
+  globalThis.document = { getElementById: find, createElement: node };
   Object.defineProperty(globalThis, "navigator", { value: { clipboard }, configurable: true });
   globalThis.fetch = () => assert.fail("no network request");
   mountAiSetup({ setup, checkEntry, isStandin, useEntry: (side, entry) => used.push([side, entry]) });
@@ -44,8 +45,17 @@ test("the page holds the block for both colonies, inside the setup fold", () => 
     const at = page.indexOf(`id="arena-ai-${side}"`);
     assert.ok(page.lastIndexOf("<details", at) > page.lastIndexOf("</details>", at), "inside a fold");
   }
-  const arena = page.slice(page.indexOf('id="view-arena"'), page.indexOf("</section>", page.indexOf('id="view-arena"')));
+  const start = page.indexOf('id="view-arena"');
+  const arena = page.slice(start, page.indexOf("</section>", start));
   assert.equal(arena.match(/primary-btn/g).length, 1, "Watch match stays the one filled button");
+});
+
+test("a block that cannot start stays hidden and does not stop the rest of the Arena", (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+  const { get } = stage({ missing: "arena-ai-use-a" }); // must not throw: the Arena's own buttons are set up after it
+  assert.equal(get("arena-ai-a").hidden, true);
+  assert.equal(get("arena-ai-b").hidden, false);
+  assert.match(logged.mock.calls[0].arguments[0], /colony A is not shown/);
 });
 
 test("a good answer is used, and its name and reason are shown as text", () => {

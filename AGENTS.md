@@ -61,7 +61,12 @@ After a change, run `node arena/measure-settings.mjs` if a number can change, th
 - No invented numbers. A number in text has a source in the repo or a commit.
 - No personal data, secrets or private paths.
 - Commit and pull request titles use the conventional form (`feat:`, `fix:`, `docs:` …). They set the version.
-- One builder per folder at a time. Outside your folder, ask for the change.
+- One builder per folder at a time. One open pull request per group: `web/{app.js,index.html,styles.css}`,
+  `core/{step,world,main}.blood`, `scenarios/{scenarios.mjs,baseline.json}`.
+- Put new behaviour in a new module, with only the wiring in shared files. A fix comes with a test that fails without it.
+- Resolve conflicts by hand and keep both sides. Never use `-X ours`, `-X theirs`, `checkout --ours` or a whole old file.
+- Use `git merge -s ours origin/main` only right after that same branch was squash-merged, and only if
+  `git diff --quiet <merged head> origin/main` confirms equal trees.
 
 ## Runs on GitHub
 
@@ -82,6 +87,9 @@ ref does not count. The job summary names the head and the base. Check the branc
 - The required checks are `blood` and `behaviour`. Keep those job ids and names in `ci.yml`.
 - The repository rule "require branches to be up to date" is on, and the gate also checks that the branch holds
   the head of `main`.
+- CI and the gate refuse a pull request that undoes recent work on `main`. If that is meant, name the replaced pull
+  requests in the description, on a line of its own: `Replaces: #60, #64`. A commit without a pull request is named
+  by its full SHA.
 - Review threads must be resolved before merge.
 - Squash merge and keep the pull request title as the commit title: CI checks it.
 - Releases create tags and GitHub Releases. They never push to `main`.
@@ -106,6 +114,9 @@ ref does not count. The job summary names the head and the base. Check the branc
 - `tools/release/published.txt` changes with the product change that adds or removes the published file.
 - While an issue labelled `stop` is open, nothing merges but a proven pure revert (`--recovery`). The release
   workflow then releases nothing new. A run for a named tag does not ask, so a rollback still works.
+  A revert also needs the `Replaces:` line for CI. Only the gate's `--recovery` is exempt. It takes nothing but a
+  pure revert of one commit, and looks at the last 50 commits of `main`; `--revert-depth N` looks further. The gate
+  runs the copy of its checks that is on `main`, so a broken check there is undone with `--recovery` as well.
 - A pull request from a fork is never merged directly. It is read, then a maintainer makes it again on a
   branch of this repository and credits the author.
 - Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: finishing a
@@ -130,6 +141,8 @@ Read the file when its job comes up, whether or not your tool loads skills.
 
 ## Known traps
 
+- `./dev` keeps Blood's results in `build/blood-cache`. The folder has no size limit: clear it with
+  `rm -rf build/blood-cache`. `AI_ANT_BLOOD_STORE=off` runs cold, and so does the merge gate.
 - `./dev` builds the toolchain image only when the tag is missing. After a `Dockerfile` change,
   set `AI_ANT_IMAGE` to a new tag or remove the old image.
 - `scenarios/` and `arena/` use whatever is in `build/ant.wasm`. Rebuild after engine changes.

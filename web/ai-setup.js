@@ -5,75 +5,84 @@
  * `setup` is arena/setup.js. `useEntry(side, entry)` puts the entry into that colony's setup.
  * `isStandin`: the engine did not load, so no match can be played.
  */
-export function mountAiSetup({ setup, checkEntry, useEntry, isStandin = false }) {
-  const el = (id) => document.getElementById(id);
+export function mountAiSetup(options) {
   for (const side of ["a", "b"]) {
-    const colony = side.toUpperCase();
-    const block = el(`arena-ai-${side}`);
-    const rules = el(`arena-ai-rules-${side}`);
-    const answer = el(`arena-ai-answer-${side}`);
-    const out = el(`arena-ai-out-${side}`);
-    const picker = el(`arena-select-${side}`);
-    let own = null; // the picker's line for the AI's setup, until another one is picked
-    const say = (kind, text) => {
-      out.dataset.kind = kind;
-      out.textContent = text;
-    };
+    try {
+      mountColony(side, options);
+    } catch (err) {
+      // The block stays hidden, and the rest of the Arena goes on without it.
+      console.error(`The block "Let your AI set it up" of colony ${side.toUpperCase()} is not shown:`, err);
+    }
+  }
+}
 
-    el(`arena-ai-copy-${side}`).addEventListener("click", async () => {
-      const text = setup.rulesText();
-      try {
-        await navigator.clipboard.writeText(text);
-        rules.hidden = true;
-        say("", "Copied. Paste it into any AI assistant, then paste its answer below.");
-      } catch {
-        rules.value = text;
-        rules.hidden = false;
-        rules.focus();
-        rules.select();
-        rules.scrollTop = 0; // selecting it all scrolls to the end
-        say("", "This browser did not let the page copy. Copy the text in the box by hand.");
-      }
-    });
+function mountColony(side, { setup, checkEntry, useEntry, isStandin = false }) {
+  const el = (id) => document.getElementById(id);
+  const colony = side.toUpperCase();
+  const block = el(`arena-ai-${side}`);
+  const rules = el(`arena-ai-rules-${side}`);
+  const answer = el(`arena-ai-answer-${side}`);
+  const out = el(`arena-ai-out-${side}`);
+  const picker = el(`arena-select-${side}`);
+  let own = null; // the picker's line for the AI's setup, until another one is picked
+  const say = (kind, text) => {
+    out.dataset.kind = kind;
+    out.textContent = text;
+  };
 
-    el(`arena-ai-use-${side}`).addEventListener("click", () => {
-      const result = setup.convertAnswer(answer.value, checkEntry);
-      if (!result.ok) {
-        say("bad", `Not used. Colony ${colony} is as it was. Send this to your AI:\n${result.errors.join("\n")}`);
-        return;
-      }
-      const { entry, defaulted } = result;
-      useEntry(side, entry);
+  el(`arena-ai-copy-${side}`).addEventListener("click", async () => {
+    const text = setup.rulesText();
+    try {
+      await navigator.clipboard.writeText(text);
       rules.hidden = true;
-      own?.remove();
-      own = document.createElement("option");
-      own.value = "ai";
-      own.textContent = `${entry.name} (from your AI)`;
-      picker.append(own);
-      picker.value = "ai";
-      const loaded = isStandin
-        ? `“${entry.name}” is a valid setup, now in Colony ${colony}. It cannot be played: the ant engine did not load.`
-        : `Loaded “${entry.name}” into Colony ${colony}. Press Watch match.`;
-      const lines = [loaded, `Numbers: ${setup.numbersOf(entry).join(", ")}.`];
-      if (defaulted.length) lines.push(`Left out, so the default is used: ${defaulted.join(", ")}.`);
-      if (entry.notes) lines.push(`The AI’s reason: ${entry.notes}`);
-      say("", lines.join("\n"));
-    });
+      say("", "Copied. Paste it into any AI assistant, then paste its answer below.");
+    } catch {
+      rules.value = text;
+      rules.hidden = false;
+      rules.focus();
+      rules.select();
+      rules.scrollTop = 0; // selecting it all scrolls to the end
+      say("", "This browser did not let the page copy. Copy the text in the box by hand.");
+    }
+  });
 
-    picker.addEventListener("change", () => {
-      own?.remove();
-      own = null;
-      rules.hidden = true;
+  el(`arena-ai-use-${side}`).addEventListener("click", () => {
+    const result = setup.convertAnswer(answer.value, checkEntry);
+    if (!result.ok) {
+      say("bad", `Not used. Colony ${colony} is as it was. Send this to your AI:\n${result.errors.join("\n")}`);
+      return;
+    }
+    const { entry, defaulted } = result;
+    useEntry(side, entry);
+    rules.hidden = true;
+    own?.remove();
+    own = document.createElement("option");
+    own.value = "ai";
+    own.textContent = `${entry.name} (from your AI)`;
+    picker.append(own);
+    picker.value = "ai";
+    const loaded = isStandin
+      ? `“${entry.name}” is a valid setup, now in Colony ${colony}. It cannot be played: the ant engine did not load.`
+      : `Loaded “${entry.name}” into Colony ${colony}. Press Watch match.`;
+    const lines = [loaded, `Numbers: ${setup.numbersOf(entry).join(", ")}.`];
+    if (defaulted.length) lines.push(`Left out, so the default is used: ${defaulted.join(", ")}.`);
+    if (entry.notes) lines.push(`The AI’s reason: ${entry.notes}`);
+    say("", lines.join("\n"));
+  });
+
+  picker.addEventListener("change", () => {
+    own?.remove();
+    own = null;
+    rules.hidden = true;
+    say("", "");
+  });
+  // After a change by hand the setup is no longer what the AI sent, and the message no longer lists its numbers.
+  const sliders = ["speed", "outside", "brood"].map((key) => el(`arena-slider-${side}-${key}`));
+  for (const control of [el(`arena-json-${side}`), ...sliders]) {
+    control.addEventListener("input", () => {
+      if (own) own.textContent = "Edited by hand";
       say("", "");
     });
-    // After a change by hand the setup is no longer what the AI sent, and the message no longer lists its numbers.
-    const sliders = ["speed", "outside", "brood"].map((key) => el(`arena-slider-${side}-${key}`));
-    for (const control of [el(`arena-json-${side}`), ...sliders]) {
-      control.addEventListener("input", () => {
-        if (own) own.textContent = "Edited by hand";
-        say("", "");
-      });
-    }
-    block.hidden = false;
   }
+  block.hidden = false;
 }
