@@ -182,7 +182,12 @@ colonies have the same founder genes, and only gene 67 changes. An engine withou
 
 **The short version, in CI.** 640 x 400, 3,600 ticks, worlds 1301 to 1310 and 1401 to 1410. The starting heaps are
 removed and new food appears at the normal rate all over the field, so the colonies meet early. With the starting
-heaps, two colonies of today hardly meet in 3,600 ticks. A smoke run uses the first ten worlds only.
+heaps, two colonies of today hardly meet in 3,600 ticks.
+
+**The quick run** (`--quick`) uses three worlds, 1301 to 1303: one world for each of its three seeds, and not two.
+The full run uses all 20. With three worlds, `noSideWins` asks for 1 or 2 points of 3, so equal colonies miss it by
+chance in 1 of 4 cases at each of the three values. With today's engine the quick run does fail that clause. It is a
+smoke run and no verdict: only the 20 worlds judge the trait.
 
 **The full map, by hand.** `node scenarios/foreign-scent.mjs`: 1024 x 640, 10,800 ticks, default food, worlds 1501
 to 1520. The first five clauses must hold there too, or the trait has not passed.
@@ -210,9 +215,11 @@ expected. By chance the two means differ by about 2.4% (standard deviation 7.4% 
 would be a clear price for the whole field, and too high for a trait that is about where ants walk. The food at 1 has
 no limit and is reported: walking into foreign ground may well cost food.
 
-**One avoids, the other ignores.** The full map also runs this pair, once on each side. It is not a clause. It decides
-the starting value for new colonies: avoiding is proposed only if the avoiding colony brings home at least 90% of what
-a colony brings home when both ignore.
+**One avoids, the other ignores.** The full map also runs this pair, once on each side. It is not a clause.
+The limit set before the run: avoiding may be proposed as the starting value only if the avoiding colony brings home at
+least 90% of what a colony brings home when both ignore. It brought home 92.3%, but less than its ignoring neighbour in
+35 of 40 matches. For that reason the starting value is decided: it stays 0. The numbers are in
+[`../docs/foreign-scent.md`](../docs/foreign-scent.md).
 
 That a value of 0 gives the `ant_hash` of the engine before the trait is checked by the merge gate's default check and
 in the pull request, because a scenario sees one engine only.
