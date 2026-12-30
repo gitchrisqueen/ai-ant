@@ -45,13 +45,6 @@ machine with the toolchain image already built. The first run also builds the im
 
 `./dev` gives its containers at most 3 CPUs and 4 GB (`AI_ANT_CPUS`, `AI_ANT_MEMORY`).
 
-## Settings
-
-`web/settings.mjs` is the one list of settings. `docs/settings.md` explains each one. The site serves the same text
-as [`settings.json`](https://gitchrisqueen.github.io/ai-ant/simulation/settings.json); read that before changing a setting.
-A new engine key, trait, brain, tool, link value, or choice or switch of the page needs an entry there, or `web/settings.test.mjs` fails.
-After a change, run `node arena/measure-settings.mjs` if a number can change, then `node arena/settings-doc.mjs`.
-
 ## Rules
 
 - `docs/contract.md` is the specification. Change it first, then the code.
