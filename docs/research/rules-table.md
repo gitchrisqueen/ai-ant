@@ -84,7 +84,7 @@ commit `a82f681`.
 
 ## Result: the claim failed
 
-Run on 2026-12-30, once on the test seeds, after the plan (commit `abbb35e`) was pushed. Only laying scent was needed
+Run on 2026-12-30 on the test seeds, after the plan (commit `abbb35e`) was pushed. Only laying scent was needed
 for any behaviour.
 
 | Switched off | A trail forms | The nearer food is chosen | A new route after the old one closes |
