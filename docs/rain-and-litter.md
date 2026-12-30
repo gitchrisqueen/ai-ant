@@ -24,7 +24,7 @@ These habits were shaped over a very long time. Copying one in as a rule would s
 - **Both together:** a leaf in a puddle sticks until the water is gone. An ant touching it walks at full speed. That is the only way a leaf can help.
 - **Setting, key 20**, whole world, only before the first step: 0 off (default), 1 on, 2 on with chance pushes (the control). At 0, positions and hashes must match the old engine.
 - **Storage:** two short lists of their own, so the 256 things and the wall grid stay as they are. Chance directions come from the seed, leaf and tick, never from the world's random stream.
-- **Cost:** 1,000 ants checking 32 leaves took 0.06 ms per tick in plain JavaScript on a busy server. The engine is not measured.
+- **Cost:** no saved measurement.
 - **Brain:** no new inputs, outputs or genes. Ants can't sense a leaf, grip it or drop it. The spare output of version 2 stays free for a later grip. Its spare input does not: [`jobs.md`](jobs.md) proposes to use it for age.
 
 ## 3. The test that decides

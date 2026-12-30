@@ -27,8 +27,8 @@ A cell is full of water or dry. One full cell is one unit. There are three rules
 - **Pouring.** The visitor's bucket is half as many units as the nest has open cells. Units wait above the entrance and fill its three top cells when these are dry.
 - **Exact.** After every tick: poured = waiting + in cells + soaked away. The model checked this on every tick with water, and it always held.
 - **Off by default.** It needs a new key (33 is free) and a new input (7 is free). Switched off, it uses no memory and no random number, so every hash stays the same.
-- **Cost.** The flow pass took 0.3 ms per tick in the model (median of 500 ticks, one colony, JavaScript, busy computer; the model's `cost` command). The engine is not measured.
-- **Chosen:** 1 in 1,000, and half of the open cells. In ten model worlds the nest was dry after 4,689 to 7,768 ticks, about 3 to 4 minutes at normal speed.
+- **Cost.** The flow pass took 0.3 ms per tick in the model (median of 500 ticks, one colony, JavaScript, busy computer; the last lines of the results file). The engine is not measured.
+- **Chosen:** 1 in 1,000, and half of the open cells. In ten model worlds the nest was dry after 4,689 to 7,768 ticks. That is 2.6 to 4.3 minutes at 30 ticks a second, the speed in [`contract.md`](contract.md).
 
 What happens to the things in a flooded cell:
 

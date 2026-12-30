@@ -60,3 +60,6 @@ dry	0.5	1000	17	5344
 dry	0.5	1000	18	6981
 dry	0.5	1000	19	5304
 dry	0.5	1000	20	6144
+
+# cost: Node.js v26.13.0, macOS, x86_64, other programs running
+flow: median 0.279 ms a tick
