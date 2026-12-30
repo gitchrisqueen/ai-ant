@@ -7,7 +7,7 @@ import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 // What the engine is built from, and what decides how it is built and checked.
-const ENGINE = /^(core\/|dev$|\.github\/actions\/toolchain\/|\.github\/workflows\/ci\.yml$|\.github\/scripts\/check-blood-lint\.mjs$)|(^|\/)[^/]*Dockerfile[^/]*$/;
+const ENGINE = /^(core\/|dev$|\.github\/actions\/toolchain\/|\.github\/workflows\/ci\.yml$|\.github\/scripts\/check-blood-lint\.mjs$|\.github\/scripts\/engine-key\.sh$)|(^|\/)[^/]*Dockerfile[^/]*$/;
 const BEHAVIOUR = /^(scenarios|arena)\//;
 // What the tests under tools/ and .github/ read, besides the engine. Add to it when a test reads something new.
 const TOOLS = /^(tools\/|\.github\/|\.claude\/skills\/release\/|scenarios\/|arena\/|web\/build-site\.mjs$|LICENSE$|THIRD-PARTY-NOTICES\.md$)/;
