@@ -399,9 +399,7 @@ An AI assistant gets the rules once, answers once, and the engine runs the match
 - The page and the documents do not say that an AI plays well unless it brings home at least 5% more food than
   `everything-at-maximum`, with a 95% range above zero, paired by seed, on at least 10 seeds.
 
-## Four rounds (page)
-
-### Strategies with rules
+## Strategies with rules
 
 An entry of format 2 ([`strategy.schema.json`](../arena/scoring/strategy.schema.json)) holds one body, a share of ants
 outside and up to 4 rules. `checkEntry` accepts it through `arena/scoring/rules.mjs`.
@@ -427,6 +425,8 @@ evolve.
 
 **Scoring answers.** `node arena/score-answers.mjs <folder>` plays each answer alone in the four worlds on seeds that
 no search and no proof used, plays 50 random strategies on the same seeds, and says how many each answer beats.
+
+## Four rounds (page)
 
 "Play four rounds" plays one world, with the form's seed, four times: A against B, B against A, A alone, B alone. Both
 solo rounds are on the left. "Play all four worlds" does this in every world. The code is `web/arena-rounds.js`.
