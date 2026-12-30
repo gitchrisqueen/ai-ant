@@ -18,4 +18,7 @@ From the repository root:
 node --test tools/release/*.test.mjs
 ```
 
+`draw-bench.mjs` times the drawing of the page, see [bench](../bench/README.md). `draw-bench-lib.mjs` holds its scenes and
+its statistics.
+
 How releases work and how to undo one: [the release notes](../.claude/skills/release/SKILL.md).
