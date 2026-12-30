@@ -206,14 +206,12 @@ Gene 67 is the inherited reaction to the other colony's scent: -1 avoids it, 0 i
 colonies have the same founder genes, and only gene 67 changes. An engine without the trait fails every clause.
 
 **The short version, in CI.** 640 x 400, 3,600 ticks, worlds 1301 to 1310 and 1401 to 1410. The starting heaps are
-removed and new food appears at the normal rate all over the field, so the colonies meet early. With the starting
-heaps, two colonies hardly met in 3,600 ticks when this test was written.
+removed and new food appears at the normal rate all over the field, so the colonies meet early.
 
 **The quick run** (`--quick`) uses three worlds, 1301 to 1303: one world for each of its three seeds, and not two.
 The full run uses all 20. With three worlds, `noSideWins` asks for 1 or 2 points of 3, so equal colonies miss it by
-chance in 1 of 4 cases at each of the three values. `avoid` needs all 3 worlds to be lower. The quick run does fail both
-clauses now: lower in 2 of 3, and colony 0 scores 0 of 3 with approach. It is a smoke run and no verdict: only the 20
-worlds judge the trait.
+chance in 1 of 4 cases at each of the three values. `avoid` needs all 3 worlds to be lower. It is a smoke run and no
+verdict: only the 20 worlds judge the trait.
 
 **The full map, by hand.** `node scenarios/foreign-scent.mjs`: 1024 x 640, 10,800 ticks, default food, worlds 1501
 to 1520. The first five clauses must hold there too, or the trait has not passed.
@@ -234,20 +232,20 @@ the short version and after tick 3,600 on the full map.
 
 **Why 80% and 120%.** On worlds 2001 to 2010, with these starting conditions, the ants shared 12.8% of the ground,
 with a standard deviation of 3.7 points. Two means of 20 worlds then differ by chance by 1.2 points, which is 9% of
-12.8%. A change of 20% is about two such steps, and the count of worlds must agree. These
-numbers are from the engine on which the limits were set, before [issue 82](https://github.com/gitchrisqueen/ai-ant/issues/82)
-changed how ants turn. The limits did not move after that.
+12.8%. A change of 20% is about two such steps, and the count of worlds must agree. These numbers are from the engine
+before [issue 82](https://github.com/gitchrisqueen/ai-ant/issues/82) changed how ants turn, commit `c8f2a94`. With
+today's engine the same ten worlds give 14.3% with a standard deviation of 5.4 points, so 20% is about 1.7 steps. The
+limits did not move.
 
 **Why the food may fall by 10%.** Ants that turn away from foreign scent leave some food to nobody, so a loss is
-expected. By chance the two means differ by about 2.4% (standard deviation 7.4% between worlds). A loss above 10%
-would be a clear price for the whole field, and too high for a trait that is about where ants walk. The food at 1 has
-no limit and is reported: walking into foreign ground may well cost food.
+expected. On the same ten worlds and commit `c8f2a94`, the two means differ by chance by about 2.4% (standard
+deviation 7.4% between worlds). With today's engine it is 4.4%. A loss above 10% would be a clear price for the whole
+field, and too high for a trait that is about where ants walk. The food at 1 has no limit and is reported: walking
+into foreign ground may well cost food.
 
 **One avoids, the other ignores.** The full map also runs this pair, once on each side. It is not a clause.
 The limit set before the run: avoiding may be proposed as the starting value only if the avoiding colony brings home at
-least 90% of what a colony brings home when both ignore. It brought home 95.8%, but less than its ignoring neighbour in
-30 of 40 matches. For that reason the starting value is decided: it stays 0. The numbers are in
-[`../docs/foreign-scent.md`](../docs/foreign-scent.md).
+least 90% of what a colony brings home when both ignore. The result comes with the trait.
 
 That a value of 0 gives the `ant_hash` of the engine before the trait is checked by the merge gate's default check and
 in the pull request, because a scenario sees one engine only.
