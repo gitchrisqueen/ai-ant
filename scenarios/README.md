@@ -208,8 +208,6 @@ An earlier version of this scenario left body price (key 23) off, on worlds 1101
 price failed its own test. A second version, judged on speed and not on scent, later passed
 ([body-price](#body-price)), so key 23 is on, as the issue's test asks. The limits did not change.
 
-It is listed as a known failure because the engine has no nurses yet.
-
 The issue also asks that key 24 off keeps every `ant_hash`. The pull request's hash comparison covers that.
 
 ## foreign-scent
