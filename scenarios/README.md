@@ -149,6 +149,31 @@ colonies on the full map, worlds 601 to 610, walls of radius 8, six minutes.
 The issue also asks that a world which never reaches a limit keeps its `ant_hash`. A scenario sees one engine
 only, so the merge gate's default check and the pull request's hash comparison cover that.
 
+## turn-at-edges
+
+The pass test of [issue 82](https://github.com/gitchrisqueen/ai-ant/issues/82), written before the change. Two
+colonies on the full map, one with the rules brain and one with the network, worlds 701 to 710. Each world runs
+9,000 ticks without walls, then a new one runs 3,000 ticks with 68 walls asked for, some against the edge and in a
+corner. The test follows every ant outside a nest on every tick.
+
+| Clause | Holds when |
+|---|---|
+| `turnsInLimit` | No ant turns more in one tick than its own turn rate plus its wander, in 10 of 10. The tick on which it picks up or drops food is left out |
+| `staysOnMap` | No ant is nearer than 2 units to the edge, or inside a wall, in 10 of 10 |
+| `neverStuck` | No ant stays within 4 units of one place for more than 252 ticks: two full circles for the slowest turner |
+| `edgeNotCrowded` | Without walls, ants are within 20 units of the edge for at most 5% of their time |
+| `foodComesHome` | Without walls, the median food delivered by both colonies is at least 4,653 |
+| `coloniesLive` | With and without walls, both colonies have at least 50 ants at the end, in at least 9 of 10 |
+
+The limits come from the engine at `f3f6b38`, worlds 701 to 704: 2.46% of the time near the edge, where an even
+spread is 9.91%, and 5,170 loads a world. The limit for the edge is about twice that share. The limit for food is
+90% of that amount.
+
+An ant still turns round in one tick when it picks up food and when it drops food in the nest. The test reports the
+largest such turn and does not judge it. A version in which ants also turned slowly there was tried (branch
+`exp/turn-at-food-and-nest`, commit `183ffc6`). In `growth`, seeds 101 to 110, the fed colony ended with a median of
+1,275 ants instead of 1,806, about 29% fewer, and the clause `hungerKills` held in 6 of 10 seeds, where it needs 8.
+
 ## nurses
 
 The pass test of [issue 71](https://github.com/gitchrisqueen/ai-ant/issues/71), written before the engine had
