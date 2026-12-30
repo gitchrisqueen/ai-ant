@@ -1480,7 +1480,7 @@ body:not(.is-watching) .watch-only {
 .rounds-routes {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 16px;
   padding: 10px 12px;
   background: var(--panel);
   border: 1px solid var(--border);

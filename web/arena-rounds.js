@@ -267,7 +267,7 @@ function routeChart(results, names) {
     const { closes, loads } = route;
     const span = (gap, from, to) => loadsBetween(loads, gap, from, to);
     const text = `Near gap closed at ${time(closes)}. Before: ${span("near", 0, closes)} loads through the near gap, ` +
-      `${span("far", 0, closes)} through the far gap. After: ${span("near", closes, Infinity)} and ${span("far", closes, Infinity)}.`;
+      `${span("far", 0, closes)} through the far gap. After: ${span("near", closes, Infinity)} through the near gap, ${span("far", closes, Infinity)} through the far gap.`;
     const rows = buckets(loads).map(([near, far], i) =>
       node("tr", "", node("th", "", `${time(i * BUCKET)} to ${time((i + 1) * BUCKET)}`), node("td", "", String(near)), node("td", "", String(far))));
     return node("figure", "rounds-figure",
@@ -321,7 +321,7 @@ export function renderRounds(box, { names, seed, ticks, results, reference, worl
   box.replaceChildren(
     banner,
     node("p", "status-line rounds-names", who("a", names.a), " against ", who("b", names.b),
-      `. ${rows.length === 1 ? `${rows[0].name}, seed` : "Seed"} ${seed}, ${whole(ticks)} ticks${rows.length === 1 ? "" : " each"}.`),
+      `. ${rows.length === 1 ? `${rows[0].name}, seed` : "Seed"} ${seed}. Each round: ${time(ticks)} minutes of colony time.`),
     scoreTable(rows, names),
     node("p", "status-line", "A higher score is better. " + standards(rows)),
     node("details", "arena-fold",
