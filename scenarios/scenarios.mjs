@@ -54,7 +54,7 @@ import { REACTION, SHORT, judge, pairWorld, quietChecks } from "./foreign-scent.
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 25;
+export const RULES_VERSION = 26;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
@@ -2005,22 +2005,22 @@ export const turnAtEdgesScenario = scenario({
 // ---------------------------------------------------------------------------
 // 15. nurses (issue 71). Written before the engine had nurses.
 // ---------------------------------------------------------------------------
-// Key 24 = 1: larvae need resting ants to care for them.
+// Keys 23 and 24 = 1: bodies have a price (PRICE_KEY, below), and larvae need resting ants to care for them.
 // Near is Meadow: six heaps of 40 on a ring of 70 to 135 and one more every 8 s. Far is one heap of 6000,
 // 230 units left or right.
 const NURSE_KEY = 24;
-// The ten fixed seeds 101 to 110 are the worlds 1101 to 1110, used by nothing else.
-const NURSE_SEED_OFFSET = 1000;
+// The ten fixed seeds 101 to 110 are the worlds 1601 to 1610, used by nothing else.
+const NURSE_SEED_OFFSET = 1500;
 const NURSE_TICKS = 7200;
 const QUICK_NURSE_TICKS = 1800;
 const SHARES = [0.1, 0.25, 0.35, 0.5, 0.7, 1];
 const DEFAULT_SHARE = 0.35;
 
-/** The default colony alone with this share outside (key 5), or null if the engine refuses key 24. */
+/** The default colony alone with this share outside (key 5), or null if the engine refuses key 23 or 24. */
 function nurseRun(engine, seed, quick, world, share) {
   const w = createOrThrow(engine, { seed: seed + NURSE_SEED_OFFSET, width: 640, height: 400, colonies: 1 });
   try {
-    if (!w.set(0, NURSE_KEY, 1)) return null;
+    if (!w.set(0, PRICE_KEY, 1) || !w.set(0, NURSE_KEY, 1)) return null;
     assertSet(w, 0, SETTING.FOOD_SPAWN, 0, "FOOD_SPAWN");
     assertSet(w, 0, SETTING.FORAGER_SHARE, share, "FORAGER_SHARE");
     const nest = findNest(w, 0);
@@ -2063,7 +2063,7 @@ function nurseRun(engine, seed, quick, world, share) {
 export const nursesScenario = scenario({
   name: "nurses",
   passRule:
-    "key 24 = 1, the default colony alone on 640x400, a Near world (heaps of 40 close by) and a Far world (one heap of 6000 at 230 units), 7200 ticks, worlds 1101 to 1110, shares outside 0.1, 0.25, 0.35, 0.5, 0.7 and 1, score food^0.4 x adults^0.4 x lives^0.2, best = highest mean score over the seeds: in both worlds the best share is neither 0.1 nor 1; it is at least as high in Far as in Near; in both, share 1 scores >= 10% under the best in >= 80% seeds; at share 0.35 the colony ends with more adults than it started with on average, in both worlds, and is alive in every seed",
+    "keys 23 and 24 = 1, the default colony alone on 640x400, a Near world (heaps of 40 close by) and a Far world (one heap of 6000 at 230 units), 7200 ticks, worlds 1601 to 1610, shares outside 0.1, 0.25, 0.35, 0.5, 0.7 and 1, score food^0.4 x adults^0.4 x lives^0.2, best = highest mean score over the seeds: in both worlds the best share is neither 0.1 nor 1; it is at least as high in Far as in Near; in both, share 1 scores >= 10% under the best in >= 80% seeds; at share 0.35 the colony ends with more adults than it started with on average, in both worlds, and is alive in every seed",
   runSeed(engine, seed, quick) {
     const out = { seed, near: [], far: [] };
     for (const world of ["near", "far"]) {
@@ -2081,7 +2081,7 @@ export const nursesScenario = scenario({
     if (refused) {
       return {
         clauses: Object.fromEntries(names.map((name) => [name, false])),
-        summary: `the engine has no nurses: it refused key 24 in ${refused}/${perSeed.length} seeds`,
+        summary: `the engine has no nurses: it refused key 23 or 24 in ${refused}/${perSeed.length} seeds`,
         metrics: {},
       };
     }
