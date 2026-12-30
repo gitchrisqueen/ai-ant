@@ -131,6 +131,10 @@ only if the engine counts it: stats slot 23 (`ant_read_stats` with room for 24),
 - Only ants that can sense the spider fight it. After every tick, every ant whose mood byte
   (`ant_read_moods`) is coming or biting must be within 24 units of a spider (`ant_read_creatures`), and every
   40-ant run must have such an ant. This rests on the moods the engine reports.
+- Paired, so that it is the ants nearby that count and not the colony: 40 ants, the spider released 20 units from
+  an ant, one tick. With the colony around it at the nest, the ant comes or bites. After 900 ticks without food,
+  foragers more than 180 units from the nest with no ant within 48 (up to 8 of them) all flee. Every seed must
+  have at least one such forager.
 
 An engine without a spider refuses input 6, and every clause fails. It is listed as a known failure because
 the engine has no spider yet.
