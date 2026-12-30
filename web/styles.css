@@ -1038,6 +1038,7 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
 }
 
 .strat-answer {
+  max-width: 72ch;
   font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.4;
@@ -2161,7 +2162,7 @@ button.term-link:hover:not(:disabled) {
 #kind-note,
 #field-help,
 #inheritance-note,
-#strat-env-note,
+.inst-section p,
 .nest-note,
 .nest-hint {
   max-width: 60ch;
