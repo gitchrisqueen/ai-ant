@@ -2269,7 +2269,7 @@
    "start": null,
    "rangeText": "Any number above 0.",
    "outside": "Any size above 0 works. A size of 0 or less is refused.",
-   "howToSet": "The page has no button for it. A recording or a colony link can hold one.",
+   "howToSet": null,
    "needs": null,
    "appliesTo": "The whole world",
    "when": "At any time",
@@ -2277,7 +2277,7 @@
    "down": null,
    "compared": null,
    "costs": null,
-   "watch": "Look at the number of deaths.",
+   "watch": "Look at what the ants do near it, and read the text under the field.",
    "worksWith": [
     "Ants may fight",
     "Walking in and out"

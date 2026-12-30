@@ -722,8 +722,7 @@ A hunter of ants. An ant that senses one runs, or fights if it is bold enough. A
 - **Range:** Any number above 0.
 - **Outside the range:** Any size above 0 works. A size of 0 or less is refused.
 - **Applies to:** The whole world. At any time.
-- **How to set it:** The page has no button for it. A recording or a colony link can hold one.
-- **Watch for:** Look at the number of deaths.
+- **Watch for:** Look at what the ants do near it, and read the text under the field.
 - **Works together with:** Ants may fight, Walking in and out
 - **How we know:** Not measured.
 
