@@ -12,6 +12,26 @@ function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
+export const DRAWING_STORAGE_KEY = "ai-ant:drawing-quality";
+export const DRAWING_QUALITY = Object.freeze({
+  full: Object.freeze({ id: "full", name: "Full", maxDpr: 2, shadows: true, shine: true, closeSheet: true, halfScent: false }),
+  light: Object.freeze({ id: "light", name: "Light", maxDpr: 1, shadows: false, shine: false, closeSheet: false, halfScent: true }),
+});
+
+export function readDrawingQuality(storage) {
+  try {
+    return storage?.getItem(DRAWING_STORAGE_KEY) === "light" ? "light" : "full";
+  } catch {
+    return "full";
+  }
+}
+
+export function writeDrawingQuality(storage, value) {
+  try {
+    storage?.setItem(DRAWING_STORAGE_KEY, value === "light" ? "light" : "full");
+  } catch {}
+}
+
 export const WALL_STRIDE = 3; // x, y, radius
 export const ARC_STRIDE = 5; // x, y, radius, start, end
 export const WALL_OUTLINE = 1.2; // world units (docs/graphics.md)
@@ -591,8 +611,10 @@ function createWebGL2Renderer(canvas, maxAnts) {
 
         // Soft shadows, full-radius fills, then inset outlines along exposed outer arcs
         gl.bindVertexArray(wallVao);
-        gl.uniform1f(uWall.u_pass, 0);
-        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, wallCache.count);
+        if (frame.quality?.shadows !== false) {
+          gl.uniform1f(uWall.u_pass, 0);
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, wallCache.count);
+        }
         gl.uniform1f(uWall.u_pass, 1);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, wallCache.count);
         if (arcCount > 0) {
@@ -1026,6 +1048,7 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}, opt
     try {
       // Every program, buffer and texture died with the old context.
       inner = createWebGL2Renderer(canvas, maxAnts);
+      if (size) inner.resize(...size);
       lost = false;
       sheet?.remove();
       sheet = flat = null;

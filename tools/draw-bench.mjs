@@ -2,8 +2,8 @@
 // One-command frame draw-time benchmark apart from the 60 fps screen cap.
 // bench/bench.js is the older before/after comparison; this tool measures field and nest in Chrome.
 // Usage: node tools/draw-bench.mjs [--ants 200,1000,5000] [--zooms 1,3,8] [--views field,nest]
-//        [--theme light|dark] [--dpr 1] [--samples 15] [--quick] [--backend auto|webgl|canvas2d]
-//        [--allow-software] [--headless|--headed] [--json FILE]
+//        [--theme light|dark] [--dpr 1] [--quality full|light] [--samples 15] [--quick]
+//        [--backend auto|webgl|canvas2d] [--allow-software] [--headless|--headed] [--json FILE]
 
 import { execFileSync } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
@@ -28,6 +28,7 @@ export function parseCliArgs(argv = process.argv.slice(2), env = process.env, pl
       views: { type: "string", default: "field,nest" },
       theme: { type: "string", default: "light" },
       dpr: { type: "string", default: "1" },
+      quality: { type: "string", default: "full" },
       samples: { type: "string", default: "" },
       quick: { type: "boolean", default: false },
       backend: { type: "string", default: "auto" },
@@ -42,6 +43,9 @@ export function parseCliArgs(argv = process.argv.slice(2), env = process.env, pl
   if (!ants.length || !zooms.length || !views.length) throw new Error("Empty ants, zooms or views list.");
   const dpr = Number(values.dpr);
   if (!Number.isFinite(dpr) || dpr <= 0 || dpr > 4) throw new Error(`Invalid dpr: ${values.dpr}`);
+  if (values.quality !== "full" && values.quality !== "light") {
+    throw new Error(`Invalid --quality: ${values.quality} (expected full or light)`);
+  }
   let samples = values.quick ? 5 : 15;
   if (values.samples !== "") {
     if (!/^\d+$/.test(values.samples.trim()) || Number(values.samples) < 2) {
@@ -52,6 +56,7 @@ export function parseCliArgs(argv = process.argv.slice(2), env = process.env, pl
   const noDisplay = platform === "linux" && !env.DISPLAY && !env.WAYLAND_DISPLAY;
   return {
     ants, zooms, views, dpr, samples,
+    quality: values.quality,
     theme: values.theme === "dark" ? "dark" : "light",
     backend: ["auto", "webgl", "canvas2d"].includes(values.backend) ? values.backend : "auto",
     allowSoftware: values["allow-software"],
@@ -72,7 +77,7 @@ export function formatReport(report) {
   const lines = [
     `AI_ANT draw-time benchmark (${report.commitShort}), ${report.timestamp}`,
     `Mode: ${report.notice} | Browser: ${report.browserVersion || "unknown"} | Platform: ${report.platform || "unknown"}`,
-    `Theme: ${report.theme} | Samples: ${report.samples} | Method: (T_hi - T_lo) / (N_hi - N_lo) outside requestAnimationFrame`,
+    `Theme: ${report.theme} | Quality: ${report.quality || "full"} | Samples: ${report.samples} | Method: (T_hi - T_lo) / (N_hi - N_lo) outside requestAnimationFrame`,
     "",
   ];
   const head = ["view", "ants", "nest_ants", "zoom", "backend", "dpr", "median_ms", "p95_ms", "gpu_ms", "renderer", "note"];
@@ -89,7 +94,7 @@ export function formatReport(report) {
 const BENCH_HTML = `<!doctype html><meta charset="utf-8"><div id="stage"></div><script type="module">
 import { WORLD_W, WORLD_H, FIELD_W, FIELD_H, ANT_STRIDE, THING_STRIDE } from "/web/engine.js";
 import { createCamera } from "/web/camera.js";
-import { createRenderer } from "/web/renderer.js";
+import { createRenderer, DRAWING_QUALITY } from "/web/renderer.js";
 import { drawFarm, farmOf, NEST_COLS, NEST_ROWS, NEST_ANTS_MAX, NEST_ANT_STRIDE, SURFACE } from "/web/farm.js";
 import { CSS_W, CSS_H, NEST_CSS_W, NEST_CSS_H, FOCUS, makeFields, makeAnts, makeThings, makeNestScene, measureBatch } from "/tools/draw-bench-lib.mjs";
 
@@ -149,8 +154,10 @@ window.__RUN_BENCH__ = async (cfg) => {
     fieldIsSoftware = !gl || renderer.isSoftware;
     hasGpuTimer = Boolean(timer);
 
+    const preset = DRAWING_QUALITY[cfg.quality] || DRAWING_QUALITY.full;
+    const effectiveDpr = Math.min(cfg.dpr, preset.maxDpr);
     const fields = makeFields(FIELD_W, FIELD_H), { things, count: thingCount } = makeThings(THING_STRIDE);
-    renderer.resize(CSS_W, CSS_H, cfg.dpr);
+    renderer.resize(CSS_W, CSS_H, effectiveDpr);
     for (const count of cfg.ants) {
       const pair = [makeAnts(count, 0, ANT_STRIDE), makeAnts(count, 1, ANT_STRIDE)];
       for (const zoom of cfg.zooms) {
@@ -161,13 +168,14 @@ window.__RUN_BENCH__ = async (cfg) => {
           field0Food: fields[0], field0Home: fields[1], field1Food: fields[2], field1Home: fields[3],
           hasColony1: true, things, thingCount, ants: pair[0], antCount: count,
           selectedAnt: null, brush: null, view: cam.view, reducedMotion: false, timeSec: 0, blend: 0.5, epoch: 0,
+          quality: preset,
         };
         const draw = (n) => { for (let i = 0; i < n; i++) { frame.version++; frame.tick = frame.version; frame.ants = pair[frame.version & 1]; frame.timeSec += 1 / 60; renderer.render(frame); } };
         const res = await timeScene(draw, waitField);
         const gpuMs = await gpuCost(gl, timer, (n) => { draw(n); waitField(); });
         rows.push({
           view: "field", ants: count, nestAnts: 0, zoom: cam.zoom, backend: renderer.backend, renderer: renderer.rendererInfo,
-          dpr: cfg.dpr, batch: { nLo: res.nLo, nHi: res.nHi }, retries: res.retries, negatives: res.negatives,
+          dpr: effectiveDpr, quality: preset.id, batch: { nLo: res.nLo, nHi: res.nHi }, retries: res.retries, negatives: res.negatives,
           medianMs: res.medianMs, p95Ms: res.p95Ms, gpuMs, samples: res.samples, note: res.note,
         });
       }
@@ -177,7 +185,9 @@ window.__RUN_BENCH__ = async (cfg) => {
   if (cfg.views.includes("nest")) {
     const nestCanvas = document.createElement("canvas");
     stage.append(nestCanvas);
-    const box = { width: NEST_CSS_W, height: NEST_CSS_H, dpr: cfg.dpr };
+    const preset = DRAWING_QUALITY[cfg.quality] || DRAWING_QUALITY.full;
+    const effectiveDpr = Math.min(cfg.dpr, preset.maxDpr);
+    const box = { width: NEST_CSS_W, height: NEST_CSS_H, dpr: effectiveDpr };
     const waitNest = () => wait2d(nestCanvas);
     for (const count of cfg.ants) {
       const scene = makeNestScene(count, { cols: NEST_COLS, rows: NEST_ROWS, surface: SURFACE, maxAnts: NEST_ANTS_MAX, stride: NEST_ANT_STRIDE });
@@ -202,7 +212,7 @@ window.__RUN_BENCH__ = async (cfg) => {
         const res = await timeScene(draw, waitNest);
         rows.push({
           view: "nest", ants: count, nestAnts: scene.nestAntCount, zoom: farm.camera.zoom, backend: "canvas2d", renderer: "Canvas 2D",
-          dpr: cfg.dpr, batch: { nLo: res.nLo, nHi: res.nHi }, retries: res.retries, negatives: res.negatives,
+          dpr: effectiveDpr, quality: preset.id, batch: { nLo: res.nLo, nHi: res.nHi }, retries: res.retries, negatives: res.negatives,
           medianMs: res.medianMs, p95Ms: res.p95Ms, gpuMs: null, samples: res.samples, note: res.note,
         });
       }
@@ -263,7 +273,7 @@ async function main() {
     const report = {
       commit, commitShort, timestamp: new Date().toISOString(), notice,
       browserVersion: ver.product || "", platform: `${process.platform}/${process.arch}`,
-      theme: cfg.theme, dpr: cfg.dpr, samples: cfg.samples, ...result,
+      theme: cfg.theme, quality: cfg.quality, dpr: cfg.dpr, samples: cfg.samples, ...result,
     };
     console.log(formatReport(report));
     if (cfg.jsonFile) {

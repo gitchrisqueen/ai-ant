@@ -123,25 +123,15 @@ Download: page at most 700 kB, 800 with predators. GPU memory: art 25 MB, total 
 
 | Level | Density limit | Drops |
 |---|---|---|
-| 3 Full | 2 | Nothing |
-| 2 Balanced | 1.5 | Shadows, shine |
-| 1 Light | 1 | Close sheet; scent at half size |
-| 0 Software | 1 | WebGL |
+| Full (default) | 2 | Nothing |
+| Light | 1 | Wall/ant/food shadows, shine, close sheet; ground and scent at half size |
+| Software (no GPU) | 1 | WebGL (uses the existing Canvas 2D drawing) |
 
 Contours, marks and colony shapes always stay.
 
-**Switching.** Start at 2. Each second, take the 75th percentile of draw cost, processor plus GPU timer.
+**Manual setting, no automatic switching.** Automatic switching was tried twice and left out. Both attempts acted on wrong evidence — mistaking engine cost, browser jitter or a steady slow display for slow GPU drawing — and added fragile state. Real measurements on a 2018 laptop GPU (AMD Radeon Pro 560X, `eda85ae`, light theme, 15 samples, density 2) drew the field in 2.8 to 4.0 ms at 1× and at most 7.2 ms (5,000 ants, 8×), and the nest in 4.1 to 10.0 ms, so visitors with a GPU do not need automatic switching. Settings → Graphics instead offers a manual **Drawing: Full / Light** choice (Full by default, remembered per browser); without a GPU the page keeps its existing Canvas 2D drawing.
 
-- **Down** after 2 seconds in a row above 9 ms.
-- **Up** after 10 in a row under 4 ms, 60 s or more after a drop, at most twice per visit.
-- **No timer:** down after 3 seconds of frame gaps above 1.4 × the screen's interval, unless the engine passes 8 ms. Never up.
-- Ignore the first 2 s, hidden tabs, and 1 s after resizing. A menu overrides.
-
-**Level 0.** Chrome says software WebGL [will soon fail](https://chromium.googlesource.com/chromium/src/+/main/docs/gpu/swiftshader.md), and one project measured it at [15 µs per instance](https://github.com/tilework-tech/opencoaster/pull/375). Test a spare canvas with `failIfMajorPerformanceCaveat: true` and check the renderer name. If either says software, use Canvas 2D:
-
-- Scent picture: 512 × 320, five a second. Plain colour took 4.9 ms (trial).
-- Pre-drawn ants: 24 directions × 4 steps × 2 colonies × loaded or not, copied to whole pixels. Above 64 px, rotate the few visible ants.
-- 30 draws a second; 15 above 33 ms; half size above 66 ms.
+**No GPU.** Chrome says software WebGL [will soon fail](https://chromium.googlesource.com/chromium/src/+/main/docs/gpu/swiftshader.md), and one project measured it at [15 µs per instance](https://github.com/tilework-tech/opencoaster/pull/375). Test a spare canvas with `failIfMajorPerformanceCaveat: true` and check the renderer name. If either says software, use the existing Canvas 2D drawing.
 
 ## 5. Measuring
 
@@ -170,7 +160,7 @@ Run it on the UHD 630 laptop, not on a machine without a graphics card.
 | **2. Trails, ground** | Contours, marks, tile | In grey, 4 of 5 people name colony and scent; at most 1 ms more |
 | **3. Food, walls** | Grains, gaps, slabs | Heaps of 3, 40 and 200 show that many grains; touching heaps look separate |
 | **4. Nest, life** | Mound, cutaway, queen, brood, deaths | Marks match counts up to 40; removing 10 ants leaves 10 bodies |
-| **5. Levels** | Switching, new Canvas 2D | Forced load drops a level in 3 s; no flicker for 5 minutes; software budget met |
+| **5. Levels** | Manual Full / Light setting | Light lowers backing size, drops shadows/shine/close sheet and draws scent at half size; Full matches `main` pixel for pixel; simulation hash unchanged |
 | **6. Defence** | Predators, fights, injury, alarm, carcasses | A fight shows at 1×; adding a test animal's art touches only `assets/` |
 
 Every step also meets its budget, opens from disk and makes no requests.
@@ -197,11 +187,11 @@ Changes from the plan above:
 - **Legs** have three parts with round joints (close sheet). The field sheet keeps two thick parts.
 - `?draw=webgl` in the address uses WebGL2 even where there is no GPU.
 
-Food grains (the food part of step 3) and the A and B nest labels are built too.
+Food grains (the food part of step 3), the A and B nest labels, the manual Drawing setting (`Full` / `Light`), and `node tools/draw-bench.mjs` are built too.
 
 `node bench/capture.mjs` takes the launch pictures. It needs Node 22 and Google Chrome, and refuses to run without a graphics card.
 
-Not built yet: nest roof and cutaway, queen, brood, deaths, the level switching, the new Canvas 2D drawing and everything in step 6.
+Not built yet: nest roof and cutaway on the field, queen and brood on the field, dead ant bodies, and the remaining parts of step 6 (predator art, fights, injury, alarm, carcasses). Automatic level switching and a Canvas 2D rewrite were deliberately left out (see section 4).
 
 ## Measured: steps 1 and 2
 

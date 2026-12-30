@@ -26,7 +26,7 @@ import {
   LINK_CHECKING, LINK_STOPPED, NO_ENGINE,
 } from "./link-notice.js";
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withDigging, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
-import { createRenderer } from "./renderer.js";
+import { createRenderer, DRAWING_QUALITY, readDrawingQuality, writeDrawingQuality } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { createColonyEnd } from "./colony-end.js";
 import { mountAiSetup } from "./ai-setup.js";
@@ -116,19 +116,43 @@ async function boot() {
   const stats1 = new Float32Array(STATS_LEN);
   const inspectorGenes = new Float32Array(GENES_LEN);
 
+  let drawingQuality = readDrawingQuality(window.localStorage);
+  let drawingResizeDue = false;
+  let contextLost = false;
+  const selectDrawing = document.getElementById("select-drawing");
+  if (selectDrawing) selectDrawing.value = drawingQuality;
   const renderer = createRenderer(document.getElementById("colony-canvas"), maxAntsCap, (event) => {
-    if (event === "lost") metricRenderer.textContent = "WebGL2 lost, waiting to restore";
-    else if (event === "fallback") metricRenderer.textContent = "Canvas 2D (WebGL2 did not come back)";
-    else showRenderer();
+    if (event === "lost") {
+      contextLost = true;
+      metricRenderer.textContent = "WebGL2 lost, waiting to restore";
+    } else if (event === "fallback") {
+      contextLost = true;
+      metricRenderer.textContent = "Canvas 2D (WebGL2 did not come back)";
+    } else {
+      contextLost = false;
+      drawingResizeDue = true;
+      if (selectDrawing) selectDrawing.value = drawingQuality;
+      showRenderer();
+    }
     colonyEnd?.redraw();
   });
   const canvas = renderer.canvas;
   function showRenderer() {
+    if (contextLost) return;
+    const preset = DRAWING_QUALITY[drawingQuality];
     metricRenderer.textContent =
       renderer.backend === "webgl2"
-        ? `WebGL2 (${renderer.isSoftware ? "software" : "GPU"})`
+        ? `WebGL2 (${renderer.isSoftware ? "software" : "GPU"}${preset.id === "light" ? ", Light" : ""})`
         : "Canvas 2D (fallback)";
   }
+  selectDrawing?.addEventListener("change", () => {
+    drawingQuality = selectDrawing.value === "light" ? "light" : "full";
+    writeDrawingQuality(window.localStorage, drawingQuality);
+    drawingResizeDue = true;
+    showRenderer();
+    if (typeof updateNest === "function") updateNest(true);
+    colonyEnd?.redraw();
+  });
   showRenderer();
 
   // Simulation settings
@@ -443,6 +467,7 @@ async function boot() {
       stats1,
       antsBuf,
       antCount: state.lastAntCount,
+      maxDpr: DRAWING_QUALITY[drawingQuality].maxDpr,
       hasColony1: state.colonies === 2,
       isDark: theme === "dark",
       force,
@@ -2414,7 +2439,7 @@ async function boot() {
   function syncCanvasSize() {
     const rect = canvas.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, DRAWING_QUALITY[drawingQuality].maxDpr);
       renderer.resize(rect.width, rect.height, dpr);
     }
   }
@@ -2509,6 +2534,10 @@ async function boot() {
     }
     updateFollow(selectedRec); // before drawing, so that this frame already holds the ant
 
+    if (drawingResizeDue) {
+      drawingResizeDue = false;
+      syncCanvasSize();
+    }
     const renderStart = performance.now();
     renderer.render({
       version: state.version,
@@ -2532,6 +2561,7 @@ async function boot() {
       blend: state.speed === 1 && !state.paused && !state.frozen && !colonyEnd.stopped ? accumulatorMs / TICK_MS : 1,
       reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
       timeSec: state.frozen ? state.worldTick / 30 : now * 0.001,
+      quality: DRAWING_QUALITY[drawingQuality],
     });
     const renderElapsed = performance.now() - renderStart;
     updateNest(colonyEnd.stopped, now);
@@ -2634,6 +2664,7 @@ async function boot() {
         backend: renderer.backend,
         rendererInfo: renderer.rendererInfo,
         isSoftware: renderer.isSoftware,
+        drawingQuality,
         antCount: state.lastAntCount,
         thingCount: state.lastThingCount,
         tick: Math.round(stats0[0]),
