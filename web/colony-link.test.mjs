@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { loadEngine } from "../scenarios/host.mjs";
 import { createPending } from "./pending.js";
 import { dropMatchAddress } from "./arena-match.js";
-import { clockTime, howFar, leaveLink, linkGood, linkReplay, SAME_COLONY, sayCopied, tabStops } from "./link-notice.js";
+import { clockTime, howFar, leaveLink, linkGood, linkReplay, moduleBuild, openShared, DIFFERS, OTHER_VERSION, SAME_COLONY, sayCopied, tabStops } from "./link-notice.js";
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, readRecording, SETTINGS, startKeys, withDigging } from "./recording.js";
 import { createReplay, createRunLog, runCommand, stepFrame } from "./runlog.js";
 
@@ -362,4 +362,54 @@ test("a closed or replaced line is not brought back by the replay's end", () => 
   replay.finished(true);
   replay.stopped();
   assert.equal(line.textContent, "");
+});
+
+// Follows a link as the page does, with the real engine: the colony is shown only if the replay ends on its world
+async function follow(saved, here) {
+  const read = decodeColonyLink(encodeColonyLink(saved), size);
+  const line = { textContent: "" };
+  let shown = false;
+  await openShared({
+    read,
+    here,
+    line,
+    replay(kept, how) {
+      const check = createCheck(engine, kept, size);
+      let result;
+      do result = check.step(64);
+      while (!result.done);
+      if (!result.ok) return void (line.textContent = how.refusal);
+      shown = true;
+      linkReplay(kept.endTick, line, how.note);
+    },
+  });
+  return { shown, said: line.textContent };
+}
+
+test("a link from another engine version says so, and never shows another colony as the shared one", async () => {
+  const here = "1111111111111111";
+  const good = { ...record(1155), strategists: [] };
+  assert.deepEqual(await follow({ ...good, build: here }, here), { shown: true, said: linkGood(good.endTick) });
+  // Another version that runs it differently ends on another world
+  const wrong = { ...good, hash: "1", build: "2222222222222222" };
+  assert.deepEqual(await follow(wrong, here), { shown: false, said: OTHER_VERSION });
+  // Another version whose settings this one does not know: the same message, not "damaged"
+  const unknown = { ...good, start: { ...good.start, keys: { ...good.start.keys, 99: 1 } }, build: "2222222222222222" };
+  assert.deepEqual(await follow(unknown, here), { shown: false, said: OTHER_VERSION });
+  // Another version that happens to give the same world: that colony is the shared one, and the line says both
+  const same = await follow({ ...good, build: "2222222222222222" }, here);
+  assert.equal(same.shown, true);
+  assert.match(same.said, /^It was made with another version of the simulation, and still ends on the same world\. The link is good/);
+  // The same version and another world: the link was altered
+  assert.deepEqual(await follow({ ...good, hash: "1", build: here }, here), { shown: false, said: DIFFERS });
+  // A link that names no engine claims nothing about one
+  assert.deepEqual(await follow({ ...good, hash: "1" }, here), { shown: false, said: DIFFERS });
+});
+
+test("the digest a link carries names the module's bytes", async () => {
+  const one = await moduleBuild(new Uint8Array([1, 2, 3]));
+  assert.match(one, /^[0-9a-f]{16}$/);
+  assert.notEqual(one, await moduleBuild(new Uint8Array([1, 2, 4])));
+  assert.equal(await moduleBuild(new Uint8Array([1]), undefined), await moduleBuild(new Uint8Array([1])));
+  assert.equal(await moduleBuild(new Uint8Array([1]), null), "");
 });
