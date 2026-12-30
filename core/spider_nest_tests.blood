@@ -1,0 +1,114 @@
+namespace antcore
+
+// Where the spider and ants on foot meet (docs/contract.md, "The spider" and keys 31 and 32).
+
+// A world with digging, walking and places for food on, and food appearing.
+priv fn meet_world(seed: u32) -> u64 {
+    let .Some(w) = world_new(seed, 256u32, 160u32, 300u32, 1u32, 0u32, 0u32) else { return 0u64 }
+    let on = apply_set(mut w, 0u32, 21u32, 1.0f32) && apply_set(mut w, 0u32, 31u32, 1.0f32)
+    if !(on && apply_set(mut w, 0u32, 32u32, 1.0f32)) { return 0u64 }
+    match std.hot.try_box_new<World>(move w) {
+        .Ok(h) => h,
+        .Err(_) => 0u64,
+    }
+}
+
+test "spider and nest: an ant that is removed takes nothing of the ant that moves into its slot" {
+    let h = meet_world(5u32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    assert spider_release(mut w, 10.0f32, 10.0f32)
+    let last = w.alive.to_u64() - 1u64
+    let id = w.ant_id[last]
+    // The first ant is outside and calm. The last one is inside, and still has its fright.
+    w.dig.ant_flags[0] = 0u8
+    w.spider.fright[0] = 0u8
+    w.spider.mood[0] = MOOD_CALM
+    w.dig.ant_flags[last] = NEST_IN_GRID | NEST_ON_SURFACE
+    w.dig.walkers[0] = 1u32
+    w.spider.fright[last] = 9u8
+    w.spider.mood[last] = MOOD_FLEEING
+    w.spider.target[last] = 1u8
+    kill_ant_at(mut w, 0u64)
+    assert w.alive.to_u64() == last && w.ant_id[0] == id
+    assert w.dig.ant_flags[0] == (NEST_IN_GRID | NEST_ON_SURFACE) && w.dig.walkers[0] == 1u32
+    assert w.spider.fright[0] == 9u8 && w.spider.mood[0] == MOOD_FLEEING && w.spider.target[0] == 1u8
+    assert w.dig.ant_flags[last] == 0u8 && w.spider.fright[last] == 0u8 && w.spider.mood[last] == MOOD_CALM
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "spider and nest: a frightened ant is calm once inside, and one waiting at the door is not spared" {
+    let h = meet_world(6u32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    assert spider_release(mut w, w.nest_x[0], w.nest_y[0])
+    w.ant_x[0] = w.nest_x[0]
+    w.ant_y[0] = w.nest_y[0]
+    w.ant_state[0] = STATE_NEST
+    w.dig.ant_flags[0] = NEST_WAIT
+    assert !spider_spares(w, 0u64)
+    w.dig.ant_flags[0] = NEST_IN_GRID
+    assert spider_spares(w, 0u64)
+    w.spider.mood[0] = MOOD_FLEEING
+    w.spider.fright[0] = 9u8
+    spider_tick(mut w)
+    let (decided, _, _) = spider_steer(mut w, 0u64, 1.0f32)
+    assert !decided && w.spider.mood[0] == MOOD_CALM
+    // The hash covers what the spider and the nest each keep for this ant.
+    let h0 = compute_hash(w)
+    w.spider.fright[0] = 1u8
+    let h1 = compute_hash(w)
+    assert h1 != h0
+    w.dig.ant_flags[0] = NEST_WAIT
+    assert compute_hash(w) != h1
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "spider and nest: with spiders about, food adds up, the cells follow the store and a run repeats" {
+    let a = meet_world(7u32)
+    let b = meet_world(7u32)
+    assert a != 0u64 && b != 0u64
+    // Everyone goes out (key 5 = 1) and no ant may fight (key 13 = 0), so that the spiders get their meals.
+    assert ant_set(a, 0u32, 13u32, 0.0f32) && ant_set(b, 0u32, 13u32, 0.0f32)
+    assert ant_set(a, 0u32, 5u32, 1.0f32) && ant_set(b, 0u32, 5u32, 1.0f32)
+    let spider_deaths = 0u32
+    for round in 0u32..20u32 {
+        // A spider at the nest door, in each world.
+        let taken = std.hot.try_box_take<World>(a)
+        assert taken is .Some
+        let .Some(w) = move taken else { return }
+        let x = w.nest_x[0] + 70.0f32
+        let y = w.nest_y[0]
+        std.hot.box_put<World>(a, move w)
+        // The ninth and later releases are refused while eight spiders are there: both worlds must agree.
+        let released = ant_input(a, 6u32, x, y, 1.0f32)
+        assert ant_input(b, 6u32, x, y, 1.0f32) == released
+        assert round > 0u32 || released
+        let end = (round + 1u32) * 150u32
+        assert ant_step(a, 150u32) == end
+        // The second world runs tick by tick, and counts what its spiders eat on the way.
+        for _ in 0u32..150u32 {
+            assert ant_step(b, 1u32) != 0u32
+            let each = std.hot.try_box_take<World>(b)
+            assert each is .Some
+            let .Some(u) = move each else { return }
+            for k in 0u64..u.spider.count {
+                if u.spider.eaten[k] > 0u32 { spider_deaths += 1u32 }
+            }
+            std.hot.box_put<World>(b, move u)
+        }
+        assert ant_hash(a) == ant_hash(b)
+        let again = std.hot.try_box_take<World>(a)
+        assert again is .Some
+        let .Some(v) = move again else { return }
+        test_assert_food_balances(v)
+        assert room_sound(v)
+        std.hot.box_put<World>(a, move v)
+    }
+    assert spider_deaths > 0u32
+    assert ant_free(a) && ant_free(b)
+}

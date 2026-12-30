@@ -59,7 +59,7 @@ function checkSetup(arena, raw) {
  * every change, so that watching cannot alter the result. `onStep` gets { tick, stats, result }.
  */
 export function createWatch(arena, engine, a, b, spec, onStep = () => {}) {
-  const match = arena.createMatch(engine, a, b, { ...spec, width: MATCH_WIDTH, height: MATCH_HEIGHT, keepWorld: true });
+  const match = arena.createMatch(engine, a, b, { width: MATCH_WIDTH, height: MATCH_HEIGHT, ...spec, keepWorld: true });
   const stats = [new Float32Array(STATS), new Float32Array(STATS)];
   let tick = 0;
   let result = null;
@@ -185,6 +185,11 @@ const fromBase64Url = (text) => {
   const binary = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
   return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
 };
+
+/** Take a match link out of the address. Any other fragment, such as a colony link, is left alone. */
+export function dropMatchAddress(location, history) {
+  if (location.hash.startsWith(LINK_PREFIX)) history.replaceState(null, "", location.pathname + location.search);
+}
 
 /** The part of an address that opens this match, or null if it would not be small. Notes are left out. */
 export function encodeLink(a, b, spec) {

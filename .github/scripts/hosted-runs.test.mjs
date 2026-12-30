@@ -56,7 +56,7 @@ test("a measurement takes plain inputs, from main only", () => {
   assert.ok(passes(measure, good));
   assert.ok(passes(measure, { ...good, SCENARIO: "all", SEEDS: "101,102" }));
   assert.ok(!passes(measure, { ...good, FROM: "refs/heads/feat/x" }));
-  for (const bad of [{ REF: "-x" }, { REF: "refs/pull/1/head" }, { REF: "a b" }, { SCENARIO: "a,b" }, { SCENARIO: "--quick" }, { SEEDS: "1,x" }]) {
+  for (const bad of [{ REF: "-x" }, { REF: "refs/pull/1/head" }, { REF: "a b" }, { SCENARIO: "a, b" }, { SCENARIO: "--quick" }, { SEEDS: "1,x" }]) {
     assert.ok(!passes(measure, { ...good, ...bad }), JSON.stringify(bad));
   }
 });
