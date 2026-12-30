@@ -29,6 +29,11 @@ node scenarios/run.mjs --quick                    # smoke run, 3 seeds and a sma
 Results go to `build/scenarios.json` and `build/bench.json`. The command exits 1 if a test fails.
 The page, the Arena and CI depend on `host.mjs`.
 
+CI compares every scenario with [`baseline.json`](baseline.json). A scenario marked `pass` must pass, or nothing merges.
+One marked `known-failure` is the test of a rule that is not in the engine yet, or that did not work. When it starts to
+pass, CI prints a notice, and a separate pull request changes its mark to `pass`. If a `pass` scenario fails on `main`,
+revert the change that broke it.
+
 ## `queen`: one queen, workers never breed
 
 The test sets key 9 = 2 itself, before the first step. One colony per world, both brains (rules and network),
