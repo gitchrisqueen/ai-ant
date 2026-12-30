@@ -304,3 +304,37 @@ any3           ants 1205.3 all 860.7 delivered 5176.0 open 1098.3 store 811.0 se
 askAny3        ants 1097.3 all 786.7 delivered 5102.0 open 1007.0 store 945.7 search 48.9 free 48.9 handed 0.00 asked 4.23 | 1089/790 1128/801 1075/769
 any6           ants 1225.3 all 857.7 delivered 5187.0 open 1087.0 store 833.3 search 50.9 free 10.1 handed 3.95 asked 0.00 | 1210/862 1250/863 1216/848
 askAny2        ants 1090.3 all 782.3 delivered 5108.7 open 1042.3 store 961.0 search 48.2 free 48.2 handed 0.00 asked 6.86 | 1090/790 1133/790 1048/767
+
+# Engine, field: node docs/research/nest-space-fit.mjs field, with the engine built from a704e35
+# With a later engine the numbers differ, because its rules have changed.
+share 0.1, world 1: 2079 food brought home in 18,000 ticks
+share 0.1, world 2: 1277 food brought home in 18,000 ticks
+share 0.35, world 1: 7927 food brought home in 18,000 ticks
+share 0.35, world 2: 9126 food brought home in 18,000 ticks
+share 0.35, world 3: 7263 food brought home in 18,000 ticks
+share 0.7, world 1: 10450 food brought home in 18,000 ticks
+share 1, world 1: 10540 food brought home in 18,000 ticks
+share 1, world 2: 10644 food brought home in 18,000 ticks
+share 1, world 3: 10594 food brought home in 18,000 ticks
+{
+  error: 4.1004218794893985,
+  find: 0.0067991272010912394,
+  half: 30.958682111999984,
+  crowd: 125.5371350688401,
+  home: 202.30923452257304,
+  typicalFactor: 1.3172691541181492,
+  rows: 54
+}
+
+# Engine, nest-walk: node scenarios/run.mjs --only nest-walk, with the engine built from b8ce3f9
+# Walking (key 31 = 1) / not. Means of "not": 1,021 adults, 5,389 food
+101: adults 996.0/987.3, food 5254/5517
+102: adults 1090.0/1040.2, food 5176/5463
+103: adults 984.6/944.6, food 5080/5228
+104: adults 868.5/898.4, food 4787/4972
+105: adults 1087.9/1140.6, food 5206/5484
+106: adults 803.9/1132.3, food 5242/5481
+107: adults 953.6/1084.1, food 5191/5388
+108: adults 1066.1/1035.1, food 4992/5544
+109: adults 1024.2/1007.3, food 5132/5414
+110: adults 1099.7/935.3, food 5310/5403

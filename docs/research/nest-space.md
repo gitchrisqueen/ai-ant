@@ -11,10 +11,11 @@ First round: worlds
 2001 to 2010 / 3001 to 3010. Second round: 4001 to 4010 / 5001 to 5010. Third round: 6001 to 6010 / 7001 to 7010.
 
 **Corrected on 2026-12-30.** The first two rounds gave the model 0.072 food a tick and called it half the default. It
-is an eighth: the engine gives 0.288 at key 2 = 0.2 and 0.576 at 0.4. With the engine's food, places for **food and brood**
-fail in 20 of 20 worlds, and places for **food only** pass in 20 of 20. So `nest-room` is now food only. Everything
-else from the first two rounds, also nurses and stages, holds only for a very poor world. The tests of tunnels use no
-food, so they stand.
+is an eighth. The engine gives 0.288 at key 2 = 0.2 and 0.576 at 0.4, on average: key 2 times 0.012 heaps a tick, each
+of 80 to 160 food (`core/step.blood:1008` and `1047` at `a704e35`). With the engine's food, places for **food and
+brood** fail in 20 of 20 worlds, and places for **food only** pass in 20 of 20. So `nest-room` is now food only.
+Everything else from the first two rounds, also nurses and stages, holds only for a very poor world. The tests of
+tunnels use no food, so they stand.
 
 | The owner's question | Advice | **Model result, not confirmed by the engine** |
 |---|---|---|
@@ -56,7 +57,7 @@ Read at `a704e35`, before either step.
 
 Key 2 = 0.2, and the room behind the door of `nest-walk`. Lines committed first (`b85debb`), after practice on worlds
 1 to 7, where food only was chosen from four versions. The model is now near the engine: 1,169 / 1,159 ants and 5,197 /
-5,204 food for today, against 1,021 and 5,389 in the engine (worlds 101 to 110).
+5,204 food for today, against 1,021 and 5,389 in the engine (worlds 101 to 110; "Engine, nest-walk" in the [results](nest-space-results.txt)).
 
 | Pass line, 8 of 10 worlds needed | 6001 to 6010 | 7001 to 7010 |
 |---|---|---|
@@ -88,7 +89,8 @@ at 35% outside took its place. The food line is weak: every colony with enough r
 ## First round
 
 The model ports `core/dig.blood`. Its nests equal the engine's in every cell (50 to 400 ants, 2 worlds, 2 moments). The
-field above ground is four numbers fitted to 6 engine runs; a typical error is a factor of 1.32. Runs last 10 minutes
+field above ground is four numbers fitted to 6 engine runs; a typical error is a factor of 1.32
+("Engine, field" in the [results](nest-space-results.txt)). Runs last 10 minutes
 with an eighth of the default food (not half, as first written) and 35% outside. "Ants" is the average of the last 100 seconds. The tests were written
 before the first colony ran, but tests and results came in one commit (`0352b21`), so the repository can't show
 that order. One number, the chance to start nursing, was chosen on worlds 1 to 4.
@@ -118,14 +120,13 @@ brood only 246, food only 197, food and brood sharing cells **68** (first worlds
 
 | | 0.1 | 0.35 | 0.5 | 0.7 | 0.9 | 1 |
 |---|---|---|---|---|---|---|
-| Today | 608 | 1582 | 1578 | 1594 | 1602 | **1615** |
-| Room | 519 | 1568 | 1578 | 1554 | 988 | 829 |
-| Room and #71 | 520 | 1574 | 1570 | 1028 | 292 | 262 |
-| Room and carrying | 435 | 1560 | 1564 | 1531 | 878 | 262 |
+| Today | 609 | 1582 | 1578 | 1594 | 1602 | **1615** |
+| Room | 519 | 1569 | 1578 | 1554 | 988 | 829 |
+| Room and #71 | 520 | 1574 | 1570 | 1028 | 292 | 263 |
+| Room and carrying | 435 | 1560 | 1565 | 1531 | 879 | 262 |
 
 Today "everyone outside" brings home the most, in the engine too: 10,593 food against 8,105 at 0.35 (3 worlds, 10
-minutes, default food). With room it is a bad choice, because nobody at home digs. So #71 is not needed for that: food only does the same in the third round.
-In this JavaScript model, room takes about 13% more time per tick than today, and carrying 28% more than room.
+minutes, default food; "Engine, field" in the [results](nest-space-results.txt)). With room it is a bad choice, because nobody at home digs. So #71 is not needed for that: food only does the same in the third round.
 
 ## Limits
 
