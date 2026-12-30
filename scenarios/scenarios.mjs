@@ -52,7 +52,7 @@ import {
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 22;
+export const RULES_VERSION = 23;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
@@ -2158,6 +2158,124 @@ export const nestWalkScenario = scenario({
   },
 });
 
+// ---------------------------------------------------------------------------
+// 17. nest-room (issue 29). Written before the engine had it.
+// ---------------------------------------------------------------------------
+// Key 32 = 1: food lies in the cells of the nest. The test is docs/research/nest-room-build.md.
+const ROOM_KEY = 32;
+// The ten fixed seeds 101 to 110 are the worlds 301 to 310.
+const ROOM_SEED_OFFSET = 200;
+const ROOM_SAMPLE = 100;
+const ROOM_PER_CELL = 8;
+// ant_read_nest: an open cell.
+const CELL_IS_OPEN = 1;
+
+/**
+ * One colony with these values of keys 21, 31 and 32, or null if the engine refuses key 32. With `watch`, the
+ * cells are checked every 100 ticks.
+ */
+function roomRun(engine, seed, quick, { dig, walk, room }, watch) {
+  const { width, height } = worldDims(quick);
+  const w = createOrThrow(engine, {
+    seed: seed + ROOM_SEED_OFFSET, width, height, maxAnts: WALK_MAX_ANTS, colonies: 1,
+  });
+  try {
+    assertSet(w, 0, SETTING.FOOD_SPAWN, 0.2, "FOOD_SPAWN");
+    assertSet(w, 0, SETTING.FORAGER_SHARE, 0.35, "FORAGER_SHARE");
+    if (!w.set(0, 21, dig)) throw new Error("the engine refused key 21");
+    if (walk && !w.set(0, WALK_KEY, 1)) return null;
+    if (room && !w.set(0, ROOM_KEY, 1)) return null;
+    const ticks = quick ? QUICK_WALK_TICKS : WALK_TICKS;
+    const from = ticks - (quick ? QUICK_WALK_WINDOW : WALK_WINDOW);
+    const stats = new Float32Array(23);
+    const cells = new Uint8Array(NEST_COLS * NEST_ROWS);
+    const food = new Uint8Array(NEST_COLS * NEST_ROWS);
+    let atFrom = 0;
+    let samples = 0;
+    let over = 0;
+    let buried = 0;
+    let unequal = 0;
+    for (let t = ROOM_SAMPLE; t <= ticks; t += ROOM_SAMPLE) {
+      w.step(ROOM_SAMPLE);
+      const s = readStatsOrThrow(w, 0, stats);
+      if (t === from) atFrom = s[21] * 16777216 + s[22];
+      if (!watch) continue;
+      if (w.readNest(0, cells) !== cells.length || w.readNestFood(0, food) !== food.length) {
+        throw new Error("the nest reads gave nothing");
+      }
+      let loads = 0;
+      for (let i = 0; i < food.length; i++) {
+        loads += food[i];
+        if (food[i] > ROOM_PER_CELL) over++;
+        if (food[i] > 0 && cells[i] !== CELL_IS_OPEN) buried++;
+      }
+      const more = loads - s[STAT.FOOD_STORED];
+      if (!(more >= -0.001 && more <= 1.001)) unequal++;
+      samples++;
+    }
+    const s = readStatsOrThrow(w, 0, stats);
+    return {
+      adults: (s[21] * 16777216 + s[22] - atFrom) / (ticks - from),
+      food: s[STAT.TOTAL_FOOD_DELIVERED],
+      hash: String(w.hash()),
+      samples, over, buried, unequal,
+    };
+  } finally {
+    w.free();
+  }
+}
+
+export const nestRoomScenario = scenario({
+  name: "nest-room",
+  passRule:
+    "one colony, 1024x640, maxAnts 5000, worlds 301 to 310, 18000 ticks, key 2 = 0.2, key 5 = 0.35; room = keys 21 = 1, 31 = 1, 32 = 1; no digging = 21 = 3, 31 = 1, 32 = 1; walking = 21 = 1, 31 = 1: in >= 80% seeds room has >= 10% more mean adults over the last 3000 ticks than no digging; in >= 80% seeds, both, room has >= 80% of the adults and >= 90% of the food delivered of walking; in every seed, room: the same ant_hash twice, and every 100 ticks no cell above 8, food only in open cells and loads in the cells minus the store between -0.001 and 1.001",
+  runSeed(engine, seed, quick) {
+    const keys = { dig: 1, walk: true, room: true };
+    const room = roomRun(engine, seed, quick, keys, true);
+    if (!room) return { seed, refused: true };
+    const again = roomRun(engine, seed, quick, keys, false);
+    const still = roomRun(engine, seed, quick, { dig: 3, walk: true, room: true }, false);
+    const walking = roomRun(engine, seed, quick, { dig: 1, walk: true, room: false }, false);
+    // Reported, not judged: digging only, as the page starts a colony.
+    const today = roomRun(engine, seed, quick, { dig: 1, walk: false, room: false }, false);
+    return { seed, room, again: again.hash, still, walking, today };
+  },
+  aggregate(perSeed) {
+    const names = ["diggingGivesAnts", "keepsAntsAndFood", "repeatable", "cellsHold"];
+    const refused = perSeed.filter((r) => r.refused).length;
+    if (refused) {
+      return {
+        clauses: Object.fromEntries(names.map((name) => [name, false])),
+        summary: `the engine has no places for food: it refused key 32 in ${refused}/${perSeed.length} seeds`,
+        metrics: {},
+      };
+    }
+    const gains = (r) => r.room.adults >= 1.1 * r.still.adults;
+    const kept = (r) => r.room.adults >= 0.8 * r.walking.adults && r.room.food >= 0.9 * r.walking.food;
+    const total = (key) => perSeed.reduce((a, r) => a + r.room[key], 0);
+    const same = perSeed.filter((r) => r.room.hash === r.again).length;
+    const worlds = perSeed
+      .map((r) =>
+        `${r.seed + ROOM_SEED_OFFSET}: adults ${[r.room, r.still, r.walking, r.today].map((x) => fmt(x.adults, 1)).join("/")}, ` +
+        `food ${[r.room, r.still, r.walking, r.today].map((x) => fmt(x.food, 0)).join("/")}`)
+      .join("; ");
+    return {
+      clauses: {
+        diggingGivesAnts: atLeast(perSeed, 0.8, gains),
+        keepsAntsAndFood: atLeast(perSeed, 0.8, kept),
+        repeatable: same === perSeed.length,
+        cellsHold: total("samples") > 0 && total("over") + total("buried") + total("unequal") === 0,
+      },
+      summary:
+        `digging gives 10% more adults in ${perSeed.filter(gains).length}/${perSeed.length}; ants and food of walking kept in ` +
+        `${perSeed.filter(kept).length}/${perSeed.length}; same hash twice ${same}/${perSeed.length}; in ${total("samples")} samples ` +
+        `${total("over")} cells above 8, ${total("buried")} with food and not open, ${total("unequal")} counts unlike the store; ` +
+        `room/no digging/walking/today: ${worlds}`,
+      metrics: { gains: perSeed.filter(gains).length, kept: perSeed.filter(kept).length },
+    };
+  },
+});
+
 export const ALL_SCENARIOS = [
   determinismScenario,
   trailScenario,
@@ -2175,4 +2293,5 @@ export const ALL_SCENARIOS = [
   turnAtEdgesScenario,
   nursesScenario,
   nestWalkScenario,
+  nestRoomScenario,
 ];

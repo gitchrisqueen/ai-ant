@@ -215,3 +215,22 @@ same world. It expects no gain, only no loss. It needs all four:
 The last three are judged with key 31 at 1.
 
 It is listed as a known failure because the engine refuses key 31.
+
+## nest-room
+
+The pass test of the second step of [issue 29](https://github.com/gitchrisqueen/ai-ant/issues/29), written before
+the engine had it: food lies in the cells of the nest (key 32). One colony on 1024 x 640, `maxAnts` 5000, worlds
+301 to 310, 18,000 ticks, key 2 at 0.2, key 5 at 0.35. Each world is run as **room** (keys 21, 31 and 32 at 1),
+**no digging** (21 at 3, so no ant senses another and none digs) and **walking** (21 and 31 at 1). Adults are the
+mean over the last 3,000 ticks. It needs all four:
+
+- **Digging gives ants.** In at least 8 of 10 worlds, room has at least 10% more adults than no digging.
+- **Keeps ants and food.** In at least 8 of 10 worlds, both: room has at least 80% of the adults and 90% of the food
+  delivered of walking.
+- **Repeatable.** In all 10, room gives the same `ant_hash` twice.
+- **Cells hold.** In all 10, room, every 100 ticks: no cell above 8 loads, food only in open cells, and the loads in
+  the cells minus the store between -0.001 and 1.001.
+
+A run with digging only (key 21 at 1) is reported beside them and not judged.
+
+It is listed as a known failure because the engine refuses key 32.
