@@ -269,3 +269,7 @@ test("a live site that is not judged, because a release run is going, closes not
   assert.match(out, /live site does not pass/);
   assert.deepEqual(host.writes(), []);
 });
+
+test("a cancelled or skipped run does not turn a green one red", async () => {
+  for (const conclusion of ["cancelled", "skipped"]) assert.deepEqual(await failed({ ci: [run(conclusion), run("success", 2)] }), []);
+});
