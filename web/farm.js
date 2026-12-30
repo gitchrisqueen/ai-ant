@@ -145,7 +145,7 @@ function soilSheet(doc, theme) {
 }
 
 // --- The soil picture of one view, in cell units ---
-const smoothTop = (heights, x) => ((heights[x - 1] ?? 0) + 2 * heights[x] + (heights[x + 1] ?? 0)) / 4;
+export const smoothTop = (heights, x) => ((heights[x - 1] ?? 0) + 2 * heights[x] + (heights[x + 1] ?? 0)) / 4;
 
 function drawSky(ctx, T, x, y, w, h) {
   if (y >= SURFACE) return;
@@ -241,8 +241,8 @@ function drawHeaps(ctx, T, heights) {
 }
 
 // Where the middle of an open cell is drawn: a little off the grid, so that walls are not ruled lines.
-const holeX = (x, y) => x + 0.5 + (noise(x, y) - 0.5) * 0.34;
-const holeY = (x, y) => y + 0.5 + (noise(y + 77, x) - 0.5) * 0.34;
+export const holeX = (x, y) => x + 0.5 + (noise(x, y) - 0.5) * 0.34;
+export const holeY = (x, y) => y + 0.5 + (noise(y + 77, x) - 0.5) * 0.34;
 
 function link(ctx, ax, ay, bx, by) {
   ctx.moveTo(holeX(ax, ay), holeY(ax, ay));
@@ -750,6 +750,14 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
   view.w = camera.view.w * base.w;
   view.h = camera.view.h * base.h;
   const ppc = sw / view.w;
+  const rendered3d = farm.render3d ? farm.render3d(farm, colony, layout.slab, dpr, dt) : null;
+  if (rendered3d && rendered3d.ok) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, sw, sh);
+    drawRooms(ctx, doc, colony, layout.rooms, theme, dpr);
+    const growing = camera.zoom === 1 && !nest.reducedMotion && Math.abs(farm.target.w - base.w) + Math.abs(farm.target.y - base.y) > 0.05;
+    return growing || gliding || Boolean(rendered3d.moving);
+  }
   if (stale(farm, theme, ppc, nest.now) && !paintCache(farm, doc, nest, theme, sw, nest.now)) return;
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -870,6 +878,11 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   const out = button("−", "Zoom out of the nest", () => camera.zoomAt(0.5, 0.5, 1 / 1.5));
   const closer = button("+", "Zoom into the nest", () => camera.zoomAt(0.5, 0.5, 1.5));
   const whole = button("Fit", "Fit whole nest", () => camera.reset());
+  const reset3d = button("Reset", "Return to start 3D view", () => {
+    camera.reset();
+    farm.reset3d?.();
+  });
+  reset3d.hidden = true;
   group.hidden = true;
   frame.append(group);
   // One line under the picture: the inspected ant is not in the part of the nest that is shown.
@@ -904,6 +917,11 @@ export function attachFarmControls(doc, canvas, frame, changed) {
     if (!farm.nest || !farm.slab) return;
     const p = at(clientX, clientY);
     if (p.fy >= 1 || p.fx >= 1) return; // the rooms
+    if (farm.is3d?.()) {
+      const found3d = farm.pick3d?.(p.fx, p.fy) ?? -1;
+      if (found3d > 0) farm.onPick?.(found3d);
+      return;
+    }
     const found = pickCell(farm.view.x + p.fx * farm.view.w, farm.view.y + p.fy * farm.view.h, 14);
     if (found > 0) farm.onPick?.(found);
   }
@@ -926,10 +944,13 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   }
 
   function show() {
+    const in3d = Boolean(farm.is3d?.());
     out.disabled = whole.disabled = camera.zoom === 1;
     closer.disabled = camera.zoom >= MAX_ZOOM;
-    // One finger scrolls the page until the view is close; then it moves the view.
-    if (canvas.style) canvas.style.touchAction = !on ? "" : camera.zoom === 1 ? "pan-y" : "none";
+    reset3d.hidden = !in3d;
+    reset3d.disabled = camera.zoom === 1 && Boolean(farm.is3dAtStart?.());
+    // One finger scrolls the page until the view is close or tilted in 3D; then it moves the view.
+    if (canvas.style) canvas.style.touchAction = !on ? "" : in3d || camera.zoom > 1 ? "none" : "pan-y";
   }
 
   farm.onReset = show;
@@ -948,20 +969,32 @@ export function attachFarmControls(doc, canvas, frame, changed) {
     const r = slabSize();
     return { fx: clamp((clientX - r.left) / r.width, 0, 1), fy: clamp((clientY - r.top) / r.height, 0, 1) };
   };
-  // The buttons stay over the soil.
+  // The buttons stay over the soil and wrap cleanly if the slab is narrow.
   farm.onLayout = (layout) => {
-    if (group.style) group.style.right = `${(layout.rooms.upright ? layout.rooms.w : 0) + 6}px`;
+    if (group.style) {
+      group.style.right = `${(layout.rooms.upright ? layout.rooms.w : 0) + 6}px`;
+      group.style.maxWidth = `${Math.max(80, layout.slab.w - 12)}px`;
+    }
   };
 
   canvas.addEventListener("keydown", (ev) => {
     if (!on || ev.altKey || ev.ctrlKey || ev.metaKey) return;
     const arrow = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[ev.key];
+    const in3d = Boolean(farm.is3d?.());
+    const keyLower = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
     if (arrow && farm.slab) {
       const step = (farm.view.w / 24) * (ev.shiftKey ? 4 : 1);
       pointTo(-arrow[0] * step, -arrow[1] * step);
     } else if (ev.key === "Enter" && farm.nest && farm.slab) {
       pointTo(0, 0);
       farm.onPick?.(pickCell(cursor.x, cursor.y, 18));
+    } else if (in3d && (keyLower === "a" || keyLower === "j")) farm.turn3d?.(-0.12, 0);
+    else if (in3d && (keyLower === "d" || keyLower === "l")) farm.turn3d?.(0.12, 0);
+    else if (in3d && (keyLower === "w" || keyLower === "i")) farm.turn3d?.(0, 0.1);
+    else if (in3d && (keyLower === "s" || keyLower === "k")) farm.turn3d?.(0, -0.1);
+    else if (in3d && ev.key === "Home") {
+      camera.reset();
+      farm.reset3d?.();
     }
     else if (ev.key === "+" || ev.key === "=") camera.zoomAt(0.5, 0.5, 1.5);
     else if (ev.key === "-" || ev.key === "_") camera.zoomAt(0.5, 0.5, 1 / 1.5);
@@ -983,7 +1016,8 @@ export function attachFarmControls(doc, canvas, frame, changed) {
     }
     ev.preventDefault();
     const pixels = ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 400 : 1);
-    const p = at(ev.clientX, ev.clientY);
+    let p = at(ev.clientX, ev.clientY);
+    if (farm.is3d?.()) p = farm.unproject3d?.(p.fx, p.fy) ?? p;
     camera.zoomAt(p.fx, p.fy, Math.exp(-clamp(pixels, -120, 120) * (modified ? 0.01 : 0.002)));
     moved();
   }, { passive: false });
@@ -997,16 +1031,22 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   const pointers = new Map();
   let press = null; // where one finger or button went down, until it has moved
   let dragFrom = null; // where two fingers began
+  let dragMode = "pan"; // "pan" or "orbit" (in 3D)
   const spread = () => {
     const [a, b] = [...pointers.values()];
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.hypot(a.x - b.x, a.y - b.y) };
   };
+  canvas.addEventListener("contextmenu", (ev) => {
+    if (on && farm.is3d?.()) ev.preventDefault();
+  });
   canvas.addEventListener("pointerdown", (ev) => {
-    if (!on || (ev.pointerType === "mouse" && ev.button !== 0 && ev.button !== 1)) return;
+    const in3d = Boolean(farm.is3d?.());
+    if (!on || (ev.pointerType === "mouse" && ev.button !== 0 && ev.button !== 1 && !(in3d && ev.button === 2))) return;
     cursor.shown = false;
     canvas.setPointerCapture?.(ev.pointerId);
     pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-    press = pointers.size === 1 ? { id: ev.pointerId, x: ev.clientX, y: ev.clientY, travel: 0 } : null;
+    dragMode = in3d && (ev.button === 2 || ev.shiftKey || camera.zoom === 1) ? "orbit" : "pan";
+    press = pointers.size === 1 && ev.button !== 2 ? { id: ev.pointerId, x: ev.clientX, y: ev.clientY, travel: 0 } : null;
     if (pointers.size === 2) dragFrom = spread();
   });
   canvas.addEventListener("pointermove", (ev) => {
@@ -1019,15 +1059,20 @@ export function attachFarmControls(doc, canvas, frame, changed) {
       const after = spread();
       if (dragFrom && isTwoFingerDrag(dragFrom, after)) letGo(); // a pinch in place only zooms
       camera.pan((after.x - before.x) / rect.width, (after.y - before.y) / rect.height);
-      const p = at(after.x, after.y);
+      let p = at(after.x, after.y);
+      if (farm.is3d?.()) p = farm.unproject3d?.(p.fx, p.fy) ?? p;
       if (before.gap > 0) camera.zoomAt(p.fx, p.fy, after.gap / before.gap);
     } else {
       pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       if (press && press.id === ev.pointerId) {
         press.travel = Math.max(press.travel, Math.hypot(ev.clientX - press.x, ev.clientY - press.y));
-        if (press.travel > 6) letGo();
+        if (dragMode === "pan" && press.travel > 6) letGo();
       }
-      camera.pan((ev.clientX - last.x) / rect.width, (ev.clientY - last.y) / rect.height);
+      if (dragMode === "orbit" && farm.is3d?.()) {
+        farm.turn3d?.(-((ev.clientX - last.x) / Math.max(1, rect.width)) * 2.2, ((ev.clientY - last.y) / Math.max(1, rect.height)) * 1.8);
+      } else {
+        camera.pan((ev.clientX - last.x) / rect.width, (ev.clientY - last.y) / rect.height);
+      }
     }
     moved();
   });
@@ -1045,6 +1090,7 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   return {
     group,
     lines: [line],
+    sync: show,
     set(next) {
       on = next;
       group.hidden = !next;

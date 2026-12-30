@@ -2270,6 +2270,23 @@ button.term-link:hover:not(:disabled) {
   display: none;
 }
 
+.nest-mode-switch button {
+  padding: 4px 8px;
+}
+
+.nest-3d-note,
+.nest-mode-status {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.nest-3d-note[hidden],
+.nest-mode-status:empty {
+  display: none;
+}
+
 /* Shows or hides a panel, so it is marked but not filled like a chosen tool */
 .nest-toggle[aria-pressed="true"] {
   background: var(--btn-bg);
@@ -2314,8 +2331,29 @@ button.term-link:hover:not(:disabled) {
   height: 100%;
 }
 
+.nest-canvas-3d {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.nest-canvas-3d[hidden] {
+  display: none;
+}
+
 .nest-frame.is-farm {
   overflow: hidden;
+}
+
+.nest-canvas:focus-visible {
+  outline-offset: -3px;
+}
+
+.nest-frame:has(.nest-canvas:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .nest-dig {
@@ -2338,14 +2376,37 @@ button.term-link:hover:not(:disabled) {
   display: none;
 }
 
-/* Settings takes width from the stage: tighten, so that the nest's heading and "Nest view" keep their rows. */
+/* Desktop: keep the panel header (title, colony switch, Flat/3D switch, Close) on one row at 1440 wide. */
 @media (min-width: 1025px) {
+  .nest-head {
+    gap: 4px 5px;
+  }
+
+  .nest-title {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+
+  .nest-switch button,
+  .nest-mode-switch button {
+    padding: 3px 6px;
+    font-size: 11.5px;
+    min-height: 28px;
+  }
+
+  .nest-close {
+    padding: 2px 7px;
+    font-size: 11.5px;
+    min-height: 28px;
+  }
+
   .workspace.has-settings .nest-head {
     column-gap: 4px;
   }
 
-  .workspace.has-settings .nest-switch button {
-    padding-inline: 6px;
+  .workspace.has-settings .nest-switch button,
+  .workspace.has-settings .nest-mode-switch button {
+    padding-inline: 5px;
   }
 
   .workspace.has-settings .field-tools {
@@ -2366,7 +2427,10 @@ button.term-link:hover:not(:disabled) {
   position: absolute;
   right: 6px;
   top: 6px;
+  z-index: 2;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 4px;
 }
 
@@ -2472,8 +2536,16 @@ button.term-link:hover:not(:disabled) {
     inset: -3px 0 -10px;
   }
 
+  .nest-switch button,
+  .nest-mode-switch button,
   .nest-close,
   .nest-dig {
+    min-height: 44px;
+  }
+
+  .nest-mode-switch button,
+  .nest-zoom button {
+    min-width: 44px;
     min-height: 44px;
   }
 }
@@ -2526,7 +2598,9 @@ button.term-link:hover:not(:disabled) {
   .first-steps p,
   .first-steps strong,
   .nest-hint,
-  .nest-note {
+  .nest-note,
+  .nest-3d-note,
+  .nest-mode-status {
     font-size: 16px;
   }
 
@@ -2547,7 +2621,9 @@ button.term-link:hover:not(:disabled) {
 #inheritance-note,
 .inst-section p,
 .nest-note,
-.nest-hint {
+.nest-hint,
+.nest-3d-note,
+.nest-mode-status {
   max-width: 60ch;
 }
 

@@ -523,6 +523,7 @@ async function boot() {
       reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
       version: state.version,
       // The stand-in cannot dig, and a watched match takes no changes.
+      isStandin: loaded.isStandin,
       canDig: !loaded.isStandin && !state.watch,
       digging: state.dig,
       stats0,
@@ -703,7 +704,13 @@ async function boot() {
     // The button that ends it has its own handler: ended here first, it would act as the next step's button
     window.addEventListener(type, (ev) => { if (!btnTip.contains(ev.target)) endFastStart(); }, true);
   }
-  document.addEventListener("visibilitychange", () => { if (document.hidden) endFastStart(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) endFastStart();
+    else {
+      nestView.invalidate();
+      updateNest(true);
+    }
+  });
   btnTipsHide.addEventListener("click", () => {
     tipsHidden = true;
     try { window.localStorage.setItem(TIPS_KEY, "1"); } catch {}
