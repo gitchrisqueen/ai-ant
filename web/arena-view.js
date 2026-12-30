@@ -7,6 +7,7 @@ import {
   engineProblem,
   standing,
   outcome,
+  ruleTexts,
   readResults,
   encodeLink,
   decodeLink,
@@ -37,6 +38,7 @@ const MAY_DIFFER = "The match still plays, but it may not end the same way as wh
 export const OTHER_ENGINE_MSG = `This match link was made with another version of the simulation. ${MAY_DIFFER}`;
 export const NO_ENGINE_MSG = `This match link does not say which version of the simulation it was made with. ${MAY_DIFFER}`;
 export const SLIDERS_INVALID_MSG = "Fix the setup to use the sliders";
+export const SLIDERS_RULES_MSG = "The sliders are for setups without rules. Change this one in its text below.";
 export const GENES_ADDED_MSG =
   "Moving Ant walking speed added a list called “genes” to that colony’s setup text. To go back, delete that whole list there. Picking an example replaces the whole setup.";
 
@@ -143,13 +145,14 @@ export function mountArenaViewer(page) {
   function syncSliders(side, entry) {
     const ui = sideUi[side];
     if (!ui || SLIDER_KEYS.some((k) => !ui.sliders[k] || !ui.outputs[k])) return;
-    const values = entry ? sliderValuesFromEntry(entry) : null;
+    const withRules = entry?.format === 2;
+    const values = entry && !withRules ? sliderValuesFromEntry(entry) : null;
     for (const k of SLIDER_KEYS) {
       ui.sliders[k].disabled = !values;
       if (values) ui.sliders[k].value = String(values[k]);
       ui.outputs[k].textContent = values ? formatSliderValue(values[k]) : "—";
     }
-    if (ui.statusEl) ui.statusEl.textContent = values ? "" : SLIDERS_INVALID_MSG;
+    if (ui.statusEl) ui.statusEl.textContent = values ? "" : withRules ? SLIDERS_RULES_MSG : SLIDERS_INVALID_MSG;
   }
 
   const genesNote = el("arena-genes-note");
@@ -210,8 +213,22 @@ export function mountArenaViewer(page) {
     const put = (node, text) => {
       if (node.textContent !== text) node.textContent = text;
     };
+    // Which rule is on. Every text a colony can show is there, and only one is seen, so the bar keeps its height.
+    // Not read aloud: it changes often.
+    const ruleLines = [a, b].map((entry, i) => {
+      const line = el(`watch-rule-${i}`);
+      const texts = entry.format === 2 && entry.nest.length && !(solo && i === 1) ? ruleTexts(entry) : [];
+      const spans = texts.map((text) => {
+        const span = document.createElement("span");
+        span.textContent = text;
+        return span;
+      });
+      line.replaceChildren(...spans);
+      line.hidden = !spans.length;
+      return spans;
+    });
     let drawn = -Infinity;
-    const onStep = ({ tick, stats, result }) => {
+    const onStep = ({ tick, stats, result, ruleOn }) => {
       // At the pace of the other numbers on the page; the end is always shown
       if (result || performance.now() - drawn >= 160) {
         drawn = performance.now();
@@ -220,6 +237,13 @@ export function mountArenaViewer(page) {
         cells.forEach(({ food, ants }, i) => {
           put(food, String(Math.round(stats[i][10])));
           put(ants, ` food · ${Math.round(stats[i][1])} ants`);
+        });
+        ruleLines.forEach((spans, i) => {
+          const on = (ruleOn[i] ?? -1) + 1;
+          spans.forEach((span, k) => {
+            const name = k === on ? "is-on" : "";
+            if (span.className !== name) span.className = name;
+          });
         });
       }
       const score = arena.scoreColonies(stats[0], stats[1]);
@@ -258,7 +282,7 @@ export function mountArenaViewer(page) {
     el("watch-details").classList.add("hidden");
     // A world of the four is smaller than the page's field: its scent map is padded, and the view closes in on it.
     const drawn_ = world ? padScent(watch.world, world.width, world.height, MATCH_WIDTH >> 2) : watch.world;
-    page.showMatch(drawn_, [a.brain, b.brain], () => show(current, arena), world);
+    page.showMatch(drawn_, [a.brain ?? 0, b.brain ?? 0], () => show(current, arena), world);
     bar.classList.remove("hidden"); // first, so that the status is read aloud
     foot.classList.remove("hidden");
     if (note) el("watch-verdict").textContent = note; // once the bar shows, so that it is read aloud

@@ -15,6 +15,26 @@ const STATS = 20;
 const WORKERS_BRED = "it was made when workers still bred, and this version has one queen per colony";
 
 const object = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+// The rules number of a match of these setups: a strategy with rules (entry format 2) is played with rules 2.
+const rulesOf = (...entries) => (entries.some((entry) => entry.format === 2) ? 2 : 1);
+const BAD_RULES = "its rules number does not fit its setups";
+
+// The words of a condition, for each sense when it is above and when it is below the limit.
+const CONDITION_WORDS = Object.freeze({
+  hungry_larvae: { ">": "too many larvae wait", "<": "few larvae wait" },
+  store_per_ant: { ">": "much food is stored", "<": "little food is stored" },
+  income_per_ant: { ">": "much food comes in", "<": "little food comes in" },
+  losses: { ">": "many ants die young", "<": "few ants die young" },
+});
+
+/** What the page can say of a strategy's rules: "No rule is on" first, then one line for each rule. */
+export function ruleTexts({ nest }) {
+  const words = (condition) => {
+    const [sense, op] = condition.split(" ");
+    return CONDITION_WORDS[sense][op];
+  };
+  return ["No rule is on", ...nest.map((rule, i) => `Rule ${i + 1} is on: ${rule.if.map(words).join(" and ")}`)];
+}
 const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 
 /** The options that all matches of a file share, taken field by field, or an error. */
@@ -66,7 +86,7 @@ export function createWatch(arena, engine, a, b, spec, onStep = () => {}) {
   function report() {
     match.world.readStats(0, stats[0]);
     match.world.readStats(1, stats[1]);
-    onStep({ tick, stats, result });
+    onStep({ tick, stats, result, ruleOn: [match.ruleOn(0), match.ruleOn(1)] });
   }
   const world = {
     ...match.world,
@@ -148,6 +168,7 @@ export function readResults(arena, text) {
     return refuse(`the page can only draw a ${MATCH_WIDTH}×${MATCH_HEIGHT} world; check this file with node arena/cli.mjs verify`);
   }
   const setups = new Map();
+  const rules = matchSettings.rules ?? 1;
   for (const item of entries) {
     const checked = checkSetup(arena, object(item) ? item.entry : null);
     if (!checked) return refuse(SETUP_REFUSED);
@@ -166,10 +187,13 @@ export function readResults(arena, text) {
     if (typeof m.ant_hash !== "string" || !/^[0-9a-f]{16}$/.test(m.ant_hash)) return bad("it has no final hash");
     if (![m.scoreA, m.scoreB, m.foodA, m.foodB].every(Number.isFinite)) return bad("it has no score");
     if (!["a", "b", "draw"].includes(m.winner)) return bad("it has no winner");
+    // One file has one rules number.
+    if ((rules !== 1 && rules !== 2) || rulesOf(a, b) > rules) return bad(BAD_RULES);
     const why = runError(m.seed, m.ticks);
     if (why) return bad(why);
     const recorded = { hash: m.ant_hash, winner: m.winner, scoreA: m.scoreA, scoreB: m.scoreB, foodA: m.foodA, foodB: m.foodB };
-    rows.push({ a, b, spec: { seed: m.seed, ticks: m.ticks, ...shared.spec }, recorded });
+    const spec = { seed: m.seed, ticks: m.ticks, ...shared.spec, ...(rules === 2 ? { rules } : {}) };
+    rows.push({ a, b, spec, recorded });
   }
   const moduleSha256 = typeof data.moduleSha256 === "string" ? data.moduleSha256 : null;
   return { rows, moduleSha256 };
@@ -193,8 +217,9 @@ export function dropMatchAddress(location, history) {
 
 /** The part of an address that opens this match, or null if it would not be small. Notes are left out. */
 export function encodeLink(a, b, spec) {
-  const bare = ({ notes: _notes, ...entry }) => entry;
-  const link = LINK_PREFIX + toBase64Url(JSON.stringify({ ...spec, a: bare(a), b: bare(b) }));
+  const bare = ({ notes: _notes, why: _why, ...entry }) =>
+    entry.format === 2 ? { ...entry, nest: entry.nest.map(({ why: _reason, ...rule }) => rule) } : entry;
+  const link = LINK_PREFIX + toBase64Url(JSON.stringify({ ...spec, rules: rulesOf(a, b), a: bare(a), b: bare(b) }));
   return link.length <= MAX_LINK_CHARS ? link : null;
 }
 
@@ -220,6 +245,8 @@ export function decodeLink(arena, hash) {
   const a = checkSetup(arena, data.a);
   const b = checkSetup(arena, data.b);
   if (!a || !b) return refuse(SETUP_REFUSED);
+  // A link without a number is from before there were two.
+  if ((data.rules ?? 1) !== rulesOf(a.entry, b.entry)) return refuse(BAD_RULES);
   const named = typeof data.build === "string" ? { build: data.build } : {};
   return { a: a.entry, b: b.entry, spec: { seed: data.seed, ticks: data.ticks, ...shared.spec }, ...named };
 }

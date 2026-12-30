@@ -120,8 +120,16 @@ node --test arena/test/arena.test.mjs
 ## Strategies with rules
 
 Entry format 2 is a body and up to 4 if-then rules that set the share of ants outside. It is described in
-[scoring/README.md](scoring/README.md#strategies-entry-format-2). The page and `arena/cli.mjs` do not read it yet.
+[scoring/README.md](scoring/README.md#strategies-entry-format-2). The page and `arena/cli.mjs` read it.
+A match with such an entry is played with rules 2 ([contract](../docs/contract.md#strategies-with-rules)).
 Format 1, above, is unchanged.
+
+The page's button "Copy the rules for your AI" copies [`web/strategy-rules.txt`](../web/strategy-rules.txt).
+
+```bash
+node arena/score-answers.mjs answers/     # each *.json against 50 random strategies, on new seeds
+node arena/measure-senses.mjs             # the usual values of the four senses, as the rules text gives them
+```
 
 `node arena/strategies-pass.mjs` searches for the best strategy and the best fixed setup and compares them on new seeds
 (the pass test of issue 72). It takes CPU hours. The plan and the pass rules are at the top of the file.

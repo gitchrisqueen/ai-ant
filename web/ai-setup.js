@@ -3,7 +3,8 @@
 
 /**
  * `setup` is arena/setup.js. `useEntry(side, entry)` puts the entry into that colony's setup.
- * `isStandin`: the engine did not load, so no match can be played.
+ * `isStandin`: the engine did not load, so no match can be played. `strategyText` is the text to copy, strategy-rules.txt:
+ * without it the button copies the rules of format 1.
  */
 export function mountAiSetup(options) {
   for (const side of ["a", "b"]) {
@@ -16,7 +17,7 @@ export function mountAiSetup(options) {
   }
 }
 
-function mountColony(side, { setup, checkEntry, useEntry, isStandin = false }) {
+function mountColony(side, { setup, checkEntry, useEntry, isStandin = false, strategyText = "" }) {
   const el = (id) => document.getElementById(id);
   const colony = side.toUpperCase();
   const block = el(`arena-ai-${side}`);
@@ -31,7 +32,7 @@ function mountColony(side, { setup, checkEntry, useEntry, isStandin = false }) {
   };
 
   el(`arena-ai-copy-${side}`).addEventListener("click", async () => {
-    const text = setup.rulesText();
+    const text = strategyText || setup.rulesText();
     try {
       await navigator.clipboard.writeText(text);
       rules.hidden = true;
@@ -66,7 +67,8 @@ function mountColony(side, { setup, checkEntry, useEntry, isStandin = false }) {
       : `Loaded “${entry.name}” into Colony ${colony}. Press Watch match.`;
     const lines = [loaded, `Numbers: ${setup.numbersOf(entry).join(", ")}.`];
     if (defaulted.length) lines.push(`Left out, so the default is used: ${defaulted.join(", ")}.`);
-    if (entry.notes) lines.push(`The AI’s reason: ${entry.notes}`);
+    const reason = entry.notes ?? entry.why;
+    if (reason) lines.push(`The AI’s reason: ${reason}`);
     say("", lines.join("\n"));
   });
 
