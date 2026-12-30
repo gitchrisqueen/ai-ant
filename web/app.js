@@ -22,7 +22,10 @@ import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay, stepFrame } from "./runlog.js";
 import { createPending } from "./pending.js";
 import { createComparison, MATCH } from "./comparison.js";
-import { howFar, leaveLink, sayCopied, clockTime, tabStops, linkReplay, moduleBuild, openShared, dropColonyLink } from "./link-notice.js";
+import {
+  howFar, keepFocus, leaveLink, sayCopied, clockTime, tabStops, linkReplay, moduleBuild, openShared, dropColonyLink,
+  LINK_CHECKING, LINK_STOPPED, NO_ENGINE,
+} from "./link-notice.js";
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withDigging, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
 import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
@@ -182,16 +185,19 @@ async function boot() {
   const linkStatus = document.getElementById("link-status");
   const linkProgress = document.getElementById("link-progress");
   const btnLinkStop = document.getElementById("btn-link-stop");
+  // A button of the notice that goes away while it has focus hands it on: to Close, else to Copy link or the view
+  const afterNotice = ["btn-link-close", "btn-copy-link", "colony-canvas", "btn-settings-close", "btn-settings", "btn-menu"];
+  const holdFocus = (change) =>
+    keepFocus(document.getElementById("link-notice"), afterNotice.map((id) => document.getElementById(id)), change);
   const pending = createPending((busy) => {
     const link = busy && pending.line === linkStatus;
     btnCheckStop.classList.toggle("hidden", !busy || link);
-    btnLinkStop.classList.toggle("hidden", !link);
+    holdFocus(() => btnLinkStop.classList.toggle("hidden", !link));
     linkProgress.textContent = "";
   });
-  for (const button of [btnCheckStop, btnLinkStop]) {
-    button.addEventListener("click", () => pending.cancel("Stopped. Nothing was changed."));
-  }
-  document.getElementById("btn-link-close").addEventListener("click", () => (linkStatus.textContent = ""));
+  btnCheckStop.addEventListener("click", () => pending.cancel("Stopped. Nothing was changed."));
+  btnLinkStop.addEventListener("click", () => pending.cancel(LINK_STOPPED));
+  document.getElementById("btn-link-close").addEventListener("click", () => holdFocus(() => (linkStatus.textContent = "")));
   let turn = 0; // counts the addresses followed, so that an older one that was still loading gives way
   window.addEventListener("hashchange", () => turn++);
   // Break the colony: the button, its one line of answer and its chart
@@ -281,7 +287,7 @@ async function boot() {
     if (state.watch || btnBreak.getAttribute("aria-disabled") === "true") return;
     if (colonyEnd.stopped) return sayBreak("The colony has died out. Nothing was removed.");
     if (stratSlots.some((slot) => slot.mode !== "off")) {
-      return sayBreak("Turn the strategist off first: it would change this colony and not the copy. Nothing was removed.");
+      return sayBreak("Set the Strategist to Off in Settings first: it would change your colony and not the copy. Nothing was removed.");
     }
     try {
       // A replay goes on until the first removal is taken: command() ends it then
@@ -620,7 +626,7 @@ async function boot() {
   function showTips() {
     const fast = fastSince !== null;
     firstSteps.classList.toggle("is-fast", fast);
-    firstSteps.hidden = colonyEnd?.stopped || (!fast && (tipsHidden || Boolean(state.replay))); // no tips for the dead
+    firstSteps.hidden = colonyEnd?.stopped || (!fast && (breakMode || tipsHidden || Boolean(state.replay))); // no tips for the dead
     const tip = fast ? FAST_START : STEPS[step] ?? LAST_TIP;
     // Written only when it changes, so that it is announced once
     if (tipBody.textContent !== tip.text) {
@@ -1527,7 +1533,7 @@ async function boot() {
   // `status` says how it goes. Resolves to true when the replay has started.
   async function checkAndReplay(saved, token, status, what, refusal, { saysWhy = true, note = "" } = {}) {
     const check = createCheck(engine, saved, worldSize());
-    if (status === linkStatus) status.textContent = `Checking the ${what}…`;
+    if (status === linkStatus) status.textContent = LINK_CHECKING;
     const started = performance.now();
     const result = await pending.run(token, status, check, {
       slice() {
@@ -1613,12 +1619,14 @@ async function boot() {
 
   async function openColonyLink() {
     const { hash } = location;
-    if (leaveLink(pending, linkStatus, hash)) return;
+    let left;
+    holdFocus(() => (left = leaveLink(pending, linkStatus, hash)));
+    if (left) return;
     const token = pending.claim();
     // The sheet on a small screen would keep the keyboard from the notice
     if (sheetScreen.matches && !settings.hidden) setSettings(false, { remember: false });
     const read = loaded.isStandin
-      ? { error: "This colony link cannot be checked: the page is running its JavaScript stand-in. Nothing was changed." }
+      ? { error: NO_ENGINE }
       : decodeColonyLink(hash, worldSize());
     const here = await colonyBuild;
     if (!pending.current(token)) return;
@@ -2091,7 +2099,7 @@ async function boot() {
   }
 
   async function openArenaView() {
-    if (activeArenaCancel) return; // a match is running: leave its controls as they are
+    if (activeArenaCancel || arenaRounds?.isRunning()) return; // a match is running: leave its controls as they are
     const mod = await tryLoadArenaModule();
     if (!mod) {
       arenaStatus.textContent =
@@ -2186,6 +2194,7 @@ async function boot() {
           };
 
           btnArenaRun.disabled = btnArenaWatch.disabled = true;
+          arenaRounds.wait(true);
           btnArenaCancel.classList.remove("hidden");
           arenaOutput.classList.remove("hidden");
           arenaOutput.textContent = "Running match…";
@@ -2245,6 +2254,7 @@ async function boot() {
           } finally {
             activeArenaCancel = null;
             btnArenaRun.disabled = btnArenaWatch.disabled = loaded.isStandin;
+            arenaRounds.wait(false);
             const onCancel = document.activeElement === btnArenaCancel;
             btnArenaCancel.classList.add("hidden");
             if (onCancel) btnArenaRun.focus();
@@ -2310,8 +2320,9 @@ async function boot() {
 
   function switchMode(mode) {
     // An Arena match keeps running behind the glossary
-    if (mode !== "arena" && mode !== "glossary" && typeof activeArenaCancel === "function") {
-      activeArenaCancel();
+    if (mode !== "arena" && mode !== "glossary") {
+      if (typeof activeArenaCancel === "function") activeArenaCancel();
+      arenaRounds?.leave();
     }
     if (mode !== "living") endFastStart();
     state.activeMode = mode;
@@ -2859,6 +2870,8 @@ async function boot() {
     turn: () => turn,
   });
   followColonyLinks();
+  // Opened for this one action: its button is the only filled one, and the tips stay away
+  btnBreak.classList.toggle("primary-btn", breakMode);
   if (breakMode) {
     requestAnimationFrame(() => {
       btnBreak.scrollIntoView({ block: "center" });

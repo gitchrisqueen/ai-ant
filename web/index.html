@@ -41,8 +41,8 @@
   <div id="link-notice" class="link-notice">
     <p id="link-status" role="status"></p>
     <span id="link-progress" aria-hidden="true"></span>
-    <button type="button" id="btn-link-stop" class="hidden">Stop</button>
-    <button type="button" id="btn-link-close">Close</button>
+    <button type="button" id="btn-link-stop" class="hidden">Stop opening the link</button>
+    <button type="button" id="btn-link-close" aria-label="Close this message">Close</button>
   </div>
 
   <main>
@@ -125,14 +125,14 @@
         </div>
       </div>
       <section id="break-colony" class="break-bar edits-run" aria-label="Break the colony">
-        <button type="button" id="btn-break" class="primary-btn">Remove about half the ants outside</button>
+        <button type="button" id="btn-break">Remove about half the ants outside</button>
         <p id="break-result" role="status"></p>
-        <canvas id="break-chart" class="break-chart hidden" role="img" aria-label="Food brought home per 30 seconds: this colony, and the same colony left alone"></canvas>
+        <canvas id="break-chart" class="break-chart hidden" role="img" aria-label="Food brought home per 30 seconds: your ants, and the untouched copy"></canvas>
         <div id="break-legend" class="legend-row break-legend hidden">
-          <span class="legend-item"><span class="break-line"></span>This colony</span>
-          <span class="legend-item"><span class="break-line is-left"></span>The same colony, left alone</span>
+          <span class="legend-item"><span class="break-line"></span>Your ants</span>
+          <span class="legend-item"><span class="break-line is-left"></span>The untouched copy</span>
         </div>
-        <p class="status-line break-note"><a href="https://github.com/gitchrisqueen/ai-ant/blob/main/scenarios/scenarios.mjs" target="_blank" rel="noopener">The shock behaviour test</a> asks a related question on 10 seeds: does the population recover?</p>
+        <p class="status-line break-note"><a href="https://github.com/gitchrisqueen/ai-ant/blob/main/docs/research/break-the-colony.md" target="_blank" rel="noopener">How much can one run prove? We tried 10 different worlds (opens in a new tab)</a></p>
       </section>
       <div id="quickbar" class="quickbar" role="group" aria-label="Field tools">
         <button type="button" data-tool="inspect" aria-pressed="true">Inspect</button>
@@ -366,7 +366,7 @@
             <input type="file" id="input-load-run" class="hidden" accept=".json,application/json">
           </div>
           <p class="status-line" id="run-status" role="status"></p>
-          <p class="status-line">A link opens the same colony while the page runs the same engine version. A version that runs it differently refuses it.</p>
+          <p class="status-line">A link opens this same colony. If an update to the simulation changes how colonies grow, the page says that the link no longer works.</p>
           <div class="btn-row"><button type="button" id="btn-check-stop" class="hidden">Stop</button></div>
         </div>
       </details>
@@ -406,7 +406,7 @@
       <h2>Arena</h2>
       <button type="button" id="btn-back-living-arena">Return to Living Colony</button>
     </div>
-    <p class="arena-lead">Two colonies share one field. The one that brings home more food wins. If only one is still alive, that one wins. If both die, it is a draw.</p>
+    <p class="arena-lead">Two colonies share one field. The colony that brings home more food wins the match. If only one is still alive, that one wins. If both die, it is a draw.</p>
     <p id="arena-status" class="note-box">Checking for Arena module…</p>
     <div id="arena-controls" class="arena-controls hidden">
       <div class="arena-go">
@@ -421,7 +421,7 @@
         <button type="button" id="btn-arena-all">Play all four worlds</button>
       </div>
       <p class="status-line arena-rounds-intro" id="arena-world-about"></p>
-      <p class="status-line arena-rounds-intro">Four rounds: the two setups meet twice, once on each side, then each plays alone. The winner is named by food brought home, colony size and long lives. All four worlds take longer. The match length above is for Watch match.</p>
+      <p class="status-line arena-rounds-intro"><strong>Play four rounds</strong> is a longer test: in the chosen world, the two setups meet twice, once on each side, then each plays alone. Food alone does not win it: colony size and how many ants live to old age count too. <strong>Play all four worlds</strong> does the same in every world and takes longer.</p>
       <p id="arena-rounds-status" class="status-line" role="status"></p>
       <div id="arena-rounds" class="arena-rounds" hidden></div>
       <div id="arena-output" class="arena-results hidden"></div>

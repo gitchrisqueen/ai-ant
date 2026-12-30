@@ -103,9 +103,9 @@ test("the cut takes about half of the ants outside, says how many, and ends in a
   assert.ok(gone / of >= 0.4 && gone / of <= 0.6, pressedLine);
   assert.ok(p.log.commands.length >= 1 && p.log.commands.length <= 8);
   assert.ok(stillWaiting, "no answer before 3 minutes");
-  assert.match(p.last(), /^\d+ of \d+ ants outside removed\. In 3 minutes this colony brought home \d+ food, /);
+  assert.match(p.last(), /^\d+ of \d+ ants outside removed\. In 3 minutes your ants \(both colonies\) brought home \d+ food, /);
   assert.match(p.last(), / the untouched copy \d+\. /);
-  assert.match(p.last(), /one run proves little: try other seeds\.$/);
+  assert.match(p.last(), /one run proves little\. Press New seed for another world and try again\.$/);
   assert.deepEqual([comparing(p), p.comparison.view().series.length > 0], [false, true], "button free, chart stays");
   allFreed(p);
 });
@@ -224,14 +224,14 @@ test("too few ants, a crowd that cannot be cut fairly, or a refused command: thr
 test("the sentence for the two totals", () => {
   assert.match(verdict(0, 0), /^Neither brought home any food/);
   assert.match(verdict(5, 0), /untouched copy brought home no food/);
-  const less = (by) => `This colony brought home ${by} less food than the untouched copy.`;
-  assert.equal(verdict(0, 500), "This colony brought home no food, and the untouched copy did.");
+  const less = (by) => `Your ants brought home ${by} less food than the untouched copy.`;
+  assert.equal(verdict(0, 500), "Your ants brought home no food, and the untouched copy did.");
   assert.equal(verdict(770, 1000), less("23%"));
   assert.equal(verdict(900, 1000), less("10%"));
   assert.equal(verdict(999, 1000), less("less than 1%"));
   assert.equal(verdict(1, 1000), less("99%"));
-  assert.equal(verdict(1000, 1000), "This colony brought home exactly as much as the untouched copy.");
-  assert.equal(verdict(1001, 1000), "This colony brought home more than the untouched copy.");
+  assert.equal(verdict(1000, 1000), "Your ants brought home exactly as much as the untouched copy.");
+  assert.equal(verdict(1001, 1000), "Your ants brought home more than the untouched copy.");
   for (const [mine, left] of [[0, 500], [770, 1000], [901, 1000]]) assert.doesNotMatch(verdict(mine, left), /cost|outside/);
 });
 

@@ -5,7 +5,10 @@ import { readFileSync } from "node:fs";
 import { loadEngine } from "../scenarios/host.mjs";
 import { createPending } from "./pending.js";
 import { dropMatchAddress } from "./arena-match.js";
-import { clockTime, howFar, leaveLink, linkGood, linkReplay, moduleBuild, openShared, DIFFERS, OTHER_VERSION, SAME_COLONY, sayCopied, tabStops } from "./link-notice.js";
+import {
+  clockTime, howFar, keepFocus, leaveLink, linkGood, linkReplay, moduleBuild, openShared, sayCopied, tabStops,
+  DIFFERS, LINK_CHECKING, LINK_STOPPED, NO_ENGINE, OTHER_VERSION, SAME_COLONY,
+} from "./link-notice.js";
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, readRecording, SETTINGS, startKeys, withDigging } from "./recording.js";
 import { createReplay, createRunLog, runCommand, stepFrame } from "./runlog.js";
 
@@ -256,6 +259,36 @@ test("the link's message and its Stop button are outside Settings and every view
   assert.match(outside, /<span id="link-progress" aria-hidden="true">/);
 });
 
+test("the notice tells a visitor in plain words what goes on and what Stop does", () => {
+  assert.match(LINK_CHECKING, /^Rebuilding the shared colony out of sight.* will appear here when ready\. If you stop, what you see now stays\.$/);
+  assert.match(source("app.js"), /if \(status === linkStatus\) status\.textContent = LINK_CHECKING;/);
+  assert.match(source("app.js"), /btnLinkStop\.addEventListener\("click", \(\) => pending\.cancel\(LINK_STOPPED\)\)/);
+  assert.match(source("index.html"), /id="btn-link-stop" class="hidden">Stop opening the link<\/button>/);
+  for (const said of [LINK_CHECKING, LINK_STOPPED, NO_ENGINE, OTHER_VERSION, DIFFERS, SAME_COLONY]) {
+    assert.doesNotMatch(said, /engine|world|hash|stand-in/i);
+  }
+});
+
+test("focus is handed on only when the notice's button that holds it goes away", () => {
+  const page = { activeElement: null };
+  const button = (shown) => {
+    const el = { shown, disabled: false, getClientRects: () => (el.shown ? [1] : []), focus: () => (page.activeElement = el) };
+    return el;
+  };
+  const [stop, close, field] = [button(true), button(false), button(true)];
+  const notice = { contains: (el) => el === stop || el === close };
+  const next = [close, null, field];
+  stop.focus();
+  keepFocus(notice, next, () => {}, page);
+  assert.equal(page.activeElement, stop, "still there: nothing moves");
+  keepFocus(notice, next, () => ([stop.shown, close.shown] = [false, true]), page);
+  assert.equal(page.activeElement, close);
+  keepFocus(notice, next, () => (close.shown = false), page);
+  assert.equal(page.activeElement, field);
+  keepFocus(notice, next, () => (field.shown = false), page);
+  assert.equal(page.activeElement, field, "focus outside the notice is left alone");
+});
+
 const source = (name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
 
 test("a heavy link is checked one tick at a time, so a slice is at most one tick over its time", () => {
@@ -349,7 +382,7 @@ test("the line follows a link's replay to its end, or to the change that stopped
   linkReplay(470, line).stopped();
   assert.equal(line.textContent, "The replay stopped because the colony was changed.");
   linkReplay(470, line).finished(false);
-  assert.match(line.textContent, /different world/);
+  assert.match(line.textContent, /did not end with the colony in the link/);
   // A replay of no ticks is over as soon as it starts: nothing is left saying that it runs
   linkReplay(0, line).finished(true);
   assert.doesNotMatch(line.textContent, /Replaying/);
@@ -404,7 +437,7 @@ test("a link from another engine version says so, and never shows another colony
   // Another version that happens to give the same world: that colony is the shared one, and the line says both
   const same = await follow({ ...good, build: "2222222222222222" }, here);
   assert.equal(same.shown, true);
-  assert.match(same.said, /^It was made with another version of the simulation, and still ends on the same world\. The link is good/);
+  assert.match(same.said, /^It was made with another version of the simulation, and still gives the same colony\. The link is good/);
   // Still said when the replay is over, which for a short one is at once
   assert.match(same.after, /^It was made with another version .* This colony was replayed up to .*, as in the link\.$/);
   // The same version and another world: the link was altered

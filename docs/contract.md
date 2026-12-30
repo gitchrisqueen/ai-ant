@@ -60,7 +60,8 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 | 6 | Pull toward scent |
 | 7 | How much trail to leave |
 | 8 to 66 | Network weights and biases, from -4 to 4: 40 + 4, then 12 + 3 |
-| 67 to 71 | Unused, 0 |
+| 67 | Reaction to foreign scent, from -1 to 1: below 0 a searching ant turns away from the other colony's food scent, above 0 it turns towards it, at 0 it ignores it. Founders have 0 |
+| 68 to 71 | Unused, 0 |
 
 **Inputs (`obs`):**
 
@@ -77,7 +78,9 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 
 **Angles:** heading 0 points along +x and grows toward +y, which is down the screen. A positive turn, and a positive sine in inputs 3 and 5, means to the ant's right.
 
-**Who applies which gene:** the engine applies 0 (top speed), 1 and 2 (sensing), 3 (largest turn per tick), 4 (wander) and 5 (scent strength). For kind 0, `decide` applies 6 and 7. Kind 1 uses genes 8 to 66 instead and ignores 6 and 7. The rules put gene 7 into output 2 as an amount. Nobody rolls dice for it. No gene is applied twice.
+**Who applies which gene:** the engine applies 0 (top speed), 1 and 2 (sensing), 3 (largest turn per tick), 4 (wander), 5 (scent strength) and 67 (reaction to foreign scent, for both kinds). For kind 0, `decide` applies 6 and 7. Kind 1 uses genes 8 to 66 instead and ignores 6 and 7. The rules put gene 7 into output 2 as an amount. Nobody rolls dice for it. No gene is applied twice.
+
+**Foreign scent (gene 67).** It works for a searching ant that sees no food, in a world with two colonies. The engine reads the other colony's food scent at the ant's own left and right sensing points, as the last tick left it, and changes output 0 after `decide`: `turn = clamp(turn + 2.5 × gene 67 × (right - left), -1, 1)`. The brain gets no new input. So it changes only the direction the ant wants. The ant still turns within its own limit, and edges and walls steer after that: an ant that is turning away from one does not react, and an ant beside a wall still follows it. At 0 the engine does not read the foreign field, and `ant_hash` is that of an engine without the gene. Two parents with 0 give exactly 0. Any other value is inherited like genes 0 to 7, but between -1 and 1 and with random numbers of its own, so it moves no other draw. Workers never breed, so a colony whose founders have 0 stays at 0: only `ant_set_founder` gives another value. The starting value stays 0, because a colony that avoids brought home less than a neighbour that ignores ([`foreign-scent.md`](foreign-scent.md)). In the Arena the gene is reserved and must be 0. A page recording holds the seed, settings and commands, but no founder genes. So a world where `ant_set_founder` gave another value than 0 cannot be replayed from one: the replay would run with 0, miss the saved hash and be refused. The page itself never sets this gene. The page's JavaScript stand-in does not have this gene.
 
 **Outputs (`act`):** 0 is turn from -1 to 1, 1 is speed from 0 to 1, 2 is scent laid from 0 to 1.
 
@@ -129,6 +132,8 @@ ant_hash(handle: u64) -> u64
 
 **Extra stats:** if the slice holds 23 floats or more, three more follow: 20 deaths of old age (an ant that reaches its life span, even if it is also out of energy), 21 and 22 the sum of adults at the end of every tick so far, as `s[21] × 16,777,216 + s[22]`. A shorter slice gets the 20 floats and nothing past them.
 
+**Spiders killed:** if the slice holds 24 floats or more, stat 23 is the number of spiders the ants have killed in the world, the same for each colony.
+
 **Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). Food below 1 is refused. A wall is refused while there are 256 walls, and food while there are 256 heaps.
 
 **Walls:** an ant's path never enters or crosses a wall, whatever order ants or walls were added in, also between two walls and at the edge of the world. A wall that would overlap a nest is refused. A new wall pushes ants under it to the nearest free place. If there is none, the wall is refused.
@@ -157,7 +162,7 @@ The JavaScript stand-in does not follow this rule: its ants still turn in one ti
 | 8 | Adults at the start, per colony, default 100. Only before the first step | 1 to 10,000 |
 | 9 | Who breeds, whole world: only 2 (one queen) is accepted, before the first step, as a no-op; every other value and any call after the first step is refused and changes nothing | 2 |
 | 21 | Digging, whole world, only before the first step, default 0: 1 on; 2 and 3 are test controls (every ant always wants to dig; no ant senses another) | 0, 1, 2, 3 |
-| 22 | Hold the crew for tests, whole world, only before the first step, default 0: nobody ages, eats, lays or hatches, and so nobody dies of these. A visitor can still remove ants | 0, 1 |
+| 22 | Hold the crew for tests, whole world, only before the first step, default 0: nobody ages, eats, lays or hatches, and so nobody dies of these. A visitor can still remove ants, and a spider can still kill them | 0, 1 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
 
@@ -254,6 +259,25 @@ export async function createStrategist({ onStatus })
 
 Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). The page checks every value, applies it to colony 0 only, and ignores anything else. It calls at most once every 5 seconds and never waits for the answer. Scripted is a demonstration that follows fixed rules; it does not play better than fixed settings. With it off, nothing else changes.
 
+## The spider
+
+Step 1 of [defence.md](defence.md), made smaller. It lives in `core/spider.blood`.
+
+- Visitor input `kind` 6 releases a spider at x, y (the value only has to be above 0). At most 8 at once; a ninth is refused, and so is a place inside a wall.
+- Key 13, whole world: ants may fight, 0 or 1, default 1, only before the first step. At 0 an ant that senses a spider flees.
+- `ant_read_creatures(handle: u64, mut out: [f32]) -> u32`: 8 floats a spider: kind 1, x, y, heading, health 0 to 1, state (0 wandering, 1 hunting, 2 held), holders, ants it has killed. It returns how many whole records it wrote.
+- `ant_read_moods(handle: u64, mut out: [u8]) -> u32`: one byte per ant, in the order of `ant_read_ants`: 0 calm, 1 coming, 2 biting, 3 fleeing. It returns how many it wrote. It describes the last tick.
+- An ant senses a spider within 24 units. Courage is 0.5, plus or minus up to 0.2 fixed by its id, plus 0.5 × (ants of its own colony outside the nest in its 48 × 48 patch, itself included) / 20 (at most 1), plus 0.3 near home (all within 60 units of the nest, none beyond 180). With courage of 0.9 or more it charges at 1.3 × its full step and holds on within 6 units. It turns there, or away, at its own rate (see Turning), and what it does at a wall or an edge comes first. A charging ant goes forward only as far as it faces the spider: its step is scaled by the cosine of the angle to it, and is 0 when it faces away. Otherwise it runs away, and for 5 s after it last sensed the spider it heads home. Ants resting in the nest take no part and cannot be taken.
+- The spider has 50 health, and each of at most 24 holders takes 1 a second. While held it stands and, every 2 s, strikes one of the ants in reach that would bite it (all of them, not only the 24 that hold), with a 90% chance of a kill. Not held, it goes for the nearest ant outside (of two equally near, the lower id) within 70 units at 2.4 units a tick and takes one within 6 units every 2 s; with no ant in range it wanders at 1.0. It does not walk into walls. If it is inside one (a release there, or a wall drawn over it), it only steps away from that wall's centre and into no other wall.
+- Each ant has one target, the nearest spider it sensed last: it steers by it and can bite only it.
+- A released spider strikes and eats nothing in its first second.
+- An ant that fights or flees ignores scent and food: it lays no scent and picks up no load. A load it already carries stays with it.
+- An ant senses a spider through a wall, but neither bites or eats through one.
+- When several things ask an ant to turn, the spider comes first, then the other colony's scent (gene 67, issue 83), then everything else; a wall or an edge comes before all of them.
+- A hunting spider whose direct step would enter a wall takes one step to the left or the right instead, drawn from its stream. There is no path search.
+- Killed, it is gone and leaves nothing. It also vanishes after 8 ants, after 90 s, or when under 35% health with under 6 holders.
+- A spider draws its random numbers from its own stream. `ant_hash` covers the spiders, key 13, and each ant's target, fright and mood once a spider has been released, or while key 13 is 0. Otherwise the hash is that of an engine without spiders: setting key 13 to 0 and back before the first step changes nothing.
+
 ## Page
 
 - Opens straight into a running colony. No start screen.
@@ -261,8 +285,8 @@ Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). Th
 - Shows population and food over time, what kind of ants each colony has (one bar per trait that holds about 9 in 10 of its ants, with a mark for what the queen and her mate pass on before mutation), and who breeds. Generation is shown only when it is above 0, which happens only in the JavaScript stand-in. A recording, results file or match link whose key 9 is not 2 is refused: it was made when workers bred. A results file or match link that does not name key 9 runs with one queen; for a results file of another engine build the page says it could not check the result. A recording ends on its saved hash only in an engine build with the same `ant_hash`, so other recordings are refused. Click an ant to see its genes. A match link carries the first 16 characters of the engine module's SHA-256; a link with none or another one is played, with one line saying that the match may not end the same way.
 - While an ant is inspected and the field is zoomed in, the view follows it and keeps it near the middle, up to the edge of the field. A button beside the zoom buttons stops and resumes this; moving the view by hand stops it, zooming does not. It ends when the ant is deselected or dies, and on Restart. With reduced motion the view jumps in steps. Nothing about it is saved in a recording.
 - Mode menu: **Living Colony** opens by default. The other modes are **Arena** and **Glossary**. If `arena/index.js` is present, Arena opens a simple page: pick two entries or paste one, then run the match for the score, or watch it on the field with both names and live scores. A watched match takes no changes, so it ends on the same `ant_hash` as a run one. A row of a results file can be watched, and the page says whether its final hash and score match the record. A match whose seed and setups fit a short address can be opened by that link.
-- **Break the colony:** one button by the field tools removes about half of the ants outside, with ordinary "remove ants" inputs, at a whole simulated second. The engine's remove command takes every ant in its circle, so there are at most 4 circles for each colony, each short of the nearest resting ant, and the page shows how many ants outside really went. With fewer than 10 ants outside it says they are too few; with no circles that take 40 to 60% of them it says no fair cut can be made. Both remove nothing. A replay goes on until the first removal is taken. At the tick of the cut the page copies the world (`copy()`) and leaves the copy alone. Both step together for 3 simulated minutes. The page then gives the food each brought home in that time and one sentence on them: more, exactly as much, or how much less food this colony brought home than the copy, without saying why. It always adds that two copies drift apart after any change, even one ant ([how much](research/break-the-colony.md)). Any accepted change, a new world or a match ends the comparison and frees the copy. A colony that dies out during a comparison ends it too, and the page gives the food each had brought home up to then; once it has died out, a press removes nothing. A result whose untouched copy lost a colony says so and calls neither one better. Below 30 food in the 30 seconds before, with a strategist on, or without the engine, it removes nothing and says so. `?mode=break-the-colony` opens the page with the button focused.
-- **Colony link:** Copy link puts the start settings and accepted commands after `#colony=`, in at most 8,000 characters and one simulated hour. A longer run is shared as a file. Opening it replays the run out of sight, and starts the replay only if it ends on the same hash. The link also names the engine module by a short digest. What decides is that the replay ends on the same world: only then is it shown. A link from another module that does not end there, or that this page cannot read, says it was made with another version of the simulation; one that does end there says so too. A change by the visitor, a match, another link or a Stop button ends a check under way. The link's answer and its Stop button are shown over every view and Settings, and a screen reader hears each answer once. While it checks, it shows the share of the run checked and about how long is left. It says when the link's replay is over, or was stopped by a change. The message goes when the address leaves the link. A new colony that the visitor starts, by restart, new seed or changed settings, or a loaded recording, takes the link out of the address, so that a reload does not open it again. A link to a colony that died is replayed like any other: the page says that it died out when the replay ends.
+- **Break the colony:** one button by the field tools removes about half of the ants outside, with ordinary "remove ants" inputs, at a whole simulated second. The engine's remove command takes every ant in its circle, so there are at most 4 circles for each colony, each short of the nearest resting ant, and the page shows how many ants outside really went. With fewer than 10 ants outside it says they are too few; with no circles that take 40 to 60% of them it says no fair cut can be made. Both remove nothing. A replay goes on until the first removal is taken. At the tick of the cut the page copies the world (`copy()`) and leaves the copy alone. Both step together for 3 simulated minutes. The page then gives the food each brought home in that time and one sentence on them: more, exactly as much, or how much less food your ants brought home than the copy, without saying why. With two colonies on the field, the food of both is added up on each side. It always adds that two copies drift apart after any change, even one ant ([how much](research/break-the-colony.md)). Any accepted change, a new world or a match ends the comparison and frees the copy. A colony that dies out during a comparison ends it too, and the page gives the food each had brought home up to then; once it has died out, a press removes nothing. A result whose untouched copy lost a colony says so and calls neither one better. Below 30 food in the 30 seconds before, with a strategist on, or without the engine, it removes nothing and says so. `?mode=break-the-colony` opens the page with the button focused and without the tips.
+- **Colony link:** Copy link puts the start settings and accepted commands after `#colony=`, in at most 8,000 characters and one simulated hour. A longer run is shared as a file. Opening it replays the run out of sight, and starts the replay only if it ends on the same hash. The link also names the engine module by a short digest. What decides is that the replay ends on the same world: only then is it shown. A link from another module that does not end there, or that this page cannot read, says it was made with another version of the simulation; one that does end there says so too. A change by the visitor, a match, another link or a Stop button ends a check under way. The link's answer and its Stop button are shown over every view and Settings, and a screen reader hears each answer once. While it checks, it says that the shared colony is being rebuilt out of sight and that stopping keeps what is on screen, and it shows the share of the run checked and about how long is left. When its Stop or Close button goes away, keyboard focus moves to a control that is still there. It says when the link's replay is over, or was stopped by a change. The message goes when the address leaves the link. A new colony that the visitor starts, by restart, new seed or changed settings, or a loaded recording, takes the link out of the address, so that a reload does not open it again. A link to a colony that died is replayed like any other: the page says that it died out when the replay ends.
 - `./dev site` builds `build/site/` and one self-contained file, `build/ai-ant.html`, with the module inside it. `./play` opens it.
 - Where WebAssembly does not run, the page uses a JavaScript stand-in with these same exports. It has no queen: its workers breed, key 9 also takes 0 and 1 there, and `readQueen` returns 0. The page says so.
 
@@ -278,7 +302,7 @@ export async function loadEngine(bytes)  // throws if the module has imports or 
 //        hash(), free(), copy() (the same world in a second instance, memory copied byte for byte)
 ```
 
-Reads copy into the caller's typed array and return the count. `input`, `set` and `setFounder` return real booleans, and `hash` returns a BigInt. Inside, it calls `__wasm_call_ctors()` once if present, passes slice lengths in elements, and renews its views when memory grows. The arena's `module` argument is the object from `loadEngine`.
+Reads copy into the caller's typed array and return the count. `input`, `set` and `setFounder` return real booleans, and `hash` returns a BigInt. Inside, it calls `__wasm_call_ctors()` once for each instance if present, passes slice lengths in elements, and renews its views when memory grows. The arena's `module` argument is the object from `loadEngine`.
 
 ## Arena (JavaScript)
 
@@ -325,11 +349,11 @@ An AI assistant gets the rules once, answers once, and the engine runs the match
 "Play four rounds" plays one world, with the form's seed, four times: A against B, B against A, A alone, B alone. Both
 solo rounds are on the left. "Play all four worlds" does this in every world. The code is `web/arena-rounds.js`.
 
-- **Empty side:** key 8 at 1 for that colony, then "remove ants" on its nest, before the first step. It has no adults,
-  brood or food at any tick and lays no eggs. Its birth counter reads 1: the counter includes starting ants.
+- **Empty side:** `ant_set` with [key 8](#engine-exports) at 1 for that colony, then the input "remove ants" ([kind 4](#engine-exports))
+  on its nest, before the first step. At the end of a round its counters show no ants, no brood and no food brought
+  home. Its birth counter reads 1: that is the ant from key 8, because the counter includes starting ants.
 - **Winner:** more worlds won against each other; equal is a draw. A match of one world is won by the winner of that
   world. The solo rounds are shown beside it and never decide it. The two scores are never mixed into one number.
-  Decided by the owner on 2026-12-30.
 - **Against each other:** `food^0.4 x size^0.4 x lives^0.2` for each colony. Multiply a setup's values from the two
   shared rounds, compare, and take the square root of the ratio. Within 2% is a draw of that world.
 - **Alone:** the scale of [the formula](arena-scoring.md#2-the-formula), where the references are the default colony

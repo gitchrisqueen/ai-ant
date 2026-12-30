@@ -234,7 +234,7 @@ export function mountArenaViewer(page) {
           ? outcome(score, names)
           : solo
             ? `Round finished: ${letters[0]} alone brought home ${first} food.`
-            : `Round finished: ${letters[0]} brought home ${first} food and ${letters[1]} ${second}. All four rounds decide the match.`;
+            : `Round finished: ${letters[0]} brought home ${first} food and ${letters[1]} ${second}. Only the two rounds against each other decide the winner.`;
         el("watch-hash").textContent = result.ant_hash;
         el("watch-details").classList.remove("hidden");
         if (recorded) {
