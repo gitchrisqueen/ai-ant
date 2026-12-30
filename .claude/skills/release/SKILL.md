@@ -176,11 +176,11 @@ gh run view "${run:?}" --json jobs --jq '.jobs[] | [.name, .conclusion] | @tsv'
 | `pages` failed or was cancelled | The same |
 | `pages` was skipped because Pages is off, and `assets` failed | Run only the `assets` job again, as below |
 | `pages` succeeded, and `assets` failed or was cancelled | Run only the `assets` job again, as below |
-| `live` failed | Read "When the live check is red" first |
+| `live` failed | Run `live` again, as in "When the live check is red". That also runs `assets` again, which attaches `ai-ant-site.tar.gz` if `live` is green this time |
 
 While an issue labelled `stop` is open, wait before a run with `tag=`, as in "A tag without a release".
 
-In the last two cases, do not start a named-tag run first. It builds again, deploys the site again and attaches
+When only `live` or `assets` has to run again, do not start a named-tag run first. It builds again, deploys the site again and attaches
 the rebuilt bytes. The `assets` job uses the files that the original run built. If they have expired, a run with
 `tag=vX.Y.Z` is the way left. A run from before the site file existed (`v0.2.0` and earlier) cannot attach one:
 restore those versions with a rebuild.
@@ -266,14 +266,22 @@ This check alone is never a reason to roll back or to deploy something. It runs 
    ```
 
 2. Read the `::error::` line of the red job and the lines above it.
-3. Wait at least 10 minutes and run the check again. Run only the `live` job. Do not use `--failed`: it can also run
-   `assets` again, which may write to the release. Set `run` to the number of the red run:
+3. Wait at least 10 minutes and run `live` again. GitHub then also runs `assets` again, because it needs `live`.
+   `assets` never replaces a file. It adds only what is missing, and `ai-ant-site.tar.gz` only if `live` is green
+   this time. `--failed` does the same here: once `live` has run, only `live` and `assets` can have failed.
+   Set `run` to the number of the red run:
 
    ```bash
    job="$(gh run view "${run:?}" --json jobs --jq '.jobs[] | select(.name == "live") | .databaseId')"
-   gh run rerun --job "${job:?}"
+   gh run rerun --job "${job:?}" && sleep 10 && gh run watch "${run:?}" --exit-status
    ```
 
+   If `live` is green now, the release must have `ai-ant-site.tar.gz`. Check with
+   `gh release view vX.Y.Z --json assets --jq '.assets[].name'`. It stays missing in three cases:
+   - In a run without a tag, an open `stop` issue holds `assets`. Once the issue is closed, run the `assets` job
+     again, as in "Files missing after the site was deployed".
+   - The build files of the run are older than 7 days, so `assets` fails. That section says what is left.
+   - It was a restore. A restore builds nothing, so `assets` is skipped.
 4. If it is red again, open the live site in a browser on another machine and use the simulation.
 
 | The job says | Meaning | If it is red again |
@@ -316,10 +324,12 @@ A person or an agent starts this by hand, after they saw the site broken in a br
 works while a `stop` issue is open and while `RELEASES_PAUSED` is `true`. There are two ways:
 
 - **Restore** (`restore=true`): deploys the `ai-ant-site.tar.gz` attached to that release, without a build. It
-  first checks the file against the digest that GitHub recorded for it. Only a release whose site was deployed
-  by a run that attaches this file has it. See with `gh release view vOLDER --json assets --jq '.assets[].name'`.
+  first checks the file against the digest that GitHub recorded for it. A release has this file
+  only if its site was deployed. Newer releases have it only if the live check passed too. See with
+  `gh release view vOLDER --json assets --jq '.assets[].name'`.
 - **Rebuild** (`restore=false`): builds the tag again with the whole toolchain. Use it for a release without that
-  file. `v0.1.0` has none today. A rebuild that deploys also attaches it, and later restores can use it.
+  file. `v0.1.0` has none today. A rebuild that deploys and passes the live check also attaches it, and later
+  restores can use it.
 
 For both, the older tag's commit needs a successful `ci` run on `main` that GitHub still lists.
 
@@ -335,7 +345,8 @@ For both, the older tag's commit needs a successful `ci` run on `main` that GitH
    gh variable set RELEASES_PAUSED --body true
    ```
 
-2. Cancel every release run that has not finished, then list again until nothing is printed:
+2. Cancel every release run that has not finished, then list again until nothing is printed. A run that you cancel
+   before `assets` has run leaves its release without files. Repair that later, as in "A tag without a release":
 
    ```bash
    gh run list --workflow release.yml --limit 20 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' |

@@ -105,7 +105,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const base = address.endsWith("/") ? address : `${address}/`;
   const { ok, verdict, message } = await liveCheck({ base, tag, sha, waitSeconds });
-  // The workflow restores only for a site that was looked at and found wrong.
+  // The job hands this on as its output `verdict`. No other job reads it yet.
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `verdict=${verdict}\n`);
   console.log(ok ? message : `::error::${message}`);
   process.exitCode = ok ? 0 : 1;
