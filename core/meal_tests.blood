@@ -1,0 +1,38 @@
+namespace antcore
+
+// Key 25: what a meal costs (docs/contract.md, issue 72).
+
+test "meal: the default leaves the hash, and only 0.25 to 1 before the first step is taken" {
+    let a = ant_new(5u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32)
+    let start = ant_hash(a)
+    assert ant_set(a, 0u32, 25u32, 0.25f32) && ant_hash(a) == start
+    assert !ant_set(a, 0u32, 25u32, 0.2f32) && !ant_set(a, 0u32, 25u32, 1.1f32) && ant_hash(a) == start
+    assert ant_set(a, 0u32, 25u32, 1.0f32) && ant_hash(a) != start
+    assert ant_set(a, 0u32, 25u32, 0.25f32) && ant_hash(a) == start
+    assert ant_step(a, 1u32) == 1u32
+    assert !ant_set(a, 0u32, 25u32, 1.0f32)
+    assert ant_free(a)
+}
+
+// A hungry ant in the nest eats once. Returns what left the store.
+priv fn meal_cost(value: f32, store: f64) -> (f64, f32) {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 400u32, 1u32, 0u32, 0u32) else { return (0.0f64, 0.0f32) }
+    let _ = apply_set(mut w, 0u32, 25u32, value)
+    let _ = apply_set(mut w, 0u32, 2u32, 0.0f32)
+    w.ant_state[0] = STATE_NEST
+    w.ant_energy[0] = 0.5f32
+    for i in 1u64..w.alive.to_u64() { w.ant_energy[i] = 1.0f32 }
+    w.food_stored[0] = store
+    step_one_tick(mut w)
+    (store - w.food_stored[0], w.ant_energy[0])
+}
+
+test "meal: a refill costs key 25 per full tank, and a short store fills less" {
+    let (cheap, full) = meal_cost(0.25f32, 5.0f64)
+    let (dear, also_full) = meal_cost(1.0f32, 5.0f64)
+    assert full == 1.0f32 && also_full == 1.0f32
+    assert cheap > 0.12f64 && cheap < 0.13f64
+    assert dear == cheap * 4.0f64
+    let (all, part) = meal_cost(1.0f32, 0.125f64)
+    assert all == 0.125f64 && part > 0.62f32 && part < 0.63f32
+}

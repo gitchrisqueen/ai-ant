@@ -98,6 +98,14 @@ export const SETTINGS = Object.freeze([
     works: ["outside", "brood-food"],
   },
   {
+    id: "meal-price", term: "meal-price", name: "Price on energy", kind: "world", key: 25,
+    range: [0.25, 1], start: 0.25, step: 0.01, outside: "refused", scope: WORLD, when: START, low: 0.25, high: 1,
+    set: ONLY_PROGRAM,
+    means: "How much stored food an adult ant eats to go from no energy to 100%. It starts at 0.25. At 1, the same energy costs four times as much food.",
+    watch: "Look at the stored food and the number of ants.",
+    works: ["outside", "new-food"],
+  },
+  {
     id: "walking", term: "walking", name: "Walking in and out", kind: "world", key: 31,
     range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START, low: 0, high: 1,
     needs: "digging", controls: ["nest-dig"],
