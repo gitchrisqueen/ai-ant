@@ -408,7 +408,7 @@ function setUp() {
   git("config", "user.name", "test");
   git("config", "user.email", "test@example.invalid");
   git("config", "commit.gpgsign", "false");
-  const real = ["verify-pr.sh", "verify-pr.mjs", "behaviour-needed.mjs", "revert.mjs"].map((name) => `tools/gate/${name}`);
+  const real = ["verify-pr.sh", "verify-pr.mjs", "lost-changes.mjs", "behaviour-needed.mjs", "revert.mjs"].map((name) => `tools/gate/${name}`);
   for (const path of [...real, ".github/scripts/needs-read.mjs", ".github/scripts/run-tests.mjs", "scenarios/host.mjs"]) {
     cpSync(path, join(work, path), { recursive: true });
   }
@@ -461,7 +461,7 @@ function propose({ files = {}, make, stop, fork = false, pr = {}, later, extra =
   git("push", "--quiet", "--force", "origin", "pr:refs/pull/1/head");
   git("checkout", "--quiet", "--force", "main");
   git("clean", "-qfdx");
-  const answer = { headRefOid: head, isCrossRepository: fork, baseRefName: "main", state: "OPEN", isDraft: false, ...pr };
+  const answer = { headRefOid: head, isCrossRepository: fork, baseRefName: "main", state: "OPEN", isDraft: false, body: "", ...pr };
   rmSync(join(temp, "gh-seen"), { force: true });
   const env = {
     ...process.env,
@@ -610,6 +610,22 @@ test("the published list may change with the product, only as the site does", ()
 test("the gate refuses a fork and a branch behind main", () => {
   assert.match(gate({ files: { "web/app.js": "// three\n" }, fork: true }), /comes from a fork/);
   assert.match(gate({ make: () => git("reset", "--quiet", "--hard", "main~1") }), /does not hold the head of main/);
+});
+
+test("only recovery can bypass the gate's lost-changes check", (t) => {
+  const main = git("rev-parse", "main");
+  t.after(() => {
+    git("reset", "--hard", main);
+    git("push", "--quiet", "--force", "origin", "main");
+  });
+  write(work, "web/app.js", "// a third version\n");
+  git("commit", "-qam", "fix: third version (#60)");
+  git("push", "--quiet", "origin", "main");
+  const make = () => git("revert", "--no-edit", "HEAD");
+  assert.match(gate({ make }), /Replaces: #60/);
+  gate({ make, pr: { body: "Replaces: #60" }, passes: true });
+  assert.match(gate({ make, pr: { body: "Replaces: #60" }, later: { body: "" } }), /body changed during the run/);
+  gate({ make, args: ["--recovery"], passes: true });
 });
 
 test("the gate refuses while stopped, or when the label cannot be read", () => {

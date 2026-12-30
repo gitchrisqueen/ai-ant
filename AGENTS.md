@@ -54,7 +54,10 @@ machine with the toolchain image already built. The first run also builds the im
 - No invented numbers. A number in text has a source in the repo or a commit.
 - No personal data, secrets or private paths.
 - Commit and pull request titles use the conventional form (`feat:`, `fix:`, `docs:` …). They set the version.
-- One builder per folder at a time. Outside your folder, ask for the change.
+- One builder per folder. One open PR per group: `web/{app.js,index.html,styles.css}`; `core/{step,world,main}.blood`; `scenarios/{scenarios.mjs,baseline.json}`. The contract and published list follow the feature.
+- Put new behaviour in a new module with only wiring in shared files. Add a test that fails without each fix.
+- Resolve conflicts by hand and keep both sides. Never use `-X ours`, `-X theirs`, `checkout --ours` or a whole old file.
+- Use `git merge -s ours origin/main` only just after a squash of that branch, and only if `git diff --quiet <merged head> origin/main` confirms equal trees.
 
 ## Runs on GitHub
 
@@ -75,6 +78,7 @@ ref does not count. The job summary names the head and the base. Check the branc
 - The required checks are `blood` and `behaviour`. Keep those job ids and names in `ci.yml`.
 - The repository rule "require branches to be up to date" is on, and the gate also checks that the branch holds
   the head of `main`.
+- CI and the gate check for undone work. Name intended replacements in the PR body on a line of its own, such as `Replaces: #60, #64`.
 - Review threads must be resolved before merge.
 - Squash merge and keep the pull request title as the commit title: CI checks it.
 - Releases create tags and GitHub Releases. They never push to `main`.
@@ -99,6 +103,7 @@ ref does not count. The job summary names the head and the base. Check the branc
 - `tools/release/published.txt` changes with the product change that adds or removes the published file.
 - While an issue labelled `stop` is open, nothing merges but a proven pure revert (`--recovery`). The release
   workflow then releases nothing new. A run for a named tag does not ask, so a rollback still works.
+  Revert PRs name the reverted PR with `Replaces:` for CI. Only the gate's proven `--recovery` path is exempt.
 - A pull request from a fork is never merged directly. It is read, then a maintainer makes it again on a
   branch of this repository and credits the author.
 - Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: finishing a
