@@ -97,6 +97,13 @@ test("a page or a document change runs none of the three", () => {
   assert.deepEqual(flags(files), { run: false, engine: false, tools: false });
 });
 
+test("a text file beside the engine, the scenarios or the Arena runs no scenario", () => {
+  assert.deepEqual(flags(["core/README.md"]), { run: false, engine: false, tools: false });
+  assert.deepEqual(flags(["scenarios/AGENTS.md", "arena/test/ai-answers/README.md"]), { run: false, engine: false, tools: true });
+  assert.deepEqual(flags(["core/README.md", "core/step.blood"]), runsAll);
+  assert.deepEqual(flags(["arena/README.md", "arena/index.js"]), { run: true, engine: false, tools: true });
+});
+
 test("everything runs on a push, and when the change cannot be listed", () => {
   assert.equal(changedFiles("0".repeat(40), "HEAD"), null);
   assert.equal(changedFiles("f".repeat(40), "HEAD"), null);
