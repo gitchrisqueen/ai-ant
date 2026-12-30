@@ -1340,6 +1340,27 @@ body:not(.is-watching) .watch-only {
   color: var(--muted);
 }
 
+/* The rule that is on. All texts lie in one place, so the line is as high as the longest one. */
+.watch-rule {
+  display: grid;
+  flex-basis: 100%;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.watch-rule[hidden] {
+  display: none;
+}
+
+.watch-rule span {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.watch-rule span.is-on {
+  visibility: visible;
+}
+
 .watch-score b {
   margin-right: 3px;
   font: 700 22px/1.2 var(--font-mono);

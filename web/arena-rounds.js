@@ -15,8 +15,11 @@ const NOBODY = Object.freeze({ format: 1, name: "nobody", author: "ai-ant", brai
 const DEFAULT_COLONY = Object.freeze({ format: 1, name: "default-rules", author: "ai-ant", brain: 0 });
 const NO_ENGINE = "Four rounds cannot be played: the ant engine did not load, so the page runs a simpler stand-in. Reload the page or try a recent browser.";
 
-/** The engine, with one colony of every new world emptied: key 8 at 1, then "remove ants" on its nest. */
-function emptied(engine, colony) {
+/**
+ * The engine, with one colony of every new world emptied: key 8 at 1, then "remove ants" on its nest.
+ * Under rules 2 key 8 is refused and the founders are made again after key 23, so the ants go at the first step.
+ */
+function emptied(engine, colony, atFirstStep) {
   return {
     ...engine,
     create(options) {
@@ -27,8 +30,20 @@ function emptied(engine, colony) {
       for (let i = 0; i < count; i++) {
         const [kind, x, y, , owner] = things.subarray(i * 5, i * 5 + 5);
         if (kind !== 3 || owner !== colony) continue;
-        world.set(colony, 8, 1);
-        world.input(4, x, y, 60);
+        if (!atFirstStep) {
+          world.set(colony, 8, 1);
+          world.input(4, x, y, 60);
+          continue;
+        }
+        let gone = false;
+        return {
+          ...world,
+          step(ticks) {
+            if (!gone) world.input(4, x, y, 60);
+            gone = true;
+            return world.step(ticks);
+          },
+        };
       }
       return world;
     },
@@ -38,15 +53,18 @@ function emptied(engine, colony) {
 /**
  * One round, stepped from outside: `pair` is [left entry, right entry or null]. `engine`, `entries` and `spec`
  * are what a watched match of the same round needs. With a `world` from arena-worlds.js the round is played
- * in it, for its own length; a solo round of Two routes also counts the loads by gap.
+ * in it, for its own length; a solo round of Two routes also counts the loads by gap. `rules` is the rules number
+ * of the whole match: the rounds without one of the setups are played under it too.
  */
-export function createRound(arena, engine, [left, right], { seed, ticks: asked, world = null }) {
+export function createRound(arena, engine, [left, right], { seed, ticks: asked, world = null, rules: number }) {
   const ticks = world ? WORLD_TICKS : asked;
   const spec = { seed, ticks, maxAnts: MATCH_MAX_ANTS, startingAdults: null, worldSettings: world ? WORLD_KEYS : {},
     width: world ? WORLD_WIDTH : MATCH_WIDTH, height: world ? WORLD_HEIGHT : MATCH_HEIGHT };
+  const rules = number ?? (left.format === 2 || right?.format === 2 ? 2 : 1);
+  if (rules === 2) spec.rules = 2;
   if (!right) spec.empty = 1;
   const built = world ? withEvents(engine, world.events(seed)) : engine;
-  const used = right ? built : emptied(built, 1);
+  const used = right ? built : emptied(built, 1, rules === 2);
   const entries = [left, right ?? NOBODY];
   const match = arena.createMatch(used, ...entries, { ...spec, keepWorld: true });
   const route = world?.id === "two-routes" && !right ? createRouteCount(routes(seed)) : null;
@@ -394,7 +412,7 @@ export function mountRounds(page) {
 
   async function play(arena, engine, pair, spec, progress) {
     const [left, right] = pair;
-    const key = right ? null : JSON.stringify([arena.checkEntry(left).hash, spec.seed, spec.world.id]);
+    const key = right ? null : JSON.stringify([arena.checkEntry(left).hash, spec.seed, spec.world.id, spec.rules]);
     if (solos.has(key)) return solos.get(key);
     const round = createRound(arena, engine, pair, spec);
     const mine = run;
@@ -435,6 +453,7 @@ export function mountRounds(page) {
       const arena = await page.loadArena();
       const { a, b, seed } = setup;
       const entries = { a, b };
+      const rules = a.format === 2 || b.format === 2 ? 2 : 1;
       const pairs = [...ROUNDS.map(([left, right]) => [entries[left], right ? entries[right] : null]), [DEFAULT_COLONY, null]];
       const worlds = [];
       for (const [w, world] of wanted.entries()) {
@@ -442,7 +461,7 @@ export function mountRounds(page) {
         const results = [];
         for (const [i, pair] of pairs.entries()) {
           const label = `${where}: ${i < ROUNDS.length ? `round ${i + 1} of 4` : "the default colony alone, to compare"}`;
-          const result = await play(arena, page.engine, pair, { seed, world }, (share) =>
+          const result = await play(arena, page.engine, pair, { seed, world, rules }, (share) =>
             // Read aloud, so it speaks only at each half
             say(`${label}, ${share < 0.5 ? "started" : "half way"}`),
           );
