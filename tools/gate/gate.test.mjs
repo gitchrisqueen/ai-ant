@@ -140,6 +140,11 @@ test("the job blood never puts its checks of every change behind a condition", (
 // The job `blood` leaves determinism to the job `behaviour`, so the baseline must keep requiring it.
 test("the baseline requires determinism", () => {
   assert.equal(baseline.scenarios.determinism, "pass");
+
+test("league data runs no behaviour scenario", () => {
+  assert.equal(decide(["arena/league/entries/octo/a-colony.json", "arena/league/standings.json"]).run, false);
+  assert.equal(decide(["arena/league/league.mjs"]).run, true);
+});
 });
 
 test("CI fails the defaults step when the base cannot be read", () => {
@@ -283,6 +288,17 @@ process.exit(existsSync("arena/exit.txt") ? Number(readFileSync("arena/exit.txt"
   "tools/gate/browser-check.mjs": "\n",
   "tools/gate/defaults-check.mjs": "\n",
   ".gitignore": "build/\n",
+  "core/defaults.json": '{ "defaultsVersion": 1 }\n',
+  "arena/loader.mjs": `import { existsSync, readFileSync } from "node:fs";
+import { sha256Hex } from "./index.js";
+import { loadEngine } from "./test/fake_league.mjs";
+export async function loadArenaEngine() {
+  const entry = new URL("./league/entries/octo/a-colony.json", import.meta.url);
+  if (existsSync(entry) && readFileSync(entry, "utf8").includes("FAILPLAY")) throw new Error("the matches failed");
+  const sha256 = sha256Hex("stand-in");
+  return { module: { ...(await loadEngine()), sha256 }, sha256 };
+}
+`,
 };
 
 function setUp() {
@@ -292,7 +308,13 @@ function setUp() {
   git("config", "user.email", "test@example.invalid");
   git("config", "commit.gpgsign", "false");
   const real = ["verify-pr.sh", "verify-pr.mjs", "lost-changes.mjs", "behaviour-needed.mjs", "revert.mjs"].map((name) => `tools/gate/${name}`);
-  for (const path of [...real, ".github/scripts/needs-read.mjs", ".github/scripts/run-tests.mjs", "scenarios/host.mjs"]) {
+  const arena = ["league/league.mjs", "league/worker.mjs", "cli.mjs", "worker.mjs", "index.js", "loader.mjs", "options.js", "setup.js",
+    "package.json", "scoring/rules.mjs", "test/fake_module.mjs", "test/fake_league.mjs",
+    "entries/default-rules.json"];
+  // The match the league plays is the Arena page's own.
+  const page = ["rounds", "worlds", "match", "route"].map((name) => `web/arena-${name}.js`);
+  const league = [...arena.map((name) => `arena/${name}`), ...page, "web/engine.js", "web/standin.js"];
+  for (const path of [...real, ...league, ".github/scripts/needs-read.mjs", ".github/scripts/run-tests.mjs", "scenarios/host.mjs"]) {
     cpSync(path, join(work, path), { recursive: true });
   }
   cpSync("tools/release/check-site.mjs", join(work, "tools/release/list.mjs"));
@@ -380,6 +402,72 @@ test("the gate passes a harmless change and names head and base", () => {
 test("the gate refuses a mixed pull request", () => {
   assert.match(gate({ files: { "web/app.js": "// three\n", "tools/gate/x.mjs": "\n" } }), /mixes product code/);
   assert.match(gate({ files: { "web/app.js": "// three\n", "scenarios/baseline.json": "{}\n" } }), /mixes product code/);
+});
+
+const ENTRY = "arena/league/entries/octo/a-colony.json";
+const ENTRY_TEXT = JSON.stringify({ format: 1, name: "a", author: "octo", brain: 0, settings: { 5: 0.4 } });
+
+test("the gate refuses a new Arena entry mixed with any other file, as CI does", () => {
+  for (const other of ["README.md", "docs/a.md", "web/app.js"]) {
+    const out = gate({ files: { [ENTRY]: ENTRY_TEXT, [other]: "// three\n" } });
+    assert.match(out, /REFUSED: An Arena pull request changes exactly one file/, other);
+  }
+  gate({ files: { [ENTRY]: ENTRY_TEXT }, passes: true });
+});
+
+test("the gate plays the matches of a new entry, and passes only after they ran", () => {
+  const out = gate({ files: { [ENTRY]: ENTRY_TEXT }, passes: true });
+  const played = out.indexOf("### Arena: octo/a-colony");
+  assert.ok(played > 0 && out.includes("3 matches: seeds 101, 202, 303"), out);
+  assert.ok(out.indexOf("PASSED head") > played, out);
+
+  const failed = gate({ files: { [ENTRY]: JSON.stringify({ ...JSON.parse(ENTRY_TEXT), notes: "FAILPLAY" }) } });
+  assert.match(failed, /REFUSED: failed: matches of the new entry octo\/a-colony/);
+});
+
+/** The script of one step of ci.yml. */
+function ciStep(name) {
+  const yml = readFileSync(".github/workflows/ci.yml", "utf8");
+  return yml.split(`- name: ${name}\n`)[1].split("run: |\n")[1].split(/\n {6}- |\n {2}(?=[a-z])/)[0];
+}
+
+test("CI takes the lane and behaviour scripts from the base commit, not from the pull request", () => {
+  const root = mkdtempSync(join(temp, "base-"));
+  const run = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { cwd: root, encoding: "utf8" }).trim();
+  const commit = () => (run("add", "-A"), run("commit", "-q", "--allow-empty", "-m", "c"), run("rev-parse", "HEAD"));
+  run("init", "-q");
+  const without = commit();
+  const scripts = ["league/league.mjs", "cli.mjs", "index.js", "loader.mjs", "package.json", "scoring/rules.mjs"]
+    .map((name) => `arena/${name}`);
+  for (const path of [...scripts, "tools/gate/behaviour-needed.mjs"]) cpSync(path, join(root, path));
+  const base = commit();
+  const decide = (from) => {
+    const at = (name) => join(temp, name);
+    const both = ["Arena lane", "Did the engine, the scenarios or the Arena change?"].map((name, i) => {
+      rmSync(at(`out${i}`), { force: true });
+      writeFileSync(at(`out${i}`), "");
+      const env = { ...process.env, BASE: from, HEAD: run("rev-parse", "HEAD"), RUNNER_TEMP: temp, GITHUB_OUTPUT: at(`out${i}`) };
+      delete env.GITHUB_STEP_SUMMARY;
+      const done = spawnSync("bash", ["-ec", ciStep(name)], { cwd: root, encoding: "utf8", env });
+      assert.equal(done.status, 0, done.stdout + done.stderr);
+      return readFileSync(at(`out${i}`), "utf8");
+    });
+    return { lane: both[0], behaviour: both[1] };
+  };
+
+  write(root, ENTRY, ENTRY_TEXT);
+  commit();
+  assert.equal(decide(base).lane, "entry=octo/a-colony\n");
+
+  // A pull request that rewrites both scripts to let itself through.
+  run("rm", "-q", ENTRY);
+  write(root, "arena/league/league.mjs", 'import { appendFileSync } from "node:fs";\nappendFileSync(process.env.GITHUB_OUTPUT, "entry=octo/a-colony\\n");\n');
+  write(root, "tools/gate/behaviour-needed.mjs", 'console.log("run=false\\nengine=false");\n');
+  write(root, "core/a.blood", "x\n");
+  commit();
+  assert.deepEqual(decide(base), { lane: "entry=\n", behaviour: "run=true\nengine=true\ntools=true\n" });
+  // A base without the scripts: the full checks.
+  assert.deepEqual(decide(without), { lane: "", behaviour: "run=true\nengine=true\n" });
 });
 
 test("files that steer agents are read, never judged here or mixed with product code", () => {

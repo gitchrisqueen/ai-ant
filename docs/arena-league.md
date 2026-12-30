@@ -1,6 +1,18 @@
 # Arena league: design
 
-Status: proposal, 2026-12-28. A small first part is built and differs from this design: see [`arena/league/`](../arena/league/README.md). The rest is not. Numbers are **measured** on an 8-core x86_64 machine, **simulated** (a model, not real entries), an **estimate**, or linked. Both scores and the entry format are defined in [`arena-scoring.md`](arena-scoring.md).
+Status: proposal, 2026-12-28. A small first part is built and differs from this design: see [`arena/league/`](../arena/league/README.md). The rest is not. To send an entry, follow [CONTRIBUTING.md](../CONTRIBUTING.md#arena-entries). Numbers are **measured** on an 8-core x86_64 machine, **simulated** (a model, not real entries), an **estimate**, or linked. Both scores and the entry format are defined in [`arena-scoring.md`](arena-scoring.md).
+
+## What limits runs today
+
+The [budget](#4-budget) below is not built. There is no limit per day and no limit per person. What limits runs today:
+
+- one check per pull request, and a new push cancels the one before;
+- at most 30 matches;
+- a 12-minute limit on the step that plays them;
+- a maintainer's approval for each run from outside the project.
+
+CI takes the scripts that choose what runs from the base commit. A pull request can still edit `ci.yml` itself, which is
+why the merge gate runs the checks again from `main`.
 
 ## The match, since issue 80
 

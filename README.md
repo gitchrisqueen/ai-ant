@@ -23,6 +23,7 @@ WebAssembly. [What is tested](#tests-and-checks) · [What it cannot do](#limits)
 - Add food and walls, erase them, remove ants and wipe scent.
 - Click an ant to see its genes. Follow the number of ants and the stored food over time.
 - Match two colony setups in the Arena and see which brings home more.
+  You can also [send your own setup to the Arena league](CONTRIBUTING.md#arena-entries).
 - Let a scripted strategist steer a colony, save the recording and replay it.
 
 <picture>
