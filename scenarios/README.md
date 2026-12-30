@@ -197,3 +197,21 @@ test and was not added, so nurses is judged without it.
 It is listed as a known failure because the engine has no nurses yet.
 
 The issue also asks that key 24 off keeps every `ant_hash`. The pull request's hash comparison covers that.
+
+## nest-walk
+
+The pass test of the first step of [issue 29](https://github.com/gitchrisqueen/ai-ant/issues/29), written before
+the engine had it: ants enter and leave the nest on foot (key 31). One colony on 1024 x 640, `maxAnts` 5000,
+worlds 101 to 110, 18,000 ticks, key 2 at 0.2, key 5 at 0.35, key 21 at 1. Key 31 at 1 is compared with 0 in the
+same world. It expects no gain, only no loss. It needs all four:
+
+- **Keeps ants and food.** In at least 8 of 10 worlds, both: at least 80% of the mean adults over the last 3,000
+  ticks, and at least 90% of the food delivered.
+- **Repeatable.** In all 10, the same `ant_hash` twice.
+- **One cell a tick.** In all 10, no ant that stays in the slab moves more than one cell in a tick. On the heap the
+  row is where the heap ends, so only the column counts there.
+- **Ages inside.** In all 10, every ant in the slab grows older every tick.
+
+The last three are judged with key 31 at 1.
+
+It is listed as a known failure because the engine refuses key 31.

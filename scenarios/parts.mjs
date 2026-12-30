@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
 export const PARTS = [
   ["survive"],
   ["full-map", "queen", "turn-at-edges"],
-  ["determinism", "trail", "reroute", "switch", "growth", "shock", "inherit-genes", "dig-size", "dig-branches", "spider-group", "nurses"],
+  ["determinism", "trail", "reroute", "switch", "growth", "shock", "inherit-genes", "dig-size", "dig-branches", "spider-group", "nurses", "nest-walk"],
 ];
 
 /** One report from the reports of every part. Throws if they cannot be one run. */

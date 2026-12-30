@@ -14,6 +14,7 @@
     "spider-group": "known-failure",
     "full-map": "pass",
     "turn-at-edges": "known-failure",
-    "nurses": "known-failure"
+    "nurses": "known-failure",
+    "nest-walk": "known-failure"
   }
 }

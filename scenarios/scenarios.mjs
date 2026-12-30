@@ -13,6 +13,7 @@ import {
   INPUT,
   MAX_HEAPS,
   MAX_WALLS,
+  NEST_ANT_STRIDE,
   NEST_COLS,
   NEST_ROWS,
   SETTING,
@@ -51,7 +52,7 @@ import {
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 21;
+export const RULES_VERSION = 22;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
@@ -2035,6 +2036,128 @@ export const nursesScenario = scenario({
   },
 });
 
+// ---------------------------------------------------------------------------
+// 16. nest-walk (issue 29). Written before the engine had it.
+// ---------------------------------------------------------------------------
+// Key 31 = 1: ants enter and leave the nest on foot. The test is docs/research/nest-walk-build.md.
+const WALK_KEY = 31;
+const WALK_TICKS = 18000;
+const WALK_WINDOW = 3000;
+const QUICK_WALK_TICKS = 1800;
+const QUICK_WALK_WINDOW = 300;
+const WALK_MAX_ANTS = 5000;
+// ant_read_nest_ants: flag 2 is an ant on the heap.
+const ON_HEAP = 2;
+
+/**
+ * One colony with digging, or null if the engine refuses key 31. With `watch`, every ant in the slab is
+ * followed tick by tick.
+ */
+function walkRun(engine, seed, quick, walk, watch) {
+  const { width, height } = worldDims(quick);
+  const w = createOrThrow(engine, { seed, width, height, maxAnts: WALK_MAX_ANTS, colonies: 1 });
+  try {
+    assertSet(w, 0, SETTING.FOOD_SPAWN, 0.2, "FOOD_SPAWN");
+    assertSet(w, 0, SETTING.FORAGER_SHARE, 0.35, "FORAGER_SHARE");
+    if (!w.set(0, 21, 1)) throw new Error("the engine refused key 21");
+    if (walk && !w.set(0, WALK_KEY, 1)) return null;
+    const ticks = quick ? QUICK_WALK_TICKS : WALK_TICKS;
+    const from = ticks - (quick ? QUICK_WALK_WINDOW : WALK_WINDOW);
+    const stats = new Float32Array(23);
+    const adultTicks = () => {
+      const s = readStatsOrThrow(w, 0, stats);
+      return s[21] * 16777216 + s[22];
+    };
+    let jumps = 0;
+    let notOlder = 0;
+    let followed = 0;
+    let atFrom = 0;
+    if (watch) {
+      const nest = new Float32Array(WALK_MAX_ANTS * NEST_ANT_STRIDE);
+      const ants = new Float32Array(WALK_MAX_ANTS * ANT_STRIDE);
+      const age = new Map();
+      let before = new Map();
+      for (let t = 1; t <= ticks; t++) {
+        w.step(1);
+        if (t === from) atFrom = adultTicks();
+        const n = w.readAnts(ants);
+        age.clear();
+        for (let i = 0; i < n; i++) age.set(ants[i * ANT_STRIDE + 7], ants[i * ANT_STRIDE + 5]);
+        const inside = w.readNestAnts(0, nest);
+        const now = new Map();
+        for (let i = 0; i < inside; i++) {
+          const o = i * NEST_ANT_STRIDE;
+          const id = nest[o];
+          const ant = { col: nest[o + 1], row: nest[o + 2], heap: (nest[o + 4] & ON_HEAP) !== 0, age: age.get(id) };
+          const old = before.get(id);
+          if (old) {
+            followed++;
+            // On the heap the row is where the heap ends, so only the column counts there.
+            const rows = old.heap && ant.heap ? 0 : Math.abs(ant.row - old.row);
+            if (Math.max(Math.abs(ant.col - old.col), rows) > 1) jumps++;
+            if (!(ant.age > old.age)) notOlder++;
+          }
+          now.set(id, ant);
+        }
+        before = now;
+      }
+    } else {
+      w.step(from);
+      atFrom = adultTicks();
+      w.step(ticks - from);
+    }
+    const adults = (adultTicks() - atFrom) / (ticks - from);
+    const food = readStatsOrThrow(w, 0, stats)[STAT.TOTAL_FOOD_DELIVERED];
+    return { adults, food, hash: String(w.hash()), jumps, notOlder, followed };
+  } finally {
+    w.free();
+  }
+}
+
+export const nestWalkScenario = scenario({
+  name: "nest-walk",
+  passRule:
+    "one colony, 1024x640, maxAnts 5000, worlds 101 to 110, 18000 ticks, key 2 = 0.2, key 5 = 0.35, key 21 = 1, key 31 = 1 against 0 in the same world: in >= 80% seeds, both, >= 80% of the mean adults over the last 3000 ticks and >= 90% of the food delivered; in every seed, with key 31 = 1, the same ant_hash twice, no ant that stays in the slab moves more than one cell in a tick (on the heap: one column) and every ant in the slab grows older every tick",
+  runSeed(engine, seed, quick) {
+    const on = walkRun(engine, seed, quick, true, true);
+    if (!on) return { seed, refused: true };
+    const again = walkRun(engine, seed, quick, true, false);
+    const off = walkRun(engine, seed, quick, false, false);
+    return { seed, on, again: again.hash, off };
+  },
+  aggregate(perSeed) {
+    const names = ["keepsAntsAndFood", "repeatable", "oneCellATick", "insideAges"];
+    const refused = perSeed.filter((r) => r.refused).length;
+    if (refused) {
+      return {
+        clauses: Object.fromEntries(names.map((name) => [name, false])),
+        summary: `the engine has no walk to the nest: it refused key 31 in ${refused}/${perSeed.length} seeds`,
+        metrics: {},
+      };
+    }
+    const kept = (r) => r.on.adults >= 0.8 * r.off.adults && r.on.food >= 0.9 * r.off.food;
+    const total = (key) => perSeed.reduce((a, r) => a + r.on[key], 0);
+    const good = perSeed.filter(kept).length;
+    const same = perSeed.filter((r) => r.on.hash === r.again).length;
+    const worlds = perSeed
+      .map((r) => `${r.seed}: adults ${fmt(r.on.adults, 1)}/${fmt(r.off.adults, 1)}, food ${fmt(r.on.food, 0)}/${fmt(r.off.food, 0)}`)
+      .join("; ");
+    return {
+      clauses: {
+        keepsAntsAndFood: atLeast(perSeed, 0.8, kept),
+        repeatable: same === perSeed.length,
+        oneCellATick: total("followed") > 0 && total("jumps") === 0,
+        insideAges: total("followed") > 0 && total("notOlder") === 0,
+      },
+      summary:
+        `ants and food kept in ${good}/${perSeed.length}; same hash twice ${same}/${perSeed.length}; ` +
+        `${total("jumps")} moves over one cell and ${total("notOlder")} ticks without ageing in ${total("followed")} ant-ticks; ` +
+        `walking/not: ${worlds}`,
+      metrics: { kept: good, jumps: total("jumps"), notOlder: total("notOlder") },
+    };
+  },
+});
+
 export const ALL_SCENARIOS = [
   determinismScenario,
   trailScenario,
@@ -2051,4 +2174,5 @@ export const ALL_SCENARIOS = [
   fullMapScenario,
   turnAtEdgesScenario,
   nursesScenario,
+  nestWalkScenario,
 ];
