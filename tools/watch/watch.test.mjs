@@ -124,7 +124,7 @@ else {
   else if (url.endsWith("/releases/latest")) out({ tag_name: "v0.10.0" });
   else if (url.includes("/commits/")) out({ sha: state.sha });
   else if (url.includes("ci.yml/runs")) out({ workflow_runs: state.ci });
-  else if (url.includes("release.yml/runs")) out({ workflow_runs: state.runs.map((r) => ({ ...r, created_at: new Date().toISOString() })) });
+  else if (url.includes("release.yml/runs")) out({ workflow_runs: state.runs.filter((r) => !url.includes("status=completed") || r.status === "completed").map((r) => ({ ...r, created_at: new Date().toISOString() })) });
   else if (url.endsWith("/workflows/release.yml")) out({ state: "active" });
   else if (url.includes("/tags?")) out([{ name: "v0.10.0" }]);
   else out({ draft: false, assets: [{ name: "ai-ant.html", state: "uploaded" }, { name: "ai-ant.html.sha256", state: "uploaded" }] });
@@ -253,4 +253,19 @@ test("one write a run: with its own and another's issue open, it closes only its
   assert.match(host.run(), /closed stop issue #9/);
   assert.equal(host.writes().length, 1);
   assert.deepEqual(host.issues().map((i) => i.state), ["open", "closed"]);
+});
+
+test("a pull request with the label is not a stop issue", () => {
+  const pull = { ...theirs(), pull_request: {} };
+  assert.match(server({ issues: [pull] }).run(), /opened a stop issue for run 6/);
+});
+
+test("a live site that is not judged, because a release run is going, closes nothing", () => {
+  const own = { number: 9, state: "open", user: { login: "watcher" }, body: "<!-- ai-ant-watch run=6 attempt=1 -->" };
+  const host = server({ jobs: { 8: passedRun }, issues: [own] });
+  host.set({ runs: [{ ...release(9, null), status: "in_progress" }, release(8)] });
+  const out = host.run(["--act"], "0.9.0");
+  assert.match(out, /live site: not judged/);
+  assert.match(out, /live site does not pass/);
+  assert.deepEqual(host.writes(), []);
 });
