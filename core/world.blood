@@ -755,8 +755,9 @@ priv fn kill_ant_at(mut w: World, idx: u64) {
     w.total_deaths[cu] += 1u32
     // Before the last ant moves into this slot.
     if w.ant_state[idx] == STATE_CARRY {
-        // Under key 31 a load that is already inside goes into the store.
-        if w.dig.walk && w.dig.ant_flags[idx] & NEST_IN_GRID != 0u8 {
+        // Under key 31 a load that is already inside goes into the store. Under key 32 the store is only
+        // what lies in cells, so that load drops at the nest like any other.
+        if w.dig.walk && !w.dig.room && w.dig.ant_flags[idx] & NEST_IN_GRID != 0u8 {
             w.food_stored[cu] += 1.0f64
             w.total_delivered[cu] += 1.0f64
         } else {
