@@ -458,3 +458,33 @@ test "spider: an ant that charges while still facing away gets no further from i
     }
     assert coming > 0u32
 }
+
+test "spider: a searching ant that senses a spider reacts to it, not to foreign scent" {
+    for gene in [1.0f32, -1.0f32] {
+        let heads: [f32; 2] = [0.0f32; 2]
+        for run in 0u64..2u64 {
+            let .Some(w) = world_new(5u32, 256u32, 160u32, 20u32, 2u32, 0u32, 0u32) else {
+                assert false
+                return
+            }
+            for i in 0u64..w.alive.to_u64() {
+                w.ant_x[i] = 128.0f32
+                w.ant_y[i] = 80.0f32
+                w.ant_heading[i] = 0.0f32
+                w.ant_dir_x[i] = 1.0f32
+                w.ant_dir_y[i] = 0.0f32
+                w.ant_state[i] = STATE_SEARCH
+                w.ant_genes[i * GENES + FOREIGN_GENE] = if run == 0u64 { gene } else { 0.0f32 }
+            }
+            // The other colony's food scent, on the right of an ant of colony 0 only.
+            for c in w.plane_len / 2u64..w.plane_len {
+                w.field[2u64 * w.plane_len + c] = 0.2f32
+            }
+            assert spider_release(mut w, 116.0f32, 80.0f32)
+            step_one_tick(mut w)
+            assert w.ant_colony[0] == 0u8 && w.spider.mood[0] != 0u8
+            heads[run] = w.ant_heading[0]
+        }
+        assert heads[0] == heads[1]
+    }
+}

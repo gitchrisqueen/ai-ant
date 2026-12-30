@@ -60,7 +60,8 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 | 6 | Pull toward scent |
 | 7 | How much trail to leave |
 | 8 to 66 | Network weights and biases, from -4 to 4: 40 + 4, then 12 + 3 |
-| 67 to 71 | Unused, 0 |
+| 67 | Reaction to foreign scent, from -1 to 1: below 0 a searching ant turns away from the other colony's food scent, above 0 it turns towards it, at 0 it ignores it. Founders have 0 |
+| 68 to 71 | Unused, 0 |
 
 **Inputs (`obs`):**
 
@@ -77,7 +78,9 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 
 **Angles:** heading 0 points along +x and grows toward +y, which is down the screen. A positive turn, and a positive sine in inputs 3 and 5, means to the ant's right.
 
-**Who applies which gene:** the engine applies 0 (top speed), 1 and 2 (sensing), 3 (largest turn per tick), 4 (wander) and 5 (scent strength). For kind 0, `decide` applies 6 and 7. Kind 1 uses genes 8 to 66 instead and ignores 6 and 7. The rules put gene 7 into output 2 as an amount. Nobody rolls dice for it. No gene is applied twice.
+**Who applies which gene:** the engine applies 0 (top speed), 1 and 2 (sensing), 3 (largest turn per tick), 4 (wander), 5 (scent strength) and 67 (reaction to foreign scent, for both kinds). For kind 0, `decide` applies 6 and 7. Kind 1 uses genes 8 to 66 instead and ignores 6 and 7. The rules put gene 7 into output 2 as an amount. Nobody rolls dice for it. No gene is applied twice.
+
+**Foreign scent (gene 67).** It works for a searching ant that sees no food, in a world with two colonies. The engine reads the other colony's food scent at the ant's own left and right sensing points, as the last tick left it, and changes output 0 after `decide`: `turn = clamp(turn + 2.5 × gene 67 × (right - left), -1, 1)`. The brain gets no new input. So it changes only the direction the ant wants. The ant still turns within its own limit, and edges and walls steer after that: an ant that is turning away from one does not react, and an ant beside a wall still follows it. At 0 the engine does not read the foreign field, and `ant_hash` is that of an engine without the gene. Two parents with 0 give exactly 0. Any other value is inherited like genes 0 to 7, but between -1 and 1 and with random numbers of its own, so it moves no other draw. Workers never breed, so a colony whose founders have 0 stays at 0: only `ant_set_founder` gives another value. The starting value stays 0, because a colony that avoids brought home less than a neighbour that ignores ([`foreign-scent.md`](foreign-scent.md)). In the Arena the gene is reserved and must be 0. A page recording holds the seed, settings and commands, but no founder genes. So a world where `ant_set_founder` gave another value than 0 cannot be replayed from one: the replay would run with 0, miss the saved hash and be refused. The page itself never sets this gene. The page's JavaScript stand-in does not have this gene.
 
 **Outputs (`act`):** 0 is turn from -1 to 1, 1 is speed from 0 to 1, 2 is scent laid from 0 to 1.
 
@@ -270,7 +273,7 @@ Step 1 of [defence.md](defence.md), made smaller. It lives in `core/spider.blood
 - A released spider strikes and eats nothing in its first second.
 - An ant that fights or flees ignores scent and food: it lays no scent and picks up no load. A load it already carries stays with it.
 - An ant senses a spider through a wall, but neither bites or eats through one.
-- When several things ask an ant to turn, the spider comes first, then the other colony's scent (gene 67, issue 83, not built), then everything else; a wall or an edge comes before all of them.
+- When several things ask an ant to turn, the spider comes first, then the other colony's scent (gene 67, issue 83), then everything else; a wall or an edge comes before all of them.
 - A hunting spider whose direct step would enter a wall takes one step to the left or the right instead, drawn from its stream. There is no path search.
 - Killed, it is gone and leaves nothing. It also vanishes after 8 ants, after 90 s, or when under 35% health with under 6 holders.
 - A spider draws its random numbers from its own stream. `ant_hash` covers the spiders, key 13, and each ant's target, fright and mood once a spider has been released, or while key 13 is 0. Otherwise the hash is that of an engine without spiders: setting key 13 to 0 and back before the first step changes nothing.

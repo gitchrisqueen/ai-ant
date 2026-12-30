@@ -446,7 +446,8 @@ priv fn apply_set_founder(mut w: World, colony: u32, genes: [f32]) -> bool {
     for k in 8u64..67u64 {
         w.founder_genes[fbase + k] = clamp_f32(genes[k], -4.0f32, 4.0f32)
     }
-    for k in 67u64..72u64 {
+    w.founder_genes[fbase + FOREIGN_GENE] = clamp_f32(genes[FOREIGN_GENE], -1.0f32, 1.0f32)
+    for k in 68u64..72u64 {
         w.founder_genes[fbase + k] = 0.0f32
     }
     w.has_founder[cu] = true

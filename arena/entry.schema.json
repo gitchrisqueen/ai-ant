@@ -32,7 +32,7 @@
       "enum": [0, 1]
     },
     "genes": {
-      "description": "Optional founder gene vector of 72 finite numbers: 0..7 in [0, 1], 8..66 in [-4, 4], 67..71 unused and must be 0.",
+      "description": "Optional founder gene vector of 72 finite numbers: 0..7 in [0, 1], 8..66 in [-4, 4], 67 reserved and must be 0, 68..71 unused and must be 0.",
       "type": "array",
       "minItems": 72,
       "maxItems": 72,
