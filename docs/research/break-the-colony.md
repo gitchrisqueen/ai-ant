@@ -1,6 +1,6 @@
 # Break the colony: how much is drift
 
-Measured 2026-12-30, for the engine of commit `3a8fbfe` (ants turn at their own rate at edges and walls, #95), with [`break-the-colony-drift.mjs`](break-the-colony-drift.mjs): seeds 1 to 10, cut at 60 and at 150 simulated seconds, the page's default world. Each number is the food brought home in the 3 minutes after the cut, as a share of an untouched copy of the same world.
+Measured 2026-12-30, for the engine of commit `3a8fbfe` (ants turn at their own rate at edges and walls, #95), with [`break-the-colony-drift.mjs`](break-the-colony-drift.mjs): seeds 1 to 10, cut at 60 and at 150 simulated seconds, the page's default world. Each number is the food brought home in the 3 minutes after the cut, as a share of an untouched copy of the same world. The runs were repeated with the engine of commit `ab83662` (the spider, #111): all 40 numbers are the same.
 
 | Seed | Half removed, 60 s | Half removed, 150 s | One ant removed, 60 s | One ant removed, 150 s |
 |---|---|---|---|---|
