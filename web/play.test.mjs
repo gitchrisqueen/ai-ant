@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, symlinkSync, chmodSync, rmSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
@@ -54,6 +55,17 @@ const CASES = [
   ["/simulation", 301], ["/simulation/", 200], ["/simulation/?draw=webgl", 200], ["/sub/a.js", 206, "GET", { Range: "bytes=0-0" }],
 ];
 
+// Ctrl+C must end ./play. One that does not is killed, so that the test ends too.
+async function stop(child) {
+  if (child.exitCode !== null) return;
+  const left = once(child, "exit");
+  const late = setTimeout(() => child.kill("SIGKILL"), 5000);
+  child.kill("SIGINT");
+  const [, signal] = await left;
+  clearTimeout(late);
+  assert.notEqual(signal, "SIGKILL", "./play still ran 5 s after Ctrl+C");
+}
+
 async function answers(tools) {
   const dir = site();
   const bin = join(dir, "bin");
@@ -75,12 +87,12 @@ async function answers(tools) {
     for (const [path, , method, headers] of CASES) out.push(await ask(port, path, method, headers));
     return out;
   } finally {
-    child.kill("SIGINT");
+    await stop(child);
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
-test("Node and Python serve only the site, list no directory, and agree", async () => {
+test("Node and Python serve only the site, list no directory, agree, and stop on Ctrl+C", { timeout: 60000 }, async () => {
   const node = await answers(["node"]);
   const python = await answers(["python3"]);
   CASES.forEach(([path, status, method = "GET"], i) => {
