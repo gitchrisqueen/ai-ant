@@ -106,10 +106,12 @@ uniform vec3 u_edge;
 uniform vec3 u_ground;
 uniform float u_edgeMix; // how strong the dark edge is: less when a grain is a few pixels
 uniform float u_shine;
+uniform float u_shadow;
 out vec4 outColor;
 
 void main() {
   if (v_kind > 0.5) {
+    if (v_kind > 1.5 && u_shadow < 0.5) discard;
     float radius = -v_size;
     float soft = v_kind > 1.5 ? 2.5 : 1.4;
     float a = 1.0 - smoothstep(radius - soft, radius + 0.5, length(v_disc));
@@ -137,7 +139,7 @@ void main() {
 /** `seedSheet()` gives the small sheet's texture, or nothing while it loads. */
 export function createFoodPass(gl, seedSheet) {
   const prog = createProgram(gl, VS, FS);
-  const u = uniforms(gl, prog, ["u_view", "u_small", "u_fill", "u_edge", "u_ground", "u_edgeMix", "u_shine"]);
+  const u = uniforms(gl, prog, ["u_view", "u_small", "u_fill", "u_edge", "u_ground", "u_edgeMix", "u_shine", "u_shadow"]);
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
   const buffer = gl.createBuffer();
@@ -173,6 +175,9 @@ export function createFoodPass(gl, seedSheet) {
       }
       const sheet = seedSheet();
       if (!count || !sheet) return;
+      const q = frame.quality;
+      const allowShine = q ? q.shine !== false : true;
+      const allowShadows = q ? q.shadows !== false : true;
       const px = GRAIN_SIZE * pxPerUnit; // cell width on screen
       gl.useProgram(prog);
       gl.bindVertexArray(vao);
@@ -185,7 +190,8 @@ export function createFoodPass(gl, seedSheet) {
       gl.uniform3fv(u.u_edge, pal.foodEdge);
       gl.uniform3fv(u.u_ground, pal.ground);
       gl.uniform1f(u.u_edgeMix, Math.min(1, Math.max(0.45, px / 24)));
-      gl.uniform1f(u.u_shine, px > 40 ? 1 : 0);
+      gl.uniform1f(u.u_shine, allowShine && px > 40 ? 1 : 0);
+      gl.uniform1f(u.u_shadow, allowShadows ? 1 : 0);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);

@@ -56,10 +56,11 @@
           <button type="button" class="term-link" data-term="seed" aria-describedby="term-hint"><span id="watch-seed"></span></button>
         </div>
         <div class="watch-sides">
-          <div class="watch-side"><span class="watch-who"><span class="swatch a"></span>A: <strong id="watch-name-0"></strong></span><span class="watch-score" id="watch-score-0"></span></div>
-          <div class="watch-side"><span class="watch-who"><span class="swatch b"></span>B: <strong id="watch-name-1"></strong></span><span class="watch-score" id="watch-score-1"></span></div>
+          <div class="watch-side"><span class="watch-who"><span class="swatch a"></span><span id="watch-letter-0">A: </span><strong id="watch-name-0"></strong></span><span class="watch-score" id="watch-score-0"></span></div>
+          <div class="watch-side"><span class="watch-who"><span class="swatch b"></span><span id="watch-letter-1">B: </span><strong id="watch-name-1"></strong></span><span class="watch-score" id="watch-score-1"></span></div>
         </div>
         <p id="watch-status" class="watch-text" role="status"></p>
+        <p id="watch-swapped" class="watch-text"></p>
         <p id="watch-verdict" class="watch-text watch-verdict" role="status"></p>
         <details id="watch-details" class="hidden">
           <summary>Technical details</summary>
@@ -370,6 +371,20 @@
         </div>
       </details>
 
+      <details class="inst-section" id="section-graphics">
+        <summary>Graphics</summary>
+        <div class="inst-body">
+          <label class="setting-choice">
+            <span>Drawing</span>
+            <select id="select-drawing" aria-describedby="drawing-help">
+              <option value="full" selected>Full</option>
+              <option value="light">Light</option>
+            </select>
+          </label>
+          <p class="status-line" id="drawing-help">Light draws less detail. Try it if the page feels slow. The ants behave the same.</p>
+        </div>
+      </details>
+
       <!-- Honest Note on Inheritance -->
       <details class="inst-section">
         <summary>Note on Inheritance</summary>
@@ -405,7 +420,7 @@
       <h2>Arena</h2>
       <button type="button" id="btn-back-living-arena">Return to Living Colony</button>
     </div>
-    <p class="arena-lead">Two colonies share one field. The one that brings home more food wins. If only one is still alive, that one wins. If both die, it is a draw.</p>
+    <p class="arena-lead">Two colonies share one field. The colony that brings home more food wins the match. If only one is still alive, that one wins. If both die, it is a draw. The four rounds below are a longer test with its own score.</p>
     <p id="arena-status" class="note-box">Checking for Arena module…</p>
     <div id="arena-controls" class="arena-controls hidden">
       <div class="arena-go">
@@ -413,6 +428,16 @@
         <p class="status-line">Two examples are ready. Pause, speed and zoom work while you watch.</p>
         <span id="arena-progress" class="status-line" role="status"></span>
       </div>
+      <div class="arena-worlds-pick">
+        <label for="arena-world">World</label>
+        <select id="arena-world" aria-describedby="arena-world-about"></select>
+        <button type="button" id="btn-arena-rounds">Play four rounds</button>
+        <button type="button" id="btn-arena-all">Play all four worlds</button>
+      </div>
+      <p class="status-line arena-rounds-intro" id="arena-world-about"></p>
+      <p class="status-line arena-rounds-intro">A setup is one colony with its settings. <strong>Play four rounds</strong> plays four short matches in the world you picked: A against B, the same with sides swapped, then each setup alone. <strong>Play all four worlds</strong> does that in every world. Food alone does not win here: colony size and how many ants live to old age count too.</p>
+      <p id="arena-rounds-status" class="status-line" role="status"></p>
+      <div id="arena-rounds" class="arena-rounds" hidden></div>
       <div id="arena-output" class="arena-results hidden"></div>
       <div class="arena-grid">
         <div class="arena-box col-a">
