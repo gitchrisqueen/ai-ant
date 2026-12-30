@@ -1,12 +1,17 @@
 // What the shared-link notice says and does. No DOM of its own here, so Node tests it.
 
 export const SAME_COLONY =
-  "It opens the same colony while the page runs the same engine version. A version that runs it differently refuses it.";
+  "It opens this same colony. If an update to the simulation changes how colonies grow, the page says that the link no longer works.";
 
 export const OTHER_VERSION =
-  "This colony link was made with another version of the simulation, which does not give the same colony, so none is shown. Nothing was changed.";
-export const DIFFERS = "This colony link does not end on the same world: it was altered, or this engine runs it differently. Nothing was changed.";
-const OTHER_BUT_SAME = "It was made with another version of the simulation, and still ends on the same world. ";
+  "This link was made with another version of the simulation. This version grows a different colony from it, so it is not shown. Nothing was changed.";
+export const DIFFERS =
+  "This link does not give the same colony here, so it is not shown. It may have been altered, or made with another version of the simulation. Nothing was changed.";
+const OTHER_BUT_SAME = "It was made with another version of the simulation, and still gives the same colony. ";
+export const LINK_CHECKING =
+  "Rebuilding the shared colony out of sight, to make sure that it matches the link. It will appear here when ready. If you stop, what you see now stays.";
+export const LINK_STOPPED = "Stopped. The shared colony was not opened, and nothing was changed.";
+export const NO_ENGINE = "Colony links cannot be opened here: the full simulation did not load. Nothing was changed.";
 
 /** The short digest of the engine module, which a link carries, or "" where the browser cannot work one out. */
 export async function moduleBuild(bytes, subtle = globalThis.crypto?.subtle) {
@@ -53,7 +58,7 @@ export function linkReplay(endTick, line, note = "") {
   };
   return {
     finished: (same) =>
-      say(same ? `${note}This colony was replayed up to ${clockTime(endTick)}, as in the link.` : "The replay ended on a different world from the link's."),
+      say(same ? `${note}This colony was replayed up to ${clockTime(endTick)}, as in the link.` : "The replay did not end with the colony in the link."),
     stopped: () => say("The replay stopped because the colony was changed."),
   };
 }
@@ -99,6 +104,21 @@ export function leaveLink(pending, line, hash) {
   return true;
 }
 
+const canFocus = (el) =>
+  !el.disabled && el.getClientRects().length > 0 && el.checkVisibility?.({ visibilityProperty: true }) !== false;
+
+/** Run `change`. If focus was in `notice` and its element is gone from view, focus the first of `next` that takes it. */
+export function keepFocus(notice, next, change, page = document) {
+  const held = notice.contains(page.activeElement) && page.activeElement;
+  change();
+  if (!held || canFocus(held)) return;
+  for (const el of next) {
+    if (!el || !canFocus(el)) continue;
+    el.focus();
+    if (page.activeElement === el) return;
+  }
+}
+
 /**
  * What Tab goes round while a sheet holds the keyboard: every control in `roots` that can take focus. One in
  * a closed section keeps its box, so asking for boxes alone would leave Tab stuck in front of it.
@@ -106,4 +126,4 @@ export function leaveLink(pending, line, hash) {
 export const tabStops = (...roots) =>
   roots
     .flatMap((root) => [...root.querySelectorAll("button, input, select, summary, a[href], textarea")])
-    .filter((el) => !el.disabled && el.getClientRects().length && el.checkVisibility?.({ visibilityProperty: true }) !== false);
+    .filter(canFocus);
