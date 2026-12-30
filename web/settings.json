@@ -2277,7 +2277,7 @@
    "down": null,
    "compared": null,
    "costs": null,
-   "watch": "Look at what the ants do near it, and read the text under the field.",
+   "watch": "Look at what the ants do near it, and read the text on the field.",
    "worksWith": [
     "Ants may fight",
     "Walking in and out"

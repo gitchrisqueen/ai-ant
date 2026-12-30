@@ -1010,7 +1010,6 @@ async function boot() {
   const spiders = createSpiderWatch({
     line: document.getElementById("spider-status"),
     said: document.getElementById("spider-said"),
-    key: document.getElementById("spider-key"),
     maxAnts: maxAntsCap,
   });
   if (loaded.isStandin) {

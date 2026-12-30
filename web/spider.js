@@ -19,16 +19,21 @@ const FULL = `${MOST} spiders are out already. That is the most at once.`;
 const IN_WALL = "A spider cannot be put inside a wall.";
 
 const ants = (n) => (n === 0 ? "no ants" : n === 1 ? "1 ant" : `${n} ants`);
+const cap = (text) => text[0].toUpperCase() + text.slice(1);
+// Said once, in place of the line, for the first 3 s of the first spider
+export const MARKS = "A spider is out. × marks an ant that bites, » one that runs.";
+const MARKS_TICKS = 90;
+// How far the lighter end of the body goes from the ink towards the panel
+export const SOFT = 0.35;
 
-/** The line for one world. Only what the engine reported: it never says why a spider left. */
+/** The line for one world: what the engine reported, never why a spider left. Short, for two lines on a phone. */
 export function spiderLine({ count, records, released, killed, eaten }) {
-  if (count > 1) return `${count} spiders are out. They have eaten ${ants(eaten)}.`;
-  if (count === 1) {
+  if (count) {
     const state = records[5];
     const now = state === HELD ? `is held by ${ants(records[6])}`
       : state === HUNTS ? "is hunting" : "is looking for ants";
-    return released > 1
-      ? `1 spider is out and ${now}. Spiders have eaten ${ants(eaten)}.`
+    if (count > 1) return `${count} spiders are out. ${cap(ants(eaten))} eaten.`;
+    return released > 1 ? `1 spider ${now}. ${cap(ants(eaten))} eaten.`
       : `The spider ${now}. It has eaten ${ants(eaten)}.`;
   }
   // The last meal can fall in the tick a spider leaves, unless the ants killed it
@@ -36,16 +41,17 @@ export function spiderLine({ count, records, released, killed, eaten }) {
     if (killed) return `The ants killed the spider. It had eaten ${ants(eaten)}.`;
     return eaten ? `The spider is gone. It ate at least ${ants(eaten)}.` : "The spider is gone.";
   }
-  if (killed === released) return `The ants killed all ${released} spiders. They had eaten ${ants(eaten)}.`;
-  const meals = eaten ? ` The spiders ate at least ${ants(eaten)}.` : "";
-  return `No spider is left. The ants killed ${killed} of ${released}.${meals}`;
+  if (killed === released) return `The ants killed all ${released} spiders. ${cap(ants(eaten))} eaten.`;
+  const meals = eaten ? ` At least ${ants(eaten)} eaten.` : "";
+  return `The ants killed ${killed} of ${released} spiders.${meals}`;
 }
 
 /** Keeps what each world's spiders did. `line` shows it, `said` reads it out: at release and at the end. */
-export function createSpiderWatch({ line, said, key, maxAnts }) {
+export function createSpiderWatch({ line, said, maxAnts }) {
   const worlds = new WeakMap(); // a world keeps its own, also while a match is watched over it
   const scratch = new Float32Array(MOST * STRIDE);
   let shown = null;
+  let marksGiven = false;
 
   // Read the spiders, and keep what those that left had eaten
   function read(s, world, tick) {
@@ -83,12 +89,9 @@ export function createSpiderWatch({ line, said, key, maxAnts }) {
     if (had && !s.count) s.goneTick = tick;
   }
 
-  function show(s) {
-    const text = s ? spiderLine(s) : "";
-    if (text !== shown) {
-      line.textContent = shown = text;
-      key.classList.toggle("hidden", !(s && s.count));
-    }
+  function show(s, tick) {
+    const text = !s ? "" : s.count && tick < s.marksUntil ? MARKS : spiderLine(s);
+    if (text !== shown) line.textContent = shown = text;
     if (s && !s.count && !s.ended) {
       s.ended = true;
       said.textContent = text;
@@ -114,7 +117,11 @@ export function createSpiderWatch({ line, said, key, maxAnts }) {
       s.released++;
       read(s, world, tick);
       s.live = true;
-      show(s);
+      if (!marksGiven) {
+        marksGiven = true;
+        s.marksUntil = tick + MARKS_TICKS;
+      }
+      show(s, tick);
     },
     /** True while a spider is out: the page then steps one tick at a time, so that no meal is missed. */
     out: (world) => Boolean(worlds.get(world)?.count),
@@ -130,7 +137,7 @@ export function createSpiderWatch({ line, said, key, maxAnts }) {
         s.live = s.count > 0 || tick - s.goneTick <= FRIGHT_TICKS;
         s.moodCount = s.live ? world.readMoods(s.moods) : 0;
       }
-      if (s || shown) show(s);
+      if (s || shown) show(s, tick);
     },
     /** What to draw for `world`, or null. */
     view(world) {
@@ -146,48 +153,96 @@ export function createSpiderWatch({ line, said, key, maxAnts }) {
 const LEGS = [
   [0.45, 0.55, 1.0, 0.72], [0.15, 0.72, 0.45, 1.05], [-0.15, 0.72, -0.4, 1.05], [-0.45, 0.55, -0.98, 0.76],
 ];
+// A leg in three lengths, thinner towards the foot: hip to knee, then the two halves of the shin
+const LEG_WIDTHS = [0.17, 0.11, 0.06];
 
-function drawSpider(ctx, x, y, heading, size, swing, ink, halo) {
+// `a` with the share `t` of `b` in it, both as #rrggbb
+export function mix(a, b, t) {
+  const part = (text, i) => parseInt(text.slice(i, i + 2), 16);
+  const channel = (i) => Math.round(part(a, i) * (1 - t) + part(b, i) * t).toString(16).padStart(2, "0");
+  return "#" + [1, 3, 5].map(channel).join("");
+}
+
+// Light from one side. The ends are the ink and the ink a third of the way to the panel: both stand out.
+function shading(ctx, ink, halo, dark, x, r) {
+  const soft = mix(ink, halo, SOFT);
+  const fill = ctx.createRadialGradient(x + r * 0.35, -r * 0.35, r * 0.1, x, 0, r);
+  fill.addColorStop(0, dark ? ink : soft);
+  fill.addColorStop(1, dark ? soft : ink);
+  return fill;
+}
+
+function drawSpider(ctx, x, y, heading, size, swing, ink, halo, body) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(heading);
   ctx.scale(size, size);
   ctx.lineCap = ctx.lineJoin = "round";
-  ctx.beginPath();
-  for (let i = 0; i < LEGS.length; i++) {
-    const [kx, ky, fx, fy] = LEGS[i];
-    for (const side of [-1, 1]) {
-      const reach = (i % 2 ? -side : side) * swing;
-      ctx.moveTo(0.1, side * 0.15);
-      ctx.lineTo(kx + reach / 2, side * ky);
-      ctx.lineTo(fx + reach, side * fy);
+  // All halos first, so that one length of a leg does not cut into the next
+  for (const [colour, more] of [[halo, 0.11], [ink, 0]]) {
+    ctx.strokeStyle = colour;
+    for (let part = 0; part < 3; part++) {
+      ctx.beginPath();
+      for (let i = 0; i < LEGS.length; i++) {
+        const [kx, ky, fx, fy] = LEGS[i];
+        for (const side of [-1, 1]) {
+          const reach = (i % 2 ? -side : side) * swing;
+          const knee = [kx + reach / 2, side * ky];
+          const foot = [fx + reach, side * fy];
+          const mid = [(knee[0] + foot[0]) / 2, (knee[1] + foot[1]) / 2];
+          const ends = [[0.1, side * 0.15], knee, mid, foot];
+          ctx.moveTo(...ends[part]);
+          ctx.lineTo(...ends[part + 1]);
+        }
+      }
+      ctx.lineWidth = LEG_WIDTHS[part] + more;
+      ctx.stroke();
     }
   }
-  ctx.strokeStyle = halo;
-  ctx.lineWidth = 0.26;
-  ctx.stroke();
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 0.13;
-  ctx.stroke();
+  // Abdomen, then head part
+  for (const [at, rx, ry, fill] of [[-0.36, 0.46, 0.36, body[0]], [0.26, 0.28, 0.24, body[1]]]) {
+    ctx.beginPath();
+    ctx.ellipse(at, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = halo;
+    ctx.lineWidth = 0.12;
+    ctx.stroke();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  // A faint pattern on the abdomen: three chevrons
   ctx.beginPath();
-  ctx.ellipse(-0.36, 0, 0.46, 0.36, 0, 0, Math.PI * 2);
-  ctx.moveTo(0.54, 0);
-  ctx.ellipse(0.26, 0, 0.28, 0.24, 0, 0, Math.PI * 2);
-  ctx.strokeStyle = halo;
-  ctx.lineWidth = 0.14;
+  for (const [at, w] of [[-0.24, 0.13], [-0.42, 0.17], [-0.6, 0.11]]) {
+    ctx.moveTo(at - 0.08, -w);
+    ctx.lineTo(at, 0);
+    ctx.lineTo(at - 0.08, w);
+  }
+  [ctx.globalAlpha, ctx.strokeStyle, ctx.lineWidth] = [0.45, halo, 0.055];
   ctx.stroke();
-  ctx.fillStyle = ink;
-  ctx.fill();
+  ctx.globalAlpha = 1;
   ctx.beginPath();
   for (const side of [-1, 1]) {
     ctx.moveTo(0.46, side * 0.09);
     ctx.arc(0.42, side * 0.09, 0.055, 0, Math.PI * 2);
   }
-  ctx.moveTo(-0.3, 0);
-  ctx.ellipse(-0.46, 0, 0.16, 0.09, 0, 0, Math.PI * 2);
   ctx.fillStyle = halo;
   ctx.fill();
   ctx.restore();
+}
+
+// Health: a faint full track, and over it a thin arc for what is left
+function drawHealth(ctx, x, y, size, health, ink, halo, pixel) {
+  const r = size * 1.3;
+  const width = Math.max(size * 0.05, pixel);
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  [ctx.strokeStyle, ctx.lineWidth] = [halo, width * 2.6];
+  ctx.stroke();
+  [ctx.strokeStyle, ctx.lineWidth, ctx.globalAlpha] = [ink, width, 0.25];
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.beginPath();
+  ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * health);
+  ctx.stroke();
 }
 
 // A spider would hide the ants that hold it, so they are drawn again on top of it, in their colony's colour
@@ -257,6 +312,7 @@ export function createSpiderLayer(canvas) {
   let ink = "";
   let halo = "";
   let colours = [];
+  let body = [];
   let theme = "";
 
   return {
@@ -284,8 +340,12 @@ export function createSpiderLayer(canvas) {
         ink = css.getPropertyValue("--ink").trim();
         halo = css.getPropertyValue("--panel").trim();
         colours = ["--accent-a", "--accent-b"].map((name) => css.getPropertyValue(name).trim());
+        body = [];
       }
       const ctx = sheet.getContext("2d");
+      // In the spider's own units, so made once for each theme
+      body[0] ||= shading(ctx, ink, halo, theme === "dark", -0.36, 0.46);
+      body[1] ||= shading(ctx, ink, halo, theme === "dark", 0.26, 0.28);
       const { view } = frame;
       const k = sheet.width / view.w;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -305,17 +365,8 @@ export function createSpiderLayer(canvas) {
         const step = Math.hypot(s.records[o + 1] - s.from[f], s.records[o + 2] - s.from[f + 1]);
         if (frame.tick !== s.drawnTick) s.walked[i] += step;
         const swing = frame.reducedMotion ? 0 : Math.sin(s.walked[i] * 0.45) * 0.14;
-        drawSpider(ctx, x, y, s.records[o + 3], size, swing, ink, halo);
-
-        // Health: a thin ring that empties
-        ctx.beginPath();
-        ctx.arc(x, y, size * 1.3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * s.records[o + 4]);
-        ctx.strokeStyle = halo;
-        ctx.lineWidth = size * 0.2;
-        ctx.stroke();
-        ctx.strokeStyle = ink;
-        ctx.lineWidth = size * 0.09;
-        ctx.stroke();
+        drawSpider(ctx, x, y, s.records[o + 3], size, swing, ink, halo, body);
+        drawHealth(ctx, x, y, size, s.records[o + 4], ink, halo, sheet.width / (canvas.clientWidth || sheet.width) / k);
       }
       s.drawnTick = frame.tick;
 

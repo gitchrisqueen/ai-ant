@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { createSpiderLayer, createSpiderWatch, spiderLine } from "./spider.js";
+import { createSpiderLayer, createSpiderWatch, MARKS, mix, SOFT, spiderLine } from "./spider.js";
 
 // The JavaScript stand-in has no spider, so the runs below need the built engine.
 const wasm = fileURLToPath(new URL("../build/ant.wasm", import.meta.url));
@@ -17,12 +17,11 @@ const element = () => {
     texts,
     set textContent(v) { texts.push(v); },
     get textContent() { return texts.at(-1) ?? ""; },
-    classList: { toggle() {} },
   };
 };
 const page = () => {
-  const [line, said, key] = [element(), element(), element()];
-  return { line, said, watch: createSpiderWatch({ line, said, key, maxAnts: 5000 }) };
+  const [line, said] = [element(), element()];
+  return { line, said, watch: createSpiderWatch({ line, said, maxAnts: 5000 }) };
 };
 const size = { width: 1024, height: 640, maxAnts: 5000, colonies: 1, brain0: 0, brain1: 0 };
 const colony = () => engine.create({ seed: 1155, ...size });
@@ -48,7 +47,7 @@ test("the line says only what the engine reports", () => {
   assert.equal(spiderLine({ ...gone, killed: 1, eaten: 3 }), "The ants killed the spider. It had eaten 3 ants.");
   assert.equal(spiderLine({ ...gone, killed: 0, eaten: 7 }), "The spider is gone. It ate at least 7 ants.");
   assert.equal(spiderLine({ ...gone, released: 3, killed: 1, eaten: 4 }),
-    "No spider is left. The ants killed 1 of 3. The spiders ate at least 4 ants.");
+    "The ants killed 1 of 3 spiders. At least 4 ants eaten.");
 });
 
 test("a world with no spider is never read", () => {
@@ -71,12 +70,16 @@ test("a released spider is followed to its end, and read out twice", { skip }, (
   const world = colony();
   assert.equal(world.input(6, 300, 200, 1), true);
   watch.released(world, 0);
-  assert.match(line.textContent, /^The spider /);
+  assert.equal(line.textContent, MARKS);
   assert.ok(watch.view(world));
   run(watch, world, 2700);
   assert.equal(watch.out(world), false, "a spider leaves within 90 s");
   assert.match(line.textContent, /(gone|killed the spider)/);
   assert.deepEqual(said.texts, ["A spider is on the field.", line.textContent]);
+  // The end stays, long after the ants have calmed down
+  const end = line.textContent;
+  watch.sync(world, 100000);
+  assert.equal(line.textContent, end);
   world.free();
 });
 
@@ -120,12 +123,67 @@ test("a second release while one is out counts both", { skip }, () => {
     assert.equal(world.input(6, x, 100, 1), true);
     watch.released(world, 0);
   }
+  watch.sync(world, 90);
   assert.match(line.textContent, /^2 spiders are out\./);
   assert.equal(said.texts.length, 1);
   run(watch, world, 2700);
-  assert.match(line.textContent, /(of 2\.|all 2 spiders)/);
+  assert.match(line.textContent, /(of 2 spiders|all 2 spiders)/);
   assert.equal(said.texts.length, 2);
   world.free();
+});
+
+test("the two marks are explained once, at the first release", { skip }, () => {
+  const { line, watch } = page();
+  for (const [first, expected] of [[true, MARKS], [false, "The spider is looking for ants. It has eaten no ants."]]) {
+    const world = colony();
+    assert.equal(world.input(6, 100, 100, 1), true);
+    watch.released(world, 0);
+    watch.sync(world, 89);
+    assert.equal(line.textContent, expected, `first: ${first}`);
+    watch.sync(world, 90);
+    assert.equal(line.textContent, "The spider is looking for ants. It has eaten no ants.");
+    world.free();
+  }
+});
+
+// Two lines of 13 px on a 390 px phone. The pictures in the pull request show it; this holds the length.
+test("the line stays short enough for two lines on a phone", () => {
+  const texts = [MARKS];
+  for (const state of [0, 1, 2]) {
+    for (const [count, released] of [[1, 1], [1, 8], [8, 8]]) {
+      texts.push(spiderLine({ count, released, records: [1, 0, 0, 0, 1, state, 24, 0], killed: 0, eaten: 64 }));
+    }
+  }
+  for (const killed of [0, 1, 7, 8]) texts.push(spiderLine({ count: 0, records: [], released: 8, killed, eaten: 64 }));
+  texts.push(spiderLine({ count: 0, records: [], released: 1, killed: 1, eaten: 8 }));
+  for (const text of texts) assert.ok(text.length <= 62, `${text.length}: ${text}`);
+});
+
+test("the line is on the field, takes no clicks and keeps clear of the overview", () => {
+  const html = source("./index.html");
+  const frame = html.slice(html.indexOf('<div class="stage-frame">'), html.indexOf('<div id="watch-foot"'));
+  assert.match(frame, /id="spider-status"/);
+  const rule = source("./styles.css").match(/\n\.stage-frame > #spider-status \{([^}]*)\}/)[1];
+  for (const part of ["position: absolute", "left: 8px", "bottom: 8px", "pointer-events: none", "font-size: 13px",
+    "-webkit-line-clamp: 2", "max-width: calc(100% - min(160px, 30%) - 26px)"]) assert.ok(rule.includes(part), part);
+});
+
+// WCAG contrast of the lighter end of the body against the field's ground, in both themes
+test("the shaded body stands out from the ground", () => {
+  const light = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const css = source("./styles.css");
+  const grounds = [...source("./renderer.js").matchAll(/ground: hex\("(#[0-9A-Fa-f]{6})"\)/g)].map((m) => m[1]);
+  [css.match(/:root \{[^}]*\}/)[0], css.match(/\[data-theme="dark"\] \{[^}]*\}/)[0]].forEach((block, i) => {
+    const colour = (name) => block.match(new RegExp(`--${name}: (#[0-9a-f]{6});`))[1];
+    for (const end of [colour("ink"), mix(colour("ink"), colour("panel"), SOFT)]) {
+      const [a, b] = [light(end), light(grounds[i])].sort((x, y) => y - x);
+      assert.ok((a + 0.05) / (b + 0.05) >= 3, `${end} on ${grounds[i]}`);
+    }
+  });
 });
 
 test("a refused spider is explained", { skip }, () => {

@@ -332,7 +332,7 @@ export const SETTINGS = Object.freeze([
     range: null, above: 0, start: null, scope: WORLD, when: ANY,
     controls: ["spider"],
     means: "A hunter of ants. An ant that senses one runs, or fights if it is bold enough. Ants are bolder with others of their colony near, and near home. Enough ants kill it. Its numbers are choices of the model.",
-    watch: "Look at what the ants do near it, and read the text under the field.",
+    watch: "Look at what the ants do near it, and read the text on the field.",
     works: ["spider-fight", "walking"],
   },
   {
