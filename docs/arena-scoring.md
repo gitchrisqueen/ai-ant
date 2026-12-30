@@ -44,6 +44,9 @@ total              = the average over all 70 worlds
 
 1000 × 1.206 × 1.467 × 0.937 = **1,658**. The page shows: "1,658: food 1.6×, size 2.6×, 72% full lives".
 
+The page's [four rounds](contract.md#four-rounds-page) use this formula in [their own four worlds](contract.md#worlds),
+not in the worlds and length proposed here.
+
 ## 3. Circles
 
 A circle is when A beats B, B beats C and C beats A. **This score can't produce one**, because each entry gets one number from the same worlds, and numbers have an order. A rating of wins can't promise that: Elo, for example, ["bakes-in the assumption that relative skill is transitive"](https://arxiv.org/html/1806.02643v2), which means without circles.

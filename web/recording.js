@@ -6,12 +6,28 @@ export const MAX_SEED = 4294967295;
 export const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_COMMANDS = 100000;
 const MAX_TICKS = 30 * 60 * 60 * 10; // ten simulated hours
-const KEY_RANGES = { 1: [0, 1], 2: [0, 1], 3: [0, 1], 4: [0, 1], 5: [0, 1], 6: [0, 2], 7: [0, 1], 9: [0, 2] };
-// Key 21, digging: off unless a run holds it as 1. A file made with digging off does not name it.
-const DIG_KEY = 21;
+// Every setting a run may hold, for its start and for its commands. `start`: what a new world has. `slider`:
+// the page has a slider for it. `whole`: whole numbers only. `first`: set only before the first step.
+// `missing`: the value of a file without the key, which is the engine's own. `startOnly`: never a command.
+export const SETTINGS = {
+  1: { lo: 0, hi: 1, start: 0.04, slider: true },
+  2: { lo: 0, hi: 1, start: 0.4, slider: true },
+  3: { lo: 0, hi: 1, start: 0.1, slider: true },
+  4: { lo: 0, hi: 1, start: 0.65, slider: true },
+  5: { lo: 0, hi: 1, start: 0.35, slider: true },
+  6: { lo: 0, hi: 2, start: 1, slider: true },
+  7: { lo: 0, hi: 1, start: 0.5, slider: true },
+  9: { lo: 0, hi: 2, start: 2, whole: true, first: true },
+  21: { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true }, // digging
+};
 
-/** A new world's settings from the page's controls. `dig` is the visitor's choice. */
-export const withDigging = (keys, dig) => (dig ? { ...keys, [DIG_KEY]: 1 } : { ...keys });
+/** The settings a new world starts with. Digging is not among them: it is the visitor's choice, added below. */
+export function startKeys() {
+  return Object.fromEntries(Object.entries(SETTINGS).flatMap(([k, s]) => (s.start === undefined ? [] : [[k, s.start]])));
+}
+
+/** A new world's settings from the page's controls. `dig` is the visitor's choice; a run without it does not name it. */
+export const withDigging = (keys, dig) => (dig ? { ...keys, 21: 1 } : { ...keys });
 
 /** A seed as typed, or null if it is not a whole number the engine can hold. */
 export function parseSeed(text) {
@@ -31,8 +47,11 @@ export function buildWorld(engine, start, size) {
   if (start.adults !== 100) {
     for (let colony = 0; colony < colonies; colony++) ok = world.set(colony, 8, start.adults) && ok;
   }
-  for (const key of Object.keys(KEY_RANGES)) ok = world.set(0, Number(key), start.keys[key]) && ok;
-  if (start.keys[DIG_KEY] === 1) ok = world.set(0, DIG_KEY, 1) && ok;
+  for (const [key, { missing }] of Object.entries(SETTINGS)) {
+    const value = start.keys[key] ?? missing;
+    // Left alone when it is the engine's own, so that an engine without the setting still builds the world
+    if (value !== missing) ok = world.set(0, Number(key), value) && ok;
+  }
   if (ok) return world;
   world.free();
   return null;
@@ -42,8 +61,11 @@ const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const within = (v, lo, hi) => typeof v === "number" && v >= lo && v <= hi;
 const object = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 // Key 9 says who breeds: 2 is one queen. 0 and 1 meant the workers, so they get a message of their own.
-const keyValue = (key, value) =>
-  Object.hasOwn(KEY_RANGES, key) && (Number(key) === 9 ? whole : within)(value, ...KEY_RANGES[key]);
+function settingValue(key, value) {
+  if (!Object.hasOwn(SETTINGS, key)) return false;
+  const { lo, hi, whole: integer } = SETTINGS[key];
+  return (integer ? whole : within)(value, lo, hi);
+}
 
 function startError(start) {
   if (!object(start) || !object(start.keys)) return "it has no start settings";
@@ -52,26 +74,39 @@ function startError(start) {
     return "its colonies or brains are not valid";
   }
   if (!whole(start.adults, 1, 10000)) return "its starting number of ants is not valid";
-  const keys = Object.keys(KEY_RANGES);
-  const dig = start.keys[DIG_KEY];
-  const named = keys.length + (dig === undefined ? 0 : 1);
-  if (Object.keys(start.keys).length !== named || !keys.every((k) => keyValue(k, start.keys[k])) || ![undefined, 0, 1].includes(dig)) {
-    return "its world settings are not valid";
-  }
+  const keys = Object.keys(start.keys);
+  const complete = Object.entries(SETTINGS).every(([k, s]) => s.missing !== undefined || keys.includes(k));
+  if (!complete || !keys.every((k) => settingValue(k, start.keys[k]))) return "its world settings are not valid";
   return start.keys[9] === 2 ? null : WORKERS_BRED;
 }
 
 function commandError(c, start, size) {
   if (!object(c)) return "is not a command";
   if (c.type === "set") {
-    return whole(c.colony, 0, start.colonies - 1) && whole(c.key, 1, 9) && keyValue(c.key, c.value) ? null : "has a setting out of range";
+    // Key 13 (ants may fight) is not a start field: it is a command at tick 0.
+    const ok = c.key === 13
+      ? c.tick === 0 && typeof c.value === "number" && whole(Math.fround(c.value), 0, 1)
+      : Number.isInteger(c.key) && !SETTINGS[c.key]?.startOnly && settingValue(c.key, c.value);
+    return whole(c.colony, 0, start.colonies - 1) && ok ? null : "has a setting out of range";
   }
   if (c.type === "input") {
-    const ok = whole(c.kind, 1, 5) && within(c.x, 0, size.width) && within(c.y, 0, size.height) && within(c.value, 0, 1000);
+    // A spider takes any value the engine takes: above 0 and finite as a 32-bit float.
+    const value = c.kind === 6
+      ? typeof c.value === "number" && Math.fround(c.value) > 0 && Number.isFinite(Math.fround(c.value))
+      : within(c.value, 0, 1000);
+    const ok = whole(c.kind, 1, 6) && within(c.x, 0, size.width) && within(c.y, 0, size.height) && value;
     return ok ? null : "has a value out of range";
   }
   return "is of an unknown kind";
 }
+
+// Only the known fields go on, so that nothing else in a file reaches a link or a saved run.
+const knownStart = ({ seed, colonies, brain0, brain1, adults, keys }) => {
+  const settings = Object.keys(SETTINGS).flatMap((k) => (k in keys ? [[k, keys[k]]] : []));
+  return { seed, colonies, brain0, brain1, adults, keys: Object.fromEntries(settings) };
+};
+const knownCommand = ({ type, colony, key, kind, x, y, value, tick }) =>
+  type === "set" ? { type, colony, key, value, tick } : { type, kind, x, y, value, tick };
 
 /** Check a saved file's text. Returns { saved } or { error }, and touches nothing. */
 export function readRecording(text, size) {
@@ -98,35 +133,83 @@ export function readRecording(text, size) {
     if (commands[i].type === "set" && commands[i].key === 9 && commands[i].value !== 2) return refuse(WORKERS_BRED);
     if (!whole(commands[i].tick, last, endTick)) return refuse(`command ${i + 1} is out of order or past the end`);
     last = commands[i].tick;
+    if (commands[i].type === "set" && SETTINGS[commands[i].key]?.first && last > 0) {
+      return refuse(`command ${i + 1} sets something that can only be set before the first step`);
+    }
   }
-  return { saved: { format: 1, start, commands, endTick, hash, strategists } };
+  const saved = { format: 1, start: knownStart(start), commands: commands.map(knownCommand), endTick, hash, strategists };
+  return { saved };
+}
+
+// A colony link is a saved file after `#`, without the strategist's log, and with `build`, the short digest
+// of the engine that made it.
+const LINK_PREFIX = "#colony=";
+const MAX_LINK_CHARS = 8000;
+const MAX_LINK_TICKS = 30 * 60 * 60; // one simulated hour: a link is replayed as soon as it is opened
+
+/** The part of an address that replays this run, or null if the run is too long for one. */
+export function encodeColonyLink({ strategists: _log, ...saved }) {
+  if (saved.endTick > MAX_LINK_TICKS) return null;
+  const base64 = btoa(JSON.stringify(saved)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const link = LINK_PREFIX + base64;
+  return link.length <= MAX_LINK_CHARS ? link : null;
+}
+
+/**
+ * Read a link from a stranger. Returns { saved } or { error }, and touches nothing. `build` is added when the
+ * link names an engine: a stranger's text, only ever to be compared.
+ */
+export function decodeColonyLink(hash, size) {
+  const refused = { error: "This colony link cannot be used: it is damaged, too long or not one this page reads. Nothing was changed." };
+  if (!hash.startsWith(LINK_PREFIX) || hash.length > MAX_LINK_CHARS) return refused;
+  let read;
+  let named = {};
+  try {
+    const text = atob(hash.slice(LINK_PREFIX.length).replace(/-/g, "+").replace(/_/g, "/"));
+    // Read before the rest is judged: a link another version made may hold what this one cannot read
+    const build = JSON.parse(text)?.build;
+    if (typeof build === "string") named = { build };
+    read = readRecording(text, size);
+  } catch {
+    return { ...refused, ...named };
+  }
+  if (!read.saved || read.saved.endTick > MAX_LINK_TICKS) return { ...refused, ...named };
+  return { saved: { ...read.saved, strategists: [] }, ...named };
 }
 
 /**
  * Replay a recording in a world of its own, a slice at a time, to see that it still ends on its hash.
- * step(maxTicks) returns { done, ok, tick }. cancel() frees the world.
+ * step(maxTicks, expired) returns { done, ok, tick, why }. It asks `expired()` after every command and
+ * every tick, and stops once it is true, so that a slice is at most one of them over its time. `why` names a setting this engine refuses. cancel() frees the world.
  */
 export function createCheck(engine, saved, size) {
   let world = buildWorld(engine, saved.start, size);
   const replay = createReplay(saved.commands, saved.endTick);
+  const noDigging = "it turns on digging, which this version of the simulation does not do";
+  const unbuilt = world ? "" : saved.start.keys[21] ? noDigging : "this version of the simulation refuses its start settings";
   let tick = 0;
-  const finish = (ok) => {
+  const finish = (ok, why = unbuilt) => {
     world?.free();
     world = null;
-    return { done: true, ok, tick };
+    return { done: true, ok, tick, why };
   };
   return {
-    step(maxTicks) {
-      if (!world) return { done: true, ok: false, tick };
+    step(maxTicks, expired = () => false) {
+      if (!world) return finish(false);
       const stop = tick + maxTicks;
       for (;;) {
-        // Every command in the file was accepted once, so a refusal means it was altered.
-        if (!replay.due(tick).every((command) => runCommand(world, command))) return finish(false);
+        while (replay.waiting(tick)) {
+          const [command] = replay.due(tick, 1);
+          // Every command in the file was accepted once, so a refusal means it was altered.
+          if (!runCommand(world, command)) return finish(false, command.key === 21 ? noDigging : "");
+          if (expired()) return { done: false, ok: false, tick };
+        }
         if (tick >= saved.endTick) return finish(String(world.hash()) === saved.hash);
         if (tick >= stop) return { done: false, ok: false, tick };
-        const run = Math.min(replay.room(tick), stop - tick);
-        world.step(run);
-        tick += run;
+        // One tick at a time: in a large world four of them can take many times the slice
+        world.step(1);
+        tick += 1;
+        if (expired()) return { done: false, ok: false, tick };
       }
     },
     cancel() {

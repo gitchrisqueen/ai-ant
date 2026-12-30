@@ -85,7 +85,7 @@ Two forms, so a visitor can tell them apart. These are the numbers I tested and 
 
 ## 4. Genes, inputs, settings
 
-- **Gene 70, big share; gene 71, stay-home threshold**, 0 to 1. The engine uses neither today; [`defence.md`](defence.md) proposes 67 to 69. Founders start at 0.5 ± 0.08 for gene 71, and 0.2 ± 0.08 for gene 70. Format 1 entries get 0.5 and 0.
+- **Gene 70, big share; gene 71, stay-home threshold**, 0 to 1. The engine uses neither today. Gene 67 is the [reaction to foreign scent](foreign-scent.md). Founders start at 0.5 ± 0.08 for gene 71, and 0.2 ± 0.08 for gene 70. Format 1 entries get 0.5 and 0.
 - **Inheritance** needs nothing beyond the queen rules in [`inheritance-and-lab.md`](inheritance-and-lab.md), which are the engine's only inheritance rule: a worker's value is `(cell + M) / 2`.
 - **Brains version 2:** input 19 (carriers returning) stays, and spare input 23 becomes the ant's own age. Output "urge to leave" replaces `urge - own + 0.5`. Until then the engine applies section 2 to every brain.
 - **Key 18, job switching (failed, not in the engine); key 19, body sizes:** 0 or 1, whole world, default 0, only before the first step. The engine has keys 1 to 9. Other proposals claim 10 to 17. With key 18 on, key 5 does nothing.

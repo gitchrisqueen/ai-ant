@@ -1,0 +1,490 @@
+namespace antcore
+
+// One spider (docs/contract.md, "The spider").
+
+// A colony of rules ants, all outside, with no more room than they take: ant_new(..., ants, ...),
+// then keys 5 = 1, 8 = ants and 13 = fight.
+
+test "spider: key 13 is 0 or 1 before the first step, and at its default the hash is untouched" {
+    let a = ant_new(5u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32)
+    let b = ant_new(5u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32)
+    assert ant_set(b, 0u32, 13u32, 1.0f32)
+    assert !ant_set(b, 0u32, 13u32, 0.5f32)
+    assert !ant_set(b, 0u32, 13u32, 2.0f32)
+    assert ant_step(a, 300u32) == 300u32
+    assert ant_step(b, 300u32) == 300u32
+    assert ant_hash(a) == ant_hash(b)
+    let stepped = ant_hash(a)
+    assert !ant_set(a, 0u32, 13u32, 0.0f32)
+    assert ant_hash(a) == stepped
+    let c = ant_new(5u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32)
+    let start = ant_hash(c)
+    assert ant_set(c, 0u32, 13u32, 0.0f32)
+    assert ant_hash(c) != start
+    assert ant_free(a) && ant_free(b) && ant_free(c)
+}
+
+test "spider: at most 8, and a refused release changes nothing" {
+    let out = Vec.filled<f32>(64u64, 0.0f32)
+    let h = ant_new(5u32, 256u32, 160u32, 400u32, 1u32, 0u32, 0u32)
+    let start = ant_hash(h)
+    assert !ant_input(h, 6u32, 40.0f32, 40.0f32, 0.0f32)
+    assert ant_hash(h) == start
+    for _ in 0u32..8u32 { assert ant_input(h, 6u32, 40.0f32, 40.0f32, 1.0f32) }
+    assert ant_read_creatures(h, mut out) == 8u32
+    let full = ant_hash(h)
+    assert full != start
+    assert !ant_input(h, 6u32, 40.0f32, 40.0f32, 1.0f32)
+    assert ant_hash(h) == full
+    let short = Vec.filled<f32>(15u64, 0.0f32)
+    assert ant_read_creatures(h, mut short) == 1u32
+    assert ant_free(h)
+    assert ant_read_creatures(h, mut out) == 0u32
+}
+
+test "spider: batched steps equal single steps" {
+    let a = ant_new(7u32, 512u32, 320u32, 40u32, 1u32, 0u32, 0u32)
+    assert ant_set(a, 0u32, 5u32, 1.0f32)
+    assert ant_set(a, 0u32, 8u32, 40.0f32)
+    assert ant_set(a, 0u32, 13u32, 1.0f32)
+    let b = ant_new(7u32, 512u32, 320u32, 40u32, 1u32, 0u32, 0u32)
+    assert ant_set(b, 0u32, 5u32, 1.0f32)
+    assert ant_set(b, 0u32, 8u32, 40.0f32)
+    assert ant_set(b, 0u32, 13u32, 1.0f32)
+    assert ant_input(a, 6u32, 296.0f32, 160.0f32, 1.0f32)
+    assert ant_input(b, 6u32, 296.0f32, 160.0f32, 1.0f32)
+    assert ant_step(a, 400u32) == 400u32
+    for _ in 0u32..400u32 { let _ = ant_step(b, 1u32) }
+    assert ant_hash(a) == ant_hash(b)
+    assert ant_free(a) && ant_free(b)
+}
+
+test "spider: forty ants kill it and it is gone; one ant alone dies" {
+    let counts = Vec.filled<f32>(24u64, -1.0f32)
+    let out = Vec.filled<f32>(64u64, 0.0f32)
+    let many = ant_new(101u32, 512u32, 320u32, 40u32, 1u32, 0u32, 0u32)
+    assert ant_set(many, 0u32, 5u32, 1.0f32)
+    assert ant_set(many, 0u32, 8u32, 40.0f32)
+    assert ant_set(many, 0u32, 13u32, 1.0f32)
+    assert ant_input(many, 6u32, 296.0f32, 160.0f32, 1.0f32)
+    let ticks = 0u32
+    while ant_read_creatures(many, mut out) == 1u32 && ticks < 2700u32 {
+        let _ = ant_step(many, 1u32)
+        ticks += 1u32
+    }
+    assert ant_read_creatures(many, mut out) == 0u32
+    assert ant_read_stats(many, 0u32, mut counts) == 1u32
+    assert counts[23] == 1.0f32
+    assert ant_free(many)
+
+    let one = ant_new(101u32, 512u32, 320u32, 1u32, 1u32, 0u32, 0u32)
+    assert ant_set(one, 0u32, 5u32, 1.0f32)
+    assert ant_set(one, 0u32, 8u32, 1.0f32)
+    assert ant_set(one, 0u32, 13u32, 1.0f32)
+    assert ant_input(one, 6u32, 276.0f32, 160.0f32, 1.0f32)
+    let stats = Vec.filled<f32>(20u64, 0.0f32)
+    assert ant_step(one, 900u32) == 900u32
+    assert ant_read_stats(one, 0u32, mut stats) == 1u32
+    assert stats[1] == 0.0f32
+    assert ant_read_stats(one, 0u32, mut counts) == 1u32
+    assert counts[23] == 0.0f32
+    assert ant_read_creatures(one, mut out) == 1u32
+    assert ant_free(one)
+}
+
+test "spider: ants that may not fight never come or bite" {
+    let h = ant_new(101u32, 512u32, 320u32, 40u32, 1u32, 0u32, 0u32)
+    assert ant_set(h, 0u32, 5u32, 1.0f32)
+    assert ant_set(h, 0u32, 8u32, 40.0f32)
+    assert ant_set(h, 0u32, 13u32, 0.0f32)
+    assert ant_input(h, 6u32, 296.0f32, 160.0f32, 1.0f32)
+    let moods = Vec.filled<u8>(40u64, 0u8)
+    let fled = false
+    for _ in 0u32..600u32 {
+        let _ = ant_step(h, 1u32)
+        let n = ant_read_moods(h, mut moods).to_u64()
+        for i in 0u64..n {
+            assert moods[i] != 1u8 && moods[i] != 2u8
+            if moods[i] == 3u8 { fled = true }
+        }
+    }
+    assert fled
+    assert ant_free(h)
+}
+
+test "spider: a wall added between ticks stops it in the next tick" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    w.ant_x[0] = 150.0f32
+    w.ant_y[0] = 30.0f32
+    assert spider_release(mut w, 100.0f32, 30.0f32)
+    assert apply_input(mut w, 2u32, 112.0f32, 30.0f32, 11.0f32)
+    step_one_tick(mut w)
+    let dx = w.spider.x[0] - 112.0f32
+    let dy = w.spider.y[0] - 30.0f32
+    assert dx * dx + dy * dy >= 121.0f32
+}
+
+test "spider: it gets round a wall to the ant behind it" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert apply_input(mut w, 2u32, 135.0f32, 30.0f32, 14.0f32)
+    rebuild_thing_grids(mut w)
+    assert spider_release(mut w, 105.0f32, 30.0f32)
+    for _ in 0u32..2000u32 {
+        if w.alive == 0u32 { break }
+        w.ant_x[0] = 165.0f32
+        w.ant_y[0] = 30.0f32
+        spider_tick(mut w)
+    }
+    assert w.alive == 0u32
+}
+
+test "spider: an ant bites only one of two spiders at the same place" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 20u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    // All stay outside, so all can hold.
+    assert apply_set(mut w, 0u32, 5u32, 1.0f32)
+    for i in 0u64..20u64 {
+        w.ant_x[i] = 128.0f32
+        w.ant_y[i] = 80.0f32
+        w.ant_state[i] = STATE_SEARCH
+    }
+    assert spider_release(mut w, 130.0f32, 80.0f32)
+    assert spider_release(mut w, 130.0f32, 80.0f32)
+    step_one_tick(mut w)
+    step_one_tick(mut w)
+    let holders = w.spider.holders[0] + w.spider.holders[1]
+    assert holders > 0u32 && holders <= 20u32
+}
+
+test "spider: a step that cuts the edge of a wall is not taken" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    // Both ends of the step are outside this wall; the middle is inside.
+    assert apply_input(mut w, 2u32, 96.01f32, 31.2f32, 4.0f32)
+    rebuild_thing_grids(mut w)
+    assert spider_release(mut w, 100.0f32, 30.0f32)
+    assert !spider_walk(mut w, 0u64, std.f32.TAU * 0.25f32, 2.4f32)
+    assert w.spider.y[0] == 30.0f32
+}
+
+test "spider: with digging on too, the same seed gives the same world after 3000 ticks" {
+    let a = ant_new(101u32, 512u32, 320u32, 400u32, 1u32, 0u32, 0u32)
+    let b = ant_new(101u32, 512u32, 320u32, 400u32, 1u32, 0u32, 0u32)
+    assert ant_set(a, 0u32, 21u32, 1.0f32)
+    assert ant_set(b, 0u32, 21u32, 1.0f32)
+    // One spider at the start and one half way.
+    for half in 0u32..2u32 {
+        assert ant_input(a, 6u32, 296.0f32, 160.0f32, 1.0f32)
+        assert ant_input(b, 6u32, 296.0f32, 160.0f32, 1.0f32)
+        assert ant_step(a, 1500u32) == (half + 1u32) * 1500u32
+        assert ant_step(b, 1500u32) == (half + 1u32) * 1500u32
+    }
+    assert ant_hash(a) == ant_hash(b)
+    // Both mechanisms did something: the nest grew, and the ants killed a spider.
+    let cells = Vec.filled<u8>(24576u64, 0u8)
+    assert ant_read_nest(a, 0u32, mut cells) == 24576u32
+    let open = 0u32
+    for i in 0u64..24576u64 {
+        if cells[i] == 1u8 { open += 1u32 }
+    }
+    // A new nest has a shaft of 15 open cells.
+    assert open > 15u32
+    let stats = Vec.filled<f32>(24u64, 0.0f32)
+    assert ant_read_stats(a, 0u32, mut stats) == 1u32
+    assert stats[23] > 0.0f32
+    assert ant_free(a) && ant_free(b)
+}
+
+test "spider: inside a wall it only moves out, and into no other wall" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert spider_release(mut w, 104.0f32, 30.0f32)
+    // A wall drawn over it, and a second one behind it.
+    assert apply_input(mut w, 2u32, 112.0f32, 30.0f32, 11.0f32)
+    assert apply_input(mut w, 2u32, 97.0f32, 30.0f32, 6.0f32)
+    rebuild_thing_grids(mut w)
+    // Deeper into the first wall.
+    assert !spider_walk(mut w, 0u64, 0.0f32, 2.4f32)
+    // Out of the first wall, but into the second.
+    assert !spider_walk(mut w, 0u64, std.f32.PI, 2.4f32)
+    // Away from the first wall's centre, still inside it, and clear of the second.
+    let dx = w.spider.x[0] - 112.0f32
+    let dy = w.spider.y[0] - 30.0f32
+    let before = dx * dx + dy * dy
+    assert spider_walk(mut w, 0u64, std.f32.TAU * 0.25f32, 2.4f32)
+    let ex = w.spider.x[0] - 112.0f32
+    let ey = w.spider.y[0] - 30.0f32
+    assert ex * ex + ey * ey > before
+}
+
+test "spider: resting ants do not change an outside ant's courage" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 20u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    for i in 0u64..20u64 {
+        w.ant_x[i] = 128.0f32
+        w.ant_y[i] = 80.0f32
+        w.ant_state[i] = STATE_NEST
+    }
+    w.ant_state[0] = STATE_SEARCH
+    assert spider_release(mut w, 20.0f32, 20.0f32)
+    spider_tick(mut w)
+    let among = courage(w, 0u64)
+    for i in 1u64..20u64 {
+        w.ant_x[i] = 240.0f32
+    }
+    spider_tick(mut w)
+    assert courage(w, 0u64) == among
+}
+
+test "spider: no release inside a wall, even one added since the last step" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert apply_input(mut w, 2u32, 100.0f32, 130.0f32, 8.0f32)
+    let before = compute_hash(w)
+    assert !apply_input(mut w, 6u32, 100.0f32, 130.0f32, 1.0f32)
+    assert !apply_input(mut w, 6u32, 106.0f32, 130.0f32, 1.0f32)
+    assert w.spider.count == 0u64 && compute_hash(w) == before
+    assert apply_input(mut w, 6u32, 120.0f32, 130.0f32, 1.0f32)
+}
+
+test "spider: of two equally near ants it takes the lower id, whatever their order" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 2u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert apply_set(mut w, 0u32, 13u32, 0.0f32)
+    for i in 0u64..2u64 {
+        w.ant_state[i] = STATE_SEARCH
+        w.ant_y[i] = 30.0f32
+    }
+    w.ant_x[0] = 96.0f32
+    w.ant_x[1] = 104.0f32
+    w.ant_id[0] = 3u32
+    w.ant_id[1] = 9u32
+    assert spider_release(mut w, 100.0f32, 30.0f32)
+    w.spider.wait[0] = 0u32
+    spider_tick(mut w)
+    assert w.alive == 1u32 && w.ant_id[0] == 9u32
+}
+
+test "spider: key 13 set to 0 and back leaves the hash as it was" {
+    let h = ant_new(5u32, 256u32, 160u32, 400u32, 1u32, 0u32, 0u32)
+    let start = ant_hash(h)
+    assert ant_set(h, 0u32, 13u32, 0.0f32)
+    assert ant_hash(h) != start
+    assert ant_set(h, 0u32, 13u32, 1.0f32)
+    assert ant_hash(h) == start
+    assert ant_free(h)
+}
+
+test "spider: nothing runs for it once it is gone and no ant is frightened" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 2u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert !spider_active(w)
+    assert spider_release(mut w, 200.0f32, 130.0f32)
+    assert spider_active(w)
+    // It has just left, and one ant is still running from it.
+    spider_remove(mut w, 0u64)
+    w.spider.fright[0] = 3u8
+    w.spider.frightened = true
+    spider_tick(mut w)
+    spider_tick(mut w)
+    assert spider_active(w)
+    spider_tick(mut w)
+    assert !spider_active(w) && w.spider.fright[0] == 0u8
+}
+
+test "spider: with more than 24 attackers, the one in the last slot can be struck too" {
+    // Thirty ants at the spider, all bold enough. One draw per world, each with its own spider random state.
+    let struck_last = false
+    let draws = 0u32
+    while !struck_last && draws < 300u32 {
+        draws += 1u32
+        let .Some(w) = world_new(7u32, 256u32, 160u32, 30u32, 1u32, 0u32, 0u32) else {
+            assert false
+            return
+        }
+        for i in 0u64..30u64 {
+            w.ant_x[i] = 128.0f32
+            w.ant_y[i] = 80.0f32
+            w.ant_state[i] = STATE_SEARCH
+        }
+        assert spider_release(mut w, 130.0f32, 80.0f32)
+        for i in 0u64..30u64 { w.spider.target[i] = 1u8 }
+        w.spider.wait[0] = 0u32
+        w.spider.rng = draws
+        let last = w.ant_id[29]
+        spider_tick(mut w)
+        // The damage stays capped at 24, whoever is struck.
+        assert w.spider.holders[0] == 24u32
+        assert w.alive >= 29u32
+        if w.alive == 29u32 {
+            let there = false
+            for i in 0u64..29u64 {
+                if w.ant_id[i] == last { there = true }
+            }
+            struck_last = !there
+        }
+    }
+    assert struck_last
+}
+
+// Thirty ants in one place at (x, y), all outside and all bold, and the spider at (100, 30).
+priv fn pack(mut w: World, x: f32, y: f32) {
+    for i in 0u64..30u64 {
+        w.ant_x[i] = x
+        w.ant_y[i] = y
+        w.ant_state[i] = STATE_SEARCH
+    }
+    let _ = spider_release(mut w, 100.0f32, 30.0f32)
+    for i in 0u64..30u64 { w.spider.target[i] = 1u8 }
+    w.spider.wait[0] = 0u32
+}
+
+test "spider: it does not eat through a wall drawn over it" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert apply_set(mut w, 0u32, 13u32, 0.0f32)
+    assert spider_release(mut w, 100.0f32, 30.0f32)
+    assert add_thing(mut w, THING_WALL, 100.0f32, 30.0f32, 4.0f32, -1i8)
+    w.ant_state[0] = STATE_SEARCH
+    w.ant_x[0] = 104.075f32
+    w.ant_y[0] = 30.0f32
+    w.spider.wait[0] = 0u32
+    spider_tick(mut w)
+    assert w.alive == 1u32 && w.spider.eaten[0] == 0u32
+}
+
+test "spider: neither side bites through a wall" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 30u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    pack(mut w, 105.5f32, 30.0f32)
+    assert add_thing(mut w, THING_WALL, 102.75f32, 30.0f32, 2.0f32, -1i8)
+    spider_tick(mut w)
+    assert w.spider.holders[0] == 0u32 && w.spider.health[0] == SPIDER_HEALTH && w.alive == 30u32
+}
+
+test "spider: an ant outside its reach does no harm and takes none" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 30u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    pack(mut w, 106.5f32, 30.0f32)
+    spider_tick(mut w)
+    assert w.spider.holders[0] == 0u32 && w.spider.health[0] == SPIDER_HEALTH && w.alive == 30u32
+}
+
+test "spider: with a spider about, no ant turns more in one tick than its own limit" {
+    // Ants along the left edge and beside a wall, with a spider among them: some flee into both.
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 60u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    test_wall_setup(mut w)
+    assert add_thing(mut w, THING_WALL, 40.0f32, 40.0f32, 10.0f32, -1i8)
+    assert apply_set(mut w, 0u32, 5u32, 1.0f32)
+    for i in 0u64..w.alive.to_u64() {
+        test_pose(mut w, i, 4.0f32 + (i % 6u64).to_f32() * 4.0f32, 20.0f32 + (i / 6u64).to_f32() * 6.0f32, i.to_f32() * 0.7f32)
+    }
+    assert spider_release(mut w, 20.0f32, 60.0f32)
+    let before: [f32; 64] = [0.0f32; 64]
+    let ids: [u32; 64] = [0u32; 64]
+    let acted = 0u32
+    for _ in 0u32..200u32 {
+        let n = w.alive.to_u64()
+        for i in 0u64..n {
+            before[i] = w.ant_heading[i]
+            ids[i] = w.ant_id[i]
+        }
+        step_one_tick(mut w)
+        for i in 0u64..w.alive.to_u64() {
+            if w.spider.mood[i] != 0u8 { acted += 1u32 }
+            if w.ant_state[i] == STATE_NEST { continue }
+            for j in 0u64..n {
+                if ids[j] != w.ant_id[i] { continue }
+                let limit = 0.05f32 + 0.24f32 * w.ant_genes[i * GENES + 3u64] + 0.04f32 + 0.20f32 * w.ant_genes[i * GENES + 4u64]
+                let turn = (w.ant_heading[i] - before[j]).abs()
+                if turn > std.f32.PI { turn = std.f32.TAU - turn }
+                assert turn <= limit + 0.001f32
+            }
+        }
+    }
+    assert acted > 100u32
+}
+
+test "spider: an ant that charges while still facing away gets no further from it" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 30u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    test_wall_setup(mut w)
+    assert apply_set(mut w, 0u32, 5u32, 1.0f32)
+    // All twenty units east of the spider, facing east.
+    for i in 0u64..30u64 { test_pose(mut w, i, 120.0f32, 30.0f32, 0.0f32) }
+    assert spider_release(mut w, 100.0f32, 30.0f32)
+    step_one_tick(mut w)
+    let dx = 120.0f32 - w.spider.x[0]
+    let dy = 30.0f32 - w.spider.y[0]
+    let before = (dx * dx + dy * dy).sqrt()
+    let coming = 0u32
+    for i in 0u64..w.alive.to_u64() {
+        if w.spider.mood[i] != MOOD_COMING { continue }
+        coming += 1u32
+        let ex = w.ant_x[i] - w.spider.x[0]
+        let ey = w.ant_y[i] - w.spider.y[0]
+        assert (ex * ex + ey * ey).sqrt() <= before + 0.001f32
+    }
+    assert coming > 0u32
+}
+
+test "spider: a searching ant that senses a spider reacts to it, not to foreign scent" {
+    for gene in [1.0f32, -1.0f32] {
+        let heads: [f32; 2] = [0.0f32; 2]
+        for run in 0u64..2u64 {
+            let .Some(w) = world_new(5u32, 256u32, 160u32, 20u32, 2u32, 0u32, 0u32) else {
+                assert false
+                return
+            }
+            for i in 0u64..w.alive.to_u64() {
+                w.ant_x[i] = 128.0f32
+                w.ant_y[i] = 80.0f32
+                w.ant_heading[i] = 0.0f32
+                w.ant_dir_x[i] = 1.0f32
+                w.ant_dir_y[i] = 0.0f32
+                w.ant_state[i] = STATE_SEARCH
+                w.ant_genes[i * GENES + FOREIGN_GENE] = if run == 0u64 { gene } else { 0.0f32 }
+            }
+            // The other colony's food scent, on the right of an ant of colony 0 only.
+            for c in w.plane_len / 2u64..w.plane_len {
+                w.field[2u64 * w.plane_len + c] = 0.2f32
+            }
+            assert spider_release(mut w, 116.0f32, 80.0f32)
+            step_one_tick(mut w)
+            assert w.ant_colony[0] == 0u8 && w.spider.mood[0] != 0u8
+            heads[run] = w.ant_heading[0]
+        }
+        assert heads[0] == heads[1]
+    }
+}

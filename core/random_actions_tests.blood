@@ -17,6 +17,8 @@ priv fn draw_founder_genes(mut t: std.Tape, mut genes: [f32]) {
     for k in 67u64..GENES {
         genes[k] = 0.0f32
     }
+    // The reaction to foreign scent, without a draw of its own. An engine without it reads 0.
+    genes[67] = genes[8] * 0.3f32
     // Occasionally plant a non-finite value so refused calls are exercised too.
     if t.pick(8u64) == 0u64 {
         let bad = t.pick(67u64)

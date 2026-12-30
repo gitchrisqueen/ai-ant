@@ -5,11 +5,11 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-// Balanced by the seconds each scenario took on hosted runners: "survive" is about a third of the whole.
+// Balanced by the seconds each scenario took: "survive" and "nest-room" are the longest.
 export const PARTS = [
-  ["survive"],
-  ["full-map", "queen", "turn-at-edges"],
-  ["determinism", "trail", "reroute", "switch", "growth", "shock", "inherit-genes", "dig-size", "dig-branches", "spider-group", "nurses"],
+  ["survive", "body-price", "nurses"],
+  ["full-map", "queen", "turn-at-edges", "foreign-scent", "nest-walk"],
+  ["determinism", "trail", "reroute", "switch", "growth", "shock", "inherit-genes", "dig-size", "dig-branches", "spider-group", "nest-room"],
 ];
 
 /** One report from the reports of every part. Throws if they cannot be one run. */

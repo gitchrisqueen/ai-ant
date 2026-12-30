@@ -1,7 +1,8 @@
 # tools
 
-Developer tooling. `release/` holds the release tooling and checks of the published site. `watch/` looks at
-the live site and the releases from outside GitHub Actions, and can hold releases with a `stop` issue: see [its notes](watch/README.md).
+Developer tooling: `release/` releases and checks the published site, and `draw-bench.mjs` times the drawing.
+`watch/` looks at the live site and the releases from outside GitHub Actions, and can hold releases with a `stop`
+issue: see [its notes](watch/README.md).
 
 | File in `release/` | What it does |
 |---|---|
@@ -18,5 +19,8 @@ From the repository root:
 ```bash
 node --test tools/release/*.test.mjs
 ```
+
+`draw-bench.mjs` times the drawing of the page, see [bench](../bench/README.md). `draw-bench-lib.mjs` holds its scenes and
+its statistics.
 
 How releases work and how to undo one: [the release notes](../.claude/skills/release/SKILL.md).

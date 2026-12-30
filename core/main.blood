@@ -52,6 +52,22 @@ pub fn ant_read_things(handle: u64, mut out: [f32]) -> u32 {
     read_things_into(w, mut out[0u64..len])
 }
 
+@export("ant_read_creatures")
+pub fn ant_read_creatures(handle: u64, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    read_creatures_into(w, mut out[0u64..len])
+}
+
+@export("ant_read_moods")
+pub fn ant_read_moods(handle: u64, mut out: [u8]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    read_moods_into(w, mut out[0u64..len])
+}
+
 @export("ant_read_field")
 pub fn ant_read_field(handle: u64, colony: u32, channel: u32, mut out: [u8]) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
@@ -100,6 +116,14 @@ pub fn ant_read_nest_ants(handle: u64, colony: u32, mut out: [f32]) -> u32 {
     read_nest_ants_into(w, colony, mut out[0u64..len])
 }
 
+@export("ant_read_nest_food")
+pub fn ant_read_nest_food(handle: u64, colony: u32, mut out: [u8]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    read_nest_food_into(w, colony, mut out[0u64..len])
+}
+
 @export("ant_input")
 pub fn ant_input(handle: u64, kind: u32, x: f32, y: f32, value: f32) -> bool {
     let .Some(w) = std.hot.try_box_take<World>(handle) else { return false }
@@ -144,7 +168,9 @@ priv fn read_ants_into(w: World, mut out: [f32]) -> u32 {
         out[base + 0u64] = w.ant_x[i]
         out[base + 1u64] = w.ant_y[i]
         out[base + 2u64] = w.ant_heading[i]
-        out[base + 3u64] = w.ant_state[i].to_f32()
+        // Under key 31 every ant inside reads as in the nest, whatever its state.
+        let inside = w.dig.walk && w.dig.ant_flags[i] & NEST_IN_GRID != 0u8
+        out[base + 3u64] = (if inside { STATE_NEST } else { w.ant_state[i] }).to_f32()
         out[base + 4u64] = w.ant_colony[i].to_f32()
         out[base + 5u64] = age_frac
         out[base + 6u64] = w.ant_energy[i]
@@ -235,6 +261,10 @@ priv fn read_stats_into(w: World, colony: u32, mut out: [f32]) -> u32 {
         out[21] = (w.adult_ticks[cu] / 16_777_216u64).to_f32()
         out[22] = (w.adult_ticks[cu] % 16_777_216u64).to_f32()
     }
+    // Spiders killed in the world, for readers with room for one more.
+    if out.len() > STATS_FLOATS_EXTRA { out[STATS_FLOATS_EXTRA] = w.spider.killed.to_f32() }
+    // Larvae of this colony that found no nurse in the last tick: 0 with key 24 off.
+    if out.len() > STATS_FLOATS_EXTRA + 1u64 { out[STATS_FLOATS_EXTRA + 1u64] = w.waiting[cu].to_f32() }
     1u32
 }
 
@@ -343,6 +373,9 @@ priv fn apply_input(mut w: World, kind: u32, x: f32, y: f32, value: f32) -> bool
         }
         return true
     }
+    if kind == 6u32 {
+        return spider_release(mut w, cx, cy)
+    }
     false
 }
 
@@ -373,7 +406,10 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
     }
     if key == 6u32 {
         if colony >= w.colonies { return false }
+        // With a price on bodies, scent is fixed once the world has started.
+        if w.body_price && w.tick != 0u32 { return false }
         w.scent_strength[colony.to_u64()] = clamp_f32(value, 0.0f32, 2.0f32)
+        if w.body_price { reprice(mut w) }
         return true
     }
     if key == 7u32 {
@@ -382,7 +418,7 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
         return true
     }
     if key == 8u32 {
-        if w.tick != 0u32 || colony >= w.colonies { return false }
+        if w.body_price || w.tick != 0u32 || colony >= w.colonies { return false }
         if value < 1.0f32 || value > MAX_START_ADULTS.to_f32() { return false }
         let n = value.to_u32()
         if n < 1u32 || n > MAX_START_ADULTS || n > w.max_ants { return false }
@@ -404,6 +440,33 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
         w.dig.held = value == 1.0f32
         return true
     }
+    if key == 31u32 {
+        if w.tick != 0u32 || w.dig.mode == DIG_OFF || !(value == 0.0f32 || value == 1.0f32) { return false }
+        // A fresh nest first, so that nothing of key 32 stays.
+        let mode = w.dig.mode
+        dig_start(mut w, mode)
+        w.dig.walk = value == 1.0f32
+        return true
+    }
+    if key == 32u32 {
+        if w.tick != 0u32 || !w.dig.walk || !(value == 0.0f32 || value == 1.0f32) { return false }
+        let mode = w.dig.mode
+        dig_start(mut w, mode)
+        w.dig.walk = true
+        if value == 1.0f32 { dig_room(mut w) }
+        return true
+    }
+    if key == 13u32 {
+        return spider_set_fight(mut w, value)
+    }
+    if key == 23u32 {
+        return price_set(mut w, value)
+    }
+    if key == 24u32 {
+        if w.tick != 0u32 || (value != 0.0f32 && value != 1.0f32) { return false }
+        w.nurses = value == 1.0f32
+        return true
+    }
     false
 }
 
@@ -422,13 +485,15 @@ priv fn apply_set_founder(mut w: World, colony: u32, genes: [f32]) -> bool {
     for k in 8u64..67u64 {
         w.founder_genes[fbase + k] = clamp_f32(genes[k], -4.0f32, 4.0f32)
     }
-    for k in 67u64..72u64 {
+    w.founder_genes[fbase + FOREIGN_GENE] = clamp_f32(genes[FOREIGN_GENE], -1.0f32, 1.0f32)
+    for k in 68u64..72u64 {
         w.founder_genes[fbase + k] = 0.0f32
     }
     w.has_founder[cu] = true
     // The founder genes become all three of the queen's sets, and the first ants are her daughters.
     crown_queen(mut w, colony)
     rebirth_daughters(mut w)
+    if w.body_price { reprice(mut w) }
     true
 }
 
@@ -529,5 +594,15 @@ priv fn compute_hash(w: World) -> u64 {
     }
     // With keys 21 and 22 at 0 the hash is that of an engine without digging.
     if w.dig.mode != DIG_OFF || w.dig.held { h = dig_hash(w, h) }
+    // With no spider ever and key 13 at 1, the hash is that of an engine without predators.
+    if w.spider.used || !w.spider.may_fight { h = spider_hash(w, h) }
+    // With key 23 off, the hash is that of an engine without body prices.
+    if w.body_price { h = hash_u64(h, 23u64) }
+    // Likewise key 24.
+    if w.nurses {
+        h = hash_u64(h, 24u64)
+        h = hash_u64(h, w.waiting[0].to_u64())
+        h = hash_u64(h, w.waiting[1].to_u64())
+    }
     h
 }

@@ -239,3 +239,48 @@ export function createKinds(list, maxAnts) {
   }
   return { update };
 }
+
+/** Food around a cut: `series` is [seconds since it, this colony's, the untouched one's], per 30 seconds. */
+export function drawRecoveryChart(canvas, series, isDark) {
+  const { ctx, w, h } = setupCanvas(canvas);
+  ctx.clearRect(0, 0, w, h);
+  if (series.length === 0) return;
+  const pad = { left: 34, right: 10, top: 16, bottom: 18 };
+  const from = series[0][0];
+  const to = Math.max(60, series[series.length - 1][0]);
+  const top = Math.ceil(Math.max(10, ...series.map(([, mine, left]) => Math.max(mine, left))) * 1.1 / 10) * 10;
+  const x = (s) => pad.left + ((s - from) / (to - from)) * (w - pad.left - pad.right);
+  const y = (food) => h - pad.bottom - (food / top) * (h - pad.top - pad.bottom);
+  drawGrid(ctx, w, h, pad, isDark);
+  const muted = isDark ? "#9da297" : "#625c51";
+  const stroke = (color, width, dash, points) => {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    points.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+    ctx.stroke();
+    ctx.restore();
+  };
+  stroke(isDark ? "#e8e4d8" : "#24211b", 1.5, [], [[x(0), pad.top], [x(0), h - pad.bottom]]);
+  stroke(muted, 1.5, [5, 3], series.map(([s, , left]) => [x(s), y(left)]));
+  // Food is gold, as on the field
+  stroke(isDark ? "#d8c65a" : "#6b5e12", 2, [], series.map(([s, mine]) => [x(s), y(mine)]));
+
+  ctx.fillStyle = muted;
+  ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "right";
+  ctx.fillText(String(top), pad.left - 4, pad.top);
+  ctx.fillText("0", pad.left - 4, h - pad.bottom);
+  ctx.textBaseline = "bottom";
+  ctx.fillText(`${to} s`, w - pad.right, h - 3);
+  ctx.textAlign = "left";
+  ctx.fillText("ants removed", x(0) + 4, h - 3);
+  // On a narrow chart the first time would touch that label, so it is left out
+  const first = `${from} s`;
+  if (pad.left + ctx.measureText(first).width + 8 <= x(0) + 4) ctx.fillText(first, pad.left, h - 3);
+  ctx.textBaseline = "top";
+  ctx.fillText("food per 30 s", pad.left + 4, 2);
+}

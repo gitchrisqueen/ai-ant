@@ -1,0 +1,44 @@
+namespace antcore
+
+// The spider and ants on foot (docs/contract.md, "The spider"): with key 31 at 1 it spares the ants inside the nest.
+
+test "spider: with key 31 at 1 an ant inside is not struck, sensed, bitten or counted" {
+    let h = walk_world(11u32, 1u32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    let alive = w.alive
+    // Every ant is inside (on the heap, which counts as inside), on a trip with the state it has on the field, right where the spider arrives.
+    for i in 0u64..alive.to_u64() {
+        w.dig.ant_flags[i] = NEST_IN_GRID | NEST_ON_SURFACE
+        w.ant_state[i] = STATE_SEARCH
+        w.ant_x[i] = w.nest_x[0]
+        w.ant_y[i] = w.nest_y[0]
+    }
+    w.dig.walkers[0] = alive
+    assert spider_release(mut w, w.nest_x[0], w.nest_y[0])
+    for _ in 0u32..120u32 { spider_tick(mut w) }
+    assert w.alive == alive
+    assert w.spider.state[0] == SPIDER_WANDERS
+    for n in 0u64..w.spider.near.len() { assert w.spider.near[n] == 0u16 }
+
+    w.spider.x[0] = w.nest_x[0]
+    w.spider.y[0] = w.nest_y[0]
+    let (decided, _, _) = spider_steer(mut w, 0u64, 1.0f32)
+    assert !decided
+    assert w.spider.target[0] == 0u8
+
+    // It does not bite it either, even with the company to be brave and the spider as its target.
+    w.spider.target[0] = 1u8
+    w.spider.near[near_cell(w, 0u64)] = 40u16
+    assert !holds(w, 0u64, 0u64)
+
+    // The same ant outside is bitten by it and, in time, struck.
+    w.dig.ant_flags[0] = 0u8
+    assert holds(w, 0u64, 0u64)
+    w.spider.may_fight = false
+    for _ in 0u32..120u32 { spider_tick(mut w) }
+    assert w.alive == alive - 1u32
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
