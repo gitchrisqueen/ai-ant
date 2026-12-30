@@ -8,7 +8,7 @@ const MAX_COMMANDS = 100000;
 const MAX_TICKS = 30 * 60 * 60 * 10; // ten simulated hours
 // Every setting a run may hold, for its start and for its commands. `start`: what a new world has. `slider`:
 // the page has a slider for it. `whole`: whole numbers only. `first`: set only before the first step.
-// `missing`: the value of a file without the key, which is the engine's own.
+// `missing`: the value of a file without the key, which is the engine's own. `startOnly`: never a command.
 export const SETTINGS = {
   1: { lo: 0, hi: 1, start: 0.04, slider: true },
   2: { lo: 0, hi: 1, start: 0.4, slider: true },
@@ -18,19 +18,16 @@ export const SETTINGS = {
   6: { lo: 0, hi: 2, start: 1, slider: true },
   7: { lo: 0, hi: 1, start: 0.5, slider: true },
   9: { lo: 0, hi: 2, start: 2, whole: true, first: true },
-  21: { lo: 0, hi: 3, whole: true, first: true, missing: 0 }, // digging
+  21: { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true }, // digging
 };
 
-/** The settings a new world starts with: every one the loaded engine knows. */
-export function startKeys(engine, size) {
-  const world = engine.create({ ...size, seed: 1, colonies: 1, brain0: 0, brain1: 0 });
-  try {
-    const known = Object.entries(SETTINGS).filter(([k, s]) => s.missing === undefined || world?.set(0, Number(k), s.missing));
-    return Object.fromEntries(known.map(([k, s]) => [k, s.start ?? s.missing]));
-  } finally {
-    world?.free();
-  }
+/** The settings a new world starts with. Digging is not among them: it is the visitor's choice, added below. */
+export function startKeys() {
+  return Object.fromEntries(Object.entries(SETTINGS).flatMap(([k, s]) => (s.start === undefined ? [] : [[k, s.start]])));
 }
+
+/** A new world's settings from the page's controls. `dig` is the visitor's choice; a run without it does not name it. */
+export const withDigging = (keys, dig) => (dig ? { ...keys, 21: 1 } : { ...keys });
 
 /** A seed as typed, or null if it is not a whole number the engine can hold. */
 export function parseSeed(text) {
@@ -86,7 +83,7 @@ function startError(start) {
 function commandError(c, start, size) {
   if (!object(c)) return "is not a command";
   if (c.type === "set") {
-    return whole(c.colony, 0, start.colonies - 1) && Number.isInteger(c.key) && settingValue(c.key, c.value) ? null : "has a setting out of range";
+    return whole(c.colony, 0, start.colonies - 1) && Number.isInteger(c.key) && !SETTINGS[c.key]?.startOnly && settingValue(c.key, c.value) ? null : "has a setting out of range";
   }
   if (c.type === "input") {
     const ok = whole(c.kind, 1, 5) && within(c.x, 0, size.width) && within(c.y, 0, size.height) && within(c.value, 0, 1000);
