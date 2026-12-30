@@ -88,6 +88,8 @@ With `--json`, `check` prints one JSON object per file on its own line to stdout
 
 ### 3. Play a tournament and verify the results
 
+A run needs the engine. In a fresh clone, build it first with `./dev wasm` (it needs Docker).
+
 ```bash
 # Quick check (10 paired seeds, 20 games per pair):
 node arena/cli.mjs run --out results.json

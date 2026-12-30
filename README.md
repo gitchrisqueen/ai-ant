@@ -18,6 +18,7 @@ WebAssembly. [What is tested](#tests-and-checks) · [What it cannot do](#limits)
 
 ## What you can do
 
+- [Read what every setting does](docs/settings.md), with five to try first.
 - Watch one or two colonies look for food, with hand-written rules or a small neural network.
 - Add food and walls, erase them, remove ants and wipe scent.
 - Click an ant to see its genes. Follow the number of ants and the stored food over time.

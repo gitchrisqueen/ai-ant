@@ -6,6 +6,7 @@
   <title>AI_ANT — Living Colony</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ede8dc'/%3E%3Cellipse cx='10' cy='16' rx='5' ry='3.5' fill='%239c4a1a'/%3E%3Cellipse cx='17' cy='16' rx='3' ry='2.4' fill='%239c4a1a'/%3E%3Cellipse cx='22.5' cy='16' rx='2.8' ry='2.5' fill='%239c4a1a'/%3E%3Ccircle cx='27' cy='16' r='2.3' fill='%233b7a38'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="alternate" type="application/json" title="Every setting, explained" href="./settings.json">
 </head>
 <body>
   <header class="topbar">
@@ -102,10 +103,10 @@
             <button type="button" class="tool-btn edits-run" data-tool="wipe-scent" aria-pressed="false"><span>Wipe scent</span><kbd>6</kbd></button>
             <button type="button" class="tool-btn" data-tool="pan" aria-pressed="false"><span>Move view</span><kbd>7</kbd></button>
           </div>
-          <label class="slider-row brush-row edits-run">
-            <span class="slider-head"><span>Brush size</span><span class="slider-val" id="val-brush">24</span></span>
-            <input type="range" id="slider-brush" min="8" max="80" step="2" value="24">
-          </label>
+          <div class="slider-row brush-row edits-run">
+            <span class="slider-head"><button type="button" class="term-link" data-term="brush" aria-describedby="term-hint"><span>Brush size</span></button><span class="slider-val" id="val-brush">24</span></span>
+            <input type="range" id="slider-brush" aria-label="Brush size" min="8" max="80" step="2" value="24">
+          </div>
         <label class="scent-toggle">
           <span>Scent trails</span>
           <select id="select-scent-view">
@@ -212,10 +213,10 @@
       <p id="sheet-status" class="visually-hidden" role="status"></p>
       <div class="inst-section seed-section edits-run">
         <div class="btn-row">
-          <label class="seed-control">
-            <span>Seed</span>
-            <input type="number" id="input-seed" value="1155" min="1" max="4294967295" step="1" aria-describedby="seed-error">
-          </label>
+          <div class="seed-control">
+            <button type="button" class="term-link" data-term="seed" aria-describedby="term-hint">Seed</button>
+            <input type="number" id="input-seed" aria-label="Seed" value="1155" min="1" max="4294967295" step="1" aria-describedby="seed-error">
+          </div>
           <button type="button" id="btn-random-seed" title="Pick a random seed and restart">New seed</button>
         </div>
         <span id="seed-error" class="seed-error" role="alert"></span>
@@ -273,40 +274,40 @@
       <details class="inst-section edits-run">
         <summary>Environment</summary>
         <div class="inst-body">
-          <label class="slider-row">
-            <span class="slider-head"><span>Scent fading</span><span class="slider-val" id="val-key-1">0.04</span></span>
-            <input type="range" id="slider-key-1" min="0" max="1" step="0.01" value="0.04">
-          </label>
-          <label class="slider-row">
-            <span class="slider-head"><span>New food appearing</span><span class="slider-val" id="val-key-2">0.40</span></span>
-            <input type="range" id="slider-key-2" min="0" max="1" step="0.01" value="0.40">
-          </label>
-          <label class="slider-row">
-            <span class="slider-head"><span>Mutation rate</span><span class="slider-val" id="val-key-3">0.10</span></span>
-            <input type="range" id="slider-key-3" min="0" max="1" step="0.01" value="0.10">
-          </label>
-          <label class="slider-row">
-            <span class="slider-head"><span>Temperature</span><span class="slider-val" id="val-key-4">0.65</span></span>
-            <input type="range" id="slider-key-4" min="0" max="1" step="0.01" value="0.65">
-          </label>
+          <div class="slider-row">
+            <span class="slider-head"><button type="button" class="term-link" data-term="fading" aria-describedby="term-hint">Scent fading</button><span class="slider-val" id="val-key-1">0.04</span></span>
+            <input type="range" id="slider-key-1" aria-label="Scent fading" min="0" max="1" step="0.01" value="0.04">
+          </div>
+          <div class="slider-row">
+            <span class="slider-head"><button type="button" class="term-link" data-term="new-food" aria-describedby="term-hint">New food appearing</button><span class="slider-val" id="val-key-2">0.40</span></span>
+            <input type="range" id="slider-key-2" aria-label="New food appearing" min="0" max="1" step="0.01" value="0.40">
+          </div>
+          <div class="slider-row">
+            <span class="slider-head"><button type="button" class="term-link" data-term="mutation" aria-describedby="term-hint">Mutation rate</button><span class="slider-val" id="val-key-3">0.10</span></span>
+            <input type="range" id="slider-key-3" aria-label="Mutation rate" min="0" max="1" step="0.01" value="0.10">
+          </div>
+          <div class="slider-row">
+            <span class="slider-head"><button type="button" class="term-link" data-term="temperature" aria-describedby="term-hint">Temperature</button><span class="slider-val" id="val-key-4">0.65</span></span>
+            <input type="range" id="slider-key-4" aria-label="Temperature" min="0" max="1" step="0.01" value="0.65">
+          </div>
           <div class="slider-row">
             <span class="slider-head"><button type="button" class="term-link" data-term="parents">Who breeds</button><span class="slider-val" id="val-key-9">One queen (fixed)</span></span>
           </div>
           <details class="sub-details">
             <summary>Colony A tuning (foragers, scent, brood)</summary>
             <div class="inst-body">
-              <label class="slider-row">
-                <span class="slider-head"><span>Share outside nest</span><span class="slider-val" id="val-key-5">0.35</span></span>
-                <input type="range" id="slider-key-5" min="0" max="1" step="0.01" value="0.35">
-              </label>
-              <label class="slider-row">
-                <span class="slider-head"><span>Scent strength</span><span class="slider-val" id="val-key-6">1.00</span></span>
-                <input type="range" id="slider-key-6" min="0" max="2" step="0.02" value="1.00">
-              </label>
-              <label class="slider-row">
-                <span class="slider-head"><span>Food fed to brood</span><span class="slider-val" id="val-key-7">0.50</span></span>
-                <input type="range" id="slider-key-7" min="0" max="1" step="0.01" value="0.50">
-              </label>
+              <div class="slider-row">
+                <span class="slider-head"><button type="button" class="term-link" data-term="outside" aria-describedby="term-hint">Share outside nest</button><span class="slider-val" id="val-key-5">0.35</span></span>
+                <input type="range" id="slider-key-5" aria-label="Share outside nest" min="0" max="1" step="0.01" value="0.35">
+              </div>
+              <div class="slider-row">
+                <span class="slider-head"><button type="button" class="term-link" data-term="scent-strength" aria-describedby="term-hint">Scent strength</button><span class="slider-val" id="val-key-6">1.00</span></span>
+                <input type="range" id="slider-key-6" aria-label="Scent strength" min="0" max="2" step="0.02" value="1.00">
+              </div>
+              <div class="slider-row">
+                <span class="slider-head"><button type="button" class="term-link" data-term="brood-food" aria-describedby="term-hint">Food fed to brood</button><span class="slider-val" id="val-key-7">0.50</span></span>
+                <input type="range" id="slider-key-7" aria-label="Food fed to brood" min="0" max="1" step="0.01" value="0.50">
+              </div>
             </div>
           </details>
         </div>
@@ -412,6 +413,7 @@
     </div>
     <p class="note-box">The colony keeps running while you read.</p>
     <div id="glossary-terms"></div>
+    <p class="status-line">For AI assistants: <a href="https://gitchrisqueen.github.io/ai-ant/simulation/settings.json">every setting in one file</a>.</p>
   </section>
 
   <!-- Simple Arena view (active when arena/index.js is present) -->
@@ -449,15 +451,15 @@
             <legend class="visually-hidden">Colony A sliders</legend>
             <p id="arena-sliders-status-a" class="status-line arena-sliders-status" role="status" aria-live="polite"></p>
             <div class="slider-row">
-              <span class="slider-head"><label for="arena-slider-a-speed">Ant walking speed</label><output class="slider-val" for="arena-slider-a-speed" id="arena-val-a-speed">0.60</output></span>
+              <span class="slider-head"><span class="slider-name"><label for="arena-slider-a-speed">Ant walking speed</label> <button type="button" class="term-link" data-term="speed-gene" data-help aria-label="About Speed"><span aria-hidden="true">?</span></button></span><output class="slider-val" for="arena-slider-a-speed" id="arena-val-a-speed">0.60</output></span>
               <input type="range" id="arena-slider-a-speed" min="0" max="1" step="0.01" value="0.60">
             </div>
             <div class="slider-row">
-              <span class="slider-head"><label for="arena-slider-a-outside">Share of ants out looking for food</label><output class="slider-val" for="arena-slider-a-outside" id="arena-val-a-outside">0.35</output></span>
+              <span class="slider-head"><span class="slider-name"><label for="arena-slider-a-outside">Share of ants out looking for food</label> <button type="button" class="term-link" data-term="outside" data-help aria-label="About Share outside nest"><span aria-hidden="true">?</span></button></span><output class="slider-val" for="arena-slider-a-outside" id="arena-val-a-outside">0.35</output></span>
               <input type="range" id="arena-slider-a-outside" min="0" max="1" step="0.01" value="0.35">
             </div>
             <div class="slider-row">
-              <span class="slider-head"><span><label for="arena-slider-a-brood">Food given to the young</label> <span class="slider-hint" id="arena-hint-a-brood">(no change above 0.50)</span></span><output class="slider-val" for="arena-slider-a-brood" id="arena-val-a-brood">0.50</output></span>
+              <span class="slider-head"><span class="slider-name"><label for="arena-slider-a-brood">Food given to the young</label> <button type="button" class="term-link" data-term="brood-food" data-help aria-label="About Food fed to brood"><span aria-hidden="true">?</span></button> <span class="slider-hint" id="arena-hint-a-brood">(no change above 0.50)</span></span><output class="slider-val" for="arena-slider-a-brood" id="arena-val-a-brood">0.50</output></span>
               <input type="range" id="arena-slider-a-brood" aria-describedby="arena-hint-a-brood" min="0" max="1" step="0.01" value="0.50">
             </div>
           </fieldset>
@@ -491,15 +493,15 @@
             <legend class="visually-hidden">Colony B sliders</legend>
             <p id="arena-sliders-status-b" class="status-line arena-sliders-status" role="status" aria-live="polite"></p>
             <div class="slider-row">
-              <span class="slider-head"><label for="arena-slider-b-speed">Ant walking speed</label><output class="slider-val" for="arena-slider-b-speed" id="arena-val-b-speed">0.60</output></span>
+              <span class="slider-head"><span class="slider-name"><label for="arena-slider-b-speed">Ant walking speed</label> <button type="button" class="term-link" data-term="speed-gene" data-help aria-label="About Speed"><span aria-hidden="true">?</span></button></span><output class="slider-val" for="arena-slider-b-speed" id="arena-val-b-speed">0.60</output></span>
               <input type="range" id="arena-slider-b-speed" min="0" max="1" step="0.01" value="0.60">
             </div>
             <div class="slider-row">
-              <span class="slider-head"><label for="arena-slider-b-outside">Share of ants out looking for food</label><output class="slider-val" for="arena-slider-b-outside" id="arena-val-b-outside">0.35</output></span>
+              <span class="slider-head"><span class="slider-name"><label for="arena-slider-b-outside">Share of ants out looking for food</label> <button type="button" class="term-link" data-term="outside" data-help aria-label="About Share outside nest"><span aria-hidden="true">?</span></button></span><output class="slider-val" for="arena-slider-b-outside" id="arena-val-b-outside">0.35</output></span>
               <input type="range" id="arena-slider-b-outside" min="0" max="1" step="0.01" value="0.35">
             </div>
             <div class="slider-row">
-              <span class="slider-head"><span><label for="arena-slider-b-brood">Food given to the young</label> <span class="slider-hint" id="arena-hint-b-brood">(no change above 0.50)</span></span><output class="slider-val" for="arena-slider-b-brood" id="arena-val-b-brood">0.50</output></span>
+              <span class="slider-head"><span class="slider-name"><label for="arena-slider-b-brood">Food given to the young</label> <button type="button" class="term-link" data-term="brood-food" data-help aria-label="About Food fed to brood"><span aria-hidden="true">?</span></button> <span class="slider-hint" id="arena-hint-b-brood">(no change above 0.50)</span></span><output class="slider-val" for="arena-slider-b-brood" id="arena-val-b-brood">0.50</output></span>
               <input type="range" id="arena-slider-b-brood" aria-describedby="arena-hint-b-brood" min="0" max="1" step="0.01" value="0.50">
             </div>
           </fieldset>
@@ -529,14 +531,14 @@
       <details class="arena-fold" id="arena-options">
         <summary>Match options: seed, length, score only</summary>
         <div class="btn-row">
-          <label class="seed-control">
-            <span>Seed</span>
-            <input type="number" id="arena-seed" value="1155" min="1" max="4294967295">
-          </label>
-          <label class="seed-control">
-            <span>Ticks</span>
-            <input type="number" id="arena-ticks" value="3600" min="300" max="36000" step="300">
-          </label>
+          <div class="seed-control">
+            <button type="button" class="term-link" data-term="seed" aria-describedby="term-hint">Seed</button>
+            <input type="number" id="arena-seed" aria-label="Seed" value="1155" min="1" max="4294967295">
+          </div>
+          <div class="seed-control">
+            <button type="button" class="term-link" data-term="ticks" aria-describedby="term-hint">Ticks</button>
+            <input type="number" id="arena-ticks" aria-label="Ticks" value="3600" min="300" max="36000" step="300">
+          </div>
           <button type="button" id="btn-arena-run">Run match (score only)</button>
           <button type="button" id="btn-arena-cancel" class="hidden">Cancel</button>
         </div>

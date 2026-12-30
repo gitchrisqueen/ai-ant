@@ -430,6 +430,16 @@ All is mirrored to the right side except Far side.
 In Two routes each solo round counts the left colony's loads by the gap they came through, and the page charts them every
 10 s. A load counts when an ant that carried it over x = 240 puts it down at its nest.
 
+## Settings guide
+
+- `web/settings.mjs` holds one entry for every setting, trait, brain, tool and link value, as plain data.
+- `arena/options.js`, the Glossary, `docs/settings.md` and the site's `settings.json` read it.
+- A setting with no control on the page says how it is set. A setting that rests on another names what must be on
+  first. Every choice and switch of the page is claimed by an entry.
+- A setting that rests on another is measured with that one on in the low, start and high runs.
+- An effect sentence comes only from `web/settings-measured.js`, which `arena/measure-settings.mjs` writes.
+- A difference counts when its average over seeds 1 to 10 is larger than the spread of the paired differences.
+
 ## Speed targets
 
 | What | Target |
