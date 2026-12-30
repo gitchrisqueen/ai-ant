@@ -179,18 +179,23 @@ priv fn step_one_tick(mut w: World) {
         let nx_nest = w.nest_x[cu]
         let ny_nest = w.nest_y[cu]
 
-        if state == STATE_NEST {
-            w.rng = world_rng_next(w.rng)
-            let ang = rng_u01(w.rng) * std.f32.TAU
-            let ti = trig_index(ang)
-            let tx = w.ant_x[i] + w.cos_lut[ti] * 0.5f32 * temp_rate
-            let ty = w.ant_y[i] + w.sin_lut[ti] * 0.5f32 * temp_rate
-            let dx = tx - nx_nest
-            let dy = ty - ny_nest
-            let rlim = NEST_RADIUS * 0.75f32
-            if dx * dx + dy * dy <= rlim * rlim {
-                w.ant_x[i] = clamp_f32(tx, 2.0f32, w.w_f - 2.0f32)
-                w.ant_y[i] = clamp_f32(ty, 2.0f32, w.h_f - 2.0f32)
+        // Key 31: an ant in the slab, or waiting to get in, is handled on the field as a nest ant.
+        let flags = if w.dig.walk { w.dig.ant_flags[i] } else { 0u8 }
+        if state == STATE_NEST || flags & (NEST_IN_GRID | NEST_WAIT) != 0u8 {
+            // A waiting ant stands still.
+            if flags & NEST_WAIT == 0u8 {
+                w.rng = world_rng_next(w.rng)
+                let ang = rng_u01(w.rng) * std.f32.TAU
+                let ti = trig_index(ang)
+                let tx = w.ant_x[i] + w.cos_lut[ti] * 0.5f32 * temp_rate
+                let ty = w.ant_y[i] + w.sin_lut[ti] * 0.5f32 * temp_rate
+                let dx = tx - nx_nest
+                let dy = ty - ny_nest
+                let rlim = NEST_RADIUS * 0.75f32
+                if dx * dx + dy * dy <= rlim * rlim {
+                    w.ant_x[i] = clamp_f32(tx, 2.0f32, w.w_f - 2.0f32)
+                    w.ant_y[i] = clamp_f32(ty, 2.0f32, w.h_f - 2.0f32)
+                }
             }
             w.ant_fresh[i] = 1.0f32
             w.ant_act_scent[i] = 0.0f32
@@ -454,7 +459,12 @@ priv fn step_one_tick(mut w: World) {
         } else if state == STATE_CARRY {
             let dnx = nx - w.nest_x[cu]
             let dny = ny - w.nest_y[cu]
-            if dnx * dnx + dny * dny <= NEST_RADIUS * NEST_RADIUS {
+            if w.dig.walk {
+                // Key 31: it wants in. The load counts when it is put down inside.
+                if dnx * dnx + dny * dny <= NEST_RADIUS * NEST_RADIUS && w.dig.ant_flags[i] & NEST_IN_GRID == 0u8 {
+                    w.dig.ant_flags[i] = NEST_WAIT
+                }
+            } else if dnx * dnx + dny * dny <= NEST_RADIUS * NEST_RADIUS {
                 w.food_stored[cu] += 1.0f64
                 w.total_delivered[cu] += 1.0f64
                 w.ant_state[i] = STATE_SEARCH
@@ -570,13 +580,16 @@ priv fn step_lifecycle(
     while i < w.alive.to_u64() {
         let cu = w.ant_colony[i].to_u64()
         let st = w.ant_state[i]
-        let drain = if st == STATE_NEST { drain_in } else { drain_out }
+        // Key 31: only an ant in the slab is inside. Without it, the state and the nest circle say so.
+        let inside = w.dig.walk && w.dig.ant_flags[i] & NEST_IN_GRID != 0u8
+        let drain = if (if w.dig.walk { inside } else { st == STATE_NEST }) { drain_in } else { drain_out }
         let e = if held { w.ant_energy[i] } else { w.ant_energy[i] - drain }
         let age = if held { w.ant_age[i] } else { w.ant_age[i] + 1.0f32 }
 
         let dx = w.ant_x[i] - w.nest_x[cu]
         let dy = w.ant_y[i] - w.nest_y[cu]
-        let in_nest = st == STATE_NEST || (dx * dx + dy * dy <= NEST_RADIUS * NEST_RADIUS)
+        let at_nest = dx * dx + dy * dy <= NEST_RADIUS * NEST_RADIUS
+        let in_nest = if w.dig.walk { inside } else { st == STATE_NEST || at_nest }
 
         // Refill energy in nest for 0.25 food per full tank.
         if !held && in_nest && e < 0.7f32 && w.food_stored[cu] > 0.0f64 {
@@ -611,7 +624,9 @@ priv fn step_lifecycle(
 
         // Inside-nest <-> foraging transitions based on key 5 (outside_share).
         if st == STATE_NEST {
-            if e >= 0.75f32 && col_outside[cu] < target_out[cu] {
+            // Key 31: only an ant inside, without a grain and not on the heap, can be sent out.
+            let ready = !w.dig.walk || (inside && w.dig.ant_flags[i] & (NEST_GRAIN | NEST_ON_SURFACE) == 0u8)
+            if ready && e >= 0.75f32 && col_outside[cu] < target_out[cu] {
                 w.rng = world_rng_next(w.rng)
                 let head = rng_u01(w.rng) * std.f32.TAU
                 let hi = trig_index(head)
@@ -622,9 +637,13 @@ priv fn step_lifecycle(
                 w.ant_fresh[i] = 1.0f32
                 col_outside[cu] += 1u32
             }
-        } else if st == STATE_SEARCH && in_nest {
-            if e < 0.35f32 || col_outside[cu] > target_out[cu] {
+        } else if st == STATE_SEARCH && (if w.dig.walk { at_nest && !inside } else { in_nest }) {
+            // Key 31: a searcher cannot eat on the field, so it goes home sooner.
+            let hungry = if w.dig.walk { 0.7f32 } else { 0.35f32 }
+            if e < hungry || col_outside[cu] > target_out[cu] {
                 w.ant_state[i] = STATE_NEST
+                // The first crew, sent home on the first tick, appears in the shaft.
+                if w.dig.walk && w.tick != 0u32 { w.dig.ant_flags[i] = NEST_WAIT }
                 if col_outside[cu] > 0u32 { col_outside[cu] -= 1u32 }
             }
         }
