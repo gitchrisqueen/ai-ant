@@ -158,16 +158,16 @@ corner. The test follows every ant outside a nest on every tick.
 
 | Clause | Holds when |
 |---|---|
-| `turnsInLimit` | No ant turns more in one tick than its own turn rate plus its wander, in 10 of 10 |
+| `turnsInLimit` | No ant turns more in one tick than its own turn rate plus its wander, also when it picks up or drops food, in 10 of 10 |
 | `staysOnMap` | No ant is nearer than 2 units to the edge, or inside a wall, in 10 of 10 |
 | `neverStuck` | No ant stays within 4 units of one place for more than 252 ticks: two full circles for the slowest turner |
 | `edgeNotCrowded` | Without walls, ants are within 20 units of the edge for at most 5% of their time |
 | `foodComesHome` | Without walls, the median food delivered by both colonies is at least 4,653 |
-| `coloniesLive` | Without walls, both colonies have at least 50 ants at the end, in at least 9 of 10 |
+| `coloniesLive` | With and without walls, both colonies have at least 50 ants at the end, in at least 9 of 10 |
 
 The limits come from the engine at `f3f6b38`, worlds 701 to 704: 2.46% of the time near the edge, where an even
 spread is 9.91%, and 5,170 loads a world. The limit for the edge is about twice that share. The limit for food is
-90% of that amount. The turn on the tick an ant picks up or drops food is reported, not judged.
+90% of that amount.
 
 It is listed as a known failure because ants on the engine of today turn round in one tick at walls and edges.
 
