@@ -302,15 +302,13 @@ if not no_open:
     except OSError:
         print(f"Open {url} in your browser.", flush=True)
 
+# os._exit, because Python drops the exit of sys.exit when the signal lands in a clean-up callback.
 def handle_sig(_signum, _frame):
-    sys.exit(0)
+    os._exit(0)
 
 signal.signal(signal.SIGINT, handle_sig)
 signal.signal(signal.SIGTERM, handle_sig)
-try:
-    server.serve_forever()
-except (KeyboardInterrupt, SystemExit):
-    server.server_close()
+server.serve_forever()
 ' "$SITE_DIR"
 else
   echo "Neither Node nor Python 3 is installed to serve build/site/; opening build/ai-ant.html instead."
