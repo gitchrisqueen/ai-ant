@@ -56,10 +56,11 @@
           <button type="button" class="term-link" data-term="seed" aria-describedby="term-hint"><span id="watch-seed"></span></button>
         </div>
         <div class="watch-sides">
-          <div class="watch-side"><span class="watch-who"><span class="swatch a"></span>A: <strong id="watch-name-0"></strong></span><span class="watch-score" id="watch-score-0"></span></div>
-          <div class="watch-side"><span class="watch-who"><span class="swatch b"></span>B: <strong id="watch-name-1"></strong></span><span class="watch-score" id="watch-score-1"></span></div>
+          <div class="watch-side"><span class="watch-who"><span class="swatch a"></span><span id="watch-letter-0">A: </span><strong id="watch-name-0"></strong></span><span class="watch-score" id="watch-score-0"></span></div>
+          <div class="watch-side"><span class="watch-who"><span class="swatch b"></span><span id="watch-letter-1">B: </span><strong id="watch-name-1"></strong></span><span class="watch-score" id="watch-score-1"></span></div>
         </div>
         <p id="watch-status" class="watch-text" role="status"></p>
+        <p id="watch-swapped" class="watch-text"></p>
         <p id="watch-verdict" class="watch-text watch-verdict" role="status"></p>
         <details id="watch-details" class="hidden">
           <summary>Technical details</summary>
@@ -405,14 +406,18 @@
       <h2>Arena</h2>
       <button type="button" id="btn-back-living-arena">Return to Living Colony</button>
     </div>
-    <p class="arena-lead">Two colonies share one field. The one that brings home more food wins. If only one is still alive, that one wins. If both die, it is a draw.</p>
+    <p class="arena-lead">Two colonies share one field. The colony that brings home more food wins the match. If only one is still alive, that one wins. If both die, it is a draw.</p>
     <p id="arena-status" class="note-box">Checking for Arena module…</p>
     <div id="arena-controls" class="arena-controls hidden">
       <div class="arena-go">
         <button type="button" id="btn-arena-watch" class="primary-btn">Watch match</button>
+        <button type="button" id="btn-arena-rounds">Play four rounds</button>
         <p class="status-line">Two examples are ready. Pause, speed and zoom work while you watch.</p>
         <span id="arena-progress" class="status-line" role="status"></span>
       </div>
+      <p class="status-line arena-rounds-intro"><strong>Play four rounds</strong> is a longer test: the two setups meet twice, once on each side, then each plays alone. Food alone does not win it: colony size and how many ants live to old age count too.</p>
+      <p id="arena-rounds-status" class="status-line" role="status"></p>
+      <div id="arena-rounds" class="arena-rounds" hidden></div>
       <div id="arena-output" class="arena-results hidden"></div>
       <div class="arena-grid">
         <div class="arena-box col-a">

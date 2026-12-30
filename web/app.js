@@ -31,6 +31,7 @@ import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { createColonyEnd } from "./colony-end.js";
 import { mountAiSetup } from "./ai-setup.js";
+import { mountRounds } from "./arena-rounds.js";
 import { GENE_LABELS, drawPopulationChart, createKinds, drawRecoveryChart } from "./charts.js";
 import { createNestView } from "./nest.js";
 
@@ -2020,11 +2021,13 @@ async function boot() {
   const btnArenaRun = document.getElementById("btn-arena-run");
   const btnArenaCancel = document.getElementById("btn-arena-cancel");
   const btnArenaWatch = document.getElementById("btn-arena-watch");
+  const btnArenaRounds = document.getElementById("btn-arena-rounds");
   const arenaProgress = document.getElementById("arena-progress");
   let arenaSetupDone = false;
   let arenaSetupPromise = null;
   let activeArenaCancel = null;
   let arenaViewer = null;
+  let arenaRounds = null;
 
   function showValidEntry(side, statusEl, entry) {
     statusEl.textContent = `Valid entry: ${entry.name || "Unnamed"} (brain ${entry.brain ?? 0})`;
@@ -2098,7 +2101,7 @@ async function boot() {
   }
 
   async function openArenaView() {
-    if (activeArenaCancel) return; // a match is running: leave its controls as they are
+    if (activeArenaCancel || arenaRounds?.isRunning()) return; // a match is running: leave its controls as they are
     const mod = await tryLoadArenaModule();
     if (!mod) {
       arenaStatus.textContent =
@@ -2146,8 +2149,21 @@ async function boot() {
               const textarea = side === "a" ? arenaJsonA : arenaJsonB;
               textarea.value = JSON.stringify(entry, null, 2);
               validateArenaJson(textarea, side === "a" ? arenaValidA : arenaValidB);
+              arenaRounds?.reset();
             },
           });
+        }
+        arenaRounds = mountRounds({
+          engine,
+          isStandin: loaded.isStandin,
+          loadArena: tryLoadArenaModule,
+          readSetup: readArenaSetup,
+          watch: (match) => arenaViewer?.watchRound(match),
+          busy: (on) => (btnArenaRun.disabled = btnArenaWatch.disabled = on || loaded.isStandin),
+        });
+        // Results belong to the setups, the seed and the length they were played with.
+        for (const form of [document.querySelector(".arena-grid"), document.getElementById("arena-options")]) {
+          for (const type of ["input", "change"]) form.addEventListener(type, () => arenaRounds.reset());
         }
         arenaJsonA.addEventListener("input", () => validateArenaJson(arenaJsonA, arenaValidA));
         arenaJsonB.addEventListener("input", () => validateArenaJson(arenaJsonB, arenaValidB));
@@ -2179,7 +2195,7 @@ async function boot() {
             }
           };
 
-          btnArenaRun.disabled = btnArenaWatch.disabled = true;
+          btnArenaRun.disabled = btnArenaWatch.disabled = btnArenaRounds.disabled = true;
           btnArenaCancel.classList.remove("hidden");
           arenaOutput.classList.remove("hidden");
           arenaOutput.textContent = "Running match…";
@@ -2238,7 +2254,7 @@ async function boot() {
             arenaOutput.textContent = `Match failed: ${err && err.message ? err.message : String(err)}`;
           } finally {
             activeArenaCancel = null;
-            btnArenaRun.disabled = btnArenaWatch.disabled = loaded.isStandin;
+            btnArenaRun.disabled = btnArenaWatch.disabled = btnArenaRounds.disabled = loaded.isStandin;
             const onCancel = document.activeElement === btnArenaCancel;
             btnArenaCancel.classList.add("hidden");
             if (onCancel) btnArenaRun.focus();
@@ -2304,8 +2320,9 @@ async function boot() {
 
   function switchMode(mode) {
     // An Arena match keeps running behind the glossary
-    if (mode !== "arena" && mode !== "glossary" && typeof activeArenaCancel === "function") {
-      activeArenaCancel();
+    if (mode !== "arena" && mode !== "glossary") {
+      if (typeof activeArenaCancel === "function") activeArenaCancel();
+      arenaRounds?.leave();
     }
     if (mode !== "living") endFastStart();
     state.activeMode = mode;
