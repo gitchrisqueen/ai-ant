@@ -14,13 +14,14 @@ function clamp(v, lo, hi) {
 
 export const DRAWING_STORAGE_KEY = "ai-ant:drawing-quality";
 export const DRAWING_QUALITY = Object.freeze({
-  full: Object.freeze({ id: "full", name: "Full", maxDpr: 2, shadows: true, shine: true, closeSheet: true, halfScent: false }),
-  light: Object.freeze({ id: "light", name: "Light", maxDpr: 1, shadows: false, shine: false, closeSheet: false, halfScent: true }),
+  full: Object.freeze({ id: "full", name: "Full", maxDpr: 2, shadows: true, shine: true, closeSheet: true }),
+  light: Object.freeze({ id: "light", name: "Light", maxDpr: 1, shadows: false, shine: false, closeSheet: false }),
 });
 
+/** `storage` is a function, because reading window.localStorage can itself throw. */
 export function readDrawingQuality(storage) {
   try {
-    return storage?.getItem(DRAWING_STORAGE_KEY) === "light" ? "light" : "full";
+    return storage()?.getItem(DRAWING_STORAGE_KEY) === "light" ? "light" : "full";
   } catch {
     return "full";
   }
@@ -28,7 +29,7 @@ export function readDrawingQuality(storage) {
 
 export function writeDrawingQuality(storage, value) {
   try {
-    storage?.setItem(DRAWING_STORAGE_KEY, value === "light" ? "light" : "full");
+    storage()?.setItem(DRAWING_STORAGE_KEY, value === "light" ? "light" : "full");
   } catch {}
 }
 

@@ -22,16 +22,15 @@ test("DRAWING_QUALITY presets and storage helpers handle defaults, persistence a
   assert.equal(DRAWING_QUALITY.full.shadows, true);
   assert.equal(DRAWING_QUALITY.full.shine, true);
   assert.equal(DRAWING_QUALITY.full.closeSheet, true);
-  assert.equal(DRAWING_QUALITY.full.halfScent, false);
 
   assert.equal(DRAWING_QUALITY.light.maxDpr, 1);
   assert.equal(DRAWING_QUALITY.light.shadows, false);
   assert.equal(DRAWING_QUALITY.light.shine, false);
   assert.equal(DRAWING_QUALITY.light.closeSheet, false);
-  assert.equal(DRAWING_QUALITY.light.halfScent, true);
 
   const mem = new Map();
-  const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  const memory = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  const store = () => memory;
   assert.equal(readDrawingQuality(store), "full");
   writeDrawingQuality(store, "light");
   assert.equal(mem.get(DRAWING_STORAGE_KEY), "light");
@@ -39,7 +38,7 @@ test("DRAWING_QUALITY presets and storage helpers handle defaults, persistence a
   mem.set(DRAWING_STORAGE_KEY, "nonsense");
   assert.equal(readDrawingQuality(store), "full");
 
-  const broken = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
+  const broken = () => { throw new Error("blocked"); };
   assert.equal(readDrawingQuality(broken), "full");
   assert.doesNotThrow(() => writeDrawingQuality(broken, "light"));
 

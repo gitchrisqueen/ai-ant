@@ -212,42 +212,12 @@ export function createGroundPass(gl) {
   const scent = texture(gl, gl.RGBA, gl.RGBA8, FIELD_W, FIELD_H, rgba, gl.CLAMP_TO_EDGE, false);
   const tile = texture(gl, gl.RED, gl.R8, TILE, TILE, makeGroundTile(), gl.REPEAT, true);
   let uploaded = "";
-  let halfFbo = null, halfTex = null, halfW = 0, halfH = 0;
-
-  function ensureHalfTarget(w, h) {
-    const hw = Math.max(1, Math.ceil(w / 2)), hh = Math.max(1, Math.ceil(h / 2));
-    if (halfFbo && halfW === hw && halfH === hh) return true;
-    if (!halfTex) {
-      halfTex = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, halfTex);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    } else {
-      gl.bindTexture(gl.TEXTURE_2D, halfTex);
-    }
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, hw, hh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    if (!halfFbo) {
-      halfFbo = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, halfFbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, halfTex, 0);
-    } else {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, halfFbo);
-    }
-    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    if (ok) { halfW = hw; halfH = hh; }
-    return ok;
-  }
 
   return {
     draw(frame, pal, pxPerUnit, zoom, dpr) {
       const { view, scentMode, hasColony1, field0Food, field0Home, field1Food, field1Home } = frame;
       const showFood = scentMode === "both" || scentMode === "food" ? 1 : 0;
       const showHome = scentMode === "both" || scentMode === "home" ? 1 : 0;
-      const cw = gl.drawingBufferWidth, ch = gl.drawingBufferHeight;
-      const useHalf = Boolean(frame.quality?.halfScent) && cw > 2 && ch > 2 && ensureHalfTarget(cw, ch);
 
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, scent);
@@ -266,12 +236,6 @@ export function createGroundPass(gl) {
       gl.bindTexture(gl.TEXTURE_2D, tile);
       gl.activeTexture(gl.TEXTURE0);
 
-      const scale = useHalf ? halfW / cw : 1;
-      if (useHalf) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, halfFbo);
-        gl.viewport(0, 0, halfW, halfH);
-      }
-
       gl.useProgram(prog);
       gl.bindVertexArray(vao);
       gl.uniform1i(u.u_scent, 0);
@@ -284,8 +248,8 @@ export function createGroundPass(gl) {
       gl.uniform3fv(u.u_lineB, pal.antB);
       gl.uniform1f(u.u_showFood, showFood);
       gl.uniform1f(u.u_showHome, showHome);
-      gl.uniform1f(u.u_px, pxPerUnit * scale);
-      gl.uniform1f(u.u_dpr, dpr * scale);
+      gl.uniform1f(u.u_px, pxPerUnit);
+      gl.uniform1f(u.u_dpr, dpr);
       // Spacing halves at 2x and 4x. Halving again at 8x made a dense screen tone behind the ants
       const level = Math.min(4, 2 ** Math.floor(Math.log2(Math.max(1, zoom)) + 1e-6));
       gl.uniform1f(u.u_pitch, 8 / level);
@@ -294,14 +258,6 @@ export function createGroundPass(gl) {
       // Quiet at the whole field, where marks would compete with the ants
       gl.uniform1f(u.u_markAlpha, pal.mark + 0.25 * Math.min(1, Math.log2(Math.max(1, zoom))));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-      if (useHalf) {
-        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, halfFbo);
-        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-        gl.blitFramebuffer(0, 0, halfW, halfH, 0, 0, cw, ch, gl.COLOR_BUFFER_BIT, gl.LINEAR);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.viewport(0, 0, cw, ch);
-      }
     },
   };
 }

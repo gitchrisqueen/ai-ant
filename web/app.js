@@ -118,7 +118,7 @@ async function boot() {
   const stats1 = new Float32Array(STATS_LEN);
   const inspectorGenes = new Float32Array(GENES_LEN);
 
-  let drawingQuality = readDrawingQuality(window.localStorage);
+  let drawingQuality = readDrawingQuality(() => window.localStorage);
   let drawingResizeDue = false;
   let contextLost = false;
   const selectDrawing = document.getElementById("select-drawing");
@@ -149,7 +149,7 @@ async function boot() {
   }
   selectDrawing?.addEventListener("change", () => {
     drawingQuality = selectDrawing.value === "light" ? "light" : "full";
-    writeDrawingQuality(window.localStorage, drawingQuality);
+    writeDrawingQuality(() => window.localStorage, drawingQuality);
     drawingResizeDue = true;
     showRenderer();
     if (typeof updateNest === "function") updateNest(true);

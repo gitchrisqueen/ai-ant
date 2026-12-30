@@ -124,12 +124,27 @@ Download: page at most 700 kB, 800 with predators. GPU memory: art 25 MB, total 
 | Level | Density limit | Drops |
 |---|---|---|
 | Full (default) | 2 | Nothing |
-| Light | 1 | Wall/ant/food shadows, shine, close sheet; ground and scent at half size |
+| Light | 1 | Shadows of walls, ants and food; shine; close sheet |
 | Software (no GPU) | 1 | WebGL (uses the existing Canvas 2D drawing) |
 
 Contours, marks and colony shapes always stay.
 
-**Manual setting, no automatic switching.** Automatic switching was tried twice and left out. Both attempts acted on wrong evidence — mistaking engine cost, browser jitter or a steady slow display for slow GPU drawing — and added fragile state. Real measurements on a 2018 laptop GPU (AMD Radeon Pro 560X, `eda85ae`, light theme, 15 samples, density 2) drew the field in 2.8 to 4.0 ms at 1× and at most 7.2 ms (5,000 ants, 8×), and the nest in 4.1 to 10.0 ms, so visitors with a GPU do not need automatic switching. Settings → Graphics instead offers a manual **Drawing: Full / Light** choice (Full by default, remembered per browser); without a GPU the page keeps its existing Canvas 2D drawing.
+**A manual setting, no automatic switching.** Settings → Graphics → **Drawing** offers Full and Light. Full is the default,
+and the browser remembers the choice. Automatic switching was tried twice and left out: both attempts took engine cost or
+browser jitter for slow drawing. Scent at half size was tried too and left out: it was not faster, and it drew the
+contour lines twice as thick.
+
+Milliseconds to draw one picture at 1× / 3× / 8× zoom: a 2018 laptop (AMD Radeon Pro 560X), Chrome 159, light theme,
+density 2, median of 15 samples, commit `9c62d97`, `node tools/draw-bench.mjs --dpr 2 --quality full` and `light`. The
+time between two pictures at 60 a second is 16.7 ms.
+
+| Ants | Field, Full | Field, Light | Nest, Full | Nest, Light |
+|---|---|---|---|---|
+| 200 | 2.8 / 2.8 / 3.0 | 2.8 / 1.6 / 1.5 | 5.6 / 5.7 / 5.4 | 5.0 / 4.0 / 3.7 |
+| 1,000 | 3.1 / 3.9 / 3.9 | 1.9 / 1.9 / 1.9 | 9.1 / 5.7 / 4.7 | 7.0 / 5.8 / 4.5 |
+| 5,000 | 4.0 / 6.2 / 7.2 | 2.7 / 2.9 / 2.9 | 9.3 / 7.1 / 4.8 | 6.7 / 5.7 / 5.0 |
+
+So Light helps most with many ants on the field. In the nest it helps less, and not at all in some views.
 
 **No GPU.** Chrome says software WebGL [will soon fail](https://chromium.googlesource.com/chromium/src/+/main/docs/gpu/swiftshader.md), and one project measured it at [15 µs per instance](https://github.com/tilework-tech/opencoaster/pull/375). Test a spare canvas with `failIfMajorPerformanceCaveat: true` and check the renderer name. If either says software, use the existing Canvas 2D drawing.
 
@@ -160,7 +175,7 @@ Run it on the UHD 630 laptop, not on a machine without a graphics card.
 | **2. Trails, ground** | Contours, marks, tile | In grey, 4 of 5 people name colony and scent; at most 1 ms more |
 | **3. Food, walls** | Grains, gaps, slabs | Heaps of 3, 40 and 200 show that many grains; touching heaps look separate |
 | **4. Nest, life** | Mound, cutaway, queen, brood, deaths | Marks match counts up to 40; removing 10 ants leaves 10 bodies |
-| **5. Levels** | Manual Full / Light setting | Light lowers backing size, drops shadows/shine/close sheet and draws scent at half size; Full matches `main` pixel for pixel; simulation hash unchanged |
+| **5. Levels** | Manual Full / Light setting | Light lowers backing size, drops shadows, shine and the close sheet; Full matches `main` pixel for pixel; simulation hash unchanged |
 | **6. Defence** | Predators, fights, injury, alarm, carcasses | A fight shows at 1×; adding a test animal's art touches only `assets/` |
 
 Every step also meets its budget, opens from disk and makes no requests.
