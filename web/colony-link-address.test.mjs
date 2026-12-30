@@ -157,6 +157,20 @@ test(name, { skip, timeout: 120_000 }, async (t) => {
     await evaluate(press(button));
     assert.equal(await evaluate("location.hash"), "", `${button} takes the link out of the address`);
   }
+  // Stop and Close hand the keyboard on: a link altered to run for an hour is still being checked when Stop is pressed
+  const focused = "document.activeElement.id";
+  const [address, packed] = link.split("#colony=");
+  const read = JSON.parse(Buffer.from(packed, "base64url"));
+  const long = JSON.stringify({ ...read, commands: [], endTick: 108000 });
+  await open(`${address}#colony=${Buffer.from(long).toString("base64url")}`);
+  await until('document.getElementById("btn-link-stop").getClientRects().length > 0');
+  await evaluate('document.getElementById("btn-link-stop").focus()');
+  await evaluate(press("btn-link-stop"));
+  assert.match(await evaluate('document.getElementById("link-status").textContent'), /^Stopped\. The shared colony was not opened/);
+  assert.equal(await evaluate(focused), "btn-link-close");
+  await evaluate(press("btn-link-close"));
+  assert.ok(["btn-copy-link", "colony-canvas"].includes(await evaluate(focused)), "Close leaves focus on a control that is shown");
+  await evaluate(press("btn-restart"));
   // A reload of that address is a new colony, not the old link
   await open(await evaluate("location.href"));
   await wait(1000);
