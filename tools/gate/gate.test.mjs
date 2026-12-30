@@ -156,6 +156,20 @@ test("CI accepts only the scenario runner's documented exit statuses", () => {
   for (const exit of [2, 3, 134]) assert.equal(status(exit), 1, `exit ${exit}`);
 });
 
+test("behaviour passes only when every job it needs did its work", () => {
+  const yml = readFileSync(".github/workflows/ci.yml", "utf8");
+  const script = yml.split("- name: Every needed job succeeded")[1].split("run: |\n")[1].split("\n      # actions/checkout")[0];
+  const status = (RUN, CHANGES, PARTS) => spawnSync("bash", ["-ec", script], { env: { ...process.env, RUN, CHANGES, PARTS } }).status;
+  assert.equal(status("true", "success", "success"), 0);
+  assert.equal(status("false", "success", "skipped"), 0);
+  for (const parts of ["skipped", "failure", "cancelled", ""]) assert.equal(status("true", "success", parts), 1, parts);
+  for (const parts of ["failure", "cancelled", "success"]) assert.equal(status("false", "success", parts), 1, parts);
+  for (const changes of ["failure", "cancelled", "skipped"]) assert.equal(status("", changes, "skipped"), 1, changes);
+  // No answer from the decision script is not a "no".
+  assert.equal(status("", "success", "skipped"), 1);
+  assert.match(yml, /^    needs: \[behaviour-changes, behaviour-part\]\n    if: always\(\)$/m);
+});
+
 const fakeEngine = (salt) => ({
   create({ seed }) {
     let tick = 0;
