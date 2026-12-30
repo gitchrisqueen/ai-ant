@@ -18,6 +18,6 @@
     "nurses": "known-failure",
     "nest-walk": "pass",
     "nest-room": "pass",
-    "body-price": "known-failure"
+    "body-price": "pass"
   }
 }
