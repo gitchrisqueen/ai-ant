@@ -196,7 +196,7 @@
    "up": "At 1: more ants alive, more food brought home and more deaths.",
    "down": "At 0: no adults were left.",
    "compared": null,
-   "costs": "At 1: more ants alive and more food brought home, but more deaths.",
+   "costs": "At 1: more deaths.",
    "watch": "Look at the heaps on the field and the stored food.",
    "worksWith": [
     "Scent fading"
@@ -350,7 +350,7 @@
    "up": "At 1: fewer deaths.",
    "down": "At 0: fewer ants alive, less food brought home and fewer deaths.",
    "compared": null,
-   "costs": "At 0: fewer deaths, but fewer ants alive and less food brought home.",
+   "costs": "At 0: fewer ants alive and less food brought home.",
    "watch": "Look at how fast the ants walk and how many young there are.",
    "worksWith": [
     "Speed"
@@ -536,7 +536,7 @@
    "up": "At 1: fewer ants alive, less food brought home and fewer deaths.",
    "down": "It already starts at its lowest tested value.",
    "compared": null,
-   "costs": "At 1: fewer deaths, but fewer ants alive and less food brought home.",
+   "costs": "At 1: fewer ants alive and less food brought home.",
    "watch": "The number of ants stays the same.",
    "worksWith": [
     "Digging"
@@ -613,7 +613,7 @@
    "up": "At 1: fewer ants alive and fewer deaths.",
    "down": "It already starts at its lowest tested value.",
    "compared": null,
-   "costs": "At 1: fewer deaths, but fewer ants alive.",
+   "costs": "At 1: fewer ants alive.",
    "watch": "Look at the number of ants and the food brought home.",
    "worksWith": [
     "Speed",
@@ -692,7 +692,7 @@
    "up": "At 1: more ants alive, less food brought home and fewer deaths.",
    "down": "It already starts at its lowest tested value.",
    "compared": null,
-   "costs": "At 1: more ants alive and fewer deaths, but less food brought home.",
+   "costs": "At 1: less food brought home.",
    "watch": "Look at the brood numbers and the number of ants.",
    "worksWith": [
     "Share outside nest",
@@ -770,7 +770,7 @@
    "up": "At 1: fewer ants alive, less food brought home and fewer deaths.",
    "down": "It already starts at its lowest tested value.",
    "compared": null,
-   "costs": "At 1: fewer deaths, but fewer ants alive and less food brought home.",
+   "costs": "At 1: fewer ants alive and less food brought home.",
    "watch": "Look at the ants at the nest door.",
    "worksWith": [
     "Digging",
@@ -1193,7 +1193,7 @@
    "up": "At 1000: more deaths.",
    "down": "At 10: less food brought home and fewer deaths.",
    "compared": null,
-   "costs": "At 10: fewer deaths, but less food brought home.",
+   "costs": "At 10: less food brought home.",
    "watch": "Look at the number of ants in the first minute.",
    "worksWith": [
     "Most ants",
@@ -1363,7 +1363,7 @@
    "up": "At 1: more deaths.",
    "down": "At 0: fewer ants alive, less food brought home and fewer deaths.",
    "compared": null,
-   "costs": "At 0: fewer deaths, but fewer ants alive and less food brought home.",
+   "costs": "At 0: fewer ants alive and less food brought home.",
    "watch": "Look at how fast ants cross the field.",
    "worksWith": [
     "Temperature"

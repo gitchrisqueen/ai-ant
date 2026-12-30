@@ -47,6 +47,7 @@ function side(row, level) {
   return `At ${to.value}: ${found.length ? list(found) : NONE}.`;
 }
 
+/** What got worse where something else got better. The gain itself is said under "Turn it up" or "Turn it down". */
 function costs(row) {
   const found = [];
   for (const level of ["low", "high"]) {
@@ -54,7 +55,7 @@ function costs(row) {
     const all = changes(row.start, row[level]);
     const good = all.filter((c) => c.good).map((c) => c.text);
     const bad = all.filter((c) => !c.good).map((c) => c.text);
-    if (good.length && bad.length) found.push(`At ${row[level].value}: ${list(good)}, but ${list(bad)}.`);
+    if (good.length && bad.length) found.push(`At ${row[level].value}: ${list(bad)}.`);
   }
   return found.join(" ") || "No trade-off showed in these runs.";
 }

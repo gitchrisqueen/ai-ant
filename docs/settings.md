@@ -63,7 +63,7 @@ How often a new heap appears, from 0 (never) to 1. No more appear while there ar
 - **Applies to:** The whole world. At any time.
 - **Turn it up:** At 1: more ants alive, more food brought home and more deaths.
 - **Turn it down:** At 0: no adults were left.
-- **Costs:** At 1: more ants alive and more food brought home, but more deaths.
+- **Costs:** At 1: more deaths.
 - **Watch for:** Look at the heaps on the field and the stored food.
 - **Works together with:** Scent fading
 - **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes.
@@ -105,7 +105,7 @@ From 0 to 1, starting at 0.65. Cold slows ants and young. Heat speeds ants a lit
 - **Applies to:** The whole world. At any time.
 - **Turn it up:** At 1: fewer deaths.
 - **Turn it down:** At 0: fewer ants alive, less food brought home and fewer deaths.
-- **Costs:** At 0: fewer deaths, but fewer ants alive and less food brought home.
+- **Costs:** At 0: fewer ants alive and less food brought home.
 - **Watch for:** Look at how fast the ants walk and how many young there are.
 - **Works together with:** Speed
 - **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Young of real ants also grow faster when it is warmer. Source: https://doi.org/10.1673/031.010.9701
@@ -161,7 +161,7 @@ Only for tests. At 1, no ant ages or eats, and no egg is laid or hatches.
 - **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
 - **Turn it up:** At 1: fewer ants alive, less food brought home and fewer deaths.
 - **Turn it down:** It already starts at its lowest tested value.
-- **Costs:** At 1: fewer deaths, but fewer ants alive and less food brought home.
+- **Costs:** At 1: fewer ants alive and less food brought home.
 - **Watch for:** The number of ants stays the same.
 - **Works together with:** Digging
 - **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes.
@@ -183,7 +183,7 @@ At 1, a faster ant costs more food to raise. So do far senses and strong scent. 
 - **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
 - **Turn it up:** At 1: fewer ants alive and fewer deaths.
 - **Turn it down:** It already starts at its lowest tested value.
-- **Costs:** At 1: fewer deaths, but fewer ants alive.
+- **Costs:** At 1: fewer ants alive.
 - **Watch for:** Look at the number of ants and the food brought home.
 - **Works together with:** Speed, Sensing distance, Scent strength
 - **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes.
@@ -205,7 +205,7 @@ At 1, young ants need resting ants to care for them. Five resting ants can care 
 - **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
 - **Turn it up:** At 1: more ants alive, less food brought home and fewer deaths.
 - **Turn it down:** It already starts at its lowest tested value.
-- **Costs:** At 1: more ants alive and fewer deaths, but less food brought home.
+- **Costs:** At 1: less food brought home.
 - **Watch for:** Look at the brood numbers and the number of ants.
 - **Works together with:** Share outside nest, Food fed to brood
 - **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes.
@@ -228,7 +228,7 @@ At 1, ants walk into the nest and out of it, and do not jump. A load counts only
 - **First:** Set these on first, in this order: Digging.
 - **Turn it up:** At 1: fewer ants alive, less food brought home and fewer deaths.
 - **Turn it down:** It already starts at its lowest tested value.
-- **Costs:** At 1: fewer deaths, but fewer ants alive and less food brought home.
+- **Costs:** At 1: fewer ants alive and less food brought home.
 - **Watch for:** Look at the ants at the nest door.
 - **Works together with:** Digging, Places for food
 - **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Both sides of each comparison had this on: Digging.
@@ -367,7 +367,7 @@ How many adult ants each colony has at the start. The most ants allowed also lim
 - **How to set it:** The page has no control for it. A recording or a link can carry it.
 - **Turn it up:** At 1000: more deaths.
 - **Turn it down:** At 10: less food brought home and fewer deaths.
-- **Costs:** At 10: fewer deaths, but less food brought home.
+- **Costs:** At 10: less food brought home.
 - **Watch for:** Look at the number of ants in the first minute.
 - **Works together with:** Most ants, Share outside nest
 - **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes.
@@ -421,7 +421,7 @@ A gene for how fast the ant can walk. Walking faster costs no energy. With a pri
 - **How to set it:** The Living Colony page has no slider for it. The Arena has one for each colony.
 - **Turn it up:** At 1: more deaths.
 - **Turn it down:** At 0: fewer ants alive, less food brought home and fewer deaths.
-- **Costs:** At 0: fewer deaths, but fewer ants alive and less food brought home.
+- **Costs:** At 0: fewer ants alive and less food brought home.
 - **Watch for:** Look at how fast ants cross the field.
 - **Works together with:** Temperature
 - **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes.
