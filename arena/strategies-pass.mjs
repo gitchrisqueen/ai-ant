@@ -184,7 +184,7 @@ function store(dir, engine, meta, { deadline, seconds, shard }) {
   mkdirSync(dir, { recursive: true });
   const metaFile = join(dir, "meta.json"), want = JSON.stringify(meta);
   if (!existsSync(metaFile)) writeFileSync(metaFile, want);
-  else if (readFileSync(metaFile, "utf8") !== want) throw new Error(`${dir} holds another engine or meal price: use another --dir`);
+  else if (readFileSync(metaFile, "utf8") !== want) throw new Error(`${dir} holds another engine or meal price: use another --dir or delete it`);
   const file = join(dir, `matches-${process.pid}-${Date.now()}.jsonl`), done = new Map();
   const load = () => {
     for (const name of readdirSync(dir).filter((f) => f.endsWith(".jsonl"))) {
