@@ -12,6 +12,7 @@ The behaviour tests, the speed benchmark, and the one WebAssembly loader.
 | `launch-bench.json` | The step-time run the home page quotes |
 | `valleys.mjs` | The Valleys experiment: choosing whole colonies, with a random-parent control. CI does not run it |
 | `valleys-results.json` | The full Valleys run on the one-queen engine: the rule failed |
+| `foreign-scent.mjs` | The measurements of the `foreign-scent` test, and the same colonies on the full map. CI does not run the full map |
 | `valleys.test.mjs` | Repeatability and control tests for `valleys.mjs` |
 | `bench.mjs` | Tick time at several colony sizes |
 | `fit/fit_founder.py` | Recreates the starting network weights in `core/brain.blood` |
@@ -197,3 +198,54 @@ test and was not added, so nurses is judged without it.
 It is listed as a known failure because the engine has no nurses yet.
 
 The issue also asks that key 24 off keeps every `ant_hash`. The pull request's hash comparison covers that.
+
+## foreign-scent
+
+The pass test of part 2 of [issue 83](https://github.com/gitchrisqueen/ai-ant/issues/83), written before the trait.
+Gene 67 is the inherited reaction to the other colony's scent: -1 avoids it, 0 ignores it, 1 approaches it. Two equal
+colonies have the same founder genes, and only gene 67 changes. An engine without the trait fails every clause.
+
+**The short version, in CI.** 640 x 400, 3,600 ticks, worlds 1301 to 1310 and 1401 to 1410. The starting heaps are
+removed and new food appears at the normal rate all over the field, so the colonies meet early.
+
+**The quick run** (`--quick`) uses three worlds, 1301 to 1303: one world for each of its three seeds, and not two.
+The full run uses all 20. With three worlds, `noSideWins` asks for 1 or 2 points of 3, so equal colonies miss it by
+chance in 1 of 4 cases at each of the three values. `avoid` needs all 3 worlds to be lower. It is a smoke run and no
+verdict: only the 20 worlds judge the trait.
+
+**The full map, by hand.** `node scenarios/foreign-scent.mjs`: 1024 x 640, 10,800 ticks, default food, worlds 1501
+to 1520. The first five clauses must hold there too, or the trait has not passed.
+
+Shared ground: squares of 16 units, and for each square the smaller of the two colonies' shares of their ants outside
+the nest. The sum is 1 if both spread alike and 0 if they never use the same square. It is taken after tick 900 in
+the short version and after tick 3,600 on the full map.
+
+| Clause | Holds when |
+|---|---|
+| `avoid` | Mean shared ground at -1 is at most 80% of that at 0, and lower in at least 14 of 20 worlds |
+| `approach` | Mean shared ground at 1 is at least 120% of that at 0, and higher in at least 14 of 20 worlds |
+| `noSideWins` | At -1, 0 and 1, colony 0 (always on the left) scores 5 to 15 of 20 points |
+| `survives` | At -1 and at 1, at most one colony fewer than at 0 has 50 ants or more at the end |
+| `foodHolds` | At -1, both colonies together bring home at least 90% of the food at 0 |
+| `zeroStays` | Without founder genes, gene 67 is exactly 0 in every living ant after 2,100 ticks, with key 3 at 1, in 10 of 10 |
+| `oneColonySame` | One colony alone has the same ants and the same stats at -1, 0 and 1, in 10 of 10 |
+
+**Why 80% and 120%.** On worlds 2001 to 2010, with these starting conditions, the ants shared 12.8% of the ground,
+with a standard deviation of 3.7 points. Two means of 20 worlds then differ by chance by 1.2 points, which is 9% of
+12.8%. A change of 20% is about two such steps, and the count of worlds must agree. These numbers are from the engine
+before [issue 82](https://github.com/gitchrisqueen/ai-ant/issues/82) changed how ants turn, commit `c8f2a94`. With
+today's engine the same ten worlds give 14.3% with a standard deviation of 5.4 points, so 20% is about 1.7 steps. The
+limits did not move.
+
+**Why the food may fall by 10%.** Ants that turn away from foreign scent leave some food to nobody, so a loss is
+expected. On the same ten worlds and commit `c8f2a94`, the two means differ by chance by about 2.4% (standard
+deviation 7.4% between worlds). With today's engine it is 4.4%. A loss above 10% would be a clear price for the whole
+field, and too high for a trait that is about where ants walk. The food at 1 has no limit and is reported: walking
+into foreign ground may well cost food.
+
+**One avoids, the other ignores.** The full map also runs this pair, once on each side. It is not a clause.
+The limit set before the run: avoiding may be proposed as the starting value only if the avoiding colony brings home at
+least 90% of what a colony brings home when both ignore. The result comes with the trait.
+
+That a value of 0 gives the `ant_hash` of the engine before the trait is checked by the merge gate's default check and
+in the pull request, because a scenario sees one engine only.
