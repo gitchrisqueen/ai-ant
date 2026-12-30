@@ -294,6 +294,7 @@ priv fn step_one_tick(mut w: World) {
         // A spider in reach of the senses, or a fright, says where the ant wants to go, in place of its brain.
         // The ant turns there within its own limit, and what it does at a wall or an edge comes first.
         let spider_step = -1.0f32
+        let spider_to = 0.0f32
         if spider_about {
             let (decided, to, far) = spider_steer(mut w, i, top_speed * temp_rate)
             if decided {
@@ -301,6 +302,7 @@ priv fn step_one_tick(mut w: World) {
                 if off > std.f32.PI { off -= std.f32.TAU }
                 a_turn = clamp_f32(off / max_turn, -1.0f32, 1.0f32)
                 spider_step = far
+                spider_to = to
                 a_scent = 0.0f32
                 near_food = -1i32
             }
@@ -361,6 +363,12 @@ priv fn step_one_tick(mut w: World) {
         let nh_idx = trig_index(new_head)
         let nhx = w.cos_lut[nh_idx]
         let nhy = w.sin_lut[nh_idx]
+
+        // A charging ant goes forward only as far as it faces the spider, so turning never takes it further away.
+        if spider_step >= 0.0f32 && w.spider.mood[i] == MOOD_COMING {
+            let ti = trig_index(spider_to)
+            step_d = step_d * clamp_f32(nhx * w.cos_lut[ti] + nhy * w.sin_lut[ti], 0.0f32, 1.0f32)
+        }
 
         let nx = x + nhx * step_d
         let ny = y + nhy * step_d
