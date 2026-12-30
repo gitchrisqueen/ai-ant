@@ -1,7 +1,7 @@
 # How this was made
 
-Christopher Queen wrote the first AI_ANT in Java in 2009. In December 2026 AI tools wrote this version, at their
-direction. This page says who did what, so that you can judge the work and cite it.
+Christopher Queen wrote the first AI_ANT in Java in 2009. AI tools wrote this version, at their direction. Its first
+commit is from 28 December 2026. This page says who did what, so that you can judge the work and cite it.
 
 ## What a person did
 
@@ -10,7 +10,8 @@ direction. This page says who did what, so that you can judge the work and cite 
 - Decided that breeding should follow real ants. So one queen lays every egg.
 - Looked at the page and said what was wrong with it.
 
-Agents merged most pull requests, after the checks below. Do not assume that a person read every line.
+AI agents also merge pull requests, by the rules in [AGENTS.md](../AGENTS.md). They use the owner's account, so GitHub
+shows the owner's name. Do not assume that a person read every line.
 
 ## What AI tools did
 
@@ -18,7 +19,7 @@ Agents merged most pull requests, after the checks below. Do not assume that a p
 |---|---|
 | Claude (Anthropic) | Most of the engine, the page, the tests and the documents; design notes, literature notes and reviews |
 | Gemini (Google) | Parts of the page and its drawings |
-| Codex (OpenAI) | Some building and reviews. Its commits carry no mark of their own |
+| Codex (OpenAI) | Some building and reviews. Two commits name it. The rest of its work has no mark, so its share cannot be counted |
 
 Most commits name the tool in a `Co-Authored-By` line. To count them:
 
@@ -27,15 +28,16 @@ git log --format='%(trailers:key=Co-Authored-By,valueonly,separator=%x2C)' | gre
 git rev-list --count HEAD
 ```
 
-At commit `e6b8aeb` that was 301 of 321. The other 20 name no tool, and that does not mean a person wrote them.
+At commit `e6b8aeb` that was 301 of 321. Of the other 20, one names Codex and 19 are merge commits that name no tool.
+On a later commit you get other numbers.
 
 ## What checks the work
 
 - A behaviour test has its [pass rule](../scenarios/scenarios.mjs) written before the run. A mechanism that fails is
   not added. [`foreign-scent.md`](foreign-scent.md) describes one that failed.
 - The same seed and inputs give the same world, so anyone can repeat a result.
-- Every pull request runs the checks named in [CONTRIBUTING.md](../CONTRIBUTING.md). Separate AI agents, which did not
-  write the change, review it.
+- Every pull request runs the checks `blood` and `behaviour`. A change to the checks, the build or publishing is also
+  read by an independent reviewer, a person or an agent ([CONTRIBUTING.md](../CONTRIBUTING.md)).
 
 ## What this does not give you
 
