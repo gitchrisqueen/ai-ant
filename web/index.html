@@ -315,11 +315,11 @@
         </div>
       </details>
 
-      <!-- Optional Strategists (per colony: Off / Scripted / AI model) -->
+      <!-- Optional Strategist (Off / Scripted) -->
       <details class="inst-section edits-run" id="section-strategist">
         <summary>Strategist (Colony A)</summary>
         <div class="inst-body">
-          <p class="status-line" id="strat-env-note">Off by default. It steers colony A only. Scripted runs locally; AI model needs WebGPU and downloads 364.6 MB only after you confirm.</p>
+          <p class="status-line" id="strat-env-note">Off by default. Scripted is a demonstration that adjusts colony A’s three settings every 5 seconds. It does not play better than fixed settings.</p>
 
           <div class="strat-card col-a" id="strat-block-0">
             <div class="strat-head">
@@ -329,12 +329,10 @@
             <div class="strat-mode-group" role="group" aria-label="Colony A strategist mode">
               <button type="button" data-strat-col="0" data-strat-mode="off" aria-pressed="true">Off</button>
               <button type="button" data-strat-col="0" data-strat-mode="scripted" aria-pressed="false">Scripted</button>
-              <button type="button" data-strat-col="0" data-strat-mode="ai" aria-pressed="false">AI model</button>
             </div>
             <div class="btn-row hidden" id="strat-stop-row-0">
               <button type="button" id="btn-strat-stop-0">Stop</button>
             </div>
-            <div id="strat-confirm-0" class="strategist-meta hidden"></div>
             <div class="strat-answer" id="strat-answer-0" aria-live="polite">No strategist active.</div>
           </div>
         </div>
