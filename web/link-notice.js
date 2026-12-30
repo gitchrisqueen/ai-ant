@@ -53,7 +53,7 @@ export function linkReplay(endTick, line, note = "") {
   };
   return {
     finished: (same) =>
-      say(same ? `This colony was replayed up to ${clockTime(endTick)}, as in the link.` : "The replay ended on a different world from the link's."),
+      say(same ? `${note}This colony was replayed up to ${clockTime(endTick)}, as in the link.` : "The replay ended on a different world from the link's."),
     stopped: () => say("The replay stopped because the colony was changed."),
   };
 }
@@ -84,6 +84,11 @@ export async function sayCopied(pending, write, line) {
     how = "The link is in the address bar now: copy it from there.";
   }
   if (pending.current(turn)) line.textContent = `${how} ${SAME_COLONY}`;
+}
+
+/** A new colony is not the one in the address: a reload must not open that link again. */
+export function dropColonyLink(location, history) {
+  if (location.hash.startsWith("#colony=")) history.replaceState(null, "", location.pathname + location.search);
 }
 
 /** The address changed. Away from a colony link, its check and its message end. */

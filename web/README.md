@@ -10,6 +10,7 @@ A new world has one queen in each colony: she lays every egg and workers never b
 | `comparison.js` | Break the colony: when the world is copied, cut, stepped and freed, and what the totals say |
 | `recovery.js` | Break the colony: the circles that remove about half the ants outside, and the food of both worlds by second |
 | `app.js` | Simulation loop, controls, inspector, Arena view |
+| `colony-end.js` | Says that a colony died out, and stops ticks and frames when none is left |
 | `arena-match.js`, `arena-view.js` | Arena sliders, watching a match, replaying a results file and match links |
 | `renderer.js` | Draws the world with WebGL2 |
 | `nest.js`, `farm.js` | The panel for one nest, and the ant farm it draws while the ants dig, which every new colony does |
@@ -28,6 +29,8 @@ From the repository root:
 ./play                                                    # serve build/site/ and open the simulation
 node --test "web/**/*.test.js" "web/**/*.test.mjs"        # tests
 ```
+
+A colony has died out when the engine counts no living ant and no egg, larva or pupa of it. When every colony has, the page runs no more ticks and asks for no more frames. It draws one frame when something changes the view. A watched match and a running replay are left to run to their own end.
 
 The build depends on `core/` (the module), `scenarios/host.mjs` (the loader) and `arena/` (the Arena view).
 The released `ai-ant.html` and the GitHub Pages site come from this build.

@@ -1,6 +1,7 @@
 // "Break the colony": when the food is noted, when the world is copied and the cut made, when the copy
 // steps, and when it is freed. No DOM here, so the page and the tests use the same steps.
 
+import { isDead } from "./colony-end.js";
 import { COMPARE_SECONDS, createFoodMeter, ENOUGH_FOOD, ENOUGH_OUTSIDE, planCut, SECOND } from "./recovery.js";
 
 export const IDLE = "See what it costs in food, against a copy left alone.";
@@ -12,6 +13,9 @@ export const NO_FAIR_CUT =
 export const FAILED = "The cut failed, so there is no comparison.";
 export const REFUSED = "The engine refused a removal, so there is no comparison.";
 export const NO_COPY = "The colony could not be copied, so nothing was removed.";
+export const DIED_BEFORE = "The colony died out before the cut. Nothing was removed.";
+const COPY_GONE = "The untouched copy died out before the end, so these totals do not compare two living colonies.";
+const COPY_PARTLY = "A colony of the untouched copy died out before the end, so these totals do not compare like with like.";
 const DRIFT = "Two copies drift apart after any change, even one ant, so one run proves little: try other seeds.";
 const RESTING = 2;
 
@@ -43,6 +47,7 @@ export function createComparison({ apply, say = () => {} }) {
   let asked = false; // the cut waits for the next whole second
   let cutting = false; // the cut's own commands, which do not end the comparison
   let removed = "";
+  let atCut = 0; // food brought home when the copy was taken, the same for both
 
   const meter = () => meters.get(world) ?? meters.set(world, createFoodMeter()).get(world);
   const delivered = (of) => {
@@ -52,6 +57,15 @@ export function createComparison({ apply, say = () => {} }) {
       total += stats[10];
     }
     return total;
+  };
+  // How many of the colonies have no ant and no brood left
+  const dead = (of) => {
+    let n = 0;
+    for (let colony = 0; colony < colonies; colony++) {
+      of.readStats(colony, stats);
+      if (isDead(stats)) n++;
+    }
+    return n;
   };
   const outside = () => {
     const count = world.readAnts(ants);
@@ -73,6 +87,25 @@ export function createComparison({ apply, say = () => {} }) {
     if (world) meters.get(world)?.drop();
     free();
     if (why && was) say(why);
+  }
+
+  /**
+   * If the living colony has died out, a comparison under way or waiting ends here, with what there is up to
+   * this tick. Returns whether it did. `changed` is for a death that the visitor's own change made.
+   */
+  function died(changed = false) {
+    if (!(asked || twin) || dead(world) < colonies) return false;
+    if (!twin) {
+      stop(DIED_BEFORE);
+      return true;
+    }
+    const mine = delivered(world) - atCut;
+    const left = delivered(twin) - atCut;
+    const too = dead(twin) === colonies ? " The untouched copy died out too." : "";
+    const how = changed ? "You then changed the colony, and it died out" : "The colony died out";
+    stop();
+    say(`${removed} ${how}, so the comparison ended early. Since the cut it had brought home ${mine} food and the untouched copy ${left}.${too}`);
+    return true;
   }
 
   // False, with the reason said, when too little food comes in to measure
@@ -99,6 +132,7 @@ export function createComparison({ apply, say = () => {} }) {
     let done = false;
     try {
       const before = outside();
+      atCut = delivered(world);
       let taken = true;
       cutting = true;
       for (const command of plan.commands) taken = apply(command, tick) && taken;
@@ -131,9 +165,12 @@ export function createComparison({ apply, say = () => {} }) {
     if (asked) return cut();
     const answer = twin && meter().result();
     if (!answer) return;
+    const gone = dead(twin);
     free();
     const totals = `In ${COMPARE_SECONDS / 60} minutes this colony brought home ${answer.mine} food, the untouched copy ${answer.left}.`;
-    say(`${removed} ${totals} ${verdict(answer.mine, answer.left)} ${DRIFT}`);
+    // A copy with a dead colony is no measure, so neither is called better
+    const said = gone ? (gone === colonies ? COPY_GONE : COPY_PARTLY) : verdict(answer.mine, answer.left);
+    say(`${removed} ${totals} ${said} ${DRIFT}`);
   }
 
   return {
@@ -181,8 +218,9 @@ export function createComparison({ apply, say = () => {} }) {
     },
     /** The visitor changed the colony: the copy would no longer be the same one left alone. */
     changed() {
-      if (!cutting) stop(CHANGED);
+      if (!cutting && !died(true)) stop(CHANGED);
     },
+    died: () => died(),
     stop,
     /** For the page to draw: whether a press must wait, and the two lines of food around the cut. */
     view: () => ({ busy: asked || twin !== null, series: meters.get(world)?.series() ?? [] }),

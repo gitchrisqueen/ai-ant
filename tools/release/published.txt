@@ -34,6 +34,7 @@ simulation/arena/options.js
 simulation/arena/setup.js
 simulation/camera.js
 simulation/charts.js
+simulation/colony-end.js
 simulation/comparison.js
 simulation/engine.js
 simulation/farm.js
