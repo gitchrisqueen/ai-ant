@@ -280,7 +280,7 @@ export async function loadEngine(bytes)  // throws if the module has imports or 
 //        hash(), free(), copy() (the same world in a second instance, memory copied byte for byte)
 ```
 
-Reads copy into the caller's typed array and return the count. `input`, `set` and `setFounder` return real booleans, and `hash` returns a BigInt. Inside, it calls `__wasm_call_ctors()` once if present, passes slice lengths in elements, and renews its views when memory grows. The arena's `module` argument is the object from `loadEngine`.
+Reads copy into the caller's typed array and return the count. `input`, `set` and `setFounder` return real booleans, and `hash` returns a BigInt. Inside, it calls `__wasm_call_ctors()` once for each instance if present, passes slice lengths in elements, and renews its views when memory grows. The arena's `module` argument is the object from `loadEngine`.
 
 ## Arena (JavaScript)
 
