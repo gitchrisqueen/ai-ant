@@ -6,10 +6,12 @@ New here? Read the first group. To change the code, read the second. The third h
 
 | File | What it is |
 |---|---|
+| [`settings.md`](settings.md) | Every setting, what changing it did in a run, and five to try first |
 | [`classroom.md`](classroom.md) | Three experiments to try in the browser |
 | [`research/ants.md`](research/ants.md) | What is known about real ants, with sources |
 | [`scope.md`](scope.md) | The goal, what a new mechanism must meet, and the order of work |
 | [`2009-behaviour.md`](2009-behaviour.md) | What the 2009 Java program did, as far as its [source](../legacy/README.md) shows |
+| [`how-it-was-made.md`](how-it-was-made.md) | Which AI tools built this, what a person decided, and how to cite it |
 
 ## How it works now
 
@@ -34,6 +36,8 @@ Some of these have had a part built since they were written. The [specification]
 | [`rain-and-litter.md`](rain-and-litter.md) | Leaves and puddles |
 | [`arena-scoring.md`](arena-scoring.md) | How the Arena scores, and entries that decide |
 | [`arena-league.md`](arena-league.md) | A shared ranking |
+| [`research/nest-space.md`](research/nest-space.md) | Room in the nest. Walking and places for food are built, off by default. Limits for brood failed |
+| [`research/nest-network.md`](research/nest-network.md) | Do ants that pass food and directions on in the nest help the colony? Tested in a model: no |
 
 Other notes on learning, benchmarks and AI in the browser are in [`research/`](research/). Pictures for the root
 README are in `images/`.

@@ -749,6 +749,80 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   font-size: 11px;
 }
 
+/* The "?" beside an Arena slider: a full-size target, on the line of its label. */
+button.term-link[data-help] {
+  display: inline-block;
+  width: 24px;
+  margin-block: 0;
+  text-align: center;
+  font-size: 12.5px;
+  vertical-align: middle;
+}
+
+/* The "?" follows the last word of its label. It stands in the label's own padding and takes no room in the line, so it
+   never wraps to a line of its own. */
+.slider-name label {
+  padding-right: 31px;
+}
+
+.slider-name button.term-link[data-help] {
+  position: absolute;
+  margin: -3px 0 0 -28px;
+}
+
+/* What a setting does when it is changed. Folded, so that the glossary stays short to scan. */
+.gloss-effects summary {
+  min-height: 24px;
+  cursor: pointer;
+  font-size: 12.5px;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.gloss-effects p {
+  margin: 6px 0;
+  max-width: 65ch;
+}
+
+.glossary dd,
+.gloss-effects p {
+  text-wrap: pretty;
+}
+
+/* Back stays in view: an entry can be far down the page. */
+#view-glossary .panel-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 8px 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+/* The keyboard focus never ends under that bar. */
+#view-glossary :is(summary, a, .glossary > div) {
+  scroll-margin-top: 64px;
+}
+
+#view-glossary .status-line a {
+  color: inherit;
+}
+
+.gloss-effects strong {
+  display: block;
+  font-size: 11.5px;
+}
+
+.gloss-how p {
+  font-size: 13px;
+}
+
+/* Range, scope and limits read as one short line each. */
+.gloss-effects .gloss-fact strong {
+  display: inline;
+  margin-right: 0.5em;
+}
+
 /* Sliders */
 .slider-row {
   display: flex;

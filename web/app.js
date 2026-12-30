@@ -28,6 +28,7 @@ import {
 } from "./link-notice.js";
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withDigging, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
 import { createRenderer, DRAWING_QUALITY, readDrawingQuality, writeDrawingQuality } from "./renderer.js";
+import { wipeNote } from "./settings-guide.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { createColonyEnd } from "./colony-end.js";
 import { mountAiSetup } from "./ai-setup.js";
@@ -174,6 +175,8 @@ async function boot() {
     // The engine's own defaults (core/world.blood). Keys 5 to 7 are set on colony A only, so any
     // other number here would start the two colonies unequal.
     keys: startKeys(),
+    // Colony B's scent strength. Only a loaded recording can change it.
+    scentB: 1.0,
     dig: true, // what the world on screen does, for the nest panel's button
     selectedAntId: -1,
     worldTick: 0, // as last returned by the engine
@@ -279,6 +282,7 @@ async function boot() {
     state.run = createRunLog(start);
     state.run.strategists = [];
     state.world = w;
+    state.scentB = 1.0;
     state.worldTick = 0;
     state.selectedAntId = -1;
     inspEmpty.textContent = INSPECT_HINT; // no word of an ant of the old world
@@ -1175,7 +1179,8 @@ async function boot() {
     const removes = state.tool === "remove-ants";
     const ants = removes ? state.world.readAnts(antsBuf) : 0;
     const ok = command({ type: "input", kind, x: wx, y: wy, value: val });
-    fieldFull.textContent = ok ? "" : fullMessage(state.tool);
+    // A drag calls this many times. The same text again changes nothing on the screen.
+    fieldFull.textContent = !ok ? fullMessage(state.tool) : state.tool === "wipe-scent" ? scentWiped() : "";
     // Removing counts only when there were ants to remove
     const missed = ok && removes && state.world.readAnts(antsBuf) >= ants;
     if (ok && !missed) toolUsed(state.tool);
@@ -1341,6 +1346,9 @@ async function boot() {
   const fieldCursor = document.getElementById("field-cursor");
   const fieldStatus = document.getElementById("field-status");
   const fieldFull = document.getElementById("field-full");
+  // Key 6 is colony A's scent strength.
+  const whyBack = () => wipeNote(state.keys[6], state.colonies === 2 ? state.scentB : state.keys[6]);
+  const scentWiped = () => `Scent wiped. ${whyBack()}`.trim();
   const cursor = { x: WORLD_W / 2, y: WORLD_H / 2 };
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const TOOL_DONE = { food: "Food added", wall: "Wall added", erase: "Erased", "remove-ants": "Ants removed", "wipe-scent": "Scent wiped" };
@@ -1373,6 +1381,7 @@ async function boot() {
     else if (accepted === false && fieldFull.textContent) fieldStatus.textContent = fieldFull.textContent;
     else if (accepted === false && state.tool === "wall") fieldStatus.textContent = `No wall ${where}: it was refused. A wall cannot cover a nest.`;
     else if (accepted === false && state.tool === "food") fieldStatus.textContent = `No food added ${where}: it was refused.`;
+    else if (state.tool === "wipe-scent") fieldStatus.textContent = `Scent wiped ${where}. ${whyBack()}`.trim();
     else if (state.tool !== "inspect") fieldStatus.textContent = `${TOOL_DONE[state.tool]} ${where}.`;
     else if (state.selectedAntId > 0) {
       const said = follow.update(state.selectedAntId, followZoom());
@@ -1481,6 +1490,7 @@ async function boot() {
     const set = (entry) => {
       state.run.apply(state.world, entry.tick, entry);
       if (entry.type === "set" && entry.colony === 0) showKey(entry.key, entry.value);
+      else if (entry.type === "set" && entry.key === 6) state.scentB = entry.value;
       state.stale = true;
     };
     if (replay.settle(state.worldTick, set, () => performance.now() - began >= 12)) {
@@ -2313,6 +2323,8 @@ async function boot() {
     if (!entry) return window.scrollTo(0, 0);
     const group = entry.closest("details");
     if (group) group.open = true;
+    const fold = entry.querySelector(".gloss-effects");
+    if (fold) fold.open = true;
     entry.focus({ preventScroll: true });
     entry.scrollIntoView({ block: "center" });
   }
