@@ -222,7 +222,8 @@ window.__RUN_BENCH__ = async (cfg) => {
 
 function startServer() {
   const server = createServer((req, res) => {
-    const p = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
+    let p;
+    try { p = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname); } catch { res.writeHead(400); res.end(); return; }
     if (p === "/__bench__") { res.writeHead(200, { "content-type": MIME[".html"] }); res.end(BENCH_HTML); return; }
     for (const dir of ["web", "tools"]) {
       if (!p.startsWith(`/${dir}/`)) continue;

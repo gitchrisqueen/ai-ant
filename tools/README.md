@@ -1,6 +1,6 @@
 # tools
 
-Developer tooling. Today it is all in `release/`: release tooling and checks of the published site.
+Developer tooling: `release/` releases and checks the published site, and `draw-bench.mjs` times the drawing.
 
 | File in `release/` | What it does |
 |---|---|
