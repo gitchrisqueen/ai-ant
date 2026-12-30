@@ -94,7 +94,8 @@ ref does not count. The job summary names the head and the base. Check the branc
 - On a pull request the check `blood` skips what the change cannot reach: the Blood check, lint and tests, the
   tests under `tools/` and `.github/`, and the engine build when `main` cached a module with the same inputs.
   `tools/gate/behaviour-needed.mjs` decides. A test under those two folders that reads a new file adds it there.
-  On a push to `main` nothing is skipped.
+  A Markdown file in `core/`, `scenarios/` or `arena/` starts neither the scenarios nor an engine build. On a push
+  to `main` nothing is skipped.
 - A change to the engine's default behaviour raises `defaultsVersion` in `core/defaults.json` and gives a new reason.
 - Both checks run the workflow and tests of the pull request itself. So the merging agent also runs
   `tools/gate/verify-pr.sh <number>` from a clean checkout of `main`, or starts it [on GitHub](#runs-on-github),
