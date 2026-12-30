@@ -2256,13 +2256,25 @@ button.term-link:hover:not(:disabled) {
 
 .nest-head {
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nest-head-top,
+.nest-head-controls {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
 }
 
+.nest-head-top {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+
 .nest-title {
-  margin: 0 auto 0 0;
+  margin: 0;
   font: 600 16px var(--font-serif);
 }
 
@@ -2376,10 +2388,15 @@ button.term-link:hover:not(:disabled) {
   display: none;
 }
 
-/* Desktop: keep the panel header (title, colony switch, Flat/3D switch, Close) on one row at 1440 wide. */
+/* Desktop: compact header rows so the nest keeps vertical space. */
 @media (min-width: 1025px) {
   .nest-head {
-    gap: 4px 5px;
+    gap: 4px;
+  }
+
+  .nest-head-top,
+  .nest-head-controls {
+    gap: 4px 6px;
   }
 
   .nest-title {
@@ -2389,19 +2406,19 @@ button.term-link:hover:not(:disabled) {
 
   .nest-switch button,
   .nest-mode-switch button {
-    padding: 3px 6px;
-    font-size: 11.5px;
+    padding: 3px 7px;
+    font-size: 12px;
     min-height: 28px;
   }
 
   .nest-close {
     padding: 2px 7px;
-    font-size: 11.5px;
+    font-size: 12px;
     min-height: 28px;
   }
 
-  .workspace.has-settings .nest-head {
-    column-gap: 4px;
+  .workspace.has-settings .nest-head-controls {
+    column-gap: 5px;
   }
 
   .workspace.has-settings .nest-switch button,
@@ -2481,6 +2498,7 @@ button.term-link:hover:not(:disabled) {
 }
 
 .nest-zoom[hidden],
+.nest-zoom button[hidden],
 .nest-zoom button.hidden {
   display: none;
 }

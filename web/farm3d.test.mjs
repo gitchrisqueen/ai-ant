@@ -5,7 +5,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { loadEngine } from "../scenarios/host.mjs";
-import { CELL, NEST_CELLS, NEST_COLS, SURFACE, farmOf, drawFarm, attachFarmControls, holeX, holeY } from "./farm.js";
+import { CELL, NEST_CELLS, NEST_COLS, SURFACE, farmOf, drawFarm, attachFarmControls, decideFarmDrag, holeX, holeY } from "./farm.js";
 import { HAS_FOOD, NO_ROOM_TEXT, ON_HEAP, PILE } from "./nest-food.js";
 import {
   DEFAULT_YAW,
@@ -27,6 +27,7 @@ import {
   computeFarm3DView,
   projectPoint,
   unprojectToPlane,
+  antInsideSlab,
   pickAnt3D,
   buildFoodSeeds,
   buildSoilField,
@@ -192,13 +193,40 @@ test("buildSoilField carves tunnels from the engine soil grid and buildHeapsMesh
   assert.ok(verts.length > 0 && verts.length % 24 === 0, "valid triangle vertices");
 });
 
-test("at Fit, all 8 corners of the slab with heaps stay inside the picture at all four extreme angles, on desktop and phone", () => {
+test("antInsideSlab excludes ants past the slab's left/right edges and pickAnt3D ignores them", () => {
+  const { doc } = makeFakeStage();
+  const canvas = doc.createElement("canvas");
+  const farm = farmOf(canvas);
+  const vStub = { sx0: 85, sx1: 108, glassTop: 36, sy1: 58 };
+  assert.equal(antInsideSlab(96, 46, vStub), true);
+  assert.equal(antInsideSlab(85, 44, vStub), true);
+  assert.equal(antInsideSlab(108, 58, vStub), true);
+  assert.equal(antInsideSlab(84.99, 43, vStub), false, "past left edge");
+  assert.equal(antInsideSlab(108.01, 43, vStub), false, "past right edge");
+  assert.equal(antInsideSlab(96, 35.9, vStub), false, "above glass top");
+  assert.equal(antInsideSlab(96, 58.1, vStub), false, "below slab floor");
+
+  // Ant 55 walks on the surface past the left edge of the starter slab; ant 42 is inside.
+  const ants = new Float32Array([42, 96, 46, 4, 0, 55, 60, 43, 6, ON_HEAP]);
+  drawFarm(canvas, { width: 400, height: 500, dpr: 1 }, {
+    index: 0, dark: false, stored: 10, eggs: 1, larvae: 1, pupae: 1, atHome: 2,
+    nest: { key: 1, soil: starterSlab(), soilVersion: 1, ants, antCount: 2, now: 100, reducedMotion: true, selectedId: -1 },
+  });
+  const v = computeFarm3DView(farm, farm.slab.w / farm.slab.h, { yaw: DEFAULT_YAW, pitch: DEFAULT_PITCH });
+  const outSlot = 55 & 65535;
+  assert.equal(antInsideSlab(farm.motion.x[outSlot], farm.motion.y[outSlot], v), false);
+  const outP = projectPoint(v.mvp, farm.motion.x[outSlot], -farm.motion.y[outSlot], v.antSurfaceZ);
+  if (outP) assert.equal(pickAnt3D(farm, v, farm.slab.w, farm.slab.h, outP.fx, outP.fy, 24), -1);
+});
+
+test("at Fit, all 8 corners stay inside at all extreme angles and span at least 85% of one side at default angle", () => {
   const shapes = [
     { name: "desktop", w: 416, h: 416 },
+    { name: "desktop-upright", w: 420, h: 392 },
     { name: "phone", w: 244, h: 216 },
   ];
   const anglesList = [
-    { name: "start", yaw: DEFAULT_YAW, pitch: DEFAULT_PITCH },
+    { name: "start", yaw: DEFAULT_YAW, pitch: DEFAULT_PITCH, isDefault: true },
     { name: "min-yaw min-pitch", yaw: YAW_MIN, pitch: PITCH_MIN },
     { name: "min-yaw max-pitch", yaw: YAW_MIN, pitch: PITCH_MAX },
     { name: "max-yaw min-pitch", yaw: YAW_MAX, pitch: PITCH_MIN },
@@ -223,18 +251,120 @@ test("at Fit, all 8 corners of the slab with heaps stay inside the picture at al
       const aspect = w / h;
       const heapHigh = Math.max(farm.size?.heapHigh ?? 0, farm.grown?.heapHigh ?? 0);
       for (const a of anglesList) {
-        const v = computeFarm3DView(farm, aspect, a, h);
+        const v = computeFarm3DView(farm, aspect, a);
         const corners = slabBoundingCorners(v, heapHigh);
-        const minTop = (44 / h) - 0.01;
+        let minFx = Infinity, maxFx = -Infinity, minFy = Infinity, maxFy = -Infinity;
         for (const [cx, cy, cz] of corners) {
           const p = projectPoint(v.mvp, cx, cy, cz);
           assert.ok(p, `${shapeName} ${nestName} ${a.name}: corner in front of camera`);
           assert.ok(p.fx >= 0.01 && p.fx <= 0.99, `${shapeName} ${nestName} ${a.name}: fx=${p.fx.toFixed(3)} out of [0.01,0.99]`);
-          assert.ok(p.fy >= minTop && p.fy <= 0.99, `${shapeName} ${nestName} ${a.name}: fy=${p.fy.toFixed(3)} outside [${minTop.toFixed(3)},0.99]`);
+          assert.ok(p.fy >= 0.01 && p.fy <= 0.99, `${shapeName} ${nestName} ${a.name}: fy=${p.fy.toFixed(3)} out of [0.01,0.99]`);
+          if (p.fx < minFx) minFx = p.fx;
+          if (p.fx > maxFx) maxFx = p.fx;
+          if (p.fy < minFy) minFy = p.fy;
+          if (p.fy > maxFy) maxFy = p.fy;
+        }
+        if (a.isDefault) {
+          const fill = Math.max(maxFx - minFx, maxFy - minFy);
+          assert.ok(fill >= 0.85, `${shapeName} ${nestName} default fill=${fill.toFixed(3)} < 0.85`);
         }
       }
     }
   }
+});
+
+test("nest panel header puts title and Close in row 1, colony and Flat/3D switches in row 2 in DOM order", () => {
+  const s = makeFakeStage();
+  createNestView({ panel: s.panel, toggleBtn: null, storage: null });
+  const head = s.byClass("nest-head");
+  assert.equal(head.children.length, 2);
+  const [topRow, ctrlRow] = head.children;
+  assert.equal(topRow.className, "nest-head-top");
+  assert.deepEqual(topRow.children.map((n) => n.className), ["nest-title", "nest-close"]);
+  assert.equal(ctrlRow.className, "nest-head-controls");
+  assert.deepEqual(ctrlRow.children.map((n) => n.className), ["speed-group nest-switch", "speed-group nest-mode-switch"]);
+});
+
+test("in 3D mode only Reset is shown (Fit is hidden), while flat shows Fit and hides Reset", () => {
+  const { doc, made } = makeFakeStage();
+  const canvas = doc.createElement("canvas");
+  const frame = doc.createElement("div");
+  const farm = farmOf(canvas);
+  let in3d = false, atStart = true, resets = 0;
+  farm.is3d = () => in3d;
+  farm.is3dAtStart = () => atStart;
+  farm.reset3d = () => { resets++; atStart = true; };
+  const ctrl = attachFarmControls(doc, canvas, frame, () => {});
+  ctrl.set(true);
+  const fitBtn = made.find((n) => n.textContent === "Fit");
+  const resetBtn = made.find((n) => n.textContent === "Reset");
+
+  assert.equal(fitBtn.hidden, false);
+  assert.equal(resetBtn.hidden, true);
+
+  in3d = true;
+  atStart = false;
+  ctrl.sync();
+  assert.equal(fitBtn.hidden, true, "Fit hidden in 3D");
+  assert.equal(resetBtn.hidden, false, "Reset shown in 3D");
+  assert.equal(resetBtn.disabled, false);
+
+  resetBtn.fire("click");
+  assert.equal(resets, 1);
+  assert.equal(resetBtn.disabled, true);
+});
+
+test("decideFarmDrag chooses scroll, orbit, pan or wait from zoom, pointer type and start direction", () => {
+  // Flat mode always pans
+  assert.equal(decideFarmDrag({ in3d: false, zoom: 1, pointerType: "touch", dx: 20, dy: 0 }), "pan");
+  assert.equal(decideFarmDrag({ in3d: false, zoom: 1, pointerType: "mouse" }), "pan");
+  // 3D mouse behaves as before
+  assert.equal(decideFarmDrag({ in3d: true, zoom: 1, pointerType: "mouse", button: 0 }), "orbit");
+  assert.equal(decideFarmDrag({ in3d: true, zoom: 2, pointerType: "mouse", button: 0 }), "pan");
+  assert.equal(decideFarmDrag({ in3d: true, zoom: 2, pointerType: "mouse", button: 2 }), "orbit");
+  assert.equal(decideFarmDrag({ in3d: true, zoom: 2, pointerType: "mouse", button: 0, shiftKey: true }), "orbit");
+  // 3D touch above zoom 1 pans
+  assert.equal(decideFarmDrag({ in3d: true, zoom: 2, pointerType: "touch", dx: 0, dy: 20 }), "pan");
+  // 3D touch at zoom 1: wait below threshold, vertical scrolls page, sideways orbits
+  assert.equal(decideFarmDrag({ in3d: true, zoom: 1, pointerType: "touch", dx: 2, dy: 2 }), "wait");
+  assert.equal(decideFarmDrag({ in3d: true, zoom: 1, pointerType: "touch", dx: 2, dy: 14 }), "scroll");
+  assert.equal(decideFarmDrag({ in3d: true, zoom: 1, pointerType: "touch", dx: -3, dy: -12 }), "scroll");
+  assert.equal(decideFarmDrag({ in3d: true, zoom: 1, pointerType: "touch", dx: 14, dy: 3 }), "orbit");
+  assert.equal(decideFarmDrag({ in3d: true, zoom: 1, pointerType: "touch", dx: -10, dy: 10 }), "orbit");
+});
+
+test("3D touch uses pan-y at zoom 1: vertical swipe leaves slab alone, sideways drag turns then tilts", () => {
+  const { doc, made } = makeFakeStage();
+  const canvas = doc.createElement("canvas");
+  const frame = doc.createElement("div");
+  const farm = farmOf(canvas);
+  const turns = [];
+  farm.is3d = () => true;
+  farm.is3dAtStart = () => true;
+  farm.turn3d = (dyaw, dpitch) => turns.push([dyaw, dpitch]);
+  const ctrl = attachFarmControls(doc, canvas, frame, () => {});
+  ctrl.set(true);
+  assert.equal(canvas.style.touchAction, "pan-y", "zoom 1 allows vertical page scroll");
+
+  // Vertical touch swipe at zoom 1 does not turn or tilt the slab
+  canvas.fire("pointerdown", { pointerId: 1, pointerType: "touch", button: 0, clientX: 100, clientY: 100 });
+  canvas.fire("pointermove", { pointerId: 1, pointerType: "touch", clientX: 102, clientY: 120 });
+  canvas.fire("pointermove", { pointerId: 1, pointerType: "touch", clientX: 104, clientY: 150 });
+  canvas.fire("pointerup", { pointerId: 1, pointerType: "touch", clientX: 104, clientY: 150 });
+  assert.equal(turns.length, 0, "vertical swipe scrolled page without turning slab");
+
+  // Sideways touch drag at zoom 1 turns the slab, and moving vertically in the same drag tilts it
+  canvas.fire("pointerdown", { pointerId: 2, pointerType: "touch", button: 0, clientX: 100, clientY: 100 });
+  canvas.fire("pointermove", { pointerId: 2, pointerType: "touch", clientX: 120, clientY: 102 });
+  canvas.fire("pointermove", { pointerId: 2, pointerType: "touch", clientX: 120, clientY: 130 });
+  canvas.fire("pointerup", { pointerId: 2, pointerType: "touch", clientX: 120, clientY: 130 });
+  assert.equal(turns.length, 2);
+  assert.ok(turns[0][0] !== 0, "sideways movement turned slab");
+  assert.ok(turns[1][1] !== 0, "vertical movement after locking sideways tilted slab");
+
+  // Zooming in switches touch-action to none
+  made.find((n) => n.textContent === "+").fire("click");
+  assert.equal(canvas.style.touchAction, "none");
 });
 
 test("visitor text lines for 3D note and fallbacks are plain and at most 80 characters", () => {
@@ -492,11 +622,12 @@ test("createFarm3DRenderer runs full render with food seeds and falls back on co
   stats.set([0, 20, 2, 2, 2, 200]);
   const food = new Uint8Array(NEST_CELLS);
   food[50 * NEST_COLS + 90] = 5;
-  const ants = new Float32Array([42, 96, 46, 4, HAS_FOOD, 99, 97, 46, 2, 1]);
+  // Include a third ant past the left slab edge (x=40) to verify it is excluded from instanced draw.
+  const ants = new Float32Array([42, 96, 46, 4, HAS_FOOD, 99, 97, 46, 2, 1, 105, 40, 43, 6, ON_HEAP]);
   const world = {
     readNest: (_, out) => (out.set(starterSlab()), NEST_CELLS),
     readNestFood: (_, out) => (out.set(food), NEST_CELLS),
-    readNestAnts: (_, out) => (out.set(ants), 2),
+    readNestAnts: (_, out) => (out.set(ants), 3),
   };
   const frame = { world, stats0: stats, stats1: stats, antsBuf: new Float32Array(0), antCount: 0, hasColony1: true, isDark: false, reducedMotion: true, version: 1, canDig: true, digging: true };
 

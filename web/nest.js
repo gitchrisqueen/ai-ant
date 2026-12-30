@@ -725,7 +725,11 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       setOpen(false);
       toggleBtn?.focus?.();
     });
-    header.append(el(doc, "h2", "nest-title", "Inside the nest"), group, modeGroup, closeBtn);
+    const topRow = el(doc, "div", "nest-head-top");
+    topRow.append(el(doc, "h2", "nest-title", "Inside the nest"), closeBtn);
+    const ctrlRow = el(doc, "div", "nest-head-controls");
+    ctrlRow.append(group, modeGroup);
+    header.append(topRow, ctrlRow);
 
     frame = el(doc, "div", "nest-frame");
     canvas = el(doc, "canvas", "nest-canvas");

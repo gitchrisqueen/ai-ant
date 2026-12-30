@@ -127,7 +127,7 @@ export function slabBoundingCorners(v, heapHigh = 0) {
 }
 
 /** Compute deterministic 3D camera matrices and slab dimensions from the farm's view and angles. */
-export function computeFarm3DView(farm, slabAspect, angles, slabH = 0) {
+export function computeFarm3DView(farm, slabAspect, angles) {
   const { base, view, camera } = farm;
   const sx0 = clamp(base.x, 0, NEST_COLS);
   const sx1 = clamp(base.x + base.w, sx0 + 4, NEST_COLS);
@@ -149,15 +149,14 @@ export function computeFarm3DView(farm, slabAspect, angles, slabH = 0) {
   const right = norm3([-fwd[2], 0, fwd[0]]);
   const up = cross3(right, fwd);
 
-  // Fit all 8 corners of the framed slab + heaps inside the safe viewport, clear of the top buttons.
+  // Fit all 8 corners of the framed slab + heaps to ~90% of the tighter side at zoom 1.
   const heapHigh = Math.max(farm.size?.heapHigh ?? 0, farm.grown?.heapHigh ?? 0);
   const corners = slabBoundingCorners({ sx0, sx1, sy1, glassTop, halfD }, heapHigh);
   const boxCenter = [(corners[0][0] + corners[1][0]) * 0.5, (corners[0][1] + corners[2][1]) * 0.5, 0];
 
-  const topMargin = slabH > 0 ? clamp(52 / slabH, 0.13, 0.26) : 0.14;
-  const ndcTop = 1 - 2 * topMargin, ndcBot = -1 + 2 * 0.045;
+  const ndcTop = 1 - 2 * 0.05, ndcBot = -1 + 2 * 0.045;
   const halfNdcY = (ndcTop - ndcBot) * 0.5, centerNdcY = (ndcTop + ndcBot) * 0.5;
-  const halfNdcX = 1 - 2 * 0.04;
+  const halfNdcX = 1 - 2 * 0.045;
   const f = 1 / Math.tan(FOV_RAD * 0.5);
   const fx = f / Math.max(slabAspect, 1e-4);
 
@@ -171,7 +170,7 @@ export function computeFarm3DView(farm, slabAspect, angles, slabH = 0) {
     fitDist = Math.max(fitDist, (Math.abs(px) * fx) / halfNdcX - pz, (Math.abs(py) * f) / halfNdcY - pz);
   }
   let shiftR = 0, shiftU = 0;
-  for (let iter = 0; iter < 5; iter++) {
+  for (let iter = 0; iter < 8; iter++) {
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const [px, py, pz] of rel) {
       const z = Math.max(0.5, fitDist + pz);
@@ -186,7 +185,7 @@ export function computeFarm3DView(farm, slabAspect, angles, slabH = 0) {
     shiftU += (((minY + maxY) * 0.5 - centerNdcY) * fitDist) / f;
     if (grow > 1.0005 || grow < 0.995) fitDist *= grow;
   }
-  fitDist *= 1.015;
+  fitDist *= 1.005;
 
   const zoomT = clamp((camera.zoom - 1) / 0.8, 0, 1);
   const viewTarget = [view.x + view.w * 0.5, -(view.y + view.h * 0.5), 0];
@@ -218,6 +217,11 @@ export function computeFarm3DView(farm, slabAspect, angles, slabH = 0) {
   };
 }
 
+/** Whether an ant at cell position (ax, ay) lies inside the drawn slab bounds. */
+export function antInsideSlab(ax, ay, v) {
+  return ax >= v.sx0 && ax <= v.sx1 && ay >= v.glassTop && ay <= v.sy1;
+}
+
 /** Find the nest ant nearest to (fx, fy) using exact 3D projection. */
 export function pickAnt3D(farm, view3d, slabW, slabH, fx, fy, reach = 16) {
   const { nest, motion } = farm;
@@ -226,8 +230,10 @@ export function pickAnt3D(farm, view3d, slabW, slabH, fx, fy, reach = 16) {
   let best = reach, found = -1;
   for (let o = 0; o < nest.antCount * NEST_ANT_STRIDE; o += NEST_ANT_STRIDE) {
     const k = nest.ants[o] & (SLOTS - 1);
+    const ax = motion.x[k], ay = motion.y[k];
+    if (!antInsideSlab(ax, ay, view3d)) continue;
     const onTop = (nest.ants[o + 4] & ON_HEAP) !== 0;
-    const p = projectPoint(view3d.mvp, motion.x[k], -motion.y[k], onTop ? view3d.antSurfaceZ : view3d.antTunnelZ);
+    const p = projectPoint(view3d.mvp, ax, -ay, onTop ? view3d.antSurfaceZ : view3d.antTunnelZ);
     if (!p) continue;
     const d = Math.hypot(p.fx * slabW - px, p.fy * slabH - py);
     if (d < best) {
@@ -732,6 +738,7 @@ uniform mat4 u_mvp;
 uniform float u_shadow, u_seedR, u_jawMin;
 uniform vec3 u_light;
 out vec2 v_uv, v_local;
+out float v_worldX;
 flat out vec2 v_heading;
 flat out float v_mirror, v_cell, v_flags, v_part; // part: 0 = ant, 1 = food seed, 2 = soil grain
 void main() {
@@ -742,7 +749,7 @@ void main() {
   if (a_meta.w > 0.5) {
     vec2 local = (uv - 0.5) * 2.2;
     vec3 world = a_posHead.xyz + vec3((dir * local.x + side * local.y) * u_seedR, 0.0);
-    v_uv = uv; v_local = local; v_heading = vec2(1.0, 0.0); v_mirror = 1.0; v_cell = 0.0; v_flags = 0.0; v_part = 1.0;
+    v_uv = uv; v_local = local; v_worldX = world.x; v_heading = vec2(1.0, 0.0); v_mirror = 1.0; v_cell = 0.0; v_flags = 0.0; v_part = 1.0;
     gl_Position = u_mvp * vec4(world, 1.0);
     return;
   }
@@ -772,6 +779,7 @@ void main() {
   }
   v_uv = vec2(uv.x, mirror > 0.0 ? uv.y : 1.0 - uv.y);
   v_local = local;
+  v_worldX = world.x;
   v_heading = vec2(cos(h), sin(h));
   v_mirror = mirror;
   v_cell = float(stepIdx & 7);
@@ -783,13 +791,16 @@ void main() {
 const ANT3D_FS = `#version 300 es
 precision highp float;
 in vec2 v_uv, v_local;
+in float v_worldX;
 flat in vec2 v_heading;
 flat in float v_mirror, v_cell, v_flags, v_part;
 uniform sampler2D u_close;
+uniform vec2 u_slabX;
 uniform float u_hasSheet, u_shadow, u_colonyB;
 uniform vec3 u_tunnelBase, u_tunnelSpot, u_surfBase, u_surfSpot, u_grainFill, u_grainDark, u_seedFill, u_seedEdge, u_light;
 out vec4 outColor;
 void main() {
+  if (v_worldX < u_slabX.x || v_worldX > u_slabX.y) discard;
   if (v_part > 1.5) {
     float r = length(v_local);
     if (r > 1.0) discard;
@@ -1006,7 +1017,7 @@ export function createFarm3DRenderer(canvas, { onReady, onLost, onRestored } = {
       uPom: uniforms(gl, pomProg, ["u_tunnelTex", "u_mvp", "u_camPos", "u_light", "u_slab", "u_frontZ", "u_tunnelDepth",
         "u_soil0", "u_soil1", "u_soil2", "u_pebble", "u_wallTint", "u_isDark"]),
       uGlass: uniforms(gl, glassProg, ["u_mvp", "u_rect", "u_glassZ", "u_yaw", "u_isDark"]),
-      uAnt: uniforms(gl, antProg, ["u_mvp", "u_shadow", "u_seedR", "u_jawMin", "u_light", "u_close", "u_hasSheet",
+      uAnt: uniforms(gl, antProg, ["u_mvp", "u_slabX", "u_shadow", "u_seedR", "u_jawMin", "u_light", "u_close", "u_hasSheet",
         "u_colonyB", "u_tunnelBase", "u_tunnelSpot", "u_surfBase", "u_surfSpot", "u_grainFill", "u_grainDark", "u_seedFill", "u_seedEdge"]),
       uUi: uniforms(gl, uiProg, ["u_center", "u_size", "u_radius", "u_mode", "u_ring", "u_edge"]),
     };
@@ -1036,7 +1047,7 @@ export function createFarm3DRenderer(canvas, { onReady, onLost, onRestored } = {
       const { nest, heights, motion, crowd } = farm;
       const P = colony.dark ? PALETTES.dark : PALETTES.light;
       const b = colony.index === 1 ? 1 : 0, isDark = colony.dark ? 1 : 0;
-      const v = computeFarm3DView(farm, slabW / Math.max(1, slabH), angles, slabH);
+      const v = computeFarm3DView(farm, slabW / Math.max(1, slabH), angles);
       lastView = v;
 
       // Rebuild carved tunnel field and exterior mesh only when dug soil or slab bounds change.
@@ -1140,9 +1151,9 @@ export function createFarm3DRenderer(canvas, { onReady, onLost, onRestored } = {
       for (let i = 0; i < nest.antCount; i++) {
         const o = i * NEST_ANT_STRIDE, id = nest.ants[o], k = id & (SLOTS - 1);
         const ax = motion.x[k], ay = motion.y[k], flags = nest.ants[o + 4];
+        if (!antInsideSlab(ax, ay, v)) continue;
         const onTop = (flags & ON_HEAP) !== 0;
         if (id === nest.selectedId) { chosenSlot = k; chosenOnTop = onTop; }
-        if (ax < v.sx0 - 1.5 || ax > v.sx1 + 1.5 || ay < v.glassTop - 1.5 || ay > v.sy1 + 1.5) continue;
         const cell = nest.ants[o + 2] * NEST_COLS + nest.ants[o + 1];
         if (crowd[cell] >= most && id !== nest.selectedId) continue;
         crowd[cell]++;
@@ -1164,6 +1175,7 @@ export function createFarm3DRenderer(canvas, { onReady, onLost, onRestored } = {
       if (seedCount > 0 || n > 0) {
         gl.useProgram(res.antProg);
         gl.uniformMatrix4fv(res.uAnt.u_mvp, false, v.mvp);
+        gl.uniform2f(res.uAnt.u_slabX, v.sx0, v.sx1);
         res.vec3s(res.uAnt, { u_light: LIGHT_DIR, u_seedFill: SEED_FILL_RGB, u_seedEdge: SEED_EDGE_RGB });
         gl.uniform1f(res.uAnt.u_seedR, Math.max(0.25, 1.3 / ppc));
         gl.uniform1f(res.uAnt.u_jawMin, 1.8 / ppc);

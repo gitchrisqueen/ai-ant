@@ -852,6 +852,21 @@ function drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr) {
 }
 
 /**
+ * Choose what a single-pointer drag on the nest picture does:
+ * "pan" (move zoomed view), "orbit" (turn and tilt in 3D), "scroll" (leave a vertical touch swipe at zoom 1
+ * to scroll the page), or "wait" (touch at zoom 1 in 3D has not moved far enough to tell direction yet).
+ */
+export function decideFarmDrag({ in3d, zoom, pointerType = "mouse", button = 0, shiftKey = false, dx = 0, dy = 0 }) {
+  if (!in3d) return "pan";
+  if (pointerType === "touch") {
+    if (zoom > 1) return "pan";
+    if (Math.hypot(dx, dy) < 6) return "wait";
+    return Math.abs(dx) >= Math.abs(dy) ? "orbit" : "scroll";
+  }
+  return button === 2 || shiftKey || zoom === 1 ? "orbit" : "pan";
+}
+
+/**
  * The close view, as on the field: buttons, wheel, pinch, drag and keys. `changed` runs when the view moved.
  * Returns { set(on) } to show and arm it only while the farm is drawn.
  */
@@ -947,10 +962,11 @@ export function attachFarmControls(doc, canvas, frame, changed) {
     const in3d = Boolean(farm.is3d?.());
     out.disabled = whole.disabled = camera.zoom === 1;
     closer.disabled = camera.zoom >= MAX_ZOOM;
+    whole.hidden = in3d;
     reset3d.hidden = !in3d;
     reset3d.disabled = camera.zoom === 1 && Boolean(farm.is3dAtStart?.());
-    // One finger scrolls the page until the view is close or tilted in 3D; then it moves the view.
-    if (canvas.style) canvas.style.touchAction = !on ? "" : in3d || camera.zoom > 1 ? "none" : "pan-y";
+    // One finger scrolls the page at zoom 1 (in 3D, a sideways drag turns the slab); above zoom 1 it moves the view.
+    if (canvas.style) canvas.style.touchAction = !on ? "" : camera.zoom > 1 ? "none" : "pan-y";
   }
 
   farm.onReset = show;
@@ -1043,11 +1059,15 @@ export function attachFarmControls(doc, canvas, frame, changed) {
     const in3d = Boolean(farm.is3d?.());
     if (!on || (ev.pointerType === "mouse" && ev.button !== 0 && ev.button !== 1 && !(in3d && ev.button === 2))) return;
     cursor.shown = false;
-    canvas.setPointerCapture?.(ev.pointerId);
     pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-    dragMode = in3d && (ev.button === 2 || ev.shiftKey || camera.zoom === 1) ? "orbit" : "pan";
+    dragMode = decideFarmDrag({ in3d, zoom: camera.zoom, pointerType: ev.pointerType, button: ev.button, shiftKey: ev.shiftKey });
+    if (dragMode !== "wait") canvas.setPointerCapture?.(ev.pointerId);
     press = pointers.size === 1 && ev.button !== 2 ? { id: ev.pointerId, x: ev.clientX, y: ev.clientY, travel: 0 } : null;
-    if (pointers.size === 2) dragFrom = spread();
+    if (pointers.size === 2) {
+      dragFrom = spread();
+      dragMode = "pan";
+      canvas.setPointerCapture?.(ev.pointerId);
+    }
   });
   canvas.addEventListener("pointermove", (ev) => {
     const last = pointers.get(ev.pointerId);
@@ -1063,11 +1083,19 @@ export function attachFarmControls(doc, canvas, frame, changed) {
       if (farm.is3d?.()) p = farm.unproject3d?.(p.fx, p.fy) ?? p;
       if (before.gap > 0) camera.zoomAt(p.fx, p.fy, after.gap / before.gap);
     } else {
+      if (dragMode === "wait" && press && press.id === ev.pointerId) {
+        dragMode = decideFarmDrag({
+          in3d: Boolean(farm.is3d?.()), zoom: camera.zoom, pointerType: ev.pointerType,
+          dx: ev.clientX - press.x, dy: ev.clientY - press.y,
+        });
+        if (dragMode === "orbit") canvas.setPointerCapture?.(ev.pointerId);
+      }
       pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       if (press && press.id === ev.pointerId) {
         press.travel = Math.max(press.travel, Math.hypot(ev.clientX - press.x, ev.clientY - press.y));
         if (dragMode === "pan" && press.travel > 6) letGo();
       }
+      if (dragMode === "wait" || dragMode === "scroll") return;
       if (dragMode === "orbit" && farm.is3d?.()) {
         farm.turn3d?.(-((ev.clientX - last.x) / Math.max(1, rect.width)) * 2.2, ((ev.clientY - last.y) / Math.max(1, rect.height)) * 1.8);
       } else {
@@ -1080,10 +1108,17 @@ export function attachFarmControls(doc, canvas, frame, changed) {
     if (on && press && press.id === ev.pointerId && press.travel <= 6) pickAt(ev.clientX, ev.clientY);
     press = null;
   });
-  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(type, (ev) => pointers.delete(ev.pointerId));
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    canvas.addEventListener(type, (ev) => {
+      pointers.delete(ev.pointerId);
+      if (pointers.size === 0) dragMode = "pan";
+    });
+  }
   for (const type of ["touchstart", "touchmove"]) {
     canvas.addEventListener(type, (ev) => {
-      if (on && ev.touches.length > 1 && ev.cancelable) ev.preventDefault();
+      if (on && (ev.touches.length > 1 || (type === "touchmove" && dragMode === "orbit" && ev.touches.length === 1)) && ev.cancelable) {
+        ev.preventDefault();
+      }
     }, { passive: false });
   }
 
