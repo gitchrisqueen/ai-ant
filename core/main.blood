@@ -404,7 +404,10 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
     }
     if key == 6u32 {
         if colony >= w.colonies { return false }
+        // With a price on bodies, scent is fixed once the world has started.
+        if w.body_price && w.tick != 0u32 { return false }
         w.scent_strength[colony.to_u64()] = clamp_f32(value, 0.0f32, 2.0f32)
+        if w.body_price { reprice(mut w) }
         return true
     }
     if key == 7u32 {
@@ -413,7 +416,7 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
         return true
     }
     if key == 8u32 {
-        if w.tick != 0u32 || colony >= w.colonies { return false }
+        if w.body_price || w.tick != 0u32 || colony >= w.colonies { return false }
         if value < 1.0f32 || value > MAX_START_ADULTS.to_f32() { return false }
         let n = value.to_u32()
         if n < 1u32 || n > MAX_START_ADULTS || n > w.max_ants { return false }
@@ -454,6 +457,9 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
     if key == 13u32 {
         return spider_set_fight(mut w, value)
     }
+    if key == 23u32 {
+        return price_set(mut w, value)
+    }
     false
 }
 
@@ -480,6 +486,7 @@ priv fn apply_set_founder(mut w: World, colony: u32, genes: [f32]) -> bool {
     // The founder genes become all three of the queen's sets, and the first ants are her daughters.
     crown_queen(mut w, colony)
     rebirth_daughters(mut w)
+    if w.body_price { reprice(mut w) }
     true
 }
 
@@ -582,5 +589,7 @@ priv fn compute_hash(w: World) -> u64 {
     if w.dig.mode != DIG_OFF || w.dig.held { h = dig_hash(w, h) }
     // With no spider ever and key 13 at 1, the hash is that of an engine without predators.
     if w.spider.used || !w.spider.may_fight { h = spider_hash(w, h) }
+    // With key 23 off, the hash is that of an engine without body prices.
+    if w.body_price { h = hash_u64(h, 23u64) }
     h
 }
