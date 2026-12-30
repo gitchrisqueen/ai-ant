@@ -196,11 +196,11 @@ async function boot() {
 
   // A new colony digs (key 21) from before its first step, whatever the last one did. The stand-in cannot.
   // "Restart without digging" and a replay say otherwise, and an Arena match never digs.
-  function createFreshWorld(customStartAdults, dig = !loaded.isStandin, keepAddress = false) {
+  function createFreshWorld(customStartAdults, dig = !loaded.isStandin) {
     endFastStart();
     if (state.watch) return state.watch.restart(); // R restarts the match on the field
     // At boot there is no world yet, and the address may hold the link that is about to be opened
-    if (state.world && !keepAddress) dropColonyLink(location, history);
+    if (state.world) dropColonyLink(location, history);
     if (state.world) {
       state.world.free();
       state.world = null;
@@ -1450,7 +1450,9 @@ async function boot() {
     for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
     showStart(saved.start);
     const dig = saved.start.keys[21] === 1; // a file without the key was made without digging
-    createFreshWorld(saved.start.adults, dig, keepAddress);
+    const address = location.href;
+    createFreshWorld(saved.start.adults, dig);
+    if (keepAddress) history.replaceState(null, "", address); // it still names this colony
     state.run.strategists = saved.strategists;
     state.replay = Object.assign(createReplay(saved.commands, saved.endTick), { hash: saved.hash, saved });
     // Before the first advance: a replay of no ticks is over at once
