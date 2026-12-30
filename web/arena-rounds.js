@@ -249,10 +249,9 @@ function routePicture({ closes, loads }, peak, label) {
   picture.setAttribute("aria-label", label);
   const height = (n) => (40 * n) / peak;
   counts.forEach(([near, far], i) => {
-    picture.append(
-      svg("rect", { x: i * 10 + 1, y: 42 - height(near), width: 8, height: height(near), class: "near" }),
-      svg("rect", { x: i * 10 + 1, y: 42, width: 8, height: height(far), class: "far" }),
-    );
+    // No bar for no loads: its outline would still show
+    if (near) picture.append(svg("rect", { x: i * 10 + 1, y: 42 - height(near), width: 8, height: height(near), class: "near" }));
+    if (far) picture.append(svg("rect", { x: i * 10 + 1, y: 42, width: 8, height: height(far), class: "far" }));
   });
   const at = (closes / BUCKET) * 10;
   picture.append(svg("line", { x1: 0, x2: counts.length * 10, y1: 42, y2: 42 }), svg("line", { x1: at, x2: at, y1: 0, y2: 84, class: "closes" }));
@@ -284,8 +283,8 @@ function routeChart(results, names) {
   });
   return node("section", "rounds-routes",
     node("h4", "", "Two routes: the gap each load came home through"),
-    node("p", "status-line", "Bars above the line are loads through the near gap, bars below are loads through the far gap, " +
-      "every 10 seconds. The upright line marks when the near gap closed."),
+    node("p", "status-line", "A load is the food that one ant carries home. Each bar counts the loads of 10 seconds: up through the near gap, " +
+      "down through the far gap. The dashed line marks when the near gap closed."),
     ...charts,
     node("p", "rounds-claim", "The colony finds its way through scent. No ant plans, and no ant knows the map."),
   );
@@ -359,7 +358,7 @@ export function mountRounds(page) {
     if (status.textContent !== text) status.textContent = text;
   };
   const chosen = () => WORLDS.find((world) => world.id === picker.value) ?? WORLDS[0];
-  const describe = () => (about.textContent = `${chosen().about} Each round lasts 4 minutes of colony time.`);
+  const describe = () => (about.textContent = `${chosen().about} On a laptop, four rounds take about 20 seconds, and all four worlds more than a minute.`);
   picker.replaceChildren(
     ...WORLDS.map((world) => {
       const option = node("option", "", world.name);

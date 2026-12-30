@@ -1494,6 +1494,11 @@ body:not(.is-watching) .watch-only {
   height: 120px;
   margin: 4px 0;
 }
+.rounds-route rect {
+  stroke: currentColor; /* the food colour alone is too pale on the light panel */
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
 .rounds-route .near {
   fill: var(--accent-food);
 }
