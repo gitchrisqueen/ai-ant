@@ -56,10 +56,11 @@
           <button type="button" class="term-link" data-term="seed" aria-describedby="term-hint"><span id="watch-seed"></span></button>
         </div>
         <div class="watch-sides">
-          <div class="watch-side"><span class="watch-who"><span class="swatch a"></span>A: <strong id="watch-name-0"></strong></span><span class="watch-score" id="watch-score-0"></span></div>
-          <div class="watch-side"><span class="watch-who"><span class="swatch b"></span>B: <strong id="watch-name-1"></strong></span><span class="watch-score" id="watch-score-1"></span></div>
+          <div class="watch-side"><span class="watch-who"><span class="swatch a"></span><span id="watch-letter-0">A: </span><strong id="watch-name-0"></strong></span><span class="watch-score" id="watch-score-0"></span></div>
+          <div class="watch-side"><span class="watch-who"><span class="swatch b"></span><span id="watch-letter-1">B: </span><strong id="watch-name-1"></strong></span><span class="watch-score" id="watch-score-1"></span></div>
         </div>
         <p id="watch-status" class="watch-text" role="status"></p>
+        <p id="watch-swapped" class="watch-text"></p>
         <p id="watch-verdict" class="watch-text watch-verdict" role="status"></p>
         <details id="watch-details" class="hidden">
           <summary>Technical details</summary>
@@ -410,9 +411,13 @@
     <div id="arena-controls" class="arena-controls hidden">
       <div class="arena-go">
         <button type="button" id="btn-arena-watch" class="primary-btn">Watch match</button>
+        <button type="button" id="btn-arena-rounds">Play four rounds</button>
         <p class="status-line">Two examples are ready. Pause, speed and zoom work while you watch.</p>
         <span id="arena-progress" class="status-line" role="status"></span>
       </div>
+      <p class="status-line arena-rounds-intro">Play four rounds: the two setups meet twice, once on each side, then each plays alone. It names a winner by food brought home, colony size and long lives.</p>
+      <p id="arena-rounds-status" class="status-line" role="status"></p>
+      <div id="arena-rounds" class="arena-rounds" hidden></div>
       <div id="arena-output" class="arena-results hidden"></div>
       <div class="arena-grid">
         <div class="arena-box col-a">

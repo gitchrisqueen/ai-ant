@@ -28,6 +28,7 @@ simulation/ants.js
 simulation/app.js
 simulation/arena-entries.json
 simulation/arena-match.js
+simulation/arena-rounds.js
 simulation/arena-view.js
 simulation/arena/index.js
 simulation/arena/options.js
