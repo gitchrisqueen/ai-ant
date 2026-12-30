@@ -22,12 +22,10 @@ priv const FOOD_DROPPED: i8 = -2
 priv const DROP_CAP: u32 = 64
 // Largest food heap: taking one load from it is always exact in f32.
 priv const MAX_HEAP: f32 = 65_536.0
-// A gliding ant is held this far outside a wall.
-priv const WALL_PAD: f32 = 1.5
+// The wall timer of an ant that could not walk on in the last tick.
+priv const BLOCKED: u8 = 40
 // Ants stay at least this far outside every wall.
 priv const WALL_SKIN: f32 = 0.05
-// Headings tried around a blocked ant, as a step through the trig table (32 in a full turn).
-priv const FAN_STEP: u64 = 32
 priv const ANT_RECORD_FLOATS: u64 = 8
 priv const THING_RECORD_FLOATS: u64 = 5
 priv const STATS_FLOATS: u64 = 20
