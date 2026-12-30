@@ -337,3 +337,38 @@ test "spider: nothing runs for it once it is gone and no ant is frightened" {
     spider_tick(mut w)
     assert !spider_active(w) && w.spider.fright[0] == 0u8
 }
+
+test "spider: with more than 24 attackers, the one in the last slot can be struck too" {
+    // Thirty ants at the spider, all bold enough. One draw per world, each with its own spider random state.
+    let struck_last = false
+    let draws = 0u32
+    while !struck_last && draws < 300u32 {
+        draws += 1u32
+        let .Some(w) = world_new(7u32, 256u32, 160u32, 30u32, 1u32, 0u32, 0u32) else {
+            assert false
+            return
+        }
+        for i in 0u64..30u64 {
+            w.ant_x[i] = 128.0f32
+            w.ant_y[i] = 80.0f32
+            w.ant_state[i] = STATE_SEARCH
+        }
+        assert spider_release(mut w, 130.0f32, 80.0f32)
+        for i in 0u64..30u64 { w.spider.target[i] = 1u8 }
+        w.spider.wait[0] = 0u32
+        w.spider.rng = draws
+        let last = w.ant_id[29]
+        spider_tick(mut w)
+        // The damage stays capped at 24, whoever is struck.
+        assert w.spider.holders[0] == 24u32
+        assert w.alive >= 29u32
+        if w.alive == 29u32 {
+            let there = false
+            for i in 0u64..29u64 {
+                if w.ant_id[i] == last { there = true }
+            }
+            struck_last = !there
+        }
+    }
+    assert struck_last
+}

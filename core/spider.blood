@@ -230,11 +230,12 @@ priv fn spider_walk(mut w: World, s: u64, heading: f32, step: f32) -> bool {
 // One tick of one spider. False if it died or left.
 priv fn spider_live(mut w: World, s: u64) -> bool {
     w.spider.age[s] += 1u32
-    let holders = 0u32
+    // Everyone in reach that would bite. At most 24 of them get a hold, but any of them can be struck.
+    let attackers = 0u32
     for i in 0u64..w.alive.to_u64() {
-        if holders >= SPIDER_HOLDERS { break }
-        if holds(w, s, i) { holders += 1u32 }
+        if holds(w, s, i) { attackers += 1u32 }
     }
+    let holders = if attackers < SPIDER_HOLDERS { attackers } else { SPIDER_HOLDERS }
     w.spider.holders[s] = holders
     // A bite takes 1 health a second.
     w.spider.health[s] -= holders.to_f32() * (1.0f32 / 30.0f32)
@@ -246,14 +247,14 @@ priv fn spider_live(mut w: World, s: u64) -> bool {
     }
     if w.spider.wait[s] > 0u32 { w.spider.wait[s] -= 1u32 }
     if holders > 0u32 {
-        // Held, it stands and strikes one holder every 2 s.
+        // Held, it stands and strikes one attacker every 2 s.
         w.spider.state[s] = SPIDER_HELD
         if w.spider.wait[s] == 0u32 {
             w.spider.wait[s] = 60u32
             w.spider.rng = world_rng_next(w.spider.rng)
             if rng_u01(w.spider.rng) < 0.9f32 {
                 w.spider.rng = world_rng_next(w.spider.rng)
-                let pick = w.spider.rng % holders
+                let pick = w.spider.rng % attackers
                 for i in 0u64..w.alive.to_u64() {
                     if !holds(w, s, i) { continue }
                     if pick == 0u32 {
