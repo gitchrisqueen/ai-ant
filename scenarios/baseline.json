@@ -16,6 +16,6 @@
     "turn-at-edges": "pass",
     "foreign-scent": "pass",
     "nurses": "known-failure",
-    "body-price": "known-failure"
+    "body-price": "pass"
   }
 }
