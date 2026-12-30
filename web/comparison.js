@@ -13,22 +13,23 @@ export const NO_FAIR_CUT =
 export const FAILED = "The cut failed, so there is no comparison.";
 export const REFUSED = "The engine refused a removal, so there is no comparison.";
 export const NO_COPY = "The colony could not be copied, so nothing was removed.";
-export const DIED_BEFORE = "The colony died out before the cut. Nothing was removed.";
+export const DIED_BEFORE = "Your ants died out before the cut. Nothing was removed.";
 const COPY_GONE = "The untouched copy died out before the end, so these totals do not compare two living colonies.";
 const COPY_PARTLY = "A colony of the untouched copy died out before the end, so these totals do not compare like with like.";
 const DRIFT = "Two copies drift apart after any change, even one ant, so one run proves little: try other seeds.";
 const RESTING = 2;
 
-/** What the two food totals of the 3 minutes say: this colony's and the untouched copy's. */
+/** What the two food totals of the 3 minutes say: the visitor's ants' and the untouched copy's.
+ * "Your ants" is right for one colony on the field and for two. */
 export function verdict(mine, left) {
   if (!mine && !left) return "Neither brought home any food, so this run says nothing about the cost.";
   if (!left) return "The untouched copy brought home no food, so there is no share to work out.";
-  if (mine > left) return "This colony brought home more than the untouched copy.";
-  if (mine === left) return "This colony brought home exactly as much as the untouched copy.";
+  if (mine > left) return "Your ants brought home more than the untouched copy.";
+  if (mine === left) return "Your ants brought home exactly as much as the untouched copy.";
   // What was measured, and no cause: two copies drift apart whatever was removed
   const less = (100 * (left - mine)) / left;
   const shown = less < 1 ? "less than 1%" : `${Math.min(99, Math.round(less))}%`;
-  return mine ? `This colony brought home ${shown} less food than the untouched copy.` : "This colony brought home no food, and the untouched copy did.";
+  return mine ? `Your ants brought home ${shown} less food than the untouched copy.` : "Your ants brought home no food, and the untouched copy did.";
 }
 
 /**
@@ -102,9 +103,9 @@ export function createComparison({ apply, say = () => {} }) {
     const mine = delivered(world) - atCut;
     const left = delivered(twin) - atCut;
     const too = dead(twin) === colonies ? " The untouched copy died out too." : "";
-    const how = changed ? "You then changed the colony, and it died out" : "The colony died out";
+    const how = changed ? "You then changed the colony, and your ants died out" : "Your ants died out";
     stop();
-    say(`${removed} ${how}, so the comparison ended early. Since the cut it had brought home ${mine} food and the untouched copy ${left}.${too}`);
+    say(`${removed} ${how}, so the comparison ended early. Since the cut they had brought home ${mine} food and the untouched copy ${left}.${too}`);
     return true;
   }
 
@@ -167,7 +168,7 @@ export function createComparison({ apply, say = () => {} }) {
     if (!answer) return;
     const gone = dead(twin);
     free();
-    const totals = `In ${COMPARE_SECONDS / 60} minutes this colony brought home ${answer.mine} food, the untouched copy ${answer.left}.`;
+    const totals = `In ${COMPARE_SECONDS / 60} minutes your ants${colonies > 1 ? " (both colonies)" : ""} brought home ${answer.mine} food, the untouched copy ${answer.left}.`;
     // A copy with a dead colony is no measure, so neither is called better
     const said = gone ? (gone === colonies ? COPY_GONE : COPY_PARTLY) : verdict(answer.mine, answer.left);
     say(`${removed} ${totals} ${said} ${DRIFT}`);
