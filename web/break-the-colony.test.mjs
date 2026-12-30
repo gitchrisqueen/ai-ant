@@ -105,7 +105,7 @@ test("the cut takes about half of the ants outside, says how many, and ends in a
   assert.ok(stillWaiting, "no answer before 3 minutes");
   assert.match(p.last(), /^\d+ of \d+ ants outside removed\. In 3 minutes your ants \(both colonies\) brought home \d+ food, /);
   assert.match(p.last(), / the untouched copy \d+\. /);
-  assert.match(p.last(), /one run proves little: try other seeds\.$/);
+  assert.match(p.last(), /one run proves little\. Press New seed for another world and try again\.$/);
   assert.deepEqual([comparing(p), p.comparison.view().series.length > 0], [false, true], "button free, chart stays");
   allFreed(p);
 });

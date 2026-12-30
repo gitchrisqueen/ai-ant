@@ -263,7 +263,7 @@ export function drawRecoveryChart(canvas, series, isDark) {
     ctx.stroke();
     ctx.restore();
   };
-  stroke(isDark ? "#ff7db4" : "#a3195b", 1.5, [], [[x(0), pad.top], [x(0), h - pad.bottom]]);
+  stroke(isDark ? "#e8e4d8" : "#24211b", 1.5, [], [[x(0), pad.top], [x(0), h - pad.bottom]]);
   stroke(muted, 1.5, [5, 3], series.map(([s, , left]) => [x(s), y(left)]));
   // Food is gold, as on the field
   stroke(isDark ? "#d8c65a" : "#6b5e12", 2, [], series.map(([s, mine]) => [x(s), y(mine)]));
@@ -279,7 +279,7 @@ export function drawRecoveryChart(canvas, series, isDark) {
   ctx.textAlign = "left";
   ctx.fillText(`${from} s`, pad.left, h - 3);
   ctx.textAlign = "center";
-  ctx.fillText("cut", x(0), h - 3);
+  ctx.fillText("ants removed", x(0), h - 3);
   ctx.textBaseline = "top";
   ctx.textAlign = "left";
   ctx.fillText("food per 30 s", pad.left + 4, 2);

@@ -73,7 +73,7 @@ test("the colony dies and the copy lives: the comparison ends with the numbers u
   const left = food(copy) - before;
   assert.equal(comparison.died(), true);
   assert.match(last(), /Your ants died out, so the comparison ended early\./);
-  assert.ok(last().includes(`had brought home ${mine} food and the untouched copy ${left}.`), last());
+  assert.ok(last().includes(`they brought home ${mine} food and the untouched copy ${left}.`), last());
   assert.doesNotMatch(last(), /Comparing|brought home more|less food|You changed/);
   assert.equal(comparison.view().busy, false);
   assert.equal(copy.freed, true);
@@ -102,7 +102,7 @@ test("the colony dies before the cut: nothing was removed, and the button is fre
   comparison.ask();
   die(world, 0, 1);
   assert.equal(comparison.died(), true);
-  assert.equal(last(), "Your ants died out before the cut. Nothing was removed.");
+  assert.equal(last(), "Your ants died out first. Nothing was removed.");
   assert.equal(comparison.view().busy, false);
 });
 
