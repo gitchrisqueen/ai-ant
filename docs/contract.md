@@ -132,6 +132,8 @@ ant_hash(handle: u64) -> u64
 
 **Extra stats:** if the slice holds 23 floats or more, three more follow: 20 deaths of old age (an ant that reaches its life span, even if it is also out of energy), 21 and 22 the sum of adults at the end of every tick so far, as `s[21] × 16,777,216 + s[22]`. A shorter slice gets the 20 floats and nothing past them.
 
+**Spiders killed:** if the slice holds 24 floats or more, stat 23 is the number of spiders the ants have killed in the world, the same for each colony.
+
 **Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). Food below 1 is refused. A wall is refused while there are 256 walls, and food while there are 256 heaps.
 
 **Walls:** an ant's path never enters or crosses a wall, whatever order ants or walls were added in, also between two walls and at the edge of the world. A wall that would overlap a nest is refused. A new wall pushes ants under it to the nearest free place. If there is none, the wall is refused.
@@ -160,17 +162,19 @@ The JavaScript stand-in does not follow this rule: its ants still turn in one ti
 | 8 | Adults at the start, per colony, default 100. Only before the first step | 1 to 10,000 |
 | 9 | Who breeds, whole world: only 2 (one queen) is accepted, before the first step, as a no-op; every other value and any call after the first step is refused and changes nothing | 2 |
 | 21 | Digging, whole world, only before the first step, default 0: 1 on; 2 and 3 are test controls (every ant always wants to dig; no ant senses another) | 0, 1, 2, 3 |
-| 22 | Hold the crew for tests, whole world, only before the first step, default 0: nobody ages, eats, lays or hatches, and so nobody dies of these. A visitor can still remove ants | 0, 1 |
+| 22 | Hold the crew for tests, whole world, only before the first step, default 0: nobody ages, eats, lays or hatches, and so nobody dies of these. A visitor can still remove ants, and a spider can still kill them | 0, 1 |
+| 31 | Ants enter and leave the nest on foot (On foot, below), whole world, only before the first step, default 0; refused while key 21 is 0, and setting key 21 again puts it back to 0 | 0, 1 |
+| 32 | Food takes places in the nest (Places for food, below), whole world, only before the first step, default 0; refused while key 31 is 0. Every accepted call of key 31 or 32 starts the nest afresh, so setting key 21 or 31 again puts key 32 back to 0 | 0, 1 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
 
 ## Digging (keys 21 and 22)
 
-The nest is a layer of its own. It has its own random numbers and never changes energy, food, laying or foraging, so every ant on the field stands where it stands with digging off. The rules are simplified and their numbers are ours, not measured on ants. The page turns it on for every new colony in Living Colony; "Restart without digging" starts one without. A recording or file without key 21 replays with it off, and the Arena and the stand-in keep it off.
+The nest is a layer of its own. It has its own random numbers and never changes energy, food, laying or foraging, so every ant on the field stands where it stands with digging off. Key 31 is the exception: see "On foot" below. The rules are simplified and their numbers are ours, not measured on ants. The page turns it on for every new colony in Living Colony; "Restart without digging" starts one without. A recording or file without key 21 replays with it off, and the Arena and the stand-in keep it off.
 
 **Slab:** one per colony, 192 cells wide and 128 high. Rows 0 to 43 are air and rows 44 to 127 are soil. A new nest has a starter shaft under column 96, 3 cells wide and 5 deep: the entrance.
 
-**Who is in it:** an ant whose state is *nest* comes into a random cell of the entrance with an empty memory. An ant that goes out to forage, or dies, leaves the slab at once. A grain in its jaws then counts as carried away. At most 2,000 ants of one colony are in the slab, and a cell counts at most 255; the others wait outside it. Food, brood and the queen are only counted.
+**Who is in it:** an ant whose state is *nest* comes into a random cell of the entrance with an empty memory. An ant that goes out to forage, or dies, leaves the slab at once. A grain in its jaws then counts as carried away. At most 2,000 ants of one colony are in the slab, and a cell counts at most 255; the others wait outside it. Food, brood and the queen are only counted (under key 32 food also lies in cells, see "Places for food").
 
 **One move:** at the end of every tick, half of the ants in the slab move, chosen by ant id.
 
@@ -183,7 +187,31 @@ The nest is a layer of its own. It has its own random numbers and never changes 
 
 Cells dug are always the grains in the heaps, carried away and in jaws together.
 
-**Reads:** `ant_read_nest` writes 24,576 bytes, 128 rows of 192 from the top: 0 soil, 1 open, 2 air, 3 loose soil. It returns that count. It returns 0 and writes nothing if the handle or colony is wrong, key 21 is 0, or the slice is shorter. `ant_read_nest_ants` writes 5 floats per ant in the slab: id, column, row, direction (0 is up, then clockwise in eighths), flags (1 has a grain, 2 on the heap). It returns how many whole records it wrote.
+**On foot (key 31).** Without it an ant is in the nest when its state is nest, and it jumps in and out. With it an ant is **inside** only while it is in the slab, on the heap too.
+
+- **Arrives.** Within the nest's circle, a carrying ant wants in. So does a searching ant with energy under 0.7, or while too many ants are outside (key 5); its state becomes nest. Food does not count on arrival, and nobody eats from the field.
+- **Enters or waits.** At the end of each tick it draws one of the three top cells (row 44, columns 95 to 97). With under 2 ants there and under 2,000 ants of its colony inside, it steps in, facing down, with an empty memory. Else it stands still on the field and draws again next tick.
+- **Walks in with a load.** It walks like an ant without a task, but also into a full cell, and it never digs. In the first cell 4 or more steps from the entrance it unloads (key 32 changes where, below): store and food delivered go up by 1. Its state is then nest if too many are outside, else searching.
+- **Walks out.** A searching ant inside follows the steps to the entrance, as an ant with a grain does. From row 44 its next move puts it on the field at the nest, with a random heading and freshness 1.
+- **Is sent out** only when it is inside, without a grain and not on the heap. Only ants inside with state nest dig.
+- **On the field** an ant inside or waiting is handled as a nest ant: no scent, no pick-up.
+- **Energy.** The inside rate and eating need an ant inside. A waiting ant pays the outside rate. Every ant ages.
+- **Load of an ant that dies or is removed.** Inside, it goes into the store and counts as delivered (not under key 32, below). Outside, it is dropped.
+- **Unchanged.** Newborn ants and the first crew appear in the shaft, also in a full cell. Laying needs an adult alive, wherever it is. Key 5 counts by state, so an ant walking in with a load or out counts as outside.
+- **Reads.** `ant_read_ants` gives state 2 for every ant inside. `ant_read_nest_ants` adds flag 4, has food. All new random draws come from the nest's own numbers, and `ant_hash` also covers the key.
+
+**Places for food (key 32).** Without it the store is a number. With it every load of the store also lies in a cell.
+
+- **Cells.** A cell holds 0 to 8 loads. Ants walk over food as over an empty cell.
+- **At the start** the nest also has a first room, rows 49 to 53, columns 89 to 103: 75 open cells under the shaft. The step count of a cell there is `4 + max(row - 48, |column - 96| - 1)`. The 200 loads of the store lie in columns 89 to 93, 8 in each cell. The room does not count as dug and gives no grains.
+- **An ant with a load** walks as under key 31. It unloads in the first cell 5 or more steps from the entrance that holds under 8 loads: the cell gets 1 more, and the store and food delivered go up by 1. Without such a cell it walks on, for as long as it lives.
+- **Eating** is unchanged: any ant inside and any larva eats from the store, wherever it is. Then, before the ants get in and move, each colony takes loads away while it has more than the store rounded up. Each time it draws one of its cells with food, all with the same chance, from the nest's own numbers.
+- **Load of an ant that dies or is removed inside.** It is dropped on the field at the nest, as for an ant outside. It is not stored and does not count as delivered.
+- **Unchanged.** The queen, eggs, brood, newborn ants, laying and digging. A dug cell starts empty.
+- **Read.** `ant_read_nest_food(handle, colony, out)` writes 24,576 bytes, the loads of each cell in the order of `ant_read_nest`, and returns that count. It returns 0 and writes nothing if key 32 is 0, or the handle or colony is wrong, or the slice is shorter.
+- **Hash.** It adds 32 after the 31, then the loads of every cell.
+
+**Reads:** `ant_read_nest` writes 24,576 bytes, 128 rows of 192 from the top: 0 soil, 1 open, 2 air, 3 loose soil. It returns that count. It returns 0 and writes nothing if the handle or colony is wrong, key 21 is 0, or the slice is shorter. `ant_read_nest_ants` writes 5 floats per ant in the slab: id, column, row, direction (0 is up, then clockwise in eighths), flags (1 has a grain, 2 on the heap, 4 has food, under key 31 only). It returns how many whole records it wrote.
 
 **Hash:** with keys 21 and 22 at 0, `ant_hash` adds nothing and no nest memory is reserved. Otherwise it also covers the two keys and, with digging on, the whole nest.
 
@@ -206,10 +234,10 @@ Cells dug are always the grains in the heaps, carried away and in jaws together.
 ## One tick, in this order
 
 1. Each ant senses the scent field as the last tick left it, then decides and moves.
-2. Pick-up and delivery, after every ant has moved. If more ants reach a heap than it has loads, a seeded draw decides who gets one, so neither colony has an edge. The draw must not depend on the order in which ants were added. A load is a whole unit: a heap with less than 1 gives nothing. The ant turns around, its scent freshness goes back to 1, and it lays its new scent in this same tick.
+2. Pick-up and delivery, after every ant has moved. If more ants reach a heap than it has loads, a seeded draw decides who gets one, so neither colony has an edge. The draw must not depend on the order in which ants were added. A load is a whole unit: a heap with less than 1 gives nothing. The ant turns around, its scent freshness goes back to 1, and it lays its new scent in this same tick. Under key 31 a carrier at its nest does not deliver here: it waits to get in.
 3. Searching ants lay **home scent**. Carrying ants lay **food scent**. Each goes only into its own colony's field. The amount is output 2 × gene 5 × key 6 × freshness. Freshness is 1 at the nest or food and fades as the ant walks away, so scent is strongest near its source.
 4. The old field fades and spreads. Then this tick's scent is added, so new scent is never faded in the tick it is laid.
-5. Eating, ageing, death, laying, hatching, in that order. A pupa that hatches does not count as a living adult for laying until the next tick. If both queens want the last free place, a seeded draw decides.
+5. Eating, ageing, death, laying, hatching, in that order. A pupa that hatches does not count as a living adult for laying until the next tick. If both queens want the last free place, a seeded draw decides. With key 21 on, the nest comes after this: ants get in, then half of those inside move, and under key 31 loads are put down and ants walk out.
 
 Fading keeps `1 - 0.02 × key 1` of the scent each tick. The default for key 1 is 0.04, a half-life of about 29 s.
 
@@ -222,11 +250,11 @@ These are prototype numbers, not biology. Research will replace them. The engine
 | Food at the start | Two heaps of 200, 150 to 250 units from each nest, no wall between |
 | Store at the start | 200 per colony |
 | One load | 1 food |
-| Adult | Full energy lasts 60 s outside the nest and 120 s inside it. Refills in the nest for 0.25 food. Dies at 0 energy, or of age at 90 to 150 s |
+| Adult | Full energy lasts 60 s outside the nest and 120 s inside it. Refills in the nest for 0.25 food (under key 31, only inside). Dies at 0 energy, or of age at 90 to 150 s |
 | Queen | Lays `store / 100` eggs per second while the store holds 10 or more, there is room, and an adult is alive. There is no other limit, so the colony grows and shrinks with the food it brings home. Keys 4 and 7 never change laying: they change how fast brood is fed and develops. At exactly 10 the first egg comes after 10 seconds |
 | Egg, larva, pupa | 10 s, 18 s, 12 s. A larva needs 1 food in total, and the store pays exactly that much. Once fed, it keeps developing without more food. A larva that is not yet fed and gets no food for 60 s dies |
 
-**Dropped loads:** an ant that dies while carrying, from any cause including the remove-ants tool, drops its 1 food exactly where it died. It joins the heap that covers that point, or becomes a new heap of 1 that reads with colony -2. Ants pick it up like any food. Such heaps do not count against the limit of 256 heaps or the 16 at which new food stops appearing, and nothing else takes their place. At most 64 exist at a time.
+**Dropped loads:** an ant that dies while carrying (under key 31 without key 32, outside the nest), from any cause including the remove-ants tool, drops its 1 food exactly where it died. It joins the heap that covers that point, or becomes a new heap of 1 that reads with colony -2. Ants pick it up like any food. Such heaps do not count against the limit of 256 heaps or the 16 at which new food stops appearing, and nothing else takes their place. At most 64 exist at a time.
 
 **New food:** key 2 adds a heap while there are fewer than 16. It tries six places. If none is free and the world has walls in the way, it tries again on the next tick.
 
@@ -257,6 +285,26 @@ export async function createStrategist({ onStatus })
 
 Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). The page checks every value, applies it to colony 0 only, and ignores anything else. It calls at most once every 5 seconds and never waits for the answer. Scripted is a demonstration that follows fixed rules; it does not play better than fixed settings. With it off, nothing else changes.
 
+## The spider
+
+Step 1 of [defence.md](defence.md), made smaller. It lives in `core/spider.blood`.
+
+- Visitor input `kind` 6 releases a spider at x, y (the value only has to be above 0). At most 8 at once; a ninth is refused, and so is a place inside a wall.
+- Key 13, whole world: ants may fight, 0 or 1, default 1, only before the first step. At 0 an ant that senses a spider flees.
+- `ant_read_creatures(handle: u64, mut out: [f32]) -> u32`: 8 floats a spider: kind 1, x, y, heading, health 0 to 1, state (0 wandering, 1 hunting, 2 held), holders, ants it has killed. It returns how many whole records it wrote.
+- `ant_read_moods(handle: u64, mut out: [u8]) -> u32`: one byte per ant, in the order of `ant_read_ants`: 0 calm, 1 coming, 2 biting, 3 fleeing. It returns how many it wrote. It describes the last tick.
+- An ant senses a spider within 24 units. Courage is 0.5, plus or minus up to 0.2 fixed by its id, plus 0.5 × (ants of its own colony outside the nest in its 48 × 48 patch, itself included) / 20 (at most 1), plus 0.3 near home (all within 60 units of the nest, none beyond 180). With courage of 0.9 or more it charges at 1.3 × its full step and holds on within 6 units. It turns there, or away, at its own rate (see Turning), and what it does at a wall or an edge comes first. A charging ant goes forward only as far as it faces the spider: its step is scaled by the cosine of the angle to it, and is 0 when it faces away. Otherwise it runs away, and for 5 s after it last sensed the spider it heads home. Ants resting in the nest take no part and cannot be taken.
+- The spider has 50 health, and each of at most 24 holders takes 1 a second. While held it stands and, every 2 s, strikes one of the ants in reach that would bite it (all of them, not only the 24 that hold), with a 90% chance of a kill. Not held, it goes for the nearest ant outside (of two equally near, the lower id) within 70 units at 2.4 units a tick and takes one within 6 units every 2 s; with no ant in range it wanders at 1.0. It does not walk into walls. If it is inside one (a release there, or a wall drawn over it), it only steps away from that wall's centre and into no other wall.
+- Each ant has one target, the nearest spider it sensed last: it steers by it and can bite only it.
+- A released spider strikes and eats nothing in its first second.
+- An ant that fights or flees ignores scent and food: it lays no scent and picks up no load. A load it already carries stays with it.
+- An ant senses a spider through a wall, but neither bites or eats through one.
+- When several things ask an ant to turn, the spider comes first, then the other colony's scent (gene 67, issue 83), then everything else; a wall or an edge comes before all of them.
+- A hunting spider whose direct step would enter a wall takes one step to the left or the right instead, drawn from its stream. There is no path search.
+- Killed, it is gone and leaves nothing. It also vanishes after 8 ants, after 90 s, or when under 35% health with under 6 holders.
+- With key 31 at 1 the ants the spider leaves alone are exactly those inside the nest (On foot, under Digging): it does not sense, strike or count them, they do not sense, bite or react to it, and an ant of state nest that is still outside is fair game. With key 31 at 0 it leaves alone the ants whose state is nest, as before.
+- A spider draws its random numbers from its own stream. `ant_hash` covers the spiders, key 13, and each ant's target, fright and mood once a spider has been released, or while key 13 is 0. Otherwise the hash is that of an engine without spiders: setting key 13 to 0 and back before the first step changes nothing.
+
 ## Page
 
 - Opens straight into a running colony. No start screen.
@@ -276,10 +324,10 @@ export async function loadEngine(bytes)  // throws if the module has imports or 
 // engine.create({ seed, width, height, maxAnts, colonies, brain0, brain1 }) returns a world or null
 // world: step(n), readAnts(f32), readThings(f32), readField(colony, channel, u8), readStats(colony, f32),
 //        readGenes(id, f32), readQueen(colony, f32), readNest(colony, u8), readNestAnts(colony, f32), input(kind, x, y, value), set(colony, key, value), setFounder(colony, f32),
-//        hash(), free()
+//        hash(), free(), copy() (the same world in a second instance, memory copied byte for byte)
 ```
 
-Reads copy into the caller's typed array and return the count. `input`, `set` and `setFounder` return real booleans, and `hash` returns a BigInt. Inside, it calls `__wasm_call_ctors()` once if present, passes slice lengths in elements, and renews its views when memory grows. The arena's `module` argument is the object from `loadEngine`.
+Reads copy into the caller's typed array and return the count. `input`, `set` and `setFounder` return real booleans, and `hash` returns a BigInt. Inside, it calls `__wasm_call_ctors()` once for each instance if present, passes slice lengths in elements, and renews its views when memory grows. The arena's `module` argument is the object from `loadEngine`.
 
 ## Arena (JavaScript)
 

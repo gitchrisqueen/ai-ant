@@ -11,11 +11,13 @@
     "queen": "pass",
     "dig-size": "pass",
     "dig-branches": "pass",
-    "spider-group": "known-failure",
+    "spider-group": "pass",
     "full-map": "pass",
     "turn-at-edges": "pass",
     "foreign-scent": "pass",
     "nurses": "known-failure",
+    "nest-walk": "pass",
+    "nest-room": "pass",
     "body-price": "known-failure"
   }
 }

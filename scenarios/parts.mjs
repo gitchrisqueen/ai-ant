@@ -8,8 +8,8 @@ import { pathToFileURL } from "node:url";
 // Balanced by the seconds each scenario took on hosted runners: "survive" is about a third of the whole.
 export const PARTS = [
   ["survive"],
-  ["full-map", "queen", "turn-at-edges", "foreign-scent"],
-  ["determinism", "trail", "reroute", "switch", "growth", "shock", "inherit-genes", "dig-size", "dig-branches", "spider-group", "nurses", "body-price"],
+  ["full-map", "queen", "turn-at-edges", "foreign-scent", "nest-room"],
+  ["determinism", "trail", "reroute", "switch", "growth", "shock", "inherit-genes", "dig-size", "dig-branches", "spider-group", "nurses", "nest-walk", "body-price"],
 ];
 
 /** One report from the reports of every part. Throws if they cannot be one run. */
