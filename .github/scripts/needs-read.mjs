@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 // Letter case is ignored: on a disk that ignores it, `.GitHub/x` is `.github/x`.
 const RULES = [
   /^\.github\//i, // workflows, actions, check scripts, this list, lint settings
-  /^tools\/(release|gate)\//i, // release config, pre-check, site checks, their lockfile, the merge gate
+  /^tools\/(release|gate|watch)\//i, // release config, pre-check, site checks, their lockfile, the merge gate, the outside watcher
   /^scenarios\/baseline\.json$/i, // which scenarios must pass
   /^web\/home\/highlight\.mjs$/i, // run by the site build
   /^(dev|LICENSE|THIRD-PARTY-NOTICES\.md)$/i, // the build command, and the notices published with the site

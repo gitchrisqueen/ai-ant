@@ -1,6 +1,8 @@
 # tools
 
 Developer tooling: `release/` releases and checks the published site, and `draw-bench.mjs` times the drawing.
+`watch/` looks at the live site and the releases from outside GitHub Actions, and can hold releases with a `stop`
+issue: see [its notes](watch/README.md).
 
 | File in `release/` | What it does |
 |---|---|
