@@ -134,7 +134,7 @@ and the browser remembers the choice. Automatic switching was tried twice and le
 browser jitter for slow drawing. Scent at half size was tried too and left out: it was not faster, and it drew the
 contour lines twice as thick.
 
-Milliseconds to draw one picture at 1× / 3× / 8× zoom: a 2018 laptop (AMD Radeon Pro 560X), Chrome 159, light theme, a
+Milliseconds to draw one picture at 1× / 3× / 8× zoom: a 2019 laptop (AMD Radeon Pro 560X), Chrome 159, light theme, a
 screen of density 2, commit `918ce7a`. Each number is the average of two runs, and each run gives the median of 15 samples.
 The commands are `node tools/draw-bench.mjs --dpr 2 --quality full` and the same with `light`. The time between two
 pictures at 60 a second is 16.7 ms.
