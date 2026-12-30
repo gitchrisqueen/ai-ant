@@ -343,6 +343,7 @@ test("only a failed live check of a new release puts the last good site back, on
   assert.deepEqual(started({ outputs: outputs("not-updated") }), chain);
   // No look at the site, a passed check, a second attempt, a rollback by hand or a named tag: nothing is put back.
   assert.deepEqual(started({ outputs: outputs("not-run") }), []);
+  assert.deepEqual(started({ live: "success" }), []);
   assert.deepEqual(started({ outputs: outputs(undefined) }), []);
   assert.deepEqual(started({ outputs: outputs("passed"), live: "success" }), []);
   assert.deepEqual(started({ attempt: 2 }), []);

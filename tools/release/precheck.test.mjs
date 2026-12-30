@@ -206,6 +206,24 @@ test("while stopped, only the last good release may be deployed by name", () => 
   assert.throws(() => given("v0.2.0", { label: 403 }), /Cannot read/);
 });
 
+test("the last good release is published, not a prerelease, and its site file finished uploading", () => {
+  const release = (tag_name, more = {}, state = "uploaded") => ({ tag_name, draft: false, prerelease: false, assets: [{ name: FILES[2], state }], ...more });
+  const listed = [release("v0.2.0"), release("v0.3.0", { draft: true }), release("v0.4.0", { prerelease: true }), release("v0.5.0", {}, "starter")];
+  const { api } = fakeApi({ stops: page({ number: 7 }) });
+  const listing = (path, jq) => (path.includes("/releases?") ? JSON.stringify([listed]) : api(path, jq));
+  for (const given of ["v0.3.0", "v0.4.0", "v0.5.0"]) {
+    assert.throws(() => decide({ given, repo: "o/r", git: fakeGit(given), api: listing }), /only the last good release, v0\.2\.0/);
+  }
+});
+
+test("a release list that cannot be read deploys nothing by name", () => {
+  const { api } = fakeApi();
+  for (const answer of ["some text", "{}"]) {
+    const listing = (path, jq) => (path.includes("/releases?") ? answer : api(path, jq));
+    assert.throws(() => decide({ given: "v0.1.0", repo: "o/r", git: fakeGit("v0.1.0"), api: listing }));
+  }
+});
+
 test("while stopped, a release goes out only as a pure revert of the newest one", () => {
   const stopped = (pure) => {
     const asked = [];

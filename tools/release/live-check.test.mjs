@@ -2,9 +2,12 @@
 // against small local servers.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { check, OTHER_BUILD } from "../gate/browser-check.mjs";
 import { liveCheck, served } from "./live-check.mjs";
 
@@ -76,7 +79,18 @@ test("a browser that never starts is CHECK DID NOT RUN, not BROKEN", async () =>
   const answer = await run({ sites: [NEW], results: [new Error("Chrome did not start: no such file")] });
   assert.equal(answer.ok, false);
   assert.match(answer.message, /^CHECK DID NOT RUN/);
+  assert.equal(answer.verdict, "not-run");
   assert.equal(answer.asked.length, 3);
+});
+
+test("run as the workflow runs it, the verdict reaches the job's output", () => {
+  const output = join(mkdtempSync(join(tmpdir(), "verdict-")), "output");
+  const script = fileURLToPath(new URL("./live-check.mjs", import.meta.url));
+  // Nothing listens on port 1, so the site cannot be read.
+  const env = { PATH: process.env.PATH, TAG: "v0.2.0", SHA, LIVE_WAIT_SECONDS: "1", GITHUB_OUTPUT: output };
+  const done = spawnSync(process.execPath, [script, "http://127.0.0.1:1/"], { encoding: "utf8", env });
+  assert.equal(done.status, 1, done.stdout);
+  assert.equal(readFileSync(output, "utf8"), "verdict=not-updated\n");
 });
 
 test("only the baseline is excused from the ready mark", async () => {
