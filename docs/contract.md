@@ -15,7 +15,7 @@ It has to run fast, and it has to be good enough to react to. It doesn't have to
 | Engine | `core/` except the brain files | World, ants, scent, life cycle, exports |
 | Brain | `core/brain.blood`, `core/brain_tests.blood` | Decisions, starting genes, inheritance |
 | Page | `web/` except `web/strategist/`, plus `dev` and `play` | Drawing, controls, charts, build |
-| Strategist | `web/strategist/` | Optional AI model that steers one colony |
+| Strategist | `web/strategist/` | Optional scripted strategist and decision recorder for one colony |
 | Scenarios | `scenarios/` | Emergence tests and speed measurements |
 | Arena | `arena/` | Entries, matches, scores and the results file |
 | Research | `docs/research/` | Sourced notes that set the numbers |
@@ -26,7 +26,7 @@ It has to run fast, and it has to be good enough to react to. It doesn't have to
 - Every random number comes from the seed. The same seed and inputs give the same `ant_hash`.
 - A replay is the same start settings plus the ordered list of accepted commands and the tick each was applied at. Commands take effect between ticks. `ant_step(h, N)` gives the same result as N calls of `ant_step(h, 1)`. Random state belongs to one world, and `ant_hash` covers it and the brood. The JavaScript stand-in doesn't have to match the hashes.
 - No memory allocation inside a step after start-up. Fixed-size arrays, one array per field.
-- No network requests from the page, except a model download the visitor asks for.
+- No network requests from the page to other origins.
 - Numbers in text are measured or have a source. Speed numbers below are targets.
 
 ## Brain (Blood)
@@ -242,7 +242,7 @@ export async function createStrategist({ onStatus })
 
 `stats` is a copied `Float32Array` of the 20 values for colony 0. `history` is up to 12 entries of `{ tick, stats }`, oldest first, also copies. The page drops an answer that comes back after the world was restarted, and logs the tick at which it applied each action.
 
-Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). The page checks every value, applies it to colony 0 only, and ignores anything else. It calls at most once every 5 seconds and never waits for the answer. With no model loaded, nothing else changes.
+Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). The page checks every value, applies it to colony 0 only, and ignores anything else. It calls at most once every 5 seconds and never waits for the answer. Scripted is a demonstration that follows fixed rules; it does not play better than fixed settings. With it off, nothing else changes.
 
 ## Page
 
@@ -281,7 +281,7 @@ People enter a colony, and colonies play each other. The same code runs in Node 
 **Results file:** format version, module SHA-256, match settings, seeds, entry hashes, the score and `ant_hash` of every match, and a ranking with its uncertainty. Anyone can run it again and get the same hashes.
 
 - Baselines ship with it: default rules, default network, and at least two more with a clear idea behind each.
-- AI strategists are not ranked yet. Their answers differ between runs, so their actions must be recorded first.
+- Recorded strategist runs are not ranked in the Arena yet.
 - `arena/index.js` exports `checkEntry(json)`, `playMatch(module, a, b, options)` and `runTournament(module, entries, options)`.
 
 ## AI setup (JavaScript)
