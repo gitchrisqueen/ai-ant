@@ -139,6 +139,9 @@ priv struct World {
     start_adults: [u32; 2]
     // Key 23 (core/price.blood), and the starting counts to go back to when it is switched off again.
     body_price: bool
+    // Key 24 (core/nurses.blood), and each colony's larvae that found no nurse in the last tick.
+    nurses: bool
+    waiting: [u32; 2]
     unpriced_start: [u32; 2]
     has_founder: [bool; 2]
     founder_genes: Vec<f32>
@@ -353,6 +356,8 @@ priv fn world_new(
         brood_feed: [0.50f32, 0.50f32]
         start_adults: [sa0, sa1]
         body_price: false
+        nurses: false
+        waiting: [0u32, 0u32]
         unpriced_start: [sa0, sa1]
         has_founder: [false, false]
         founder_genes: Vec.filled<f32>(2u64 * GENES, 0.0f32)
