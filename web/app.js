@@ -768,7 +768,6 @@ async function boot() {
   }
 
   // --- Following the inspected ant (camera.js decides; nothing of it is saved or sent to the engine) ---
-  const FIELD = { w: WORLD_W, h: WORLD_H };
   const btnFollow = document.getElementById("btn-follow");
   const followNote = document.getElementById("follow-note");
   const sheetStatus = document.getElementById("sheet-status");
@@ -825,7 +824,7 @@ async function boot() {
     }
     if (!rec || !follow.active || nestLeads) return;
     const { view } = camera;
-    const next = followView(rec, view, camera.zoom, FIELD, Boolean(prefersReducedMotion?.matches));
+    const next = followView(rec, view, camera.zoom, camera.world, Boolean(prefersReducedMotion?.matches));
     if (next.x === view.x && next.y === view.y) return;
     centreOn(next.x + next.w / 2, next.y + next.h / 2);
     if (!fieldCursor.classList.contains("hidden")) showCursor();
@@ -1001,7 +1000,7 @@ async function boot() {
   function drawOverview() {
     if (camera.zoom === 1) return;
     const ctx = overview.getContext("2d");
-    const k = overview.width / WORLD_W;
+    const k = overview.width / camera.world.w;
     const css = getComputedStyle(document.documentElement);
     const colour = (name) => css.getPropertyValue(name).trim();
     ctx.fillStyle = colour("--panel");
@@ -1366,8 +1365,8 @@ async function boot() {
       ev.preventDefault();
       const step = (ev.shiftKey ? 64 : 16) / camera.zoom; // the same distance on screen
       const from = { ...cursor };
-      cursor.x = clamp(cursor.x + arrow[0] * step, 0, WORLD_W);
-      cursor.y = clamp(cursor.y + arrow[1] * step, 0, WORLD_H);
+      cursor.x = clamp(cursor.x + arrow[0] * step, 0, camera.world.w);
+      cursor.y = clamp(cursor.y + arrow[1] * step, 0, camera.world.h);
       revealCursor();
       if (enterHeld && state.tool !== "inspect") {
         // A long step would leave gaps in a wall, so fill the way there. Food is placed once.
@@ -2762,7 +2761,8 @@ async function boot() {
     updateKinds(true);
   }
 
-  function showMatch(world, [brain0, brain1], restart) {
+  // `size` is given for a world smaller than the field: the view and the cursor then stay inside it.
+  function showMatch(world, [brain0, brain1], restart, size) {
     pending.cancel();
     comparison.stop(MATCH);
     const { world: living, worldTick, run, replay, history, stratHistory, lastSampleTick, colonies, paused, speed, tool } = state;
@@ -2773,6 +2773,8 @@ async function boot() {
     document.body.classList.add("is-watching");
     markMode();
     showColonyCount(2);
+    camera.resize(size?.width, size?.height);
+    Object.assign(cursor, { x: camera.world.w / 2, y: camera.world.h / 2 });
     redrawAll();
     sampleHistoryIfNeeded(true);
     setPaused(false);
@@ -2785,6 +2787,7 @@ async function boot() {
     document.body.classList.remove("is-watching");
     markMode();
     showColonyCount(state.colonies);
+    camera.resize();
     redrawAll();
     setSpeed(speed);
     setTool(tool);

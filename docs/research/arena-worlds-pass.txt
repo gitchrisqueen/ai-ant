@@ -1,0 +1,14 @@
+engine sha256 2a37b15e415b974faa6d9c181083c9cf15c615cf858989dbdeedb0ab1d10dbcb
+seeds 80101 to 80110, worlds of 640 x 400, 7,200 ticks
+
+1a Far side PASS: better side scored 4.36 4.59 3.92 3.59 4.16 3.92 4.84 4.74 3.64 3.71 times the other in one round (least 3.59, need 1.5); draw after both rounds in 10 of 10 (certain here: the two rounds are the same match)
+1b Meadow PASS: mean left score / mean right score = 1.006 (need within 3%); by seed 1.02 1.03 1.09 1.07 0.98 0.92 0.99 0.97 1.00 1.01
+2 New route PASS: loads in the 20 s before closing 182 175 198 182 129 172 178 185 140 157; through the near gap 99% 99% 100% 99% 99% 99% 99% 99% 100% 100% (need 90%); half the old flow through the far gap in 10 of 10 (need 8), in the 20 s ending 70 58 51 68 59 87 84 66 74 55 s after closing
+3 Scent does it PASS: with scent 0, loads in the same 20 s 27 26 19 28 22 28 22 35 29 17; at most half as many in 10 of 10
+   meadow ant_hash 20082336720b9eee 9525e71613b1930b 8edcfaff8af15ac9 62d28152c0a37e28
+   far-side ant_hash 33cabbfe6a7f3246 baba52c395c9a97f 9cacedb2a2e62922 288eb3ca9d8e60bf
+   two-routes ant_hash 55700c18468a6048 c6465179800ffb3f fac616614761ed1d e463a8d2ce348b86
+   feast ant_hash 76b8f69e513d0929 f22694b7e1eba866 a9ed550ac03d367e b5a9f840c8dd0b33
+4 Repeatable PASS: 16 of 16 rounds gave the same ant_hash the second time
+5 Empty PASS: 8 of 8 solo rounds: the other colony had 0 ants born, 0 brood, 0 food and 0 ants
+6 Speed NOT JUDGED HERE: the engine in Node took 19.7 25.4 27.6 15.9 s for the four rounds of the four worlds. The browser is measured by hand; see arena-worlds.md.

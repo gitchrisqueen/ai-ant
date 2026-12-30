@@ -411,11 +411,17 @@
     <div id="arena-controls" class="arena-controls hidden">
       <div class="arena-go">
         <button type="button" id="btn-arena-watch" class="primary-btn">Watch match</button>
-        <button type="button" id="btn-arena-rounds">Play four rounds</button>
         <p class="status-line">Two examples are ready. Pause, speed and zoom work while you watch.</p>
         <span id="arena-progress" class="status-line" role="status"></span>
       </div>
-      <p class="status-line arena-rounds-intro">Play four rounds: the two setups meet twice, once on each side, then each plays alone. It names a winner by food brought home, colony size and long lives.</p>
+      <div class="arena-worlds-pick">
+        <label for="arena-world">World for the four rounds</label>
+        <select id="arena-world" aria-describedby="arena-world-about"></select>
+        <button type="button" id="btn-arena-rounds">Play four rounds</button>
+        <button type="button" id="btn-arena-all">Play all four worlds</button>
+      </div>
+      <p class="status-line arena-rounds-intro" id="arena-world-about"></p>
+      <p class="status-line arena-rounds-intro">Four rounds: the two setups meet twice, once on each side, then each plays alone. The winner is named by food brought home, colony size and long lives. All four worlds take longer. The match length above is for Watch match.</p>
       <p id="arena-rounds-status" class="status-line" role="status"></p>
       <div id="arena-rounds" class="arena-rounds" hidden></div>
       <div id="arena-output" class="arena-results hidden"></div>
