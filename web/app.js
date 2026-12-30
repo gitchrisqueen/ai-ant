@@ -1,5 +1,5 @@
 // Main AI_ANT browser application: fixed 30-ticks/s simulation loop, interactive controls,
-// charts, ant inspector, optional dynamic AI strategist, and optional Arena view.
+// charts, ant inspector, optional scripted strategist, and optional Arena view.
 
 import {
   initEngine,
@@ -16,7 +16,6 @@ import {
   MAX_WALLS,
 } from "./engine.js";
 import { applyActions } from "./strategist-apply.js";
-import { AI_MODELS } from "./flags.js";
 import { createCamera, createFollow, followView, isTwoFingerDrag, MAX_ZOOM } from "./camera.js";
 import { strokePoints } from "./stroke.js";
 import { renderGlossary } from "./glossary.js";
@@ -1508,11 +1507,9 @@ async function boot() {
     });
   }
 
-  // --- Per-colony Strategists (Off / Scripted / AI model) ---
-  // Dynamically imported from ./strategist/index.js ONLY on user click over HTTP.
-  // Never downloads the AI model until the visitor explicitly confirms the download size.
+  // --- Colony Strategist (Off / Scripted) ---
+  // Dynamically imported from ./strategist/index.js only on user click over HTTP.
   const isFileProtocol = location.protocol === "file:";
-  const stratEnvNote = document.getElementById("strat-env-note");
 
   let stratModPromise = null;
   function loadStrategistModule() {
@@ -1527,56 +1524,6 @@ async function boot() {
     return stratModPromise;
   }
 
-  // describeDownload() is the strategist's own statement of what will be fetched.
-  function getDownloadFacts(mod) {
-    const facts = mod.describeDownload();
-    const toMb = (b) => `${(Number(b) / 1e6).toFixed(1)} MB`;
-    return {
-      name: facts.name,
-      version: facts.version,
-      source: `huggingface.co/${facts.source}`,
-      revision: facts.revision,
-      license: facts.license,
-      size: toMb(facts.downloadBytesWebgpu),
-      runtime: `${facts.runtime} ${facts.runtimeVersion}`,
-      runtimeSources: facts.runtimeSources,
-    };
-  }
-
-  function fillFacts(el, rows) {
-    for (const [k, v] of rows) {
-      const div = document.createElement("div");
-      const strong = document.createElement("strong");
-      strong.textContent = `${k}: `;
-      if (Array.isArray(v)) {
-        const list = document.createElement("ul");
-        list.className = "source-list";
-        for (const item of v) {
-          const li = document.createElement("li");
-          li.textContent = item;
-          list.appendChild(li);
-        }
-        div.append(strong, list);
-      } else {
-        div.append(strong, document.createTextNode(String(v)));
-      }
-      el.appendChild(div);
-    }
-  }
-
-  function addChoice(el, yesLabel, onYes, onNo) {
-    const row = document.createElement("div");
-    row.className = "btn-row";
-    for (const [label, handler] of [[yesLabel, onYes], ["Cancel", onNo]]) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.textContent = label;
-      btn.addEventListener("click", handler);
-      row.appendChild(btn);
-    }
-    el.appendChild(row);
-  }
-
   function formatDuration(ms) {
     if (!Number.isFinite(ms)) return "—";
     if (ms < 10) return `${ms.toFixed(1)} ms`;
@@ -1587,7 +1534,7 @@ async function boot() {
   // The contract lets a strategist steer colony 0 only.
   const stratSlots = [0].map((colIdx) => ({
     colIdx,
-    mode: "off", // "off" | "scripted" | "ai-confirm" | "ai-loading" | "ai"
+    mode: "off", // "off" | "scripted"
     instance: null,
     recorder: null,
     appliedLog: [],
@@ -1599,10 +1546,8 @@ async function boot() {
     activeEl: document.getElementById(`strat-active-${colIdx}`),
     stopRowEl: document.getElementById(`strat-stop-row-${colIdx}`),
     stopBtnEl: document.getElementById(`btn-strat-stop-${colIdx}`),
-    confirmEl: document.getElementById(`strat-confirm-${colIdx}`),
     answerEl: document.getElementById(`strat-answer-${colIdx}`),
     buttons: Array.from(document.querySelectorAll(`[data-strat-col="${colIdx}"]`)),
-    answerFallback: null, // resolves the pending "may I download again?" question
     callEpoch: 0,
   }));
 
@@ -1642,16 +1587,12 @@ async function boot() {
     slot.appliedLog = [];
     slot.decisionCount = 0;
     slot.lastDecisionIndex = -1;
-    slot.confirmEl.classList.add("hidden");
-    slot.confirmEl.innerHTML = "";
     slot.stopRowEl.classList.add("hidden");
-    slot.answerFallback?.(false);
-    slot.answerFallback = null;
     slot.activeEl.textContent = "Off";
     setStratButtons(slot, "off");
     if (!keepAnswer) {
       slot.answerEl.textContent = isFileProtocol
-        ? "Off. Run ./play to serve over HTTP for Scripted or AI strategists."
+        ? "Off. Run ./play to serve over HTTP for Scripted."
         : "No strategist active.";
     }
   }
@@ -1703,197 +1644,11 @@ async function boot() {
     }
   }
 
-  // The model needs WebGPU. Asked once; it starts no download.
-  const webGpu = Promise.resolve()
-    .then(() => navigator.gpu?.requestAdapter())
-    .then(Boolean, () => false);
-  const NO_WEBGPU =
-    "The AI model is not offered because this browser has no WebGPU graphics support; Scripted works here.";
-
-  // This browser cannot run the model: say why, and leave Scripted as the choice.
-  function refuseAi(slot, reason) {
-    stopColonyStrategist(slot.colIdx, true);
-    for (const btn of slot.buttons) {
-      if (btn.dataset.stratMode !== "ai") continue;
-      btn.disabled = true;
-      btn.title = reason;
-    }
-    stratEnvNote.textContent = `The AI model is not offered here. ${reason} Scripted works.`;
-    slot.answerEl.textContent = "No strategist active.";
-  }
-
-  async function promptAiStrategist(colIdx) {
-    const slot = stratSlots[colIdx];
-    stopColonyStrategist(colIdx, true);
-    const token = ++slot.runToken;
-    slot.mode = "ai-confirm";
-    setStratButtons(slot, "ai");
-    slot.activeEl.textContent = "AI · awaiting confirmation";
-    slot.confirmEl.classList.remove("hidden");
-    slot.confirmEl.textContent = "Reading strategist model metadata…";
-    try {
-      const mod = await loadStrategistModule();
-      if (token !== slot.runToken) return;
-      // Asks the graphics card what it can do. It downloads nothing.
-      const availability = await mod.checkAvailability();
-      if (token !== slot.runToken) return;
-      if (!availability.available) {
-        refuseAi(slot, availability.reason);
-        return;
-      }
-      const facts = getDownloadFacts(mod);
-      slot.confirmEl.innerHTML = "";
-      fillFacts(slot.confirmEl, [
-        ["Model", `${facts.name}${facts.version ? ` (${facts.version})` : ""}`],
-        ["Download size", facts.size],
-        ["Weights from", facts.source],
-        ["Pinned revision", facts.revision],
-        ["Runtime", facts.runtime],
-        ["Runtime files", facts.runtimeSources],
-        ["Licence", facts.license],
-      ]);
-      addChoice(
-        slot.confirmEl,
-        "Download & start AI",
-        () => startAiDownload(colIdx, mod),
-        () => stopColonyStrategist(colIdx),
-      );
-      slot.answerEl.textContent = "No model downloaded yet. Confirm above to start the download.";
-    } catch (err) {
-      if (token !== slot.runToken) return;
-      stopColonyStrategist(colIdx, true);
-      slot.answerEl.textContent = `AI strategist unavailable: ${err?.message || "web/strategist/index.js not found"}`;
-    }
-  }
-
-  // Shows the question in the colony's panel and resolves true only if the visitor says yes.
-  function askDownload(slot, heading, rows, yesLabel) {
-    return new Promise((resolve) => {
-      const answer = (yes) => {
-        slot.answerFallback = null;
-        slot.confirmEl.classList.add("hidden");
-        slot.confirmEl.innerHTML = "";
-        resolve(yes);
-      };
-      slot.answerFallback?.(false);
-      slot.answerFallback = answer;
-      slot.activeEl.textContent = heading;
-      slot.confirmEl.classList.remove("hidden");
-      slot.confirmEl.innerHTML = "";
-      fillFacts(slot.confirmEl, rows);
-      addChoice(slot.confirmEl, yesLabel, () => answer(true), () => answer(false));
-      slot.answerEl.textContent = "Paused. Nothing more is downloaded unless you say so.";
-    });
-  }
-
-  // Why a strategist is off when the visitor turned a download down. Not an error.
-  const DECLINED = {
-    DOWNLOAD_DECLINED: "Off. You chose not to download the model again. The colony carries on.",
-  };
-
-  async function startAiDownload(colIdx, mod) {
-    const slot = stratSlots[colIdx];
-    const token = ++slot.runToken;
-    slot.mode = "ai-loading";
-    slot.confirmEl.classList.add("hidden");
-    slot.confirmEl.innerHTML = "";
-    slot.stopRowEl.classList.remove("hidden");
-    slot.stopBtnEl.textContent = "Stop loading";
-    slot.activeEl.textContent = `AI (${mod.info.model}) · loading…`;
-    slot.answerEl.textContent = "Starting model worker & download…";
-
-    let inst = null;
-    try {
-      slot.recorder = typeof mod.createDecisionRecorder === "function" ? mod.createDecisionRecorder(mod.info) : null;
-      slot.appliedLog = [];
-      slot.decisionCount = 0;
-      slot.lastDecisionIndex = -1;
-      inst = await mod.createStrategist({
-        mode: "ai",
-        // The browser no longer has the files, for example after its cache was cleared
-        onConfirmDownload(details) {
-          if (token !== slot.runToken) return false;
-          const facts = getDownloadFacts(mod);
-          const size = details?.downloadBytes ? `${(details.downloadBytes / 1e6).toFixed(1)} MB` : facts.size;
-          return askDownload(
-            slot,
-            "AI · confirm download",
-            [
-              ["The model is no longer in the browser cache", `${size} would be downloaded again`],
-              ["Weights from", `${facts.source} at ${facts.revision}`],
-              ["Runtime files", facts.runtimeSources],
-            ],
-            `Download ${size}`,
-          );
-        },
-        onDecision(rec) {
-          if (token !== slot.runToken || slot.callEpoch !== state.worldEpoch) return;
-          const recorded = slot.recorder ? slot.recorder.record(rec) : null;
-          slot.lastDecisionIndex = recorded && typeof recorded.index === "number" ? recorded.index : slot.decisionCount++;
-        },
-        onStatus(st) {
-          if (token !== slot.runToken) return;
-          // A reload after timeouts can end here, long after load() returned
-          if (DECLINED[st?.code]) {
-            stopColonyStrategist(colIdx, true);
-            slot.answerEl.textContent = DECLINED[st.code];
-            return;
-          }
-          if (st?.state === "stopped") {
-            const why = st.message?.split(";")[0] || "The AI model timed out repeatedly";
-            // The note above the buttons stays; the answer line is overwritten by the next decision
-            stratEnvNote.textContent = `${why}, so the page switched to Scripted. The colony carries on.`;
-            startScripted(colIdx);
-            return;
-          }
-          const pct = typeof st?.progress === "number" ? ` (${Math.round(st.progress)}%)` : "";
-          const msg = st?.message || st?.status || st?.state || "Working…";
-          slot.answerEl.textContent = `${msg}${pct}`;
-          if (st?.state === "ready") {
-            slot.activeEl.textContent = `AI (${mod.info.model})`;
-            slot.stopBtnEl.textContent = "Stop";
-          }
-        },
-      });
-      // Save handle immediately so clicking Stop during loading disposes the worker
-      slot.instance = inst;
-      await inst.load();
-      if (token !== slot.runToken) {
-        inst.dispose?.();
-        return;
-      }
-      slot.mode = "ai";
-      slot.lastCallMs = 0;
-      slot.stopBtnEl.textContent = "Stop";
-      slot.activeEl.textContent = `AI (${mod.info.model})`;
-      slot.answerEl.textContent = "Model ready. Waiting for next 5 s decision…";
-    } catch (err) {
-      if (token !== slot.runToken) return;
-      stopColonyStrategist(colIdx, true);
-      if (DECLINED[err?.code]) {
-        slot.answerEl.textContent = DECLINED[err.code];
-        return;
-      }
-      if (err?.code === "NOT_AVAILABLE") {
-        refuseAi(slot, err.message);
-        return;
-      }
-      slot.activeEl.textContent = "Off (load failed)";
-      slot.answerEl.textContent = `AI model failed to load: ${err?.message || "unknown error"}. Colony continues normally.`;
-    }
-  }
-
-  // Wire strategist buttons; on file:// mark AI (and Scripted dynamic import) unavailable with plain reason
+  // Wire strategist buttons; on file:// mark Scripted dynamic import unavailable with a plain reason
   if (isFileProtocol) {
-    // With AI models off the page keeps its one line about them.
-    if (AI_MODELS) stratEnvNote.textContent =
-      "Opened from file:// — AI model (364.6 MB) and dynamic strategist modules are unavailable because browsers block module workers and dynamic imports from disk. Run ./play to serve over http://127.0.0.1.";
     for (const slot of stratSlots) {
       for (const btn of slot.buttons) {
-        if (btn.dataset.stratMode === "ai") {
-          btn.disabled = true;
-          btn.title = "Unavailable on file:// — run ./play to serve over http://127.0.0.1";
-        } else if (btn.dataset.stratMode === "scripted") {
+        if (btn.dataset.stratMode === "scripted") {
           btn.disabled = true;
           btn.title = "Unavailable on file:// — run ./play to serve over http://127.0.0.1";
         }
@@ -1908,16 +1663,6 @@ async function boot() {
           const target = btn.dataset.stratMode;
           if (target === "off") stopColonyStrategist(slot.colIdx);
           else if (target === "scripted") startScripted(slot.colIdx);
-          else if (target === "ai" && AI_MODELS) promptAiStrategist(slot.colIdx);
-        });
-        if (btn.dataset.stratMode !== "ai") continue;
-        btn.disabled = true; // until the browser says it has WebGPU
-        webGpu.then((available) => {
-          btn.disabled = !available;
-          if (!available) {
-            btn.title = NO_WEBGPU;
-            stratEnvNote.textContent = NO_WEBGPU;
-          }
         });
       }
     }
@@ -1927,7 +1672,7 @@ async function boot() {
     if (state.paused || !state.world || state.watch) return;
     for (const slot of stratSlots) {
       const c = slot.colIdx;
-      if (!slot.instance || (slot.mode !== "scripted" && slot.mode !== "ai")) continue;
+      if (!slot.instance || slot.mode !== "scripted") continue;
       if (slot.inFlight || now - slot.lastCallMs < STRATEGIST_INTERVAL_MS) continue;
 
       slot.lastCallMs = now;
