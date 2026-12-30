@@ -124,7 +124,7 @@ export function costText(cost) {
 export function verdict({ side, by }, names) {
   const other = side === "a" ? "b" : "a";
   if (side === null) {
-    return { title: "Draw", why: "Against each other the two setups came within 2% of each other, or neither scored." };
+    return { title: "Draw", why: by === null ? "Against each other, neither setup scored." : "Against each other, the two setups came within 2%." };
   }
   const [win, lose] = [side, other].map((key) => key.toUpperCase());
   return {

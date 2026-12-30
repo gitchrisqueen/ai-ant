@@ -81,7 +81,8 @@ test("the two rounds against each other decide the winner, never the solo rounds
   const { title, why } = verdict(out.lead, { a: "one", b: "two" });
   assert.equal(title, "A wins: one");
   assert.match(why, /A scored 18% more than B\./);
-  assert.equal(verdict({ side: null, by: 0.01 }, {}).title, "Draw");
+  assert.deepEqual(verdict({ side: null, by: 0.01 }, {}), { title: "Draw", why: "Against each other, the two setups came within 2%." });
+  assert.match(verdict({ side: null, by: null }, {}).why, /neither setup scored/);
   assert.match(verdict({ side: "a", by: 0.0234 }, { a: "one" }).why, /A scored 2\.3% more/);
   assert.match(verdict({ side: "b", by: null }, { b: "two" }).why, /A scored nothing/);
 });
