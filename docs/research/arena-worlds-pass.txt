@@ -1,4 +1,4 @@
-engine sha256 2a37b15e415b974faa6d9c181083c9cf15c615cf858989dbdeedb0ab1d10dbcb
+engine sha256 b43b0bacbc7cfe803d817eb24c7aa100e8f9cc5c4aae06fafcb59ee034ff803b
 seeds 80101 to 80110, worlds of 640 x 400, 7,200 ticks
 
 1a Far side PASS: better side scored 4.36 4.59 3.92 3.59 4.16 3.92 4.84 4.74 3.64 3.71 times the other in one round (least 3.59, need 1.5); draw after both rounds in 10 of 10 (certain here: the two rounds are the same match)
@@ -11,4 +11,4 @@ seeds 80101 to 80110, worlds of 640 x 400, 7,200 ticks
    feast ant_hash 76b8f69e513d0929 f22694b7e1eba866 a9ed550ac03d367e b5a9f840c8dd0b33
 4 Repeatable PASS: 16 of 16 rounds gave the same ant_hash the second time
 5 Empty PASS: 8 of 8 solo rounds: the other colony had 0 ants born, 0 brood, 0 food and 0 ants
-6 Speed NOT JUDGED HERE: the engine in Node took 19.7 25.4 27.6 15.9 s for the four rounds of the four worlds. The browser is measured by hand; see arena-worlds.md.
+6 Speed NOT JUDGED HERE: the engine in Node took 9.0 11.0 17.0 9.6 s for the four rounds of the four worlds. The browser is measured by hand; see arena-worlds.md.

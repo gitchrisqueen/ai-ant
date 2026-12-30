@@ -31,16 +31,18 @@ The issue leaves some points open. The script reads them like this.
 
 ## Clause 6, speed, by hand
 
-Measured in headless Chrome on a Linux server with one processor, not on a laptop. Time from the button to the results,
-with the two example setups and seed 1155. The longest gap between two drawn frames stands for whether the page stays
-usable.
+**Pass: every world took under 30 s on a laptop.** Measured on 2026-12-30 in headless Chrome 159.0.8154.113 on a laptop
+with an Intel Core i9-9880H, with the engine named in the output file, the two example setups and seed 1155. The time
+runs from the button to the results. The longest gap between two drawn frames stands for "the page stays usable".
 
 | World | Four rounds and the comparison round | Longest gap between frames |
 |---|---|---|
-| Meadow | 22.4 s | 411 ms |
-| Far side | 14.5 s | 46 ms |
-| Two routes | 21.8 s | 50 ms |
-| Feast and famine | 17.9 s | 184 ms |
+| Meadow | 17.4 s | 32 ms |
+| Far side | 16.9 s | 32 ms |
+| Two routes | 22.4 s | 31 ms |
+| Feast and famine | 16.3 s | 31 ms |
 
-All four worlds with one button took 66.55 s, in the same browser at phone size. Not measured: a laptop, a phone,
-Firefox and Safari.
+All four worlds with one button took 76.4 s, with a longest gap of 32 ms. Each number is one run.
+
+On a Linux server with one processor and no graphics card, an earlier run took 14.5 to 22.4 s for each world, and the
+longest gap was 411 ms, in Meadow. Not measured: a phone, Firefox and Safari.
