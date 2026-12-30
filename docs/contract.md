@@ -248,7 +248,7 @@ Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). Th
 
 - Opens straight into a running colony. No start screen.
 - Controls: pause, speed (1, 4, 16), restart, seed, brain for each colony, tools to add food, wall, erase, remove ants, wipe scent, and sliders for keys 1 to 4.
-- Shows population, food, and mean genes over time, and who breeds. Generation is shown only when it is above 0, which happens only in the JavaScript stand-in. A recording, results file or match link whose key 9 is not 2 is refused: it was made when workers bred. A results file or match link that does not name key 9 runs with one queen; for a results file of another engine build the page says it could not check the result. A recording ends on its saved hash only in an engine build with the same `ant_hash`, so other recordings are refused. Click an ant to see its genes.
+- Shows population, food, and mean genes over time, and who breeds. Generation is shown only when it is above 0, which happens only in the JavaScript stand-in. A recording, results file or match link whose key 9 is not 2 is refused: it was made when workers bred. A results file or match link that does not name key 9 runs with one queen; for a results file of another engine build the page says it could not check the result. A recording ends on its saved hash only in an engine build with the same `ant_hash`, so other recordings are refused. Click an ant to see its genes. A match link carries the first 16 characters of the engine module's SHA-256; a link with none or another one is played, with one line saying that the match may not end the same way.
 - Mode menu: **Living Colony** opens by default. The other modes are **Arena** and **Glossary**. If `arena/index.js` is present, Arena opens a simple page: pick two entries or paste one, then run the match for the score, or watch it on the field with both names and live scores. A watched match takes no changes, so it ends on the same `ant_hash` as a run one. A row of a results file can be watched, and the page says whether its final hash and score match the record. A match whose seed and setups fit a short address can be opened by that link.
 - `./dev site` builds `build/site/` and one self-contained file, `build/ai-ant.html`, with the module inside it. `./play` opens it.
 - Where WebAssembly does not run, the page uses a JavaScript stand-in with these same exports. It has no queen: its workers breed, key 9 also takes 0 and 1 there, and `readQueen` returns 0. The page says so.
@@ -282,6 +282,25 @@ People enter a colony, and colonies play each other. The same code runs in Node 
 - Baselines ship with it: default rules, default network, and at least two more with a clear idea behind each.
 - AI strategists are not ranked yet. Their answers differ between runs, so their actions must be recorded first.
 - `arena/index.js` exports `checkEntry(json)`, `playMatch(module, a, b, options)` and `runTournament(module, entries, options)`.
+
+## AI setup (JavaScript)
+
+An AI assistant gets the rules once, answers once, and the engine runs the match alone. No call to an AI service.
+
+- `arena/options.js` holds one table of the 11 options: name, gene or setting number, range, default, one sentence.
+- `arena/setup.js` exports `rulesText()` and `convertAnswer(text, checkEntry)`, which returns
+  `{ ok, entry, defaulted, errors }`. The answer is `{ "name", "why", "body": {8 genes}, "start": {"foragers", "scent", "brood"} }`.
+- The pasted text is at most 16 KiB, checked before parsing, and is read with `JSON.parse` only. Text and code marks
+  around the object are ignored: the whole text is read, or else the part from the first `{` to the last `}`, so
+  braces in the words around it get the answer refused. Refused too: a list or a single value, a name written twice, an
+  unknown name, a value out of range, a control character in the name, and in the name or reason a character that is
+  not seen (U+0080 to U+009F, U+061C, U+2028, U+2029). A missing number gets its default. If no `body` number is given, the entry has no
+  `genes`, so the seed draws the founders around the defaults, as with the page's sliders.
+- The result is an entry of format 1, brain 0, author `ai-assistant`; `why` becomes `notes`. `checkEntry` decides. No
+  new saved or shared format.
+- `node arena/cli.mjs brief` prints the rules text; `node arena/cli.mjs setup <file>` prints the entry.
+- The page and the documents do not say that an AI plays well unless it brings home at least 5% more food than
+  `everything-at-maximum`, with a 95% range above zero, paired by seed, on at least 10 seeds.
 
 ## Speed targets
 
