@@ -181,10 +181,14 @@ test("the match screen shows the rule that is on, in a line that is not read alo
   };
   const byId = (id) => nodes.get(id) ?? nodes.set(id, element()).get(id);
   let world = null;
+  // Its second rule is always true and its first never, so the line has to change after the first step
+  const never = { if: ["store_per_ant > 9999"], do: { outside: 0 } };
+  const always = { if: ["store_per_ant < 9999"], do: { outside: 0.4 } };
+  const mineEntry = arena.checkEntry({ ...HIDE, nest: [never, always] }).entry;
   const fakes = {
     document: { getElementById: byId, createElement: element, createTextNode: element, querySelectorAll: () => [] },
     window: { addEventListener() {}, scrollTo() {} },
-    location: { hash: encodeLink(HIDE, PLAIN, SPEC), href: "http://test/", pathname: "/", search: "" },
+    location: { hash: encodeLink(mineEntry, PLAIN, SPEC), href: "http://test/", pathname: "/", search: "" },
     history: { replaceState() {} },
   };
   for (const [name, value] of Object.entries(fakes)) Object.defineProperty(globalThis, name, { value, configurable: true });
@@ -194,16 +198,13 @@ test("the match screen shows the rule that is on, in a line that is not read alo
   });
   await new Promise((resolve) => setImmediate(resolve));
   const [mine, theirs] = [byId("watch-rule-0"), byId("watch-rule-1")];
-  assert.deepEqual(mine.children.map((line) => line.textContent), ruleTexts(HIDE));
+  assert.deepEqual(mine.children.map((line) => line.textContent), ruleTexts(mineEntry));
   assert.deepEqual([mine.hidden, theirs.hidden, theirs.children.length], [false, true, 0]);
   const on = () => mine.children.filter((line) => line.className === "is-on").map((line) => line.textContent);
   assert.deepEqual(on(), ["No rule is on"], "before the first step");
   await new Promise((resolve) => setTimeout(resolve, 200));
   world.step(600);
-  const expected = createWatch(arena, module, HIDE, PLAIN, SPEC, (step) => (expected.on = step.ruleOn[0]));
-  expected.world.step(600);
-  assert.deepEqual(on(), [ruleTexts(HIDE)[(expected.on ?? -1) + 1]]);
-  expected.cancel();
+  assert.deepEqual(on(), ["Rule 2 is on: little food is stored"]);
   viewer.syncSliders("a", HIDE);
   assert.equal(byId("arena-slider-a-speed").disabled, true);
   assert.equal(byId("arena-sliders-status-a").textContent, SLIDERS_RULES_MSG);
