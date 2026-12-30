@@ -400,6 +400,33 @@ An AI assistant gets the rules once, answers once, and the engine runs the match
 
 ## Four rounds (page)
 
+### Strategies with rules
+
+An entry of format 2 ([`strategy.schema.json`](../arena/scoring/strategy.schema.json)) holds one body, a share of ants
+outside and up to 4 rules. `checkEntry` accepts it through `arena/scoring/rules.mjs`.
+
+**Rules number.** A match is played with `rules: 1` or `rules: 2`. Rules 2 sets keys 23, 24 and 25 to 1 before the
+founders. A missing number means 1. A match with a format 2 entry is rules 2; rules 1 refuses such an entry. A
+tournament with any format 2 entry plays all its matches under rules 2, so one ranking has one number. Results and
+match links carry the number. A link whose number does not fit its setups is refused. Old links and results give the
+same `ant_hash`. Rules 2 allows no `startingAdults`.
+
+**Rules of a match.** Each format 2 colony reads its rules every 150 ticks, the first time before the first step, and
+sends key 5. `match.ruleOn(colony)` gives the place of the rule that is on, null for none, and undefined for a colony
+without rules.
+
+**Page.** The button "Copy the rules for your AI" copies [`strategy-rules.txt`](../web/strategy-rules.txt), which the
+site also publishes. The text gives no formula and no measured result. The box takes an answer of format 2, or of
+format 1 as before. A refused format 2 answer gets one sentence that says what to change. Its author becomes
+`ai-assistant`. While a match is watched, each colony with rules has a line: "No rule is on", or the number of the
+rule and its conditions in plain words. The words come from the fixed list of senses, never from the answer. The line
+keeps the height of its longest text and is not read aloud. The sliders are off for such a setup. The page does not
+say that a strategy with rules beats a fixed setup side by side, that a world needs its own plan, or that colonies
+evolve.
+
+**Scoring answers.** `node arena/score-answers.mjs <folder>` plays each answer alone in the four worlds on seeds that
+no search and no proof used, plays 50 random strategies on the same seeds, and says how many each answer beats.
+
 "Play four rounds" plays one world, with the form's seed, four times: A against B, B against A, A alone, B alone. Both
 solo rounds are on the left. "Play all four worlds" does this in every world. The code is `web/arena-rounds.js`.
 
