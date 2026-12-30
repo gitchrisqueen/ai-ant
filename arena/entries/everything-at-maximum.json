@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "name": "everything-at-maximum",
+  "author": "ai-ant",
+  "brain": 0,
+  "genes": [
+    1, 1, 1, 1, 1, 1, 1, 1,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0
+  ],
+  "settings": { "5": 1, "6": 2, "7": 1 },
+  "notes": "Every number at the top of its range. The simplest plan there is: a setup worth keeping should beat it."
+}

@@ -198,7 +198,10 @@ export function encodeLink(a, b, spec) {
   return link.length <= MAX_LINK_CHARS ? link : null;
 }
 
-/** Null if the address names no match, else { a, b, spec } or { error }. */
+/**
+ * Null if the address names no match, else { a, b, spec } or { error }. A link that names an engine build also
+ * gives `build`: a stranger's text, only ever to be compared.
+ */
 export function decodeLink(arena, hash) {
   if (!hash.startsWith(LINK_PREFIX)) return null;
   const refuse = (why) => ({ error: `This match link cannot be used: ${why}.` });
@@ -217,5 +220,6 @@ export function decodeLink(arena, hash) {
   const a = checkSetup(arena, data.a);
   const b = checkSetup(arena, data.b);
   if (!a || !b) return refuse(SETUP_REFUSED);
-  return { a: a.entry, b: b.entry, spec: { seed: data.seed, ticks: data.ticks, ...shared.spec } };
+  const named = typeof data.build === "string" ? { build: data.build } : {};
+  return { a: a.entry, b: b.entry, spec: { seed: data.seed, ticks: data.ticks, ...shared.spec }, ...named };
 }

@@ -31,6 +31,9 @@ export const DEFAULT_NETWORK_WEIGHTS = Object.freeze([
 ]);
 
 export const DEFAULT_SLIDER_VALUES = Object.freeze({ speed: 0.6, outside: 0.35, brood: 0.5 });
+const MAY_DIFFER = "The match still plays, but it may not end the same way as when the link was made.";
+export const OTHER_ENGINE_MSG = `This match link was made with another version of the simulation. ${MAY_DIFFER}`;
+export const NO_ENGINE_MSG = `This match link does not say which version of the simulation it was made with. ${MAY_DIFFER}`;
 export const SLIDERS_INVALID_MSG = "Fix the setup to use the sliders";
 export const GENES_ADDED_MSG =
   "Moving Ant walking speed added a list called “genes” to that colony’s setup text. To go back, delete that whole list there. Picking an example replaces the whole setup.";
@@ -171,7 +174,9 @@ export function mountArenaViewer(page) {
   }
 
   let current = null; // { watch, a, b, spec, recorded }
-  let moduleSha256 = null; // of the loaded engine, worked out for the first recorded match
+  let moduleSha256 = null; // of the loaded engine, worked out when first needed
+  const engineSha256 = (arena) => (moduleSha256 ??= arena.sha256Hex(page.moduleBytes));
+  const engineBuild = (arena) => engineSha256(arena).slice(0, 16); // the short digest a match link carries
   let rows = [];
   let fileToken = 0;
 
@@ -183,7 +188,7 @@ export function mountArenaViewer(page) {
     return problem && `Warning: ${problem}, so a replay here cannot check it.`;
   }
 
-  function show({ a, b, spec, recorded = null }, arena) {
+  function show({ a, b, spec, recorded = null, note = "" }, arena) {
     if (page.isStandin) throw new Error(NO_STANDIN);
     const names = [a.name, b.name];
     const warning = recorded ? buildWarning(recorded.moduleSha256, arena) : "";
@@ -220,7 +225,7 @@ export function mountArenaViewer(page) {
         el("watch-hash").textContent = result.ant_hash;
         el("watch-details").classList.remove("hidden");
         if (recorded) {
-          const verdict = replayVerdict(result, recorded, moduleSha256);
+          const verdict = replayVerdict(result, recorded, engineSha256(arena));
           el("watch-verdict").textContent = verdict.text;
           el("watch-verdict").dataset.same = verdict.same;
         }
@@ -231,7 +236,7 @@ export function mountArenaViewer(page) {
     };
     const watch = createWatch(arena, page.engine, a, b, spec, onStep);
     current?.watch.cancel();
-    current = { watch, a, b, spec, recorded };
+    current = { watch, a, b, spec, recorded, note };
     el("watch-verdict").textContent = warning || (recorded ? "Replaying a recorded match. At the end the page says whether it went the same way." : "");
     if (warning) el("watch-verdict").dataset.same = "unknown";
     else delete el("watch-verdict").dataset.same;
@@ -239,9 +244,10 @@ export function mountArenaViewer(page) {
     page.showMatch(watch.world, [a.brain, b.brain], () => show(current, arena));
     bar.classList.remove("hidden"); // first, so that the status is read aloud
     foot.classList.remove("hidden");
+    if (note) el("watch-verdict").textContent = note; // once the bar shows, so that it is read aloud
     watch.report();
 
-    const link = encodeLink(a, b, spec);
+    const link = encodeLink(a, b, { ...spec, build: engineBuild(arena) });
     linkRow.classList.toggle("hidden", !link);
     el("watch-no-link").classList.toggle("hidden", Boolean(link));
     linkField.value = link ? `${location.href.split("#")[0]}${link}` : "";
@@ -347,7 +353,10 @@ export function mountArenaViewer(page) {
     if (!arena || turn !== page.turn()) return; // without an arena, the Arena view says why
     const match = decodeLink(arena, hash);
     if (match.error) el("arena-progress").textContent = match.error;
-    else tryShow(match, arena, el("arena-progress"));
+    else {
+      const note = !match.build ? NO_ENGINE_MSG : match.build === engineBuild(arena) ? "" : OTHER_ENGINE_MSG;
+      tryShow({ ...match, note }, arena, el("arena-progress"));
+    }
   }
   window.addEventListener("hashchange", openLink);
   openLink();
