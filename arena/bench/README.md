@@ -43,8 +43,18 @@ The score is the one of [`strategies-pass.mjs`](../strategies-pass.mjs). The two
 
 ## Practice numbers
 
-Without `--key` or `--key-file`, the public practice key is used.
-Practice numbers are public. They are not a benchmark result.
+Without `--key` or `--key-file`, the public practice key is used. Practice numbers are not a benchmark result.
+
+| Setup | Score | Place |
+|---|---|---|
+| Everything at maximum | 286.5 | -1.059 |
+| Random, the middle of 50 | 705.8 | 0 |
+| Default colony | 993.9 | 0.728 |
+| Best fixed setup of the search | 1065.0 | 0.907 |
+| Best rule list of the search | 1101.7 | 1 |
+
+The full result is in [`benchmark-practice.json`](../../docs/research/benchmark-practice.json): 2,592 matches, 2.8 CPU
+hours on a laptop. To make it again: `node arena/bench/compare.mjs --out check.json`, then `cmp` the two files.
 
 ## Limits
 
