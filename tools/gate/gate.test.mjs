@@ -10,7 +10,7 @@ import { after, test } from "node:test";
 import { compare } from "../../scenarios/check-baseline.mjs";
 import { loadEngine } from "../../scenarios/host.mjs";
 import { ALL_SCENARIOS, FULL_SEEDS } from "../../scenarios/scenarios.mjs";
-import { changedFiles, decide } from "./behaviour-needed.mjs";
+import { bloodNote, changedFiles, decide } from "./behaviour-needed.mjs";
 import { check, serve } from "./browser-check.mjs";
 import { firstDifference, INPUTS, verdict, WORLDS } from "./defaults-check.mjs";
 import { isPureRevert } from "./revert.mjs";
@@ -67,16 +67,73 @@ test("the checker refuses results of an older module", () => {
   assert.equal(check().status, 0, check().stdout);
 });
 
-test("behaviour runs for the engine, and fails when the change cannot be listed", () => {
-  assert.deepEqual(changedFiles("0".repeat(40), "HEAD"), null);
-  assert.deepEqual(changedFiles("f".repeat(40), "HEAD"), null);
-  const cli = spawnSync(process.execPath, ["tools/gate/behaviour-needed.mjs", "f".repeat(40), "HEAD"], { encoding: "utf8" });
-  assert.equal(cli.status, 1);
-  assert.match(cli.stderr, /cannot list/);
-  for (const file of ["core/step.blood", "dev", "Dockerfile", "bench/Dockerfile"]) assert.equal(decide([file]).engine, true, file);
-  assert.equal(decide(["arena/index.js"]).run, true);
-  assert.equal(decide(["scenarios/lib.mjs"]).engine, false);
-  assert.equal(decide(["web/app.js", "README.md"]).run, false);
+const runsAll = { run: true, engine: true, tools: true };
+const flags = (files) => {
+  const { run, engine, tools } = decide(files);
+  return { run, engine, tools };
+};
+
+test("the engine, and what builds or checks it, makes everything run", () => {
+  const files = ["core/step.blood", "dev", "Dockerfile", "bench/Dockerfile", ".github/actions/toolchain/action.yml"];
+  for (const file of [...files, ".github/workflows/ci.yml", ".github/scripts/check-blood-lint.mjs"]) {
+    assert.deepEqual(flags([file]), runsAll, file);
+  }
+});
+
+test("the scenarios and the Arena run the behaviour scenarios and the tool tests, not the Blood checks", () => {
+  for (const file of ["scenarios/lib.mjs", "arena/index.js"]) {
+    assert.deepEqual(flags(["README.md", file]), { run: true, engine: false, tools: true }, file);
+  }
+});
+
+test("a file that a tool test reads runs the tool tests", () => {
+  const read = ["tools/gate/revert.mjs", ".github/dependabot.yml", ".claude/skills/release/SKILL.md", "web/build-site.mjs"];
+  for (const file of [...read, "LICENSE", "THIRD-PARTY-NOTICES.md"]) {
+    assert.deepEqual(flags([file]), { run: false, engine: false, tools: true }, file);
+  }
+});
+
+test("a page or a document change runs none of the three", () => {
+  const files = ["web/app.js", "web/home/index.html", "README.md", "docs/design.md", ".claude/skills/blood-lang/SKILL.md"];
+  assert.deepEqual(flags(files), { run: false, engine: false, tools: false });
+});
+
+test("everything runs on a push, and when the change cannot be listed", () => {
+  assert.equal(changedFiles("0".repeat(40), "HEAD"), null);
+  assert.equal(changedFiles("f".repeat(40), "HEAD"), null);
+  assert.deepEqual(flags(null), runsAll);
+  const cli = (base, event) =>
+    spawnSync(process.execPath, ["tools/gate/behaviour-needed.mjs", base, "HEAD"], {
+      encoding: "utf8",
+      env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_STEP_SUMMARY: "" },
+    });
+  const unreadable = cli("f".repeat(40), "pull_request");
+  assert.equal(unreadable.stdout, "run=true\nengine=true\ntools=true\n", unreadable.stderr);
+  assert.match(unreadable.stderr, /cannot list/);
+  // Nothing differs between HEAD and HEAD: only the push makes it run.
+  assert.equal(cli("HEAD", "push").stdout, "run=true\nengine=true\ntools=true\n");
+  assert.equal(cli("HEAD", "pull_request").stdout, "run=false\nengine=false\ntools=false\n");
+});
+
+test("the note for the job blood names what it skips", () => {
+  assert.match(bloodNote(decide(["web/app.js"])), /^Skipped: Blood check.*tests under tools\//);
+  assert.doesNotMatch(bloodNote(decide(["tools/gate/revert.mjs"])), /tests under/);
+  assert.match(bloodNote(decide(["core/step.blood"])), /^Nothing skipped/);
+});
+
+test("the job blood never puts its checks of every change behind a condition", () => {
+  const steps = readFileSync(".github/workflows/ci.yml", "utf8").split("\n  behaviour")[0].split(/\n(?=      - )/);
+  const always = ["Relative links", "Markdown lint", "Workflow files", "Secret scan"];
+  for (const name of always) {
+    const step = steps.find((text) => text.includes(`name: ${name}`));
+    assert.ok(step, name);
+    assert.doesNotMatch(step, /^\s+if:/m, name);
+  }
+});
+
+// The job `blood` leaves determinism to the job `behaviour`, so the baseline must keep requiring it.
+test("the baseline requires determinism", () => {
+  assert.equal(baseline.scenarios.determinism, "pass");
 });
 
 test("CI fails the defaults step when the base cannot be read", () => {
