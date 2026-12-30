@@ -69,8 +69,9 @@ function findChrome() {
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
-async function launch({ headless, allowSoftware }) {
+export async function launch({ headless, allowSoftware }) {
   const profile = mkdtempSync(join(tmpdir(), "ai-ant-capture-"));
+  const extraFlags = (process.env.CHROME_FLAGS || "").split(/\s+/).filter(Boolean);
   const flags = [
     `--user-data-dir=${profile}`,
     "--remote-debugging-port=0",
@@ -84,6 +85,7 @@ async function launch({ headless, allowSoftware }) {
     `--window-size=${WIDTH},${HEIGHT + 90}`,
     ...(headless ? ["--headless=new"] : []),
     ...(allowSoftware ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : []),
+    ...extraFlags,
     "about:blank",
   ];
   const chrome = spawn(findChrome(), flags, { stdio: "ignore" });
