@@ -51,7 +51,7 @@ test "turns: an ant leaves an edge, a corner and a wall without a jump in its he
     }
 }
 
-test "turns: an ant that picks up food turns round on the spot, at its own rate" {
+test "turns: an ant that picks up food turns round in a curve, at its own rate" {
     let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
         assert false
         return
@@ -67,7 +67,7 @@ test "turns: an ant that picks up food turns round on the spot, at its own rate"
     assert w.ant_state[0] == STATE_CARRY
     let from = w.ant_heading[0]
     let ticks = (std.f32.PI / turn_limit(w, 0u64) + 0.5f32).to_u32()
-    assert test_turns(mut w, ticks) < 0.01f32
+    assert test_turns(mut w, ticks) > 5.0f32
     let turned = (w.ant_heading[0] - from).abs()
     if turned > std.f32.PI { turned = std.f32.TAU - turned }
     assert turned > 2.6f32

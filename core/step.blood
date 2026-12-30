@@ -352,8 +352,8 @@ priv fn step_one_tick(mut w: World) {
         let nhx = w.cos_lut[nh_idx]
         let nhy = w.sin_lut[nh_idx]
 
-        // It turns round on the spot.
-        let step_d = if w_timer > BLOCKED { 0.0f32 } else { (0.35f32 + 0.65f32 * a_speed) * top_speed * temp_rate }
+        // An ant that turns round walks on, in a curve.
+        let step_d = (0.35f32 + 0.65f32 * a_speed) * top_speed * temp_rate
         let nx = x + nhx * step_d
         let ny = y + nhy * step_d
 
@@ -418,8 +418,9 @@ priv fn step_one_tick(mut w: World) {
                 }
             }
             // After a shorter step it walks on and follows the wall, or it could turn for ever in a gap.
+            // An ant that turns round goes on with that turn.
             if stuck {
-                w.ant_wall_timer[i] = BLOCKED
+                if w.ant_wall_timer[i] < BLOCKED { w.ant_wall_timer[i] = BLOCKED }
             } else if w.ant_wall_timer[i] == 0u8 {
                 w.ant_wall_timer[i] = 35u8
             }
