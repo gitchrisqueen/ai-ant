@@ -304,6 +304,18 @@ input[type="range"] {
   font-size: 12px;
 }
 
+/* A label with its menu in the settings column */
+.setting-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.setting-choice select {
+  min-height: 36px;
+  padding: 4px 10px;
+}
+
 /* The three first steps, and the line that labels the fast start */
 .first-steps {
   display: flex;
@@ -1878,6 +1890,10 @@ details.licence-link pre {
     min-height: 44px;
     min-width: 44px;
     touch-action: manipulation;
+  }
+
+  .setting-choice select {
+    min-height: 44px;
   }
 
   /* One row: name, pause, speed, menu. Everything else waits for the menu. */
