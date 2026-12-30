@@ -64,7 +64,7 @@ flowchart TB
   host --> page["web/<br>page"]
   host --> arena["arena/<br>matches and ratings"]
   host --> tests["scenarios/<br>behaviour tests"]
-  strategist["web/strategist/<br>optional AI model"] --> page
+  strategist["web/strategist/<br>scripted strategist"] --> page
 ```
 
 - The engine holds the world, the ants, two scent fields and the life cycle. Each ant decides with hand-written rules or a small neural network.
@@ -111,11 +111,9 @@ requests are handled.
 
 - It is a prototype. Blood is a pre-alpha language.
 - One queen lays every egg and workers never breed. Genes do not change over generations inside a colony. New queens, new nests and males are not built.
-- The nest view is a drawing made from the live counts. Ants do not dig.
+- In the nest view, the ants dig the tunnels. The rooms for food, brood and the queen are drawings made from the live counts. Digging is for show: it never changes what the ants on the field do.
 - Some modes in the page are marked as planned.
 - The phone layout was checked in browser emulation, not on a real phone.
-- The AI model for the strategist is off in the published page. A local build turns it on with
-  `AI_ANT_AI_MODELS=1 ./play --rebuild`. It needs WebGPU.
 - This grew from a Java program of 2009. The simulation does not repeat [what that program did](docs/2009-behaviour.md).
 
 ## Built with Blood
@@ -155,15 +153,6 @@ pub fn decide(kind: u32, genes: [f32], obs: [f32], mut act: [f32]) {
 ## Licence
 
 [MIT](LICENSE).
-
-The optional AI strategist is switched off in the published page. A local build that turns it on downloads
-models and runtimes only when you ask. They are not in this repository and keep their own licences:
-
-| Part | Licence |
-|---|---|
-| Models listed in [web/strategist/models.json](web/strategist/models.json) (Qwen3, Qwen2.5, SmolLM2) | Apache-2.0, as recorded in that file |
-| `@huggingface/transformers` and `@huggingface/transformers-structured-output` | Apache-2.0 |
-| `onnxruntime-web`, `@wllama/wllama` | MIT |
 
 The engine module includes parts of the Blood library, under its MIT licence: see
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The Blood toolchain is downloaded at build time.

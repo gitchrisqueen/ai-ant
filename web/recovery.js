@@ -6,7 +6,7 @@
 export const SECOND = 30; // ticks
 export const WINDOW_SECONDS = 30; // food is counted per 30 seconds
 export const COMPARE_SECONDS = 180;
-export const SMALL_COST = 0.9; // at this share of the untouched total or more, the cost was less than a tenth
+export const SMALL_COST = 0.9; // the research note counts the runs at this share of the copy's total or more
 export const ENOUGH_FOOD = 30; // in 30 seconds: below this a few loads decide the answer
 const ANT = 8; // floats in an ant record
 const RESTING = 2; // the state of an ant inside its nest
@@ -14,8 +14,9 @@ const CIRCLES = 4; // per colony, so a cut is at most 8 remove commands
 export const ENOUGH_OUTSIDE = 10; // fewer ants outside than this make no fair cut
 
 /**
- * At most `CIRCLES` circles for each colony that together hold about half of the ants outside, or null if
- * that cannot be done fairly. The engine's remove command takes every ant in its circle, of either colony
+ * At most `CIRCLES` circles for each colony that together hold about half of the ants outside. Returns
+ * { commands, outside, removed }, or { refused }: "few" if too few ants are outside, "unfair" if no such
+ * circles take close to half of them. The engine's remove command takes every ant in its circle, of either colony
  * and resting or not, so each circle stops short of the nearest resting ant and counts whoever is outside
  * in it. A circle is round the colony's ant outside that is farthest from its nest. One pass, no search.
  * `ants` and `count` are what readAnts filled in.
@@ -36,7 +37,7 @@ export function planCut(ants, count) {
     }
   }
   const outside = left.length;
-  if (outside < ENOUGH_OUTSIDE) return null;
+  if (outside < ENOUGH_OUTSIDE) return { refused: "few" };
   const targets = [Math.floor(left.filter((a) => a.colony === 0).length / 2), Math.floor(outside / 2)];
   const commands = [];
   for (const colony of [0, 1]) {
@@ -65,7 +66,7 @@ export function planCut(ants, count) {
     }
   }
   const share = (outside - left.length) / outside;
-  return share >= 0.4 && share <= 0.6 ? { commands, outside, removed: outside - left.length } : null;
+  return share >= 0.4 && share <= 0.6 ? { commands, outside, removed: outside - left.length } : { refused: "unfair" };
 }
 
 /**

@@ -12,6 +12,23 @@ export function clockTime(ticks) {
 export const linkGood = (endTick) => `The link is good. Replaying this colony up to ${clockTime(endTick)}.`;
 
 /**
+ * The line for the replay that a link started: it follows the replay to its end. Once the visitor has
+ * closed it, or something else has taken it, it stays as it is.
+ */
+export function linkReplay(endTick, line) {
+  let said = linkGood(endTick);
+  line.textContent = said;
+  const say = (text) => {
+    if (line.textContent === said) line.textContent = said = text;
+  };
+  return {
+    finished: (same) =>
+      say(same ? `This colony was replayed up to ${clockTime(endTick)}, as in the link.` : "The replay ended on a different world from the link's."),
+    stopped: () => say("The replay stopped because the colony was changed."),
+  };
+}
+
+/**
  * How far a check is after `ms` of it, and about how long is left, so that pressing Stop is an informed
  * choice. Tenths under 10%, so that a long check is seen to move.
  */

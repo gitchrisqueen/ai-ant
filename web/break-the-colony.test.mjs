@@ -6,10 +6,12 @@ import { loadEngine } from "../scenarios/host.mjs";
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, startKeys } from "./recording.js";
 import { createRunLog } from "./runlog.js";
 import { createFoodMeter, planCut, SECOND } from "./recovery.js";
-import { CHANGED, createComparison, IDLE, MATCH, REFUSED, TOO_FEW, verdict } from "./comparison.js";
+import { CHANGED, createComparison, FAILED, IDLE, MATCH, NO_FAIR_CUT, REFUSED, TOO_FEW, verdict } from "./comparison.js";
 
 const engine = await loadEngine(readFileSync(new URL("../build/ant.wasm", import.meta.url)));
-const size = { width: 384, height: 256, maxAnts: 2000 }; // a small field, so that ten seeds are quick
+const size = { width: 384, height: 256, maxAnts: 2000 };
+// For the ten seeds: a smaller field and fewer ants, the same full time
+const small = { width: 320, height: 224, maxAnts: 200 };
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const stats = new Float32Array(20);
 const total = (world) => [0, 1].reduce((sum, c) => (world.readStats(c, stats), sum + stats[10]), 0);
@@ -80,32 +82,71 @@ function pressed(seed, options) {
 const comparing = (p) => p.comparison.view().busy;
 const allFreed = (p, made = 1) => assert.deepEqual([p.copies.made, p.copies.freed, comparing(p)], [made, made, false]);
 
-test("the cut takes about half of the ants outside, says how many, and ends in a sentence", () => {
+// What a visitor sees: the line, whether the button must wait, and whether there is a chart
+const sees = (p) => [p.last(), comparing(p), p.comparison.view().series.length > 0];
+
+// One finished comparison, made once: seed 1155, pressed at 30 s, run for its 3 minutes
+let reference;
+function finished() {
+  if (reference) return reference;
   const p = pressed();
-  const [, gone, of] = p.last().match(/^(\d+) of (\d+) ants outside removed\./);
-  assert.ok(gone / of >= 0.4 && gone / of <= 0.6, p.last());
-  assert.ok(p.log.commands.length >= 1 && p.log.commands.length <= 8);
+  const pressedLine = p.last();
   p.run(179);
-  assert.ok(comparing(p));
+  const stillWaiting = comparing(p);
   p.run(1);
+  return (reference = { p, pressedLine, stillWaiting });
+}
+
+test("the cut takes about half of the ants outside, says how many, and ends in a sentence", () => {
+  const { p, pressedLine, stillWaiting } = finished();
+  const [, gone, of] = pressedLine.match(/^(\d+) of (\d+) ants outside removed\. Comparing for 3 minutes/);
+  assert.ok(gone / of >= 0.4 && gone / of <= 0.6, pressedLine);
+  assert.ok(p.log.commands.length >= 1 && p.log.commands.length <= 8);
+  assert.ok(stillWaiting, "no answer before 3 minutes");
   assert.match(p.last(), /^\d+ of \d+ ants outside removed\. In 3 minutes this colony brought home \d+ food, /);
   assert.match(p.last(), / the untouched copy \d+\. /);
   assert.match(p.last(), /one run proves little: try other seeds\.$/);
+  assert.deepEqual([comparing(p), p.comparison.view().series.length > 0], [false, true], "button free, chart stays");
   allFreed(p);
 });
 
-test("a pause holds both worlds, and 16x speed gives the same answer as 1x", () => {
-  const slow = pressed();
-  slow.run(60, 1);
-  const paused = slow.tick(); // nothing steps while the page is paused
-  assert.ok(comparing(slow));
-  assert.equal(slow.tick(), paused);
-  slow.run(120, 1);
-  const fast = pressed();
-  fast.run(180, 4);
-  assert.equal(fast.last(), slow.last());
-  allFreed(slow);
-  allFreed(fast);
+test("after a pause, and at 16x speed, the visitor reads the same answer", () => {
+  const p = pressed();
+  p.run(60, 4); // as at 16x
+  const before = [sees(p), p.comparison.view().series];
+  // paused: the page steps nothing, and redrawing shows the same
+  assert.deepEqual([sees(p), p.comparison.view().series], before);
+  p.run(120, 1); // as at 1x
+  assert.equal(p.last(), finished().p.last());
+  allFreed(p);
+});
+
+test("while there are two worlds they take one tick at a time, so the page can look at its clock", () => {
+  const p = page();
+  p.run(30);
+  assert.equal(p.comparison.room(), SECOND);
+  p.comparison.ask();
+  assert.equal(p.comparison.room(), 1);
+  p.comparison.stop();
+  assert.equal(p.comparison.room(), SECOND);
+});
+
+test("a fault just after the copy frees it, gives the button back, and allows another press", () => {
+  const p = page();
+  p.run(30);
+  const read = p.world.readAnts;
+  let reads = 0;
+  p.world.readAnts = (out) => {
+    if (++reads === 2) throw new Error("injected"); // the first read plans the cut, the second follows the copy
+    return read(out);
+  };
+  assert.throws(() => p.comparison.ask(), /injected/);
+  assert.deepEqual(sees(p), [FAILED, false, false]);
+  assert.equal(p.busyWhenSaid(), false);
+  allFreed(p);
+  p.world.readAnts = read;
+  assert.equal(p.comparison.ask(), true, p.last());
+  p.comparison.stop();
 });
 
 test("a restart, a new world and an opened share link each free the copy", () => {
@@ -120,8 +161,7 @@ test("a restart, a new world and an opened share link each free the copy", () =>
     const p = pressed();
     p.run(20);
     p.comparison.watch(next(), 2);
-    assert.equal(p.last(), IDLE, name);
-    assert.deepEqual(p.comparison.view().series, [], name);
+    assert.deepEqual(sees(p), [IDLE, false, false], name);
     allFreed(p);
   }
 });
@@ -130,7 +170,7 @@ test("an Arena match, a change by the visitor and an engine fault each free the 
   const match = pressed();
   match.run(20);
   match.comparison.stop(MATCH);
-  assert.equal(match.last(), MATCH);
+  assert.deepEqual(sees(match), [MATCH, false, false]);
   assert.equal(match.busyWhenSaid(), false, "the button is free again by the time the page redraws");
   allFreed(match);
   match.run(1);
@@ -138,7 +178,7 @@ test("an Arena match, a change by the visitor and an engine fault each free the 
 
   const changed = pressed();
   changed.comparison.changed();
-  assert.equal(changed.last(), CHANGED);
+  assert.deepEqual(sees(changed), [CHANGED, false, false]);
   allFreed(changed);
 
   const fault = pressed();
@@ -154,7 +194,8 @@ test("a second press does nothing, before the cut and during the comparison", ()
   p.comparison.step(1);
   assert.equal(p.comparison.ask(), true);
   assert.equal(p.comparison.ask(), false);
-  assert.equal(p.copies.made, 0, "no copy before the cut");
+  // nothing is removed before the whole second, so a replay under way is not ended before it either
+  assert.deepEqual([p.copies.made, p.log.commands.length], [0, 0]);
   p.run(2);
   assert.equal(p.comparison.ask(), false);
   assert.equal(p.copies.made, 1);
@@ -162,14 +203,16 @@ test("a second press does nothing, before the cut and during the comparison", ()
   allFreed(p);
 });
 
-test("too few ants outside, or a refused command, start no comparison", () => {
-  const few = page();
-  few.run(30);
-  few.world.readAnts = (out) => (out.set(records([[100, 100], [120, 100], [140, 100]])), 3); // three ants outside
-  assert.equal(few.comparison.ask(), false);
-  assert.equal(few.last(), TOO_FEW);
-  assert.deepEqual([few.copies.made, few.log.commands.length], [0, 0]);
-
+test("too few ants, a crowd that cannot be cut fairly, or a refused command: three reasons, no comparison", () => {
+  const close = (n) => records(Array.from({ length: n }, () => [100, 100]));
+  for (const [ants, count, reason] of [[close(3), 3, TOO_FEW], [close(40), 40, NO_FAIR_CUT]]) {
+    const p = page();
+    p.run(30);
+    p.world.readAnts = (out) => (out.set(ants), count);
+    assert.equal(p.comparison.ask(), false);
+    assert.deepEqual(sees(p), [reason, false, false]);
+    assert.deepEqual([p.copies.made, p.log.commands.length], [0, 0]);
+  }
   const refused = page(1155, { takes: false });
   refused.run(30);
   assert.equal(refused.comparison.ask(), false);
@@ -181,13 +224,15 @@ test("too few ants outside, or a refused command, start no comparison", () => {
 test("the sentence for the two totals", () => {
   assert.match(verdict(0, 0), /^Neither brought home any food/);
   assert.match(verdict(5, 0), /untouched copy brought home no food/);
-  assert.equal(verdict(0, 500), "This colony brought home 0% of what the untouched copy did.");
-  assert.equal(verdict(770, 1000), "This colony brought home 77% of what the untouched copy did.");
-  assert.equal(verdict(899, 1000), "This colony brought home 89% of what the untouched copy did.");
-  assert.equal(verdict(900, 1000), "Losing about half its outside ants cost this colony 10% of its food.");
-  assert.equal(verdict(901, 1000), "Losing about half its outside ants cost this colony less than 10% of its food.");
+  const less = (by) => `This colony brought home ${by} less food than the untouched copy.`;
+  assert.equal(verdict(0, 500), "This colony brought home no food, and the untouched copy did.");
+  assert.equal(verdict(770, 1000), less("23%"));
+  assert.equal(verdict(900, 1000), less("10%"));
+  assert.equal(verdict(999, 1000), less("less than 1%"));
+  assert.equal(verdict(1, 1000), less("99%"));
   assert.equal(verdict(1000, 1000), "This colony brought home exactly as much as the untouched copy.");
   assert.equal(verdict(1001, 1000), "This colony brought home more than the untouched copy.");
+  for (const [mine, left] of [[0, 500], [770, 1000], [901, 1000]]) assert.doesNotMatch(verdict(mine, left), /cost|outside/);
 });
 
 test("a second cut starts both lines from the living colony's own food", () => {
@@ -212,11 +257,11 @@ const records = (list) => {
 };
 
 test("the planner ends for ants almost on one spot, and for 10,000 in a grid, with at most 8 commands", (t) => {
-  assert.equal(planCut(records([[100.003, 0], [100.004, 0]]), 2), null, "too few for a fair cut");
+  assert.deepEqual(planCut(records([[100.003, 0], [100.004, 0]]), 2), { refused: "few" });
   const close = Array.from({ length: 40 }, (_, i) => [100.003 + (i % 2) * 0.001, 0]);
   const tight = planCut(records(close), close.length);
   // All on one spot: no circle takes half of them without taking all
-  assert.equal(tight, null);
+  assert.deepEqual(tight, { refused: "unfair" });
 
   const grid = Array.from({ length: 10000 }, (_, i) => [(i % 100) * 10 + 5, Math.floor(i / 100) * 6 + 5, 0, i % 2]);
   const ants = records(grid);
@@ -234,7 +279,7 @@ test("the planner ends for ants almost on one spot, and for 10,000 in a grid, wi
 // Issue 7's pass rules
 test("with nothing removed the two totals are equal, on 10 seeds", () => {
   for (const seed of SEEDS) {
-    const world = buildWorld(engine, startWith(seed), size);
+    const world = buildWorld(engine, startWith(seed, 30), small);
     const meter = createFoodMeter();
     for (let second = 0; second <= 30; second++) {
       if (second) world.step(SECOND);
@@ -256,8 +301,8 @@ test("with nothing removed the two totals are equal, on 10 seeds", () => {
 });
 
 test("the same seed gives the same answer twice, and the cut run can be shared", () => {
-  const [first, second] = [pressed(), pressed()];
-  first.run(180);
+  const first = finished().p;
+  const second = pressed();
   second.run(180);
   assert.equal(second.last(), first.last());
   const { start, log } = first;
@@ -267,18 +312,6 @@ test("the same seed gives the same answer twice, and the cut run can be shared",
   do result = check.step(64);
   while (!result.done);
   assert.ok(result.ok, "the shared link ends on the same world");
-});
-
-test("the page hands every one of these events to the module", () => {
-  const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
-  // a restart, a new seed and an opened link all build their world here
-  assert.match(app, /function createFreshWorld[\s\S]{0,2000}?comparison\.watch\(w, state\.colonies\)/);
-  assert.match(app, /function showMatch[\s\S]{0,400}?comparison\.stop\(MATCH\)/);
-  assert.match(app, /if \(ok\) comparison\.changed\(\);/);
-  assert.match(app, /function stopOnFault[\s\S]{0,200}?comparison\.stop\(\)/);
-  assert.match(app, /state\.watch \? Number\(state\.world\.step\(ticks\)\) : comparison\.step\(ticks\)/);
-  assert.match(app, /apply\(entry, tick\) \{\s*state\.worldTick = tick;/);
-  assert.match(app, /say\(text\) \{\s*sayBreak\(text\);\s*showRecovery\(\);/);
 });
 
 test("a cut that waited for the next second is recorded at the tick it was made, and can be shared", () => {

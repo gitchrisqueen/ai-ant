@@ -1,12 +1,15 @@
 // "Break the colony": when the food is noted, when the world is copied and the cut made, when the copy
 // steps, and when it is freed. No DOM here, so the page and the tests use the same steps.
 
-import { COMPARE_SECONDS, createFoodMeter, ENOUGH_FOOD, planCut, SECOND } from "./recovery.js";
+import { COMPARE_SECONDS, createFoodMeter, ENOUGH_FOOD, ENOUGH_OUTSIDE, planCut, SECOND } from "./recovery.js";
 
 export const IDLE = "See what it costs in food, against a copy left alone.";
 export const CHANGED = "You changed the colony, so the comparison stopped.";
 export const MATCH = "A match was opened, so the comparison stopped.";
-export const TOO_FEW = "Too few ants are outside for a fair cut. Nothing was removed.";
+export const TOO_FEW = `Fewer than ${ENOUGH_OUTSIDE} ants are outside, too few for a fair cut. Nothing was removed.`;
+export const NO_FAIR_CUT =
+  "No circles would take close to half of the ants outside without reaching into a nest or taking far too many. Nothing was removed.";
+export const FAILED = "The cut failed, so there is no comparison.";
 export const REFUSED = "The engine refused a removal, so there is no comparison.";
 export const NO_COPY = "The colony could not be copied, so nothing was removed.";
 const DRIFT = "Two copies drift apart after any change, even one ant, so one run proves little: try other seeds.";
@@ -18,10 +21,10 @@ export function verdict(mine, left) {
   if (!left) return "The untouched copy brought home no food, so there is no share to work out.";
   if (mine > left) return "This colony brought home more than the untouched copy.";
   if (mine === left) return "This colony brought home exactly as much as the untouched copy.";
-  const lost = "Losing about half its outside ants cost this colony";
-  if (mine * 10 > left * 9) return `${lost} less than 10% of its food.`;
-  if (mine * 10 === left * 9) return `${lost} 10% of its food.`;
-  return `This colony brought home ${Math.floor((100 * mine) / left)}% of what the untouched copy did.`;
+  // What was measured, and no cause: two copies drift apart whatever was removed
+  const less = (100 * (left - mine)) / left;
+  const shown = less < 1 ? "less than 1%" : `${Math.min(99, Math.round(less))}%`;
+  return mine ? `This colony brought home ${shown} less food than the untouched copy.` : "This colony brought home no food, and the untouched copy did.";
 }
 
 /**
@@ -87,31 +90,37 @@ export function createComparison({ apply, say = () => {} }) {
     asked = false;
     if (!enoughFood()) return;
     const plan = planCut(ants, world.readAnts(ants));
-    if (!plan) return say(TOO_FEW);
+    if (plan.refused) return say(plan.refused === "few" ? TOO_FEW : NO_FAIR_CUT);
     try {
       twin = world.copy();
     } catch {
       return say(NO_COPY);
     }
-    const before = outside();
-    let taken = true;
     let done = false;
-    cutting = true;
     try {
+      const before = outside();
+      let taken = true;
+      cutting = true;
       for (const command of plan.commands) taken = apply(command, tick) && taken;
+      cutting = false;
+      const gone = before - outside();
+      removed = `${gone} of ${before} ants outside removed.`;
+      if (!taken || !gone) {
+        free();
+        say(gone ? `${removed} ${REFUSED}` : `${REFUSED} Nothing was removed.`);
+      } else {
+        meter().cutNow();
+        say(`${removed} Comparing for ${COMPARE_SECONDS / 60} minutes with a copy left alone…`);
+      }
       done = true;
     } finally {
       cutting = false;
-      if (!done) free();
+      if (!done) {
+        meter().drop();
+        free();
+        say(FAILED);
+      }
     }
-    const gone = before - outside();
-    removed = `${gone} of ${before} ants outside removed.`;
-    if (!taken || !gone) {
-      free();
-      return say(gone ? `${removed} ${REFUSED}` : `${REFUSED} Nothing was removed.`);
-    }
-    meter().cutNow();
-    say(`${removed} Comparing for ${COMPARE_SECONDS / 60} minutes with a copy left alone…`);
   }
 
   // At every whole second: note the food, make a cut that waits, and end a comparison that has its answer
@@ -153,8 +162,11 @@ export function createComparison({ apply, say = () => {} }) {
         }
       }
     },
-    /** How many ticks may run before the next whole second. */
-    room: () => SECOND - (tick % SECOND),
+    /**
+     * How many ticks may run at once: up to the next whole second, and only one while there are two worlds,
+     * so that the page looks at its clock after every tick of the pair.
+     */
+    room: () => (twin ? 1 : SECOND - (tick % SECOND)),
     /** The press. Returns whether a cut was made or is about to be. A second press does nothing. */
     ask() {
       if (asked || twin || !enoughFood()) return false;

@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 import { loadEngine } from "../scenarios/host.mjs";
 import { createPending } from "./pending.js";
 import { dropMatchAddress } from "./arena-match.js";
-import { clockTime, howFar, leaveLink, linkGood, SAME_COLONY, sayCopied, tabStops } from "./link-notice.js";
-import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, readRecording, SETTINGS, startKeys } from "./recording.js";
+import { clockTime, howFar, leaveLink, linkGood, linkReplay, SAME_COLONY, sayCopied, tabStops } from "./link-notice.js";
+import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, readRecording, SETTINGS, startKeys, withDigging } from "./recording.js";
 import { createReplay, createRunLog, runCommand, stepFrame } from "./runlog.js";
 
 const engine = await loadEngine(readFileSync(new URL("../build/ant.wasm", import.meta.url)));
@@ -135,18 +135,19 @@ test("the visitor's accepted change ends a check under way", () => {
 });
 
 test("digging is a setting that a file may leave out, and is refused while the engine has none", () => {
-  assert.deepEqual(SETTINGS[21], { lo: 0, hi: 3, whole: true, first: true, missing: 0 });
+  assert.deepEqual(SETTINGS[21], { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true });
   const read = (saved) => readRecording(JSON.stringify(saved), size);
   assert.equal(read(blank).saved.start.keys[21], undefined);
   const digging = (value) => ({ ...blank, start: { ...blank.start, keys: { ...keys, 21: value } } });
-  for (const bad of [-1, 4, 1.5, "1"]) assert.match(read(digging(bad)).error, /world settings/, String(bad));
+  for (const bad of [-1, 2, 1.5, "1"]) assert.match(read(digging(bad)).error, /world settings/, String(bad));
   const set = { type: "set", colony: 0, key: 21, value: 1 };
-  assert.match(read({ ...blank, endTick: 9, commands: [{ ...set, tick: 1 }] }).error, /before the first step/);
+  // as on main: digging is a start setting, never a command
+  assert.match(read({ ...blank, endTick: 9, commands: [{ ...set, tick: 0 }] }).error, /setting out of range/);
   const world = buildWorld(engine, startWith(1), size);
   const engineDigs = world.set(0, 21, 1);
   world.free();
   if (engineDigs) return;
-  for (const saved of [digging(1), { ...blank, commands: [{ ...set, tick: 0 }] }]) {
+  for (const saved of [digging(1)]) {
     const result = createCheck(engine, read(saved).saved, size).step(4);
     assert.deepEqual([result.done, result.ok], [true, false]);
     assert.match(result.why, /digging/);
@@ -226,14 +227,15 @@ test("a check that throws is freed and leaves nothing under way", async () => {
   assert.equal(freed, 2);
 });
 
-test("a new world holds a setting from the table only if the loaded engine knows it", () => {
-  const knowing = (digs) => ({ create: () => ({ set: (_colony, key) => key !== 21 || digs, free() {} }) });
-  assert.deepEqual(Object.keys(startKeys(knowing(false), size)), ["1", "2", "3", "4", "5", "6", "7", "9"]);
-  assert.equal(startKeys(knowing(true), size)[21], 0);
-  // what the page starts with is what the engine takes
-  const world = buildWorld(engine, { ...startWith(1), keys: startKeys(engine, size) }, size);
-  assert.ok(world);
-  world.free();
+test("a new world starts without digging, which the page adds by the visitor's choice", () => {
+  assert.deepEqual(Object.keys(startKeys()), ["1", "2", "3", "4", "5", "6", "7", "9"]);
+  assert.equal(withDigging(startKeys(), true)[21], 1);
+  assert.equal(21 in withDigging(startKeys(), false), false);
+  for (const dig of [false, true]) {
+    const world = buildWorld(engine, { ...startWith(1), keys: withDigging(startKeys(), dig) }, size);
+    assert.ok(world);
+    world.free();
+  }
 });
 
 test("an oversized link that is otherwise a good recording is refused", () => {
@@ -275,7 +277,6 @@ test("a check says how far it is, and a good link the time it replays to, as the
   assert.equal(howFar(54000, 108000, 20000), "50% checked, about 20 s left");
   assert.equal(clockTime(470), "0:15");
   assert.equal(linkGood(108000), "The link is good. Replaying this colony up to 60:00.");
-  assert.match(source("app.js"), /linkStatus\.textContent = linkGood\(read\.saved\.endTick\)/);
   assert.match(source("app.js"), /metricTime\.textContent = `\$\{clockTime\(tick\)\}/);
 });
 
@@ -337,4 +338,28 @@ test("Tab goes round the notice's buttons as well as the sheet's controls", () =
   const stops = tabStops(root(control("speed"), folded), root(control("Stop"), control("Close", false)));
   assert.deepEqual(stops.map((el) => el.name), ["speed", "Stop"]);
   assert.match(source("app.js"), /tabStops\(settings, document\.getElementById\("link-notice"\)\)/);
+});
+
+test("the line follows a link's replay to its end, or to the change that stopped it", () => {
+  const line = { textContent: "" };
+  const replay = linkReplay(470, line);
+  assert.equal(line.textContent, "The link is good. Replaying this colony up to 0:15.");
+  replay.finished(true);
+  assert.equal(line.textContent, "This colony was replayed up to 0:15, as in the link.");
+  linkReplay(470, line).stopped();
+  assert.equal(line.textContent, "The replay stopped because the colony was changed.");
+  linkReplay(470, line).finished(false);
+  assert.match(line.textContent, /different world/);
+  // A replay of no ticks is over as soon as it starts: nothing is left saying that it runs
+  linkReplay(0, line).finished(true);
+  assert.doesNotMatch(line.textContent, /Replaying/);
+});
+
+test("a closed or replaced line is not brought back by the replay's end", () => {
+  const line = { textContent: "" };
+  const replay = linkReplay(470, line);
+  line.textContent = "";
+  replay.finished(true);
+  replay.stopped();
+  assert.equal(line.textContent, "");
 });

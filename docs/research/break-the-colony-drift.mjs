@@ -44,7 +44,7 @@ function share(seed, cut, remove) {
 // The page's own cut. If it refuses a world as unfair, the script stops: no run is left out of the count.
 function half(count) {
   const plan = planCut(ants, count);
-  if (!plan) throw new Error("no fair cut in this world");
+  if (plan.refused) throw new Error(`no cut in this world: ${plan.refused}`);
   return plan.commands;
 }
 const removals = { half: ["about half of the ants outside", half], one: ["one ant", oneAnt] };
