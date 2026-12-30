@@ -105,6 +105,51 @@ function writtenTwice(json) {
 
 const refuse = (...errors) => ({ ok: false, entry: null, defaulted: [], errors });
 
+// A strategy with rules (entry format 2). The format's checker decides; each of its faults is said as one sentence.
+const STRATEGY_FIELDS = Object.freeze(["format", "name", "author", "why", "body", "start", "nest"]);
+const BODY_NAMES = Object.freeze(["speed", "scent", "sense_distance"]);
+const SENSE_NAMES = "hungry_larvae, store_per_ant, income_per_ant or losses";
+const SHARE = '{"outside": a number from 0 to 1}';
+const FAULTS = Object.freeze([
+  [/^format must be 2$/, () => 'Set "format" to the number 2.'],
+  [/^name is /, () => 'Write "name" as 1 to 64 plain characters on one line.'],
+  [/^why is /, () => 'Make "why" at most 500 characters.'],
+  [/^body: unknown/, () => 'Write "body" with only "speed", "scent" and "sense_distance".'],
+  [/^body: (\w+) is 0 to (\d)$/, (name, max) => `Set body "${name}" to a number from 0 to ${max}.`],
+  [/^start needs/, () => `Write "start" as ${SHARE}.`],
+  [/^nest: a list/, () => 'Write "nest" as a list of at most 4 rules.'],
+  [/^nest\[(\d)\]: unknown field/, (n) => `In rule ${+n + 1}, use only "if", "do", "for" and "why".`],
+  [/^nest\[(\d)\]: needs/, (n) => `Give rule ${+n + 1} one or two conditions in "if".`],
+  [/^nest\[(\d)\]: cannot read/, (n) =>
+    `In rule ${+n + 1}, write each condition like "store_per_ant < 0.5": ${SENSE_NAMES}, then < or >, then a number.`],
+  [/^nest\[(\d)\]: "do"/, (n) => `In rule ${+n + 1}, write "do" as ${SHARE}.`],
+  [/^nest\[(\d)\]: "for"/, (n) => `In rule ${+n + 1}, set "for" to a number of seconds from 0 to 60.`],
+  [/^nest\[(\d)\]: "why"/, (n) => `In rule ${+n + 1}, make "why" at most 200 characters.`],
+]);
+
+function sentence(fault) {
+  for (const [pattern, say] of FAULTS) {
+    const found = pattern.exec(fault);
+    if (found) return say(...found.slice(1));
+  }
+  return "The setup is too large. Use shorter text.";
+}
+
+function convertStrategy(json, answer, checkEntry) {
+  if (answer.format !== 2) return refuse('Set "format" to the number 2.');
+  const unknown = Object.keys(answer).find((key) => !STRATEGY_FIELDS.includes(key));
+  if (unknown !== undefined) {
+    return refuse(`Remove the unknown field ${label(unknown)}; the fields are ${STRATEGY_FIELDS.join(", ")}.`);
+  }
+  for (const [key, unwanted] of [["name", CONTROL], ["why", UNSEEN]]) {
+    if (typeof answer[key] === "string" && unwanted.test(answer[key])) return refuse(BAD_TEXT[key]);
+  }
+  const checked = checkEntry(json);
+  if (!checked.ok) return refuse(sentence(checked.errors[0]));
+  const defaulted = BODY_NAMES.filter((name) => !has(checked.entry.body, name));
+  return { ok: true, entry: { ...checked.entry, author: ANSWER_AUTHOR }, defaulted, errors: [] };
+}
+
 /**
  * Converts an assistant's answer. Returns { ok: true, entry, defaulted, errors: [] }, where `defaulted` names the
  * numbers that were left out, or { ok: false, entry: null, defaulted: [], errors } with what to change.
@@ -119,6 +164,7 @@ export function convertAnswer(text, checkEntry) {
   if (error) return refuse(error);
   const repeated = writtenTwice(json);
   if (repeated !== null) return refuse(`The name ${label(repeated)} is written twice. Write each name once.`);
+  if (answer.format === 2 || has(answer, "nest")) return convertStrategy(json, answer, checkEntry);
 
   const errors = [];
   for (const key of Object.keys(answer)) {
@@ -174,7 +220,11 @@ export function convertAnswer(text, checkEntry) {
   return { ok: true, entry: checked.entry, defaulted, errors: [] };
 }
 
-/** The 11 numbers of an entry made by convertAnswer, as "name value" in the table's order. */
+/** The numbers of an entry made by convertAnswer, as "name value": 11, or a strategy's body, share and rules. */
 export function numbersOf(entry) {
+  if (entry.format === 2) {
+    const body = BODY_NAMES.map((name) => `${name} ${entry.body[name] ?? OPTIONS.find((o) => o.name === name).def}`);
+    return [...body, `outside ${entry.start.outside}`, `rules ${entry.nest.length}`];
+  }
   return OPTIONS.map((o) => `${o.name} ${o.gene !== undefined ? (entry.genes?.[o.gene] ?? o.def) : entry.settings[o.setting]}`);
 }

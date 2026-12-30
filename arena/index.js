@@ -2,6 +2,8 @@
 // Runs in both Node.js and browsers (including file:// pages) with zero external dependencies.
 // Uses the engine object returned by loadEngine() from scenarios/host.mjs (never touches WASM memory directly).
 
+import { BODY, DECIDE_TICKS, STATS_NEEDED, nestRules, readEntry } from "./scoring/rules.mjs";
+
 export const ENTRY_FORMAT = 1;
 export const RESULTS_FORMAT = 1;
 export const GENE_COUNT = 72;
@@ -311,7 +313,34 @@ export function geneRange(index) {
   throw new RangeError(`gene index out of range: ${index}`);
 }
 
+// A strategy with rules (entry format 2): arena/scoring/rules.mjs checks it. One order of names, so one hash.
+const why = (text) => (text === undefined ? {} : { why: text });
+const strategyOf = ({ name, author = "unknown", why: reason, body, start, nest }) => ({
+  format: 2,
+  name,
+  author,
+  ...why(reason),
+  body: Object.fromEntries(
+    Object.keys(BODY).filter((k) => Object.hasOwn(body, k)).map((k) => [k, normalizeZero(body[k])]),
+  ),
+  start: { outside: normalizeZero(start.outside) },
+  nest: nest.map((rule) => ({
+    if: [...rule.if],
+    do: { outside: normalizeZero(rule.do.outside) },
+    ...(rule.for === undefined ? {} : { for: normalizeZero(rule.for) }),
+    ...why(rule.why),
+  })),
+});
+
+function checkStrategy(source) {
+  const checked = readEntry(source);
+  if (!checked.ok) return fail(checked.errors, checked.errors.map(() => ({ code: "invalid_value", field: null })));
+  const entry = strategyOf(JSON.parse(source));
+  return { ok: true, entry, hash: hashEntry(entry), errors: [], issues: [], error: null };
+}
+
 export function canonicalEntryJson(entry) {
+  if (entry.format === 2) return JSON.stringify(strategyOf(entry));
   const out = {
     format: entry.format,
     name: entry.name,
@@ -397,6 +426,13 @@ export function checkEntry(json) {
   }
 
   if (!isPlainObject(raw)) return failOne("not_object", "Entry must be a plain JSON object.");
+  if (raw.format === 2 && ["body", "start", "nest"].some((key) => hasOwn(raw, key))) {
+    try {
+      return checkStrategy(typeof json === "string" ? json : JSON.stringify(raw));
+    } catch {
+      return failOne("invalid_value", "Entry cannot be read.");
+    }
+  }
 
   // Reject any unexpected keys (including __proto__, constructor, etc.).
   const allowedTop = new Set(ALLOWED_ENTRY_KEYS);
@@ -664,6 +700,18 @@ function checkMaxAnts(value) {
 }
 
 /**
+ * The rules number of a match of these entries: 2 turns keys 23, 24 and 25 on, and a strategy with rules needs it.
+ * `asked` is what a results file or a tournament says, if it says anything.
+ */
+export function rulesNumber(entries, asked) {
+  const strategy = entries.some((entry) => entry?.format === 2);
+  const rules = asked ?? (strategy ? 2 : 1);
+  if (rules !== 1 && rules !== 2) throw new RangeError("The rules number is 1 or 2.");
+  if (strategy && rules !== 2) throw new Error("A strategy with rules is played with rules 2.");
+  return rules;
+}
+
+/**
  * Create a steppable two-colony match between entry `a` (colony 0) and entry `b` (colony 1).
  * `module` is the engine object returned by loadEngine() from scenarios/host.mjs.
  * Returns { step(maxTicks) -> { done, ticksDone, ticksTotal }, result(), cancel(), world }.
@@ -691,6 +739,14 @@ export function createMatch(module, a, b, options = {}) {
       ? null
       : checkInt("startingAdults", options.startingAdults, 1, 10000);
   const worldSettings = normalizeWorldSettings(options.worldSettings);
+  const rules = rulesNumber([checkA.entry, checkB.entry], options.rules);
+  if (rules === 2 && startingAdults !== null) {
+    throw new Error("startingAdults cannot be used with rules 2: the price of an ant decides how many start.");
+  }
+  // What the engine needs of each side. A format 2 entry is compiled by its checker.
+  const sides = [checkA.entry, checkB.entry].map((entry) =>
+    entry.format === 2 ? readEntry(canonicalEntryJson(entry)) : { ...entry, nest: [] },
+  );
   const keepWorld = options.keepWorld === true;
 
   const setupStartMs = nowMs();
@@ -700,8 +756,8 @@ export function createMatch(module, a, b, options = {}) {
     height,
     maxAnts,
     colonies: 2,
-    brain0: checkA.entry.brain,
-    brain1: checkB.entry.brain,
+    brain0: sides[0].brain,
+    brain1: sides[1].brain,
   });
   if (!world) {
     throw new Error(
@@ -737,44 +793,49 @@ export function createMatch(module, a, b, options = {}) {
       }
     }
 
-    // 3. Colony 0 (entry A) founder genes and per-colony settings (5..7).
-    if (checkA.entry.genes !== undefined) {
-      const ok = world.setFounder(0, Float32Array.from(checkA.entry.genes));
-      if (!ok) {
-        throw new Error(`world.setFounder failed for colony 0 ("${checkA.entry.name}").`);
-      }
-    }
-    if (checkA.entry.settings !== undefined) {
-      for (const key of ALLOWED_ENTRY_SETTING_KEYS) {
-        if (Object.prototype.hasOwnProperty.call(checkA.entry.settings, key)) {
-          const ok = world.set(0, Number(key), checkA.entry.settings[key]);
-          if (!ok) {
-            throw new Error(`world.set failed for colony 0 key ${key}.`);
-          }
-        }
+    // 3. Keys 23 to 25 before the founders: they set how many ants start.
+    if (rules === 2) {
+      for (const key of [23, 24, 25]) {
+        if (!world.set(0, key, 1)) throw new Error(`world.set failed for world key ${key} = 1.`);
       }
     }
 
-    // 4. Colony 1 (entry B) founder genes and per-colony settings (5..7).
-    if (checkB.entry.genes !== undefined) {
-      const ok = world.setFounder(1, Float32Array.from(checkB.entry.genes));
-      if (!ok) {
-        throw new Error(`world.setFounder failed for colony 1 ("${checkB.entry.name}").`);
+    // 4. Founder genes and per-colony settings (5..7): colony 0 (entry A), then colony 1 (entry B).
+    sides.forEach((side, colony) => {
+      const name = [checkA, checkB][colony].entry.name;
+      if (side.genes !== undefined && !world.setFounder(colony, Float32Array.from(side.genes))) {
+        throw new Error(`world.setFounder failed for colony ${colony} ("${name}").`);
       }
-    }
-    if (checkB.entry.settings !== undefined) {
       for (const key of ALLOWED_ENTRY_SETTING_KEYS) {
-        if (Object.prototype.hasOwnProperty.call(checkB.entry.settings, key)) {
-          const ok = world.set(1, Number(key), checkB.entry.settings[key]);
-          if (!ok) {
-            throw new Error(`world.set failed for colony 1 key ${key}.`);
+        if (side.settings !== undefined && Object.prototype.hasOwnProperty.call(side.settings, key)) {
+          if (!world.set(colony, Number(key), side.settings[key])) {
+            throw new Error(`world.set failed for colony ${colony} key ${key}.`);
           }
         }
       }
-    }
+    });
   } catch (err) {
     freeOnce();
     throw err;
+  }
+
+  // Each rule's share is swapped for its place, so that the interpreter's answer says which rule is on.
+  const deciders = sides.map(({ nest, start }) =>
+    nest.length ? nestRules({ nest: nest.map((rule, i) => ({ ...rule, outside: i })), start: { outside: -1 } }) : null,
+  );
+  const ruleOn = sides.map(() => undefined);
+  const senses = new Float32Array(STATS_NEEDED);
+  function decide() {
+    deciders.forEach((read, colony) => {
+      if (!read) return;
+      world.readStats(colony, senses);
+      const [[key, place]] = read(senses, world.readWaiting(colony));
+      ruleOn[colony] = place < 0 ? null : place;
+      const { start, nest } = sides[colony];
+      if (!world.set(colony, key, place < 0 ? start.outside : nest[place].outside)) {
+        throw new Error(`world.set failed for colony ${colony} key ${key}.`);
+      }
+    });
   }
 
   let elapsedMs = Math.max(0, nowMs() - setupStartMs);
@@ -809,6 +870,7 @@ export function createMatch(module, a, b, options = {}) {
     const scored = scoreColonies(rawA, rawB);
 
     cachedResult = {
+      rules,
       seed,
       ticks: finalTicks,
       width,
@@ -849,9 +911,13 @@ export function createMatch(module, a, b, options = {}) {
       readThings: (out) => world.readThings(out),
       readField: (colony, channel, out) => world.readField(colony, channel, out),
       readStats: (colony, out) => world.readStats(colony, out),
+      readWaiting: (colony) => world.readWaiting(colony),
       readGenes: (id, out) => world.readGenes(id, out),
       readQueen: (colony, out) => world.readQueen(colony, out),
     },
+
+    /** The place of the rule that is on: null for none, undefined for a colony without rules or before a step. */
+    ruleOn: (colony) => ruleOn[colony],
 
     step(maxTicks = ticksTotal - ticksDone) {
       if (cancelled) {
@@ -866,7 +932,16 @@ export function createMatch(module, a, b, options = {}) {
 
       const stepStart = nowMs();
       try {
-        finalTicks = Number(world.step(toRun));
+        if (!deciders.some(Boolean)) finalTicks = Number(world.step(toRun));
+        else {
+          // Rules are read every DECIDE_TICKS, the first time before the first step, however the match is stepped.
+          for (let at = ticksDone, end = ticksDone + toRun; at < end; ) {
+            if (at % DECIDE_TICKS === 0) decide();
+            const run = Math.min(end - at, DECIDE_TICKS - (at % DECIDE_TICKS));
+            finalTicks = Number(world.step(run));
+            at += run;
+          }
+        }
       } catch (err) {
         freeOnce();
         throw err;
@@ -1483,6 +1558,7 @@ export function runTournament(module, entries, options = {}) {
       ? null
       : checkInt("startingAdults", options.startingAdults, 1, 10000);
   const worldSettings = normalizeWorldSettings(options.worldSettings);
+  const rules = rulesNumber(validated.map((item) => item.entry), options.rules);
 
   const matches = [];
   let totalMatchMs = 0;
@@ -1504,6 +1580,7 @@ export function runTournament(module, entries, options = {}) {
             ticks,
             startingAdults,
             worldSettings,
+            rules,
           });
           totalMatchMs += m.durationMs;
           matches.push({
@@ -1551,6 +1628,7 @@ export function runTournament(module, entries, options = {}) {
     maxAnts,
     ticks,
     worldSettings,
+    rules,
   };
   if (startingAdults !== null) {
     matchSettings.startingAdults = startingAdults;
@@ -1773,6 +1851,13 @@ export function validateResultsSchedule(results, actualModuleSha) {
     }
   }
 
+  // One ranking has one rules number. A file without one is rules 1.
+  try {
+    rulesNumber(validatedEntries.map((item) => item.entry), results.matchSettings.rules ?? 1);
+  } catch (err) {
+    errors.push(err.message);
+  }
+
   return {
     ok: errors.length === 0,
     errors,
@@ -1858,6 +1943,7 @@ export function verifyResults(module, results, options = {}) {
       ticks: ms.ticks,
       startingAdults: ms.startingAdults ?? null,
       worldSettings: ms.worldSettings,
+      rules: ms.rules ?? 1,
     });
     replayedMatches.push({
       index: idx,

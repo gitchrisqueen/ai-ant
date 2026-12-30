@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "name": "steady-forager",
+  "body": { "speed": 0.6, "scent": 1, "sense_distance": 0.5 },
+  "start": { "outside": 0.5 },
+  "nest": [
+    { "if": ["losses > 2"], "do": { "outside": 0.25 }, "for": 20, "why": "Ants are dying early, so bring them home to eat." },
+    { "if": ["hungry_larvae > 0.3"], "do": { "outside": 0.3 }, "for": 10, "why": "Larvae wait for nurses, so keep more ants at home." },
+    { "if": ["store_per_ant < 0.5", "income_per_ant < 1"], "do": { "outside": 0.8 }, "for": 10, "why": "Stores and income are low, so send more ants to search." },
+    { "if": ["store_per_ant > 2"], "do": { "outside": 0.35 }, "for": 15, "why": "Food is plentiful, so stay home and raise more ants." }
+  ],
+  "why": "A medium body keeps ant numbers high while still making trips. Rules protect ants and larvae first, then push foraging only when food runs low."
+}
