@@ -1,22 +1,21 @@
 # Room in the nest: food, brood, nurses
 
-For [issue 29](https://github.com/gitchrisqueen/ai-ant/issues/29). Proposed, not built. Each result pair is worlds
-2001 to 2010 / 3001 to 3010.
+For [issue 29](https://github.com/gitchrisqueen/ai-ant/issues/29). Proposed, not built. First round: worlds
+2001 to 2010 / 3001 to 3010. Second round: 4001 to 4010 / 5001 to 5010.
 
 | The owner's question | Advice | **Model result, not confirmed by the engine** |
 |---|---|---|
-| Does tunnel size limit food, brood and ants? | **Add now:** `nest-walk`, then `nest-room` | 189 / 191 ants with digging, 68 / 69 without |
+| Does tunnel size limit food, brood and ants? | **Add now:** `nest-walk`, then `nest-room` | Second round, the room as proposed: 241 / 222 ants with digging, 63 / 77 without. Walking alone costs nothing: 172 / 171 ants, as today |
 | How does an ant notice, locally? | **Add nothing.** The crowding it already feels is enough | Feeling full cells as well gained nothing |
 | What does it then do more of? | **Add no rule.** It digs, and carriers wait | Without digging: 324 ticks to find a place, not 11, and 922 food brought home, not 1,569. Sending crowded ants out failed |
 | Food carried to larvae by nurses? | **Park** | Enough ants in 9, then only 7 of 10 worlds. 8 needed |
-| Other room for each stage of brood? | **Do not add** | No steady effect |
-| Tunnels that meet? | **Do not add** this rule | Loops in 2 of 10 nests. 8 needed |
+| Other room for each stage of brood? | **Do not add** | Only other weights per stage in one cell were tried: no steady effect. Separate rooms are untested |
+| Tunnels that meet? | **Do not add** this rule | Loops in 2 of 10 nests, 8 needed. The rule compares steps to the entrance, so it misses branches of similar depth. Another rule is untested |
 
 ## The rules to build (all numbers ours)
 
-1. **On foot** (`nest-walk`). An ant leaves by the count of steps that digging keeps, and comes in through the
-   entrance. On its way out, or with a load, it squeezes past others, as an ant with a grain does. An ant without a
-   load that finds 2 ants in its entrance cell waits outside, uses energy as if foraging, and can't eat there.
+1. **On foot** (`nest-walk`). An ant enters through the entrance, waits outside while its cell there holds 2 ants,
+   and leaves by the count of steps that digging keeps. Every detail is in [`nest-walk-build.md`](nest-walk-build.md).
 2. **Places** (`nest-room`). A cell holds up to 8 food **or** up to 2 brood, never both, and nothing lies less than
    5 steps from the entrance. A carrier wanders and drops its load in the first cell with room. The queen wanders
    and lays only where there is room. The nest starts with a room of 15 by 5 cells under the shaft, because the food
@@ -41,16 +40,33 @@ Read at `a704e35`.
 | Key 5 sets the share outside, 0.35 by default | `core/step.blood:628`, `684`, `696`; `core/world.blood:347` |
 | The nest never changes energy, food, laying or foraging. **Both steps change this line first** | `docs/contract.md:156` |
 
-## Results
+## Second round: the proposed rules
+
+The first round did not test what is proposed. Its arm `walk` also had the first room, stored food and the walking
+queen, and its room also had ants that feel full cells. So both were run again on new worlds, with the pass lines
+committed first (`8596434`). Needed: 8 of 10 worlds in each set.
+
+| Pass line | 4001 to 4010 | 5001 to 5010 |
+|---|---|---|
+| Walking alone: 80% of today's ants and 90% of its food | pass, 10 (172 against 172 ants) | pass, 10 (171 against 171) |
+| Plain room: 10% more ants than the same room without digging | pass, 10 (241 against 63) | pass, 10 (222 against 77) |
+| Plain room: 80% of the ants and 90% of the food of walking alone | pass, 10 (241 against 172) | pass, 10 (222 against 171) |
+
+**The pass line for the room changed.** The first plan also asked that "everyone outside" does worse than the best share.
+That was only run with ants that feel full cells, which is not proposed, so it is gone, and digging against no digging
+at 35% outside took its place. The food line is weak: every colony with enough room brings home nearly all the food there is.
+
+## First round
 
 The model ports `core/dig.blood`. Its nests equal the engine's in every cell (50 to 400 ants, 2 worlds, 2 moments). The
 field above ground is four numbers fitted to 6 engine runs; a typical error is a factor of 1.32. Runs last 10 minutes
 with half the default food and 35% outside. "Ants" is the average of the last 100 seconds. The tests were written
-before the first colony ran. One number, the chance to start nursing, was chosen on worlds 1 to 4.
+before the first colony ran, but tests and results came in one commit (`0352b21`), so the repository can't show
+that order. One number, the chance to start nursing, was chosen on worlds 1 to 4.
 
 | Test, 8 of 10 worlds needed | First | Second |
 |---|---|---|
-| On foot: at least 80% of today's 173 ants | pass, 170 | pass, 170 |
+| First room and places without limits (arm `walk`): at least 80% of today's 173 ants | pass, 170 | pass, 170 |
 | Places: at least 80% of today's ants | pass, 189 | pass, 191 |
 | Digging gives at least 10% more ants. Control, ants sense nobody: at least 5% fewer | pass, 10 | pass, 10 |
 | Space follows the colony, slope 0.7 to 1.3 over three food supplies | pass, 8 | pass, 8 |
@@ -79,7 +95,7 @@ brood only 246, food only 197, food and brood sharing cells **68** (first worlds
 | Room and carrying | 435 | 1560 | 1564 | 1531 | 878 | 262 |
 
 Today "everyone outside" brings home the most, in the engine too: 10,593 food against 8,105 at 0.35 (3 worlds, 10
-minutes, default food). With room it is a bad choice, because nobody at home digs. So #71 is not needed for that.
+minutes, default food). With room it is a bad choice, because nobody at home digs. So #71 is not needed for that, if the plain room does the same.
 In this JavaScript model, room takes about 13% more time per tick than today, and carrying 28% more than room.
 
 ## Limits
@@ -88,21 +104,23 @@ In this JavaScript model, room takes about 13% more time per tick than today, an
 - **Two overfull versions.** Those with 2 and 4 food per cell start with 8, so they break their own limit. Their test,
   "less room, more digging", passed but proves nothing. The third version in the failed sum, with limits on totals,
   mixes food and brood on purpose. The rules above never broke a limit.
-- **"Room" was run with ants that also feel full cells.** Without that, only the share of 35% was run: 227 / 222 ants.
+- **In the first round, "room" had ants that also feel full cells.** The table by share outside is for them. The plain
+  room was only run at 35% outside.
+- **The model walks hungry ants home.** The engine's rules brain does not steer them there.
 - The field has no scent, walls or rival. With all of the default food, only "room" at 35% was run.
 
 ## Real ants
 
-- Ants dug 21.5 cm³ beside brood and 9.7 cm³ at an empty site. The authors suggest crowding, untested
+- Ants dug a median of 21.5 cm³ beside brood and 9.7 cm³ at an empty site. The authors suggest crowding, untested
   ([Römer and Roces 2014](https://doi.org/10.1371/journal.pone.0097872), article read through a page reader).
 - More workers dug more, then almost stopped ([Buhl 2004](https://doi.org/10.1007/s00114-004-0577-x), abstract).
 - **Against our brood limit:** ten times the density did not change the mass of pupae
   ([Cassill 2002](https://www.bio.fsu.edu/~tschink/publications/2002-1.pdf), abstract and crowding results).
-- Slow unloading means fewer trips ([Baltiansky 2023](https://doi.org/10.7554/eLife.77659), abstract).
+- How fast a forager unloads sets how often it goes out again. That is about hunger, not about room ([Baltiansky 2023](https://doi.org/10.7554/eLife.77659), abstract).
 - Workers feed larvae small equal meals, hungry ones more often
   ([Cassill and Tschinkel 1995](https://www.bio.fsu.edu/~tschink/publications/1995-1.pdf), abstract).
-- Brood sorting by stage ([Franks and Sendova-Franks 1992](https://doi.org/10.1007/BF00173947)): only a search summary
-  was read, so no rule rests on it. The walking queen is ours.
+- Brood sorting by stage ([Franks and Sendova-Franks 1992](https://doi.org/10.1007/BF00173947)): only the title
+  was checked at the source, so no rule rests on it. The walking queen is ours.
 
 ## Build plan
 
@@ -111,10 +129,10 @@ Both keys: whole world, before the first step, off by default with unchanged has
 
 | Step | Key | Passes when, in 8 of 10 new worlds | Stop |
 |---|---|---|---|
-| 1. `nest-walk` | 31, needs 21 | At least 80% of the ants with key 31 off. `survive`, `dig-size` and `dig-branches` still pass | Fails: drop both |
-| 2. `nest-room` | 32, needs 31 | At least 10% more ants than with digging stopped (the control needs a way to do that), and everyone outside brings home at least 10% less food than 0.35. In all worlds: grid equals store, no cell above its limit, at most 0.5 ms per tick | Fails: drop it |
+| 1. `nest-walk` | 31, needs 21 | See [`nest-walk-build.md`](nest-walk-build.md) | Fails: drop both |
+| 2. `nest-room` | 32, needs 31 | At least 10% more ants than with digging stopped (the control needs a way to do that), and 80% of the ants and 90% of the food of `nest-walk` alone. In all worlds: grid equals store, no cell above its limit, at most 0.5 ms per tick | Fails: drop both |
 | 3. One line on the page | none | "No room for food" while carriers search more than 100 ticks on average, "No room for eggs" while over 90% of the queen's tries fail | |
 
 Run again, after `./dev wasm`: `node docs/research/nest-space-fit.mjs port` (or `field`), then
-`node docs/research/nest-space-run.mjs 2001 steps,limits,shareToday out.json` (groups: `GROUPS` in that file), then
+`node docs/research/nest-space-run.mjs 4001 again out.json` (all groups: `GROUPS` in that file), then
 `node docs/research/nest-space-run.mjs report out.json`. All tables: [`nest-space-results.txt`](nest-space-results.txt).

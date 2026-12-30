@@ -169,3 +169,23 @@ PASS carrying: digging gives at least 10% more ants | carry 159, carryNoDig 61, 
 FAIL carrying, control: ants that do not feel full cells do at least 5% worse | carry 159, carryNotFull 183, at least x1.05 in 1/10
 FAIL stages: own room per stage changes the ants by at least 5% | carry 159, stages 154, more 2/10, fewer 3/10
 FAIL crowded ants go out: at least 5% more ants | carryCrowdOut 186, carry 159, at least x1.05 in 5/10
+
+# Second round, worlds 4001 to 4010
+before         ants 172  all 267  open 430  deep 42  store 154  delivered 1577  reared 1259  starved 0  out 0  loops 0  hole 4  wait 0.00/0.00/0.00
+walkAlone      ants 172  all 279  open 426  deep 41  store 152  delivered 1577  reared 1260  starved 0  out 12  loops 0  hole 4  wait 0.00/0.00/0.00
+roomPlain      ants 241  all 291  open 417  deep 36  store 170  delivered 1574  reared 1262  starved 0  out 28  loops 0  hole 5  wait 11.93/0.44/0.14
+roomPlainNoDig ants 63  all 88  open 90  deep 9  store 516  delivered 935  reared 475  starved 0  out 152  loops 0  hole 5  wait 320.56/0.97/0.13
+PASS food adds up and no cell is above its limit, every arm | all right
+PASS nest-walk: at least 80% of the ants and 90% of the food of today | walkAlone 172 ants, 1577 food; before 172 ants, 1577 food; in 10/10
+PASS nest-room, plain: at least 10% more ants than the same room without digging | roomPlain 241, roomPlainNoDig 63, at least x1.1 in 10/10
+PASS nest-room, plain: at least 80% of the ants and 90% of the food of walking alone | roomPlain 241 ants, 1574 food; walkAlone 172 ants, 1577 food; in 10/10
+
+# Second round, worlds 5001 to 5010
+before         ants 171  all 267  open 422  deep 41  store 154  delivered 1575  reared 1256  starved 0  out 0  loops 0  hole 4  wait 0.00/0.00/0.00
+walkAlone      ants 171  all 279  open 441  deep 41  store 151  delivered 1567  reared 1255  starved 0  out 12  loops 0  hole 4  wait 0.00/0.00/0.00
+roomPlain      ants 222  all 295  open 438  deep 39  store 148  delivered 1567  reared 1265  starved 0  out 28  loops 0  hole 5  wait 11.56/0.34/0.13
+roomPlainNoDig ants 77  all 98  open 90  deep 9  store 498  delivered 964  reared 514  starved 0  out 160  loops 0  hole 5  wait 336.52/0.96/0.13
+PASS food adds up and no cell is above its limit, every arm | all right
+PASS nest-walk: at least 80% of the ants and 90% of the food of today | walkAlone 171 ants, 1567 food; before 171 ants, 1575 food; in 10/10
+PASS nest-room, plain: at least 10% more ants than the same room without digging | roomPlain 222, roomPlainNoDig 77, at least x1.1 in 10/10
+PASS nest-room, plain: at least 80% of the ants and 90% of the food of walking alone | roomPlain 222 ants, 1567 food; walkAlone 171 ants, 1567 food; in 10/10
