@@ -1,5 +1,6 @@
-// The pass tests of issue 29 on the model in nest-space-model.mjs. The rules in TESTS were written
-// before the first colony was run, and were not changed after.
+// The pass tests of issue 29 on the model in nest-space-model.mjs. The rules in TESTS were written before
+// the first colony was run. Tests and results came in one commit then, so the repository cannot show that.
+// AGAIN holds the pass lines of the second round. They were committed before its runs.
 // node docs/research/nest-space-run.mjs <first world> <group,...> <out.json>
 // Worlds are <first>, <first> + 1 ... 10 of them. Two threads.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -17,7 +18,7 @@ const SHARES = [0.1, 0.2, 0.35, 0.5, 0.7, 0.9, 1];
 export const GROUPS = {
   steps: {
     today: {},
-    walk: WALK, // step 1: on foot, no limit for things
+    walk: WALK, // on foot, no limit for things, but NOT walking alone: also a first room, places, a walking queen
     brood: { ...WALK, broodRoom: 2 }, // step 2
     room: ROOM, // step 3: food too
     roomNoDig: { ...ROOM, dig: 0 },
@@ -57,6 +58,13 @@ export const GROUPS = {
     noDigBrood: { ...WALK, broodRoom: 2, dig: 0 },
     noDigFood: { ...WALK, foodRoom: 8, dig: 0 },
     noDigBoth: { ...ROOM, dig: 0 },
+  },
+  // Second round, new worlds: walking alone, and the room as proposed, without the sense for full cells.
+  again: {
+    before: {},
+    walkAlone: { foot: true },
+    roomPlain: { ...ROOM, feelFull: false },
+    roomPlainNoDig: { ...ROOM, feelFull: false, dig: 0 },
   },
   held: Object.fromEntries(
     [0, 12, 20, 40].flatMap((meet) => [50, 100, 200, 400].map((n) => [`meet${meet}@${n}`, { hold: true, share: 0, start: n, meet }])),
@@ -156,6 +164,19 @@ export const TESTS = {
   "crowded ants go out: at least 5% more ants": more("carry", "carryCrowdOut", 1.05),
 };
 
+/** Both must hold in the same world: this share of the ants and of the food brought home. */
+const keeps = (a, b, ants, food) => (R) => {
+  const n = R[b].filter((r, k) => r.ants >= ants * R[a][k].ants && r.delivered >= food * R[a][k].delivered && r.ants > 0).length;
+  const say = (x) => `${x} ${mean(R, x).toFixed(0)} ants, ${mean(R, x, "delivered").toFixed(0)} food`;
+  return [n >= 8, `${say(b)}; ${say(a)}; in ${n}/10`];
+};
+/** Pass lines of the second round, worlds 4001 to 4010, then 5001 to 5010 to confirm. Both sets must pass. */
+export const AGAIN = {
+  "nest-walk: at least 80% of the ants and 90% of the food of today": keeps("before", "walkAlone", 0.8, 0.9),
+  "nest-room, plain: at least 10% more ants than the same room without digging": more("roomPlainNoDig", "roomPlain", 1.1),
+  "nest-room, plain: at least 80% of the ants and 90% of the food of walking alone": keeps("walkAlone", "roomPlain", 0.8, 0.9),
+};
+
 function run(name, options, seed) {
   if (options.hold) {
     const c = new Colony({ ...options, seed }).step(18000), before = c.dug;
@@ -180,6 +201,7 @@ function run(name, options, seed) {
   return {
     ants: Math.round(ants), all, end: c.ants.length, peak, open: c.open, growth: c.open / at75 - 1, deep: rows, store: Math.round(stored),
     delivered: c.delivered, reared: c.reared, starved: c.starved, out: Math.round(c.tripTicks / Math.max(1, c.trips)),
+    ...(o.foot && { waited: c.waited / Math.max(1, c.arrivals) }),
     waits: waits.map((w) => +w.toFixed(2)), ...shape(c), wrong,
   };
 }
@@ -207,7 +229,7 @@ if (!isMainThread) {
     const w = [0, 1, 2].map((k) => (rs.reduce((s, r) => s + r.waits[k], 0) / rs.length).toFixed(2));
     console.log(name.padEnd(14), ["ants", "all", "open", "deep", "store", "delivered", "reared", "starved", "out", "loops", "hole"].map((k) => `${k} ${m(k)}`).join("  "), " wait", w.join("/"));
   }
-  for (const [name, test] of Object.entries(TESTS)) {
+  for (const [name, test] of Object.entries({ ...TESTS, ...AGAIN })) {
     try { const [ok, say] = test(R); console.log(ok ? "PASS" : "FAIL", name, "|", say); } catch { console.log("----", name, "| not run"); }
   }
 } else {

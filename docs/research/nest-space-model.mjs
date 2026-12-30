@@ -14,6 +14,7 @@ const EGG = 300, LARVA = 540, PUPA = 360; // ticks
 
 export const OFF = {
   dig: 1, // 0 no digging, 1 digging, 3 no ant senses another (key 21)
+  foot: false, // walking alone (nest-walk): today's shaft, food and brood as counts, in and out on foot
   places: false, // food and brood have places, ants walk in and out, the queen walks
   foodRoom: 8, broodRoom: 2, // per cell; a cell holds food or brood, not both
   feelFull: true, // a full cell feels like one more ant
@@ -66,7 +67,7 @@ export class Colony {
     this.foodAt = new Int32Array(n).fill(-1);
     this.rng = mix((o.seed ^ 0xd16d16d1) >>> 0);
     this.lot = mix((o.seed ^ 0x51ab5eed) >>> 0); // everything that is not digging
-    this.open = 0; this.dug = 0; this.tick = 0; this.ants = []; this.young = []; this.fetch = true; this.nextId = 1;
+    this.open = 0; this.dug = 0; this.tick = 0; this.ants = []; this.young = []; this.fetch = true; this.arrivals = 0; this.waited = 0; this.nextId = 1;
     this.store = o.hold ? 0 : 200; this.stored = 0; // stored: whole loads lying in cells
     this.eaten = 0; this.jaws = 0; this.lost = 0; this.delivered = 0; this.lay = 0;
     this.ground = o.field; this.births = 0; this.starved = 0; this.reared = 0;
@@ -212,7 +213,18 @@ export class Colony {
     a.since = this.tick;
     return true;
   }
+  // Walking alone: one of the three top cells. With 2 ants in it, or 2,000 in the nest, the ant waits outside.
+  arrive(a) {
+    const i = SURF * W + ENT - 1 + (this.r() % 3), dir = 3 + (this.r() % 3);
+    this.arrivals++;
+    if (this.occ[i] >= 2 || this.ants.reduce((n, k) => n + (k.f & IN ? 1 : 0), 0) >= 2000) { this.waited++; return; }
+    if (!a.load) { a.state = NEST; this.crew--; }
+    this.place(a, i, dir, IN | (a.load ? LOAD : 0));
+    a.since = this.tick;
+  }
+  unload(a) { a.load = 0; this.jaws--; this.store++; this.delivered++; }
   leave(a) {
+    if (this.o.foot && a.f & LOAD) this.unload(a); // it died inside: its load is in the nest
     if (a.f & IN && !(a.f & SURFACE)) this.occ[a.y * W + a.x]--;
     if (a.load) { this.jaws -= a.load; this.lost += a.load; a.load = 0; }
     a.f = 0;
@@ -296,6 +308,13 @@ export class Colony {
       if (this.cell[i + OFFS[outDir]] === OPEN) this.go(a, i, outDir);
       return;
     }
+    if (a.f & LOAD && o.foot) {
+      if (own < 4) return this.walk(a, i, 255);
+      this.unload(a);
+      a.f = IN;
+      if (this.crew > this.target) { a.state = NEST; this.crew--; } else { a.f |= OUT; a.since = this.tick; }
+      return;
+    }
     if (a.f & LOAD) {
       if (this.foodFits(i)) {
         this.putFood(i); this.store++; this.delivered++; this.jaws--; a.load = 0; a.f = IN;
@@ -306,6 +325,7 @@ export class Colony {
     }
     if (a.f & OUT) {
       if (y === SURF) { this.trips++; this.tripTicks += this.tick - a.since; this.leave(a); a.state = SEARCH; }
+      else if (outDir === 8 && o.foot) { if (this.cell[i + OFFS[0]] === OPEN) this.go(a, i, 0); } // as with a grain
       else if (outDir === 8) this.walk(a, i, 255);
       else this.go(a, i, outDir);
       return;
@@ -359,11 +379,12 @@ export class Colony {
     const o = this.o;
     if (!o.hold) this.life();
     for (const a of this.ants) {
-      if (!o.places && a.state !== NEST && a.f & IN) this.leave(a); // today: gone at once, from any depth
+      if (!o.places && !o.foot && a.state !== NEST && a.f & IN) this.leave(a); // today: gone at once, from any depth
       if (a.state === NEST && !(a.f & IN)) {
         const ok = this.enter(a);
         if (o.places) this.wait.door += ((ok ? 0 : 1) - this.wait.door) / 4096;
-      } else if (a.state === HOME && o.places && !(a.f & IN) && a.t <= 0) {
+      } else if (o.foot && a.state === HOME && !(a.f & IN) && a.t <= 0) this.arrive(a);
+      else if (a.state === HOME && o.places && !(a.f & IN) && a.t <= 0) {
         // Back from the field, with a load or hungry.
         if (a.load) this.enter(a, LOAD);
         else { a.state = NEST; this.crew--; this.enter(a); }
@@ -412,10 +433,10 @@ export class Colony {
     this.target = Math.floor(this.ants.length * o.share + 0.5);
     let resting = 0;
     for (let k = 0; k < this.ants.length; k++) {
-      const a = this.ants[k], inside = o.places ? (a.f & IN) !== 0 : a.state === NEST;
+      const a = this.ants[k], inside = o.places || o.foot ? (a.f & IN) !== 0 : a.state === NEST;
       a.e -= inside ? 1 / 3600 : 1 / 1800;
       a.age++;
-      const canEat = o.places ? inside : a.state === NEST || (a.state === HOME && a.t <= 1);
+      const canEat = o.places || o.foot ? inside : a.state === NEST || (a.state === HOME && a.t <= 1);
       if (canEat && a.e < 0.7 && this.store > 0) a.e += this.eat((1 - Math.max(0, a.e)) * 0.25) * 4;
       if (a.e <= 0 || a.age >= a.max) {
         if (a.state !== NEST) this.crew--;
@@ -425,11 +446,11 @@ export class Colony {
         continue;
       }
       if (a.state === NEST) {
-        const idle = o.places ? a.f === IN : true;
+        const idle = o.places || o.foot ? a.f === IN : true;
         if (idle) resting++;
         if (idle && a.e >= 0.75 && this.crew < this.target) {
           this.crew++;
-          if (o.places) { a.state = HOME; a.f |= OUT; a.since = this.tick; } else { a.state = SEARCH; this.trips++; }
+          if (o.places || o.foot) { a.state = HOME; a.f |= OUT; a.since = this.tick; } else { a.state = SEARCH; this.trips++; }
         }
       } else if (a.state === SEARCH) {
         // Outside: finds food by chance, more often when more lies there.
@@ -437,7 +458,7 @@ export class Colony {
         if (g >= 1 && this.u() < (luck * g) / (g + F.half)) {
           this.ground--; a.load = 1; this.jaws++; a.state = HOME; a.t = F.home * (0.5 + this.u());
         } else if (a.e < 0.35) { a.state = HOME; a.t = F.home * (0.5 + this.u()); }
-      } else if (!(a.f & IN) && --a.t <= 0 && !o.places) {
+      } else if (!(a.f & IN) && --a.t <= 0 && !o.places && !o.foot) {
         if (a.load) { a.load = 0; this.jaws--; this.store++; this.delivered++; }
         if (a.e < 0.35 || this.crew > this.target) { a.state = NEST; this.crew--; } else a.state = SEARCH;
       }
