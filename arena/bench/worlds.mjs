@@ -38,6 +38,7 @@ export const USED_SEEDS = new Set([
   ...range(72001, 72003), ...range(720101, 720112), ...range(720201, 720212), // arena/strategies-pass.mjs
   ...range(80101, 80110), // docs/research/arena-worlds-pass.txt
   ...range(660001, 660010), // arena/ai-setup-pass.mjs
+  ...range(751001, 751012), // arena/score-answers.mjs
 ]);
 
 function keyBytes(key) {

@@ -21,6 +21,7 @@ node arena/bench/worlds.mjs seeds --key-file ~/bench.key       # the 48 seeds
 
 A stopped run goes on where it was: run the same command again. Use a new `--dir` for each key.
 `--shard 0/2` and `--shard 1/2` share the work of one `--dir`. `--hours` limits the CPU time (4.5 if not given).
+Exit code 3 means the other shard is not done yet, and 4 means the CPU limit is used up. In both cases, run it again.
 The result file and the `--dir` folder name the seeds. Keep both private until the key is published.
 
 ## Check a published key
