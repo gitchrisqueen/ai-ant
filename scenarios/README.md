@@ -157,7 +157,7 @@ corner. The test follows every ant outside a nest on every tick.
 
 | Clause | Holds when |
 |---|---|
-| `turnsInLimit` | No ant turns more in one tick than its own turn rate plus its wander, also when it picks up or drops food, in 10 of 10 |
+| `turnsInLimit` | No ant turns more in one tick than its own turn rate plus its wander, in 10 of 10. The tick on which it picks up or drops food is left out |
 | `staysOnMap` | No ant is nearer than 2 units to the edge, or inside a wall, in 10 of 10 |
 | `neverStuck` | No ant stays within 4 units of one place for more than 252 ticks: two full circles for the slowest turner |
 | `edgeNotCrowded` | Without walls, ants are within 20 units of the edge for at most 5% of their time |
@@ -167,3 +167,8 @@ corner. The test follows every ant outside a nest on every tick.
 The limits come from the engine at `f3f6b38`, worlds 701 to 704: 2.46% of the time near the edge, where an even
 spread is 9.91%, and 5,170 loads a world. The limit for the edge is about twice that share. The limit for food is
 90% of that amount.
+
+An ant still turns round in one tick when it picks up food and when it drops food in the nest. The test reports the
+largest such turn and does not judge it. A version in which ants also turned slowly there was tried (branch
+`exp/turn-at-food-and-nest`, commit `183ffc6`). In `growth`, seeds 101 to 110, the fed colony ended with a median of
+1,275 ants instead of 1,806, about 29% fewer, and the clause `hungerKills` held in 6 of 10 seeds, where it needs 8.

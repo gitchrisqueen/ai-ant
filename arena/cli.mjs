@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// AI_ANT Arena CLI: check, run, verify, fairness.
+// AI_ANT Arena CLI: check, run, verify, fairness, brief, setup.
 
 import { readFileSync, writeFileSync, readdirSync, statSync, realpathSync } from "node:fs";
 import { resolve, join } from "node:path";
@@ -25,6 +25,7 @@ import {
   validateResultsSchedule,
   compareReplayedResults,
 } from "./index.js";
+import { MAX_ANSWER_BYTES, convertAnswer, rulesText } from "./setup.js";
 import { loadArenaEngine } from "./loader.mjs";
 
 export const CHECK_ERROR_CODES = Object.freeze([
@@ -56,6 +57,8 @@ const PRE_PARSE_ERROR_CODES = new Set([
 ]);
 
 const COMMAND_OPTIONS = {
+  brief: { flags: new Set(["help"]), values: new Set() },
+  setup: { flags: new Set(["help"]), values: new Set() },
   check: { flags: new Set(["json", "help"]), values: new Set() },
   run: {
     flags: new Set(["fake", "json", "report", "help"]),
@@ -73,6 +76,8 @@ const USAGE = `Usage:
   node arena/cli.mjs run [options] [--] [ENTRY_FILES...]
   node arena/cli.mjs verify <RESULTS_FILE> [options]
   node arena/cli.mjs fairness [options]
+  node arena/cli.mjs brief                      Print the rules to paste into an AI assistant
+  node arena/cli.mjs setup <ANSWER_FILE>        Print the entry made from the assistant's answer
 
 Options for check / run / verify / fairness:
   --module <path>          Engine module (.wasm via scenarios/host.mjs, or JS engine module)
@@ -817,6 +822,48 @@ function printable(text) {
   );
 }
 
+/** The text of an answer file, or { problem }. A regular file only, its size first, strict UTF-8. */
+function readAnswerFile(path) {
+  const tooLong = { problem: "The answer is longer than 16 KiB. Send only the JSON object." };
+  try {
+    const stat = statSync(path);
+    if (!stat.isFile()) return { problem: "The answer file is not a file." };
+    if (stat.size > MAX_ANSWER_BYTES) return tooLong;
+    const bytes = readFileSync(path);
+    if (bytes.length > MAX_ANSWER_BYTES) return tooLong;
+    try {
+      return { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) };
+    } catch {
+      return { problem: "The answer file is not valid UTF-8." };
+    }
+  } catch {
+    return { problem: "The answer file could not be read." };
+  }
+}
+
+function cmdSetup(files) {
+  if (files.length !== 1) {
+    console.error(`setup takes one answer file.\n\n${USAGE}`);
+    process.exitCode = 2;
+    return;
+  }
+  const { text, problem } = readAnswerFile(files[0]);
+  if (problem) {
+    console.error(problem);
+    process.exitCode = 1;
+    return;
+  }
+  const out = convertAnswer(text, checkEntry);
+  if (!out.ok) {
+    console.error(out.errors.map(printable).join("\n"));
+    process.exitCode = 1;
+    return;
+  }
+  // Characters a terminal would act on are refused above, so the entry can be printed as it is.
+  console.log(JSON.stringify(out.entry, null, 2));
+  if (out.defaulted.length) console.error(`Defaults used for: ${out.defaulted.join(", ")}`);
+}
+
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   if (!cmd || cmd === "--help" || cmd === "-h") {
@@ -855,6 +902,10 @@ async function main() {
     await cmdVerify(opts, positional);
   } else if (cmd === "fairness") {
     await cmdFairness(opts);
+  } else if (cmd === "brief") {
+    process.stdout.write(rulesText());
+  } else if (cmd === "setup") {
+    cmdSetup(positional);
   }
 }
 

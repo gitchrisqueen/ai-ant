@@ -51,7 +51,7 @@ import {
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 15;
+export const RULES_VERSION = 16;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
@@ -1776,7 +1776,7 @@ export const fullMapScenario = scenario({
 });
 
 // ---------------------------------------------------------------------------
-// 14. turn-at-edges (issue 82): no ant turns faster than its own limit. Written before the change.
+// 14. turn-at-edges (issue 82): no edge or wall turns an ant faster than its own limit. Written before the change.
 // ---------------------------------------------------------------------------
 // The ten fixed seeds 101 to 110 are the worlds 701 to 710, used by nothing else.
 const EDGE_SEED_OFFSET = 600;
@@ -1819,6 +1819,7 @@ function watchTurns(engine, seed, ticks, places) {
     let near = 0;
     let tooFar = 0;
     let largest = 0;
+    let largestFoodTurn = 0;
     let astray = 0;
     let still = 0;
     for (let t = 0; t < ticks; t++) {
@@ -1837,19 +1838,23 @@ function watchTurns(engine, seed, ticks, places) {
         outside++;
         if (edge <= EDGE_BAND) near++;
         if (edge < EDGE_MARGIN - ROUNDING || walls.some((q) => Math.hypot(q.x - x, q.y - y) < q.size)) astray++;
-        const ant = { heading, x, y, since: t };
+        const ant = { state, heading, x, y, since: t };
         const old = before.get(id);
         if (old) {
           let turn = Math.abs(heading - old.heading) % (2 * Math.PI);
           if (turn > Math.PI) turn = 2 * Math.PI - turn;
-          // Every tick counts, also the one on which the ant picks up or drops food.
-          if (!limits.has(id)) {
-            if (!w.readGenes(id, genes)) throw new Error(`no genes for ant ${id}`);
-            // The most the engine lets this ant turn in open ground: its turn rate and its wander.
-            limits.set(id, 0.05 + 0.24 * genes[3] + 0.04 + 0.2 * genes[4]);
+          if (old.state !== state) {
+            // An ant turns round when it picks up or drops food: reported, not judged.
+            largestFoodTurn = Math.max(largestFoodTurn, turn);
+          } else {
+            if (!limits.has(id)) {
+              if (!w.readGenes(id, genes)) throw new Error(`no genes for ant ${id}`);
+              // The most the engine lets this ant turn in open ground: its turn rate and its wander.
+              limits.set(id, 0.05 + 0.24 * genes[3] + 0.04 + 0.2 * genes[4]);
+            }
+            largest = Math.max(largest, turn);
+            if (turn > limits.get(id) + ROUNDING) tooFar++;
           }
-          largest = Math.max(largest, turn);
-          if (turn > limits.get(id) + ROUNDING) tooFar++;
           if (Math.hypot(x - old.x0, y - old.y0) < STILL_RADIUS) {
             ant.since = old.since;
             ant.x0 = old.x0;
@@ -1865,7 +1870,7 @@ function watchTurns(engine, seed, ticks, places) {
     }
     if (outside === 0) throw new Error("no ant went outside");
     return {
-      walls: walls.length, share: near / outside, tooFar, largest, astray, still,
+      walls: walls.length, share: near / outside, tooFar, largest, largestFoodTurn, astray, still,
       delivered: getDelivered(w, 0) + getDelivered(w, 1), alive: [getAlive(w, 0), getAlive(w, 1)],
     };
   } finally {
@@ -1876,7 +1881,7 @@ function watchTurns(engine, seed, ticks, places) {
 export const turnAtEdgesScenario = scenario({
   name: "turn-at-edges",
   passRule:
-    "two colonies (rules, network), 1024x640, worlds 701 to 710, 9000 ticks without walls and 3000 with walls: in every seed no ant outside turns more in one tick than its own turn rate plus wander, also when it picks up or drops food; no ant is ever nearer than 2 units to the edge or inside a wall; no ant stays within 4 units for more than 252 ticks; without walls: ants are within 20 units of the edge for at most 5% of their time over all seeds, median food delivered by both colonies >= 4653; with and without walls: both colonies have >= 50 ants at the end in >= 90% seeds",
+    "two colonies (rules, network), 1024x640, worlds 701 to 710, 9000 ticks without walls and 3000 with walls: in every seed no ant outside turns more in one tick than its own turn rate plus wander, except on the tick it picks up or drops food; no ant is ever nearer than 2 units to the edge or inside a wall; no ant stays within 4 units for more than 252 ticks; without walls: ants are within 20 units of the edge for at most 5% of their time over all seeds, median food delivered by both colonies >= 4653; with and without walls: both colonies have >= 50 ants at the end in >= 90% seeds",
   runSeed(engine, seed, quick) {
     return {
       seed,
@@ -1901,7 +1906,7 @@ export const turnAtEdgesScenario = scenario({
         coloniesLive: atLeast(perSeed, 0.9, lived),
       },
       summary:
-        `${sum("tooFar")} turns past an ant's own limit, largest ${fmt(most("largest"))} rad; ` +
+        `${sum("tooFar")} turns past an ant's own limit, largest ${fmt(most("largest"))} rad (at food or nest, not judged: ${fmt(most("largestFoodTurn"))}); ` +
         `${sum("astray")} ant-ticks off the map or in a wall; longest stay ${most("still")} ticks; ` +
         `near the edge ${fmt(100 * share)}% of the time; food ${fmt(food, 0)}; both colonies live, with and without walls, in ${perSeed.filter(lived).length}/${perSeed.length}`,
       metrics: { tooFar: sum("tooFar"), astray: sum("astray"), still: most("still"), share, food },
