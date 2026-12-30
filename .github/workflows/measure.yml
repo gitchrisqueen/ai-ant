@@ -1,6 +1,7 @@
 # A behaviour measurement of one branch or commit on a GitHub runner. It judges nothing: the `behaviour`
 # check of ci.yml does. This run is red when a scenario fails, the known failure included.
 # Started by hand, from main only: gh workflow run measure.yml -f ref=BRANCH -f scenario=all
+# Several scenarios of one commit go in one run (-f scenario=trail,switch), so that the engine is built once.
 # It runs the code of that ref on purpose, so it has a read-only token and no secret.
 name: measure
 run-name: "measure: ${{ inputs.scenario }} at ${{ inputs.ref }}"
@@ -13,7 +14,7 @@ on:
         required: true
         type: string
       scenario:
-        description: A scenario name from scenarios/scenarios.mjs, or all
+        description: Scenario names from scenarios/scenarios.mjs separated by commas, or all
         required: true
         type: string
       seeds:
@@ -40,7 +41,7 @@ jobs:
           refuse() { echo "::error::$1"; exit 1; }
           [ "$FROM" = refs/heads/main ] || refuse "Start the measurement from main. The ref input chooses the code."
           [[ "$REF" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ && "$REF" != refs/* ]] || refuse "ref must be a branch name or a full commit SHA."
-          [[ "$SCENARIO" =~ ^[a-z]+(-[a-z]+)*$ ]] || refuse "scenario must be one scenario name, or all."
+          [[ "$SCENARIO" =~ ^[a-z]+(-[a-z]+)*(,[a-z]+(-[a-z]+)*)*$ ]] || refuse "scenario must be scenario names separated by commas, or all."
           [[ "$SEEDS" =~ ^([1-9][0-9]*(,[1-9][0-9]*)*)?$ ]] || refuse "seeds must be numbers separated by commas."
 
       # actions/checkout v7.0.1
@@ -64,8 +65,23 @@ jobs:
           node-version: "22.23.4"
           package-manager-cache: false
 
-      - name: Engine
-        run: ./dev wasm
+      # The module main saved for the same files is used again. Restore only: this job runs the code of the ref,
+      # so it never saves a cache. A ref without the key script builds.
+      - name: Key of the engine build
+        id: key
+        run: |
+          key=
+          if [ -f .github/scripts/engine-key.sh ]; then key=$(bash .github/scripts/engine-key.sh .); fi
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Engine from the cache
+        id: engine
+        if: steps.key.outputs.key != ''
+        # actions/cache v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: build/ant.wasm
+          key: ${{ steps.key.outputs.key }}
 
       - name: Scenarios
         id: scenarios
