@@ -1,0 +1,140 @@
+namespace antcore
+
+// Key 31 (docs/contract.md, On foot). The pass test is the scenario nest-walk.
+
+// A world with digging and ants on foot. 0 if it was not made.
+priv fn walk_world(seed: u32, colonies: u32) -> u64 {
+    let .Some(w) = world_new(seed, 256u32, 160u32, 300u32, colonies, 0u32, 0u32) else { return 0u64 }
+    let ok = apply_set(mut w, 0u32, 21u32, 1.0f32) && apply_set(mut w, 0u32, 31u32, 1.0f32)
+    if !(ok && apply_set(mut w, 0u32, 2u32, 0.0f32)) { return 0u64 }
+    match std.hot.try_box_new<World>(move w) {
+        .Ok(h) => h,
+        .Err(_) => 0u64,
+    }
+}
+
+test "walk: key 31 needs key 21 and comes before the first step" {
+    let a = ant_new(5u32, 256u32, 160u32, 100u32, 1u32, 0u32, 0u32)
+    let off = ant_hash(a)
+    assert !ant_set(a, 0u32, 31u32, 0.0f32)
+    assert !ant_set(a, 0u32, 31u32, 1.0f32)
+    assert ant_hash(a) == off
+    assert ant_set(a, 0u32, 21u32, 1.0f32)
+    let digging = ant_hash(a)
+    assert !ant_set(a, 0u32, 31u32, 2.0f32)
+    assert ant_set(a, 0u32, 31u32, 0.0f32)
+    assert ant_hash(a) == digging
+    assert ant_set(a, 0u32, 31u32, 1.0f32)
+    assert ant_hash(a) != digging
+    // Key 21 again puts it back to 0.
+    assert ant_set(a, 0u32, 21u32, 1.0f32)
+    assert ant_hash(a) == digging
+    assert ant_step(a, 1u32) == 1u32
+    assert !ant_set(a, 0u32, 31u32, 1.0f32)
+    assert ant_free(a)
+}
+
+test "walk: an ant from the field enters only a cell with under 2 ants, else it waits" (seed: u64) {
+    let h = walk_world(seed.to_u32() + 1u32, 1u32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    let top = NEST_SURFACE * NEST_COLS + NEST_ENTRANCE - 1u64
+    for k in 0u64..3u64 { w.dig.occ[top + k] = DIG_ROOM }
+    w.dig.ant_flags[0] = NEST_WAIT
+    dig_arrive(mut w.dig, 0u64, 0u64)
+    assert w.dig.ant_flags[0] == NEST_WAIT
+    assert w.dig.walkers[0] == 0u32
+    for k in 0u64..3u64 { w.dig.occ[top + k] = 1u8 }
+    dig_arrive(mut w.dig, 0u64, 0u64)
+    assert w.dig.ant_flags[0] == NEST_IN_GRID
+    assert w.dig.ant_row[0] == 44u8
+    assert w.dig.walkers[0] == 1u32
+    assert w.dig.occ[NEST_SURFACE * NEST_COLS + w.dig.ant_col[0].to_u64()] == DIG_ROOM
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "walk: an ant inside walks a load down and walks out to forage" {
+    let h = walk_world(3u32, 1u32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    // At the bottom of the starter shaft, 4 steps from the entrance.
+    let deep = (NEST_SURFACE + 4u64) * NEST_COLS + 96u64
+    w.dig.ant_col[0] = 96u8
+    w.dig.ant_row[0] = 48u8
+    w.dig.ant_flags[0] = NEST_IN_GRID
+    w.dig.occ[deep] = 1u8
+    assert dig_ant(mut w.dig, 0u64, 0u64, 0u32, STATE_CARRY) == MOVE_UNLOADS
+    w.dig.occ[deep] = 0u8
+    let top = NEST_SURFACE * NEST_COLS + 96u64
+    w.dig.ant_row[0] = 44u8
+    w.dig.occ[top] = 1u8
+    assert dig_ant(mut w.dig, 0u64, 0u64, 0u32, STATE_SEARCH) == MOVE_LEAVES
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "walk: a load inside goes into the store when its ant dies, outside it is dropped" {
+    let h = walk_world(3u32, 1u32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    let stored = w.food_stored[0]
+    w.ant_state[0] = STATE_CARRY
+    w.food_added += 1.0f64
+    w.dig.ant_col[0] = 96u8
+    w.dig.ant_row[0] = 46u8
+    w.dig.ant_flags[0] = NEST_IN_GRID
+    w.dig.occ[(NEST_SURFACE + 2u64) * NEST_COLS + 96u64] = 1u8
+    w.dig.walkers[0] = 1u32
+    kill_ant_at(mut w, 0u64)
+    assert w.food_stored[0] == stored + 1.0f64
+    assert w.total_delivered[0] == 1.0f64
+    assert w.drop_count == 0u32
+    test_assert_food_balances(w)
+    w.ant_state[0] = STATE_CARRY
+    w.food_added += 1.0f64
+    w.dig.ant_flags[0] = NEST_WAIT
+    kill_ant_at(mut w, 0u64)
+    assert w.food_stored[0] == stored + 1.0f64
+    test_assert_food_balances(w)
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "walk: an ant inside reads as in the nest, and a load shows" {
+    let h = walk_world(3u32, 1u32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    w.ant_state[0] = STATE_CARRY
+    w.dig.ant_col[0] = 96u8
+    w.dig.ant_row[0] = 46u8
+    w.dig.ant_flags[0] = NEST_IN_GRID
+    let ants = Vec.filled<f32>(8u64, 0.0f32)
+    assert read_ants_into(w, mut ants) == 1u32
+    assert ants[3] == 2.0f32
+    let inside = Vec.filled<f32>(5u64, 0.0f32)
+    assert read_nest_ants_into(w, 0u32, mut inside) == 1u32
+    assert inside[4] == 4.0f32
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "walk: with no new food, food always adds up and the slab stays sound" (seed: u64) {
+    let h = walk_world(seed.to_u32() + 1u32, 2u32)
+    assert h != 0u64
+    for _ in 0u32..30u32 {
+        assert ant_step(h, 100u32) != 0u32
+        assert dig_sound(h)
+        let taken = std.hot.try_box_take<World>(h)
+        assert taken is .Some
+        let .Some(w) = move taken else { return }
+        test_assert_food_balances(w)
+        dig_step_no_alloc(mut w)
+        std.hot.box_put<World>(h, move w)
+    }
+    assert ant_free(h)
+}

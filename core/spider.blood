@@ -190,9 +190,14 @@ priv fn spider_clear(w: World, s: u64, i: u64) -> bool {
     !path_blocked(w, w.spider.x[s], w.spider.y[s], w.ant_x[i], w.ant_y[i])
 }
 
+// The ants a spider leaves alone: those resting in the nest, or, with key 31, exactly those inside it.
+priv fn spider_spares(w: World, i: u64) -> bool {
+    if w.dig.walk { w.dig.ant_flags[i] & NEST_IN_GRID != 0u8 } else { w.ant_state[i] == STATE_NEST }
+}
+
 // True if ant `i` is outside, holds spider `s` and may bite it.
 priv fn holds(w: World, s: u64, i: u64) -> bool {
-    w.spider.may_fight && w.ant_state[i] != STATE_NEST && w.spider.target[i].to_u64() == s + 1u64
+    w.spider.may_fight && !spider_spares(w, i) && w.spider.target[i].to_u64() == s + 1u64
         && spider_dist2(w, s, i) <= SPIDER_REACH * SPIDER_REACH && spider_clear(w, s, i) && courage(w, i) >= SPIDER_THREAT
 }
 
@@ -275,7 +280,7 @@ priv fn spider_live(mut w: World, s: u64) -> bool {
         let best = w.alive.to_u64()
         let best_d2 = SPIDER_SEEK * SPIDER_SEEK
         for i in 0u64..w.alive.to_u64() {
-            if w.ant_state[i] == STATE_NEST { continue }
+            if spider_spares(w, i) { continue }
             let d2 = spider_dist2(w, s, i)
             // Of two equally near, the lower id: the order of the ant slots must not matter.
             let nearer = d2 < best_d2
@@ -333,8 +338,8 @@ priv fn spider_tick(mut w: World) {
             w.spider.fright[i] -= 1u8
             if w.spider.fright[i] > 0u8 { w.spider.frightened = true }
         }
-        // Resting ants take no part.
-        if w.ant_state[i] == STATE_NEST { continue }
+        // Ants in the nest take no part.
+        if spider_spares(w, i) { continue }
         let cell = near_cell(w, i)
         w.spider.near[cell] += 1u16
     }
@@ -356,6 +361,7 @@ priv fn spider_tick(mut w: World) {
 // What ant `i` does about spiders, in place of its brain: (decided, the heading it wants, step). `top` is its
 // full step. It turns there within its own limit, and a wall or an edge comes first.
 priv fn spider_steer(mut w: World, i: u64, top: f32) -> (bool, f32, f32) {
+    if spider_spares(w, i) { return (false, 0.0f32, 0.0f32) }
     let best = SPIDERS
     let best_d2 = SPIDER_SENSE * SPIDER_SENSE
     for s in 0u64..w.spider.count {
