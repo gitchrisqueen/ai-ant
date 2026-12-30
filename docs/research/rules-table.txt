@@ -1,0 +1,284 @@
+engine sha256 04d510daf6bdf1e8e7bf54d17413a9f19c313f763ce774090215ada0f2f008ab
+seeds 10701 to 10720
+limits {"trailShare":0.35,"nearShare":0.67,"oldLoads":96}; needed: 17 of 20 seeds agree
+
+trail / full
+  10701  share 0.48  yes
+  10702  share 0.47  yes
+  10703  share 0.40  yes
+  10704  share 0.58  yes
+  10705  share 0.44  yes
+  10706  share 0.45  yes
+  10707  share 0.45  yes
+  10708  share 0.41  yes
+  10709  share 0.45  yes
+  10710  share 0.40  yes
+  10711  share 0.51  yes
+  10712  share 0.55  yes
+  10713  share 0.32  no
+  10714  share 0.54  yes
+  10715  share 0.45  yes
+  10716  share 0.41  yes
+  10717  share 0.45  yes
+  10718  share 0.44  yes
+  10719  share 0.47  yes
+  10720  share 0.50  yes
+
+trail / noScent
+  10701  share 0.05  no
+  10702  share 0.07  no
+  10703  share 0.07  no
+  10704  share 0.06  no
+  10705  share 0.07  no
+  10706  share 0.08  no
+  10707  share 0.09  no
+  10708  share 0.10  no
+  10709  share 0.13  no
+  10710  share 0.07  no
+  10711  share 0.09  no
+  10712  share 0.08  no
+  10713  share 0.05  no
+  10714  share 0.06  no
+  10715  share 0.08  no
+  10716  share 0.06  no
+  10717  share 0.05  no
+  10718  share 0.10  no
+  10719  share 0.09  no
+  10720  share 0.09  no
+
+trail / noFade
+  10701  share 0.51  yes
+  10702  share 0.59  yes
+  10703  share 0.44  yes
+  10704  share 0.57  yes
+  10705  share 0.59  yes
+  10706  share 0.49  yes
+  10707  share 0.47  yes
+  10708  share 0.61  yes
+  10709  share 0.56  yes
+  10710  share 0.56  yes
+  10711  share 0.55  yes
+  10712  share 0.55  yes
+  10713  share 0.48  yes
+  10714  share 0.60  yes
+  10715  share 0.51  yes
+  10716  share 0.52  yes
+  10717  share 0.55  yes
+  10718  share 0.54  yes
+  10719  share 0.57  yes
+  10720  share 0.56  yes
+
+trail / lowWander
+  10701  share 0.37  yes
+  10702  share 0.36  yes
+  10703  share 0.48  yes
+  10704  share 0.42  yes
+  10705  share 0.45  yes
+  10706  share 0.39  yes
+  10707  share 0.36  yes
+  10708  share 0.35  no
+  10709  share 0.39  yes
+  10710  share 0.31  no
+  10711  share 0.41  yes
+  10712  share 0.34  no
+  10713  share 0.35  no
+  10714  share 0.48  yes
+  10715  share 0.42  yes
+  10716  share 0.34  no
+  10717  share 0.32  no
+  10718  share 0.36  yes
+  10719  share 0.41  yes
+  10720  share 0.50  yes
+
+nearer / full
+  10701  share 0.75  total 1274  yes
+  10702  share 0.78  total 1350  yes
+  10703  share 0.78  total 1440  yes
+  10704  share 0.80  total 1323  yes
+  10705  share 0.81  total 1480  yes
+  10706  share 0.80  total 1395  yes
+  10707  share 0.78  total 1282  yes
+  10708  share 0.75  total 1293  yes
+  10709  share 0.82  total 1524  yes
+  10710  share 0.79  total 1294  yes
+  10711  share 0.79  total 1425  yes
+  10712  share 0.76  total 1278  yes
+  10713  share 0.81  total 1369  yes
+  10714  share 0.80  total 1412  yes
+  10715  share 0.79  total 1344  yes
+  10716  share 0.71  total 1258  yes
+  10717  share 0.80  total 1278  yes
+  10718  share 0.78  total 1382  yes
+  10719  share 0.81  total 1455  yes
+  10720  share 0.73  total 1257  yes
+
+nearer / noScent
+  10701  share 0.89  total 715  yes
+  10702  share 0.92  total 744  yes
+  10703  share 0.93  total 702  yes
+  10704  share 0.93  total 770  yes
+  10705  share 0.92  total 793  yes
+  10706  share 0.93  total 780  yes
+  10707  share 0.93  total 734  yes
+  10708  share 0.90  total 710  yes
+  10709  share 0.93  total 930  yes
+  10710  share 0.91  total 703  yes
+  10711  share 0.89  total 759  yes
+  10712  share 0.89  total 792  yes
+  10713  share 0.93  total 842  yes
+  10714  share 0.92  total 853  yes
+  10715  share 0.95  total 806  yes
+  10716  share 0.94  total 750  yes
+  10717  share 0.93  total 755  yes
+  10718  share 0.91  total 879  yes
+  10719  share 0.92  total 772  yes
+  10720  share 0.91  total 626  yes
+
+nearer / noFade
+  10701  share 0.75  total 1273  yes
+  10702  share 0.74  total 1284  yes
+  10703  share 0.75  total 1348  yes
+  10704  share 0.77  total 1261  yes
+  10705  share 0.85  total 1593  yes
+  10706  share 0.78  total 1327  yes
+  10707  share 0.79  total 1294  yes
+  10708  share 0.80  total 1438  yes
+  10709  share 0.74  total 1408  yes
+  10710  share 0.80  total 1354  yes
+  10711  share 0.82  total 1523  yes
+  10712  share 0.78  total 1371  yes
+  10713  share 0.72  total 1277  yes
+  10714  share 0.79  total 1413  yes
+  10715  share 0.79  total 1380  yes
+  10716  share 0.75  total 1399  yes
+  10717  share 0.74  total 1224  yes
+  10718  share 0.74  total 1381  yes
+  10719  share 0.79  total 1450  yes
+  10720  share 0.70  total 1153  yes
+
+nearer / lowWander
+  10701  share 0.75  total 1118  yes
+  10702  share 0.80  total 1300  yes
+  10703  share 0.76  total 1274  yes
+  10704  share 0.83  total 1323  yes
+  10705  share 0.81  total 1345  yes
+  10706  share 0.80  total 1247  yes
+  10707  share 0.79  total 1221  yes
+  10708  share 0.83  total 1343  yes
+  10709  share 0.81  total 1379  yes
+  10710  share 0.76  total 1235  yes
+  10711  share 0.76  total 1233  yes
+  10712  share 0.81  total 1312  yes
+  10713  share 0.76  total 1210  yes
+  10714  share 0.81  total 1326  yes
+  10715  share 0.83  total 1363  yes
+  10716  share 0.78  total 1378  yes
+  10717  share 0.76  total 1153  yes
+  10718  share 0.77  total 1335  yes
+  10719  share 0.82  total 1350  yes
+  10720  share 0.73  total 1140  yes
+
+reroute / full
+  10701  near 171  far 0  best 156  yes
+  10702  near 172  far 0  best 144  yes
+  10703  near 139  far 1  best 137  yes
+  10704  near 171  far 0  best 173  yes
+  10705  near 186  far 1  best 156  yes
+  10706  near 180  far 0  best 136  yes
+  10707  near 143  far 1  best 110  yes
+  10708  near 153  far 0  best 161  yes
+  10709  near 126  far 1  best 115  yes
+  10710  near 161  far 0  best 116  yes
+  10711  near 189  far 0  best 190  yes
+  10712  near 156  far 1  best 137  yes
+  10713  near 168  far 0  best 152  yes
+  10714  near 171  far 3  best 157  yes
+  10715  near 180  far 1  best 140  yes
+  10716  near 181  far 0  best 210  yes
+  10717  near 164  far 1  best 131  yes
+  10718  near 124  far 1  best 117  yes
+  10719  near 200  far 1  best 184  yes
+  10720  near 208  far 0  best 199  yes
+
+reroute / noScent
+  10701  near 21  far 8  best 9  no
+  10702  near 23  far 2  best 6  no
+  10703  near 14  far 1  best 15  no
+  10704  near 16  far 1  best 16  no
+  10705  near 19  far 1  best 8  no
+  10706  near 23  far 2  best 12  no
+  10707  near 21  far 4  best 11  no
+  10708  near 16  far 3  best 11  no
+  10709  near 12  far 2  best 12  no
+  10710  near 29  far 1  best 9  no
+  10711  near 35  far 4  best 16  no
+  10712  near 16  far 4  best 10  no
+  10713  near 48  far 1  best 11  no
+  10714  near 24  far 2  best 11  no
+  10715  near 34  far 3  best 13  no
+  10716  near 41  far 0  best 15  no
+  10717  near 22  far 1  best 13  no
+  10718  near 36  far 0  best 12  no
+  10719  near 27  far 2  best 7  no
+  10720  near 40  far 1  best 9  no
+
+reroute / noFade
+  10701  near 148  far 0  best 165  yes
+  10702  near 172  far 2  best 157  yes
+  10703  near 149  far 2  best 128  yes
+  10704  near 179  far 0  best 171  yes
+  10705  near 185  far 2  best 160  yes
+  10706  near 169  far 0  best 159  yes
+  10707  near 128  far 0  best 109  yes
+  10708  near 184  far 1  best 191  yes
+  10709  near 147  far 3  best 132  yes
+  10710  near 143  far 0  best 109  yes
+  10711  near 205  far 0  best 180  yes
+  10712  near 182  far 0  best 161  yes
+  10713  near 204  far 0  best 170  yes
+  10714  near 166  far 0  best 156  yes
+  10715  near 186  far 0  best 164  yes
+  10716  near 220  far 0  best 223  yes
+  10717  near 167  far 0  best 146  yes
+  10718  near 123  far 1  best 134  yes
+  10719  near 215  far 0  best 210  yes
+  10720  near 210  far 0  best 199  yes
+
+reroute / lowWander
+  10701  near 147  far 1  best 156  yes
+  10702  near 160  far 3  best 127  yes
+  10703  near 123  far 0  best 115  yes
+  10704  near 166  far 0  best 157  yes
+  10705  near 159  far 0  best 138  yes
+  10706  near 174  far 1  best 141  yes
+  10707  near 114  far 3  best 111  yes
+  10708  near 148  far 0  best 168  yes
+  10709  near 140  far 2  best 123  yes
+  10710  near 105  far 1  best 96  yes
+  10711  near 183  far 1  best 171  yes
+  10712  near 135  far 0  best 142  yes
+  10713  near 156  far 2  best 156  yes
+  10714  near 145  far 2  best 151  yes
+  10715  near 170  far 0  best 124  yes
+  10716  near 227  far 0  best 199  yes
+  10717  near 144  far 4  best 131  yes
+  10718  near 122  far 1  best 92  yes
+  10719  near 191  far 3  best 182  yes
+  10720  near 185  far 0  best 171  yes
+
+| Switched off | A trail forms | The nearer food is chosen | A new route after the old one closes |
+|---|---|---|---|
+| Laying scent (key 6 = 0) | **needed**, 19 of 20 (yes: full 19, without 0) | **not shown**, 0 of 20 (yes: full 20, without 20) | **needed**, 20 of 20 (yes: full 20, without 0) |
+| Scent fading (key 1 = 0) | **not shown**, 0 of 20 (yes: full 19, without 20) | **not shown**, 0 of 20 (yes: full 20, without 20) | **not shown**, 0 of 20 (yes: full 20, without 20) |
+| Wandering, weakened only (gene 4 = 0) | **not shown**, 5 of 20 (yes: full 19, without 14) | **not shown**, 0 of 20 (yes: full 20, without 20) | **not shown**, 0 of 20 (yes: full 20, without 20) |
+
+Medians over the seeds:
+
+| Switched off | share of searching ants on the line | share of loads from the near heap | best 20 s of loads through the far gap |
+|---|---|---|---|
+| Nothing (full colony) | 0.45 | 0.79 | 148 |
+| Laying scent (key 6 = 0) | 0.08 | 0.92 | 11 |
+| Scent fading (key 1 = 0) | 0.55 | 0.77 | 160.50 |
+| Wandering, weakened only (gene 4 = 0) | 0.38 | 0.79 | 141.50 |
+
+claim (each rule is needed for at least one behaviour): FAILED
