@@ -30,6 +30,7 @@ Some of these have had a part built since they were written. The [specification]
 | [`founding.md`](founding.md) | New colonies on the same map |
 | [`defence.md`](defence.md) | Fighting and predators |
 | [`jobs.md`](jobs.md) | Jobs and body sizes |
+| [`foreign-scent.md`](foreign-scent.md) | The inherited reaction to foreign scent, and the failed test of two scents that weaken each other |
 | [`rain-and-litter.md`](rain-and-litter.md) | Leaves and puddles |
 | [`arena-scoring.md`](arena-scoring.md) | How the Arena scores, and entries that decide |
 | [`arena-league.md`](arena-league.md) | A shared ranking |
