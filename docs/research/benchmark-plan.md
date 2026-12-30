@@ -37,9 +37,9 @@ Two results speak for a smaller question:
 - Turning everything up no longer wins. It scores 290, and the default colony scores 994.
 - Rules can pay. The best rules lose 5.5% when they are taken away.
 
-The claims below are new. They were written after these results were seen, and before any answer of a model was scored.
+The claims below are new. They were written after these results were seen.
 
-**One look has happened since.** For issue 72, ten answers by three Claude models were
+**There was one more look.** For issue 72, ten answers by three Claude models were
 [scored](strategies.md#test-4-can-an-assistant-write-one-from-the-rules-text). All ten were readable. The middle one
 beat all 50 random strategies, and the best and the worst differed by 9.1%. That is not the pilot: the models are of
 one maker, and nothing was compared with a search. But it was seen, and it is a warning. The pilot stops below 10%, and
