@@ -450,7 +450,7 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   gap: 4px;
 }
 
-.field-notes:not(:has(.field-help.is-shown, #field-full:not(:empty))) {
+.field-notes:not(:has(.field-help.is-shown, #field-full:not(:empty), #spider-off:not(:empty))) {
   margin-top: -8px; /* nothing to read here, so it takes no gap */
 }
 
@@ -1852,6 +1852,42 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
   inset: 0;
   width: 100%;
   height: 100%;
+  pointer-events: none;
+}
+
+/* The spider and the marks on ants, over the field */
+.spider-sheet {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#spider-off:empty,
+.stage-frame > #spider-status:empty {
+  display: none;
+}
+
+/* What the spider does, on the field: bottom left, clear of the overview at the bottom right */
+.stage-frame > #spider-status {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 2;
+  max-width: calc(100% - min(160px, 30%) - 26px);
+  margin: 0;
+  padding: 2px 7px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 13px;
+  line-height: 1.3;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
   pointer-events: none;
 }
 
