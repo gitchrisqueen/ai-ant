@@ -132,12 +132,13 @@ only if the engine counts it: stats slot 23 (`ant_read_stats` with room for 24),
   (`ant_read_moods`) is coming or biting must be within 24 units of a spider (`ant_read_creatures`), and every
   40-ant run must have such an ant. This rests on the moods the engine reports.
 
-An engine without a spider refuses input 6, and every clause fails.
+An engine without a spider refuses input 6, and every clause fails. It is listed as a known failure because
+the engine has no spider yet.
 
 ## full-map
 
 The pass test of [issue 75](https://github.com/gitchrisqueen/ai-ant/issues/75), written before the fix. Two
-colonies on the full map, worlds 601 to 610, walls of radius 8, ten minutes.
+colonies on the full map, worlds 601 to 610, walls of radius 8, six minutes.
 
 | Clause | Holds when |
 |---|---|
@@ -147,3 +148,27 @@ colonies on the full map, worlds 601 to 610, walls of radius 8, ten minutes.
 
 The issue also asks that a world which never reaches a limit keeps its `ant_hash`. A scenario sees one engine
 only, so the merge gate's default check and the pull request's hash comparison cover that.
+
+## nurses
+
+The pass test of [issue 71](https://github.com/gitchrisqueen/ai-ant/issues/71), written before the engine had
+nurses, with the issue's limits. Key 24 at 1, the default colony alone on
+640 x 400 for 7,200 ticks, worlds 1101 to 1110, shares outside (key 5) of 0.1, 0.25, 0.35, 0.5, 0.7 and 1.
+**Near**: six heaps of 40 on a ring of 70 to 135 and one more every 8 s. **Far**: one heap of 6,000, 230 units
+left or right. A run is scored `food^0.4 x adults^0.4 x lives^0.2`; the best share is the one with the highest
+mean score over the seeds.
+
+| Clause | Holds when |
+|---|---|
+| `bestInside` | In both worlds the best share is neither 0.1 nor 1 |
+| `farNotLower` | The best share is at least as high in Far as in Near |
+| `allOutLoses` | In both worlds, share 1 scores at least 10% under the best share in 8 of 10 seeds |
+| `defaultGrows` | At share 0.35, more adults at the end than at the start on average, in both worlds |
+| `defaultLives` | At share 0.35, the colony is alive at the end in 10 of 10 |
+
+The first version also switched on body price (key 23), as the issue's test does. Body price failed its own
+test and was not added, so nurses is judged without it.
+
+It is listed as a known failure because the engine has no nurses yet.
+
+The issue also asks that key 24 off keeps every `ant_hash`. The pull request's hash comparison covers that.
