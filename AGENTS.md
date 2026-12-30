@@ -128,6 +128,8 @@ Read the file when its job comes up, whether or not your tool loads skills.
 
 ## Known traps
 
+- `./dev` keeps Blood's results in `build/blood-cache`, a few hundred MB. Delete the folder or set
+  `AI_ANT_BLOOD_STORE=off` to run cold. The merge gate runs cold.
 - `./dev` builds the toolchain image only when the tag is missing. After a `Dockerfile` change,
   set `AI_ANT_IMAGE` to a new tag or remove the old image.
 - `scenarios/` and `arena/` use whatever is in `build/ant.wasm`. Rebuild after engine changes.
