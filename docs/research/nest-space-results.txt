@@ -338,3 +338,30 @@ share 1, world 3: 10594 food brought home in 18,000 ticks
 108: adults 1066.1/1035.1, food 4992/5544
 109: adults 1024.2/1007.3, food 5132/5414
 110: adults 1099.7/935.3, food 5310/5403
+
+# Practice worlds 1 to 7 of the third round: WORLDS=7 node docs/research/nest-space-run.mjs 1 scale,scaleControl,tried out.json
+# Ants and food brought home, world by world. The four versions compared: food3 (chosen), room3, mixed3 (food and brood
+# share a cell), broodOnly3 (only brood has places). NoDig: the same without digging.
+today3          ants 1148 1191 1186 1162 1133 1182 1162  food 5185 5206 5189 5208 5185 5194 5185
+walk3           ants 1233 1042 1129 1225 1148 1216 1233  food 5178 5005 5073 5188 5092 5178 5174
+food3           ants 1196 1219 1192 1161 1173 1175 1101  food 5185 5205 5200 5160 5162 5193 5132
+food3NoDig      ants 207 221 207 202 219 217 197  food 1775 1792 1775 1798 1822 1755 1756
+food3All        ants 696 687 703 690 685 692 683  food 4511 4485 4510 4515 4507 4503 4501
+room3           ants 276 296 570 509 402 366 353  food 2939 3237 3888 3932 3452 3119 2945
+room3NoDig      ants 62 73 52 54 67 71 74  food 877 968 890 907 907 899 998
+mixed3          ants 821 857 1010 791 919 928 906  food 5156 4996 5136 4950 5161 5045 5120
+mixed3NoDig     ants 268 258 264 268 261 252 258  food 1852 1880 1914 1898 1938 1945 1893
+broodOnly3      ants 893 982 969 957 967 1032 1009  food 5177 5157 5173 5167 5163 5211 5180
+broodOnly3NoDig ants 267 266 263 266 262 261 255  food 1860 1882 1938 1860 1952 1927 1999
+# At least 80% of the ants of walk3, of 7 worlds: food3 7, room3 0, mixed3 3, broodOnly3 5
+
+# Engine, port: node docs/research/nest-space-fit.mjs port, with the engine built from b8ce3f9
+# Cells that differ between the model's nest and the engine's, after 6,000 and 18,000 ticks
+{"ants":50,"seed":1001,"cells":126,"different":[0,0]}
+{"ants":50,"seed":1002,"cells":116,"different":[0,0]}
+{"ants":100,"seed":1001,"cells":260,"different":[0,0]}
+{"ants":100,"seed":1002,"cells":237,"different":[0,0]}
+{"ants":200,"seed":1001,"cells":467,"different":[0,0]}
+{"ants":200,"seed":1002,"cells":471,"different":[0,0]}
+{"ants":400,"seed":1001,"cells":996,"different":[0,0]}
+{"ants":400,"seed":1002,"cells":940,"different":[0,0]}

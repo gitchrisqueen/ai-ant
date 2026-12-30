@@ -56,8 +56,9 @@ Read at `a704e35`, before either step.
 ## Third round: the engine's food
 
 Key 2 = 0.2, and the room behind the door of `nest-walk`. Lines committed first (`b85debb`), after practice on worlds
-1 to 7, where food only was chosen from four versions. The model is now near the engine: 1,169 / 1,159 ants and 5,197 /
-5,204 food for today, against 1,021 and 5,389 in the engine (worlds 101 to 110; "Engine, nest-walk" in the [results](nest-space-results.txt)).
+1 to 7, where food only was chosen from four versions ("Practice worlds" in the [results](nest-space-results.txt)). The
+model is now near the engine, with about 14% more ants and 4% less food: 1,169 / 1,159 ants and 5,197 / 5,204 food for
+today, against 1,021 and 5,389 in the engine (worlds 101 to 110; "Engine, nest-walk" in the results).
 
 | Pass line, 8 of 10 worlds needed | 6001 to 6010 | 7001 to 7010 |
 |---|---|---|
@@ -88,11 +89,11 @@ at 35% outside took its place. The food line is weak: every colony with enough r
 
 ## First round
 
-The model ports `core/dig.blood`. Its nests equal the engine's in every cell (50 to 400 ants, 2 worlds, 2 moments). The
-field above ground is four numbers fitted to 6 engine runs; a typical error is a factor of 1.32
-("Engine, field" in the [results](nest-space-results.txt)). Runs last 10 minutes
-with an eighth of the default food (not half, as first written) and 35% outside. "Ants" is the average of the last 100 seconds. The tests were written
-before the first colony ran, but tests and results came in one commit (`0352b21`), so the repository can't show
+The model ports `core/dig.blood`. Its nests equal the engine's in every cell (50 to 400 ants, 2 worlds, 2 moments;
+"Engine, port" in the [results](nest-space-results.txt)). The field above ground is four numbers fitted to 6 of 9 engine
+runs; a typical error is a factor of 1.32 ("Engine, field" in the results). Runs last 10 minutes with an eighth of the
+default food (not half, as first written) and 35% outside. "Ants" is the average of the last 100 seconds. The tests were
+written before the first colony ran, but tests and results came in one commit (`0352b21`), so the repository can't show
 that order. One number, the chance to start nursing, was chosen on worlds 1 to 4.
 
 | Test, 8 of 10 worlds needed | First | Second |
