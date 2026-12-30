@@ -183,7 +183,9 @@ export function decide({ given, paused, repo, git, api, log = () => {}, reverts 
   return { release: true, sha, tag: "", message: `Releasing from ${sha}.`, warning };
 }
 
-const run = (cmd, args) => execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).replace(/\n+$/, "");
+// The list of releases is about 7 KB for each release, and Node stops at 1 MiB unless told otherwise.
+const PIPED = { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 };
+const run = (cmd, args) => execFileSync(cmd, args, PIPED).replace(/\n+$/, "");
 
 const gh = (path, jq, ...flags) => run("gh", ["api", path, ...(jq ? ["--jq", jq] : []), ...flags]);
 

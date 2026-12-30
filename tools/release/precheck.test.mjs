@@ -224,6 +224,32 @@ test("a release list that cannot be read deploys nothing by name", () => {
   }
 });
 
+test("a long release list does not stop a run for a named tag", () => {
+  const dir = mkdtempSync(join(tmpdir(), "long-"));
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@invalid", ...args], { cwd: dir });
+  git("init", "-q");
+  git("commit", "-q", "--allow-empty", "-m", "feat: a");
+  git("tag", "v0.1.0");
+  const [[release]] = JSON.parse(stored("v0.1.0"));
+  // More than the 1 MiB at which Node stops reading by default.
+  writeFileSync(join(dir, "releases.json"), JSON.stringify([[{ ...release, body: "x".repeat(2 * 1024 * 1024) }]]));
+  const script = `#!/bin/sh
+case "$*" in
+  *releases?per_page=100*) cat "${join(dir, "releases.json")}" ;;
+  *releases/tags/v0.1.0*) echo false ;;
+  *ci.yml/runs*) echo 1 ;;
+  *) exit 9 ;;
+esac
+`;
+  writeFileSync(join(dir, "gh"), script, { mode: 0o755 });
+  const out = execFileSync(process.execPath, [fileURLToPath(new URL("./precheck.mjs", import.meta.url))], {
+    cwd: dir,
+    env: { PATH: `${dir}:${process.env.PATH}`, HOME: dir, GITHUB_REPOSITORY: "o/r", GIVEN_TAG: "v0.1.0" },
+    encoding: "utf8",
+  });
+  assert.match(out, /^Rebuilding v0\.1\.0 from /);
+});
+
 test("while stopped, a release goes out only as a pure revert of the newest one", () => {
   const stopped = (pure) => {
     const asked = [];
