@@ -22,6 +22,7 @@ media/hero-dark.webp
 media/hero-light-860.webp
 media/hero-light.webp
 simulation/LICENSE.txt
+simulation/ai-setup.js
 simulation/ant.wasm
 simulation/ants.js
 simulation/app.js
@@ -29,6 +30,8 @@ simulation/arena-entries.json
 simulation/arena-match.js
 simulation/arena-view.js
 simulation/arena/index.js
+simulation/arena/options.js
+simulation/arena/setup.js
 simulation/camera.js
 simulation/charts.js
 simulation/comparison.js
