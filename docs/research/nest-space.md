@@ -162,7 +162,7 @@ branch `research/nest-space`, which is kept for them.
 |---|---|---|---|
 | 1. `nest-walk` | 31, needs 21 | [Its test](../../scenarios/README.md#nest-walk). **Built, passes** | Fails: drop both |
 | 2. `nest-room`, food only | 32, needs 31 | [Its test](../../scenarios/README.md#nest-room). **Built, passes** | Fails: drop both |
-| 3. One line on the page | none | "No room for food" while an ant with a load searches more than 100 ticks on average. **Not built** | |
+| 3. One line on the page | none | "No room for food" while an ant with a load searches more than 100 ticks on average. **Built** on the page, which also waits until half of the places are taken ([contract](../contract.md), Places for food) | |
 
 Run again, after `./dev wasm`: `node docs/research/nest-space-fit.mjs port` (or `field`), then
 `node docs/research/nest-space-run.mjs 4001 again out.json` (or `scale,scaleControl` for the third round; all groups: `GROUPS` in that file), then

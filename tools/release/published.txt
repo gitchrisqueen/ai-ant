@@ -50,6 +50,7 @@ simulation/index.html
 simulation/labels.js
 simulation/link-notice.js
 simulation/motion.js
+simulation/nest-food.js
 simulation/nest.js
 simulation/pending.js
 simulation/recording.js
