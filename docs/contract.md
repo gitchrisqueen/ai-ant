@@ -15,7 +15,7 @@ It has to run fast, and it has to be good enough to react to. It doesn't have to
 | Engine | `core/` except the brain files | World, ants, scent, life cycle, exports |
 | Brain | `core/brain.blood`, `core/brain_tests.blood` | Decisions, starting genes, inheritance |
 | Page | `web/` except `web/strategist/`, plus `dev` and `play` | Drawing, controls, charts, build |
-| Strategist | `web/strategist/` | Optional AI model that steers one colony |
+| Strategist | `web/strategist/` | Optional scripted strategist and decision recorder for one colony |
 | Scenarios | `scenarios/` | Emergence tests and speed measurements |
 | Arena | `arena/` | Entries, matches, scores and the results file |
 | Research | `docs/research/` | Sourced notes that set the numbers |
@@ -26,7 +26,7 @@ It has to run fast, and it has to be good enough to react to. It doesn't have to
 - Every random number comes from the seed. The same seed and inputs give the same `ant_hash`.
 - A replay is the same start settings plus the ordered list of accepted commands and the tick each was applied at. Commands take effect between ticks. `ant_step(h, N)` gives the same result as N calls of `ant_step(h, 1)`. Random state belongs to one world, and `ant_hash` covers it and the brood. The JavaScript stand-in doesn't have to match the hashes.
 - No memory allocation inside a step after start-up. Fixed-size arrays, one array per field.
-- No network requests from the page, except a model download the visitor asks for.
+- No network requests from the page to other origins.
 - Numbers in text are measured or have a source. Speed numbers below are targets.
 
 ## Brain (Blood)
@@ -242,13 +242,13 @@ export async function createStrategist({ onStatus })
 
 `stats` is a copied `Float32Array` of the 20 values for colony 0. `history` is up to 12 entries of `{ tick, stats }`, oldest first, also copies. The page drops an answer that comes back after the world was restarted, and logs the tick at which it applied each action.
 
-Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). The page checks every value, applies it to colony 0 only, and ignores anything else. It calls at most once every 5 seconds and never waits for the answer. With no model loaded, nothing else changes.
+Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). The page checks every value, applies it to colony 0 only, and ignores anything else. It calls at most once every 5 seconds and never waits for the answer. Scripted is a demonstration that follows fixed rules; it does not play better than fixed settings. With it off, nothing else changes.
 
 ## Page
 
 - Opens straight into a running colony. No start screen.
 - Controls: pause, speed (1, 4, 16), restart, seed, brain for each colony, tools to add food, wall, erase, remove ants, wipe scent, and sliders for keys 1 to 4.
-- Shows population and food over time, what kind of ants each colony has (one bar per trait that holds about 9 in 10 of its ants, with a mark for what the queen and her mate pass on before mutation), and who breeds. Generation is shown only when it is above 0, which happens only in the JavaScript stand-in. A recording, results file or match link whose key 9 is not 2 is refused: it was made when workers bred. A results file or match link that does not name key 9 runs with one queen; for a results file of another engine build the page says it could not check the result. A recording ends on its saved hash only in an engine build with the same `ant_hash`, so other recordings are refused. Click an ant to see its genes.
+- Shows population and food over time, what kind of ants each colony has (one bar per trait that holds about 9 in 10 of its ants, with a mark for what the queen and her mate pass on before mutation), and who breeds. Generation is shown only when it is above 0, which happens only in the JavaScript stand-in. A recording, results file or match link whose key 9 is not 2 is refused: it was made when workers bred. A results file or match link that does not name key 9 runs with one queen; for a results file of another engine build the page says it could not check the result. A recording ends on its saved hash only in an engine build with the same `ant_hash`, so other recordings are refused. Click an ant to see its genes. A match link carries the first 16 characters of the engine module's SHA-256; a link with none or another one is played, with one line saying that the match may not end the same way.
 - While an ant is inspected and the field is zoomed in, the view follows it and keeps it near the middle, up to the edge of the field. A button beside the zoom buttons stops and resumes this; moving the view by hand stops it, zooming does not. It ends when the ant is deselected or dies, and on Restart. With reduced motion the view jumps in steps. Nothing about it is saved in a recording.
 - Mode menu: **Living Colony** opens by default. The other modes are **Arena** and **Glossary**. If `arena/index.js` is present, Arena opens a simple page: pick two entries or paste one, then run the match for the score, or watch it on the field with both names and live scores. A watched match takes no changes, so it ends on the same `ant_hash` as a run one. A row of a results file can be watched, and the page says whether its final hash and score match the record. A match whose seed and setups fit a short address can be opened by that link.
 - `./dev site` builds `build/site/` and one self-contained file, `build/ai-ant.html`, with the module inside it. `./play` opens it.
@@ -281,7 +281,7 @@ People enter a colony, and colonies play each other. The same code runs in Node 
 **Results file:** format version, module SHA-256, match settings, seeds, entry hashes, the score and `ant_hash` of every match, and a ranking with its uncertainty. Anyone can run it again and get the same hashes.
 
 - Baselines ship with it: default rules, default network, and at least two more with a clear idea behind each.
-- AI strategists are not ranked yet. Their answers differ between runs, so their actions must be recorded first.
+- Recorded strategist runs are not ranked in the Arena yet.
 - `arena/index.js` exports `checkEntry(json)`, `playMatch(module, a, b, options)` and `runTournament(module, entries, options)`.
 
 ## AI setup (JavaScript)
@@ -300,8 +300,11 @@ An AI assistant gets the rules once, answers once, and the engine runs the match
 - The result is an entry of format 1, brain 0, author `ai-assistant`; `why` becomes `notes`. `checkEntry` decides. No
   new saved or shared format.
 - `node arena/cli.mjs brief` prints the rules text; `node arena/cli.mjs setup <file>` prints the entry.
-- Page: in the setup fold of each colony, a button that copies the rules text and a box for the answer. Names, reasons
-  and messages are plain text. The page sends nothing.
+- Page: in a fold of its own for each colony, a button that copies the rules text and a box for the answer, with a button
+  that uses it. If the browser does not let the page copy, the text is shown to copy by hand. After a good answer the
+  page lists the numbers, those left out and the reason; after a refused one, what to send back, and the setup stays. A
+  hand edit marks the picker "Edited by hand" and clears the message. With the stand-in engine an answer is only
+  checked. Names, reasons and messages are plain text. The page sends nothing.
 - The page and the documents do not say that an AI plays well unless it brings home at least 5% more food than
   `everything-at-maximum`, with a 95% range above zero, paired by seed, on at least 10 seeds.
 

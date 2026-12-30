@@ -65,7 +65,7 @@ flowchart TB
   host --> page["web/<br>page"]
   host --> arena["arena/<br>matches and ratings"]
   host --> tests["scenarios/<br>behaviour tests"]
-  strategist["web/strategist/<br>optional AI model"] --> page
+  strategist["web/strategist/<br>scripted strategist"] --> page
 ```
 
 - The engine holds the world, the ants, two scent fields and the life cycle. Each ant decides with hand-written rules or a small neural network.
@@ -103,8 +103,9 @@ tests and the size of the engine. [`baseline.json`](scenarios/baseline.json) hol
 behaviour test. The saved full run in [`launch-results-v9.json`](scenarios/launch-results-v9.json) is from an older
 engine, in which workers still bred.
 
-CI builds the engine, runs the unit tests and checks the built pages in a browser. When the engine, the scenarios or
-the Arena change, it also runs all behaviour tests and compares them with the baseline. The required checks are
+CI builds the engine when its inputs changed, runs the tests and checks the built pages in a browser. When the
+engine, the scenarios or the Arena change, and on every push to `main`, it also runs all behaviour tests and compares
+them with the baseline. The required checks are
 `blood` and `behaviour`. [CONTRIBUTING.md](CONTRIBUTING.md) says how pull
 requests are handled.
 
@@ -154,15 +155,6 @@ pub fn decide(kind: u32, genes: [f32], obs: [f32], mut act: [f32]) {
 ## Licence
 
 [MIT](LICENSE).
-
-The optional AI strategist is switched off in the published page. A local build that turns it on downloads
-models and runtimes only when you ask. They are not in this repository and keep their own licences:
-
-| Part | Licence |
-|---|---|
-| Models listed in [web/strategist/models.json](web/strategist/models.json) (Qwen3, Qwen2.5, SmolLM2) | Apache-2.0, as recorded in that file |
-| `@huggingface/transformers` and `@huggingface/transformers-structured-output` | Apache-2.0 |
-| `onnxruntime-web`, `@wllama/wllama` | MIT |
 
 The engine module includes parts of the Blood library, under its MIT licence: see
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The Blood toolchain is downloaded at build time.

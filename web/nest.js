@@ -11,13 +11,15 @@ export const MAX_MARKS = 40;
 export const REDRAW_INTERVAL_MS = 250; // at most 4 redraws per second
 export const STORAGE_KEY = "ai-ant:nest-view-open";
 // What stands under the picture is true for the picture shown.
-export const STARTING_NOTE = "The ants are starting to dig from a short starter shaft. The rooms are drawn from the counts.";
+export const STARTING_NOTE = "The ants are starting to dig from a short starter shaft. The three rooms are drawings showing real counts.";
 export const TUNNEL_CELLS_DUG = 20; // dug beyond the shaft before the picture speaks of tunnels
 export const NOTE = "A picture drawn from the live counts. The ants do not dig in this run.";
 export const OFFER_NOTE = "This run has no digging, so the picture is drawn from the live counts.";
-export const FARM_NOTE = "The ants dug these tunnels from a short starter shaft. The rooms are drawn from the counts.";
+export const FARM_NOTE = "The ants dug these tunnels from a short starter shaft. The three rooms are drawings showing real counts.";
 export const DIG_ON = "Restart and let the ants dig";
 export const DIG_OFF = "Restart without digging";
+// Said before the press, under the button.
+export const DIG_HINT = "This starts the colony again from the beginning. Digging does not change what the ants on the field do.";
 export const SOIL_INTERVAL_MS = 250; // the soil is read at most 4 times a second
 export const SPOKEN_INTERVAL_MS = 4000;
 const SETTLE_MS = 300; // the longest an ant takes to reach its cell and turn
@@ -536,6 +538,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   let controls = null;
   let note = null;
   let digButton = null;
+  let digHint = null;
   let digging = false; // the visitor's choice, as the page says it
   let dug = 0; // cells the ants have dug in the nest shown
   let offered = false; // whether this run could dig
@@ -601,7 +604,9 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     });
     farmOf(canvas).onPick = (id) => onPick?.(id);
     if (follow) farmOf(canvas).follow = follow;
-    panel.append(...controls.lines, digButton, note);
+    digHint = el(doc, "p", "nest-hint", DIG_HINT);
+    digHint.hidden = true;
+    panel.append(...controls.lines, digButton, digHint, note);
     pick(selected);
   }
 
@@ -660,7 +665,10 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   function showDig(canDig, on) {
     offered = Boolean(canDig);
     digging = Boolean(on);
-    if (digButton.hidden === offered) digButton.hidden = !offered;
+    if (digButton.hidden === offered) {
+      digButton.hidden = !offered;
+      digHint.hidden = !offered;
+    }
     const text = digging ? DIG_OFF : DIG_ON;
     if (digButton.textContent !== text) digButton.textContent = text;
     showNote();

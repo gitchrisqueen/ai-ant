@@ -119,6 +119,7 @@ input[type="range"] {
   width: 100%;
   accent-color: var(--accent-a);
   cursor: pointer;
+  background: transparent; /* the browser's own white or grey is no colour of the page */
 }
 
 /* Top header bar */
@@ -1038,16 +1039,6 @@ button.term-link[data-help] {
   color: var(--ink);
 }
 
-.strategist-meta {
-  font-size: 12px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  padding: 7px 9px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
 .strat-card {
   background: var(--bg);
   border: 1px solid var(--border);
@@ -1060,10 +1051,6 @@ button.term-link[data-help] {
 
 .strat-card.col-a {
   border-left-color: var(--accent-a);
-}
-
-.strat-card.col-b {
-  border-left-color: var(--accent-b);
 }
 
 .strat-head {
@@ -1102,6 +1089,7 @@ button.term-link[data-help] {
 }
 
 .strat-answer {
+  max-width: 72ch;
   font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.4;
@@ -1230,10 +1218,6 @@ input[type="range"]:disabled {
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-}
-
-.arena-ai[hidden] {
-  display: none;
 }
 
 .arena-box textarea.arena-ai-answer {
@@ -1601,12 +1585,6 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
   .stage-col .chart-body {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.source-list {
-  margin: 2px 0 0;
-  padding-left: 16px;
-  overflow-wrap: anywhere;
 }
 
 /* The 2D drawing over a WebGL canvas that did not come back */
@@ -2050,6 +2028,41 @@ button.term-link:hover:not(:disabled) {
   display: none;
 }
 
+.nest-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.nest-hint[hidden] {
+  display: none;
+}
+
+/* Settings takes width from the stage: tighten, so that the nest's heading and "Nest view" keep their rows. */
+@media (min-width: 1025px) {
+  .workspace.has-settings .nest-head {
+    column-gap: 4px;
+  }
+
+  .workspace.has-settings .nest-switch button {
+    padding-inline: 6px;
+  }
+
+  .workspace.has-settings .field-tools {
+    column-gap: 8px;
+  }
+
+  .workspace.has-settings .field-tools .tool-btn {
+    gap: 4px;
+    padding-inline: 5px;
+  }
+
+  .workspace.has-settings .brush-row {
+    width: 96px;
+  }
+}
+
 .nest-zoom {
   position: absolute;
   right: 6px;
@@ -2060,6 +2073,26 @@ button.term-link:hover:not(:disabled) {
 
 .nest-zoom button {
   white-space: nowrap;
+}
+
+/* "Ant N died": on the field, clear of the small map at the foot, readable on any ground. */
+.stage-frame > #follow-note {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  max-width: calc(100% - 12px);
+  margin: 0;
+  padding: 4px 8px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+.stage-frame > #follow-note:empty {
+  display: none;
 }
 
 .stage-frame > #btn-follow {
@@ -2178,6 +2211,12 @@ button.term-link:hover:not(:disabled) {
   max-width: 70ch;
 }
 
+/* A ch is the width of "0", wider than the average letter: 70ch held 87 characters here */
+.arena-slider-note,
+.arena-lead {
+  max-width: 62ch;
+}
+
 @media (max-width: 480px) {
   body {
     font-size: 16px;
@@ -2185,6 +2224,7 @@ button.term-link:hover:not(:disabled) {
 
   .first-steps p,
   .first-steps strong,
+  .nest-hint,
   .nest-note {
     font-size: 16px;
   }
@@ -2198,4 +2238,19 @@ button.term-link:hover:not(:disabled) {
     order: 1;
     margin-left: auto;
   }
+}
+
+/* No line of running text longer than 80 characters: an average letter is narrower than "ch". */
+#kind-note,
+#field-help,
+#inheritance-note,
+.inst-section p,
+.nest-note,
+.nest-hint {
+  max-width: 60ch;
+}
+
+/* The keyboard help is the longest run of text, with the narrowest letters. */
+#field-help {
+  max-width: 58ch;
 }

@@ -1,4 +1,4 @@
-// In each colony's setup fold: copy the rules for an AI assistant, and use the answer it gives.
+// In a fold of its own for each colony: copy the rules for an AI assistant, and use the answer it gives.
 // The answer and every name in it are a stranger's text, so they only ever go in as text. Nothing is sent anywhere.
 
 /**
@@ -31,6 +31,7 @@ export function mountAiSetup({ setup, checkEntry, useEntry, isStandin = false })
         rules.hidden = false;
         rules.focus();
         rules.select();
+        rules.scrollTop = 0; // selecting it all scrolls to the end
         say("", "This browser did not let the page copy. Copy the text in the box by hand.");
       }
     });

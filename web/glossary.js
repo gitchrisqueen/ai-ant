@@ -72,7 +72,7 @@ export const GLOSSARY = [
       setting("crew-hold"),
       term("recording", "Recording", "The starting settings and every change you or the strategist made, each with its tick. Replay runs them again; a saved file can be loaded back."),
       term("hash", "Saved hash", "A number worked out from the whole state of the world. If a replay ends on the same one, it matches the recording."),
-      term("strategist", "Strategist (Colony A)", "An optional helper that changes colony A’s three settings about every 5 seconds. Off does nothing, Scripted follows fixed rules, AI model runs a language model in your browser."),
+      term("strategist", "Strategist (Colony A)", "An optional demonstration that changes colony A’s three settings about every 5 seconds. Off does nothing; Scripted follows fixed rules and does not play better than fixed settings."),
     ],
   },
   {
@@ -112,7 +112,6 @@ export const GLOSSARY = [
       term("webgl", "WebGL2", "The browser’s way of drawing with the graphics chip. “software” means the processor is doing that work. “Canvas 2D” is the simpler fallback drawing."),
       term("fps", "fps", "Frames per second: how often the picture is redrawn. It is not the simulation speed."),
       term("webassembly", "WebAssembly", "The compact program format in which the simulation engine runs inside your browser."),
-      term("webgpu", "WebGPU", "A newer browser graphics feature. The AI model strategist needs it."),
       term("blood", "Blood", "The young programming language the engine and ant brains are written in."),
     ],
   },
