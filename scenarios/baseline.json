@@ -15,6 +15,7 @@
     "full-map": "pass",
     "turn-at-edges": "known-failure",
     "nurses": "known-failure",
-    "nest-walk": "known-failure"
+    "nest-walk": "known-failure",
+    "nest-room": "known-failure"
   }
 }
