@@ -739,15 +739,17 @@ priv fn step_lifecycle(
                 w.brood_timer[b] = nt
             }
         } else if stage == BROOD_LARVA {
+            // 1 food, or with key 23 the price of this larva's body, over the same time.
+            let need = if w.body_price { brood_price(w, b) } else { 1.0f64 }
             let feed_scale = clamp_f32(w.brood_feed[cu] * 2.0f32, 0.0f32, 1.0f32)
-            if w.brood_food[b] >= 1.0f64 {
+            if w.brood_food[b] >= need {
                 // Once fed, keep developing without needing more food.
                 w.brood_timer[b] += brood_temp_rate
             } else if feed_scale > 0.0f32 && w.food_stored[cu] > 0.0f64 {
                 w.brood_hunger[b] = 0u16
-                // The store pays exactly what the larva gets, 1 in total.
-                let want = ((1.0f32 / 540.0f32) * brood_temp_rate * feed_scale).to_f64()
-                let rem_food = 1.0f64 - w.brood_food[b]
+                // The store pays exactly what the larva gets, `need` in total.
+                let want = ((1.0f32 / 540.0f32) * brood_temp_rate * feed_scale).to_f64() * need
+                let rem_food = need - w.brood_food[b]
                 // The last bite takes the rounding remainder, so 540 bites make a whole larva.
                 let ask = if want + 0.000001f64 < rem_food { want } else { rem_food }
                 let eaten = if w.food_stored[cu] < ask { w.food_stored[cu] } else { ask }
@@ -764,7 +766,7 @@ priv fn step_lifecycle(
                     continue
                 }
             }
-            if w.brood_food[b] >= 1.0f64 && w.brood_timer[b] >= 540.0f32 {
+            if w.brood_food[b] >= need && w.brood_timer[b] >= 540.0f32 {
                 w.brood_stage[b] = BROOD_PUPA
                 w.brood_timer[b] = 0.0f32
             }
