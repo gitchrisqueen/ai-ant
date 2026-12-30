@@ -135,6 +135,16 @@ ant_hash(handle: u64) -> u64
 
 **Walls:** an ant's path never enters or crosses a wall, whatever order ants or walls were added in, also between two walls and at the edge of the world. A wall that would overlap a nest is refused. A new wall pushes ants under it to the nearest free place. If there is none, the wall is refused.
 
+**Turning:** an edge or a wall never makes an ant's heading jump. In one tick the ant turns by at most its turn rate (gene 3: 0.05 to 0.29 radians) plus its wander (gene 4: 0.04 to 0.24). The same limit holds in open ground, at the edge of the map, at a wall and in a corner.
+
+- **At the edge.** An ant stays at least 2 units inside the map. It slides along the edge and turns at its full rate, until the point 10 units ahead is at least 5 units inside the map.
+- **At a wall.** An ant that would hit a wall takes a shorter step the same way, a fifth or a twenty-fifth of the full one, and follows the wall. If both would hit a wall too, it stays where it is and turns at its full rate until it can step.
+- **Which side.** The ant turns to the side it already leans to. If it meets the edge or wall head-on, it keeps the side it turned to a moment ago, or, if there is none, a seeded draw decides. It holds that side until the way is free, so a corner does not turn it to and fro.
+- **How long it takes.** An ant that turns 0.16 radians a tick needs about 20 ticks for half a circle, and the slowest ant about 63. It is "about" because the ant's wander goes on.
+- **At food and in the nest there is no such limit.** An ant that picks up or drops a load still turns round in one tick. This is a simplification. We tried a slow turn there: a fed colony ended about 29% smaller, and the scenario `growth` failed ([`scenarios/README.md`](../scenarios/README.md), `turn-at-edges`).
+
+The JavaScript stand-in does not follow this rule: its ants still turn in one tick.
+
 **Settings (`key`):**
 
 | Key | Meaning | Range |
@@ -254,11 +264,15 @@ Step 1 of [defence.md](defence.md), made smaller. It lives in `core/spider.blood
 - Key 13, whole world: ants may fight, 0 or 1, default 1, only before the first step. At 0 an ant that senses a spider flees.
 - `ant_read_creatures(handle: u64, mut out: [f32]) -> u32`: 8 floats a spider: kind 1, x, y, heading, health 0 to 1, state (0 wandering, 1 hunting, 2 held), holders, ants it has killed. It returns how many whole records it wrote.
 - `ant_read_moods(handle: u64, mut out: [u8]) -> u32`: one byte per ant, in the order of `ant_read_ants`: 0 calm, 1 coming, 2 biting, 3 fleeing. It returns how many it wrote. It describes the last tick.
-- An ant senses a spider within 24 units. Courage is 0.5, plus or minus up to 0.2 fixed by its id, plus 0.5 × (own minus other ants outside the nest in its 48 × 48 patch) / 20 (held to -1 to 1), plus 0.3 near home (all within 60 units of the nest, none beyond 180). With courage of 0.9 or more it charges at 1.3 × its full step and holds on within 6 units. Otherwise it runs away, and for 5 s after it last sensed the spider it heads home. Ants resting in the nest take no part and cannot be taken.
+- An ant senses a spider within 24 units. Courage is 0.5, plus or minus up to 0.2 fixed by its id, plus 0.5 × (ants of its own colony outside the nest in its 48 × 48 patch, itself included) / 20 (at most 1), plus 0.3 near home (all within 60 units of the nest, none beyond 180). With courage of 0.9 or more it charges at 1.3 × its full step and holds on within 6 units. It turns there, or away, at its own rate (see Turning), and what it does at a wall or an edge comes first. Otherwise it runs away, and for 5 s after it last sensed the spider it heads home. Ants resting in the nest take no part and cannot be taken.
 - The spider has 50 health, and each of at most 24 holders takes 1 a second. While held it stands and, every 2 s, strikes one of the ants in reach that would bite it (all of them, not only the 24 that hold), with a 90% chance of a kill. Not held, it goes for the nearest ant outside (of two equally near, the lower id) within 70 units at 2.4 units a tick and takes one within 6 units every 2 s; with no ant in range it wanders at 1.0. It does not walk into walls. If it is inside one (a release there, or a wall drawn over it), it only steps away from that wall's centre and into no other wall.
 - Each ant has one target, the nearest spider it sensed last: it steers by it and can bite only it.
+- A released spider strikes and eats nothing in its first second.
+- An ant that fights or flees ignores scent and food: it lays no scent and picks up no load. A load it already carries stays with it.
+- An ant senses a spider through a wall, but neither bites or eats through one.
+- When several things ask an ant to turn, the spider comes first, then the other colony's scent (gene 67, issue 83, not built), then everything else; a wall or an edge comes before all of them.
 - A hunting spider whose direct step would enter a wall takes one step to the left or the right instead, drawn from its stream. There is no path search.
-- Killed, it leaves a food heap of 40. Exception: with 256 food heaps already, there is no body. It vanishes after 8 ants, after 90 s, or when under 35% health with under 6 holders.
+- Killed, it is gone and leaves nothing. It also vanishes after 8 ants, after 90 s, or when under 35% health with under 6 holders.
 - A spider draws its random numbers from its own stream. `ant_hash` covers the spiders, key 13, and each ant's target, fright and mood once a spider has been released, or while key 13 is 0. Otherwise the hash is that of an engine without spiders: setting key 13 to 0 and back before the first step changes nothing.
 
 ## Page
@@ -317,6 +331,11 @@ An AI assistant gets the rules once, answers once, and the engine runs the match
 - The result is an entry of format 1, brain 0, author `ai-assistant`; `why` becomes `notes`. `checkEntry` decides. No
   new saved or shared format.
 - `node arena/cli.mjs brief` prints the rules text; `node arena/cli.mjs setup <file>` prints the entry.
+- Page: in a fold of its own for each colony, a button that copies the rules text and a box for the answer, with a button
+  that uses it. If the browser does not let the page copy, the text is shown to copy by hand. After a good answer the
+  page lists the numbers, those left out and the reason; after a refused one, what to send back, and the setup stays. A
+  hand edit marks the picker "Edited by hand" and clears the message. With the stand-in engine an answer is only
+  checked. Names, reasons and messages are plain text. The page sends nothing.
 - The page and the documents do not say that an AI plays well unless it brings home at least 5% more food than
   `everything-at-maximum`, with a 95% range above zero, paired by seed, on at least 10 seeds.
 

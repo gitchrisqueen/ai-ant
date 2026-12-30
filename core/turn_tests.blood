@@ -1,0 +1,71 @@
+namespace antcore
+
+// Issue 82: at an edge or a wall, no ant turns more in one tick than its own turn rate plus its wander.
+
+// Steps one ant and returns how far it got from the start. Asserts the limit on every tick.
+priv fn test_turns(mut w: World, ticks: u32) -> f32 {
+    let limit = 0.05f32 + 0.24f32 * w.ant_genes[3] + 0.04f32 + 0.20f32 * w.ant_genes[4] + 0.001f32
+    let x0 = w.ant_x[0]
+    let y0 = w.ant_y[0]
+    let far: f32 = 0.0f32
+    for _ in 0u32..ticks {
+        let before = w.ant_heading[0]
+        w.ant_energy[0] = 1.0f32
+        w.ant_age[0] = 0.0f32
+        step_one_tick(mut w)
+        let turn = (w.ant_heading[0] - before).abs()
+        if turn > std.f32.PI { turn = std.f32.TAU - turn }
+        assert turn <= limit
+        assert w.ant_x[0] >= 2.0f32 && w.ant_x[0] <= w.w_f - 2.0f32
+        assert w.ant_y[0] >= 2.0f32 && w.ant_y[0] <= w.h_f - 2.0f32
+        let dx = w.ant_x[0] - x0
+        let dy = w.ant_y[0] - y0
+        let d = (dx * dx + dy * dy).sqrt()
+        if d > far { far = d }
+    }
+    far
+}
+
+test "turns: an ant leaves an edge, a corner and a wall without a jump in its heading" {
+    // [x, y, heading, wall x, wall radius]. A radius of 0 is no wall.
+    let cases: [f32; 20] = [
+        3.0, 40.0, 3.14159, 0.0, 0.0,
+        3.0, 3.0, 3.92699, 0.0, 0.0,
+        253.0, 157.0, 0.7854, 0.0, 0.0,
+        60.0, 30.0, 0.0, 75.0, 12.0,
+    ]
+    for c in 0u64..4u64 {
+        for slow in 0u32..2u32 {
+            let .Some(w) = world_new(7u32 + slow, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+                assert false
+                return
+            }
+            test_wall_setup(mut w)
+            if cases[c * 5u64 + 4u64] > 0.0f32 {
+                let _ = add_thing(mut w, THING_WALL, cases[c * 5u64 + 3u64], 30.0f32, cases[c * 5u64 + 4u64], -1i8)
+            }
+            test_pose(mut w, 0u64, cases[c * 5u64], cases[c * 5u64 + 1u64], cases[c * 5u64 + 2u64])
+            if slow == 1u32 { w.ant_genes[3] = 0.0f32 }
+            assert test_turns(mut w, 240u32) > 20.0f32
+        }
+    }
+}
+
+test "turns: an ant finds its way out of a gap that is too small for a full step" {
+    // Three walls with openings 0.02 units wide. Every full step of this ant ends in a wall.
+    for k in 0u32..8u32 {
+        let .Some(w) = world_new(7u32 + k, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+            assert false
+            return
+        }
+        test_wall_setup(mut w)
+        w.temperature = 1.0f32
+        w.ant_genes[0] = 1.0f32
+        let _ = add_thing(mut w, THING_WALL, 45.94f32, 30.0f32, 4.0f32, -1i8)
+        let _ = add_thing(mut w, THING_WALL, 54.06f32, 30.0f32, 4.0f32, -1i8)
+        let _ = add_thing(mut w, THING_WALL, 50.0f32, 23.08f32, 4.0f32, -1i8)
+        test_pose(mut w, 0u64, 50.35f32, 28.20f32, k.to_f32() * 0.7854f32)
+        // As long as a full tank of energy lasts outside.
+        assert test_walk(mut w, 1800u32) > 8.0f32
+    }
+}

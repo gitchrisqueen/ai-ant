@@ -58,9 +58,9 @@ At most **8** at once. A bite takes 1 health per second.
 | Health; most holders | 80¹; 24 | 200; 16 | None; 30 | None; 0 |
 | Threat | 0.9 | 0.8 | 1.0 | Unseen; ants react to alarm |
 | Leaves after | 8 ants, 90 s, or under 35% health with under 6 holders | 40 brood†, 60 s, or under 30% with under 8 | 120 ant-seconds of bites, 40 ants, 60 s | 12 ants, 90 s |
-| Body, a food heap | 40 | 60 | None | None |
+| Body, a food heap | 40¹ | 60 | None | None |
 
-¹ Replaced for the built spider by the numbers in [contract.md](contract.md): health 50, one strike every 2 s.
+¹ Replaced for the built spider by the numbers in [contract.md](contract.md): health 50, one strike every 2 s, no body left as food. The built courage counts only the ant's own colony, without taking off rivals.
 
 **Group sizes (model).** Attacking within 4 seconds, 8 or fewer ants all die, 12 usually drive the spider off, 16 kill it and lose 5 to 8. A trail of 80 always won, losing about 4. Against the beetle, 10 resting ants usually lost 40 brood, 15 drove it off, 20 killed it.
 
