@@ -2,7 +2,8 @@
 
 For [issue 29](https://github.com/gitchrisqueen/ai-ant/issues/29). These notes were written before the code. **Built since then, off by
 default** ([pull request 120](https://github.com/gitchrisqueen/ai-ant/pull/120)): walking (key 31) and places for food (key 32). Both pass their
-tests in the engine: [`nest-walk`](../../scenarios/README.md#nest-walk) and [`nest-room`](../../scenarios/README.md#nest-room). The
+tests in the engine: [`nest-walk`](../../scenarios/README.md#nest-walk) and [`nest-room`](../../scenarios/README.md#nest-room). A simple
+rule for nurses is built too (key 24, off by default): resting ants care for larvae, and nobody carries food to them. The
 [specification](../contract.md) says what the code does. Numbers below come from a model in
 JavaScript, unless they name the engine.
 
