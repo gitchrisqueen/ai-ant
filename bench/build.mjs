@@ -25,6 +25,7 @@ const MODULES = [
   ["./labels.js", "web/labels.js", ["createLabels"]],
   ["./ants.js", "web/ants.js", ["createAntPass"]],
   ["./renderer.js", "web/renderer.js", ["createRenderer"]],
+  ["./shared.js", "bench/shared.js", ["CSS_W", "CSS_H", "FOCUS", "makeFields", "makeAnts", "makeThings", "summarize"]],
   ["./bench.js", "bench/bench.js", []],
 ];
 
