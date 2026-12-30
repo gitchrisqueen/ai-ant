@@ -102,8 +102,9 @@ tests and the size of the engine. [`baseline.json`](scenarios/baseline.json) hol
 behaviour test. The saved full run in [`launch-results-v9.json`](scenarios/launch-results-v9.json) is from an older
 engine, in which workers still bred.
 
-CI builds the engine, runs the unit tests and checks the built pages in a browser. When the engine, the scenarios or
-the Arena change, it also runs all behaviour tests and compares them with the baseline. The required checks are
+CI builds the engine when its inputs changed, runs the tests and checks the built pages in a browser. When the
+engine, the scenarios or the Arena change, and on every push to `main`, it also runs all behaviour tests and compares
+them with the baseline. The required checks are
 `blood` and `behaviour`. [CONTRIBUTING.md](CONTRIBUTING.md) says how pull
 requests are handled.
 
