@@ -53,8 +53,8 @@ Without `--key` or `--key-file`, the public practice key is used. Practice numbe
 | Best fixed setup of the search | 1065.0 | 0.907 |
 | Best rule list of the search | 1101.7 | 1 |
 
-The full result is in [`benchmark-practice.json`](../../docs/research/benchmark-practice.json): 2,592 matches, 2.8 CPU
-hours on a laptop. To make it again: `node arena/bench/compare.mjs --out check.json`, then `cmp` the two files.
+The full result is in [`benchmark-practice.json`](../../docs/research/benchmark-practice.json): 2,592 matches, 2 to
+3 CPU hours. To make it again: `node arena/bench/compare.mjs --out check.json`, then `cmp` the two files.
 
 ## Limits
 
