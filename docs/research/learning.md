@@ -192,7 +192,7 @@ pub fn inherit_colony_v2(
 | | 5 | `action_mode` (`< 0` drop/yield, `>= 0` normal/pickup) | `f32`, `[-1, 1]` | 4 B |
 | `ant_genes` (`96` × `f32` = `384 B`) | 0..7 | v1 physical & rule traits (preserved for backwards compat) | `f32`, `[0, 1]` | 32 B |
 | | 8..66 | v1 tiny MLP weights (preserved for `kind = 1`) | `f32`, `[-4, 4]` | 236 B |
-| | 67..71 | v2 extra traits (e.g., `home_scent_gain`, `wall_avoid`, `mem_decay`, `signal_gain`, `caste_bias`) | `f32`, `[0, 1]` | 20 B |
+| | 67..71 | `67` is the reaction to foreign scent, -1 to 1 ([#83](https://github.com/gitchrisqueen/ai-ant/issues/83)). The others are spare, always 0. `68` is a candidate for how far an ant wanders from the nest, only if [#82](https://github.com/gitchrisqueen/ai-ant/issues/82) shows it is needed. `69` is a candidate for the reaction to danger, only if a later step of [#18](https://github.com/gitchrisqueen/ai-ant/issues/18) needs it. `70` and `71` have no plan. A spare gene gets a meaning only when its rule has passed a pass test. | `f32` | 20 B |
 | | 72..93 | Reserved for small per-ant extensions / biases | `f32`, `[-4, 4]` | 88 B |
 | | 94, 95 | `lineage_id`, `species_id` (bitcast `u32` tags, not mutated continuously) | `u32` in `f32` slot (or parallel `u32` engine array) | 8 B |
 
