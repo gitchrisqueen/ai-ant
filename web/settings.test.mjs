@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import * as arena from "../arena/index.js";
+import { rulesText } from "../arena/setup.js";
 import { FILES, guideJson, guideMarkdown } from "../arena/settings-doc.mjs";
 import { measureRun, plan, RUN } from "../arena/measure-settings.mjs";
 import { loadEngine } from "../scenarios/host.mjs";
@@ -298,6 +299,20 @@ test("a trait starts around its number, because founders vary, and the measured 
     return queen[0];
   });
   assert.notEqual(speeds[0], speeds[1]);
+});
+
+test("the AI setup rules and the Arena sliders give the start values of the guide", () => {
+  assert.ok(rulesText().includes(`Each colony starts with ${by("start-ants").start} adult ants`));
+  for (const s of SETTINGS.filter((entry) => entry.ai)) {
+    assert.ok(rulesText().includes(`- ${s.ai.name}: ${s.range[0]} to ${s.range[1]}, default ${s.start}. ${s.ai.text}`), s.id);
+  }
+  for (const [name, id] of [["speed", "speed-gene"], ["outside", "outside"], ["brood", "brood-food"]]) {
+    for (const side of ["a", "b"]) {
+      const tag = html.match(new RegExp(`<input type="range" id="arena-slider-${side}-${name}"[^>]*>`))[0];
+      const found = ["min", "max", "value"].map((a) => Number(tag.match(new RegExp(` ${a}="([^"]+)"`))[1]));
+      assert.deepEqual(found, [...by(id).range, by(id).start], `${side} ${name}`);
+    }
+  }
 });
 
 // ---- The measured numbers --------------------------------------------------------------------------------------
