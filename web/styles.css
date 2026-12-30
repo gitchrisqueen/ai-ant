@@ -2676,3 +2676,13 @@ body:has(#link-status:not(:empty)) {
   opacity: 0.55;
   cursor: default;
 }
+
+/* Under the nest picture, while the colony has no cell left for its food. */
+.nest-hungry {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+.nest-hungry:empty {
+  display: none;
+}

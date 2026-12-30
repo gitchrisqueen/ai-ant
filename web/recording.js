@@ -18,7 +18,10 @@ export const SETTINGS = {
   6: { lo: 0, hi: 2, start: 1, slider: true },
   7: { lo: 0, hi: 1, start: 0.5, slider: true },
   9: { lo: 0, hi: 2, start: 2, whole: true, first: true },
-  21: { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true }, // digging
+  // The nest's keys, in the order the engine takes them: digging, ants on foot, food in cells.
+  21: { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true },
+  31: { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true },
+  32: { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true },
 };
 
 /** The settings a new world starts with. Digging is not among them: it is the visitor's choice, added below. */
@@ -26,8 +29,21 @@ export function startKeys() {
   return Object.fromEntries(Object.entries(SETTINGS).flatMap(([k, s]) => (s.start === undefined ? [] : [[k, s.start]])));
 }
 
-/** A new world's settings from the page's controls. `dig` is the visitor's choice; a run without it does not name it. */
+// Each is off unless a run holds it as 1, and each needs the one before it. A file made without one does not name it.
+export const NEST_KEYS = [21, 31, 32];
+
+/** The page's controls with key 21 alone, if `dig`: digging that moves no ant on the field. */
 export const withDigging = (keys, dig) => (dig ? { ...keys, 21: 1 } : { ...keys });
+
+/**
+ * A new world's settings on the page. `dig` is the visitor's choice: true takes all the nest's keys, false
+ * none. A recording's own settings give the keys it holds, so an old file replays as it was made.
+ */
+export function withNest(keys, dig) {
+  const out = { ...keys };
+  for (const key of NEST_KEYS) if (dig === true || dig?.[key] === 1) out[key] = 1;
+  return out;
+}
 
 /** A seed as typed, or null if it is not a whole number the engine can hold. */
 export function parseSeed(text) {
@@ -77,6 +93,9 @@ function startError(start) {
   const keys = Object.keys(start.keys);
   const complete = Object.entries(SETTINGS).every(([k, s]) => s.missing !== undefined || keys.includes(k));
   if (!complete || !keys.every((k) => settingValue(k, start.keys[k]))) return "its world settings are not valid";
+  if (NEST_KEYS.some((k, i) => i > 0 && start.keys[k] === 1 && start.keys[NEST_KEYS[i - 1]] !== 1)) {
+    return "its world settings are not valid";
+  }
   return start.keys[9] === 2 ? null : WORKERS_BRED;
 }
 
