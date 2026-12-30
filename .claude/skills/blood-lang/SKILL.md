@@ -21,6 +21,24 @@ $B guide language        # also: std, ownership, ffi, testing, traps
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work/core ai-ant-blood:0.0.25 blood lint
 ```
 
+## Short inner loop
+
+While editing, run only what your change reaches. The store in `build/blood-cache` keeps results between calls.
+
+```bash
+mkdir -p build/blood-cache
+blood() { docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work/core \
+  -v "$PWD/build/blood-cache:/blood-cache" -e HOME=/blood-cache ai-ant-blood:0.0.25 blood "$@"; }
+blood check brain.blood      # paths are relative to core/
+blood test brain.blood       # the file's *_tests.blood sibling and its direct callers
+blood test -k WORD           # tests whose name holds WORD
+blood test --failed          # only the last failures again
+blood test --last            # the saved report
+blood test --slowest 5       # names the slowest tests
+```
+
+Before the push, once: `./dev check && ./dev lint && ./dev test`.
+
 ## Syntax that surprises
 
 - `let` is mutable. There is no `as`: write `x.to_u32()`.
