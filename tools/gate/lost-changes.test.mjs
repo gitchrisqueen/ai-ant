@@ -119,6 +119,20 @@ test("G: CI requires Replaces even for a pure revert", (t) => {
   }
 });
 
+test("a commit that has no pull request number is named by its full SHA", (t) => {
+  const r = repo(t);
+  r.git("switch", "-q", "main");
+  const direct = r.save("fix pushed straight to main", { [file]: fixed });
+  r.git("switch", "-q", "branch");
+  r.git("reset", "--hard", "main");
+  r.save("copy old file", { [file]: "first\n" });
+  assert.match(lostChangesMessage(r.findings()), new RegExp(`Replaces: ${direct}\\.$`));
+  assert.equal(lostChangesMessage(r.findings({ body: `Replaces: #7, ${direct}` })), "");
+  for (const body of [`Replaces: ${direct.slice(0, 12)}`, `Replaces: ${"0".repeat(40)}`, "Replaces: #undefined"]) {
+    assert.match(lostChangesMessage(r.findings({ body })), /Replaces: /, body);
+  }
+});
+
 test("a fresh revert with later edits in the same file still needs Replaces", (t) => {
   const tail = "last\nmore\nkeep\nthese\nlines\n";
   const r = repo(t, { [file]: `first\n${tail}` });

@@ -358,6 +358,7 @@ const HIDDEN = ["SOME_API_KEY", "FAKE_SECRET_TOKEN", "DOCKER_PASSWORD", "DOCKER_
 const STUBS = {
   dev: `#!/usr/bin/env bash
 set -e
+if [ "$AI_ANT_BLOOD_STORE" != off ]; then echo "$1 ran with the kept store" >&2; exit 1; fi
 mkdir -p build && echo module > build/ant.wasm
 if grep -q RESTORE web/app.js; then git show main:web/app.js > web/app.js; fi
 if grep -q STAGE web/app.js; then git show main:web/app.js > web/app.js; git add web/app.js; fi
@@ -399,6 +400,7 @@ process.exit(existsSync("arena/exit.txt") ? Number(readFileSync("arena/exit.txt"
 `,
   "scenarios/check-baseline.mjs": "\n",
   "tools/gate/browser-check.mjs": "\n",
+  "tools/gate/defaults-check.mjs": "\n",
   ".gitignore": "build/\n",
 };
 
@@ -672,6 +674,13 @@ test("the gate ignores AI_ANT overrides and refuses a site with another module",
   gate({ files: { "web/app.js": "// three\n" }, extra: { AI_ANT_WASM: join(temp, "planted.wasm") }, passes: true });
   assert.match(gate({ files: { "web/app.js": "// OTHERWASM\n" } }), /not the module in build\/ant.wasm/);
   assert.match(gate({ files: { "web/app.js": "// SWAPWASM\n" } }), /a step replaced build\/ant.wasm: publishable site/);
+});
+
+test("every step of the gate runs without the kept Blood store", () => {
+  // The stand-in for ./dev fails when the store is on. A change to the engine also runs its check and its tests.
+  const files = { "core/step.blood": "// new\n" };
+  const out = gate({ files, extra: { AI_ANT_BLOOD_STORE: "on" }, passes: true });
+  assert.match(out, /== engine of main[^]*== Blood check[^]*== Blood tests/);
 });
 
 test("the gate accepts only the scenario runner's documented exit statuses", () => {

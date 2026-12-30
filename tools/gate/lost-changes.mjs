@@ -77,9 +77,10 @@ function blamedLines(cwd, main, path, removed) {
 
 const normalized = (line) => line.replace(/\s+/g, "");
 const substantive = (line) => normalized(line).length >= 30 && /[\p{L}\p{N}_]/u.test(line);
+// A commit that did not come through a pull request is named by its full SHA.
 const replacements = (body) => new Set(
-  body.split(/\r?\n/).filter((line) => /^Replaces: #[1-9]\d*(?:, #[1-9]\d*)*$/.test(line))
-    .flatMap((line) => [...line.matchAll(/#(\d+)/g)].map((match) => match[1])),
+  body.split(/\r?\n/).filter((line) => /^Replaces: (?:#[1-9]\d*|[0-9a-f]{40})(?:, (?:#[1-9]\d*|[0-9a-f]{40}))*$/.test(line))
+    .flatMap((line) => line.slice("Replaces: ".length).split(", ")),
 );
 
 /** Return findings even when the PR description acknowledges them. */
@@ -99,7 +100,8 @@ export function findLostChanges(baseRef, headRef, { cwd = process.cwd(), body = 
     const { title } = byId.get(id);
     const pr = prNumber(title);
     const key = JSON.stringify([kind, id, file]);
-    if (!findings.has(key)) findings.set(key, { kind, title, pr, file, lines: [], acknowledged: named.has(pr) });
+    const name = pr ? `#${pr}` : id;
+    if (!findings.has(key)) findings.set(key, { kind, title, pr, name, file, lines: [], acknowledged: named.has(name) });
     findings.get(key).lines.push(line);
   }
 
@@ -144,15 +146,14 @@ export function findLostChanges(baseRef, headRef, { cwd = process.cwd(), body = 
 }
 
 export function lostChangesMessage(findings) {
-  return findings.filter(({ acknowledged }) => !acknowledged).map(({ kind, title, file, pr, lines }) => {
+  return findings.filter(({ acknowledged }) => !acknowledged).map(({ kind, title, file, name, lines }) => {
     const change = {
       undone: "Removes work from", revived: "Brings back work deleted by",
       "old-file": "Restores a file last changed by", revert: "Reverts",
     }[kind];
-    const action = pr ? `name the intended replacement on its own line: Replaces: #${pr}` : "contact the maintainer about the commit with no PR number";
     return `${change} ${JSON.stringify(title)} in ${JSON.stringify(file)}:\n` +
       lines.slice(0, 5).map((line) => `  ${JSON.stringify(line)}`).join("\n") +
-      `\nKeep main's change, or ${action}.`;
+      `\nKeep main's change, or name the intended replacement on its own line: Replaces: ${name}.`;
   }).join("\n");
 }
 
