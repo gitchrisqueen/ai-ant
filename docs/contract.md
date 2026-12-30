@@ -133,6 +133,16 @@ ant_hash(handle: u64) -> u64
 
 **Walls:** an ant's path never enters or crosses a wall, whatever order ants or walls were added in, also between two walls and at the edge of the world. A wall that would overlap a nest is refused. A new wall pushes ants under it to the nearest free place. If there is none, the wall is refused.
 
+**Turning:** an edge or a wall never makes an ant's heading jump. In one tick the ant turns by at most its turn rate (gene 3: 0.05 to 0.29 radians) plus its wander (gene 4: 0.04 to 0.24). The same limit holds in open ground, at the edge of the map, at a wall and in a corner.
+
+- **At the edge.** An ant stays at least 2 units inside the map. It slides along the edge and turns at its full rate, until the point 10 units ahead is at least 5 units inside the map.
+- **At a wall.** An ant that would hit a wall takes a shorter step the same way, a fifth or a twenty-fifth of the full one, and follows the wall. If both would hit a wall too, it stays where it is and turns at its full rate until it can step.
+- **Which side.** The ant turns to the side it already leans to. If it meets the edge or wall head-on, it keeps the side it turned to a moment ago, or, if there is none, a seeded draw decides. It holds that side until the way is free, so a corner does not turn it to and fro.
+- **How long it takes.** An ant that turns 0.16 radians a tick needs about 20 ticks for half a circle, and the slowest ant about 63. It is "about" because the ant's wander goes on.
+- **At food and in the nest there is no such limit.** An ant that picks up or drops a load still turns round in one tick. This is a simplification. We tried a slow turn there: a fed colony ended about 29% smaller, and the scenario `growth` failed ([`scenarios/README.md`](../scenarios/README.md), `turn-at-edges`).
+
+The JavaScript stand-in does not follow this rule: its ants still turn in one tick.
+
 **Settings (`key`):**
 
 | Key | Meaning | Range |
