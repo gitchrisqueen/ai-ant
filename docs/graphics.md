@@ -134,17 +134,19 @@ and the browser remembers the choice. Automatic switching was tried twice and le
 browser jitter for slow drawing. Scent at half size was tried too and left out: it was not faster, and it drew the
 contour lines twice as thick.
 
-Milliseconds to draw one picture at 1× / 3× / 8× zoom: a 2018 laptop (AMD Radeon Pro 560X), Chrome 159, light theme,
-density 2, median of 15 samples, commit `9c62d97`, `node tools/draw-bench.mjs --dpr 2 --quality full` and `light`. The
-time between two pictures at 60 a second is 16.7 ms.
+Milliseconds to draw one picture at 1× / 3× / 8× zoom: a 2018 laptop (AMD Radeon Pro 560X), Chrome 159, light theme, a
+screen of density 2, commit `918ce7a`. Each number is the average of two runs, and each run gives the median of 15 samples.
+The commands are `node tools/draw-bench.mjs --dpr 2 --quality full` and the same with `light`. The time between two
+pictures at 60 a second is 16.7 ms.
 
 | Ants | Field, Full | Field, Light | Nest, Full | Nest, Light |
 |---|---|---|---|---|
-| 200 | 2.8 / 2.8 / 3.0 | 2.8 / 1.6 / 1.5 | 5.6 / 5.7 / 5.4 | 5.0 / 4.0 / 3.7 |
-| 1,000 | 3.1 / 3.9 / 3.9 | 1.9 / 1.9 / 1.9 | 9.1 / 5.7 / 4.7 | 7.0 / 5.8 / 4.5 |
-| 5,000 | 4.0 / 6.2 / 7.2 | 2.7 / 2.9 / 2.9 | 9.3 / 7.1 / 4.8 | 6.7 / 5.7 / 5.0 |
+| 200 | 2.8 / 2.9 / 3.0 | 0.7 / 0.7 / 0.8 | 5.7 / 5.7 / 5.4 | 5.4 / 4.2 / 4.1 |
+| 1,000 | 3.1 / 4.0 / 3.9 | 0.8 / 0.9 / 0.9 | 8.9 / 5.6 / 4.7 | 7.1 / 6.1 / 4.7 |
+| 5,000 | 4.0 / 6.2 / 7.2 | 1.2 / 1.3 / 1.4 | 8.2 / 7.0 / 4.7 | 7.1 / 5.8 / 5.2 |
 
-So Light helps most with many ants on the field. In the nest it helps less, and not at all in some views.
+So Light draws the field 3 to 5 times as fast on this laptop. In the nest it helps little, and in some views not at all.
+Slower computers were not measured.
 
 **No GPU.** Chrome says software WebGL [will soon fail](https://chromium.googlesource.com/chromium/src/+/main/docs/gpu/swiftshader.md), and one project measured it at [15 µs per instance](https://github.com/tilework-tech/opencoaster/pull/375). Test a spare canvas with `failIfMajorPerformanceCaveat: true` and check the renderer name. If either says software, use the existing Canvas 2D drawing.
 
