@@ -40,7 +40,7 @@ export const GLOSSARY = [
       term("speed-gene", "Speed", "A gene: how fast the ant can walk."),
       term("sense-distance", "Sensing distance", "A gene: how far ahead the ant senses."),
       term("sense-angle", "Sensing angle", "A gene: how widely to each side the ant senses."),
-      term("turn-rate", "Turn rate", "A gene: how sharply the ant can turn. The ant also needs time to turn at the edge of the map, at a wall, at food and in the nest."),
+      term("turn-rate", "Turn rate", "A gene: how sharply the ant can turn. The ant also needs time to turn at the edge of the map and at a wall."),
       term("wander", "Wander", "A gene: how much the ant’s heading drifts at random."),
       term("scent-laid", "Scent laid", "A gene: how strong a trail the ant can leave."),
       term("scent-pull", "Pull toward scent", "A gene: how strongly a rules ant steers along a trail. Neural network ants do not use it."),

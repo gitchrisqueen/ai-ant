@@ -39,9 +39,9 @@ Measured on real ants:
 Our choices, not measured on ants:
 
 - **How fast an ant turns.** We found no measured turning speed in the sources we could open. The engine's 0.05 to 0.29 radians a tick is a choice.
-- **Turning round on the spot at food and in the nest.** Ants can turn on the spot, but we have no source for this place or this time.
+- **Turning round in one tick at food and in the nest.** Real ants need time to turn. We keep the jump there because a slow turn made colonies about 29% smaller ([test notes](../../scenarios/README.md), `turn-at-edges`).
 - **No attraction to edges.** The engine has none. Ants stay longer at an edge only because they need time to turn.
-- **No home range.** Ants do not turn back because they are far from home. In the test `turn-at-edges` ants are within 20 units of the edge for 3.65% of their time, where an even spread is 9.91%, so the edge is not crowded.
+- **No home range.** Ants do not turn back because they are far from home. In the test `turn-at-edges` ants are within 20 units of the edge for 3.99% of their time, where an even spread is 9.91%, so the edge is not crowded.
 
 ---
 

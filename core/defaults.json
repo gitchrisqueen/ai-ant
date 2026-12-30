@@ -1,4 +1,4 @@
 {
   "defaultsVersion": 4,
-  "reason": "Ants turn at their own rate at the edge of the map, at walls, at food and in the nest, instead of in one tick."
+  "reason": "Ants turn at their own rate at the edge of the map and at walls, instead of in one tick."
 }

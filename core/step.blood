@@ -130,19 +130,6 @@ priv fn path_blocked(w: World, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
     blocking_wall(w, ax, ay, bx, by, true) >= 0i32
 }
 
-// The most ant i can turn in one tick, before its wander.
-priv fn turn_limit(w: World, i: u64) -> f32 {
-    0.05f32 + 0.24f32 * w.ant_genes[i * GENES + 3u64]
-}
-
-// At food and in the nest, ant i starts to turn round: enough ticks for half a circle, to a seeded side.
-priv fn turn_round(mut w: World, i: u64) {
-    let ticks = (std.f32.PI / turn_limit(w, i) + 0.5f32).to_u32()
-    w.ant_wall_timer[i] = BLOCKED + 1u8 + ticks.to_u8()
-    w.rng = world_rng_next(w.rng)
-    w.ant_wall_side[i] = if (w.rng & 1u32) == 0u32 { 1i8 } else { -1i8 }
-}
-
 priv fn step_one_tick(mut w: World) {
     if w.things_dirty {
         rebuild_thing_grids(mut w)
@@ -221,11 +208,12 @@ priv fn step_one_tick(mut w: World) {
         let g_speed = w.ant_genes[gbase + 0u64]
         let g_sense_dist = w.ant_genes[gbase + 1u64]
         let g_sense_angle = w.ant_genes[gbase + 2u64]
+        let g_turn_rate = w.ant_genes[gbase + 3u64]
         let g_wander = w.ant_genes[gbase + 4u64]
 
         let sense_dist = 8.0f32 + 22.0f32 * g_sense_dist
         let sense_ang = 0.35f32 + 0.87f32 * g_sense_angle
-        let max_turn = turn_limit(w, i)
+        let max_turn = 0.05f32 + 0.24f32 * g_turn_rate
         let top_speed = 0.55f32 + 1.75f32 * g_speed
 
         let sense_ch: u64 = if state == STATE_SEARCH { 0u64 } else { 1u64 }
@@ -297,14 +285,13 @@ priv fn step_one_tick(mut w: World) {
         let a_speed = if act[1].is_finite() { clamp_f32(act[1], 0.0f32, 1.0f32) } else { 0.5f32 }
         let a_scent = if act[2].is_finite() { clamp_f32(act[2], 0.0f32, 1.0f32) } else { 0.0f32 }
 
-        // An ant that turns round, or could not walk on, keeps turning to its chosen side: until it
-        // faces back, or until the way ahead is free. Beside a wall, it follows the wall.
+        // An ant that could not walk on keeps turning to its chosen side until the way ahead is
+        // free. Beside a wall, it follows the wall.
         let wall_hugging = false
-        // One above BLOCKED: the ant faces back now and walks again.
-        let w_timer = if w.ant_wall_timer[i] == BLOCKED + 1u8 { 1u8 } else { w.ant_wall_timer[i] }
+        let w_timer = w.ant_wall_timer[i]
         let ax = x + hx * 10.0f32
         let ay = y + hy * 10.0f32
-        let turning = w_timer >= BLOCKED || (w_timer > 0u8
+        let turning = w_timer == BLOCKED || (w_timer > 0u8
             && (ax < 5.0f32 || ay < 5.0f32 || ax > w.w_f - 5.0f32 || ay > w.h_f - 5.0f32))
         if turning {
             a_turn = -w.ant_wall_side[i].to_f32()
@@ -352,8 +339,7 @@ priv fn step_one_tick(mut w: World) {
         let nhx = w.cos_lut[nh_idx]
         let nhy = w.sin_lut[nh_idx]
 
-        // It turns round on the spot.
-        let step_d = if w_timer > BLOCKED { 0.0f32 } else { (0.35f32 + 0.65f32 * a_speed) * top_speed * temp_rate }
+        let step_d = (0.35f32 + 0.65f32 * a_speed) * top_speed * temp_rate
         let nx = x + nhx * step_d
         let ny = y + nhy * step_d
 
@@ -375,8 +361,8 @@ priv fn step_one_tick(mut w: World) {
         ny = ey
         stuck = blocked
 
-        // A wall: take a shorter step the same way, or stay. A step is shorter than the flag margin, so both ends unflagged means
-        // no wall is near.
+        // A wall: take a shorter step the same way, or stay. A step is shorter than the flag margin,
+        // so both ends unflagged means no wall is near.
         if has_walls && (wall_cell_at(w, x, y) || wall_cell_at(w, nx, ny)) {
             let wi = blocking_wall(w, x, y, nx, ny, turning)
             if wi >= 0i32 {
@@ -443,12 +429,10 @@ priv fn step_one_tick(mut w: World) {
         let cu = w.ant_colony[i].to_u64()
         let nx = w.ant_x[i]
         let ny = w.ant_y[i]
-        // An ant that still turns round takes and gives nothing.
-        let ready = w.ant_wall_timer[i] <= BLOCKED
 
         if state == STATE_SEARCH {
             let nf = w.ant_near_food[i]
-            if ready && nf >= 0i16 {
+            if nf >= 0i16 {
                 let fi = nf.to_u64()
                 if w.thing_size[fi] >= 1.0f32 {
                     let fdx = w.thing_x[fi] - nx
@@ -467,7 +451,7 @@ priv fn step_one_tick(mut w: World) {
             if dnx * dnx + dny * dny <= NEST_RADIUS * NEST_RADIUS {
                 w.ant_fresh[i] = 1.0f32
             }
-        } else if state == STATE_CARRY && ready {
+        } else if state == STATE_CARRY {
             let dnx = nx - w.nest_x[cu]
             let dny = ny - w.nest_y[cu]
             if dnx * dnx + dny * dny <= NEST_RADIUS * NEST_RADIUS {
@@ -475,7 +459,13 @@ priv fn step_one_tick(mut w: World) {
                 w.total_delivered[cu] += 1.0f64
                 w.ant_state[i] = STATE_SEARCH
                 w.ant_fresh[i] = 1.0f32
-                turn_round(mut w, i)
+                w.ant_wall_timer[i] = 0u8
+                w.ant_wall_side[i] = 0i8
+                let nh = wrap_tau(w.ant_heading[i] + std.f32.PI)
+                let t_idx = trig_index(nh)
+                w.ant_heading[i] = nh
+                w.ant_dir_x[i] = w.cos_lut[t_idx]
+                w.ant_dir_y[i] = w.sin_lut[t_idx]
             }
         }
     }
@@ -494,7 +484,13 @@ priv fn step_one_tick(mut w: World) {
             }
             w.ant_state[ai] = STATE_CARRY
             w.ant_fresh[ai] = 1.0f32
-            turn_round(mut w, ai)
+            w.ant_wall_timer[ai] = 0u8
+            w.ant_wall_side[ai] = 0i8
+            let nh = wrap_tau(w.ant_heading[ai] + std.f32.PI)
+            let t_idx = trig_index(nh)
+            w.ant_heading[ai] = nh
+            w.ant_dir_x[ai] = w.cos_lut[t_idx]
+            w.ant_dir_y[ai] = w.sin_lut[t_idx]
         }
     }
     if depleted {
@@ -629,8 +625,6 @@ priv fn step_lifecycle(
         } else if st == STATE_SEARCH && in_nest {
             if e < 0.35f32 || col_outside[cu] > target_out[cu] {
                 w.ant_state[i] = STATE_NEST
-                w.ant_wall_timer[i] = 0u8
-                w.ant_wall_side[i] = 0i8
                 if col_outside[cu] > 0u32 { col_outside[cu] -= 1u32 }
             }
         }

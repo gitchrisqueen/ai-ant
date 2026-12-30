@@ -22,8 +22,7 @@ priv const FOOD_DROPPED: i8 = -2
 priv const DROP_CAP: u32 = 64
 // Largest food heap: taking one load from it is always exact in f32.
 priv const MAX_HEAP: f32 = 65_536.0
-// The wall timer of an ant that could not walk on in the last tick. Above it, the ant turns round,
-// one tick for each unit above.
+// The wall timer of an ant that could not walk on in the last tick.
 priv const BLOCKED: u8 = 40
 // Ants stay at least this far outside every wall.
 priv const WALL_SKIN: f32 = 0.05

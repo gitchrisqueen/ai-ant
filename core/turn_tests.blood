@@ -1,10 +1,10 @@
 namespace antcore
 
-// Issue 82: no ant turns more in one tick than its own turn rate plus its wander.
+// Issue 82: at an edge or a wall, no ant turns more in one tick than its own turn rate plus its wander.
 
 // Steps one ant and returns how far it got from the start. Asserts the limit on every tick.
 priv fn test_turns(mut w: World, ticks: u32) -> f32 {
-    let limit = turn_limit(w, 0u64) + 0.04f32 + 0.20f32 * w.ant_genes[4] + 0.001f32
+    let limit = 0.05f32 + 0.24f32 * w.ant_genes[3] + 0.04f32 + 0.20f32 * w.ant_genes[4] + 0.001f32
     let x0 = w.ant_x[0]
     let y0 = w.ant_y[0]
     let far: f32 = 0.0f32
@@ -51,28 +51,6 @@ test "turns: an ant leaves an edge, a corner and a wall without a jump in its he
     }
 }
 
-test "turns: an ant that picks up food turns round on the spot, at its own rate" {
-    let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
-        assert false
-        return
-    }
-    test_wall_setup(mut w)
-    let _ = add_thing(mut w, THING_FOOD, 70.0f32, 30.0f32, 50.0f32, -1i8)
-    test_pose(mut w, 0u64, 48.0f32, 30.0f32, 0.0f32)
-    let waited: u32 = 0u32
-    while w.ant_state[0] == STATE_SEARCH && waited < 60u32 {
-        let _ = test_turns(mut w, 1u32)
-        waited += 1u32
-    }
-    assert w.ant_state[0] == STATE_CARRY
-    let from = w.ant_heading[0]
-    let ticks = (std.f32.PI / turn_limit(w, 0u64) + 0.5f32).to_u32()
-    assert test_turns(mut w, ticks) < 0.01f32
-    let turned = (w.ant_heading[0] - from).abs()
-    if turned > std.f32.PI { turned = std.f32.TAU - turned }
-    assert turned > 2.6f32
-}
-
 test "turns: an ant finds its way out of a gap that is too small for a full step" {
     // Three walls with openings 0.02 units wide. Every full step of this ant ends in a wall.
     for k in 0u32..8u32 {
@@ -90,44 +68,4 @@ test "turns: an ant finds its way out of a gap that is too small for a full step
         // As long as a full tank of energy lasts outside.
         assert test_walk(mut w, 1800u32) > 8.0f32
     }
-}
-
-test "turns: food beside the nest is carried, not handed over on the spot" {
-    let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
-        assert false
-        return
-    }
-    test_wall_setup(mut w)
-    // The nest is at (128, 80). At (146, 80) an ant reaches both the nest and the heap.
-    assert apply_input(mut w, 1u32, 158.0f32, 80.0f32, 50.0f32)
-    test_pose(mut w, 0u64, 146.0f32, 80.0f32, 0.0f32)
-    let changes: u32 = 0u32
-    let last_x: f32 = 0.0f32
-    let last_y: f32 = 0.0f32
-    for _ in 0u32..300u32 {
-        let state = w.ant_state[0]
-        let _ = test_turns(mut w, 1u32)
-        if w.ant_state[0] != state {
-            assert w.ant_x[0] != last_x || w.ant_y[0] != last_y
-            last_x = w.ant_x[0]
-            last_y = w.ant_y[0]
-            changes += 1u32
-        }
-    }
-    assert changes >= 2u32
-}
-
-test "turns: an ant that goes to rest in the nest has no turn left to finish" {
-    let .Some(w) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
-        assert false
-        return
-    }
-    test_wall_setup(mut w)
-    test_pose(mut w, 0u64, 140.0f32, 80.0f32, 0.0f32)
-    w.ant_state[0] = STATE_CARRY
-    w.outside_share[0] = 0.0f32
-    step_one_tick(mut w)
-    assert w.total_delivered[0] == 1.0f64
-    assert w.ant_state[0] == STATE_NEST
-    assert w.ant_wall_timer[0] == 0u8 && w.ant_wall_side[0] == 0i8
 }
