@@ -116,6 +116,14 @@ pub fn ant_read_nest_ants(handle: u64, colony: u32, mut out: [f32]) -> u32 {
     read_nest_ants_into(w, colony, mut out[0u64..len])
 }
 
+@export("ant_read_nest_food")
+pub fn ant_read_nest_food(handle: u64, colony: u32, mut out: [u8]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    read_nest_food_into(w, colony, mut out[0u64..len])
+}
+
 @export("ant_input")
 pub fn ant_input(handle: u64, kind: u32, x: f32, y: f32, value: f32) -> bool {
     let .Some(w) = std.hot.try_box_take<World>(handle) else { return false }
@@ -160,7 +168,9 @@ priv fn read_ants_into(w: World, mut out: [f32]) -> u32 {
         out[base + 0u64] = w.ant_x[i]
         out[base + 1u64] = w.ant_y[i]
         out[base + 2u64] = w.ant_heading[i]
-        out[base + 3u64] = w.ant_state[i].to_f32()
+        // Under key 31 every ant inside reads as in the nest, whatever its state.
+        let inside = w.dig.walk && w.dig.ant_flags[i] & NEST_IN_GRID != 0u8
+        out[base + 3u64] = (if inside { STATE_NEST } else { w.ant_state[i] }).to_f32()
         out[base + 4u64] = w.ant_colony[i].to_f32()
         out[base + 5u64] = age_frac
         out[base + 6u64] = w.ant_energy[i]
@@ -423,6 +433,22 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
     if key == 22u32 {
         if w.tick != 0u32 || !(value == 0.0f32 || value == 1.0f32) { return false }
         w.dig.held = value == 1.0f32
+        return true
+    }
+    if key == 31u32 {
+        if w.tick != 0u32 || w.dig.mode == DIG_OFF || !(value == 0.0f32 || value == 1.0f32) { return false }
+        // A fresh nest first, so that nothing of key 32 stays.
+        let mode = w.dig.mode
+        dig_start(mut w, mode)
+        w.dig.walk = value == 1.0f32
+        return true
+    }
+    if key == 32u32 {
+        if w.tick != 0u32 || !w.dig.walk || !(value == 0.0f32 || value == 1.0f32) { return false }
+        let mode = w.dig.mode
+        dig_start(mut w, mode)
+        w.dig.walk = true
+        if value == 1.0f32 { dig_room(mut w) }
         return true
     }
     if key == 13u32 {
