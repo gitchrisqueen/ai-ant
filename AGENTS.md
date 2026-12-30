@@ -80,7 +80,8 @@ ref does not count. The job summary names the head and the base. Check the branc
 - Releases create tags and GitHub Releases. They never push to `main`.
 - The check `behaviour` runs all behaviour scenarios when `core/`, `scenarios/`, `arena/`, `dev`, a
   `Dockerfile`, `ci.yml`, the toolchain action or the Blood lint check changed, and on every push to `main`. It
-  compares them with `scenarios/baseline.json`.
+  compares them with `scenarios/baseline.json`. They run in parallel `behaviour-part` jobs; a new scenario goes
+  into one part in `scenarios/parts.mjs`.
 - On a pull request the check `blood` skips what the change cannot reach: the Blood check, lint and tests, the
   tests under `tools/` and `.github/`, and the engine build when `main` cached a module with the same inputs.
   `tools/gate/behaviour-needed.mjs` decides. A test under those two folders that reads a new file adds it there.
