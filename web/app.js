@@ -28,6 +28,7 @@ import {
 } from "./link-notice.js";
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withDigging, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
 import { createRenderer } from "./renderer.js";
+import { createQualityController } from "./quality.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { createColonyEnd } from "./colony-end.js";
 import { mountAiSetup } from "./ai-setup.js";
@@ -78,6 +79,7 @@ async function boot() {
     btnTheme.textContent = theme === "dark" ? "Light" : "Dark";
     // The spoken name holds the visible word (WCAG 2.5.3)
     btnTheme.setAttribute("aria-label", `${btnTheme.textContent} theme`);
+    needsDraw = true;
     if (typeof updateNest === "function") updateNest(true);
     colonyEnd?.redraw();
   }
@@ -117,19 +119,57 @@ async function boot() {
   const stats1 = new Float32Array(STATS_LEN);
   const inspectorGenes = new Float32Array(GENES_LEN);
 
+  let needsDraw = true;
   const renderer = createRenderer(document.getElementById("colony-canvas"), maxAntsCap, (event) => {
     if (event === "lost") metricRenderer.textContent = "WebGL2 lost, waiting to restore";
-    else if (event === "fallback") metricRenderer.textContent = "Canvas 2D (WebGL2 did not come back)";
-    else showRenderer();
+    else if (event === "fallback") {
+      quality.setMode(0, performance.now());
+      metricRenderer.textContent = "Canvas 2D (WebGL2 did not come back)";
+    } else showRenderer();
+    needsDraw = true;
     colonyEnd?.redraw();
   });
   const canvas = renderer.canvas;
-  function showRenderer() {
-    metricRenderer.textContent =
-      renderer.backend === "webgl2"
-        ? `WebGL2 (${renderer.isSoftware ? "software" : "GPU"})`
-        : "Canvas 2D (fallback)";
+  const hasWebgl = renderer.backend === "webgl2";
+  const quality = createQualityController({
+    hasGpu: hasWebgl,
+    hasGpuTimer: Boolean(renderer.hasGpuTimer),
+    startMs: performance.now(),
+  });
+  const selectQuality = document.getElementById("select-quality");
+  const qualityStatus = document.getElementById("quality-status");
+  if (selectQuality && !hasWebgl) {
+    for (const opt of selectQuality.options) {
+      if (opt.value === "1" || opt.value === "2" || opt.value === "3") opt.disabled = true;
+    }
   }
+  function showRenderer() {
+    const preset = quality.preset;
+    metricRenderer.textContent =
+      hasWebgl && !preset.software
+        ? `WebGL2 (${renderer.isSoftware ? "software" : "GPU"}, ${preset.name})`
+        : "Canvas 2D (Software)";
+    if (qualityStatus) {
+      const modeText = quality.mode === "auto" ? `Auto (${quality.reason})` : "Manual";
+      const pace = preset.software ? ` · ${quality.softwareFps} fps${quality.softwareHalf ? ", half size" : ""}` : "";
+      qualityStatus.textContent = `${modeText}: ${preset.name} (level ${preset.level})${pace}`;
+    }
+  }
+  function applyQuality() {
+    renderer.setSoftware(quality.preset.software);
+    if (typeof syncCanvasSize === "function") syncCanvasSize();
+    needsDraw = true;
+    showRenderer();
+    if (typeof updateNest === "function") updateNest(true);
+    colonyEnd?.redraw();
+  }
+  selectQuality?.addEventListener("change", () => {
+    quality.setMode(selectQuality.value, performance.now());
+    applyQuality();
+  });
+  document.addEventListener("visibilitychange", () => {
+    quality.noteHidden(document.hidden, performance.now());
+  });
   showRenderer();
 
   // Simulation settings
@@ -497,6 +537,7 @@ async function boot() {
       stats1,
       antsBuf,
       antCount: state.lastAntCount,
+      maxDpr: quality.densityLimit(),
       hasColony1: state.colonies === 2,
       isDark: theme === "dark",
       force,
@@ -1039,6 +1080,7 @@ async function boot() {
     overview.classList.toggle("hidden", camera.zoom === 1);
     setTouchAction();
     drawOverview();
+    needsDraw = true;
     if (!fieldCursor.classList.contains("hidden")) showCursor();
   }
 
@@ -2470,11 +2512,13 @@ async function boot() {
   function syncCanvasSize() {
     const rect = canvas.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, quality.densityLimit());
       renderer.resize(rect.width, rect.height, dpr);
     }
   }
   const resizeObserver = new ResizeObserver(() => {
+    quality.noteResize(performance.now());
+    needsDraw = true;
     syncCanvasSize();
     updateCharts();
     nestView.invalidate();
@@ -2567,31 +2611,49 @@ async function boot() {
     }
     updateFollow(selectedRec); // before drawing, so that this frame already holds the ant
 
-    const renderStart = performance.now();
-    renderer.render({
-      version: state.version,
-      theme,
-      scentMode: state.scentMode,
-      field0Food,
-      field0Home,
-      field1Food,
-      field1Home,
-      hasColony1: state.colonies === 2,
-      things: thingsBuf,
-      thingCount: state.lastThingCount,
-      ants: antsBuf,
-      antCount: state.lastAntCount,
-      selectedAnt: selectedRec,
-      brush: state.brush,
-      view: camera.view,
-      tick: state.worldTick,
-      epoch: state.worldEpoch,
-      // At 1x the drawing runs one tick behind and glides between the last two
-      blend: state.speed === 1 && !state.paused && !state.frozen && !colonyEnd.stopped ? accumulatorMs / TICK_MS : 1,
-      reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
-      timeSec: state.frozen ? state.worldTick / 30 : now * 0.001,
-    });
-    const renderElapsed = performance.now() - renderStart;
+    const forceDraw = needsDraw || state.paused || state.frozen || colonyEnd.stopped || state.brush.visible;
+    let renderElapsed = 0;
+    if (quality.shouldDraw(now, forceDraw)) {
+      needsDraw = false;
+      const renderStart = performance.now();
+      renderer.render({
+        version: state.version,
+        theme,
+        scentMode: state.scentMode,
+        field0Food,
+        field0Home,
+        field1Food,
+        field1Home,
+        hasColony1: state.colonies === 2,
+        things: thingsBuf,
+        thingCount: state.lastThingCount,
+        ants: antsBuf,
+        antCount: state.lastAntCount,
+        selectedAnt: selectedRec,
+        brush: state.brush,
+        view: camera.view,
+        tick: state.worldTick,
+        epoch: state.worldEpoch,
+        // At 1x the drawing runs one tick behind and glides between the last two
+        blend: state.speed === 1 && !state.paused && !state.frozen && !colonyEnd.stopped ? accumulatorMs / TICK_MS : 1,
+        reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
+        timeSec: state.frozen ? state.worldTick / 30 : now * 0.001,
+        quality: quality.preset,
+      });
+      renderElapsed = performance.now() - renderStart;
+      quality.noteDraw(now);
+      const timing = renderer.takeTiming?.();
+      const qChange = quality.record({
+        now,
+        cpuRenderMs: renderElapsed,
+        gpuMs: timing ? timing.gpuMs : null,
+        rafDeltaMs: rawDeltaMs,
+        simMs: simElapsed,
+        hidden: document.hidden,
+        paused: state.paused || state.frozen || colonyEnd.stopped,
+      });
+      if (qChange.changed || qChange.scaleChanged) applyQuality();
+    }
     updateNest(colonyEnd.stopped, now);
     const totalElapsed = performance.now() - frameStart;
 
@@ -2692,7 +2754,11 @@ async function boot() {
         wasmBytes: loaded.wasmBytes,
         backend: renderer.backend,
         rendererInfo: renderer.rendererInfo,
-        isSoftware: renderer.isSoftware,
+        isSoftware: renderer.isSoftware || quality.preset.software,
+        qualityLevel: quality.level,
+        qualityMode: quality.mode,
+        qualityName: quality.preset.name,
+        qualityReason: quality.reason,
         antCount: state.lastAntCount,
         thingCount: state.lastThingCount,
         tick: Math.round(stats0[0]),
@@ -2718,6 +2784,12 @@ async function boot() {
     },
     setTheme(t) {
       applyTheme(t);
+    },
+    setQuality(mode) {
+      quality.setMode(mode, performance.now());
+      if (selectQuality) selectQuality.value = String(quality.mode);
+      applyQuality();
+      return { level: quality.level, mode: quality.mode, name: quality.preset.name };
     },
     selectFirstAnt() {
       if (state.lastAntCount > 0) {
