@@ -24,17 +24,18 @@ worlds 1501 to 1520. Shared ground was lower with avoid in 20 of 20 short worlds
 higher with approach in all 40. Every colony ended with 50 ants or more.
 
 **One avoids, the other ignores.** Full map, the same 20 worlds, once on each side. Shared ground was 16.4%. The
-avoiding colony brought home 3,008 food and the ignoring one 3,475. The ignoring colony had more food in 35 of 40
-matches. The avoiding colony got 92.3% of what a colony gets when both ignore, and the ignoring one 106.7%.
+avoiding colony brought home 3,008 food and the ignoring one 3,475. The avoiding colony got 92.3% of what a colony gets when both ignore, and the ignoring one 106.7%.
 
-**So** avoiding keeps two colonies apart at almost no cost if both do it. It loses to a neighbour that does not.
-Approaching costs both colonies food, 8.2% on the full map.
+The avoiding colony delivered less food than its ignoring neighbour in 35 of 40 mixed matches. When both avoided, the
+two delivered 1.6% less food on average than when both ignored. When both approached, they delivered 8.2% less.
 
 **The network brain** reacts in the same way in a small check: 4 short worlds, 2201 to 2204, shared ground 5.3%, 9.4%
 and 29.7%.
 
-**The starting value is 0** for every founder, so nothing changes until a caller sets the gene. Workers never breed,
-so a colony that starts at 0 stays at 0. Values between -1, 0 and 1 were not measured.
+**The starting value stays 0** for every founder. This is decided, and the mixed matches are the reason: a colony that
+avoids must not lose to its neighbour by default. So default worlds, replays and Arena entries stay as they are.
+Workers never breed, so a colony that starts at 0 stays at 0 until a caller sets the gene. Values between -1, 0 and 1
+were not measured.
 
 ## Two scents that weaken each other. Tried, failed, not added
 

@@ -88,7 +88,7 @@ What ants **do** inherit vs. how they pass information across time:
 | **Individual learning** | Single worker brain (mushroom bodies) | Hours to days | Associative odor and visual route memories (up to `~3 days` in *Formica fusca*, updated by extinction); dies with the worker unless reinforced on trails. | [Piqueret et al. 2019](https://doi.org/10.1098/rsos.190778) (PMC6599790); [Lionetti et al. 2023](https://doi.org/10.3758/s13420-023-00595-z) (PMC10716056) |
 
 **How the simulation should show this honestly:**
-1. **Separate the two labels in the UI:** call genes (`0..66`) **Colony DNA (instincts evolved across generations)** and call scent trails + nestmate sharing **Colony Memory (shared in the world and between nestmates)**.
+1. **Separate the two labels in the UI:** call genes (`0..67`) **Colony DNA (instincts evolved across generations)** and call scent trails + nestmate sharing **Colony Memory (shared in the world and between nestmates)**.
 2. **Say what one queen does not show** (as required by `docs/contract.md`): one queen lays every egg and workers never breed, so nothing evolves inside one colony. Queen and male colony lineages, in Step 2 below, are not built.
 
 ---
