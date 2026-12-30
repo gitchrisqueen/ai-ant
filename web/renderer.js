@@ -399,7 +399,7 @@ void main() {
   outColor = vec4(u_color, ring * 0.82);
 }`;
 
-function createWebGL2Renderer(canvas, maxAnts) {
+function createWebGL2Renderer(canvas, maxAnts, { gpuTimer = false } = {}) {
   const gl = canvas.getContext("webgl2", {
     alpha: false,
     antialias: false, // shapes smooth their own edges
@@ -495,6 +495,23 @@ function createWebGL2Renderer(canvas, maxAnts) {
   };
 
   let uploadedVersion = -1;
+  // GPU timer queries run only when the live page asks for them, so bench/ is never disturbed.
+  const gpuTimerExt = gpuTimer ? gl.getExtension("EXT_disjoint_timer_query_webgl2") : null;
+  const pendingQueries = [];
+  let latestTiming = null;
+
+  function pollGpuTimer() {
+    if (!gpuTimerExt || pendingQueries.length === 0) return;
+    while (pendingQueries.length > 0) {
+      const head = pendingQueries[0];
+      if (!gl.getQueryParameter(head.query, gl.QUERY_RESULT_AVAILABLE)) break;
+      pendingQueries.shift();
+      const disjoint = gl.getParameter(gpuTimerExt.GPU_DISJOINT_EXT);
+      const ns = gl.getQueryParameter(head.query, gl.QUERY_RESULT);
+      gl.deleteQuery(head.query);
+      if (!disjoint && Number.isFinite(ns)) latestTiming = { cpuMs: head.cpuMs, gpuMs: ns / 1e6 };
+    }
+  }
 
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -504,7 +521,15 @@ function createWebGL2Renderer(canvas, maxAnts) {
     backend: "webgl2",
     rendererInfo,
     isSoftware,
+    hasGpuTimer: Boolean(gpuTimerExt),
     ready: antPass.ready,
+
+    takeTiming() {
+      pollGpuTimer();
+      const out = latestTiming;
+      latestTiming = null;
+      return out;
+    },
 
     resize(cssW, cssH, density) {
       dpr = density;
@@ -518,6 +543,13 @@ function createWebGL2Renderer(canvas, maxAnts) {
     },
 
     render(frame) {
+      pollGpuTimer();
+      let activeQuery = null;
+      const cpuStart = gpuTimerExt && pendingQueries.length < 4 ? performance.now() : 0;
+      if (gpuTimerExt && pendingQueries.length < 4) {
+        activeQuery = gl.createQuery();
+        gl.beginQuery(gpuTimerExt.TIME_ELAPSED_EXT, activeQuery);
+      }
       const {
         theme,
         things,
@@ -591,8 +623,10 @@ function createWebGL2Renderer(canvas, maxAnts) {
 
         // Soft shadows, full-radius fills, then inset outlines along exposed outer arcs
         gl.bindVertexArray(wallVao);
-        gl.uniform1f(uWall.u_pass, 0);
-        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, wallCache.count);
+        if (frame.quality?.shadows !== false) {
+          gl.uniform1f(uWall.u_pass, 0);
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, wallCache.count);
+        }
         gl.uniform1f(uWall.u_pass, 1);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, wallCache.count);
         if (arcCount > 0) {
@@ -643,24 +677,96 @@ function createWebGL2Renderer(canvas, maxAnts) {
           gl.drawArrays(gl.TRIANGLES, 0, 6);
         }
       }
+      if (activeQuery) {
+        gl.endQuery(gpuTimerExt.TIME_ELAPSED_EXT);
+        pendingQueries.push({ query: activeQuery, cpuMs: performance.now() - cpuStart });
+      }
     },
   };
+}
+
+const SOFT_SCENT_W = FIELD_W * 2;
+const SOFT_SCENT_H = FIELD_H * 2;
+const SOFT_SCENT_INTERVAL_S = 0.2; // 5 scent redraws a second during steady playback
+const SOFT_DIRS = 24;
+const SOFT_STEPS = 4;
+const SOFT_CELL_PX = 24;
+
+function drawSoftwareAntShape(g, col, oval, seedFill, seedEdge, carrying, isColB, step = 0) {
+  const swing = [0, 1, 0, -1][step & 3] * 0.9;
+  g.strokeStyle = col;
+  g.lineWidth = 0.9;
+  g.lineCap = "round";
+  g.beginPath();
+  for (const s of [-1, 1]) {
+    const a = s > 0 ? swing : -swing;
+    g.moveTo(1.4, 0.5 * s); g.lineTo(3.5 + a, 3.0 * s);
+    g.moveTo(0.4, 0.6 * s); g.lineTo(0.4 - a, 3.8 * s);
+    g.moveTo(-0.5, 0.5 * s); g.lineTo(-3.4 + a, 3.5 * s);
+  }
+  g.stroke();
+  g.fillStyle = col;
+  g.beginPath(); g.ellipse(-3.3, 0, 2.5, 1.7, 0, 0, TAU); g.fill();
+  g.beginPath(); g.ellipse(0.6, 0, 1.5, 0.85, 0, 0, TAU); g.fill();
+  g.beginPath(); g.ellipse(2.9, 0, 1.2, 1.05, 0, 0, TAU); g.fill();
+  if (isColB) {
+    g.fillStyle = oval;
+    g.beginPath(); g.ellipse(-3.4, 0, 1.35, 0.95, 0, 0, TAU); g.fill();
+  }
+  if (carrying) {
+    g.fillStyle = seedFill;
+    g.strokeStyle = seedEdge;
+    g.lineWidth = 0.6;
+    g.beginPath(); g.ellipse(5.1, 0, 1.55, 1.15, 0, 0, TAU); g.fill(); g.stroke();
+  }
 }
 
 function createCanvas2DRenderer(canvas) {
   const ctx = canvas.getContext("2d", { alpha: false });
   const off = document.createElement("canvas");
-  off.width = FIELD_W;
-  off.height = FIELD_H;
+  off.width = SOFT_SCENT_W;
+  off.height = SOFT_SCENT_H;
   const offCtx = off.getContext("2d");
-  const imgData = offCtx.createImageData(FIELD_W, FIELD_H);
+  const imgData = offCtx.createImageData(SOFT_SCENT_W, SOFT_SCENT_H);
   const px = imgData.data;
   let composed = ""; // what the offscreen image currently shows
+  let lastImmediateKey = ""; // world epoch, view, theme, scentMode, colony count -> redraw at once
+  let lastScentSec = -Infinity;
   let dpr = 1;
   const wallCache = createWallCache();
   let shadowPath = null, fillPath = null, outlinePaths = [], outlineKey = "";
   const heaps = new Map();
   const stoneTiles = new Map();
+  const antAtlases = new Map();
+
+  // Pre-drawn ants: 24 directions x 4 steps x 2 colonies x (normal, carrying), copied to whole pixels.
+  function antAtlas(theme) {
+    let atlas = antAtlases.get(theme);
+    if (atlas) return atlas;
+    const sc = SPRITE_COLORS[theme === "dark" ? "dark" : "light"];
+    atlas = document.createElement("canvas");
+    atlas.width = SOFT_DIRS * SOFT_CELL_PX;
+    atlas.height = 4 * SOFT_STEPS * SOFT_CELL_PX;
+    const g = atlas.getContext("2d");
+    const colA = rgbCss(sc.antA), colB = rgbCss(sc.antB), oval = rgbCss(sc.oval);
+    const seedFill = rgbCss(sc.foodFill), seedEdge = rgbCss(sc.foodEdge);
+    for (let kind = 0; kind < 4; kind++) {
+      const isColB = kind >= 2, carrying = (kind & 1) === 1;
+      for (let step = 0; step < SOFT_STEPS; step++) {
+        const row = kind * SOFT_STEPS + step;
+        for (let d = 0; d < SOFT_DIRS; d++) {
+          g.save();
+          g.translate((d + 0.5) * SOFT_CELL_PX, (row + 0.5) * SOFT_CELL_PX);
+          g.scale(SOFT_CELL_PX / 16, SOFT_CELL_PX / 16);
+          g.rotate((d / SOFT_DIRS) * TAU);
+          drawSoftwareAntShape(g, isColB ? colB : colA, oval, seedFill, seedEdge, carrying, isColB, step);
+          g.restore();
+        }
+      }
+    }
+    antAtlases.set(theme, atlas);
+    return atlas;
+  }
 
   // World-space stone tile for Canvas 2D: tier 0 plain slab, tier 1 cracks, tier 2 cracks + grit.
   function stonePattern(theme, pal, tier) {
@@ -740,6 +846,8 @@ function createCanvas2DRenderer(canvas) {
     backend: "canvas2d",
     rendererInfo: "Canvas 2D software fallback",
     isSoftware: true,
+    hasGpuTimer: false,
+    takeTiming() { return null; },
 
     resize(cssW, cssH, density) {
       dpr = density;
@@ -766,71 +874,123 @@ function createCanvas2DRenderer(canvas) {
         antCount,
         selectedAnt,
         brush,
+        reducedMotion,
+        timeSec = 0,
+        epoch = 0,
       } = frame;
 
       const pal = theme === "dark" ? PALETTES.dark : PALETTES.light;
+      const sc = SPRITE_COLORS[theme === "dark" ? "dark" : "light"];
       const w = canvas.width;
       const h = canvas.height;
       const view = frame.view; // from camera.js
       const sx = w / view.w;
       const sy = h / view.h;
+      const zoom = WORLD_W / view.w;
 
-      // 1. Scent + background via offscreen 256x160 image
+      // 1. Scent + background via offscreen 512x320 image: at most 5 Hz during steady playback,
+      // and at once when the world epoch, view, theme, scent mode or colony count changes.
       const showFood = scentMode === "both" || scentMode === "food";
       const showHome = scentMode === "both" || scentMode === "home";
-      const bgR = pal.bg[0] * 255;
-      const bgG = pal.bg[1] * 255;
-      const bgB = pal.bg[2] * 255;
-      const key = `${frame.version} ${theme} ${scentMode}`;
-      // Recompose the scent image only when it would look different
-      const nCells = key === composed ? 0 : FIELD_W * FIELD_H;
+      const immediateKey = `${epoch} ${theme} ${scentMode} ${hasColony1} ${view.x.toFixed(1)} ${view.y.toFixed(1)} ${view.w.toFixed(1)} ${view.h.toFixed(1)}`;
+      const key = `${frame.version} ${immediateKey}`;
+      const due = immediateKey !== lastImmediateKey || (key !== composed && (timeSec - lastScentSec >= SOFT_SCENT_INTERVAL_S || timeSec < lastScentSec));
 
-      for (let i = 0; i < nCells; i++) {
-        let r = bgR;
-        let g = bgG;
-        let b = bgB;
+      if (due) {
+        lastImmediateKey = immediateKey;
+        lastScentSec = timeSec;
+        composed = key;
+        const bgR = sc.ground[0] * 255, bgG = sc.ground[1] * 255, bgB = sc.ground[2] * 255;
+        const fAR = sc.fillA[0] * 255, fAG = sc.fillA[1] * 255, fAB = sc.fillA[2] * 255;
+        const fBR = sc.fillB[0] * 255, fBG = sc.fillB[1] * 255, fBB = sc.fillB[2] * 255;
+        const lAR = sc.antA[0] * 255, lAG = sc.antA[1] * 255, lAB = sc.antA[2] * 255;
+        const lBR = sc.antB[0] * 255, lBG = sc.antB[1] * 255, lBB = sc.antB[2] * 255;
+        const band = (v) => (v >= 204 ? 4 : v >= 140 ? 3 : v >= 77 ? 2 : v >= 26 ? 1 : 0);
+
+        for (let cy = 0; cy < FIELD_H; cy++) {
+          const row = cy * FIELD_W;
+          const nextRow = Math.min(FIELD_H - 1, cy + 1) * FIELD_W;
+          for (let cx = 0; cx < FIELD_W; cx++) {
+            const idx = row + cx;
+            const right = row + Math.min(FIELD_W - 1, cx + 1);
+            const down = nextRow + cx;
+            let r = bgR, g = bgG, b = bgB;
+            let cA = false, cB = false;
+            if (showFood) {
+              const rawA = field0Food[idx];
+              if (rawA > 5) {
+                const t = Math.min(1, (rawA / 255 - 0.02) / 0.73);
+                const a = 0.7 * t * t * (3 - 2 * t);
+                r += (fAR - r) * a; g += (fAG - g) * a; b += (fAB - b) * a;
+                const b0 = band(rawA);
+                if (b0 !== band(field0Food[right]) || b0 !== band(field0Food[down])) cA = true;
+              }
+              if (hasColony1) {
+                const rawB = field1Food[idx];
+                if (rawB > 5) {
+                  const t = Math.min(1, (rawB / 255 - 0.02) / 0.73);
+                  const a = 0.7 * t * t * (3 - 2 * t);
+                  r += (fBR - r) * a; g += (fBG - g) * a; b += (fBB - b) * a;
+                  const b0 = band(rawB);
+                  if (b0 !== band(field1Food[right]) || b0 !== band(field1Food[down])) cB = true;
+                }
+              }
+            }
+            const o0 = ((cy * 2) * SOFT_SCENT_W + cx * 2) << 2;
+            const o1 = o0 + 4;
+            const o2 = o0 + (SOFT_SCENT_W << 2);
+            const o3 = o2 + 4;
+            px[o0] = px[o1] = px[o2] = px[o3] = r;
+            px[o0 + 1] = px[o1 + 1] = px[o2 + 1] = px[o3 + 1] = g;
+            px[o0 + 2] = px[o1 + 2] = px[o2 + 2] = px[o3 + 2] = b;
+            px[o0 + 3] = px[o1 + 3] = px[o2 + 3] = px[o3 + 3] = 255;
+            if (cA) {
+              px[o0] += (lAR - px[o0]) * 0.55; px[o0 + 1] += (lAG - px[o0 + 1]) * 0.55; px[o0 + 2] += (lAB - px[o0 + 2]) * 0.55;
+              px[o1] += (lAR - px[o1]) * 0.55; px[o1 + 1] += (lAG - px[o1 + 1]) * 0.55; px[o1 + 2] += (lAB - px[o1 + 2]) * 0.55;
+            }
+            if (cB && ((cx + cy) & 2) === 0) {
+              px[o2] += (lBR - px[o2]) * 0.65; px[o2 + 1] += (lBG - px[o2 + 1]) * 0.65; px[o2 + 2] += (lBB - px[o2 + 2]) * 0.65;
+              px[o3] += (lBR - px[o3]) * 0.65; px[o3 + 1] += (lBG - px[o3 + 1]) * 0.65; px[o3 + 2] += (lBB - px[o3 + 2]) * 0.65;
+            }
+          }
+        }
         if (showHome) {
-          const h0 = (field0Home[i] / 255) * 0.25;
-          if (h0 > 0.004) {
-            r += (pal.homeScent0[0] * 255 - r) * h0;
-            g += (pal.homeScent0[1] * 255 - g) * h0;
-            b += (pal.homeScent0[2] * 255 - b) * h0;
+          const blendPx = (x, y, mr, mg, mb, alpha) => {
+            if (x < 0 || x >= SOFT_SCENT_W || y < 0 || y >= SOFT_SCENT_H) return;
+            const o = (y * SOFT_SCENT_W + x) << 2;
+            px[o] += (mr - px[o]) * alpha; px[o + 1] += (mg - px[o + 1]) * alpha; px[o + 2] += (mb - px[o + 2]) * alpha;
+          };
+          const aR = (fAR + lAR) * 0.5, aG = (fAG + lAG) * 0.5, aB = (fAB + lAB) * 0.5;
+          const bR = (fBR + lBR) * 0.5, bG = (fBG + lBG) * 0.5, bB = (fBB + lBB) * 0.5;
+          for (let py = 2; py < SOFT_SCENT_H - 2; py += 6) {
+            const offX = ((py / 6) & 1) * 3;
+            for (let pxX = 2 + offX; pxX < SOFT_SCENT_W - 2; pxX += 6) {
+              const h0 = field0Home[(py >> 1) * FIELD_W + (pxX >> 1)];
+              if (h0 > 12) {
+                const a = Math.min(0.6, (h0 / 255) * 0.75);
+                blendPx(pxX, py, aR, aG, aB, a);
+                if (h0 > 90) { blendPx(pxX + 1, py, aR, aG, aB, a * 0.6); blendPx(pxX, py + 1, aR, aG, aB, a * 0.6); }
+              }
+            }
           }
           if (hasColony1) {
-            const h1 = (field1Home[i] / 255) * 0.25;
-            if (h1 > 0.004) {
-              r += (pal.homeScent1[0] * 255 - r) * h1;
-              g += (pal.homeScent1[1] * 255 - g) * h1;
-              b += (pal.homeScent1[2] * 255 - b) * h1;
+            for (let py = 4; py < SOFT_SCENT_H - 4; py += 8) {
+              const offX = ((py / 8) & 1) * 4;
+              for (let pxX = 4 + offX; pxX < SOFT_SCENT_W - 4; pxX += 8) {
+                const h1 = field1Home[(py >> 1) * FIELD_W + (pxX >> 1)];
+                if (h1 > 12) {
+                  const a = Math.min(0.65, (h1 / 255) * 0.8);
+                  blendPx(pxX, py, bR, bG, bB, a); blendPx(pxX - 1, py, bR, bG, bB, a);
+                  blendPx(pxX + 1, py, bR, bG, bB, a); blendPx(pxX, py - 1, bR, bG, bB, a); blendPx(pxX, py + 1, bR, bG, bB, a);
+                }
+              }
             }
           }
         }
-        if (showFood) {
-          const f0 = (field0Food[i] / 255) * 0.62;
-          if (f0 > 0.004) {
-            r += (pal.foodScent0[0] * 255 - r) * f0;
-            g += (pal.foodScent0[1] * 255 - g) * f0;
-            b += (pal.foodScent0[2] * 255 - b) * f0;
-          }
-          if (hasColony1) {
-            const f1 = (field1Food[i] / 255) * 0.62;
-            if (f1 > 0.004) {
-              r += (pal.foodScent1[0] * 255 - r) * f1;
-              g += (pal.foodScent1[1] * 255 - g) * f1;
-              b += (pal.foodScent1[2] * 255 - b) * f1;
-            }
-          }
-        }
-        const o = i << 2;
-        px[o] = r;
-        px[o + 1] = g;
-        px[o + 2] = b;
-        px[o + 3] = 255;
+        offCtx.putImageData(imgData, 0, 0);
       }
-      if (nCells > 0) offCtx.putImageData(imgData, 0, 0);
-      composed = key;
       ctx.imageSmoothingEnabled = true;
-      const cell = WORLD_W / FIELD_W;
+      const cell = WORLD_W / SOFT_SCENT_W;
       ctx.drawImage(off, view.x / cell, view.y / cell, view.w / cell, view.h / cell, 0, 0, w, h);
 
       ctx.save();
@@ -866,7 +1026,7 @@ function createCanvas2DRenderer(canvas) {
           }
           outlinePaths = Array.from(byWidth.values());
         }
-        const { crack, grit } = wallDetail(WORLD_W / view.w);
+        const { crack, grit } = wallDetail(zoom);
         ctx.fillStyle = `rgba(0,0,0,${pal.wallShadow})`;
         ctx.fill(shadowPath);
         ctx.fillStyle = stonePattern(theme, pal, grit > 0 ? 2 : crack > 0 ? 1 : 0);
@@ -904,63 +1064,92 @@ function createCanvas2DRenderer(canvas) {
           ctx.fill();
         }
       }
+      ctx.restore();
 
-      // 3. Ants
-      const c0 = rgbCss(pal.col0, 0.95);
-      const c1 = rgbCss(pal.col1, 0.95);
-      const c0Dim = rgbCss(pal.col0, 0.42);
-      const c1Dim = rgbCss(pal.col1, 0.42);
-      const morselCss = rgbCss(pal.morsel, 1);
-      const scale = antCount > 2500 ? 0.85 : 1.15;
+      // 4. Ants: skip offscreen ants, copy pre-drawn sprites to whole pixels (or rotate directly > 64 px).
+      // Holds one pose under reducedMotion.
+      const byZoom = 12 - (4 * Math.log2(Math.max(1, zoom))) / 3;
+      const crowd = 1 - 0.25 * Math.min(1, Math.max(0, (antCount - 2000) / 4000));
+      const antWorldLen = Math.max(byZoom * crowd, 10 / sx);
+      const antPx = antWorldLen * sx;
+      const restAlpha = Math.min(1, Math.max(0, zoom - 3));
+      const selectedId = selectedAnt ? selectedAnt.id >>> 0 : -1;
+      const margin = antWorldLen * 1.5;
+      const vx0 = view.x - margin, vy0 = view.y - margin;
+      const vx1 = view.x + view.w + margin, vy1 = view.y + view.h + margin;
+      const walkTick = Math.floor(timeSec * 8);
 
-      for (let i = 0; i < antCount; i++) {
-        const o = i * ANT_STRIDE;
-        const x = ants[o];
-        const y = ants[o + 1];
-        const heading = ants[o + 2];
-        const state = ants[o + 3];
-        const colony = ants[o + 4];
-        const cos = Math.cos(heading) * scale;
-        const sin = Math.sin(heading) * scale;
-
-        ctx.fillStyle = state > 1.5 ? (colony < 0.5 ? c0Dim : c1Dim) : colony < 0.5 ? c0 : c1;
-        // Directional teardrop / body silhouette
-        ctx.beginPath();
-        ctx.moveTo(x + cos * 3.2, y + sin * 3.2);
-        ctx.lineTo(x - cos * 2.8 - sin * 1.6, y - sin * 2.8 + cos * 1.6);
-        ctx.lineTo(x - cos * 3.8, y - sin * 3.8);
-        ctx.lineTo(x - cos * 2.8 + sin * 1.6, y - sin * 2.8 - cos * 1.6);
-        ctx.closePath();
-        ctx.fill();
-
-        if (state > 0.5 && state < 1.5) {
-          ctx.fillStyle = morselCss;
-          ctx.beginPath();
-          ctx.arc(x + cos * 3.7, y + sin * 3.7, 1.35 * scale, 0, Math.PI * 2);
-          ctx.fill();
+      if (antPx > 64) {
+        const colA = rgbCss(sc.antA), colB = rgbCss(sc.antB), oval = rgbCss(sc.oval);
+        const seedFill = rgbCss(sc.foodFill), seedEdge = rgbCss(sc.foodEdge);
+        const unit = antPx / 12;
+        for (let i = 0; i < antCount; i++) {
+          const o = i * ANT_STRIDE;
+          const x = ants[o], y = ants[o + 1];
+          if (x < vx0 || x > vx1 || y < vy0 || y > vy1) continue;
+          const state = ants[o + 3];
+          const id = ants[o + 7] >>> 0;
+          if (state > 1.5 && restAlpha <= 0 && id !== selectedId) continue;
+          const isColB = ants[o + 4] > 0.5;
+          const step = reducedMotion || state > 1.5 ? 0 : (walkTick + id) & 3;
+          ctx.save();
+          if (state > 1.5 && id !== selectedId) ctx.globalAlpha = restAlpha;
+          ctx.translate((x - view.x) * sx, (y - view.y) * sy);
+          ctx.rotate(ants[o + 2]);
+          ctx.scale(unit, unit);
+          drawSoftwareAntShape(ctx, isColB ? colB : colA, oval, seedFill, seedEdge, state > 0.5 && state < 1.5, isColB, step);
+          ctx.restore();
+        }
+      } else {
+        const atlas = antAtlas(theme);
+        const drawSize = Math.max(12, Math.round((antPx * 16) / 12));
+        const half = drawSize >> 1;
+        const dirScale = SOFT_DIRS / TAU;
+        for (let i = 0; i < antCount; i++) {
+          const o = i * ANT_STRIDE;
+          const x = ants[o], y = ants[o + 1];
+          if (x < vx0 || x > vx1 || y < vy0 || y > vy1) continue;
+          const state = ants[o + 3];
+          const id = ants[o + 7] >>> 0;
+          if (state > 1.5 && restAlpha <= 0 && id !== selectedId) continue;
+          const kind = (ants[o + 4] > 0.5 ? 2 : 0) + (state > 0.5 && state < 1.5 ? 1 : 0);
+          const step = reducedMotion || state > 1.5 ? 0 : (walkTick + id) & 3;
+          const row = kind * SOFT_STEPS + step;
+          const dir = ((Math.round(ants[o + 2] * dirScale) % SOFT_DIRS) + SOFT_DIRS) % SOFT_DIRS;
+          const dx = Math.round((x - view.x) * sx) - half;
+          const dy = Math.round((y - view.y) * sy) - half;
+          if (state > 1.5 && id !== selectedId) {
+            ctx.globalAlpha = restAlpha;
+            ctx.drawImage(atlas, dir * SOFT_CELL_PX, row * SOFT_CELL_PX, SOFT_CELL_PX, SOFT_CELL_PX, dx, dy, drawSize, drawSize);
+            ctx.globalAlpha = 1;
+          } else {
+            ctx.drawImage(atlas, dir * SOFT_CELL_PX, row * SOFT_CELL_PX, SOFT_CELL_PX, SOFT_CELL_PX, dx, dy, drawSize, drawSize);
+          }
         }
       }
 
-      // 4. Overlays
-      if (selectedAnt) {
-        ctx.strokeStyle = rgbCss(pal.reticle, 0.9);
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.arc(selectedAnt.x, selectedAnt.y, 12.5, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      if (brush && brush.visible) {
+      // 5. Overlays drawn last, on top of ants
+      if (selectedAnt || (brush && brush.visible)) {
         ctx.save();
-        ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = rgbCss(pal.reticle, 0.72);
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(brush.x, brush.y, brush.radius, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.scale(sx, sy);
+        ctx.translate(-view.x, -view.y);
+        if (selectedAnt) {
+          ctx.strokeStyle = rgbCss(pal.reticle, 0.9);
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(selectedAnt.x, selectedAnt.y, 12.5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        if (brush && brush.visible) {
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = rgbCss(pal.reticle, 0.72);
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(brush.x, brush.y, brush.radius, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         ctx.restore();
       }
-
-      ctx.restore();
     },
   };
 }
@@ -973,9 +1162,10 @@ const RESTORE_WAIT_MS = 3000;
 // Without a GPU it draws with Canvas 2D. `backend: "webgl"`, or ?draw=webgl in the address, overrides.
 export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}, options = {}) {
   const forced = options.backend === "webgl" || globalThis.location?.search.includes("draw=webgl");
+  const gpuTimer = Boolean(options.gpuTimer);
   let inner = null;
   try {
-    if (forced || hasGpu()) inner = createWebGL2Renderer(canvas, maxAnts);
+    if (forced || hasGpu()) inner = createWebGL2Renderer(canvas, maxAnts, { gpuTimer });
   } catch (err) {
     console.error("WebGL2 drawing failed, using Canvas 2D:", err);
     // The canvas now belongs to WebGL and can never give a 2D context. Use a fresh one.
@@ -1025,7 +1215,8 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}, opt
     clearTimeout(timer);
     try {
       // Every program, buffer and texture died with the old context.
-      inner = createWebGL2Renderer(canvas, maxAnts);
+      inner = createWebGL2Renderer(canvas, maxAnts, { gpuTimer });
+      if (size) inner.resize(...size);
       lost = false;
       sheet?.remove();
       sheet = flat = null;
@@ -1039,9 +1230,15 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}, opt
     backend,
     rendererInfo,
     isSoftware,
+    get hasGpuTimer() {
+      return Boolean(inner.hasGpuTimer);
+    },
     canvas,
     get ready() {
       return inner.ready;
+    },
+    takeTiming() {
+      return flat || lost ? null : inner.takeTiming();
     },
     resize(cssW, cssH, dpr) {
       size = [cssW, cssH, dpr];

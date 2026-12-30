@@ -123,25 +123,25 @@ Download: page at most 700 kB, 800 with predators. GPU memory: art 25 MB, total 
 
 | Level | Density limit | Drops |
 |---|---|---|
-| 3 Full | 2 | Nothing |
-| 2 Balanced | 1.5 | Shadows, shine |
-| 1 Light | 1 | Close sheet; scent at half size |
-| 0 Software | 1 | WebGL |
+| Full | 2 | Nothing |
+| Light | 1 | Shadows, shine, close sheet; ground and scent at half size |
+| Software | 1 | WebGL (Canvas 2D when no GPU is found) |
 
 Contours, marks and colony shapes always stay.
 
-**Switching.** Start at 2. Each second, take the 75th percentile of draw cost, processor plus GPU timer.
+**Switching (simplified from the earlier four-level plan).** The earlier plan had a middle "Balanced" level, automatic stepping up with cooldowns, and Canvas 2D frame-rate pacing and half-size fallback. That added state and flicker risk for little gain, and starting below Full would degrade the picture on capable GPUs. The built rules are simpler:
 
-- **Down** after 2 seconds in a row above 9 ms.
-- **Up** after 10 in a row under 4 ms, 60 s or more after a drop, at most twice per visit.
-- **No timer:** down after 3 seconds of frame gaps above 1.4 × the screen's interval, unless the engine passes 8 ms. Never up.
-- Ignore the first 2 s, hidden tabs, and 1 s after resizing. A menu overrides.
+- **Start at Full** whenever a GPU is available, so nobody's picture gets worse.
+- **Settings → Graphics** offers three choices: **Auto** (default), **Full**, and **Light**.
+- **Auto** does one thing: if the page's own drawing time (CPU draw calls plus the GPU timer when available) stays above 9 ms, or frame gaps stay above 24 ms while drawing time is above 4 ms, for 3 seconds in a row while the engine stays at or below 8 ms, it switches once to **Light** and notes this in Settings. Requiring slow drawing alongside frame gaps prevents a steady slow display (such as 30 Hz) from triggering Light.
+- Auto never steps up again by itself and never switches a second time. It ignores the first 3 s, hidden tabs, paused worlds, and 1 s after a resize.
+- Level changes apply right before the next draw so no blank frame shows; a lost and restored WebGL context keeps the visitor's choice, the menu, and the drawing in agreement.
 
-**Level 0.** Chrome says software WebGL [will soon fail](https://chromium.googlesource.com/chromium/src/+/main/docs/gpu/swiftshader.md), and one project measured it at [15 µs per instance](https://github.com/tilework-tech/opencoaster/pull/375). Test a spare canvas with `failIfMajorPerformanceCaveat: true` and check the renderer name. If either says software, use Canvas 2D:
+**Software (no GPU).** Chrome says software WebGL [will soon fail](https://chromium.googlesource.com/chromium/src/+/main/docs/gpu/swiftshader.md), and one project measured it at [15 µs per instance](https://github.com/tilework-tech/opencoaster/pull/375). Test a spare canvas with `failIfMajorPerformanceCaveat: true` and check the renderer name. If either says software, use Canvas 2D:
 
-- Scent picture: 512 × 320, five a second. Plain colour took 4.9 ms (trial).
-- Pre-drawn ants: 24 directions × 4 steps × 2 colonies × loaded or not, copied to whole pixels. Above 64 px, rotate the few visible ants.
-- 30 draws a second; 15 above 33 ms; half size above 66 ms.
+- Scent picture: 512 × 320, redrawn at most five times a second during steady playback, and immediately when the world epoch, view, theme, scent mode or colony count changes.
+- Pre-drawn ants: 24 directions × 4 walking steps × 2 colonies × loaded or not, copied to whole pixels, skipping ants outside the view and holding one pose under reduced motion. Above 64 px, rotate the few visible ants. Selection ring and brush draw last, on top.
+- No separate frame-rate pacing or half-size Canvas 2D mode.
 
 ## 5. Measuring
 

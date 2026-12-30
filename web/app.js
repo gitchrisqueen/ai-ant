@@ -28,6 +28,7 @@ import {
 } from "./link-notice.js";
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withDigging, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
 import { createRenderer } from "./renderer.js";
+import { createQuality } from "./quality.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { createColonyEnd } from "./colony-end.js";
 import { mountAiSetup } from "./ai-setup.js";
@@ -117,19 +118,62 @@ async function boot() {
   const stats1 = new Float32Array(STATS_LEN);
   const inspectorGenes = new Float32Array(GENES_LEN);
 
-  const renderer = createRenderer(document.getElementById("colony-canvas"), maxAntsCap, (event) => {
-    if (event === "lost") metricRenderer.textContent = "WebGL2 lost, waiting to restore";
-    else if (event === "fallback") metricRenderer.textContent = "Canvas 2D (WebGL2 did not come back)";
-    else showRenderer();
-    colonyEnd?.redraw();
-  });
+  let contextState = "ok";
+  let qualityResizeDue = false;
+  const renderer = createRenderer(
+    document.getElementById("colony-canvas"),
+    maxAntsCap,
+    (event) => {
+      if (event === "lost") {
+        contextState = "lost";
+        metricRenderer.textContent = "WebGL2 lost, waiting to restore";
+      } else if (event === "fallback") {
+        contextState = "fallback";
+        metricRenderer.textContent = "Canvas 2D (WebGL2 did not come back)";
+        if (qualityStatus) qualityStatus.textContent = "Canvas 2D fallback (WebGL2 lost)";
+      } else {
+        contextState = "ok";
+        qualityResizeDue = true;
+        if (selectQuality) selectQuality.value = quality.mode;
+        showRenderer();
+      }
+      colonyEnd?.redraw();
+    },
+    { gpuTimer: true },
+  );
   const canvas = renderer.canvas;
+  const hasWebgl = renderer.backend === "webgl2";
+  const quality = createQuality({
+    hasGpu: hasWebgl,
+    hasGpuTimer: Boolean(renderer.hasGpuTimer),
+    startMs: performance.now(),
+  });
+  const selectQuality = document.getElementById("select-quality");
+  const qualityStatus = document.getElementById("quality-status");
+  if (selectQuality && !hasWebgl) selectQuality.disabled = true;
   function showRenderer() {
-    metricRenderer.textContent =
-      renderer.backend === "webgl2"
-        ? `WebGL2 (${renderer.isSoftware ? "software" : "GPU"})`
-        : "Canvas 2D (fallback)";
+    if (contextState !== "ok") return;
+    const preset = quality.preset;
+    metricRenderer.textContent = hasWebgl
+      ? `WebGL2 (${renderer.isSoftware ? "software" : "GPU"}, ${preset.name})`
+      : "Canvas 2D (fallback)";
+    if (qualityStatus) {
+      qualityStatus.textContent = quality.note || (hasWebgl ? `${preset.name} quality` : "Canvas 2D (no GPU)");
+    }
   }
+  function queueQualityChange() {
+    qualityResizeDue = true;
+    showRenderer();
+    if (typeof updateNest === "function") updateNest(true);
+    colonyEnd?.redraw();
+  }
+  selectQuality?.addEventListener("change", () => {
+    quality.setMode(selectQuality.value, performance.now());
+    queueQualityChange();
+  });
+  document.addEventListener("visibilitychange", () => {
+    quality.noteHidden(document.hidden, performance.now());
+  });
   showRenderer();
 
   // Simulation settings
@@ -497,6 +541,7 @@ async function boot() {
       stats1,
       antsBuf,
       antCount: state.lastAntCount,
+      maxDpr: hasWebgl ? quality.preset.maxDpr : 1,
       hasColony1: state.colonies === 2,
       isDark: theme === "dark",
       force,
@@ -2470,11 +2515,13 @@ async function boot() {
   function syncCanvasSize() {
     const rect = canvas.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cap = hasWebgl ? quality.preset.maxDpr : 1;
+      const dpr = Math.min(window.devicePixelRatio || 1, cap);
       renderer.resize(rect.width, rect.height, dpr);
     }
   }
   const resizeObserver = new ResizeObserver(() => {
+    quality.noteResize(performance.now());
     syncCanvasSize();
     updateCharts();
     nestView.invalidate();
@@ -2567,6 +2614,11 @@ async function boot() {
     }
     updateFollow(selectedRec); // before drawing, so that this frame already holds the ant
 
+    // Apply any pending quality resize right before drawing so no blank frame shows
+    if (qualityResizeDue) {
+      qualityResizeDue = false;
+      syncCanvasSize();
+    }
     const renderStart = performance.now();
     renderer.render({
       version: state.version,
@@ -2590,8 +2642,24 @@ async function boot() {
       blend: state.speed === 1 && !state.paused && !state.frozen && !colonyEnd.stopped ? accumulatorMs / TICK_MS : 1,
       reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
       timeSec: state.frozen ? state.worldTick / 30 : now * 0.001,
+      quality: quality.preset,
     });
     const renderElapsed = performance.now() - renderStart;
+    const timing = renderer.takeTiming?.();
+    if (
+      contextState === "ok" &&
+      quality.record({
+        now,
+        cpuRenderMs: timing ? timing.cpuMs : renderElapsed,
+        gpuMs: timing ? timing.gpuMs : null,
+        rafDeltaMs: rawDeltaMs,
+        simMs: simElapsed,
+        hidden: document.hidden,
+        paused: state.paused || state.frozen || colonyEnd.stopped,
+      })
+    ) {
+      queueQualityChange();
+    }
     updateNest(colonyEnd.stopped, now);
     const totalElapsed = performance.now() - frameStart;
 
@@ -2693,6 +2761,9 @@ async function boot() {
         backend: renderer.backend,
         rendererInfo: renderer.rendererInfo,
         isSoftware: renderer.isSoftware,
+        qualityMode: quality.mode,
+        qualityLevel: quality.level,
+        qualityNote: quality.note,
         antCount: state.lastAntCount,
         thingCount: state.lastThingCount,
         tick: Math.round(stats0[0]),
@@ -2718,6 +2789,12 @@ async function boot() {
     },
     setTheme(t) {
       applyTheme(t);
+    },
+    setQuality(mode) {
+      quality.setMode(mode, performance.now());
+      if (selectQuality) selectQuality.value = quality.mode;
+      queueQualityChange();
+      return { mode: quality.mode, level: quality.level, note: quality.note };
     },
     selectFirstAnt() {
       if (state.lastAntCount > 0) {

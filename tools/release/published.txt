@@ -49,6 +49,7 @@ simulation/link-notice.js
 simulation/motion.js
 simulation/nest.js
 simulation/pending.js
+simulation/quality.js
 simulation/recording.js
 simulation/recovery.js
 simulation/renderer.js
