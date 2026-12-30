@@ -25,6 +25,7 @@ import {
 import {
   assertAddFood,
   assertAddWalls,
+  assertInput,
   assertEraseAllFood,
   assertEraseFoodAt,
   assertNoSpawnedFood,
@@ -1640,18 +1641,92 @@ function spiderFight(engine, seed, quick, ants, fight) {
   }
 }
 
+// The paired case: one ant, at one place and moment, one spider 20 units from it, with and without the ants
+// around it. Nothing else differs, so a rule that counts every forager of the colony fails it.
+const PAIR_ANTS = 200;
+const PAIR_DISTANCE = 20;
+const PAIR_HEAP = 170;
+// The ant is this far from the nest, where home adds so little to its courage that alone it must run.
+const PAIR_FROM_NEST = [115, 135];
+// Others surely in its patch (19 make any ant fight), and others surely out of it.
+const PAIR_CLOSE = 16;
+const PAIR_HELPERS = 19;
+// The helpers taken away are all within this distance.
+const PAIR_CLEAR = 72;
+const PAIR_EVERY = 150;
+const PAIR_LAST_TICK = 3600;
+const STATE_AT_HOME = 2;
+const MOOD_FLEES = 3;
+
+/**
+ * Runs until a forager stands in a crowd at the wanted distance, releases a spider beside it, steps once and
+ * returns its mood. With `helpers` false the ants around it are removed first. Null without a spider.
+ */
+function pairRun(engine, seed, quick, helpers) {
+  const have = new Set(WebAssembly.Module.exports(engine.module).map((x) => x.name));
+  if (!SPIDER_EXPORTS.every((name) => have.has(name))) return null;
+  const { width, height } = worldDims(quick);
+  const w = createOrThrow(engine, { seed, width, height, maxAnts: PAIR_ANTS, colonies: 1 });
+  try {
+    assertSet(w, 0, SETTING.FOOD_SPAWN, 0, "FOOD_SPAWN");
+    assertSet(w, 0, SETTING.FORAGER_SHARE, 1, "FORAGER_SHARE");
+    assertSet(w, 0, SETTING.START_ADULTS, PAIR_ANTS, "START_ADULTS");
+    assertEraseAllFood(w);
+    const nest = findNest(w, 0);
+    assertAddFood(w, nest.x + PAIR_HEAP, nest.y, 6000, "the heap");
+    const buf = new Float32Array(PAIR_ANTS * ANT_STRIDE);
+    const read = () => Array.from({ length: w.readAnts(buf) }, (_, i) => {
+      const o = i * ANT_STRIDE;
+      return { x: buf[o], y: buf[o + 1], state: buf[o + 3], id: buf[o + 7] };
+    });
+    for (let tick = PAIR_EVERY; tick <= PAIR_LAST_TICK; tick += PAIR_EVERY) {
+      w.step(PAIR_EVERY);
+      const out = read().filter((a) => a.state !== STATE_AT_HOME);
+      const found = out.find((a) => {
+        const from = Math.hypot(a.x - nest.x, a.y - nest.y);
+        return from >= PAIR_FROM_NEST[0] && from <= PAIR_FROM_NEST[1]
+          && out.filter((b) => b !== a && Math.abs(b.x - a.x) <= PAIR_CLOSE && Math.abs(b.y - a.y) <= PAIR_CLOSE).length >= PAIR_HELPERS
+          // Enough foragers far away that a rule counting the whole colony would still fight.
+          && out.filter((b) => Math.hypot(b.x - a.x, b.y - a.y) > PAIR_CLEAR).length >= PAIR_HELPERS + 1;
+      });
+      if (!found) continue;
+      if (!helpers) {
+        for (const b of read()) {
+          if (b.id !== found.id && Math.hypot(b.x - found.x, b.y - found.y) <= PAIR_CLEAR) {
+            // A reach this small takes only the ant at that very place.
+            assertInput(w, INPUT.REMOVE_ANTS, b.x, b.y, 0.001, "a helper");
+          }
+        }
+        if (!read().some((a) => a.id === found.id)) throw new Error("the paired ant was removed with its helpers");
+      }
+      // Towards the middle of the field, so the place is on it. The same place in both runs.
+      const angle = Math.atan2(height / 2 - found.y, width / 2 - found.x);
+      assertInput(w, SPAWN_SPIDER, found.x + PAIR_DISTANCE * Math.cos(angle), found.y + PAIR_DISTANCE * Math.sin(angle), 1, "a spider");
+      w.step(1);
+      const after = read();
+      const moods = new Uint8Array(PAIR_ANTS);
+      if (w.readMoods(moods) !== after.length) throw new Error("readMoods and readAnts disagree on the ants");
+      return { tick, id: found.id, x: found.x, y: found.y, mood: moods[after.findIndex((a) => a.id === found.id)] };
+    }
+    return { tick: 0 };
+  } finally {
+    w.free();
+  }
+}
+
 export const spiderGroupScenario = scenario({
   name: "spider-group",
   passRule:
-    "one colony, key 5 = 1, a spider released 40 units from the nest, up to 2700 ticks: 40 ants kill it in >= 90% seeds; 6 ants kill it in <= 10% seeds; with key 13 = 0, 40 ants kill it in no seed and no ant is ever coming or biting; a kill is the engine's count of spiders killed; on every tick every ant that is coming or biting is within 24 units of a spider, and each 40-ant run has such an ant",
+    "one colony, key 5 = 1, a spider released 40 units from the nest, up to 2700 ticks: 40 ants kill it in >= 90% seeds; 6 ants kill it in <= 10% seeds; with key 13 = 0, 40 ants kill it in no seed and no ant is ever coming or biting; a kill is the engine's count of spiders killed; on every tick every ant that is coming or biting is within 24 units of a spider, and each 40-ant run has such an ant; paired, in every seed: a forager 115 to 135 units from the nest with 19 others within 16 comes or bites when a spider is released 20 units from it, and flees when in the same world the others within 72 units are removed first",
   runSeed(engine, seed, quick) {
     const large = spiderFight(engine, seed, quick, 40, true);
     const small = large && spiderFight(engine, seed, quick, 6, true);
     const control = small && spiderFight(engine, seed, quick, 40, false);
-    return control ? { seed, large, small, control } : { seed, refused: true };
+    if (!control) return { seed, refused: true };
+    return { seed, large, small, control, together: pairRun(engine, seed, quick, true), apart: pairRun(engine, seed, quick, false) };
   },
   aggregate(perSeed) {
-    const names = ["fortyKill", "sixDoNot", "noFightNoKill", "fightersSenseIt"];
+    const names = ["fortyKill", "sixDoNot", "noFightNoKill", "fightersSenseIt", "helpersDecide"];
     const refused = perSeed.filter((r) => r.refused).length;
     if (refused) {
       return {
@@ -1669,11 +1744,15 @@ export const spiderGroupScenario = scenario({
         sixDoNot: kills("small") <= Math.floor(n * 0.1),
         noFightNoKill: kills("control") === 0 && perSeed.every((r) => r.control.fighting === 0),
         fightersSenseIt: sum("unseen") === 0 && perSeed.every((r) => r.large.fighting > 0),
+        helpersDecide: perSeed.every((r) => r.together.tick > 0 && r.apart.tick === r.together.tick
+          && r.apart.id === r.together.id && r.apart.x === r.together.x && r.apart.y === r.together.y
+          && (r.together.mood === 1 || r.together.mood === 2) && r.apart.mood === MOOD_FLEES),
       },
       summary:
         `40 ants killed it in ${kills("large")}/${n}, 6 ants in ${kills("small")}/${n}, 40 ants that may not fight in ${kills("control")}/${n}; ` +
         `median alive at the end ${fmt(median(perSeed.map((r) => r.large.alive)), 0)} of 40; ` +
-        `${sum("fighting")} fighting ant-ticks, ${sum("unseen")} of them out of sensing range`,
+        `${sum("fighting")} fighting ant-ticks, ${sum("unseen")} of them out of sensing range; paired: with helpers ` +
+        `${perSeed.filter((r) => r.together.mood === 1 || r.together.mood === 2).length}/${n} fight, without them ${perSeed.filter((r) => r.apart.mood === MOOD_FLEES).length}/${n} flee`,
       metrics: { large: kills("large"), small: kills("small"), control: kills("control"), unseen: sum("unseen") },
     };
   },

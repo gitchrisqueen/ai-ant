@@ -132,6 +132,18 @@ only if the engine counts it: stats slot 23 (`ant_read_stats` with room for 24),
 - Only ants that can sense the spider fight it. After every tick, every ant whose mood byte
   (`ant_read_moods`) is coming or biting must be within 24 units of a spider (`ant_read_creatures`), and every
   40-ant run must have such an ant. This rests on the moods the engine reports.
+- Paired, so that it is the ants nearby that count and not the colony. A colony of 200 goes to a heap 170 units
+  away. The first forager 115 to 135 units from the nest with 19 others within 16 units is the subject, looked for
+  every 150 ticks. A spider is released 20 units from it, and one tick later it comes or bites. In a second copy
+  of the same world, every other ant within 72 units is removed just before the same spider arrives, and the
+  subject flees. Every seed must have a subject.
+
+The first prototype had a spider with 80 health that struck each second, and it failed this test. The health
+went to 50 and the strike to every 2 seconds, and the limits of 90% and 10% never moved.
+
+The spider's numbers are choices of this model, not measurements. One idea has a source: in the ant *Lasius
+niger*, an ant became more aggressive with more nestmates around it, and ants differed among themselves
+([Sakata and Katayama 2001](https://doi.org/10.1046/j.1440-1703.2001.00404.x), abstract only).
 
 An engine without a spider refuses input 6, and every clause fails. It is listed as a known failure because
 the engine has no spider yet.
