@@ -44,9 +44,10 @@ Shipped baselines live in `arena/entries/`:
 
 ## Four rounds, in the page
 
-In the Arena, **Play four rounds** plays both sides and then each setup alone, in one world. The two rounds against each
-other decide the winner; the solo scores are shown beside it. See [the contract](../docs/contract.md#four-rounds-page). The command line has no such
-command yet.
+In the Arena, **Play four rounds** plays both sides and then each setup alone, in one of four worlds: Meadow, Far side,
+Two routes, or Feast and famine. **Play all four worlds** does so in each; who wins more worlds wins. The two rounds
+against each other decide the winner; the solo scores are shown beside it. See
+[the contract](../docs/contract.md#four-rounds-page). The command line has no such command yet.
 
 ## Let an AI assistant set up a colony
 
