@@ -181,6 +181,7 @@ test(name, { skip, timeout: 90_000 }, async (t) => {
   const stopped = await seen();
   await wait(1500);
   assert.deepEqual(await seen(), stopped, "no tick and no frame after the end");
+  t.diagnostic(`at the end: ${JSON.stringify(stopped)}; 1.5 s later: ${JSON.stringify(await seen())}`);
 
   // A view change draws once.
   await evaluate('document.getElementById("btn-zoom-in").click()');
@@ -196,6 +197,7 @@ test(name, { skip, timeout: 90_000 }, async (t) => {
   const again = await seen();
   assert.ok(again.steps > zoomed.steps + 5, "ticks run again");
   assert.ok(again.frames > zoomed.frames + 5, "frames run again");
+  t.diagnostic(`after a zoom: ${JSON.stringify(zoomed)}; 1 s after the button: ${JSON.stringify(again)}`);
   assert.equal(await text(), "");
   assert.deepEqual(errors, []);
 });
