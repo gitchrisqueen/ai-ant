@@ -39,6 +39,11 @@ priv const MOVE_LEAVES: u32 = 2
 // A load is put down in the first cell this many steps from the entrance.
 priv const NEST_UNLOAD_WAY: u16 = 4
 
+// Key 32: food lies in cells. The loads one cell holds, the steps a load is carried at least, and the
+// first room under the shaft, which holds the store of the start.
+priv const FOOD_ROOM: u8 = 8
+priv const FOOD_UNLOAD_WAY: u16 = 5
+
 // Key 21.
 priv const DIG_OFF: u32 = 0
 priv const DIG_ALWAYS: u32 = 2
@@ -67,6 +72,10 @@ priv struct Dig {
     held: bool
     // Key 31: ants enter and leave the nest on foot.
     walk: bool
+    // Key 32: food takes places in the nest.
+    room: bool
+    // Loads in each cell. Empty without key 32.
+    food: Vec<u8>
 
     // One slab per colony.
     cell: Vec<u8>
@@ -97,6 +106,8 @@ priv fn dig_off() -> Dig {
         mode: DIG_OFF
         held: false
         walk: false
+        room: false
+        food: Vec.filled<u8>(0u64, 0u8)
         cell: Vec.filled<u8>(0u64, 0u8)
         way: Vec.filled<u16>(0u64, 0u16)
         dug_at: Vec.filled<u32>(0u64, 0u32)
@@ -147,6 +158,57 @@ priv fn dig_start(mut w: World, mode: u32) {
             }
         }
         w.dig.rng[c] = mix32(w.seed ^ 0xD16D_16D1u32 ^ (if c == 0u64 { 0u32 } else { 0x9E37_79B9u32 }))
+    }
+}
+
+// Key 32, before the first step: rows 49 to 53, columns 89 to 103, with the 200 loads of the store in
+// columns 89 to 93. The room is not dug: it gives no grains.
+priv fn dig_room(mut w: World) {
+    let colonies = w.colonies.to_u64()
+    w.dig.room = true
+    w.dig.food = Vec.filled<u8>(colonies * NEST_CELLS, 0u8)
+    for c in 0u64..colonies {
+        let base = c * NEST_CELLS
+        for y in 49u64..54u64 {
+            for x in 89u64..104u64 {
+                let i = base + y * NEST_COLS + x
+                let side = if x < NEST_ENTRANCE { NEST_ENTRANCE - x } else { x - NEST_ENTRANCE }
+                let down = y - 48u64
+                let far = if side > down + 1u64 { side - 1u64 } else { down }
+                w.dig.cell[i] = CELL_OPEN
+                w.dig.way[i] = 4u16 + far.to_u16()
+                if x < 94u64 { w.dig.food[i] = FOOD_ROOM }
+            }
+        }
+    }
+}
+
+// Key 32: eating takes from the store, and here the cells follow. Each load too many leaves a drawn
+// cell with food, all with the same chance.
+priv fn dig_eaten(mut g: Dig, c: u64, stored: f64) {
+    let base = c * NEST_CELLS
+    let loads = 0u32
+    let cells = 0u32
+    for i in 0u64..NEST_CELLS {
+        let n = g.food[base + i]
+        if n > 0u8 {
+            loads += n.to_u32()
+            cells += 1u32
+        }
+    }
+    // More loads than the store rounded up.
+    while loads > 0u32 && (loads - 1u32).to_f64() >= stored {
+        let k = dig_rand(mut g, c) % cells
+        for i in NEST_SURFACE * NEST_COLS..NEST_CELLS {
+            if g.food[base + i] == 0u8 { continue }
+            if k == 0u32 {
+                g.food[base + i] -= 1u8
+                if g.food[base + i] == 0u8 { cells -= 1u32 }
+                break
+            }
+            k -= 1u32
+        }
+        loads -= 1u32
     }
 }
 
@@ -409,7 +471,14 @@ priv fn dig_ant(mut g: Dig, slot: u64, c: u64, now: u32, state: u8) -> u32 {
     if best.to_u32() + 1u32 < own.to_u32() { g.way[i] = best + 1u16 }
 
     // Deep enough: the load is put down.
-    if state == STATE_CARRY && own >= NEST_UNLOAD_WAY { return MOVE_UNLOADS }
+    if state == STATE_CARRY {
+        if !g.room {
+            if own >= NEST_UNLOAD_WAY { return MOVE_UNLOADS }
+        } else if own >= FOOD_UNLOAD_WAY && g.food[i] < FOOD_ROOM {
+            g.food[i] += 1u8
+            return MOVE_UNLOADS
+        }
+    }
 
     // The way out: with a grain to the heap, or, under key 31, to forage.
     if g.ant_flags[slot] & NEST_GRAIN != 0u8 || state == STATE_SEARCH {
@@ -473,6 +542,11 @@ priv fn dig_ant(mut g: Dig, slot: u64, c: u64, now: u32, state: u8) -> u32 {
 // chosen by ant id.
 priv fn dig_step(mut w: World) {
     if w.dig.mode == DIG_OFF { return }
+    if w.dig.room {
+        for c in 0u64..w.colonies.to_u64() {
+            dig_eaten(mut w.dig, c, w.food_stored[c])
+        }
+    }
     let alive = w.alive.to_u64()
     let outside: [u32; 2] = [0u32, 0u32]
     let total: [u32; 2] = [0u32, 0u32]
@@ -530,6 +604,12 @@ priv fn dig_hash(w: World, start: u64) -> u64 {
     h = hash_u64(h, if w.dig.held { 1u64 } else { 0u64 })
     if w.dig.mode == DIG_OFF { return h }
     if w.dig.walk { h = hash_u64(h, 31u64) }
+    if w.dig.room {
+        h = hash_u64(h, 32u64)
+        for i in 0u64..w.colonies.to_u64() * NEST_CELLS {
+            h = hash_u64(h, w.dig.food[i].to_u64())
+        }
+    }
     for c in 0u64..w.colonies.to_u64() {
         h = hash_u64(h, w.dig.rng[c].to_u64())
         h = hash_u64(h, w.dig.dug[c].to_u64())
@@ -560,6 +640,15 @@ priv fn read_nest_into(w: World, colony: u32, mut out: [u8]) -> u32 {
     let base = colony.to_u64() * NEST_CELLS
     for i in 0u64..NEST_CELLS {
         out[i] = w.dig.cell[base + i]
+    }
+    NEST_CELLS.to_u32()
+}
+
+priv fn read_nest_food_into(w: World, colony: u32, mut out: [u8]) -> u32 {
+    if !w.dig.room || colony >= w.colonies || out.len() < NEST_CELLS { return 0u32 }
+    let base = colony.to_u64() * NEST_CELLS
+    for i in 0u64..NEST_CELLS {
+        out[i] = w.dig.food[base + i]
     }
     NEST_CELLS.to_u32()
 }

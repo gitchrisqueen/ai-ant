@@ -159,6 +159,7 @@ The JavaScript stand-in does not follow this rule: its ants still turn in one ti
 | 21 | Digging, whole world, only before the first step, default 0: 1 on; 2 and 3 are test controls (every ant always wants to dig; no ant senses another) | 0, 1, 2, 3 |
 | 22 | Hold the crew for tests, whole world, only before the first step, default 0: nobody ages, eats, lays or hatches, and so nobody dies of these. A visitor can still remove ants | 0, 1 |
 | 31 | Ants enter and leave the nest on foot (On foot, below), whole world, only before the first step, default 0; refused while key 21 is 0, and setting key 21 again puts it back to 0 | 0, 1 |
+| 32 | Food takes places in the nest (Places for food, below), whole world, only before the first step, default 0; refused while key 31 is 0. Every accepted call of key 31 or 32 starts the nest afresh, so setting key 21 or 31 again puts key 32 back to 0 | 0, 1 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
 
@@ -168,7 +169,7 @@ The nest is a layer of its own. It has its own random numbers and never changes 
 
 **Slab:** one per colony, 192 cells wide and 128 high. Rows 0 to 43 are air and rows 44 to 127 are soil. A new nest has a starter shaft under column 96, 3 cells wide and 5 deep: the entrance.
 
-**Who is in it:** an ant whose state is *nest* comes into a random cell of the entrance with an empty memory. An ant that goes out to forage, or dies, leaves the slab at once. A grain in its jaws then counts as carried away. At most 2,000 ants of one colony are in the slab, and a cell counts at most 255; the others wait outside it. Food, brood and the queen are only counted.
+**Who is in it:** an ant whose state is *nest* comes into a random cell of the entrance with an empty memory. An ant that goes out to forage, or dies, leaves the slab at once. A grain in its jaws then counts as carried away. At most 2,000 ants of one colony are in the slab, and a cell counts at most 255; the others wait outside it. Food, brood and the queen are only counted (under key 32 food also lies in cells, see "Places for food").
 
 **One move:** at the end of every tick, half of the ants in the slab move, chosen by ant id.
 
@@ -185,14 +186,25 @@ Cells dug are always the grains in the heaps, carried away and in jaws together.
 
 - **Arrives.** Within the nest's circle, a carrying ant wants in. So does a searching ant with energy under 0.7, or while too many ants are outside (key 5); its state becomes nest. Food does not count on arrival, and nobody eats from the field.
 - **Enters or waits.** At the end of each tick it draws one of the three top cells (row 44, columns 95 to 97). With under 2 ants there and under 2,000 ants of its colony inside, it steps in, facing down, with an empty memory. Else it stands still on the field and draws again next tick.
-- **Walks in with a load.** It walks like an ant without a task, but also into a full cell, and it never digs. In the first cell 4 or more steps from the entrance it unloads: store and food delivered go up by 1. Its state is then nest if too many are outside, else searching.
+- **Walks in with a load.** It walks like an ant without a task, but also into a full cell, and it never digs. In the first cell 4 or more steps from the entrance it unloads (key 32 changes where, below): store and food delivered go up by 1. Its state is then nest if too many are outside, else searching.
 - **Walks out.** A searching ant inside follows the steps to the entrance, as an ant with a grain does. From row 44 its next move puts it on the field at the nest, with a random heading and freshness 1.
 - **Is sent out** only when it is inside, without a grain and not on the heap. Only ants inside with state nest dig.
 - **On the field** an ant inside or waiting is handled as a nest ant: no scent, no pick-up.
 - **Energy.** The inside rate and eating need an ant inside. A waiting ant pays the outside rate. Every ant ages.
-- **Load of an ant that dies or is removed.** Inside, it goes into the store and counts as delivered. Outside, it is dropped.
+- **Load of an ant that dies or is removed.** Inside, it goes into the store and counts as delivered (not under key 32, below). Outside, it is dropped.
 - **Unchanged.** Newborn ants and the first crew appear in the shaft, also in a full cell. Laying needs an adult alive, wherever it is. Key 5 counts by state, so an ant walking in with a load or out counts as outside.
 - **Reads.** `ant_read_ants` gives state 2 for every ant inside. `ant_read_nest_ants` adds flag 4, has food. All new random draws come from the nest's own numbers, and `ant_hash` also covers the key.
+
+**Places for food (key 32).** Without it the store is a number. With it every load of the store also lies in a cell.
+
+- **Cells.** A cell holds 0 to 8 loads. Ants walk over food as over an empty cell.
+- **At the start** the nest also has a first room, rows 49 to 53, columns 89 to 103: 75 open cells under the shaft. The step count of a cell there is `4 + max(row - 48, |column - 96| - 1)`. The 200 loads of the store lie in columns 89 to 93, 8 in each cell. The room does not count as dug and gives no grains.
+- **An ant with a load** walks as under key 31. It unloads in the first cell 5 or more steps from the entrance that holds under 8 loads: the cell gets 1 more, and the store and food delivered go up by 1. Without such a cell it walks on, for as long as it lives.
+- **Eating** is unchanged: any ant inside and any larva eats from the store, wherever it is. Then, before the ants get in and move, each colony takes loads away while it has more than the store rounded up. Each time it draws one of its cells with food, all with the same chance, from the nest's own numbers.
+- **Load of an ant that dies or is removed inside.** It is dropped on the field at the nest, as for an ant outside. It is not stored and does not count as delivered.
+- **Unchanged.** The queen, eggs, brood, newborn ants, laying and digging. A dug cell starts empty.
+- **Read.** `ant_read_nest_food(handle, colony, out)` writes 24,576 bytes, the loads of each cell in the order of `ant_read_nest`, and returns that count. It returns 0 and writes nothing if key 32 is 0, or the handle or colony is wrong, or the slice is shorter.
+- **Hash.** It adds 32 after the 31, then the loads of every cell.
 
 **Reads:** `ant_read_nest` writes 24,576 bytes, 128 rows of 192 from the top: 0 soil, 1 open, 2 air, 3 loose soil. It returns that count. It returns 0 and writes nothing if the handle or colony is wrong, key 21 is 0, or the slice is shorter. `ant_read_nest_ants` writes 5 floats per ant in the slab: id, column, row, direction (0 is up, then clockwise in eighths), flags (1 has a grain, 2 on the heap, 4 has food, under key 31 only). It returns how many whole records it wrote.
 
@@ -237,7 +249,7 @@ These are prototype numbers, not biology. Research will replace them. The engine
 | Queen | Lays `store / 100` eggs per second while the store holds 10 or more, there is room, and an adult is alive. There is no other limit, so the colony grows and shrinks with the food it brings home. Keys 4 and 7 never change laying: they change how fast brood is fed and develops. At exactly 10 the first egg comes after 10 seconds |
 | Egg, larva, pupa | 10 s, 18 s, 12 s. A larva needs 1 food in total, and the store pays exactly that much. Once fed, it keeps developing without more food. A larva that is not yet fed and gets no food for 60 s dies |
 
-**Dropped loads:** an ant that dies while carrying (under key 31, outside the nest), from any cause including the remove-ants tool, drops its 1 food exactly where it died. It joins the heap that covers that point, or becomes a new heap of 1 that reads with colony -2. Ants pick it up like any food. Such heaps do not count against the limit of 256 heaps or the 16 at which new food stops appearing, and nothing else takes their place. At most 64 exist at a time.
+**Dropped loads:** an ant that dies while carrying (under key 31 without key 32, outside the nest), from any cause including the remove-ants tool, drops its 1 food exactly where it died. It joins the heap that covers that point, or becomes a new heap of 1 that reads with colony -2. Ants pick it up like any food. Such heaps do not count against the limit of 256 heaps or the 16 at which new food stops appearing, and nothing else takes their place. At most 64 exist at a time.
 
 **New food:** key 2 adds a heap while there are fewer than 16. It tries six places. If none is free and the world has walls in the way, it tries again on the next tick.
 
