@@ -42,7 +42,7 @@ node .github/scripts/check-docs.mjs     # links in the documents
 - Add new tests with your change. Change an existing test in its own pull request, merged first.
 - A pull request from a fork is never merged directly, because a fork can change the checks themselves. A
   person or a reviewing agent reads it, then a maintainer makes it again on a branch and credits you.
-- While an issue labelled `stop` is open, only a pure revert merges. It does not yet halt releases.
+- While an issue labelled `stop` is open, only a pure revert merges. Releases are held too.
 - Say what you ran and what still does not work.
 
 ## Report a result
