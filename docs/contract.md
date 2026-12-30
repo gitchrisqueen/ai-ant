@@ -399,6 +399,20 @@ An AI assistant gets the rules once, answers once, and the engine runs the match
 - The page and the documents do not say that an AI plays well unless it brings home at least 5% more food than
   `everything-at-maximum`, with a 95% range above zero, paired by seed, on at least 10 seeds.
 
+## Strategies with rules
+
+An entry of format 2 ([`strategy.schema.json`](../arena/scoring/strategy.schema.json)) holds one body, a share of ants
+outside and up to 4 rules. `checkEntry` accepts it through `arena/scoring/rules.mjs`.
+
+**Rules number.** A match is played with `rules: 1` or `rules: 2`. Rules 2 sets keys 23, 24 and 25 to 1 before the
+founders. A missing number means 1. A match with a format 2 entry is rules 2; rules 1 refuses such an entry. A
+tournament with any format 2 entry plays all its matches under rules 2, so one ranking has one number. Results
+carry the number, and old results give the same `ant_hash`. Rules 2 allows no `startingAdults`.
+
+**Rules of a match.** Each format 2 colony reads its rules every 150 ticks, the first time before the first step, and
+sends key 5. `match.ruleOn(colony)` gives the place of the rule that is on, null for none, and undefined for a colony
+without rules.
+
 ## Four rounds (page)
 
 "Play four rounds" plays one world, with the form's seed, four times: A against B, B against A, A alone, B alone. Both
