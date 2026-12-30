@@ -2152,7 +2152,7 @@ export const foreignScentScenario = scenario({
 // ---------------------------------------------------------------------------
 // 16. nest-walk (issue 29). Written before the engine had it.
 // ---------------------------------------------------------------------------
-// Key 31 = 1: ants enter and leave the nest on foot. The test is docs/research/nest-walk-build.md.
+// Key 31 = 1: ants enter and leave the nest on foot. The test is in scenarios/README.md, "nest-walk".
 const WALK_KEY = 31;
 const WALK_TICKS = 18000;
 const WALK_WINDOW = 3000;
@@ -2274,7 +2274,7 @@ export const nestWalkScenario = scenario({
 // ---------------------------------------------------------------------------
 // 17. nest-room (issue 29). Written before the engine had it.
 // ---------------------------------------------------------------------------
-// Key 32 = 1: food lies in the cells of the nest. The test is docs/research/nest-room-build.md.
+// Key 32 = 1: food lies in the cells of the nest. The test is in scenarios/README.md, "nest-room".
 const ROOM_KEY = 32;
 // The ten fixed seeds 101 to 110 are the worlds 301 to 310.
 const ROOM_SEED_OFFSET = 200;
