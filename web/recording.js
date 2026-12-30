@@ -64,10 +64,18 @@ function startError(start) {
 function commandError(c, start, size) {
   if (!object(c)) return "is not a command";
   if (c.type === "set") {
-    return whole(c.colony, 0, start.colonies - 1) && whole(c.key, 1, 9) && keyValue(c.key, c.value) ? null : "has a setting out of range";
+    // Key 13 (ants may fight) is not a start field: it is a command at tick 0.
+    const ok = c.key === 13
+      ? c.tick === 0 && typeof c.value === "number" && whole(Math.fround(c.value), 0, 1)
+      : whole(c.key, 1, 9) && keyValue(c.key, c.value);
+    return whole(c.colony, 0, start.colonies - 1) && ok ? null : "has a setting out of range";
   }
   if (c.type === "input") {
-    const ok = whole(c.kind, 1, 5) && within(c.x, 0, size.width) && within(c.y, 0, size.height) && within(c.value, 0, 1000);
+    // A spider takes any value the engine takes: above 0 and finite as a 32-bit float.
+    const value = c.kind === 6
+      ? typeof c.value === "number" && Math.fround(c.value) > 0 && Number.isFinite(Math.fround(c.value))
+      : within(c.value, 0, 1000);
+    const ok = whole(c.kind, 1, 6) && within(c.x, 0, size.width) && within(c.y, 0, size.height) && value;
     return ok ? null : "has a value out of range";
   }
   return "is of an unknown kind";
