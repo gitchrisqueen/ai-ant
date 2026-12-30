@@ -99,6 +99,7 @@ ant_read_things(handle: u64, mut out: [f32]) -> u32
 ant_read_field(handle: u64, colony: u32, channel: u32, mut out: [u8]) -> u32
 ant_read_stats(handle: u64, colony: u32, mut out: [f32]) -> u32
 ant_read_genes(handle: u64, ant_id: u32, mut out: [f32]) -> u32
+ant_read_litter(handle: u64, mut out: [f32]) -> u32
 ant_read_queen(handle: u64, colony: u32, mut out: [f32]) -> u32
 ant_read_nest(handle: u64, colony: u32, mut out: [u8]) -> u32
 ant_read_nest_ants(handle: u64, colony: u32, mut out: [f32]) -> u32
@@ -134,7 +135,7 @@ ant_hash(handle: u64) -> u64
 
 **Spiders killed:** if the slice holds 24 floats or more, stat 23 is the number of spiders the ants have killed in the world, the same for each colony.
 
-**Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). Food below 1 is refused. A wall is refused while there are 256 walls, and food while there are 256 heaps.
+**Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius), 7 drop a leaf and 8 rain a puddle (both only with key 20 on; see Leaves and puddles). Food below 1 is refused. A wall is refused while there are 256 walls, and food while there are 256 heaps.
 
 **Walls:** an ant's path never enters or crosses a wall, whatever order ants or walls were added in, also between two walls and at the edge of the world. A wall that would overlap a nest is refused. A new wall pushes ants under it to the nearest free place. If there is none, the wall is refused.
 
@@ -161,6 +162,7 @@ The JavaScript stand-in does not follow this rule: its ants still turn in one ti
 | 7 | Share of food fed to brood, per colony | 0 to 1 |
 | 8 | Adults at the start, per colony, default 100. Only before the first step | 1 to 10,000 |
 | 9 | Who breeds, whole world: only 2 (one queen) is accepted, before the first step, as a no-op; every other value and any call after the first step is refused and changes nothing | 2 |
+| 20 | Leaves and puddles, whole world, only before the first step, default 0: 1 on; 2 is a test control with pushes in chance directions (Leaves and puddles, below) | 0, 1, 2 |
 | 21 | Digging, whole world, only before the first step, default 0: 1 on; 2 and 3 are test controls (every ant always wants to dig; no ant senses another) | 0, 1, 2, 3 |
 | 22 | Hold the crew for tests, whole world, only before the first step, default 0: nobody ages, eats, lays or hatches, and so nobody dies of these. A visitor can still remove ants, and a spider can still kill them | 0, 1 |
 | 31 | Ants enter and leave the nest on foot (On foot, below), whole world, only before the first step, default 0; refused while key 21 is 0, and setting key 21 again puts it back to 0 | 0, 1 |
@@ -313,6 +315,19 @@ Key 25, whole world, only before the first step: the food for a full refill of a
 - With less than that in the store, it takes all of it and gains that food divided by key 25.
 - At 0.25 nothing differs from an engine without the key, and the hash does not cover it. At any other value `ant_hash` also covers the key and the value.
 
+## Leaves and puddles (key 20)
+
+Step 1 of [rain-and-litter.md](rain-and-litter.md). It lives in `core/litter.blood`. Ants have no sense for either, and the brain gets no new input or output. Leaves get pushed aside. That is bumping, not a use. Both have short lists of their own: they are not things, and no tool erases them.
+
+- **Leaf** (input 7 at x, y; the value only has to be above 0): a circle of radius 3, at most 32. It never blocks an ant. It lies wholly inside the world and reaches into no wall, nest or food heap: a drop or a move that would break this is refused. A wall or heap placed onto a leaf later holds it where it is, unless a move leads clear.
+- **Push:** after every ant has moved, an ant closer than 3 units to a leaf's middle pushes it straight away from itself, by a quarter of the overlap (3 minus the distance). Pushes on one leaf add up, and the sum is cut to 1 unit a tick. An ant exactly at the middle pushes nothing.
+- **Control** (key 20 at 2): each leaf's summed push keeps its length and takes a chance direction from the seed, the leaf and the tick. The world's random stream does not move.
+- **Puddle** (input 8): a circle of radius 24, at most 4. Its area shrinks evenly to nothing in 1,800 ticks (60 s). It is refused if it would reach into a nest or food heap. Walls may stand in it, and food may appear in it later.
+- **In a puddle:** an ant whose place is inside one takes 0.3 of its step. Nobody drowns, and scent, food and nests are untouched.
+- **Both:** a leaf with its middle in a puddle does not move until the water is gone. An ant closer than 3 units to such a leaf walks at full speed.
+- `ant_read_litter` writes 4 floats each: kind (1 leaf, 2 puddle), x, y, radius. Leaves come first, in the order they were dropped. It returns how many whole records it wrote.
+- At 0, inputs 7 and 8 are refused, and positions and `ant_hash` are those of an engine without leaves. With key 20 on, `ant_hash` also covers the key, the leaves and the puddles.
+
 ## The spider
 
 Step 1 of [defence.md](defence.md), made smaller. It lives in `core/spider.blood`.
@@ -355,7 +370,7 @@ export async function loadEngine(bytes)  // throws if the module has imports or 
 // engine.create({ seed, width, height, maxAnts, colonies, brain0, brain1 }) returns a world or null
 // world: step(n), readAnts(f32), readThings(f32), readField(colony, channel, u8), readStats(colony, f32),
 //        readGenes(id, f32), readQueen(colony, f32), readNest(colony, u8), readNestAnts(colony, f32), input(kind, x, y, value), set(colony, key, value), setFounder(colony, f32),
-//        readWaiting(colony), hash(), free(), copy() (the same world in a second instance, memory copied byte for byte)
+//        readLitter(f32), readWaiting(colony), hash(), free(), copy() (the same world in a second instance, memory copied byte for byte)
 ```
 
 Reads copy into the caller's typed array and return the count. `readWaiting` is the one read without an array: it returns stat 24, or 0 if the colony or world is not there. `input`, `set` and `setFounder` return real booleans, and `hash` returns a BigInt. Inside, it calls `__wasm_call_ctors()` once for each instance if present, passes slice lengths in elements, and renews its views when memory grows. The arena's `module` argument is the object from `loadEngine`.

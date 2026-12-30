@@ -72,6 +72,7 @@ export const GLOSSARY = [
       setting("temperature"),
       setting("who-breeds"),
       setting("brush"),
+      setting("leaves"),
       setting("digging"),
       setting("crew-hold"),
       setting("body-price"),

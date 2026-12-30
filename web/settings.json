@@ -7,7 +7,7 @@
   "Pairs of settings.",
   "Values between the tested ones.",
   "Two colonies, other field sizes and longer runs.",
-  "These entries: Who breeds, Ants may fight, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark."
+  "These entries: Who breeds, Leaves, Ants may fight, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark."
  ],
  "tryThisFirst": [
   "New food appearing",
@@ -60,6 +60,7 @@
   "Temperature": "From 0 to 1, starting at 0.65. Cold slows ants and young. Heat speeds ants a little and slows young. Egg laying does not change.",
   "Who breeds": "One queen in each colony lays every egg, and workers never breed. She is not one of the ants on the field. The JavaScript stand-in has no queen: there, workers breed. It is always 2, which means one queen.",
   "Brush size / food amount": "The reach of the wall and erasing tools, in field units. The field is 1024 by 640. A food click adds four times this number.",
+  "Leaves": "At 1, the field can hold leaves. Ants that walk into leaves set them moving. It can also hold places that slow ants for one minute. It is off at 0. 2 is only for tests.",
   "Digging": "Whether ants dig their own nest. 0 is off and 1 is on. The page starts new colonies with it on. Matches and the measured runs have it off. 2 and 3 are only for tests.",
   "Hold the crew": "Only for tests. At 1, no ant ages or eats, and no egg is laid or hatches.",
   "Price on bodies": "At 1, a faster ant costs more food to raise. So do far senses and strong scent. A colony starts with fewer ants if its ants are costly. It is off at 0.",
@@ -433,6 +434,37 @@
    "watch": "There is nothing to change.",
    "worksWith": [
     "Mutation rate"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "leaves",
+   "name": "Leaves",
+   "term": "leaves",
+   "kind": "world",
+   "engine": "key 20",
+   "linkValues": [],
+   "means": "At 1, the field can hold leaves. Ants that walk into leaves set them moving. It can also hold places that slow ants for one minute. It is off at 0. 2 is only for tests.",
+   "range": [
+    0,
+    2
+   ],
+   "start": 0,
+   "rangeText": "0 to 2. It starts at 0.",
+   "outside": "A value outside is refused.",
+   "howToSet": "The page has no control for it. Only a program that runs the simulation can set it.",
+   "needs": null,
+   "appliesTo": "The whole world",
+   "when": "Only before the first step",
+   "up": "Not measured.",
+   "down": "Not measured.",
+   "compared": null,
+   "costs": "Not measured.",
+   "watch": "Look at where the leaves end up.",
+   "worksWith": [
+    "Speed"
    ],
    "howWeKnow": "Not measured.",
    "lowAgainstHigh": null,

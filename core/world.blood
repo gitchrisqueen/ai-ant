@@ -250,6 +250,9 @@ priv struct World {
     food_count: u32
     things_dirty: bool
 
+    // Leaves and puddles (key 20)
+    litter: Litter
+
     // Predators (core/spider.blood)
     spider: Spiders
 
@@ -452,6 +455,8 @@ priv fn world_new(
         wall_count: 0u32
         food_count: 0u32
         things_dirty: true
+
+        litter: litter_off()
 
         spider: spiders_new(seed, cap, crowd_len)
 

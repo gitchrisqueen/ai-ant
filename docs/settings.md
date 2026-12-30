@@ -129,6 +129,22 @@ One queen in each colony lays every egg, and workers never breed. She is not one
 - **Works together with:** Mutation rate
 - **How we know:** Not measured.
 
+### Leaves
+
+At 1, the field can hold leaves. Ants that walk into leaves set them moving. It can also hold places that slow ants for one minute. It is off at 0. 2 is only for tests.
+
+- **Id:** `leaves`, key 20
+- **Range:** 0 to 2. It starts at 0.
+- **Outside the range:** A value outside is refused.
+- **Applies to:** The whole world. Only before the first step.
+- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
+- **Turn it up:** Not measured.
+- **Turn it down:** Not measured.
+- **Costs:** Not measured.
+- **Watch for:** Look at where the leaves end up.
+- **Works together with:** Speed
+- **How we know:** Not measured.
+
 ### Digging
 
 Whether ants dig their own nest. 0 is off and 1 is on. The page starts new colonies with it on. Matches and the measured runs have it off. 2 and 3 are only for tests.
@@ -924,7 +940,7 @@ Simulation file (SHA-256): `84b44c405bf09e45fc29bd1ac090597c14e615351f2970b10c7e
 - Pairs of settings.
 - Values between the tested ones.
 - Two colonies, other field sizes and longer runs.
-- These entries: Who breeds, Ants may fight, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
+- These entries: Who breeds, Leaves, Ants may fight, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
 
 ## Pass test with AI assistants
 

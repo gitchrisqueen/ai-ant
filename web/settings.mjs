@@ -65,6 +65,15 @@ export const SETTINGS = Object.freeze([
     works: ["mutation"],
   },
   {
+    id: "leaves", term: "leaves", name: "Leaves", kind: "world", key: 20,
+    range: [0, 2], choices: [0, 1, 2], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
+    set: ONLY_PROGRAM,
+    means: "At 1, the field can hold leaves. Ants that walk into leaves set them moving. "
+      + "It can also hold places that slow ants for one minute. It is off at 0. 2 is only for tests.",
+    watch: "Look at where the leaves end up.",
+    works: ["speed-gene"],
+  },
+  {
     id: "digging", term: "digging", name: "Digging", kind: "world", key: 21,
     range: [0, 3], choices: [0, 1, 2, 3], start: 0, step: 1, outside: "refused", scope: WORLD, when: START, low: 0, high: 1,
     controls: ["nest-dig"],

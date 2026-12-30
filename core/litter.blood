@@ -1,0 +1,218 @@
+namespace antcore
+
+// Leaves that ants push, and one kind of puddle that dries (key 20, off by default). See
+// docs/contract.md, "Leaves and puddles". Both have short lists of their own, outside the things.
+
+priv const MAX_LEAVES: u64 = 32
+priv const LEAF_RADIUS: f32 = 3.0
+priv const MAX_PUDDLES: u64 = 4
+priv const PUDDLE_RADIUS: f32 = 24.0
+// A puddle dries in 60 s.
+priv const PUDDLE_TICKS: u32 = 1800
+priv const WET_PACE: f32 = 0.3
+priv const LITTER_RECORD_FLOATS: u64 = 4
+
+priv const LITTER_OFF: u32 = 0
+// The control: every push is as hard, in a chance direction.
+priv const LITTER_CHANCE: u32 = 2
+
+priv struct Litter {
+    mode: u32
+    leaves: u64
+    leaf_x: [f32; 32]
+    leaf_y: [f32; 32]
+    puddles: u64
+    puddle_x: [f32; 4]
+    puddle_y: [f32; 4]
+    // Ticks until the water is gone.
+    puddle_left: [u32; 4]
+}
+
+priv fn litter_off() -> Litter {
+    Litter {
+        mode: LITTER_OFF
+        leaves: 0u64
+        leaf_x: [0.0f32; 32]
+        leaf_y: [0.0f32; 32]
+        puddles: 0u64
+        puddle_x: [0.0f32; 4]
+        puddle_y: [0.0f32; 4]
+        puddle_left: [0u32; 4]
+    }
+}
+
+priv fn litter_set(mut w: World, value: f32) -> bool {
+    if w.tick != 0u32 || !(value == 0.0f32 || value == 1.0f32 || value == 2.0f32) { return false }
+    w.litter.mode = value.to_u32()
+    if w.litter.mode == LITTER_OFF {
+        w.litter.leaves = 0u64
+        w.litter.puddles = 0u64
+    }
+    true
+}
+
+// True if a circle would reach into a nest or a food heap, or, with `walls`, a wall.
+priv fn covers_thing(w: World, x: f32, y: f32, radius: f32, walls: bool) -> bool {
+    for t in 0u64..w.thing_count.to_u64() {
+        if !walls && w.thing_kind[t] == THING_WALL { continue }
+        let dx = x - w.thing_x[t]
+        let dy = y - w.thing_y[t]
+        let reach = w.thing_radius[t] + radius
+        if dx * dx + dy * dy < reach * reach { return true }
+    }
+    false
+}
+
+// A leaf lies wholly inside the world, clear of walls, nests and food.
+priv fn leaf_fits(w: World, x: f32, y: f32) -> bool {
+    x >= LEAF_RADIUS && y >= LEAF_RADIUS && x <= w.w_f - LEAF_RADIUS && y <= w.h_f - LEAF_RADIUS
+        && !covers_thing(w, x, y, LEAF_RADIUS, true)
+}
+
+priv fn drop_leaf(mut w: World, x: f32, y: f32) -> bool {
+    let n = w.litter.leaves
+    if w.litter.mode == LITTER_OFF || n >= MAX_LEAVES || !leaf_fits(w, x, y) { return false }
+    w.litter.leaf_x[n] = x
+    w.litter.leaf_y[n] = y
+    w.litter.leaves = n + 1u64
+    true
+}
+
+priv fn rain(mut w: World, x: f32, y: f32) -> bool {
+    let n = w.litter.puddles
+    if w.litter.mode == LITTER_OFF || n >= MAX_PUDDLES || covers_thing(w, x, y, PUDDLE_RADIUS, false) {
+        return false
+    }
+    w.litter.puddle_x[n] = x
+    w.litter.puddle_y[n] = y
+    w.litter.puddle_left[n] = PUDDLE_TICKS
+    w.litter.puddles = n + 1u64
+    true
+}
+
+// The area of a puddle shrinks evenly, so this is its radius squared.
+priv fn puddle_r2(w: World, p: u64) -> f32 {
+    PUDDLE_RADIUS * PUDDLE_RADIUS * (w.litter.puddle_left[p].to_f32() / PUDDLE_TICKS.to_f32())
+}
+
+priv fn wet(w: World, x: f32, y: f32) -> bool {
+    for p in 0u64..w.litter.puddles {
+        let dx = x - w.litter.puddle_x[p]
+        let dy = y - w.litter.puddle_y[p]
+        if dx * dx + dy * dy < puddle_r2(w, p) { return true }
+    }
+    false
+}
+
+// The share of its step an ant at (x, y) takes. In water it is slow, unless it touches a leaf that
+// is in water too.
+priv fn wet_pace(w: World, x: f32, y: f32) -> f32 {
+    if !wet(w, x, y) { return 1.0f32 }
+    for l in 0u64..w.litter.leaves {
+        let dx = x - w.litter.leaf_x[l]
+        let dy = y - w.litter.leaf_y[l]
+        if dx * dx + dy * dy < LEAF_RADIUS * LEAF_RADIUS && wet(w, w.litter.leaf_x[l], w.litter.leaf_y[l]) {
+            return 1.0f32
+        }
+    }
+    WET_PACE
+}
+
+// After the ants have moved. An ant closer to a leaf than its radius pushes it straight away from
+// itself, by a quarter of the overlap. A leaf in water sticks.
+priv fn push_leaves(mut w: World) {
+    for l in 0u64..w.litter.leaves {
+        let lx = w.litter.leaf_x[l]
+        let ly = w.litter.leaf_y[l]
+        if wet(w, lx, ly) { continue }
+        let px: f32 = 0.0f32
+        let py: f32 = 0.0f32
+        for i in 0u64..w.alive.to_u64() {
+            let dx = lx - w.ant_x[i]
+            let dy = ly - w.ant_y[i]
+            let d2 = dx * dx + dy * dy
+            // At the very middle there is no way that is away.
+            if d2 >= LEAF_RADIUS * LEAF_RADIUS || d2 == 0.0f32 { continue }
+            let d = d2.sqrt()
+            let share = 0.25f32 * (LEAF_RADIUS - d) / d
+            px += dx * share
+            py += dy * share
+        }
+        let p2 = px * px + py * py
+        if p2 == 0.0f32 { continue }
+        let far = p2.sqrt()
+        // At most 1 unit a tick.
+        if far > 1.0f32 {
+            px = px / far
+            py = py / far
+            far = 1.0f32
+        }
+        if w.litter.mode == LITTER_CHANCE {
+            // From the seed, the leaf and the tick. The world's stream does not move.
+            let draw = mix32(mix32(w.seed ^ mix32(l.to_u32() ^ 0x4C45_4146u32)) ^ w.tick)
+            let ti = trig_index(rng_u01(draw) * std.f32.TAU)
+            px = w.cos_lut[ti] * far
+            py = w.sin_lut[ti] * far
+        }
+        if leaf_fits(w, lx + px, ly + py) {
+            w.litter.leaf_x[l] = lx + px
+            w.litter.leaf_y[l] = ly + py
+        }
+    }
+}
+
+// One tick less water. A dry puddle leaves the list, and the others keep their order.
+priv fn dry_puddles(mut w: World) {
+    let kept: u64 = 0u64
+    for p in 0u64..w.litter.puddles {
+        let left = w.litter.puddle_left[p] - 1u32
+        if left == 0u32 { continue }
+        w.litter.puddle_x[kept] = w.litter.puddle_x[p]
+        w.litter.puddle_y[kept] = w.litter.puddle_y[p]
+        w.litter.puddle_left[kept] = left
+        kept += 1u64
+    }
+    w.litter.puddles = kept
+}
+
+// Leaves first, then puddles: kind (1 leaf, 2 puddle), x, y, radius.
+priv fn read_litter_into(w: World, mut out: [f32]) -> u32 {
+    let cap = out.len() / LITTER_RECORD_FLOATS
+    let n: u64 = 0u64
+    for l in 0u64..w.litter.leaves {
+        if n >= cap { break }
+        let base = n * LITTER_RECORD_FLOATS
+        out[base + 0u64] = 1.0f32
+        out[base + 1u64] = w.litter.leaf_x[l]
+        out[base + 2u64] = w.litter.leaf_y[l]
+        out[base + 3u64] = LEAF_RADIUS
+        n += 1u64
+    }
+    for p in 0u64..w.litter.puddles {
+        if n >= cap { break }
+        let base = n * LITTER_RECORD_FLOATS
+        out[base + 0u64] = 2.0f32
+        out[base + 1u64] = w.litter.puddle_x[p]
+        out[base + 2u64] = w.litter.puddle_y[p]
+        out[base + 3u64] = puddle_r2(w, p).sqrt()
+        n += 1u64
+    }
+    n.to_u32()
+}
+
+priv fn litter_hash(w: World, start: u64) -> u64 {
+    let h = hash_u64(start, 20u64)
+    h = hash_u64(h, w.litter.mode.to_u64())
+    h = hash_u64(h, w.litter.leaves)
+    for l in 0u64..w.litter.leaves {
+        h = hash_f32(h, w.litter.leaf_x[l])
+        h = hash_f32(h, w.litter.leaf_y[l])
+    }
+    h = hash_u64(h, w.litter.puddles)
+    for p in 0u64..w.litter.puddles {
+        h = hash_f32(h, w.litter.puddle_x[p])
+        h = hash_f32(h, w.litter.puddle_y[p])
+        h = hash_u64(h, w.litter.puddle_left[p].to_u64())
+    }
+    h
+}

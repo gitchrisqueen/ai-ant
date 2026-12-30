@@ -388,6 +388,8 @@ priv fn step_one_tick(mut w: World) {
             step_d = step_d * clamp_f32(nhx * w.cos_lut[ti] + nhy * w.sin_lut[ti], 0.0f32, 1.0f32)
         }
 
+        if w.litter.puddles > 0u64 { step_d = step_d * wet_pace(w, x, y) }
+
         let nx = x + nhx * step_d
         let ny = y + nhy * step_d
 
@@ -468,6 +470,8 @@ priv fn step_one_tick(mut w: World) {
         w.ant_act_scent[i] = a_scent
         w.ant_near_food[i] = near_food.to_i16()
     }
+
+    push_leaves(mut w)
 
     // Step 2: Pick-up and delivery, after every ant has moved.
     // Collect pick-up claims and settle them in seeded random order so neither colony has an edge.
@@ -595,6 +599,7 @@ priv fn step_one_tick(mut w: World) {
     }
 
     dig_step(mut w)
+    dry_puddles(mut w)
 
     w.tick += 1u32
 }

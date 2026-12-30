@@ -1,0 +1,182 @@
+namespace antcore
+
+// An empty field with every ant far away from (60, 80). The nest is at (128, 80).
+priv fn bare(mut w: World, mode: f32) {
+    assert apply_input(mut w, 3u32, 128.0f32, 80.0f32, 1000.0f32)
+    if mode != 0.0f32 { assert apply_set(mut w, 0u32, 20u32, mode) }
+    for i in 0u64..w.alive.to_u64() {
+        w.ant_x[i] = 128.0f32
+        w.ant_y[i] = 80.0f32
+    }
+}
+
+priv fn put(mut w: World, ant: u64, x: f32, y: f32) {
+    w.ant_x[ant] = x
+    w.ant_y[ant] = y
+}
+
+priv fn near_to(a: f32, b: f32) -> bool {
+    a - b < 0.001f32 && b - a < 0.001f32
+}
+
+test "litter: off by default, and key 20 is set only before the first step" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 10u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    bare(mut w, 0.0f32)
+    assert !apply_input(mut w, 7u32, 60.0f32, 80.0f32, 1.0f32)
+    assert !apply_input(mut w, 8u32, 60.0f32, 80.0f32, 1.0f32)
+    let before = compute_hash(w)
+    assert apply_set(mut w, 0u32, 20u32, 1.0f32)
+    assert compute_hash(w) != before
+    assert apply_input(mut w, 7u32, 60.0f32, 80.0f32, 1.0f32)
+    assert !apply_set(mut w, 0u32, 20u32, 3.0f32)
+    assert !apply_set(mut w, 0u32, 20u32, 0.5f32)
+    // Off again: the leaf goes, and the hash is that of a world that never had one.
+    assert apply_set(mut w, 0u32, 20u32, 0.0f32)
+    assert w.litter.leaves == 0u64 && compute_hash(w) == before
+    step_one_tick(mut w)
+    assert !apply_set(mut w, 0u32, 20u32, 1.0f32)
+}
+
+test "litter: an ant pushes a leaf straight away by a quarter of the overlap" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 10u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    bare(mut w, 1.0f32)
+    assert drop_leaf(mut w, 60.0f32, 80.0f32)
+    // 3 units away is not closer than 3.
+    put(mut w, 0u64, 57.0f32, 80.0f32)
+    push_leaves(mut w)
+    assert w.litter.leaf_x[0] == 60.0f32
+    put(mut w, 0u64, 59.0f32, 80.0f32)
+    push_leaves(mut w)
+    assert near_to(w.litter.leaf_x[0], 60.5f32) && w.litter.leaf_y[0] == 80.0f32
+}
+
+test "litter: pushes from several ants add up, to at most 1 unit" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 10u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    bare(mut w, 1.0f32)
+    assert drop_leaf(mut w, 60.0f32, 80.0f32)
+    for i in 0u64..4u64 { put(mut w, i, 60.0f32, 79.0f32) }
+    push_leaves(mut w)
+    assert w.litter.leaf_x[0] == 60.0f32 && near_to(w.litter.leaf_y[0], 81.0f32)
+}
+
+test "litter: a leaf does not move into a wall, a nest, a food heap or the edge" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 10u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    bare(mut w, 1.0f32)
+    assert apply_input(mut w, 2u32, 60.0f32, 40.0f32, 10.0f32)
+    assert apply_input(mut w, 1u32, 60.0f32, 130.0f32, 100.0f32)
+    // Each leaf touches one thing: the wall (10), the heap (20), the nest (24), the left edge.
+    assert drop_leaf(mut w, 60.0f32, 53.0f32)
+    assert drop_leaf(mut w, 60.0f32, 107.0f32)
+    assert drop_leaf(mut w, 101.0f32, 80.0f32)
+    assert drop_leaf(mut w, 3.0f32, 80.0f32)
+    assert !drop_leaf(mut w, 60.0f32, 52.0f32)
+    put(mut w, 0u64, 60.0f32, 54.0f32)
+    put(mut w, 1u64, 60.0f32, 106.0f32)
+    put(mut w, 2u64, 100.0f32, 80.0f32)
+    put(mut w, 3u64, 4.0f32, 80.0f32)
+    push_leaves(mut w)
+    assert w.litter.leaf_y[0] == 53.0f32 && w.litter.leaf_y[1] == 107.0f32
+    assert w.litter.leaf_x[2] == 101.0f32 && w.litter.leaf_x[3] == 3.0f32
+}
+
+test "litter: the control pushes as hard in a chance direction, and the world's stream does not move" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 10u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    bare(mut w, 2.0f32)
+    assert drop_leaf(mut w, 60.0f32, 80.0f32)
+    put(mut w, 0u64, 59.0f32, 80.0f32)
+    let rng = w.rng
+    push_leaves(mut w)
+    let dx = w.litter.leaf_x[0] - 60.0f32
+    let dy = w.litter.leaf_y[0] - 80.0f32
+    assert near_to((dx * dx + dy * dy).sqrt(), 0.5f32)
+    assert !(near_to(dx, 0.5f32) && near_to(dy, 0.0f32))
+    assert w.rng == rng
+}
+
+test "litter: at most 32 leaves and 4 puddles, and no puddle over a nest or food" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 10u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    bare(mut w, 1.0f32)
+    for i in 0u32..32u32 { assert drop_leaf(mut w, 10.0f32 + i.to_f32(), 20.0f32) }
+    assert !drop_leaf(mut w, 60.0f32, 80.0f32)
+    assert !rain(mut w, 128.0f32, 80.0f32)
+    // The nest reaches 24 and the puddle 24.
+    assert !rain(mut w, 81.0f32, 80.0f32)
+    assert apply_input(mut w, 1u32, 40.0f32, 130.0f32, 100.0f32)
+    assert !rain(mut w, 40.0f32, 100.0f32)
+    for _ in 0u32..4u32 { assert rain(mut w, 60.0f32, 60.0f32) }
+    assert !rain(mut w, 60.0f32, 60.0f32)
+}
+
+test "litter: a puddle's area shrinks evenly, and it is gone after 60 s" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 10u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    bare(mut w, 1.0f32)
+    assert rain(mut w, 60.0f32, 80.0f32)
+    assert puddle_r2(w, 0u64) == 576.0f32
+    for _ in 0u32..900u32 { dry_puddles(mut w) }
+    assert near_to(puddle_r2(w, 0u64), 288.0f32)
+    for _ in 0u32..899u32 { dry_puddles(mut w) }
+    assert w.litter.puddles == 1u64
+    dry_puddles(mut w)
+    assert w.litter.puddles == 0u64
+}
+
+test "litter: a leaf in water sticks, and an ant that touches it walks at full speed" {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 10u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    bare(mut w, 1.0f32)
+    assert drop_leaf(mut w, 60.0f32, 80.0f32)
+    assert wet_pace(w, 59.0f32, 80.0f32) == 1.0f32
+    assert rain(mut w, 60.0f32, 80.0f32)
+    put(mut w, 0u64, 59.0f32, 80.0f32)
+    push_leaves(mut w)
+    assert w.litter.leaf_x[0] == 60.0f32
+    assert wet_pace(w, 59.0f32, 80.0f32) == 1.0f32
+    assert wet_pace(w, 50.0f32, 80.0f32) == 0.3f32
+    assert wet_pace(w, 20.0f32, 80.0f32) == 1.0f32
+}
+
+test "litter: an ant in water takes 0.3 of its step" {
+    let .Some(dry) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    let .Some(soaked) = world_new(7u32, 256u32, 160u32, 1u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    bare(mut dry, 1.0f32)
+    bare(mut soaked, 1.0f32)
+    assert rain(mut soaked, 60.0f32, 80.0f32)
+    put(mut dry, 0u64, 60.0f32, 80.0f32)
+    put(mut soaked, 0u64, 60.0f32, 80.0f32)
+    step_one_tick(mut dry)
+    step_one_tick(mut soaked)
+    let dx = dry.ant_x[0] - 60.0f32
+    let dy = dry.ant_y[0] - 80.0f32
+    assert dx * dx + dy * dy > 0.0f32
+    assert near_to(soaked.ant_x[0] - 60.0f32, dx * 0.3f32) && near_to(soaked.ant_y[0] - 80.0f32, dy * 0.3f32)
+    assert soaked.litter.puddle_left[0] == 1799u32 && soaked.rng == dry.rng
+}
