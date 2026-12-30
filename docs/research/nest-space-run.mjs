@@ -73,6 +73,19 @@ export const GROUPS = {
   // door of nest-walk. dig 3 is key 21 = 3: ants that sense nobody never dig.
   scale: { today3: { supply: 0.288 }, walk3: { foot: true, supply: 0.288 }, food3: FOOD },
   scaleControl: { food3NoDig: { ...FOOD, dig: 3 }, food3All: { ...FOOD, share: 1 }, room3: BOTH, room3NoDig: { ...BOTH, dig: 3 } },
+  // Ants as a network, on top of food only (nest-network.md). In five groups, so that they can run side by side.
+  net1: { food4: FOOD, passDeep: { ...FOOD, pass: "deep" } },
+  net2: { passAny: { ...FOOD, pass: "any", oneIn: 3 }, uncounted: { ...FOOD, uncounted: true } },
+  net3: { askBack: { ...FOOD, ask: "back" }, askAny: { ...FOOD, ask: "any", oneIn: 2 } },
+  net4: { fast: { ...FOOD, fast: true }, passDeepNoDig: { ...FOOD, pass: "deep", dig: 3 }, askBackNoDig: { ...FOOD, ask: "back", dig: 3 } },
+  net5: { atOnce: { ...FOOD, atOnce: true } },
+  // Only run on practice worlds, 1 to 4 or 11 to 20.
+  netTried: {
+    askCell: { ...FOOD, ask: "cell" },
+    passCounts: { ...FOOD, pass: "deep", counts: true },
+    passAny1: { ...FOOD, pass: "any" }, passAny6: { ...FOOD, pass: "any", oneIn: 6 },
+    askAny1: { ...FOOD, ask: "any" }, askAny3: { ...FOOD, ask: "any", oneIn: 3 },
+  },
   // Only run on practice worlds 1 to 7, to choose between them.
   tried: {
     mixed3: { ...BOTH, mixed: true },
@@ -201,6 +214,25 @@ export const SCALE = {
   },
 };
 
+/** Per world: b against a by this factor in one number. */
+const ratio = (a, b, by, key, less = false) => (R) => {
+  const n = R[b].filter((r, k) => (less ? r[key] <= by * R[a][k][key] : r[key] >= by * R[a][k][key])).length;
+  return [n >= 8, `${key}: ${b} ${mean(R, b, key).toFixed(1)}, ${a} ${mean(R, a, key).toFixed(1)}, in ${n}/10`];
+};
+/**
+ * Pass lines of the network rules, worlds 8001 to 8010, then 9001 to 9010. Committed before those runs. A rule is built
+ * only if 1, 3 and 4 pass, or 2, 3 and 4 pass, in both sets. "all" is the mean number of ants from tick 6,000 on.
+ */
+export const NETWORK = Object.fromEntries([["passDeep", "passAny"], ["askBack", "askAny"]].flatMap(([rule, control]) => [
+  [`${rule} 1a: at least 5% more ants at the end`, ratio("food4", rule, 1.05, "ants")],
+  [`${rule} 1b: at least 5% more food brought home`, ratio("food4", rule, 1.05, "delivered")],
+  [`${rule} 2: grows sooner, at least 5% more ants from tick 6,000 on`, ratio("food4", rule, 1.05, "all")],
+  [`${rule} 3: the direction matters, at least 5% more ants from tick 6,000 on than ${control}`, ratio(control, rule, 1.05, "all")],
+  [`${rule} 4: room still limits, at least 10% more ants than without digging`, ratio(`${rule}NoDig`, rule, 1.1, "ants")],
+  [`${rule}, no pass line: a load finds its place 25% sooner`, ratio("food4", rule, 0.75, "search", true)],
+  [`${rule}, no pass line: an ant is rid of its load 25% sooner`, ratio("food4", rule, 0.75, "free", true)],
+]));
+
 function run(name, options, seed) {
   if (options.hold) {
     const c = new Colony({ ...options, seed }).step(18000), before = c.dug;
@@ -226,6 +258,7 @@ function run(name, options, seed) {
     ants: Math.round(ants), all, end: c.ants.length, peak, open: c.open, growth: c.open / at75 - 1, deep: rows, store: Math.round(stored),
     delivered: c.delivered, reared: c.reared, starved: c.starved, out: Math.round(c.tripTicks / Math.max(1, c.trips)),
     ...(o.foot && { waited: c.waited / Math.max(1, c.arrivals) }),
+    ...(o.places && o.foot && { search: +(c.search / c.placed).toFixed(1), free: +(c.free / c.freed).toFixed(1), handed: +(c.handed / c.placed).toFixed(2), asked: +(c.asked / c.placed).toFixed(2) }),
     waits: waits.map((w) => +w.toFixed(2)), ...shape(c), wrong,
   };
 }
@@ -253,7 +286,7 @@ if (!isMainThread) {
     const w = [0, 1, 2].map((k) => (rs.reduce((s, r) => s + r.waits[k], 0) / rs.length).toFixed(2));
     console.log(name.padEnd(14), ["ants", "all", "open", "deep", "store", "delivered", "reared", "starved", "out", "loops", "hole"].map((k) => `${k} ${m(k)}`).join("  "), " wait", w.join("/"));
   }
-  for (const [name, test] of Object.entries({ ...TESTS, ...AGAIN, ...SCALE })) {
+  for (const [name, test] of Object.entries({ ...TESTS, ...AGAIN, ...SCALE, ...NETWORK })) {
     try { const [ok, say] = test(R); console.log(ok ? "PASS" : "FAIL", name, "|", say); } catch { console.log("----", name, "| not run"); }
   }
 } else {

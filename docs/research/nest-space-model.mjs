@@ -22,6 +22,14 @@ export const OFF = {
   meet: 0, // tunnels may meet if the way between them on foot is at least this long
   feeding: "count", // count | nurses (#71) | carry
   meals: 4, join: 32, find: "count", // carry: meals per larva; 1 in `join` moves beside hungry brood; find the store by step counts, or "wander"
+  // Ants as a network (nest-network.md), only with foot, places and broodRoom 0. An ant with a load and no place in its cell ...
+  pass: "", // "deep": hands it to an ant without a task beside it with more steps to the entrance; "any": control, to a random one
+  ask: "", // beside an ant that unloaded in the last 100 ticks, turns "back" along its path, to its "cell", or "any" way (control)
+  oneIn: 1, // controls: only 1 in so many chances is used, so that the count per load is that of the real rule
+  counts: false, // the taker of a load counts as outside, as every ant with a load does in the engine
+  uncounted: false, // control without any handing over: an ant inside with a load does not count as outside, so another may go
+  atOnce: false, // bound: the load lies in a random free cell as soon as its ant is inside, if there is one
+  fast: false, // an ant with a load moves every tick, not every second
   stages: false, // an egg takes 1/4 and a pupa 1/2 of the room of a larva
   totals: false, // fallback: limits on colony totals instead of cells
   crowdOut: false, // a crowded ant may leave although enough ants are outside
@@ -76,6 +84,7 @@ export class Colony {
     this.ground = o.field; this.births = 0; this.starved = 0; this.reared = 0;
     this.wait = { food: 0, brood: 0, door: 0 }; // what the colony is short of, slow averages
     this.trips = 0; this.tripTicks = 0;
+    this.placed = 0; this.search = 0; this.freed = 0; this.free = 0; this.handed = 0; this.asked = 0;
     const dig = (x, y, way) => {
       const i = y * W + x;
       this.cell[i] = OPEN; this.way[i] = way; this.open++;
@@ -223,7 +232,8 @@ export class Colony {
     if (this.occ[i] >= 2 || this.ants.reduce((n, k) => n + (k.f & IN ? 1 : 0), 0) >= 2000) { this.waited++; return; }
     if (!a.load) { a.state = NEST; this.crew--; }
     this.place(a, i, dir, IN | (a.load ? LOAD : 0));
-    a.since = this.tick;
+    a.since = a.came = this.tick;
+    if (this.o.uncounted && a.load) this.crew--;
   }
   unload(a) { a.load = 0; this.jaws--; this.store++; this.delivered++; }
   leave(a) {
@@ -265,6 +275,47 @@ export class Colony {
     if (map[i]) return i;
     for (let d = 0; d < 8; d++) if (map[i + OFFS[d]]) return i + OFFS[d];
     return -1;
+  }
+
+  // An ant without its load: back out, or stays in if too many are outside. One that took a load inside stays in.
+  done(a) {
+    if (a.state === NEST) return;
+    this.freed++; this.free += this.tick - a.came;
+    if (this.o.uncounted) { if (this.crew < this.target) { this.crew++; a.f |= OUT; } else a.state = NEST; return; }
+    if (this.crew > this.target) { a.state = NEST; this.crew--; } else a.f |= OUT;
+  }
+  beside(a, fits) {
+    return this.ants.filter((b) => b !== a && b.f & IN && !(b.f & SURFACE) && Math.abs(b.x - a.x) <= 1 && Math.abs(b.y - a.y) <= 1 && fits(b));
+  }
+  // The taker keeps the state nest, so it does not count as outside and the giver may go out again.
+  handOver(a, own) {
+    const all = this.beside(a, (b) => b.state === NEST && b.f === IN), deep = all.filter((b) => this.way[b.y * W + b.x] > own);
+    if (!deep.length || (this.o.oneIn > 1 && this.r() % this.o.oneIn)) return false;
+    const from = this.o.pass === "deep" ? deep : all, b = from[this.r() % from.length];
+    b.f |= LOAD; b.load = 1; b.since = a.since; a.load = 0; a.f = IN;
+    if (this.o.counts) { b.state = HOME; b.came = this.tick; this.crew++; }
+    this.handed++; this.done(a);
+    return true;
+  }
+  askWay(a) {
+    const know = this.beside(a, (b) => this.tick - (b.told ?? -999) <= 100);
+    if (!know.length || (this.o.oneIn > 1 && this.r() % this.o.oneIn)) return;
+    const b = know[this.r() % know.length], any = this.r() & 7;
+    this.asked++;
+    if (this.o.ask === "any") a.dir = any;
+    else if (this.o.ask === "back") a.dir = (b.dir + 4) & 7;
+    else {
+      const dx = Math.sign((b.cell % W) - a.x), dy = Math.sign(Math.floor(b.cell / W) - a.y);
+      if (dx || dy) a.dir = DX.findIndex((x, d) => x === dx && DY[d] === dy);
+    }
+  }
+  putAnywhere(a) {
+    const free = [];
+    for (let i = SURF * W; i < W * H; i++) if (this.foodFits(i)) free.push(i);
+    if (!free.length) return false;
+    this.putFood(free[this.r() % free.length]); this.store++; this.delivered++; this.jaws--; a.load = 0; a.f = IN;
+    this.placed++; this.search += this.tick - a.since;
+    return true;
   }
 
   move(a, now) {
@@ -325,8 +376,13 @@ export class Colony {
       if (this.foodFits(i)) {
         this.putFood(i); this.store++; this.delivered++; this.jaws--; a.load = 0; a.f = IN;
         this.wait.food += (this.tick - a.since - this.wait.food) / 256;
-        if (this.crew > this.target) { a.state = NEST; this.crew--; } else a.f |= OUT;
-      } else this.walk(a, i, 255);
+        this.placed++; this.search += this.tick - a.since; a.told = this.tick; a.cell = i;
+        this.done(a);
+      } else if (o.atOnce && this.putAnywhere(a)) this.done(a);
+      else if (!(o.pass && this.handOver(a, own))) {
+        if (o.ask) this.askWay(a);
+        this.walk(a, i, 255);
+      }
       return;
     }
     if (a.f & OUT) {
@@ -397,7 +453,7 @@ export class Colony {
       }
     }
     const now = this.tick >>> 1, turn = this.tick & 1;
-    for (const a of this.ants) if ((a.id & 1) === turn && a.f & IN) this.move(a, now);
+    for (const a of this.ants) if (a.f & IN && ((a.id & 1) === turn || (o.fast && a.f & LOAD))) this.move(a, now);
     if (o.places && o.broodRoom && !o.hold && turn) this.queenMoves();
     this.tick++;
   }
@@ -433,7 +489,7 @@ export class Colony {
     const o = this.o, F = FIELD;
     this.ground += o.supply;
     let out = 0, searching = 0;
-    for (const a of this.ants) { if (a.state !== NEST) out++; if (a.state === SEARCH) searching++; }
+    for (const a of this.ants) { if (a.state !== NEST && !(o.uncounted && a.f & LOAD)) out++; if (a.state === SEARCH) searching++; }
     const luck = F.find / (1 + searching / F.crowd);
     this.crew = out;
     this.target = Math.floor(this.ants.length * o.share + 0.5);
@@ -445,7 +501,7 @@ export class Colony {
       const canEat = o.places || o.foot ? inside : a.state === NEST || (a.state === HOME && a.t <= 1);
       if (canEat && a.e < 0.7 && this.store > 0) a.e += this.eat((1 - Math.max(0, a.e)) * 0.25) * 4;
       if (a.e <= 0 || a.age >= a.max) {
-        if (a.state !== NEST) this.crew--;
+        if (a.state !== NEST && !(o.uncounted && a.f & LOAD)) this.crew--;
         this.leave(a);
         const last = this.ants.pop();
         if (last !== a) this.ants[k--] = last;
