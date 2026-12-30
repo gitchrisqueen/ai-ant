@@ -1,6 +1,6 @@
 // One scoring trial on the real engine: worlds, measurements, goals and the formula. Used by refit.mjs.
 import { MAX_THINGS, THING_STRIDE } from "../../scenarios/host.mjs";
-import { DECIDE_TICKS, nestRules } from "./rules.mjs";
+import { DECIDE_TICKS, STATS_NEEDED, nestRules } from "./rules.mjs";
 
 export const WIDTH = 640, HEIGHT = 400, CAP = 1500, SAMPLE = 30;
 export const WEIGHTS = { food: 0.4, size: 0.4, lives: 0.2 }; // the season's shape; the refit never changes it
@@ -64,7 +64,7 @@ export function play(engine, setups, name, seed, opt = {}) {
   const count = world.readThings(things), nests = [];
   for (let i = 0; i < count; i++) if (things[i * 5] === 3) nests[things[i * 5 + 4]] = [...things.subarray(i * 5 + 1, i * 5 + 3)];
   const rand = random(seed * 7919 + 13), events = spec.events.map((e) => ({ ...e, t: Math.round(e.at * ticks) }));
-  const ants = new Float32Array(cap * 8), st = new Float32Array(20);
+  const ants = new Float32Array(cap * 8), st = new Float32Array(STATS_NEEDED);
   const m = setups.map(() => ({ seen: new Map(), antSamples: 0, samples: 0, early: 0, old: 0, removed: 0, series: [] }));
   let crumbs = 0;
 
@@ -89,7 +89,7 @@ export function play(engine, setups, name, seed, opt = {}) {
       if (e.kills) look(true);
     }
     if (t % DECIDE_TICKS === 0) deciders.forEach((decide, c) => {
-      if (!decide) return; world.readStats(c, st); for (const [k, v] of decide(st)) world.set(c, k, v);
+      if (!decide) return; world.readStats(c, st); for (const [k, v] of decide(st, world.readWaiting(c))) world.set(c, k, v);
     });
     world.step(SAMPLE);
     // The contract removes heaps below 1. Engine 9169076 leaves them, and 16 crumbs stop all new food.

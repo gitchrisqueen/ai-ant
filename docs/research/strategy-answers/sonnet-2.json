@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "name": "steady-nurse",
+  "body": { "speed": 0.4, "scent": 1, "sense_distance": 0.7 },
+  "start": { "outside": 0.55 },
+  "nest": [
+    { "if": ["losses > 2"], "do": { "outside": 0.25 }, "for": 20, "why": "Adults are dying early, so bring them home to eat." },
+    { "if": ["hungry_larvae > 0.3"], "do": { "outside": 0.3 }, "for": 15, "why": "Larvae are waiting, so put more ants on nursing." },
+    { "if": ["store_per_ant < 0.6", "income_per_ant > 1.5"], "do": { "outside": 0.7 }, "for": 10, "why": "Food is coming in but the store is low, so send more ants to gather." },
+    { "if": ["store_per_ant > 2.5"], "do": { "outside": 0.4 }, "for": 10, "why": "The store is full, so keep more ants home to raise adults." }
+  ],
+  "why": "Mid body with strong scent and wide sense is cheap enough for many ants and finds food again. Rules protect adults and larvae first, and push out to gather only when income is good and the store is low."
+}

@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "name": "steady-forager",
+  "body": { "speed": 0.45, "scent": 1, "sense_distance": 0.5 },
+  "start": { "outside": 0.55 },
+  "nest": [
+    { "if": ["losses > 2"], "do": { "outside": 0.3 }, "for": 20, "why": "Adults are dying early, so bring them home to eat." },
+    { "if": ["hungry_larvae > 0.35"], "do": { "outside": 0.3 }, "for": 15, "why": "Larvae wait for nurses, so keep more ants home." },
+    { "if": ["store_per_ant < 0.6", "income_per_ant < 1"], "do": { "outside": 0.75 }, "for": 15, "why": "Stores are low and little arrives, so send more ants to forage." },
+    { "if": ["store_per_ant > 2.5"], "do": { "outside": 0.35 }, "for": 10, "why": "Stores are plentiful, so spend ants on nursing to grow." }
+  ],
+  "why": "Mid-cost body keeps the starting adult count high. Rules protect against early deaths and unattended larvae, push foraging when stores run low, and favor nursing when stores are full."
+}

@@ -2034,6 +2034,18 @@ async function boot() {
     return null;
   }
 
+  /** strategy-rules.txt, the text an AI assistant gets; "" where it cannot be read. */
+  async function loadStrategyText() {
+    if (globalThis.__AI_ANT_STRATEGY_RULES__) return globalThis.__AI_ANT_STRATEGY_RULES__;
+    if (location.protocol === "file:") return "";
+    try {
+      const response = await fetch("./strategy-rules.txt");
+      return response.ok ? await response.text() : "";
+    } catch {
+      return "";
+    }
+  }
+
   async function loadArenaPresets(mod) {
     if (Array.isArray(globalThis.__AI_ANT_ARENA_ENTRIES__) && globalThis.__AI_ANT_ARENA_ENTRIES__.length > 0) {
       return globalThis.__AI_ANT_ARENA_ENTRIES__;
@@ -2080,7 +2092,8 @@ async function boot() {
   let arenaRounds = null;
 
   function showValidEntry(side, statusEl, entry) {
-    statusEl.textContent = `Valid entry: ${entry.name || "Unnamed"} (brain ${entry.brain ?? 0})`;
+    const kind = entry.format === 2 ? `rules: ${entry.nest.length}` : `brain ${entry.brain ?? 0}`;
+    statusEl.textContent = `Valid entry: ${entry.name || "Unnamed"} (${kind})`;
     arenaViewer?.syncSliders(side, entry);
   }
 
@@ -2192,6 +2205,7 @@ async function boot() {
         const aiSetup = await loadAiSetup();
         if (aiSetup) {
           mountAiSetup({
+            strategyText: await loadStrategyText(),
             setup: aiSetup,
             checkEntry: mod.checkEntry,
             isStandin: loaded.isStandin,

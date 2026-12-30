@@ -1263,6 +1263,14 @@ input[type="range"]:disabled {
   display: none;
 }
 
+/* A finger needs 44 px */
+@media (max-width: 640px) {
+  .arena-ai button,
+  details[id^="arena-ai-"] > summary {
+    min-height: 44px;
+  }
+}
+
 /* The message can hold a long name without a space. */
 .arena-ai-out {
   white-space: pre-line;
@@ -1340,6 +1348,27 @@ body:not(.is-watching) .watch-only {
   color: var(--muted);
 }
 
+/* The rule that is on. All texts lie in one place, so the line is as high as the longest one. */
+.watch-rule {
+  display: grid;
+  flex-basis: 100%;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.watch-rule[hidden] {
+  display: none;
+}
+
+.watch-rule span {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.watch-rule span.is-on {
+  visibility: visible;
+}
+
 .watch-score b {
   margin-right: 3px;
   font: 700 22px/1.2 var(--font-mono);
@@ -1354,6 +1383,16 @@ body:not(.is-watching) .watch-only {
 
   .watch-side {
     flex-wrap: nowrap;
+  }
+
+  /* With a rule line: name and score on the first row, the rule over the whole width under them */
+  .watch-side:has(.watch-rule:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .watch-side .watch-rule {
+    grid-column: 1 / -1;
   }
 
   .watch-who {

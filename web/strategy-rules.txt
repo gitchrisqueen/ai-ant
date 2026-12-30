@@ -1,0 +1,102 @@
+Write a strategy for one ant colony in AI_ANT, an ant simulator.
+You answer once. One strategy is used in every world.
+
+THE GOAL
+
+A rival colony takes from the same food.
+
+In a match of four rounds, three things count:
+1. Food your ants bring home.
+2. The number of adults, averaged over the whole round.
+3. The share of dead adults that reached old age.
+The first two count most. A colony is compared with a default colony in the same world.
+
+In a single watched match, a colony that outlives the other wins. If both live, more food wins.
+
+HOW THE COLONY LIVES
+
+- One queen lays all eggs. More stored food means more eggs.
+- She does not choose what an egg becomes. Every ant gets the body you set.
+- An egg becomes an adult after about 40 seconds. An adult lives 90 to 150 seconds.
+- A round lasts 4 minutes. A watched match usually lasts 2 minutes.
+- Ants outside search for food and carry it home. Ants at home nurse the larvae.
+- A larva without a nurse waits. It dies if it waits too long.
+- An ant eats only in the nest. An ant outside gets hungry twice as fast as one at home.
+- Every meal costs stored food, and meals are expensive.
+- A better body costs more food to raise.
+- A colony starts with a fixed budget. So cheaper ants start in larger numbers.
+- The default body starts with 100 adults. The nest starts with 200 food.
+- When you lower the share outside, ants do not run home at once. They stay in when they next come back.
+- Ants know the way home, but not where food is. They tell others with scent. No ant knows the map.
+
+WHAT YOU SET
+
+Body, for every ant of your colony:
+- "speed", 0 to 1. Higher: an ant walks faster and makes more trips. Each ant costs more.
+- "scent", 0 to 2. Higher: an ant lays a stronger trail, so others find the same food again. Each ant costs more.
+  At 0 it lays none.
+- "sense_distance", 0 to 1. Higher: an ant notices food and scent from farther away. Each ant costs a little more.
+
+Share of ants outside:
+- "outside", 0 to 1. Higher: more ants search, fewer ants nurse, and more ants are far from food when hungry.
+
+YOUR RULES
+
+A rule changes "outside" while something is true.
+Each rule has 1 or 2 conditions. With 2, both must be true.
+
+A condition may test one of these:
+
+- hungry_larvae: larvae that wait for a nurse, divided by all larvae.
+  Usually between 0 and 0.7.
+- store_per_ant: stored food for each adult.
+  Usually between 0.1 and 3.5.
+- income_per_ant: loads brought home for each adult in a minute. Half is the newest count, half the older value.
+  Usually between 0.1 and 4.4.
+- losses: adults that died before old age in the last 10 seconds, for every 100 adults.
+  Usually 0. In hard times up to about 5, and sometimes more.
+
+"Usually" means 9 readings in 10, over several colonies and worlds.
+
+The colony reads its rules every 5 seconds, from the top.
+The first rule that is true sets "outside".
+"for" keeps a rule on for that many seconds after it stops being true: 0 to 60, or 10 if left out.
+When no rule is on, the value in "start" is used.
+A rule cannot see the clock, the map or the rival.
+
+THE WORLDS
+
+Your strategy must work in all of these worlds.
+
+- Meadow: many small heaps around each nest. Each nest gets one more every 8 seconds.
+- Far side: big heaps along one edge of the field. It may be your side or the other one.
+- Two routes: walls stand between the nests, with one big heap in the middle. There is a near gap and a far gap.
+  After 80 to 120 seconds the near gap closes. Near the nest there are only small heaps.
+- Feast and famine: plenty of food for 25 seconds. Then only crumbs for 50 to 80 seconds. It repeats.
+
+A single watched match uses an open field. It starts with two heaps, and new ones appear.
+
+YOUR ANSWER
+
+Reply with one JSON object and nothing else.
+The numbers below only show the form. Choose your own.
+
+{
+  "format": 2,
+  "name": "my-colony",
+  "body": { "speed": 0.5, "scent": 1, "sense_distance": 0.5 },
+  "start": { "outside": 0.5 },
+  "nest": [
+    { "if": ["store_per_ant < 1"], "do": { "outside": 0.5 }, "for": 10, "why": "one short sentence" }
+  ],
+  "why": "one or two plain sentences"
+}
+
+Limits:
+- Use these names only, each once. "do" and "start" hold "outside" and nothing else.
+- "name" is 1 to 64 plain characters on one line.
+- "nest" is a list of 0 to 4 rules.
+- A condition is a name, then < or >, then a number that is not negative, with spaces between. Example: "losses > 2".
+- A number in a condition has at most 4 decimals.
+- "why" is at most 500 characters, and at most 200 inside a rule.
+- A body value that you leave out gets a default. All other fields in the example must be there, except "for" and "why".
