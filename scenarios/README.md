@@ -275,8 +275,6 @@ same world. It expects no gain, only no loss. It needs all four:
 
 The last three are judged with key 31 at 1.
 
-It is listed as a known failure because the engine refuses key 31.
-
 ## nest-room
 
 The pass test of the second step of [issue 29](https://github.com/gitchrisqueen/ai-ant/issues/29), written before
@@ -294,4 +292,28 @@ mean over the last 3,000 ticks. It needs all four:
 
 A run with digging only (key 21 at 1) is reported beside them and not judged.
 
-It is listed as a known failure because the engine refuses key 32.
+## body-price
+
+The pass test of [issue 70](https://github.com/gitchrisqueen/ai-ant/issues/70). One colony on 640 x 400 for
+7,200 ticks, worlds 811 to 820, key 23 = 1, no new food but what the world adds. **Near** is Meadow: six heaps of
+40 on a ring of 70 to 135 and one more every 8 s. **Far** is one heap of 6,000, 230 units left or right. A run is
+scored `food^0.4 x adults^0.4 x lives^0.2` (arena-scoring, section 2; the reference colony only scales the scores
+of one world, so it is left out, and so is its cap). The best speed of a world is the one with the highest mean
+score over the seeds.
+
+| Clause | Holds when |
+|---|---|
+| `bestSpeedMoves` | The best speed (0, 0.2 ... 1) is higher in Far than in Near by at least 0.2 |
+| `fastLosesNear` | In Near, speed 1 scores at least 5% under the best speed in 8 of 10 seeds |
+| `fastLosesFar` | In Far, speed 1 scores under the best speed on average |
+| `offIsSame` | Key 23 set and cleared before the first step gives the `ant_hash` of a world that never had it |
+| `sameHashTwice` | The same seed and setup give the same `ant_hash` twice |
+
+**The issue's test 3, on scent, is not a clause.** It asked that the best scent (0, 0.5, 1 or 2) be lower in Near
+than in Far, and that 2 score at least 10% under the best in 8 of 10 seeds in both. It failed in two rounds of
+trials: scent showed no clear best value that moves with the distance of the food, and we stopped after two tries.
+The issue says what follows when only test 3 fails: the weight of scent goes back to 0.5. The scent numbers are
+still measured and reported in the summary line.
+
+The issue also asks that key 23 off keeps the `ant_hash` of the engine before the price. A scenario sees one engine
+only, so the merge gate's default check and the pull request's hash comparison cover that.
