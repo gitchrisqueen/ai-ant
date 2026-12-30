@@ -48,7 +48,7 @@ import {
   readStatsOrThrow,
   sampleCorridors,
 } from "./lib.mjs";
-import { REACTION, SHORT, judge, pairWorld, quietChecks } from "./foreign-scent.mjs";
+import { FULL, REACTION, SHORT, judge, pairWorld, quietChecks } from "./foreign-scent.mjs";
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
@@ -1930,6 +1930,20 @@ export const foreignScentScenario = scenario({
   },
 });
 
+// Experiment branch only: the full map of scenarios/foreign-scent.mjs as a scenario, so that measure.yml can run it.
+// The seeds are the worlds: --seeds 1501,...,1520.
+export const foreignScentFullScenario = scenario({
+  name: "foreign-scent-full",
+  passRule: "the first five clauses of foreign-scent on the full map, worlds 1501 to 1520",
+  runSeed(engine, seed) {
+    const { avoid, ignore } = REACTION;
+    const run = (reactions) => ({ reactions, ...pairWorld(engine, seed, FULL, reactions) });
+    const arms = Object.fromEntries(Object.entries(REACTION).map(([k, r]) => [k, run([r, r])]));
+    return { seed, arms, mixed: [run([avoid, ignore]), run([ignore, avoid])] };
+  },
+  aggregate: (perSeed) => judge(Object.fromEntries(Object.keys(REACTION).map((k) => [k, perSeed.map((r) => r.arms[k])]))),
+});
+
 export const ALL_SCENARIOS = [
   determinismScenario,
   trailScenario,
@@ -1946,4 +1960,5 @@ export const ALL_SCENARIOS = [
   fullMapScenario,
   nursesScenario,
   foreignScentScenario,
+  foreignScentFullScenario,
 ];
