@@ -1,9 +1,10 @@
 # Build text: `nest-walk`
 
-First step of [`nest-space.md`](nest-space.md). Not built. Ants enter and leave the nest on foot. Nothing else changes:
+First step of [`nest-space.md`](nest-space.md). Built on `feat/nest-walk`, and passed in 9 of 10 worlds. Ants enter and leave the nest on foot. Nothing else changes:
 the same shaft, with food and brood as counts. Lines are those of `main` at `c8f2a94`.
 
-**Expect no gain.** In the model the colony did as well as today (172 / 171 ants, both ways). It is the base for
+**Expect no gain.** In the engine the colony kept 95% of its food (median). In the model, with the engine's
+food, it kept 97 to 98%. It is the base for
 `nest-room`. If that fails later, take this out too.
 
 ## What one ant does

@@ -189,3 +189,45 @@ PASS food adds up and no cell is above its limit, every arm | all right
 PASS nest-walk: at least 80% of the ants and 90% of the food of today | walkAlone 171 ants, 1567 food; before 171 ants, 1575 food; in 10/10
 PASS nest-room, plain: at least 10% more ants than the same room without digging | roomPlain 222, roomPlainNoDig 77, at least x1.1 in 10/10
 PASS nest-room, plain: at least 80% of the ants and 90% of the food of walking alone | roomPlain 222 ants, 1567 food; walkAlone 171 ants, 1567 food; in 10/10
+
+THIRD ROUND, worlds 6001 to 6010, the engine's food at key 2 = 0.2. Then each world in order: ants, food, open cells, store, share of the queen's tries that fail.
+today3         ants 1169  all 900  open 1123  deep 61  store 698  delivered 5197  reared 3803  starved 0  out 0  loops 0  hole 4  wait 0.00/0.00/0.00
+walk3          ants 1136  all 804  open 1012  deep 56  store 939  delivered 5109  reared 3624  starved 0  out 11  loops 0  hole 4  wait 0.00/0.00/0.00
+food3          ants 1190  all 828  open 1079  deep 59  store 926  delivered 5177  reared 3714  starved 0  out 40  loops 0  hole 5  wait 32.54/0.00/0.00
+food3NoDig     ants 213  all 256  open 90  deep 9  store 246  delivered 1786  reared 1362  starved 0  out 26  loops 0  hole 5  wait 17.46/0.00/0.00
+food3All       ants 687  all 683  open 90  deep 9  store 599  delivered 4495  reared 3226  starved 0  out 340  loops 0  hole 5  wait 762.80/0.00/0.00
+room3          ants 435  all 380  open 573  deep 44  store 1452  delivered 3538  reared 1684  starved 0  out 69  loops 0  hole 5  wait 82.36/0.77/0.00
+room3NoDig     ants 69  all 91  open 90  deep 9  store 507  delivered 943  reared 489  starved 0  out 164  loops 0  hole 5  wait 341.81/0.96/0.00
+PASS food adds up and no cell is above its limit, every arm | all right
+PASS engine's food, key 32 (food only): at least 10% more ants than without digging | food3 1190, food3NoDig 213, at least x1.1 in 10/10
+PASS engine's food, key 32 (food only): at least 80% of the ants and 90% of the food of walking alone | food3 1190 ants, 5177 food; walk3 1136 ants, 5109 food; in 10/10
+FAIL engine's food, food and brood as first proposed: at least 80% of the ants and 90% of the food of walking alone | room3 435 ants, 3538 food; walk3 1136 ants, 5109 food; in 0/10
+PASS engine's food, key 32: everyone outside brings home at least 10% less food than 35% | 4495 against 5177 food, in 10/10
+today3           ants 1183 1182 1173 1160 1166 1179 1186 1202 1143 1120 | food 5209 5203 5205 5220 5203 5179 5184 5176 5203 5190 | cells 1106 1112 1121 1159 1148 1144 1088 1127 1093 1132 | store 699 713 679 682 693 719 728 718 691 653 | q 0 0 0 0 0 0 0 0 0 0
+walk3            ants 1148 1224 997 1191 1229 1003 1199 1153 1122 1095 | food 5100 5182 4971 5159 5189 5017 5179 5058 5148 5083 | cells 965 1041 935 1082 1091 894 1059 997 1073 987 | store 971 895 943 879 894 973 977 949 965 945 | q 0 0 0 0 0 0 0 0 0 0
+food3            ants 1201 1186 1207 1209 1190 1169 1187 1181 1164 1208 | food 5174 5189 5161 5172 5178 5168 5174 5198 5161 5192 | cells 1103 1034 1090 1080 1004 1011 1065 1066 1155 1183 | store 930 933 891 900 921 980 969 967 914 858 | q 0 0 0 0 0 0 0 0 0 0
+food3NoDig       ants 210 211 208 215 209 208 211 228 213 215 | food 1788 1801 1779 1792 1786 1779 1755 1743 1829 1805 | cells 90 90 90 90 90 90 90 90 90 90 | store 258 252 242 243 253 252 231 204 277 250 | q 0 0 0 0 0 0 0 0 0 0
+food3All         ants 685 691 684 694 686 683 687 684 688 687 | food 4487 4507 4481 4508 4506 4489 4489 4485 4507 4489 | cells 90 90 90 90 90 90 90 90 90 90 | store 599 599 599 599 599 599 600 599 599 599 | q 0 0 0 0 0 0 0 0 0 0
+room3            ants 334 413 450 515 408 446 294 489 403 596 | food 2885 3264 3705 3829 3711 3744 3009 3668 3343 4220 | cells 518 532 594 605 630 578 454 619 486 717 | store 1330 1372 1534 1469 1545 1533 1311 1410 1427 1591 | q 0.8 0.75 0.77 0.73 0.8 0.82 0.79 0.76 0.81 0.69
+room3NoDig       ants 67 75 86 60 79 66 70 59 75 54 | food 972 1000 1011 918 962 873 907 918 961 907 | cells 90 90 90 90 90 90 90 90 90 90 | store 513 495 479 514 491 503 517 526 493 535 | q 0.97 0.96 0.95 0.97 0.96 0.96 0.97 0.97 0.96 0.97
+
+THIRD ROUND, worlds 7001 to 7010, the engine's food at key 2 = 0.2. Then each world in order: ants, food, open cells, store, share of the queen's tries that fail.
+today3         ants 1159  all 900  open 1116  deep 60  store 699  delivered 5204  reared 3811  starved 0  out 0  loops 0  hole 4  wait 0.00/0.00/0.00
+walk3          ants 1118  all 793  open 1012  deep 58  store 929  delivered 5049  reared 3570  starved 0  out 11  loops 0  hole 4  wait 0.00/0.00/0.00
+food3          ants 1158  all 822  open 1078  deep 58  store 910  delivered 5143  reared 3676  starved 0  out 43  loops 0  hole 5  wait 40.80/0.00/0.00
+food3NoDig     ants 214  all 257  open 90  deep 9  store 237  delivered 1775  reared 1359  starved 0  out 26  loops 0  hole 5  wait 17.61/0.00/0.00
+food3All       ants 687  all 684  open 90  deep 9  store 599  delivered 4498  reared 3227  starved 0  out 341  loops 0  hole 5  wait 754.31/0.00/0.00
+room3          ants 415  all 358  open 537  deep 44  store 1378  delivered 3353  reared 1650  starved 0  out 71  loops 0  hole 5  wait 92.25/0.73/0.00
+room3NoDig     ants 64  all 86  open 90  deep 9  store 518  delivered 922  reared 464  starved 0  out 157  loops 0  hole 5  wait 333.09/0.97/0.00
+PASS food adds up and no cell is above its limit, every arm | all right
+PASS engine's food, key 32 (food only): at least 10% more ants than without digging | food3 1158, food3NoDig 214, at least x1.1 in 10/10
+PASS engine's food, key 32 (food only): at least 80% of the ants and 90% of the food of walking alone | food3 1158 ants, 5143 food; walk3 1118 ants, 5049 food; in 10/10
+FAIL engine's food, food and brood as first proposed: at least 80% of the ants and 90% of the food of walking alone | room3 415 ants, 3353 food; walk3 1118 ants, 5049 food; in 0/10
+PASS engine's food, key 32: everyone outside brings home at least 10% less food than 35% | 4498 against 5143 food, in 9/10
+today3           ants 1181 1169 1148 1130 1199 1160 1198 1121 1120 1164 | food 5194 5210 5211 5184 5200 5200 5211 5207 5227 5200 | cells 1130 1118 1201 1120 1057 1136 1084 1103 1113 1093 | store 706 711 689 686 753 700 737 669 660 682 | q 0 0 0 0 0 0 0 0 0 0
+walk3            ants 951 1179 1044 1151 1173 1078 1165 1237 1262 939 | food 4838 5171 4998 5117 5151 5049 5143 5163 5155 4700 | cells 864 1009 1056 1041 1054 956 1062 1160 1087 826 | store 938 968 926 855 1001 938 1043 854 869 900 | q 0 0 0 0 0 0 0 0 0 0
+food3            ants 1139 1149 1199 1200 1139 967 1163 1211 1233 1183 | food 5146 5188 5182 5204 5154 4877 5175 5181 5176 5142 | cells 1050 1109 1112 1125 1065 956 1085 1104 1118 1058 | store 955 941 883 878 995 846 975 895 822 907 | q 0 0 0 0 0 0 0 0 0 0
+food3NoDig       ants 232 205 214 207 211 216 209 212 217 217 | food 1726 1772 1832 1773 1745 1764 1771 1798 1786 1781 | cells 90 90 90 90 90 90 90 90 90 90 | store 204 235 264 235 225 233 239 248 245 237 | q 0 0 0 0 0 0 0 0 0 0
+food3All         ants 687 695 692 685 670 682 688 693 693 689 | food 4492 4508 4519 4503 4487 4490 4483 4501 4501 4495 | cells 90 90 90 90 90 90 90 90 90 90 | store 599 599 599 599 600 599 599 599 600 599 | q 0 0 0 0 0 0 0 0 0 0
+room3            ants 486 446 486 253 374 692 649 226 307 233 | food 3711 3590 3914 2685 2852 4270 3810 2837 3144 2721 | cells 619 565 567 373 449 757 648 483 483 425 | store 1470 1417 1539 1268 1179 1425 1310 1377 1427 1372 | q 0.74 0.72 0.65 0.81 0.76 0.54 0.61 0.83 0.8 0.89
+room3NoDig       ants 36 56 80 57 91 70 62 62 59 69 | food 850 852 944 883 1007 947 958 931 942 907 | cells 90 90 90 90 90 90 90 90 90 90 | store 551 519 494 522 488 506 548 521 525 503 | q 0.98 0.97 0.96 0.97 0.96 0.96 0.98 0.97 0.97 0.96
