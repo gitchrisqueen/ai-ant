@@ -1,6 +1,7 @@
 # tools
 
-Developer tooling. Today it is all in `release/`: release tooling and checks of the published site.
+Developer tooling. `release/` holds the release tooling and checks of the published site. `watch/` looks at
+the live site and the releases from outside GitHub Actions: see [its notes](watch/README.md).
 
 | File in `release/` | What it does |
 |---|---|
