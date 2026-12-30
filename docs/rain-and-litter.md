@@ -1,6 +1,6 @@
 # Rain and litter
 
-This is a proposal for [issue 23](https://github.com/gitchrisqueen/ai-ant/issues/23), written 2026-12-29, and nothing in it is built.
+**Measured on 2026-12-30: the first step failed its own test, so the engine does not have it.** Fewer leaves lay on the path in 4 of 10 seeds; it needed 8 ([results](#result)). The rest of this file is the proposal for [issue 23](https://github.com/gitchrisqueen/ai-ant/issues/23) as written the day before.
 
 **Model** means a small throwaway simulation outside the engine, not kept in the repo. Other numbers are design choices. Sources marked A were read as an abstract only, E only as a search extract, unverified.
 
@@ -37,6 +37,25 @@ One nest, one heap 200 units away, 100 ants, 32 leaves scattered around the path
 - **What a pass means:** traffic clears a path. That is still bumping. The page may say "leaves get pushed aside", never "ants clear the trail".
 - **No bridges:** in the model, ants in water were on a leaf about 5% of the time, the same as in the control.
 - **To claim a use later,** ants that sense leaves must beat the same brains with that sense switched off, on new seeds.
+
+### Result
+
+Built as written above and run once, with the pass line fixed before. Leaves within 8 units of the path, out of 32, at the start and after 5,400 ticks:
+
+| Seed | Start | Key 20 = 1 | Control (2) | Fewer? |
+|---|---|---|---|---|
+| 101 | 11 | 7 | 11 | yes |
+| 102 | 9 | 9 | 8 | no |
+| 103 | 11 | 11 | 11 | no |
+| 104 | 7 | 16 | 6 | no |
+| 105 | 9 | 9 | 9 | no |
+| 106 | 16 | 15 | 16 | yes |
+| 107 | 13 | 8 | 10 | yes |
+| 108 | 12 | 10 | 12 | yes |
+| 109 | 10 | 21 | 10 | no |
+| 110 | 9 | 21 | 9 | no |
+
+In three seeds the path ended with more leaves than it began with. Why was not measured. The code and the scenario stay on the branch [`research/leaves`](https://github.com/gitchrisqueen/ai-ant/tree/6ad37c8c625487813c26eb49f1bac62f08ffb322) and are not merged. To run it there: `node scenarios/run.mjs --only leaves --no-bench`.
 
 ## 4. Could a brain discover a use?
 

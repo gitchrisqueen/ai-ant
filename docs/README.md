@@ -33,7 +33,7 @@ Some of these have had a part built since they were written. The [specification]
 | [`defence.md`](defence.md) | Fighting and predators |
 | [`jobs.md`](jobs.md) | Jobs and body sizes |
 | [`foreign-scent.md`](foreign-scent.md) | The inherited reaction to foreign scent, and the failed test of two scents that weaken each other |
-| [`rain-and-litter.md`](rain-and-litter.md) | Leaves and puddles |
+| [`rain-and-litter.md`](rain-and-litter.md) | Leaves and puddles: measured, and not added |
 | [`arena-scoring.md`](arena-scoring.md) | How the Arena scores, and entries that decide |
 | [`arena-league.md`](arena-league.md) | A shared ranking |
 | [`research/nest-space.md`](research/nest-space.md) | Room in the nest. Walking and places for food are built, off by default. Limits for brood failed |

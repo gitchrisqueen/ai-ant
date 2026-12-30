@@ -28,6 +28,6 @@ The owner changed the order on 2026-12-29: every open issue is worked on, the pa
 2. **The underground nest.** Ants dig their own tunnels ([issue 28](https://github.com/gitchrisqueen/ai-ant/issues/28)), then places for brood and food ([issue 29](https://github.com/gitchrisqueen/ai-ant/issues/29)), then water ([issue 30](https://github.com/gitchrisqueen/ai-ant/issues/30)).
 3. **Jobs.** Each ant decides when to leave the nest ([issue 22](https://github.com/gitchrisqueen/ai-ant/issues/22)). Built and tested on 2026-12-29. It failed its test and was not added: see [`jobs.md`](jobs.md).
 4. **One predator** ([issue 18](https://github.com/gitchrisqueen/ai-ant/issues/18)).
-5. **Rain and leaves** ([issue 23](https://github.com/gitchrisqueen/ai-ant/issues/23)).
+5. **Rain and leaves** ([issue 23](https://github.com/gitchrisqueen/ai-ant/issues/23)). Built and measured on 2026-12-30. It failed its test and was not added: see [`rain-and-litter.md`](rain-and-litter.md).
 
 Pages, the Arena and the documentation add no rule to the engine, so they can be worked on at the same time.
