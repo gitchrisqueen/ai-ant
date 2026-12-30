@@ -54,7 +54,7 @@ import { REACTION, SHORT, judge, pairWorld, quietChecks } from "./foreign-scent.
 
 // Bumped whenever scenario pass rules or intervention checks change so old and
 // new results are never mixed.
-export const RULES_VERSION = 23;
+export const RULES_VERSION = 24;
 
 export const FULL_SEEDS = Object.freeze([
   101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
