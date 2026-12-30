@@ -5,6 +5,7 @@
 
 import { drawFarm, attachFarmControls, farmOf, measureNest, NEST_CELLS, NEST_ANTS_MAX, NEST_ANT_STRIDE, STARTER_CELLS } from "./farm.js";
 
+import { isDead } from "./colony-end.js";
 import { ANT_STRIDE } from "./engine.js";
 
 export const MAX_MARKS = 40;
@@ -16,6 +17,7 @@ export const TUNNEL_CELLS_DUG = 20; // dug beyond the shaft before the picture s
 export const NOTE = "A picture drawn from the live counts. The ants do not dig in this run.";
 export const OFFER_NOTE = "This run has no digging, so the picture is drawn from the live counts.";
 export const FARM_NOTE = "The ants dug these tunnels from a short starter shaft. The three rooms are drawings showing real counts.";
+export const GONE_NOTE = "This colony has died out. The queen in the picture is only a drawing.";
 export const DIG_ON = "Restart and let the ants dig";
 export const DIG_OFF = "Restart without digging";
 // Said before the press, under the button.
@@ -541,6 +543,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   let digHint = null;
   let digging = false; // the visitor's choice, as the page says it
   let dug = 0; // cells the ants have dug in the nest shown
+  let gone = false; // the colony shown has died out
   let offered = false; // whether this run could dig
   let soil = null;
   let soilRead = null;
@@ -657,7 +660,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   syncOpenUI();
 
   function showNote() {
-    const text = farm ? (dug < TUNNEL_CELLS_DUG ? STARTING_NOTE : FARM_NOTE) : offered && !digging ? OFFER_NOTE : NOTE;
+    const text = gone ? GONE_NOTE : farm ? (dug < TUNNEL_CELLS_DUG ? STARTING_NOTE : FARM_NOTE) : offered && !digging ? OFFER_NOTE : NOTE;
     if (note.textContent !== text) note.textContent = text;
   }
 
@@ -721,7 +724,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     return true;
   }
 
-  function drawFarmFrame({ now, world, stats0, stats1, antsBuf, antCount, isDark, reducedMotion, selectedId, selectedColony, version, force }) {
+  function drawFarmFrame({ now, world, stats0, stats1, antsBuf, antCount, isDark, reducedMotion, selectedId, selectedColony, version, maxDpr = 2, force }) {
     const due = force || dirty || now - lastDrawMs >= REDRAW_INTERVAL_MS;
     if (due) {
       // Layout, counts and words: a few times a second is enough.
@@ -729,7 +732,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       const rect = canvas.getBoundingClientRect();
       size.width = Math.max(120, Math.round(rect.width));
       size.height = Math.max(72, Math.round(rect.height));
-      size.dpr = Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 2);
+      size.dpr = Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, maxDpr);
       countAntsAtHome(antsBuf, antCount, homeCounts);
       Object.assign(shown, readColonyNest(selected ? stats1 : stats0, homeCounts[selected]));
     }
@@ -772,6 +775,8 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   function drawFrame(state) {
     const { now, world, stats0, stats1, antsBuf, antCount, hasColony1, isDark, version, force = false } = state;
     lastFrame = state;
+    const stats = selected ? stats1 : stats0;
+    gone = stats[0] > 0 && isDead(stats); // at tick 0 the first ants may still be to come
     showDig(state.canDig, state.digging);
     if (hasColony1 !== lastHasColony1) {
       lastHasColony1 = hasColony1;
@@ -802,7 +807,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     const box = {
       width: Math.max(120, Math.round(rect.width)),
       height: Math.max(72, Math.round(rect.height)),
-      dpr: Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 2),
+      dpr: Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, state.maxDpr ?? 2),
     };
     const stateKey = [box.width, box.height, box.dpr, selected, isDark, colony.stored, colony.eggs, colony.larvae, colony.pupae, colony.atHome].join();
     if (!mustDraw && stateKey === lastStateKey) return false;

@@ -131,6 +131,9 @@ priv fn path_blocked(w: World, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
 }
 
 priv fn step_one_tick(mut w: World) {
+    // Spiders first: they may kill ants and leave a body, before anything reads the ants or the things.
+    spider_tick(mut w)
+
     if w.things_dirty {
         rebuild_thing_grids(mut w)
     }
@@ -171,6 +174,9 @@ priv fn step_one_tick(mut w: World) {
     let act: [f32; 3] = [0.0f32; 3]
     let has_walls = w.wall_count > 0u32
 
+    // Asked once: a spider, or an ant still running from one.
+    let spider_about = spider_active(w)
+
     // Step 1: Each ant senses the scent field as the last tick left it, decides, and moves.
     for i in 0u64..alive {
         let state = w.ant_state[i]
@@ -179,18 +185,23 @@ priv fn step_one_tick(mut w: World) {
         let nx_nest = w.nest_x[cu]
         let ny_nest = w.nest_y[cu]
 
-        if state == STATE_NEST {
-            w.rng = world_rng_next(w.rng)
-            let ang = rng_u01(w.rng) * std.f32.TAU
-            let ti = trig_index(ang)
-            let tx = w.ant_x[i] + w.cos_lut[ti] * 0.5f32 * temp_rate
-            let ty = w.ant_y[i] + w.sin_lut[ti] * 0.5f32 * temp_rate
-            let dx = tx - nx_nest
-            let dy = ty - ny_nest
-            let rlim = NEST_RADIUS * 0.75f32
-            if dx * dx + dy * dy <= rlim * rlim {
-                w.ant_x[i] = clamp_f32(tx, 2.0f32, w.w_f - 2.0f32)
-                w.ant_y[i] = clamp_f32(ty, 2.0f32, w.h_f - 2.0f32)
+        // Key 31: an ant in the slab, or waiting to get in, is handled on the field as a nest ant.
+        let flags = if w.dig.walk { w.dig.ant_flags[i] } else { 0u8 }
+        if state == STATE_NEST || flags & (NEST_IN_GRID | NEST_WAIT) != 0u8 {
+            // A waiting ant stands still.
+            if flags & NEST_WAIT == 0u8 {
+                w.rng = world_rng_next(w.rng)
+                let ang = rng_u01(w.rng) * std.f32.TAU
+                let ti = trig_index(ang)
+                let tx = w.ant_x[i] + w.cos_lut[ti] * 0.5f32 * temp_rate
+                let ty = w.ant_y[i] + w.sin_lut[ti] * 0.5f32 * temp_rate
+                let dx = tx - nx_nest
+                let dy = ty - ny_nest
+                let rlim = NEST_RADIUS * 0.75f32
+                if dx * dx + dy * dy <= rlim * rlim {
+                    w.ant_x[i] = clamp_f32(tx, 2.0f32, w.w_f - 2.0f32)
+                    w.ant_y[i] = clamp_f32(ty, 2.0f32, w.h_f - 2.0f32)
+                }
             }
             w.ant_fresh[i] = 1.0f32
             w.ant_act_scent[i] = 0.0f32
@@ -285,6 +296,36 @@ priv fn step_one_tick(mut w: World) {
         let a_speed = if act[1].is_finite() { clamp_f32(act[1], 0.0f32, 1.0f32) } else { 0.5f32 }
         let a_scent = if act[2].is_finite() { clamp_f32(act[2], 0.0f32, 1.0f32) } else { 0.0f32 }
 
+        // Gene 67: a searching ant that sees no food turns away from the other colony's food scent, or
+        // towards it. It smells it at its own left and right points, whatever its brain is.
+        if w.colonies == 2u32 && state == STATE_SEARCH && near_food < 0i32 {
+            let g_foreign = w.ant_genes[gbase + FOREIGN_GENE]
+            if g_foreign != 0.0f32 {
+                let foreign = (1u64 - cu) * 2u64 * w.plane_len
+                let f_left = sample_scent(w, foreign, x + w.cos_lut[l_idx] * sense_dist, y + w.sin_lut[l_idx] * sense_dist)
+                let f_right = sample_scent(w, foreign, x + w.cos_lut[r_idx] * sense_dist, y + w.sin_lut[r_idx] * sense_dist)
+                a_turn = clamp_f32(a_turn + 2.5f32 * g_foreign * (f_right - f_left), -1.0f32, 1.0f32)
+            }
+        }
+
+        // A spider in reach of the senses, or a fright, says where the ant wants to go, in place of its brain
+        // and of the foreign scent above.
+        // The ant turns there within its own limit, and what it does at a wall or an edge comes first.
+        let spider_step = -1.0f32
+        let spider_to = 0.0f32
+        if spider_about {
+            let (decided, to, far) = spider_steer(mut w, i, top_speed * temp_rate)
+            if decided {
+                let off = wrap_tau(to - head)
+                if off > std.f32.PI { off -= std.f32.TAU }
+                a_turn = clamp_f32(off / max_turn, -1.0f32, 1.0f32)
+                spider_step = far
+                spider_to = to
+                a_scent = 0.0f32
+                near_food = -1i32
+            }
+        }
+
         // An ant that could not walk on keeps turning to its chosen side until the way ahead is
         // free. Beside a wall, it follows the wall.
         let wall_hugging = false
@@ -335,11 +376,18 @@ priv fn step_one_tick(mut w: World) {
         let wander_scale = if wall_hugging { 0.25f32 } else { 1.0f32 }
         let wander = (rng_u01(w.rng) - 0.5f32) * 2.0f32 * (0.04f32 + 0.20f32 * g_wander) * wander_scale
         let new_head = wrap_tau(head + a_turn * max_turn + wander)
+        let step_d = (0.35f32 + 0.65f32 * a_speed) * top_speed * temp_rate
+        if spider_step >= 0.0f32 { step_d = spider_step }
         let nh_idx = trig_index(new_head)
         let nhx = w.cos_lut[nh_idx]
         let nhy = w.sin_lut[nh_idx]
 
-        let step_d = (0.35f32 + 0.65f32 * a_speed) * top_speed * temp_rate
+        // A charging ant goes forward only as far as it faces the spider, so turning never takes it further away.
+        if spider_step >= 0.0f32 && w.spider.mood[i] == MOOD_COMING {
+            let ti = trig_index(spider_to)
+            step_d = step_d * clamp_f32(nhx * w.cos_lut[ti] + nhy * w.sin_lut[ti], 0.0f32, 1.0f32)
+        }
+
         let nx = x + nhx * step_d
         let ny = y + nhy * step_d
 
@@ -454,7 +502,12 @@ priv fn step_one_tick(mut w: World) {
         } else if state == STATE_CARRY {
             let dnx = nx - w.nest_x[cu]
             let dny = ny - w.nest_y[cu]
-            if dnx * dnx + dny * dny <= NEST_RADIUS * NEST_RADIUS {
+            if w.dig.walk {
+                // Key 31: it wants in. The load counts when it is put down inside.
+                if dnx * dnx + dny * dny <= NEST_RADIUS * NEST_RADIUS && w.dig.ant_flags[i] & NEST_IN_GRID == 0u8 {
+                    w.dig.ant_flags[i] = NEST_WAIT
+                }
+            } else if dnx * dnx + dny * dny <= NEST_RADIUS * NEST_RADIUS {
                 w.food_stored[cu] += 1.0f64
                 w.total_delivered[cu] += 1.0f64
                 w.ant_state[i] = STATE_SEARCH
@@ -570,13 +623,16 @@ priv fn step_lifecycle(
     while i < w.alive.to_u64() {
         let cu = w.ant_colony[i].to_u64()
         let st = w.ant_state[i]
-        let drain = if st == STATE_NEST { drain_in } else { drain_out }
+        // Key 31: only an ant in the slab is inside. Without it, the state and the nest circle say so.
+        let inside = w.dig.walk && w.dig.ant_flags[i] & NEST_IN_GRID != 0u8
+        let drain = if (if w.dig.walk { inside } else { st == STATE_NEST }) { drain_in } else { drain_out }
         let e = if held { w.ant_energy[i] } else { w.ant_energy[i] - drain }
         let age = if held { w.ant_age[i] } else { w.ant_age[i] + 1.0f32 }
 
         let dx = w.ant_x[i] - w.nest_x[cu]
         let dy = w.ant_y[i] - w.nest_y[cu]
-        let in_nest = st == STATE_NEST || (dx * dx + dy * dy <= NEST_RADIUS * NEST_RADIUS)
+        let at_nest = dx * dx + dy * dy <= NEST_RADIUS * NEST_RADIUS
+        let in_nest = if w.dig.walk { inside } else { st == STATE_NEST || at_nest }
 
         // Refill energy in nest for 0.25 food per full tank.
         if !held && in_nest && e < 0.7f32 && w.food_stored[cu] > 0.0f64 {
@@ -611,7 +667,9 @@ priv fn step_lifecycle(
 
         // Inside-nest <-> foraging transitions based on key 5 (outside_share).
         if st == STATE_NEST {
-            if e >= 0.75f32 && col_outside[cu] < target_out[cu] {
+            // Key 31: only an ant inside, without a grain and not on the heap, can be sent out.
+            let ready = !w.dig.walk || (inside && w.dig.ant_flags[i] & (NEST_GRAIN | NEST_ON_SURFACE) == 0u8)
+            if ready && e >= 0.75f32 && col_outside[cu] < target_out[cu] {
                 w.rng = world_rng_next(w.rng)
                 let head = rng_u01(w.rng) * std.f32.TAU
                 let hi = trig_index(head)
@@ -622,9 +680,13 @@ priv fn step_lifecycle(
                 w.ant_fresh[i] = 1.0f32
                 col_outside[cu] += 1u32
             }
-        } else if st == STATE_SEARCH && in_nest {
-            if e < 0.35f32 || col_outside[cu] > target_out[cu] {
+        } else if st == STATE_SEARCH && (if w.dig.walk { at_nest && !inside } else { in_nest }) {
+            // Key 31: a searcher cannot eat on the field, so it goes home sooner.
+            let hungry = if w.dig.walk { 0.7f32 } else { 0.35f32 }
+            if e < hungry || col_outside[cu] > target_out[cu] {
                 w.ant_state[i] = STATE_NEST
+                // The first crew, sent home on the first tick, appears in the shaft.
+                if w.dig.walk && w.tick != 0u32 { w.dig.ant_flags[i] = NEST_WAIT }
                 if col_outside[cu] > 0u32 { col_outside[cu] -= 1u32 }
             }
         }
@@ -679,6 +741,7 @@ priv fn step_lifecycle(
     }
 
     // 5c. Existing brood development (egg -> larva -> pupa) and collect ready pupae.
+    let care = if w.nurses { care_plan(mut w, existing_brood) } else { Care { past: [0u64, 0u64], left: [0u32, 0u32] } }
     let ready_count: u64 = 0u64
     // Brood marked stage 0 (hatched or starved) is compacted away at the end.
     let gone: u32 = 0u32
@@ -696,15 +759,24 @@ priv fn step_lifecycle(
                 w.brood_timer[b] = nt
             }
         } else if stage == BROOD_LARVA {
-            let feed_scale = clamp_f32(w.brood_feed[cu] * 2.0f32, 0.0f32, 1.0f32)
-            if w.brood_food[b] >= 1.0f64 {
+            // 1 food, or with key 23 the price of this larva's body, over the same time.
+            let need = larva_need(w, b)
+            // With nurses, key 7 is ignored: a larva is cared for and eats at full speed, or it waits.
+            let feed_scale = if !w.nurses {
+                clamp_f32(w.brood_feed[cu] * 2.0f32, 0.0f32, 1.0f32)
+            } else if w.brood_food[b] < need && cared_for(mut w, mut care, b) {
+                1.0f32
+            } else {
+                0.0f32
+            }
+            if w.brood_food[b] >= need {
                 // Once fed, keep developing without needing more food.
                 w.brood_timer[b] += brood_temp_rate
             } else if feed_scale > 0.0f32 && w.food_stored[cu] > 0.0f64 {
                 w.brood_hunger[b] = 0u16
-                // The store pays exactly what the larva gets, 1 in total.
-                let want = ((1.0f32 / 540.0f32) * brood_temp_rate * feed_scale).to_f64()
-                let rem_food = 1.0f64 - w.brood_food[b]
+                // The store pays exactly what the larva gets, `need` in total.
+                let want = ((1.0f32 / 540.0f32) * brood_temp_rate * feed_scale).to_f64() * need
+                let rem_food = need - w.brood_food[b]
                 // The last bite takes the rounding remainder, so 540 bites make a whole larva.
                 let ask = if want + 0.000001f64 < rem_food { want } else { rem_food }
                 let eaten = if w.food_stored[cu] < ask { w.food_stored[cu] } else { ask }
@@ -721,7 +793,7 @@ priv fn step_lifecycle(
                     continue
                 }
             }
-            if w.brood_food[b] >= 1.0f64 && w.brood_timer[b] >= 540.0f32 {
+            if w.brood_food[b] >= need && w.brood_timer[b] >= 540.0f32 {
                 w.brood_stage[b] = BROOD_PUPA
                 w.brood_timer[b] = 0.0f32
             }

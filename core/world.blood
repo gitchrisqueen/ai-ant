@@ -137,6 +137,12 @@ priv struct World {
     scent_strength: [f32; 2]
     brood_feed: [f32; 2]
     start_adults: [u32; 2]
+    // Key 23 (core/price.blood), and the starting counts to go back to when it is switched off again.
+    body_price: bool
+    // Key 24 (core/nurses.blood), and each colony's larvae that found no nurse in the last tick.
+    nurses: bool
+    waiting: [u32; 2]
+    unpriced_start: [u32; 2]
     has_founder: [bool; 2]
     founder_genes: Vec<f32>
     // A, B and M of each colony's queen.
@@ -240,6 +246,9 @@ priv struct World {
     wall_count: u32
     food_count: u32
     things_dirty: bool
+
+    // Predators (core/spider.blood)
+    spider: Spiders
 
     // Trig lookup tables (1024 entries)
     sin_lut: Vec<f32>
@@ -346,6 +355,10 @@ priv fn world_new(
         scent_strength: [1.0f32, 1.0f32]
         brood_feed: [0.50f32, 0.50f32]
         start_adults: [sa0, sa1]
+        body_price: false
+        nurses: false
+        waiting: [0u32, 0u32]
+        unpriced_start: [sa0, sa1]
         has_founder: [false, false]
         founder_genes: Vec.filled<f32>(2u64 * GENES, 0.0f32)
         queen_genes: Vec.filled<f32>(2u64 * QUEEN_FLOATS, 0.0f32)
@@ -435,6 +448,8 @@ priv fn world_new(
         wall_count: 0u32
         food_count: 0u32
         things_dirty: true
+
+        spider: spiders_new(seed, cap, crowd_len)
 
         sin_lut
         cos_lut
@@ -660,7 +675,7 @@ priv fn spawn_colony_ants(mut w: World, c: u32, count: u32) {
 }
 
 priv fn rebuild_initial_ants(mut w: World) {
-    // Called only from world_new.
+    // Called from world_new, and by key 23 before the first step.
     w.alive = 0u32
     w.next_ant_id = 1u32
     w.total_births[0] = 0u32
@@ -754,7 +769,16 @@ priv fn kill_ant_at(mut w: World, idx: u64) {
     let cu = w.ant_colony[idx].to_u64()
     w.total_deaths[cu] += 1u32
     // Before the last ant moves into this slot.
-    if w.ant_state[idx] == STATE_CARRY { drop_load(mut w, w.ant_x[idx], w.ant_y[idx]) }
+    if w.ant_state[idx] == STATE_CARRY {
+        // Under key 31 a load that is already inside goes into the store. Under key 32 the store is only
+        // what lies in cells, so that load drops at the nest like any other.
+        if w.dig.walk && !w.dig.room && w.dig.ant_flags[idx] & NEST_IN_GRID != 0u8 {
+            w.food_stored[cu] += 1.0f64
+            w.total_delivered[cu] += 1.0f64
+        } else {
+            drop_load(mut w, w.ant_x[idx], w.ant_y[idx])
+        }
+    }
     let last = w.alive.to_u64() - 1u64
     dig_remove(mut w.dig, idx, cu, last)
     if idx != last {
@@ -779,6 +803,7 @@ priv fn kill_ant_at(mut w: World, idx: u64) {
             w.ant_genes[dst + k] = w.ant_genes[src + k]
         }
     }
+    spider_ant_moved(mut w, idx, last)
     w.alive -= 1u32
 }
 

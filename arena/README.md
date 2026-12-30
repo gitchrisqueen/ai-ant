@@ -29,7 +29,8 @@ An entry is a single JSON file (at most 16 KB, valid UTF-8 without NUL bytes or 
 - `genes` (optional): array of exactly 72 finite numbers:
   - `0..7` in `[0, 1]`: speed, sensing distance, sensing angle, turn rate, wander, scent strength, pull toward scent, trail scent output
   - `8..66` in `[-4, 4]`: network weights and biases (`40 + 4` hidden, `12 + 3` output)
-  - `67..71`: unused, must be `0`
+  - `67`: reaction to foreign scent. The engine has it, but the Arena reserves it: it must be `0`
+  - `68..71`: unused, must be `0`
 - `settings` (optional): per-colony keys only (`"5"` forager share in `[0, 1]`, `"6"` scent strength in `[0, 2]`, `"7"` brood feed share in `[0, 1]`). World keys (`1..4`, `9`) and starting adults (`8`) are refused.
 - `notes` (optional): plain text, up to 500 characters.
 
@@ -40,6 +41,13 @@ Shipped baselines live in `arena/entries/`:
 - `fast-scouts.json`: fast, wide-ranging scouts with heavy brood feeding
 - `cautious-keepers.json`: slower movement with more ants kept inside the nest
 - `everything-at-maximum.json`: every number at the top of its range, the simplest plan to compare a setup with
+
+## Four rounds, in the page
+
+In the Arena, **Play four rounds** plays both sides and then each setup alone, in one of four worlds: Meadow, Far side,
+Two routes, or Feast and famine. **Play all four worlds** does so in each; who wins more worlds wins. The two rounds
+against each other decide the winner; the solo scores are shown beside it. See
+[the contract](../docs/contract.md#four-rounds-page). The command line has no such command yet.
 
 ## Let an AI assistant set up a colony
 
@@ -79,6 +87,8 @@ With `--json`, `check` prints one JSON object per file on its own line to stdout
 `--json` output never repeats text from the entry (names, authors, notes, keys, or values). Every error has a fixed `code` from `file_not_found`, `read_error`, `empty_input`, `too_large`, `invalid_utf8`, `nul_byte`, `invalid_json`, `duplicate_key`, `not_object`, `unknown_field`, `missing_field`, `invalid_type`, `invalid_value`, `empty_string`, `too_long`, `invalid_chars`, `wrong_length`, `out_of_range`, or `invalid_entry`, and a fixed `field` name (`format`, `name`, `author`, `brain`, `genes`, `genes[0]`..`genes[71]`, `settings`, `settings.5`, `settings.6`, `settings.7`, `notes`, or `null` for file/root errors).
 
 ### 3. Play a tournament and verify the results
+
+A run needs the engine. In a fresh clone, build it first with `./dev wasm` (it needs Docker).
 
 ```bash
 # Quick check (10 paired seeds, 20 games per pair):

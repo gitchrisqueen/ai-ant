@@ -304,6 +304,18 @@ input[type="range"] {
   font-size: 12px;
 }
 
+/* A label with its menu in the settings column */
+.setting-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.setting-choice select {
+  min-height: 36px;
+  padding: 4px 10px;
+}
+
 /* The three first steps, and the line that labels the fast start */
 .first-steps {
   display: flex;
@@ -735,6 +747,80 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
 .tool-btn kbd {
   font-family: var(--font-mono);
   font-size: 11px;
+}
+
+/* The "?" beside an Arena slider: a full-size target, on the line of its label. */
+button.term-link[data-help] {
+  display: inline-block;
+  width: 24px;
+  margin-block: 0;
+  text-align: center;
+  font-size: 12.5px;
+  vertical-align: middle;
+}
+
+/* The "?" follows the last word of its label. It stands in the label's own padding and takes no room in the line, so it
+   never wraps to a line of its own. */
+.slider-name label {
+  padding-right: 31px;
+}
+
+.slider-name button.term-link[data-help] {
+  position: absolute;
+  margin: -3px 0 0 -28px;
+}
+
+/* What a setting does when it is changed. Folded, so that the glossary stays short to scan. */
+.gloss-effects summary {
+  min-height: 24px;
+  cursor: pointer;
+  font-size: 12.5px;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.gloss-effects p {
+  margin: 6px 0;
+  max-width: 65ch;
+}
+
+.glossary dd,
+.gloss-effects p {
+  text-wrap: pretty;
+}
+
+/* Back stays in view: an entry can be far down the page. */
+#view-glossary .panel-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 8px 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+/* The keyboard focus never ends under that bar. */
+#view-glossary :is(summary, a, .glossary > div) {
+  scroll-margin-top: 64px;
+}
+
+#view-glossary .status-line a {
+  color: inherit;
+}
+
+.gloss-effects strong {
+  display: block;
+  font-size: 11.5px;
+}
+
+.gloss-how p {
+  font-size: 13px;
+}
+
+/* Range, scope and limits read as one short line each. */
+.gloss-effects .gloss-fact strong {
+  display: inline;
+  margin-right: 0.5em;
 }
 
 /* Sliders */
@@ -1368,6 +1454,190 @@ body:not(.is-watching) .watch-only {
   display: none;
 }
 
+/* Four rounds: two scores side by side, then a card for each round */
+.arena-rounds {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.arena-rounds[hidden] {
+  display: none;
+}
+.arena-rounds :is(h3, h4, p) {
+  margin: 0;
+}
+.arena-rounds h3 {
+  font-family: var(--font-serif);
+  font-size: 18px;
+}
+.arena-rounds h4 {
+  font-size: 13px;
+}
+.rounds-verdict {
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 2px solid var(--border);
+}
+.rounds-verdict h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 24px;
+  overflow-wrap: anywhere;
+}
+.rounds-verdict h3 .swatch {
+  flex: none;
+}
+.rounds-who {
+  overflow-wrap: anywhere;
+}
+.rounds-who .swatch {
+  margin-right: 5px;
+}
+.rounds-hint {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.rounds-scores {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.rounds-scores :is(th, td) {
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.rounds-scores thead th {
+  border-top: 0;
+  font-size: 12px;
+}
+.rounds-cell b {
+  display: block;
+  font: 700 18px/1.3 var(--font-mono);
+}
+/* A phone: each world is a block, and each number has its heading beside it */
+@media (max-width: 640px) {
+  .rounds-scores,
+  .rounds-scores :is(tbody, tr, th, td) {
+    display: block;
+  }
+  .rounds-scores thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .rounds-scores tbody th {
+    border-top: 0;
+  }
+  .rounds-scores td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .rounds-scores td::before {
+    content: attr(data-label);
+  }
+  .rounds-cell {
+    text-align: right;
+  }
+}
+.arena-worlds-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.arena-worlds-pick label {
+  font-weight: 600;
+}
+.arena-rounds details > summary {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* Two routes: loads through the near gap above the line, through the far gap below */
+.rounds-routes {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+.rounds-figure {
+  margin: 0;
+}
+.rounds-route {
+  display: block;
+  width: 100%;
+  height: 120px;
+  margin: 4px 0;
+}
+.rounds-route rect {
+  stroke: currentColor; /* the food colour alone is too pale on the light panel */
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.rounds-route .near {
+  fill: var(--accent-food);
+}
+.rounds-route .far {
+  fill: var(--muted);
+}
+.rounds-route line {
+  stroke: currentColor;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.rounds-route .closes {
+  stroke-dasharray: 4 3;
+}
+.rounds-loads {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.rounds-loads :is(th, td) {
+  padding: 2px 8px;
+  border-top: 1px solid var(--border);
+  text-align: left;
+}
+.rounds-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rounds-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+.rounds-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+.rounds-card button {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
 .arena-fold > summary {
   cursor: pointer;
   min-height: 32px;
@@ -1500,7 +1770,8 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
     display: none;
   }
 
-  .arena-go .primary-btn {
+  .arena-go .primary-btn,
+  .arena-worlds-pick > * {
     width: 100%;
   }
 
@@ -1693,6 +1964,10 @@ details.licence-link pre {
     min-height: 44px;
     min-width: 44px;
     touch-action: manipulation;
+  }
+
+  .setting-choice select {
+    min-height: 44px;
   }
 
   /* One row: name, pause, speed, menu. Everything else waits for the menu. */
@@ -2157,12 +2432,14 @@ button.term-link:hover:not(:disabled) {
 #arena-replay p,
 #inheritance-note,
 .glossary dd {
-  max-width: 70ch;
+  max-width: 62ch;
 }
 
 /* A ch is the width of "0", wider than the average letter: 70ch held 87 characters here */
 .arena-slider-note,
-.arena-lead {
+.arena-lead,
+.arena-rounds-intro,
+.arena-rounds p {
   max-width: 62ch;
 }
 
@@ -2202,4 +2479,125 @@ button.term-link:hover:not(:disabled) {
 /* The keyboard help is the longest run of text, with the narrowest letters. */
 #field-help {
   max-width: 58ch;
+}
+
+/* A shared link's answer, over whatever view is open. Above the Settings sheet. */
+.link-notice {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 10px 12px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--accent-a);
+}
+
+.link-notice p {
+  flex: 1 1 240px;
+  max-width: 560px;
+  margin: 0;
+}
+
+/* While it is shown, the page can be scrolled clear of it, and a control that takes focus is not left under it */
+html:has(#link-status:not(:empty)),
+html:has(#link-status:not(:empty)) .instruments {
+  scroll-padding-bottom: 220px;
+}
+
+body:has(#link-status:not(:empty)) {
+  padding-bottom: 220px;
+}
+
+@media (max-width: 1024px) {
+  html:has(#link-status:not(:empty)) .instruments {
+    padding-bottom: 220px;
+  }
+}
+
+/* With nothing to say it stays in the page, unseen, so that the next message is read aloud */
+.link-notice:has(> p:empty) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.link-notice:has(> p:empty) button,
+#btn-link-stop:not(.hidden) ~ #btn-link-close {
+  display: none;
+}
+
+/* Break the colony: the button, one line of answer and its chart */
+.break-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 14px;
+}
+
+.break-bar p {
+  margin: 0;
+}
+
+#break-result {
+  flex: 1 1 280px;
+  max-width: 62ch;
+  font-size: 15px;
+}
+
+.break-chart {
+  flex-basis: 100%;
+  width: 100%;
+  height: 120px;
+  border: 1px solid var(--border);
+}
+
+.break-chart.hidden,
+.break-legend.hidden {
+  display: none;
+}
+
+.break-legend {
+  flex-basis: 100%;
+}
+
+.break-line {
+  display: inline-block;
+  width: 18px;
+  margin-right: 6px;
+  border-top: 2px solid #6b5e12;
+  vertical-align: middle;
+}
+
+.break-line.is-left {
+  border-top: 2px dashed var(--muted);
+}
+
+:root[data-theme="dark"] .break-line:not(.is-left) {
+  border-top-color: #d8c65a;
+}
+
+.break-note {
+  flex-basis: 100%;
+}
+
+.break-note a {
+  color: inherit;
+}
+
+.break-bar button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
 }
