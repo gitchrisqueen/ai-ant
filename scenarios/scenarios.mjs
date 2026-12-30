@@ -24,6 +24,7 @@ import {
 import {
   assertAddFood,
   assertAddWalls,
+  assertInput,
   assertEraseAllFood,
   assertEraseFoodAt,
   assertNoSpawnedFood,
