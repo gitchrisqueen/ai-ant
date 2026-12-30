@@ -1162,6 +1162,31 @@ input[type="range"]:disabled {
   resize: vertical;
 }
 
+.arena-ai {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.arena-box textarea.arena-ai-answer {
+  min-height: 72px;
+}
+
+.arena-ai textarea[hidden] {
+  display: none;
+}
+
+/* The message can hold a long name without a space. */
+.arena-ai-out {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.arena-ai-out[data-kind="bad"] {
+  color: var(--accent-a);
+}
+
 .arena-results {
   background: var(--panel);
   border: 1px solid var(--border);
@@ -2133,6 +2158,12 @@ button.term-link:hover:not(:disabled) {
 #inheritance-note,
 .glossary dd {
   max-width: 70ch;
+}
+
+/* A ch is the width of "0", wider than the average letter: 70ch held 87 characters here */
+.arena-slider-note,
+.arena-lead {
+  max-width: 62ch;
 }
 
 @media (max-width: 480px) {
