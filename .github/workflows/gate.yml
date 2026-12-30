@@ -1,0 +1,80 @@
+# The merge gate on a GitHub runner: main's own tools/gate/verify-pr.sh judges one pull request.
+# Started by hand, from main only: gh workflow run gate.yml -f pr=N
+name: gate
+run-name: "gate: pull request ${{ inputs.pr }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number (digits only)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read # the "stop" label
+
+# One run per pull request, the newest wins. Different pull requests run side by side.
+concurrency:
+  group: gate-${{ github.ref }}-${{ inputs.pr }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      # A run started from another ref uses that ref's copy of this file, so it does not count.
+      - name: Check the ref and the input
+        env:
+          REF: ${{ github.ref }}
+          PR: ${{ inputs.pr }}
+        run: |
+          if [ "$REF" != refs/heads/main ]; then
+            echo "::error::Start the gate from main, so that main's own copy judges."
+            exit 1
+          fi
+          if ! [[ "$PR" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::pr must be a pull request number: digits only."
+            exit 1
+          fi
+
+      # actions/checkout v7.0.1. The gate wants a clean checkout of main at the head of origin/main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      # actions/setup-node v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "22.23.4"
+          package-manager-cache: false
+
+      # No toolchain cache: this job runs the pull request's code, so ./dev builds the image itself.
+      # verify-pr.mjs does not pass GH_TOKEN to the steps that run that code (PASSED_ON).
+      - name: Merge gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+        shell: bash # with pipefail, so that tee does not hide a refusal
+        run: tools/gate/verify-pr.sh "$PR" 2>&1 | tee "$RUNNER_TEMP/gate.log"
+
+      # The last verdict in the log, indented so that nothing in it is read as Markdown.
+      - name: Verdict in the job summary
+        if: always()
+        run: |
+          {
+            echo "### Merge gate"
+            echo
+            if [ -f "$RUNNER_TEMP/gate.log" ]; then
+              awk '/^(PASSED head |REFUSED: )/ { text = ""; found = 1 } found { text = text "    " $0 "\n" }
+                END { printf "%s", found ? text : "    No verdict: the gate did not finish.\n" }' "$RUNNER_TEMP/gate.log" | head -n 40
+            else
+              echo "    No verdict: the gate did not start."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
