@@ -24,6 +24,25 @@ Each mechanism below reduces to one or two local rules an individual ant can run
 | **Nest choice** | Scouts inspect candidate sites, wait longer before recruiting to worse sites, recruit slowly (tandem runs), and switch to fast carrying once local nestmate count hits a quorum. | Quorum scales linearly with active colony size: `Quorum ≈ 2.42 + 1.06 × ants` (`r² = 0.82`, *Temnothorax albipennis*); quorum drops under harsh conditions ([Franks et al. 2003](https://doi.org/10.1098/rspb.2003.2527), PMC1691524, **abstract only**). | [Stroeymeyt et al. 2010](https://doi.org/10.1371/journal.pone.0013059) (PMC2947506); [Franks et al. 2015](https://doi.org/10.1038/srep11890) (PMC4495386) |
 | **Founding new colonies** | Mated queen seals a chamber and raises the first small workers on body reserves alone (claustral, `~1 month`), or co-founds with other queens until workers emerge and kill extras. | *Solenopsis invicta* claustral period `~1 month` at `28 °C` with no food/water; pleometrotic pairs fight until `1` winner survives. Wild founding mortality (`>99%`): **unverified** (paywalled). | [Manfredini et al. 2013](https://doi.org/10.1371/journal.pgen.1003633) (PMC3738511); [Pull & Cremer 2017](https://doi.org/10.1186/s12862-017-1062-4) (PMC5639488) |
 
+### At an edge, and how far ants go from home
+
+Measured on real ants:
+
+- **Borders attract ants.** In a box of 15 × 21 cm, single *Anoplolepis gracilipes* workers were most often found at the walls, and there they mostly walked along the wall ([Featherstone et al. 2026](https://doi.org/10.1371/journal.pcbi.1014069)). *Temnothorax albipennis* ants also follow walls in new nest sites ([Hunt et al. 2014](https://doi.org/10.1098/rsbl.2014.0945)).
+- **The attraction of one ant is weak.** *Lasius niger* colonies nearly always chose the branch of a bridge that had a wall. The authors explain this with a weak habit of each ant that the scent trail makes stronger ([Dussutour et al. 2005](https://doi.org/10.1098/rspb.2004.2990), **abstract only**).
+- **The size of the space does not set the crowd at the border.** For *Messor sanctus*, the ratio of ants at the border and in the centre depends only on how much they follow walls ([Casellas et al. 2008](https://doi.org/10.1016/j.jtbi.2007.10.011), **abstract only**).
+- **Ants turn in steps and can turn on the spot.** *Melophorus bagoti* ants that stop to look around turn their body in steps, most often just under 45° ([Deeti et al. 2023](https://doi.org/10.1007/s00359-023-01628-8)).
+- **Lost ants search in loops around the place where they expect the nest.** They come back to the start between loops, and the loops grow with time ([Waldner & Merkle 2018](https://doi.org/10.1007/s00359-018-1297-6)). *Cataglyphis fortis* ants searched a median area of 38 m² after a trip of 5 m and 78 m² after a trip of 20 m ([Merkle et al. 2006](https://doi.org/10.1242/jeb.02395)).
+- **Searching ants lean back to their start.** *Lasius niger* ants turn less when they head back to the point where they started ([Bonavita et al. 2026](https://doi.org/10.1371/journal.pone.0327957)).
+- **New foragers stay near home.** *Cataglyphis fortis* ants stay within 0.3 m of the nest on their first walk. They go further with each walk, and begin to forage after three to seven walks ([Fleischmann et al. 2016](https://doi.org/10.1242/jeb.140459)).
+
+Our choices, not measured on ants:
+
+- **How fast an ant turns.** We found no measured turning speed in the sources we could open. The engine's 0.05 to 0.29 radians a tick is a choice.
+- **Turning round in one tick at food and in the nest.** Real ants need time to turn. We keep the jump there because a slow turn made colonies about 29% smaller ([test notes](../../scenarios/README.md), `turn-at-edges`).
+- **No attraction to edges.** The engine has none. Ants stay longer at an edge only because they need time to turn.
+- **No home range.** Ants do not turn back because they are far from home. In the test `turn-at-edges` ants are within 20 units of the edge for 3.99% of their time, where an even spread is 9.91%, so the edge is not crowded.
+
 ---
 
 ## 2. Visible Emergent Effects and Pass/Fail Tests
@@ -52,6 +71,24 @@ Each effect can be tested automatically in `scenarios/` using deterministic seed
 | **Predators** | Volatile alarm pheromones trigger rapid evacuation or defense within `~2 min`; specialized species combine entrance blockades (e.g., *Pheidole obtusospinosa* super-majors plugging a `12×9 mm` entrance with `2–3 mm` heads for `30–45 min`), counterattacks, and nest evacuation. | [Lopes et al. 2023](https://doi.org/10.1007/s10886-023-01407-4) (PMC9941220); [Huang 2010](https://doi.org/10.1673/031.010.0101) (PMC3014660) |
 | **Rival colonies** | Workers compare cuticular hydrocarbon (CHC) profiles homogenized by trophallaxis and grooming against their nest template; non-nestmates trigger aggression shaped by genetic/chemical similarity, spatial distance, and carbohydrate energy reserves. | [Frizzi et al. 2015](https://doi.org/10.1371/journal.pone.0137919) (PMC4596555); [Grover et al. 2007](https://doi.org/10.1098/rspb.2007.1065) (PMC2291163, **abstract only**) |
 
+### Foreign scent: what is measured, and what is our own rule
+
+| Question | Measured in real ants | Source |
+|---|---|---|
+| Avoid? | *Lasius niger* avoided the footprints of other colonies of its own species, and tended to avoid those of two other species. | [Wüst and Menzel, *Oikos*](https://doi.org/10.1111/oik.03332), **abstract only** |
+| Does it change? | Untrained *L. niger* chose the arm with footprints of two invasive species in `42.9%` of cases (chance is `50%`). After fights it was `35.3%`, after food `62%`. | [Menzel et al. 2025](https://doi.org/10.1002/oik.11408), **abstract only** |
+| Follow? | *L. niger* followed a mix of six species' trail scents for longer than its own trail scent alone. Three other species approached foreign footprints. | [Chalissery et al. 2019](https://doi.org/10.3390/insects10110383) (PMC6921000); [Wüst and Menzel](https://doi.org/10.1111/oik.03332), **abstract only** |
+| Ignore? | *Camponotus modoc* followed the mix and its own trail scent equally far. The foreign scents did it no harm. | [Chalissery et al. 2019](https://doi.org/10.3390/insects10110383) (PMC6921000) |
+| Attack? | *Oecophylla longinoda* tells its own marks from another colony's. On foreign marks it showed more avoiding and more aggressive behaviour, and later brought more nestmates. | [Hölldobler and Wilson 1977](https://doi.org/10.1073/pnas.74.5.2072) (PMC431076), **abstract only** |
+| Can a scent disturb a trail? | A large dose of the Argentine ant's **own** trail scent, spread by people, cut its foraging. That is not the scent of another colony. | [Westermann et al. 2014](https://doi.org/10.1371/journal.pone.0090173) (PMC3942413) |
+| How does strength count? | Argentine ants turn by the difference between left and right divided by the sum. | [Perna et al. 2012](https://doi.org/10.1371/journal.pcbi.1002592) (PMC3400603) |
+
+**We found no source that shows one ant scent destroying, covering or weakening the scent of another colony.** A rule
+of that kind was tried and not added. The engine has an inherited reaction instead: gene 67, avoid, ignore or
+approach. That ants react to foreign marks is measured. That this is one inherited number, and that it works on trail
+scent, is a simplification of this simulation: the studies of avoiding used footprints, and one shows that experience
+changes the reaction. Results: [`../foreign-scent.md`](../foreign-scent.md).
+
 ---
 
 ## 4. Inheritance vs. Colony Memory: Being Honest About "Memories Passed Down"
@@ -70,7 +107,7 @@ What ants **do** inherit vs. how they pass information across time:
 | **Individual learning** | Single worker brain (mushroom bodies) | Hours to days | Associative odor and visual route memories (up to `~3 days` in *Formica fusca*, updated by extinction); dies with the worker unless reinforced on trails. | [Piqueret et al. 2019](https://doi.org/10.1098/rsos.190778) (PMC6599790); [Lionetti et al. 2023](https://doi.org/10.3758/s13420-023-00595-z) (PMC10716056) |
 
 **How the simulation should show this honestly:**
-1. **Separate the two labels in the UI:** call genes (`0..66`) **Colony DNA (instincts evolved across generations)** and call scent trails + nestmate sharing **Colony Memory (shared in the world and between nestmates)**.
+1. **Separate the two labels in the UI:** call genes (`0..67`) **Colony DNA (instincts evolved across generations)** and call scent trails + nestmate sharing **Colony Memory (shared in the world and between nestmates)**.
 2. **Say what one queen does not show** (as required by `docs/contract.md`): one queen lays every egg and workers never breed, so nothing evolves inside one colony. Queen and male colony lineages, in Step 2 below, are not built.
 
 ---

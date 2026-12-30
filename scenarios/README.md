@@ -150,6 +150,31 @@ colonies on the full map, worlds 601 to 610, walls of radius 8, six minutes.
 The issue also asks that a world which never reaches a limit keeps its `ant_hash`. A scenario sees one engine
 only, so the merge gate's default check and the pull request's hash comparison cover that.
 
+## turn-at-edges
+
+The pass test of [issue 82](https://github.com/gitchrisqueen/ai-ant/issues/82), written before the change. Two
+colonies on the full map, one with the rules brain and one with the network, worlds 701 to 710. Each world runs
+9,000 ticks without walls, then a new one runs 3,000 ticks with 68 walls asked for, some against the edge and in a
+corner. The test follows every ant outside a nest on every tick.
+
+| Clause | Holds when |
+|---|---|
+| `turnsInLimit` | No ant turns more in one tick than its own turn rate plus its wander, in 10 of 10. The tick on which it picks up or drops food is left out |
+| `staysOnMap` | No ant is nearer than 2 units to the edge, or inside a wall, in 10 of 10 |
+| `neverStuck` | No ant stays within 4 units of one place for more than 252 ticks: two full circles for the slowest turner |
+| `edgeNotCrowded` | Without walls, ants are within 20 units of the edge for at most 5% of their time |
+| `foodComesHome` | Without walls, the median food delivered by both colonies is at least 4,653 |
+| `coloniesLive` | With and without walls, both colonies have at least 50 ants at the end, in at least 9 of 10 |
+
+The limits come from the engine at `f3f6b38`, worlds 701 to 704: 2.46% of the time near the edge, where an even
+spread is 9.91%, and 5,170 loads a world. The limit for the edge is about twice that share. The limit for food is
+90% of that amount.
+
+An ant still turns round in one tick when it picks up food and when it drops food in the nest. The test reports the
+largest such turn and does not judge it. A version in which ants also turned slowly there was tried (branch
+`exp/turn-at-food-and-nest`, commit `183ffc6`). In `growth`, seeds 101 to 110, the fed colony ended with a median of
+1,275 ants instead of 1,806, about 29% fewer, and the clause `hungerKills` held in 6 of 10 seeds, where it needs 8.
+
 ## nurses
 
 The pass test of [issue 71](https://github.com/gitchrisqueen/ai-ant/issues/71), written before the engine had
@@ -182,7 +207,12 @@ colonies have the same founder genes, and only gene 67 changes. An engine withou
 
 **The short version, in CI.** 640 x 400, 3,600 ticks, worlds 1301 to 1310 and 1401 to 1410. The starting heaps are
 removed and new food appears at the normal rate all over the field, so the colonies meet early. With the starting
-heaps, two colonies of today hardly meet in 3,600 ticks. A smoke run uses the first ten worlds only.
+heaps, two colonies of today hardly meet in 3,600 ticks.
+
+**The quick run** (`--quick`) uses three worlds, 1301 to 1303: one world for each of its three seeds, and not two.
+The full run uses all 20. With three worlds, `noSideWins` asks for 1 or 2 points of 3, so equal colonies miss it by
+chance in 1 of 4 cases at each of the three values. With today's engine the quick run does fail that clause. It is a
+smoke run and no verdict: only the 20 worlds judge the trait.
 
 **The full map, by hand.** `node scenarios/foreign-scent.mjs`: 1024 x 640, 10,800 ticks, default food, worlds 1501
 to 1520. The first five clauses must hold there too, or the trait has not passed.
@@ -210,9 +240,11 @@ expected. By chance the two means differ by about 2.4% (standard deviation 7.4% 
 would be a clear price for the whole field, and too high for a trait that is about where ants walk. The food at 1 has
 no limit and is reported: walking into foreign ground may well cost food.
 
-**One avoids, the other ignores.** The full map also runs this pair, once on each side. It is not a clause. It decides
-the starting value for new colonies: avoiding is proposed only if the avoiding colony brings home at least 90% of what
-a colony brings home when both ignore.
+**One avoids, the other ignores.** The full map also runs this pair, once on each side. It is not a clause.
+The limit set before the run: avoiding may be proposed as the starting value only if the avoiding colony brings home at
+least 90% of what a colony brings home when both ignore. It brought home 92.3%, but less than its ignoring neighbour in
+35 of 40 matches. For that reason the starting value is decided: it stays 0. The numbers are in
+[`../docs/foreign-scent.md`](../docs/foreign-scent.md).
 
 That a value of 0 gives the `ant_hash` of the engine before the trait is checked by the merge gate's default check and
 in the pull request, because a scenario sees one engine only.

@@ -29,7 +29,8 @@ An entry is a single JSON file (at most 16 KB, valid UTF-8 without NUL bytes or 
 - `genes` (optional): array of exactly 72 finite numbers:
   - `0..7` in `[0, 1]`: speed, sensing distance, sensing angle, turn rate, wander, scent strength, pull toward scent, trail scent output
   - `8..66` in `[-4, 4]`: network weights and biases (`40 + 4` hidden, `12 + 3` output)
-  - `67..71`: unused, must be `0`
+  - `67`: reaction to foreign scent. The engine has it, but the Arena reserves it: it must be `0`
+  - `68..71`: unused, must be `0`
 - `settings` (optional): per-colony keys only (`"5"` forager share in `[0, 1]`, `"6"` scent strength in `[0, 2]`, `"7"` brood feed share in `[0, 1]`). World keys (`1..4`, `9`) and starting adults (`8`) are refused.
 - `notes` (optional): plain text, up to 500 characters.
 
