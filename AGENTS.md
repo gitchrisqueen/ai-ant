@@ -65,8 +65,13 @@ machine with the toolchain image already built. The first run also builds the im
 - Review threads must be resolved before merge.
 - Squash merge and keep the pull request title as the commit title: CI checks it.
 - Releases create tags and GitHub Releases. They never push to `main`.
-- The check `behaviour` runs all behaviour scenarios when `core/`, `scenarios/`, `arena/`, `dev` or a
-  `Dockerfile` changed, and compares them with `scenarios/baseline.json`.
+- The check `behaviour` runs all behaviour scenarios when `core/`, `scenarios/`, `arena/`, `dev`, a
+  `Dockerfile`, `ci.yml`, the toolchain action or the Blood lint check changed, and on every push to `main`. It
+  compares them with `scenarios/baseline.json`.
+- On a pull request the check `blood` skips what the change cannot reach: the Blood check, lint and tests, the
+  tests under `tools/` and `.github/`, and the engine build when `main` cached a module with the same inputs.
+  `tools/gate/behaviour-needed.mjs` decides. A test under those two folders that reads a new file adds it there.
+  On a push to `main` nothing is skipped.
 - A change to the engine's default behaviour raises `defaultsVersion` in `core/defaults.json` and gives a new reason.
 - Both checks run the workflow and tests of the pull request itself. So the merging agent also runs
   `tools/gate/verify-pr.sh <number>` from a clean checkout of `main`, and merges only the head it passed.
