@@ -358,7 +358,9 @@ const HIDDEN = ["SOME_API_KEY", "FAKE_SECRET_TOKEN", "DOCKER_PASSWORD", "DOCKER_
 const STUBS = {
   dev: `#!/usr/bin/env bash
 set -e
-if [ "$AI_ANT_BLOOD_STORE" != off ]; then echo "$1 ran with the kept store" >&2; exit 1; fi
+echo "dev $1 store=$AI_ANT_BLOOD_STORE"
+if [ "$AI_ANT_BLOOD_STORE" != off ]; then mkdir -p build/blood-cache; fi
+if [ -e build/blood-cache ]; then echo "dev $1 found a kept store"; fi
 mkdir -p build && echo module > build/ant.wasm
 if grep -q RESTORE web/app.js; then git show main:web/app.js > web/app.js; fi
 if grep -q STAGE web/app.js; then git show main:web/app.js > web/app.js; git add web/app.js; fi
@@ -677,10 +679,12 @@ test("the gate ignores AI_ANT overrides and refuses a site with another module",
 });
 
 test("every step of the gate runs without the kept Blood store", () => {
-  // The stand-in for ./dev fails when the store is on. A change to the engine also runs its check and its tests.
+  // The stand-in for ./dev makes the store unless it is off. An engine change also runs the Blood check and tests.
   const files = { "core/step.blood": "// new\n" };
   const out = gate({ files, extra: { AI_ANT_BLOOD_STORE: "on" }, passes: true });
-  assert.match(out, /== engine of main[^]*== Blood check[^]*== Blood tests/);
+  const calls = out.split("\n").filter((line) => line.startsWith("dev "));
+  for (const step of ["wasm", "check", "test"]) assert.ok(calls.includes(`dev ${step} store=off`), step);
+  assert.deepEqual(calls.filter((line) => !line.endsWith(" store=off")), []);
 });
 
 test("the gate accepts only the scenario runner's documented exit statuses", () => {
