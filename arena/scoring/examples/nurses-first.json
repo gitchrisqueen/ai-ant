@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "name": "nurses-first",
+  "author": "ai-ant",
+  "why": "Cheap ants. Many go out, until too many larvae wait.",
+  "body": {
+    "speed": 0.35,
+    "scent": 0.1,
+    "sense_distance": 0.2
+  },
+  "start": {
+    "outside": 0.55
+  },
+  "nest": [
+    {
+      "if": [
+        "hungry_larvae > 0.46"
+      ],
+      "do": {
+        "outside": 0.05
+      },
+      "for": 10,
+      "why": "Too many larvae wait: nearly everyone stays home."
+    }
+  ]
+}

@@ -13,6 +13,7 @@ priv const MAX_START_ADULTS: u32 = 10_000
 priv const MAX_ANT_ID: u32 = 16_777_216
 priv const TRIG_SIZE: u64 = 1024
 priv const TRIG_MASK: u64 = 1023
+priv const MEAL_DEFAULT: f32 = 0.25
 priv const NEST_RADIUS: f32 = 24.0
 // Ticks a full tank of energy lasts inside the nest (120 s). Outside it lasts 1,800 (60 s).
 priv const NEST_ENERGY_TICKS: f32 = 3600.0
@@ -141,6 +142,8 @@ priv struct World {
     body_price: bool
     // Key 24 (core/nurses.blood), and each colony's larvae that found no nurse in the last tick.
     nurses: bool
+    // Key 25: food for a full refill of an adult.
+    meal: f32
     waiting: [u32; 2]
     unpriced_start: [u32; 2]
     has_founder: [bool; 2]
@@ -357,6 +360,7 @@ priv fn world_new(
         start_adults: [sa0, sa1]
         body_price: false
         nurses: false
+        meal: MEAL_DEFAULT
         waiting: [0u32, 0u32]
         unpriced_start: [sa0, sa1]
         has_founder: [false, false]
