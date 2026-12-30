@@ -11,26 +11,30 @@ it. The exact rule is in [`contract.md`](contract.md). It works after the decisi
 smallest form and the first one tried: two reads of the scent field. Foreign home scent was not needed.
 
 **The test.** `foreign-scent` in [`../scenarios/README.md`](../scenarios/README.md), written before the rule. No limit
-was moved. The short version passes all 7 clauses, and the full map passes all 5 that it has to.
+was moved. The short version passes all 7 clauses, and the full map passes all 5 that it has to. The numbers in this
+section are from the engine in which ants turn at their own rate at edges and walls
+([issue 82](https://github.com/gitchrisqueen/ai-ant/issues/82)). Before that change the trait passed the same test.
 
 | Both colonies | Short version: shared ground | Full map: shared ground | Full map: food per colony | Full map: points of colony 0 |
 |---|---|---|---|---|
-| Avoid (-1) | 5.6% | 10.7% | 3,206 | 11 of 20 |
-| Ignore (0) | 11.9% | 21.6% | 3,258 | 10 of 20 |
-| Approach (1) | 42.6% | 52.2% | 2,990 | 11 of 20 |
+| Avoid (-1) | 7.5% | 16.7% | 3,233 | 13 of 20 |
+| Ignore (0) | 12.0% | 24.4% | 3,202 | 7 of 20 |
+| Approach (1) | 39.9% | 51.0% | 3,078 | 11 of 20 |
 
-Short version: 640 x 400, 3,600 ticks, 20 worlds, 1301 to 1310 and 1401 to 1410. Full map: 1024 x 640, 10,800 ticks,
-worlds 1501 to 1520. Shared ground was lower with avoid in 20 of 20 short worlds and in 19 of 20 full ones. It was
-higher with approach in all 40. Every colony ended with 50 ants or more.
+[Short version](https://github.com/gitchrisqueen/ai-ant/actions/runs/52674505855): 640 x 400, 3,600 ticks, 20 worlds,
+1301 to 1310 and 1401 to 1410. [Full map](https://github.com/gitchrisqueen/ai-ant/actions/runs/52674532811):
+1024 x 640, 10,800 ticks, worlds 1501 to 1520. Shared ground was lower with avoid in 16 of 20 short worlds and in 19
+of 20 full ones. It was higher with approach in all 40. Every colony ended with 50 ants or more.
 
-**One avoids, the other ignores.** Full map, the same 20 worlds, once on each side. Shared ground was 16.4%. The
-avoiding colony brought home 3,008 food and the ignoring one 3,475. The avoiding colony got 92.3% of what a colony gets when both ignore, and the ignoring one 106.7%.
+**One avoids, the other ignores.** Full map, the same 20 worlds, once on each side. Shared ground was 21.6%. The
+avoiding colony brought home 3,066 food and the ignoring one 3,392. That is 95.8% and 105.9% of what a colony gets when
+both ignore. The avoiding colony delivered less food than its ignoring neighbour in 30 of 40 mixed matches.
 
-The avoiding colony delivered less food than its ignoring neighbour in 35 of 40 mixed matches. When both avoided, the
-two delivered 1.6% less food on average than when both ignored. When both approached, they delivered 8.2% less.
+When both avoided, the two delivered 1.0% more food on average than when both ignored, which is within chance. When
+both approached, they delivered 3.9% less.
 
-**The network brain** reacts in the same way in a small check: 4 short worlds, 2201 to 2204, shared ground 5.3%, 9.4%
-and 29.7%.
+**The network brain** reacts in the same way in a small check: 4 short worlds, 2201 to 2204, shared ground 6.2%, 12.7%
+and 21.5%.
 
 **The starting value stays 0** for every founder. This is decided, and the mixed matches are the reason: a colony that
 avoids must not lose to its neighbour by default. So default worlds, replays and Arena entries stay as they are.

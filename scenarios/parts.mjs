@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 // Balanced by the seconds each scenario took on hosted runners: "survive" is about a third of the whole.
 export const PARTS = [
   ["survive"],
-  ["full-map", "queen", "foreign-scent"],
+  ["full-map", "queen", "turn-at-edges", "foreign-scent"],
   ["determinism", "trail", "reroute", "switch", "growth", "shock", "inherit-genes", "dig-size", "dig-branches", "spider-group", "nurses"],
 ];
 
