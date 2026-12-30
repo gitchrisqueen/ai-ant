@@ -22,6 +22,7 @@ import {
   FALLBACK_NO_DIG,
   clampAngles,
   createFarm3DState,
+  slabBoundingCorners,
   computeFarm3DView,
   projectPoint,
   unprojectToPlane,
@@ -135,11 +136,12 @@ test("buildSoilField carves tunnels from the engine soil grid and buildHeapsMesh
   const soil = starterSlab();
   const field = buildSoilField(soil);
   assert.equal(field.length, FIELD_W * FIELD_H);
-  // Entrance shaft at col 96, row 46 -> row offset 2 -> fully carved (255)
-  const openIdx = (2 * 3 + 1) * FIELD_W + (96 * 3 + 1);
-  assert.equal(field[openIdx], 255);
+  // Entrance shaft at col 96, row 46 -> row offset 2 -> fully carved (~255)
+  const scale = FIELD_W / NEST_COLS;
+  const openIdx = (2 * scale + 2) * FIELD_W + (96 * scale + 2);
+  assert.ok(field[openIdx] >= 250, `expected carved entrance near 255, got ${field[openIdx]}`);
   // Far solid soil at col 20, row 100 -> untouched (0)
-  const solidIdx = (56 * 3 + 1) * FIELD_W + (20 * 3 + 1);
+  const solidIdx = (56 * scale + 2) * FIELD_W + (20 * scale + 2);
   assert.equal(field[solidIdx], 0);
 
   const heights = new Uint8Array(NEST_COLS);
@@ -148,6 +150,52 @@ test("buildSoilField carves tunnels from the engine soil grid and buildHeapsMesh
   heights[92] = 2;
   const verts = buildHeapsMesh(heights, 80, 112, 4);
   assert.ok(verts.length > 0 && verts.length % 24 === 0, "valid triangle vertices");
+});
+
+test("at Fit, all 8 corners of the slab with heaps stay inside the picture at all four extreme angles, on desktop and phone", () => {
+  const shapes = [
+    { name: "desktop", w: 416, h: 416 },
+    { name: "phone", w: 244, h: 216 },
+  ];
+  const anglesList = [
+    { name: "start", yaw: DEFAULT_YAW, pitch: DEFAULT_PITCH },
+    { name: "min-yaw min-pitch", yaw: YAW_MIN, pitch: PITCH_MIN },
+    { name: "min-yaw max-pitch", yaw: YAW_MIN, pitch: PITCH_MAX },
+    { name: "max-yaw min-pitch", yaw: YAW_MAX, pitch: PITCH_MIN },
+    { name: "max-yaw max-pitch", yaw: YAW_MAX, pitch: PITCH_MAX },
+  ];
+  // Check both a starter nest and a large dug nest with tall loose-soil heaps.
+  const soilGrown = starterSlab();
+  for (let y = 44; y <= 95; y++) soilGrown[y * NEST_COLS + 96] = CELL.OPEN;
+  for (let x = 68; x <= 124; x++) soilGrown[70 * NEST_COLS + x] = CELL.OPEN;
+  for (let x = 80; x <= 90; x++) {
+    for (let h = 1; h <= 12; h++) soilGrown[(SURFACE - h) * NEST_COLS + x] = CELL.LOOSE;
+  }
+
+  for (const { name: shapeName, w, h } of shapes) {
+    for (const [nestName, soil] of [["starter", starterSlab()], ["grown", soilGrown]]) {
+      const { doc } = makeFakeStage();
+      const canvas = doc.createElement("canvas");
+      drawFarm(canvas, { width: w + 110, height: h + 110, dpr: 1 }, {
+        index: 0, dark: false, stored: 50, eggs: 2, larvae: 2, pupae: 2, atHome: 5,
+        nest: { key: 1, soil, soilVersion: 1, ants: new Float32Array(0), antCount: 0, now: 100, reducedMotion: true, selectedId: -1 },
+      });
+      const farm = farmOf(canvas);
+      const aspect = w / h;
+      const heapHigh = Math.max(farm.size?.heapHigh ?? 0, farm.grown?.heapHigh ?? 0);
+      for (const a of anglesList) {
+        const v = computeFarm3DView(farm, aspect, a, h);
+        const corners = slabBoundingCorners(v, heapHigh);
+        const minTop = (44 / h) - 0.01; // clear of the top button strip (-, +, Fit, Reset)
+        for (const [cx, cy, cz] of corners) {
+          const p = projectPoint(v.mvp, cx, cy, cz);
+          assert.ok(p, `${shapeName} ${nestName} ${a.name}: corner in front of camera`);
+          assert.ok(p.fx >= 0.01 && p.fx <= 0.99, `${shapeName} ${nestName} ${a.name}: fx=${p.fx.toFixed(3)} out of [0.01,0.99]`);
+          assert.ok(p.fy >= minTop && p.fy <= 0.99, `${shapeName} ${nestName} ${a.name}: fy=${p.fy.toFixed(3)} outside [${minTop.toFixed(3)},0.99]`);
+        }
+      }
+    }
+  }
 });
 
 test("visitor text lines for 3D note and fallbacks are plain and at most 80 characters", () => {

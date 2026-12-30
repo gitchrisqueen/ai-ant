@@ -1992,15 +1992,37 @@ button.term-link:hover:not(:disabled) {
   display: none;
 }
 
-/* Settings takes width from the stage: tighten, so that the nest's heading and "Nest view" keep their rows. */
+/* Desktop: keep the panel header (title, colony switch, Flat/3D switch, Close) on one row at 1440 wide. */
 @media (min-width: 1025px) {
+  .nest-head {
+    gap: 4px 5px;
+  }
+
+  .nest-title {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+
+  .nest-switch button,
+  .nest-mode-switch button {
+    padding: 3px 6px;
+    font-size: 11.5px;
+    min-height: 28px;
+  }
+
+  .nest-close {
+    padding: 2px 7px;
+    font-size: 11.5px;
+    min-height: 28px;
+  }
+
   .workspace.has-settings .nest-head {
     column-gap: 4px;
   }
 
   .workspace.has-settings .nest-switch button,
   .workspace.has-settings .nest-mode-switch button {
-    padding-inline: 6px;
+    padding-inline: 5px;
   }
 
   .workspace.has-settings .field-tools {
@@ -2130,6 +2152,8 @@ button.term-link:hover:not(:disabled) {
     inset: -3px 0 -10px;
   }
 
+  .nest-switch button,
+  .nest-mode-switch button,
   .nest-close,
   .nest-dig {
     min-height: 44px;

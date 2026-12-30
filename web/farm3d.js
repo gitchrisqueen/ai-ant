@@ -18,7 +18,7 @@ import {
 } from "./farm.js";
 
 const SOIL_ROWS = NEST_ROWS - SURFACE; // 84 rows of soil (44..127)
-const FIELD_SCALE = 3; // 3 texels per soil cell -> 576 x 252
+const FIELD_SCALE = 4; // 4 texels per soil cell -> 768 x 336 for smooth rounded tunnel walls
 export const FIELD_W = NEST_COLS * FIELD_SCALE;
 export const FIELD_H = SOIL_ROWS * FIELD_SCALE;
 
@@ -230,8 +230,22 @@ export function unprojectToPlane(invMvp, fx, fy, planeZ) {
   return { x: p0[0] + (p1[0] - p0[0]) * t, y: p0[1] + (p1[1] - p0[1]) * t };
 }
 
+/** Return the 8 outer 3D corners of the framed slab (soil + frame rails + heaps). */
+export function slabBoundingCorners(v, heapHigh = 0) {
+  const rail = clamp((v.sx1 - v.sx0) * 0.018, 0.42, 1.15);
+  const railZ = v.halfD + rail * 0.25;
+  const x0 = v.sx0 - rail, x1 = v.sx1 + rail;
+  const y0 = -v.sy1 - rail;
+  const heapTop = -(SURFACE - Math.max(0, heapHigh) - 0.6);
+  const y1 = Math.max(-v.glassTop + rail * 0.45, heapTop);
+  return [
+    [x0, y0, -railZ], [x1, y0, -railZ], [x0, y1, -railZ], [x1, y1, -railZ],
+    [x0, y0, railZ], [x1, y0, railZ], [x0, y1, railZ], [x1, y1, railZ],
+  ];
+}
+
 /** Compute deterministic 3D camera matrices and slab dimensions from the farm's view and angles. */
-export function computeFarm3DView(farm, slabAspect, angles) {
+export function computeFarm3DView(farm, slabAspect, angles, slabH = 0) {
   const { base, view, camera } = farm;
   const sx0 = clamp(base.x, 0, NEST_COLS);
   const sx1 = clamp(base.x + base.w, sx0 + 4, NEST_COLS);
@@ -239,27 +253,101 @@ export function computeFarm3DView(farm, slabAspect, angles) {
   const sy1 = clamp(base.y + base.h, SURFACE + 8, NEST_ROWS);
   const glassTop = clamp(base.y, 0, SURFACE - 4);
   const slabW = sx1 - sx0;
-  const slabH = sy1 - glassTop;
+  const slabHeightCells = sy1 - glassTop;
   // Illustrated slab thickness stays in crisp ant-farm proportions as the nest grows.
-  const slabDepth = clamp(Math.min(slabW, slabH) * 0.16, 3.6, 10.5);
+  const slabDepth = clamp(Math.min(slabW, slabHeightCells) * 0.16, 3.6, 10.5);
   const halfD = slabDepth * 0.5;
   const tunnelDepth = slabDepth * 0.56;
   const antTunnelZ = halfD - tunnelDepth * 0.62;
   const antSurfaceZ = halfD * 0.36;
 
-  // Breathing room at 1x so the tilted 3D edges, top heaps and shadow never clip.
-  const zoomT = clamp((camera.zoom - 1) / 1.2, 0, 1);
-  const pad = 1.24 * (1 - zoomT) + 1.0 * zoomT;
-  const target = [view.x + view.w * 0.5, -(view.y + view.h * 0.5), 0];
-  const dist = (view.h * 0.5 * pad) / Math.tan(FOV_RAD * 0.5) + halfD * 1.15;
+  // Exact camera basis for the current (yaw, pitch) orbit direction.
   const cp = Math.cos(angles.pitch);
-  const camPos = [
-    target[0] + dist * Math.sin(angles.yaw) * cp,
-    target[1] + dist * Math.sin(angles.pitch),
-    target[2] + dist * Math.cos(angles.yaw) * cp,
+  const camDir = [Math.sin(angles.yaw) * cp, Math.sin(angles.pitch), Math.cos(angles.yaw) * cp];
+  const fwd = [-camDir[0], -camDir[1], -camDir[2]]; // from camera toward scene
+  const right = normalize3([fwd[1] * 0 - fwd[2] * 1, 0, fwd[0] * 1 - fwd[1] * 0]); // cross(fwd, +Y)
+  const up = [
+    right[1] * fwd[2] - right[2] * fwd[1],
+    right[2] * fwd[0] - right[0] * fwd[2],
+    right[0] * fwd[1] - right[1] * fwd[0],
   ];
-  const near = Math.max(0.5, dist - Math.max(slabW, slabH) * 1.6 - slabDepth * 2);
-  const far = dist + Math.max(slabW, slabH) * 2.2 + slabDepth * 4;
+
+  // Fit all 8 corners of the framed slab + heaps inside the safe viewport box, keeping the top
+  // button strip (-, +, Fit, Reset) completely clear of the slab at 1x zoom at every allowed angle.
+  const heapHigh = Math.max(farm.size?.heapHigh ?? 0, farm.grown?.heapHigh ?? 0);
+  const corners = slabBoundingCorners({ sx0, sx1, sy1, glassTop, halfD }, heapHigh);
+  const cx0 = (corners[0][0] + corners[1][0]) * 0.5;
+  const cy0 = (corners[0][1] + corners[2][1]) * 0.5;
+  const boxCenter = [cx0, cy0, 0];
+
+  const topMargin = slabH > 0 ? clamp(48 / slabH, 0.13, 0.25) : 0.14;
+  const bottomMargin = 0.045;
+  const marginX = 0.04;
+  const ndcTop = 1 - 2 * topMargin;
+  const ndcBot = -1 + 2 * bottomMargin;
+  const halfNdcY = (ndcTop - ndcBot) * 0.5;
+  const centerNdcY = (ndcTop + ndcBot) * 0.5;
+  const halfNdcX = 1 - 2 * marginX;
+  const f = 1 / Math.tan(FOV_RAD * 0.5);
+  const fx = f / Math.max(slabAspect, 1e-4);
+
+  // Project corners relative to boxCenter in camera basis (px along right, py along up, pz along fwd).
+  const rel = corners.map((c) => {
+    const dx = c[0] - boxCenter[0], dy = c[1] - boxCenter[1], dz = c[2] - boxCenter[2];
+    return [
+      dx * right[0] + dy * right[1] + dz * right[2],
+      dx * up[0] + dy * up[1] + dz * up[2],
+      dx * fwd[0] + dy * fwd[1] + dz * fwd[2],
+    ];
+  });
+
+  // Initial exact lower bound, then 4 exact perspective-fit iterations to center and enclose all 8 corners.
+  let fitDist = 1;
+  for (const [px, py, pz] of rel) {
+    fitDist = Math.max(fitDist, (Math.abs(px) * fx) / halfNdcX - pz, (Math.abs(py) * f) / halfNdcY - pz);
+  }
+  let shiftR = 0, shiftU = 0;
+  for (let iter = 0; iter < 5; iter++) {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const [px, py, pz] of rel) {
+      const z = Math.max(0.5, fitDist + pz);
+      const sx = ((px - shiftR) * fx) / z;
+      const sy = ((py - shiftU) * f) / z;
+      if (sx < minX) minX = sx;
+      if (sx > maxX) maxX = sx;
+      if (sy < minY) minY = sy;
+      if (sy > maxY) maxY = sy;
+    }
+    const spanX = maxX - minX, spanY = maxY - minY;
+    const grow = Math.max(spanX / (2 * halfNdcX), spanY / (2 * halfNdcY));
+    shiftR += ((minX + maxX) * 0.5 * fitDist) / fx;
+    shiftU += (((minY + maxY) * 0.5 - centerNdcY) * fitDist) / f;
+    if (grow > 1.0005 || grow < 0.995) fitDist *= grow;
+  }
+  fitDist *= 1.015; // tiny safety cushion for sub-pixel antialiasing
+  const fitTarget = [
+    boxCenter[0] + right[0] * shiftR + up[0] * shiftU,
+    boxCenter[1] + right[1] * shiftR + up[1] * shiftU,
+    boxCenter[2] + right[2] * shiftR + up[2] * shiftU,
+  ];
+
+  // Blend cleanly from exact corner-fitted Fit view to zoomed-in view target as zoom increases.
+  const zoomT = clamp((camera.zoom - 1) / 0.8, 0, 1);
+  const viewTarget = [view.x + view.w * 0.5, -(view.y + view.h * 0.5), 0];
+  const zoomDist = (view.h * 0.5) / Math.tan(FOV_RAD * 0.5) + halfD * 1.15;
+  const target = [
+    fitTarget[0] * (1 - zoomT) + viewTarget[0] * zoomT,
+    fitTarget[1] * (1 - zoomT) + viewTarget[1] * zoomT,
+    fitTarget[2] * (1 - zoomT) + viewTarget[2] * zoomT,
+  ];
+  const dist = fitDist * (1 - zoomT) + zoomDist * zoomT;
+  const camPos = [
+    target[0] + dist * camDir[0],
+    target[1] + dist * camDir[1],
+    target[2] + dist * camDir[2],
+  ];
+  const near = Math.max(0.5, dist - Math.max(slabW, slabHeightCells) * 1.8 - slabDepth * 2);
+  const far = dist + Math.max(slabW, slabHeightCells) * 2.4 + slabDepth * 4;
   const proj = mat4Perspective(FOV_RAD, slabAspect, near, far);
   const look = mat4LookAt(camPos, target, [0, 1, 0]);
   const mvp = mat4Mul(proj, look);
@@ -267,6 +355,7 @@ export function computeFarm3DView(farm, slabAspect, angles) {
   return {
     mvp, invMvp, camPos, target, dist,
     sx0, sx1, sy0, sy1, glassTop, slabDepth, halfD, tunnelDepth, antTunnelZ, antSurfaceZ,
+    topMargin,
   };
 }
 
@@ -291,9 +380,10 @@ export function pickAnt3D(farm, view3d, slabW, slabH, fx, fy, reach = 16) {
   return found;
 }
 
-// --- Pure JS smooth tunnel depth field (576 x 252 R8), rebuilt only when soil changes ---
-const R_CORE = 0.56;
-const R_OUTER = 1.16;
+// --- Pure JS smooth tunnel depth field (768 x 336 R8), rebuilt only when soil changes ---
+const R_CORE = 0.50;
+const R_OUTER = 1.28;
+let smoothScratch = null;
 
 function stampCapsule(buf, ax, ay, bx, by) {
   const x0 = Math.max(0, Math.floor((Math.min(ax, bx) - R_OUTER) * FIELD_SCALE));
@@ -314,15 +404,36 @@ function stampCapsule(buf, ax, ay, bx, by) {
       const ex = cx - (ax + dx * t), ey = cy - (ay + dy * t);
       const d = Math.hypot(ex, ey);
       if (d >= R_OUTER) continue;
-      // Quarter-circle bevel profile: crisp rounded earthen lip curving into the carved channel.
+      // C1-smooth cubic bevel profile: zero slope at the outer lip so rims never stair-step.
       const u = d <= R_CORE ? 1 : (R_OUTER - d) * invSpan;
-      const depth = u >= 1 ? 255 : Math.round(Math.sqrt(1 - (1 - u) * (1 - u)) * 255);
+      const depth = u >= 1 ? 255 : Math.round(u * u * (3 - 2 * u) * 255);
       if (depth > buf[row + px]) buf[row + px] = depth;
     }
   }
 }
 
-/** Build the 576x252 tunnel depth field (0 = solid soil, 255 = carved tunnel) from the engine's soil grid. */
+// Fast separable [1, 2, 1]/4 blur to smooth tunnel outlines and side-wall gradients.
+function blurFieldOnce(buf, tmp) {
+  for (let y = 0; y < FIELD_H; y++) {
+    const row = y * FIELD_W;
+    tmp[row] = (buf[row] * 3 + buf[row + 1] + 2) >> 2;
+    for (let x = 1; x < FIELD_W - 1; x++) {
+      tmp[row + x] = (buf[row + x - 1] + (buf[row + x] << 1) + buf[row + x + 1] + 2) >> 2;
+    }
+    tmp[row + FIELD_W - 1] = (buf[row + FIELD_W - 2] + buf[row + FIELD_W - 1] * 3 + 2) >> 2;
+  }
+  for (let x = 0; x < FIELD_W; x++) {
+    buf[x] = (tmp[x] * 3 + tmp[FIELD_W + x] + 2) >> 2;
+    for (let y = 1; y < FIELD_H - 1; y++) {
+      const i = y * FIELD_W + x;
+      buf[i] = (tmp[i - FIELD_W] + (tmp[i] << 1) + tmp[i + FIELD_W] + 2) >> 2;
+    }
+    const last = (FIELD_H - 1) * FIELD_W + x;
+    buf[last] = (tmp[last - FIELD_W] + tmp[last] * 3 + 2) >> 2;
+  }
+}
+
+/** Build the 768x336 tunnel depth field (0 = solid soil, 255 = carved tunnel) from the engine's soil grid. */
 export function buildSoilField(soil, out = new Uint8Array(FIELD_W * FIELD_H)) {
   out.fill(0);
   const open = (x, y) => x >= 0 && x < NEST_COLS && y >= SURFACE && y < NEST_ROWS && soil[y * NEST_COLS + x] === CELL.OPEN;
@@ -339,6 +450,9 @@ export function buildSoilField(soil, out = new Uint8Array(FIELD_W * FIELD_H)) {
       if (!left && !down && open(x - 1, y + 1)) stampCapsule(out, ax, ay, holeX(x - 1, y + 1), holeY(x - 1, y + 1) - SURFACE);
     }
   }
+  smoothScratch ??= new Uint8Array(FIELD_W * FIELD_H);
+  blurFieldOnce(out, smoothScratch);
+  blurFieldOnce(out, smoothScratch);
   return out;
 }
 
@@ -735,30 +849,30 @@ void main() {
   vec2 hitUV = uv0;
   float hitDepth = 0.0;
 
-  if (d0 > 0.012) {
+  if (d0 > 0.006) {
     // View ray entering the carved opening from the front glass into the slab.
     vec3 V = normalize(v_world - u_camPos);
     float dz = max(-V.z, 0.28);
     vec2 maxShiftCells = vec2(V.x, -V.y) * (u_tunnelDepth / dz);
     vec2 maxShiftUV = maxShiftCells / vec2(${NEST_COLS}.0, ${SOIL_ROWS}.0);
 
-    const int STEPS = 16;
-    float dt = 1.0 / float(STEPS);
-    // Tiny deterministic sub-step jitter eliminates close-up depth banding on steep walls.
-    float jitter = hash21(floor(gl_FragCoord.xy)) * dt;
+    // Adaptive step count keeps oblique side walls smooth and ledge-free without extra straight-on cost.
+    int steps = int(mix(20.0, 44.0, clamp(length(maxShiftCells) / 5.5, 0.0, 1.0)));
+    float dt = 1.0 / float(steps);
     float prevT = 0.0;
-    float t = jitter;
+    float t = dt;
     bool hitWall = false;
 
-    for (int i = 1; i <= STEPS; i++) {
+    for (int i = 1; i <= 44; i++) {
+      if (i > steps) break;
       vec2 uv = uv0 + maxShiftUV * t;
       // Exiting the top entrance mouth into open air above SURFACE reveals the 3D top surface behind.
       if (uv.y < -0.002) discard;
       float h = sampleDepth(uv);
       if (t >= h) {
-        // Binary refinement for crisp, stair-free carved earthen walls.
+        // 6 binary-halving refinement steps pinpoint the smooth rounded earthen wall.
         float lo = prevT, hi = t;
-        for (int b = 0; b < 5; b++) {
+        for (int b = 0; b < 6; b++) {
           float mid = 0.5 * (lo + hi);
           if (mid >= sampleDepth(uv0 + maxShiftUV * mid)) hi = mid;
           else lo = mid;
@@ -785,65 +899,57 @@ void main() {
   vec4 clip = u_mvp * vec4(hitWorld, 1.0);
   gl_FragDepth = (clip.z / clip.w) * 0.5 + 0.5;
 
-  // Compute 3D surface normal at the hit point.
-  vec2 eps = vec2(1.0 / ${FIELD_W}.0, 1.0 / ${FIELD_H}.0);
-  float gx = (sampleDepth(hitUV + vec2(eps.x, 0.0)) - sampleDepth(hitUV - vec2(eps.x, 0.0))) * 1.5;
-  float gy = (sampleDepth(hitUV + vec2(0.0, eps.y)) - sampleDepth(hitUV - vec2(0.0, eps.y))) * 1.5;
-  // Subtle micro-bump from soil grain.
-  float bx = (vnoise(hitCell * 2.6 + vec2(0.2, 0.0)) - 0.5) * 0.28;
-  float by = (vnoise(hitCell * 2.6 + vec2(0.0, 0.2)) - 0.5) * 0.28;
+  // Smooth continuous 3D surface normal (no hard branch seams between front face, side walls and back wall).
+  vec2 eps = vec2(1.5 / ${FIELD_W}.0, 1.5 / ${FIELD_H}.0);
+  float gx = (sampleDepth(hitUV + vec2(eps.x, 0.0)) - sampleDepth(hitUV - vec2(eps.x, 0.0))) * 1.35;
+  float gy = (sampleDepth(hitUV + vec2(0.0, eps.y)) - sampleDepth(hitUV - vec2(0.0, eps.y))) * 1.35;
+  float bx = (vnoise(hitCell * 2.6 + vec2(0.2, 0.0)) - 0.5) * 0.24;
+  float by = (vnoise(hitCell * 2.6 + vec2(0.0, 0.2)) - 0.5) * 0.24;
+  float wallWeight = smoothstep(0.01, 0.10, hitDepth) * (1.0 - smoothstep(0.88, 0.99, hitDepth));
+  float slope = u_tunnelDepth * 0.76 * wallWeight;
+  float bumpGain = mix(1.0, 1.35, smoothstep(0.75, 0.98, hitDepth));
+  vec3 N = normalize(vec3(gx * slope + bx * bumpGain, -gy * slope - by * bumpGain, 1.0));
 
-  vec3 N;
-  if (hitDepth < 0.015) {
-    N = normalize(vec3(bx, -by, 1.0));
-  } else if (hitDepth < 0.96) {
-    // Carved tunnel wall normal pointing from soil into open tunnel cavity.
-    float slope = u_tunnelDepth * 0.78;
-    N = normalize(vec3(gx * slope + bx * 0.5, -gy * slope - by * 0.5, 1.0));
-  } else {
-    // Recessed tunnel back wall: slightly rougher carved earth.
-    N = normalize(vec3(bx * 1.4, -by * 1.4, 1.0));
-  }
-
-  // Directional self-shadowing from overhanging front soil rim into the carved tunnel.
+  // Soft directional self-shadowing from overhanging front soil rim into the carved tunnel.
   float shadow = 1.0;
   if (hitDepth > 0.025) {
     vec2 lStep = vec2(u_light.x, -u_light.y) * (u_tunnelDepth / max(u_light.z, 0.35)) / vec2(${NEST_COLS}.0, ${SOIL_ROWS}.0);
     float occ = 0.0;
-    for (int s = 1; s <= 4; s++) {
-      float frac = float(s) / 4.5;
+    for (int s = 1; s <= 5; s++) {
+      float frac = float(s) / 5.5;
       float st = hitDepth * (1.0 - frac);
       vec2 suv = hitUV + lStep * (hitDepth - st);
       if (suv.y >= 0.0) {
         float sh = sampleDepth(suv);
-        occ = max(occ, smoothstep(0.0, 0.18, st - sh));
+        occ = max(occ, smoothstep(0.0, 0.20, st - sh));
       }
     }
-    shadow = 1.0 - occ * (u_isDark > 0.5 ? 0.60 : 0.54);
+    shadow = 1.0 - occ * (u_isDark > 0.5 ? 0.38 : 0.36);
   }
 
   vec3 albedo = soilAlbedo(hitCell, hitWorld.z, u_soil0, u_soil1, u_soil2, u_pebble);
 
-  // Darken & warm-tint carved walls and recessed back wall so tunnels and ants pop unmistakably.
+  // Warm dark brown carved walls and recessed back wall so depth and ants stay clearly visible in light and dark.
   float inTunnel = smoothstep(0.02, 0.22, hitDepth);
   float backWall = smoothstep(0.72, 0.98, hitDepth);
-  vec3 wallCol = mix(albedo * 0.84, u_wallTint, 0.30);
-  vec3 deepCol = mix(albedo * 0.38, u_openTint, 0.68);
+  vec3 backBrown = u_isDark > 0.5 ? vec3(0.24, 0.17, 0.115) : vec3(0.36, 0.25, 0.165);
+  vec3 wallCol = mix(albedo * 0.86, u_wallTint, 0.26);
+  vec3 deepCol = mix(albedo * 0.62, backBrown, 0.58);
   vec3 col = mix(albedo, wallCol, inTunnel);
   col = mix(col, deepCol, backWall);
 
-  // Cavity ambient occlusion + subtle top-edge shadow under the glass top lip.
-  float cavAO = mix(1.0, u_isDark > 0.5 ? 0.46 : 0.52, smoothstep(0.0, 1.0, hitDepth));
+  // Gentle cavity ambient occlusion + warm bounce so the recessed interior reads as dark brown earth, never black.
+  float cavAO = mix(1.0, u_isDark > 0.5 ? 0.72 : 0.76, smoothstep(0.0, 1.0, hitDepth));
   float topEdge = smoothstep(0.0, 0.45, hitCell.y - ${SURFACE}.0);
   float ndl = max(dot(N, u_light), 0.0);
-  float rimBounce = max(dot(N, normalize(vec3(0.4, -0.5, 0.3))), 0.0) * 0.14 * inTunnel;
-  float amb = mix(0.52, 0.36, backWall) * cavAO;
-  vec3 lit = col * (amb + (0.62 * ndl * shadow + rimBounce) * mix(1.0, 0.82, backWall));
-  lit *= mix(0.86, 1.0, topEdge);
+  float rimBounce = max(dot(N, normalize(vec3(0.4, -0.5, 0.35))), 0.0) * 0.16 * inTunnel;
+  float amb = mix(0.52, u_isDark > 0.5 ? 0.50 : 0.56, backWall) * cavAO;
+  vec3 lit = col * (amb + (0.58 * ndl * shadow + rimBounce) * mix(1.0, 0.88, backWall));
+  lit *= mix(0.88, 1.0, topEdge);
 
-  // Crisp subtle highlight along the sunlit inner bevel of carved tunnels.
-  float bevelHi = smoothstep(0.03, 0.25, hitDepth) * (1.0 - smoothstep(0.45, 0.85, hitDepth)) * max(ndl - 0.52, 0.0);
-  lit += vec3(0.16, 0.12, 0.08) * bevelHi * shadow * (u_isDark > 0.5 ? 0.58 : 0.92);
+  // Soft sunlit highlight along the rounded inner rim of carved tunnels.
+  float bevelHi = wallWeight * max(ndl - 0.50, 0.0);
+  lit += vec3(0.14, 0.10, 0.065) * bevelHi * shadow * (u_isDark > 0.5 ? 0.55 : 0.85);
 
   outColor = vec4(lit, 1.0);
 }`;
@@ -1300,7 +1406,7 @@ export function createFarm3DRenderer(canvas, { onReady, onLost, onRestored } = {
       const b = colony.index === 1 ? 1 : 0;
       const isDark = colony.dark ? 1 : 0;
 
-      const v = computeFarm3DView(farm, slabW / Math.max(1, slabH), angles);
+      const v = computeFarm3DView(farm, slabW / Math.max(1, slabH), angles, slabH);
       lastView = v;
 
       // Rebuild tunnel depth texture ONLY when this world/colony's soil actually changed.
