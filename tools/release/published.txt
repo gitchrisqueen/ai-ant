@@ -35,6 +35,7 @@ simulation/arena/setup.js
 simulation/camera.js
 simulation/charts.js
 simulation/colony-end.js
+simulation/comparison.js
 simulation/engine.js
 simulation/farm.js
 simulation/food.js
@@ -49,6 +50,7 @@ simulation/motion.js
 simulation/nest.js
 simulation/pending.js
 simulation/recording.js
+simulation/recovery.js
 simulation/renderer.js
 simulation/runlog.js
 simulation/sheets.js
