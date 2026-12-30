@@ -21,6 +21,7 @@ import { strokePoints } from "./stroke.js";
 import { renderGlossary } from "./glossary.js";
 import { createRunLog, createReplay, stepFrame } from "./runlog.js";
 import { createPending } from "./pending.js";
+import { createComparison, MATCH } from "./comparison.js";
 import {
   howFar, keepFocus, leaveLink, sayCopied, clockTime, tabStops, linkReplay, moduleBuild, openShared, dropColonyLink,
   LINK_CHECKING, LINK_STOPPED, NO_ENGINE,
@@ -30,7 +31,8 @@ import { createRenderer } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { createColonyEnd } from "./colony-end.js";
 import { mountAiSetup } from "./ai-setup.js";
-import { GENE_LABELS, drawPopulationChart, createKinds } from "./charts.js";
+import { mountRounds } from "./arena-rounds.js";
+import { GENE_LABELS, drawPopulationChart, createKinds, drawRecoveryChart } from "./charts.js";
 import { createNestView } from "./nest.js";
 
 const TICK_MS = 1000 / 30;
@@ -198,6 +200,25 @@ async function boot() {
   document.getElementById("btn-link-close").addEventListener("click", () => holdFocus(() => (linkStatus.textContent = "")));
   let turn = 0; // counts the addresses followed, so that an older one that was still loading gives way
   window.addEventListener("hashchange", () => turn++);
+  // Break the colony: the button, its one line of answer and its chart
+  const breakBar = document.getElementById("break-colony");
+  const btnBreak = document.getElementById("btn-break");
+  const breakResult = document.getElementById("break-result");
+  const breakChart = document.getElementById("break-chart");
+  const breakLegend = document.getElementById("break-legend");
+  const breakMode = new URLSearchParams(location.search).get("mode") === "break-the-colony";
+  // comparison.js keeps the copy and the food; this page presses, steps it and draws
+  const comparison = createComparison({
+    apply(entry, tick) {
+      state.worldTick = tick; // the recording notes the command at this tick
+      return command(entry);
+    },
+    // Whatever it says, the button and the chart follow: an ended comparison must not leave them behind
+    say(text) {
+      sayBreak(text);
+      showRecovery();
+    },
+  });
   let parked = null; // the living colony, kept as it was while a match is on the field
 
   // A new colony digs (key 21) from before its first step, whatever the last one did. The stand-in cannot.
@@ -237,6 +258,8 @@ async function boot() {
     state.worldTick = 0;
     state.selectedAntId = -1;
     inspEmpty.textContent = INSPECT_HINT; // no word of an ant of the old world
+    comparison.watch(w, state.colonies); // a new world frees an earlier one's copy
+    showRecovery();
     fieldFull.textContent = "";
     followNote.textContent = "";
     state.history = [];
@@ -252,6 +275,37 @@ async function boot() {
     updateCharts();
     updateKinds(true);
     updateNest(true);
+  }
+
+  // --- Break the colony ---
+  // Said again only when it changes, so that a screen reader hears each answer once
+  function sayBreak(text) {
+    if (breakResult.textContent !== text) breakResult.textContent = text;
+  }
+
+  function askCut() {
+    if (state.watch || btnBreak.getAttribute("aria-disabled") === "true") return;
+    if (colonyEnd.stopped) return sayBreak("The colony has died out. Nothing was removed.");
+    if (stratSlots.some((slot) => slot.mode !== "off")) {
+      return sayBreak("Set the Strategist to Off in Settings first: it would change your colony and not the copy. Nothing was removed.");
+    }
+    try {
+      // A replay goes on until the first removal is taken: command() ends it then
+      if (comparison.ask()) setPaused(false);
+    } catch (err) {
+      stopOnFault(err);
+    }
+    showRecovery();
+  }
+  btnBreak.addEventListener("click", askCut);
+
+  function showRecovery() {
+    if (state.watch) return;
+    const { busy, series } = comparison.view();
+    btnBreak.setAttribute("aria-disabled", String(busy));
+    breakChart.classList.toggle("hidden", !series.length);
+    breakLegend.classList.toggle("hidden", !series.length);
+    if (series.length) drawRecoveryChart(breakChart, series, theme === "dark");
   }
 
   function readAllBuffers() {
@@ -360,6 +414,7 @@ async function boot() {
   const chartPopCanvas = document.getElementById("chart-pop");
   function updateCharts() {
     const isDark = theme === "dark";
+    if (comparison.view().series.length) showRecovery();
     drawPopulationChart(chartPopCanvas, state.history, state.colonies === 2, isDark);
   }
 
@@ -571,7 +626,7 @@ async function boot() {
   function showTips() {
     const fast = fastSince !== null;
     firstSteps.classList.toggle("is-fast", fast);
-    firstSteps.hidden = colonyEnd?.stopped || (!fast && (tipsHidden || Boolean(state.replay))); // no tips for the dead
+    firstSteps.hidden = colonyEnd?.stopped || (!fast && (breakMode || tipsHidden || Boolean(state.replay))); // no tips for the dead
     const tip = fast ? FAST_START : STEPS[step] ?? LAST_TIP;
     // Written only when it changes, so that it is announced once
     if (tipBody.textContent !== tip.text) {
@@ -1373,6 +1428,7 @@ async function boot() {
     endFastStart();
     const ok = state.run.apply(state.world, state.worldTick, entry);
     if (byVisitor) pending.edit(ok);
+    if (ok) comparison.changed();
     if (ok && state.replay) {
       state.replay.notice?.stopped();
       state.replay = null;
@@ -1965,11 +2021,13 @@ async function boot() {
   const btnArenaRun = document.getElementById("btn-arena-run");
   const btnArenaCancel = document.getElementById("btn-arena-cancel");
   const btnArenaWatch = document.getElementById("btn-arena-watch");
+  const btnArenaRounds = document.getElementById("btn-arena-rounds");
   const arenaProgress = document.getElementById("arena-progress");
   let arenaSetupDone = false;
   let arenaSetupPromise = null;
   let activeArenaCancel = null;
   let arenaViewer = null;
+  let arenaRounds = null;
 
   function showValidEntry(side, statusEl, entry) {
     statusEl.textContent = `Valid entry: ${entry.name || "Unnamed"} (brain ${entry.brain ?? 0})`;
@@ -2043,7 +2101,7 @@ async function boot() {
   }
 
   async function openArenaView() {
-    if (activeArenaCancel) return; // a match is running: leave its controls as they are
+    if (activeArenaCancel || arenaRounds?.isRunning()) return; // a match is running: leave its controls as they are
     const mod = await tryLoadArenaModule();
     if (!mod) {
       arenaStatus.textContent =
@@ -2091,8 +2149,21 @@ async function boot() {
               const textarea = side === "a" ? arenaJsonA : arenaJsonB;
               textarea.value = JSON.stringify(entry, null, 2);
               validateArenaJson(textarea, side === "a" ? arenaValidA : arenaValidB);
+              arenaRounds?.reset();
             },
           });
+        }
+        arenaRounds = mountRounds({
+          engine,
+          isStandin: loaded.isStandin,
+          loadArena: tryLoadArenaModule,
+          readSetup: readArenaSetup,
+          watch: (match) => arenaViewer?.watchRound(match),
+          busy: (on) => (btnArenaRun.disabled = btnArenaWatch.disabled = on || loaded.isStandin),
+        });
+        // Results belong to the setups, the seed and the length they were played with.
+        for (const form of [document.querySelector(".arena-grid"), document.getElementById("arena-options")]) {
+          for (const type of ["input", "change"]) form.addEventListener(type, () => arenaRounds.reset());
         }
         arenaJsonA.addEventListener("input", () => validateArenaJson(arenaJsonA, arenaValidA));
         arenaJsonB.addEventListener("input", () => validateArenaJson(arenaJsonB, arenaValidB));
@@ -2109,6 +2180,7 @@ async function boot() {
           if (!setup) return;
           const { a: entryA, b: entryB, seed, ticks } = setup;
           pending.cancel();
+          comparison.stop(MATCH);
 
           let cancelled = false;
           let matchHandle = null;
@@ -2123,7 +2195,7 @@ async function boot() {
             }
           };
 
-          btnArenaRun.disabled = btnArenaWatch.disabled = true;
+          btnArenaRun.disabled = btnArenaWatch.disabled = btnArenaRounds.disabled = true;
           btnArenaCancel.classList.remove("hidden");
           arenaOutput.classList.remove("hidden");
           arenaOutput.textContent = "Running match…";
@@ -2182,7 +2254,7 @@ async function boot() {
             arenaOutput.textContent = `Match failed: ${err && err.message ? err.message : String(err)}`;
           } finally {
             activeArenaCancel = null;
-            btnArenaRun.disabled = btnArenaWatch.disabled = loaded.isStandin;
+            btnArenaRun.disabled = btnArenaWatch.disabled = btnArenaRounds.disabled = loaded.isStandin;
             const onCancel = document.activeElement === btnArenaCancel;
             btnArenaCancel.classList.add("hidden");
             if (onCancel) btnArenaRun.focus();
@@ -2248,8 +2320,9 @@ async function boot() {
 
   function switchMode(mode) {
     // An Arena match keeps running behind the glossary
-    if (mode !== "arena" && mode !== "glossary" && typeof activeArenaCancel === "function") {
-      activeArenaCancel();
+    if (mode !== "arena" && mode !== "glossary") {
+      if (typeof activeArenaCancel === "function") activeArenaCancel();
+      arenaRounds?.leave();
     }
     if (mode !== "living") endFastStart();
     state.activeMode = mode;
@@ -2383,12 +2456,12 @@ async function boot() {
     const [tools, nest, colonies, quickbar, matchFoot, frame] = ["#field-tools", "#nest-panel", "#colony-strip", "#quickbar", "#watch-foot", ".stage-frame"]
       .map((q) => document.querySelector(q));
     if (phoneScreen.matches) {
-      frame.after(quickbar, matchFoot, firstSteps, nest, colonies, tools);
+      frame.after(quickbar, breakBar, matchFoot, firstSteps, nest, colonies, tools);
     } else if (wideScreen.matches) {
       frame.before(firstSteps);
-      frame.after(nest, matchFoot, tools, quickbar, colonies);
+      frame.after(nest, matchFoot, tools, breakBar, quickbar, colonies);
     } else {
-      frame.after(matchFoot, firstSteps, tools, quickbar, nest, colonies);
+      frame.after(matchFoot, firstSteps, tools, breakBar, quickbar, nest, colonies);
     }
     // On a phone the modes show under Menu, so they come after it in the page too
     const modes = document.querySelector(".mode-nav");
@@ -2436,6 +2509,7 @@ async function boot() {
   let engineFault = false;
   function stopOnFault(err) {
     engineFault = true;
+    comparison.stop(); // frees the copy, if the fault left one
     engineBadge.textContent = "Engine stopped. Reload the page.";
     engineBadge.classList.add("is-standin");
     engineBadge.hidden = false;
@@ -2474,9 +2548,10 @@ async function boot() {
         ticksDone = stepFrame(ticksBudget, {
           advance: advanceReplay,
           paused: () => state.paused,
-          room: () => Math.min(stepChunk, state.replay ? state.replay.room(state.worldTick) : Infinity),
+          // Never past a whole second of the living colony, where the food is noted
+          room: () => Math.min(stepChunk, state.watch ? Infinity : comparison.room(), state.replay ? state.replay.room(state.worldTick) : Infinity),
           step(ticks) {
-            state.worldTick = Number(state.world.step(ticks));
+            state.worldTick = state.watch ? Number(state.world.step(ticks)) : comparison.step(ticks);
             state.stale = true;
             // Nothing runs after the end of the last colony
             if (colonyEnd.check(state.world, state.colonies, !state.watch && !state.replay)) return false;
@@ -2585,10 +2660,11 @@ async function boot() {
       document.getElementById("input-seed").value = String(state.seed);
       createFreshWorld();
       while (state.worldTick < ticks) {
-        state.worldTick = Number(state.world.step(Math.min(30, ticks - state.worldTick)));
+        state.worldTick = comparison.step(Math.min(comparison.room(), ticks - state.worldTick));
         readAllBuffers();
         sampleHistoryIfNeeded(false);
       }
+      showRecovery();
       updateStatsUI();
       updateCharts();
       updateKinds(true);
@@ -2697,6 +2773,8 @@ async function boot() {
   }
 
   function showMatch(world, [brain0, brain1], restart) {
+    pending.cancel();
+    comparison.stop(MATCH);
     const { world: living, worldTick, run, replay, history, stratHistory, lastSampleTick, colonies, paused, speed, tool } = state;
     parked ??= { world: living, worldTick, run, replay, history, stratHistory, lastSampleTick, colonies, paused, speed, tool, brain0: state.brain0, brain1: state.brain1 };
     switchMode("living");
@@ -2741,6 +2819,8 @@ async function boot() {
     formatTime: clockTime,
     statsLength: STATS_LEN,
     onStop: () => {
+      // Nothing steps from here, so a comparison would wait for ever
+      comparison.died();
       endFastStart();
       metricFps.textContent = "stopped";
       showTips();
@@ -2786,6 +2866,14 @@ async function boot() {
     turn: () => turn,
   });
   followColonyLinks();
+  // Opened for this one action: its button is the only filled one, and the tips stay away
+  btnBreak.classList.toggle("primary-btn", breakMode);
+  if (breakMode) {
+    requestAnimationFrame(() => {
+      btnBreak.scrollIntoView({ block: "center" });
+      btnBreak.focus({ preventScroll: true });
+    });
+  }
   colonyEnd.start();
 }
 

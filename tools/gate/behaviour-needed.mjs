@@ -9,16 +9,19 @@ import { pathToFileURL } from "node:url";
 // What the engine is built from, and what decides how it is built and checked.
 const ENGINE = /^(core\/|dev$|\.github\/actions\/toolchain\/|\.github\/workflows\/ci\.yml$|\.github\/scripts\/check-blood-lint\.mjs$|\.github\/scripts\/engine-key\.sh$)|(^|\/)[^/]*Dockerfile[^/]*$/;
 const BEHAVIOUR = /^(scenarios|arena)\//;
+// Text for readers. No build and no scenario reads it. The one test that does, in arena/test/, runs on every change.
+const TEXT = /^(core|scenarios|arena)\/.*\.md$/;
 // What the tests under tools/ and .github/ read, besides the engine. Add to it when a test reads something new.
 const TOOLS = /^(tools\/|\.github\/|\.claude\/skills\/release\/|scenarios\/|arena\/|web\/build-site\.mjs$|LICENSE$|THIRD-PARTY-NOTICES\.md$)/;
 
 /** `files` is null when the change cannot be listed or on a push: then everything runs. */
 export function decide(files) {
   if (files === null) return { run: true, engine: true, tools: true, why: "a push to main, or the change cannot be listed" };
-  const engine = files.some((f) => ENGINE.test(f));
-  const run = engine || files.some((f) => BEHAVIOUR.test(f));
+  const code = files.filter((f) => !TEXT.test(f));
+  const engine = code.some((f) => ENGINE.test(f));
+  const run = engine || code.some((f) => BEHAVIOUR.test(f));
   const tools = engine || files.some((f) => TOOLS.test(f));
-  const why = run ? "the engine, the scenarios or the Arena changed" : "nothing in core/, scenarios/, arena/, dev or a Dockerfile changed";
+  const why = run ? "the engine, the scenarios or the Arena changed" : "no code in core/, scenarios/, arena/, dev or a Dockerfile changed";
   return { run, engine, tools, why };
 }
 
