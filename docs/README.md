@@ -34,6 +34,7 @@ Some of these have had a part built since they were written. The [specification]
 | [`arena-scoring.md`](arena-scoring.md) | How the Arena scores, and entries that decide |
 | [`arena-league.md`](arena-league.md) | A shared ranking |
 | [`research/nest-space.md`](research/nest-space.md) | Room in the nest, and the build texts of its [first](research/nest-walk-build.md) and [second](research/nest-room-build.md) step |
+| [`research/nest-network.md`](research/nest-network.md) | Do ants that pass food and directions on in the nest help the colony? Tested in a model: no |
 
 Other notes on learning, benchmarks and AI in the browser are in [`research/`](research/). Pictures for the root
 README are in `images/`.
