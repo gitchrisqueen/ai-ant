@@ -8,6 +8,7 @@ The engine and the ant brains, written in Blood and built to `build/ant.wasm` wi
 | `world.blood` | World state, seeded random numbers, start settings, hash |
 | `step.blood` | One tick: sense, move, pick up, scent, life cycle |
 | `spider.blood` | The one predator: what it does, and what each ant does about it |
+| `price.blood` | The price of a body: a faster ant costs more food to raise (key 23, off by default) |
 | `brain.blood` | Decisions, starting genes and inheritance |
 | `dig.blood` | The nest layer: ants dig tunnels (key 21, off by default) |
 | `engine_tests.blood`, `brain_tests.blood` | Unit tests |

@@ -285,6 +285,15 @@ export async function createStrategist({ onStatus })
 
 Tools: `set_foragers` (key 5), `set_scent` (key 6), `set_brood_feed` (key 7). The page checks every value, applies it to colony 0 only, and ignores anything else. It calls at most once every 5 seconds and never waits for the answer. Scripted is a demonstration that follows fixed rules; it does not play better than fixed settings. With it off, nothing else changes.
 
+## Body price (key 23)
+
+Key 23, whole world, 0 or 1, default 0, only before the first step. At 0 nothing differs from an engine without it, and the hash does not cover it. At 1:
+
+- One ant costs `1 + 2 × speed² + 0.5 × sense² + 0.5 × scent²` food: speed is gene 0, sense is gene 1, and scent is gene 5 × gene 7 × key 6 / 0.975, with gene 7 counted as 1 for a network brain. The default body costs 2.0.
+- A larva eats its own price, from its own genes, instead of 1 food, over the same time.
+- Each colony starts with 200 / price ants, rounded, at least 1 and at most its share of `max_ants`, priced on the queen's average daughter. The default genes give 100.
+- Key 8 is refused, and key 6 is refused after the first step. Setting key 23 or 6, or the founder genes, makes the starting ants again, so remove ants only after these.
+
 ## The spider
 
 Step 1 of [defence.md](defence.md), made smaller. It lives in `core/spider.blood`.

@@ -1,0 +1,60 @@
+namespace antcore
+
+// Key 23: a body has a price, and a faster ant costs more food to raise (docs/contract.md, issue 70).
+
+// Food worth of ants a colony starts with.
+priv const START_FOOD: f64 = 200.0
+
+// 1 + 2 speed^2 + 0.5 sense^2 + 0.5 scent^2, from genes 0 and 1 and the scent really laid: gene 5 x gene 7
+// x key 6, over 0.975. A network brain ignores gene 7, so it counts as 1 there.
+priv fn price(genes: [f32], kind: u32, strength: f32) -> f64 {
+    let speed = genes[0]
+    let sense = genes[1]
+    let trail = if kind == 1u32 { 1.0f32 } else { genes[7] }
+    let scent = genes[5] * trail * strength / 0.975f32
+    (1.0f32 + 2.0f32 * speed * speed + 0.5f32 * sense * sense + 0.5f32 * scent * scent).to_f64()
+}
+
+// What the larva in brood slot `b` has to eat.
+priv fn brood_price(w: World, b: u64) -> f64 {
+    let col = w.brood_colony[b].to_u64()
+    let kind = if col == 0u64 { w.brain0 } else { w.brain1 }
+    price(w.brood_genes.view_of()[b * GENES..b * GENES + GENES], kind, w.scent_strength[col])
+}
+
+// Ants of colony `c` at the start: 200 food worth of its queen's average daughter, who is half her mate (M)
+// and half the mean of the queen's own two sets (A and B).
+priv fn priced_start(w: World, c: u32) -> u32 {
+    let base = c.to_u64() * QUEEN_FLOATS
+    let mean: [f32; 72] = [0.0f32; 72]
+    for k in 0u64..8u64 {
+        let queen = (w.queen_genes[base + k] + w.queen_genes[base + GENES + k]) * 0.5f32
+        mean[k] = (queen + w.queen_genes[base + 2u64 * GENES + k]) * 0.5f32
+    }
+    let kind = if c == 0u32 { w.brain0 } else { w.brain1 }
+    let ants = (START_FOOD / price(mean, kind, w.scent_strength[c.to_u64()]) + 0.5f64).to_u32()
+    clamp_u32(ants, 1u32, w.max_ants / w.colonies)
+}
+
+// Before the first step: makes the starting ants again, as many as their price allows.
+priv fn reprice(mut w: World) {
+    for c in 0u32..w.colonies {
+        w.start_adults[c.to_u64()] = priced_start(w, c)
+    }
+    rebuild_initial_ants(mut w)
+}
+
+priv fn price_set(mut w: World, value: f32) -> bool {
+    if w.tick != 0u32 || (value != 0.0f32 && value != 1.0f32) { return false }
+    let on = value == 1.0f32
+    if on == w.body_price { return true }
+    w.body_price = on
+    if on {
+        w.unpriced_start = [w.start_adults[0], w.start_adults[1]]
+        reprice(mut w)
+    } else {
+        w.start_adults = [w.unpriced_start[0], w.unpriced_start[1]]
+        rebuild_initial_ants(mut w)
+    }
+    true
+}
