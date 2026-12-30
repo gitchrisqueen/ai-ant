@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/gitchrisqueen/ai-ant/main/arena/scoring/strategy.schema.json",
+  "title": "AI_ANT strategy, entry format 2 (nest rules only)",
+  "description": "Data only. It cannot loop. The checker reads each condition with one fixed pattern and never runs any text.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "name",
+    "body",
+    "start",
+    "nest"
+  ],
+  "properties": {
+    "format": {
+      "const": 2
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "why": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "body": {
+      "$ref": "#/$defs/body",
+      "description": "What the queen and her mate pass on. Every ant of the colony has it"
+    },
+    "start": {
+      "type": "object",
+      "description": "The value of each output when no rule for it is true",
+      "additionalProperties": false,
+      "required": [
+        "outside"
+      ],
+      "properties": {
+        "outside": {
+          "$ref": "#/$defs/share"
+        }
+      }
+    },
+    "nest": {
+      "type": "array",
+      "maxItems": 4,
+      "description": "Read from the top every 5 seconds. For each output, the first rule that is true, or still held, wins",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "if",
+          "do"
+        ],
+        "properties": {
+          "if": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "description": "All conditions must be true",
+            "items": {
+              "type": "string",
+              "pattern": "^(hungry_larvae|store_per_ant|income_per_ant|losses) [<>] \\d{1,5}(\\.\\d{1,4})?$"
+            }
+          },
+          "do": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "outside": {
+                "$ref": "#/$defs/share"
+              }
+            }
+          },
+          "for": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60,
+            "default": 10,
+            "description": "Seconds the rule stays on after its condition stops being true"
+          },
+          "why": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "share": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "speed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.6
+        },
+        "scent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "default": 1
+        },
+        "sense_distance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.55
+        }
+      }
+    }
+  }
+}

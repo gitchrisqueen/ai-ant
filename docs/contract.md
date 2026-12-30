@@ -165,6 +165,7 @@ The JavaScript stand-in does not follow this rule: its ants still turn in one ti
 | 22 | Hold the crew for tests, whole world, only before the first step, default 0: nobody ages, eats, lays or hatches, and so nobody dies of these. A visitor can still remove ants, and a spider can still kill them | 0, 1 |
 | 31 | Ants enter and leave the nest on foot (On foot, below), whole world, only before the first step, default 0; refused while key 21 is 0, and setting key 21 again puts it back to 0 | 0, 1 |
 | 32 | Food takes places in the nest (Places for food, below), whole world, only before the first step, default 0; refused while key 31 is 0. Every accepted call of key 31 or 32 starts the nest afresh, so setting key 21 or 31 again puts key 32 back to 0 | 0, 1 |
+| 25 | Meal price, whole world, only before the first step, default 0.25 (Meal price, below) | 0.25 to 1 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
 
@@ -250,7 +251,7 @@ These are prototype numbers, not biology. Research will replace them. The engine
 | Food at the start | Two heaps of 200, 150 to 250 units from each nest, no wall between |
 | Store at the start | 200 per colony |
 | One load | 1 food |
-| Adult | Full energy lasts 60 s outside the nest and 120 s inside it. Refills in the nest for 0.25 food (under key 31, only inside). Dies at 0 energy, or of age at 90 to 150 s |
+| Adult | Full energy lasts 60 s outside the nest and 120 s inside it. Refills in the nest for 0.25 food, or what key 25 says (under key 31, only inside). Dies at 0 energy, or of age at 90 to 150 s |
 | Queen | Lays `store / 100` eggs per second while the store holds 10 or more, there is room, and an adult is alive. There is no other limit, so the colony grows and shrinks with the food it brings home. Keys 4 and 7 never change laying: they change how fast brood is fed and develops. At exactly 10 the first egg comes after 10 seconds |
 | Egg, larva, pupa | 10 s, 18 s, 12 s. A larva needs 1 food in total, and the store pays exactly that much. Once fed, it keeps developing without more food. A larva that is not yet fed and gets no food for 60 s dies |
 
@@ -303,6 +304,14 @@ Key 24, whole world, 0 or 1, default 0, only before the first step. At 0 nothing
 - A larva with care eats and grows at full speed; key 7 is ignored. One without care neither eats nor grows, and after 60 s of that without a break it dies, as a larva without food does.
 - Stat 24 (`ant_read_stats` with room for 25) is the number of the colony's larvae that found no nurse in the last tick.
 
+## Meal price (key 25)
+
+Key 25, whole world, only before the first step: the food for a full refill of an adult, 0.25 (default) to 1. A value outside that range is refused.
+
+- An adult in the nest with energy under 0.7 eats as before, but the food it takes from the store is the missing energy times key 25.
+- With less than that in the store, it takes all of it and gains that food divided by key 25.
+- At 0.25 nothing differs from an engine without the key, and the hash does not cover it. At any other value `ant_hash` also covers the key and the value.
+
 ## The spider
 
 Step 1 of [defence.md](defence.md), made smaller. It lives in `core/spider.blood`.
@@ -327,6 +336,7 @@ Step 1 of [defence.md](defence.md), made smaller. It lives in `core/spider.blood
 
 - Opens straight into a running colony. No start screen.
 - Controls: pause, speed (1, 4, 16), restart, seed, brain for each colony, tools to add food, wall, erase, remove ants, wipe scent, and sliders for keys 1 to 4.
+- Spider tool (input kind 6): one click or Enter releases one, a drag adds none. A refusal says why: 8 are out, or the place is inside a wall. Over the field: the spider with a ring for its health, a cross on an ant that bites and two arrowheads behind one that flees. One line on the field, along its bottom left edge and clear of the overview, says what the engine reports: what the spider does, the ants it has eaten, and whether the ants killed it. It takes at most two lines, moves nothing on the page, and takes no clicks. For the first 3 simulated seconds of the first spider it explains the two marks instead. The end stays until the next spider or a new world. It never says why a spider left. A screen reader hears it at the release and at the end. A watched match has no tools, and with the stand-in the tool is off and says why.
 - Shows population and food over time, what kind of ants each colony has (one bar per trait that holds about 9 in 10 of its ants, with a mark for what the queen and her mate pass on before mutation), and who breeds. Generation is shown only when it is above 0, which happens only in the JavaScript stand-in. A recording, results file or match link whose key 9 is not 2 is refused: it was made when workers bred. A results file or match link that does not name key 9 runs with one queen; for a results file of another engine build the page says it could not check the result. A recording ends on its saved hash only in an engine build with the same `ant_hash`, so other recordings are refused. Click an ant to see its genes. A match link carries the first 16 characters of the engine module's SHA-256; a link with none or another one is played, with one line saying that the match may not end the same way.
 - While an ant is inspected and the field is zoomed in, the view follows it and keeps it near the middle, up to the edge of the field. A button beside the zoom buttons stops and resumes this; moving the view by hand stops it, zooming does not. It ends when the ant is deselected or dies, and on Restart. With reduced motion the view jumps in steps. Nothing about it is saved in a recording.
 - Mode menu: **Living Colony** opens by default. The other modes are **Arena** and **Glossary**. If `arena/index.js` is present, Arena opens a simple page: pick two entries or paste one, then run the match for the score, or watch it on the field with both names and live scores. A watched match takes no changes, so it ends on the same `ant_hash` as a run one. A row of a results file can be watched, and the page says whether its final hash and score match the record. A match whose seed and setups fit a short address can be opened by that link.
@@ -344,10 +354,10 @@ export async function loadEngine(bytes)  // throws if the module has imports or 
 // engine.create({ seed, width, height, maxAnts, colonies, brain0, brain1 }) returns a world or null
 // world: step(n), readAnts(f32), readThings(f32), readField(colony, channel, u8), readStats(colony, f32),
 //        readGenes(id, f32), readQueen(colony, f32), readNest(colony, u8), readNestAnts(colony, f32), input(kind, x, y, value), set(colony, key, value), setFounder(colony, f32),
-//        hash(), free(), copy() (the same world in a second instance, memory copied byte for byte)
+//        readWaiting(colony), hash(), free(), copy() (the same world in a second instance, memory copied byte for byte)
 ```
 
-Reads copy into the caller's typed array and return the count. `input`, `set` and `setFounder` return real booleans, and `hash` returns a BigInt. Inside, it calls `__wasm_call_ctors()` once for each instance if present, passes slice lengths in elements, and renews its views when memory grows. The arena's `module` argument is the object from `loadEngine`.
+Reads copy into the caller's typed array and return the count. `readWaiting` is the one read without an array: it returns stat 24, or 0 if the colony or world is not there. `input`, `set` and `setFounder` return real booleans, and `hash` returns a BigInt. Inside, it calls `__wasm_call_ctors()` once for each instance if present, passes slice lengths in elements, and renews its views when memory grows. The arena's `module` argument is the object from `loadEngine`.
 
 ## Arena (JavaScript)
 

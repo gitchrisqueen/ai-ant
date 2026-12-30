@@ -98,6 +98,14 @@ export const SETTINGS = Object.freeze([
     works: ["outside", "brood-food"],
   },
   {
+    id: "meal-price", term: "meal-price", name: "Price on energy", kind: "world", key: 25,
+    range: [0.25, 1], start: 0.25, step: 0.01, outside: "refused", scope: WORLD, when: START, low: 0.25, high: 1,
+    set: ONLY_PROGRAM,
+    means: "How much stored food an adult ant eats to go from no energy to 100%. It starts at 0.25. At 1, the same energy costs four times as much food.",
+    watch: "Look at the stored food and the number of ants.",
+    works: ["outside", "new-food"],
+  },
+  {
     id: "walking", term: "walking", name: "Walking in and out", kind: "world", key: 31,
     range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START, low: 0, high: 1,
     needs: "digging", set: ONLY_PROGRAM,
@@ -330,9 +338,9 @@ export const SETTINGS = Object.freeze([
   {
     id: "spider", term: "spider", name: "Spider", kind: "tool", input: 6,
     range: null, above: 0, start: null, scope: WORLD, when: ANY,
-    set: "The page has no button for it. A recording or a colony link can hold one.",
+    controls: ["spider"],
     means: "A hunter of ants. An ant that senses one runs, or fights if it is bold enough. Ants are bolder with others of their colony near, and near home. Enough ants kill it. Its numbers are choices of the model.",
-    watch: "Look at the number of deaths.",
+    watch: "Look at what the ants do near it, and read the text on the field.",
     works: ["spider-fight", "walking"],
   },
   {

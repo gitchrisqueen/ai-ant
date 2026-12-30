@@ -1,0 +1,3500 @@
+{
+ "engineSha256": "04d510daf6bdf1e8e7bf54d17413a9f19c313f763ce774090215ada0f2f008ab",
+ "meal": 0.25,
+ "searchSeeds": [
+  72001,
+  72002,
+  72003
+ ],
+ "proofSeeds": [
+  720101,
+  720102,
+  720103,
+  720104,
+  720105,
+  720106,
+  720107,
+  720108,
+  720109,
+  720110,
+  720111,
+  720112
+ ],
+ "ticks": 7200,
+ "worlds": [
+  "meadow",
+  "far-side",
+  "two-routes",
+  "feast"
+ ],
+ "trials": {
+  "random": 300,
+  "batches": 4,
+  "batch": 50,
+  "parents": 20,
+  "finalists": 25
+ },
+ "search": {
+  "fixed": {
+   "trials": 500,
+   "winner": {
+    "trial": 489,
+    "t": {
+     "speed": 0.43,
+     "scent": 0.66,
+     "sense_distance": 0.22,
+     "outside": 0.36,
+     "rules": []
+    },
+    "value": 1095.0989000565294,
+    "worlds": [
+     1118.1774089593735,
+     1114.7816580927627,
+     1059.8472603796158,
+     1087.5892727943656
+    ],
+    "file": {
+     "format": 2,
+     "name": "best-fixed",
+     "body": {
+      "speed": 0.43,
+      "scent": 0.66,
+      "sense_distance": 0.22
+     },
+     "start": {
+      "outside": 0.36
+     },
+     "nest": []
+    }
+   },
+   "perWorld": [
+    {
+     "trial": 469,
+     "t": {
+      "speed": 0.35,
+      "scent": 0.19,
+      "sense_distance": 0.13,
+      "outside": 0.31,
+      "rules": []
+     },
+     "value": 1061.0894657165,
+     "worlds": [
+      1213.9733953510174,
+      1099.817738020268,
+      887.5229942348824,
+      1043.0437352598321
+     ],
+     "file": {
+      "format": 2,
+      "name": "best-fixed",
+      "body": {
+       "speed": 0.35,
+       "scent": 0.19,
+       "sense_distance": 0.13
+      },
+      "start": {
+       "outside": 0.31
+      },
+      "nest": []
+     }
+    },
+    {
+     "trial": 376,
+     "t": {
+      "speed": 0.32,
+      "scent": 0.19,
+      "sense_distance": 0.26,
+      "outside": 0.31,
+      "rules": []
+     },
+     "value": 1062.367963730696,
+     "worlds": [
+      1210.515705063904,
+      1123.521816382076,
+      881.5356839335535,
+      1033.898649543251
+     ],
+     "file": {
+      "format": 2,
+      "name": "best-fixed",
+      "body": {
+       "speed": 0.32,
+       "scent": 0.19,
+       "sense_distance": 0.26
+      },
+      "start": {
+       "outside": 0.31
+      },
+      "nest": []
+     }
+    },
+    {
+     "trial": 489,
+     "t": {
+      "speed": 0.43,
+      "scent": 0.66,
+      "sense_distance": 0.22,
+      "outside": 0.36,
+      "rules": []
+     },
+     "value": 1095.0989000565294,
+     "worlds": [
+      1118.1774089593735,
+      1114.7816580927627,
+      1059.8472603796158,
+      1087.5892727943656
+     ],
+     "file": {
+      "format": 2,
+      "name": "best-fixed",
+      "body": {
+       "speed": 0.43,
+       "scent": 0.66,
+       "sense_distance": 0.22
+      },
+      "start": {
+       "outside": 0.36
+      },
+      "nest": []
+     }
+    },
+    {
+     "trial": 453,
+     "t": {
+      "speed": 0.44,
+      "scent": 0.56,
+      "sense_distance": 0.19,
+      "outside": 0.34,
+      "rules": []
+     },
+     "value": 1080.8511242449433,
+     "worlds": [
+      1148.8324258951318,
+      1113.9542256590205,
+      972.2092419071287,
+      1088.4086035184916
+     ],
+     "file": {
+      "format": 2,
+      "name": "best-fixed",
+      "body": {
+       "speed": 0.44,
+       "scent": 0.56,
+       "sense_distance": 0.19
+      },
+      "start": {
+       "outside": 0.34
+      },
+      "nest": []
+     }
+    }
+   ],
+   "finalists": [
+    {
+     "trial": 362,
+     "t": {
+      "speed": 0.33,
+      "scent": 0.79,
+      "sense_distance": 0.09,
+      "outside": 0.34,
+      "rules": []
+     },
+     "value": 1066.5898170980424,
+     "worlds": [
+      1176.567718099612,
+      1096.135041967401,
+      965.6547631575633,
+      1028.001745167593
+     ]
+    },
+    {
+     "trial": 391,
+     "t": {
+      "speed": 0.43,
+      "scent": 0.68,
+      "sense_distance": 0.13,
+      "outside": 0.36,
+      "rules": []
+     },
+     "value": 1086.061341628223,
+     "worlds": [
+      1129.9412989634236,
+      1107.8714622822818,
+      1039.6108473787322,
+      1066.8217578884544
+     ]
+    },
+    {
+     "trial": 413,
+     "t": {
+      "speed": 0.43,
+      "scent": 0.68,
+      "sense_distance": 0.13,
+      "outside": 0.36,
+      "rules": []
+     },
+     "value": 1086.061341628223,
+     "worlds": [
+      1129.9412989634236,
+      1107.8714622822818,
+      1039.6108473787322,
+      1066.8217578884544
+     ]
+    },
+    {
+     "trial": 488,
+     "t": {
+      "speed": 0.43,
+      "scent": 0.53,
+      "sense_distance": 0.28,
+      "outside": 0.31,
+      "rules": []
+     },
+     "value": 1086.6265831983646,
+     "worlds": [
+      1173.0799613243698,
+      1097.281612553474,
+      1008.0793817778991,
+      1068.065377137715
+     ]
+    },
+    {
+     "trial": 376,
+     "t": {
+      "speed": 0.32,
+      "scent": 0.19,
+      "sense_distance": 0.26,
+      "outside": 0.31,
+      "rules": []
+     },
+     "value": 1062.367963730696,
+     "worlds": [
+      1210.515705063904,
+      1123.521816382076,
+      881.5356839335535,
+      1033.898649543251
+     ]
+    },
+    {
+     "trial": 455,
+     "t": {
+      "speed": 0.35,
+      "scent": 0.53,
+      "sense_distance": 0.22,
+      "outside": 0.3,
+      "rules": []
+     },
+     "value": 1040.3230211611697,
+     "worlds": [
+      1181.2744589897795,
+      1084.781734232901,
+      880.8867664130429,
+      1014.3491250089552
+     ]
+    },
+    {
+     "trial": 453,
+     "t": {
+      "speed": 0.44,
+      "scent": 0.56,
+      "sense_distance": 0.19,
+      "outside": 0.34,
+      "rules": []
+     },
+     "value": 1080.8511242449433,
+     "worlds": [
+      1148.8324258951318,
+      1113.9542256590205,
+      972.2092419071287,
+      1088.4086035184916
+     ]
+    },
+    {
+     "trial": 489,
+     "t": {
+      "speed": 0.43,
+      "scent": 0.66,
+      "sense_distance": 0.22,
+      "outside": 0.36,
+      "rules": []
+     },
+     "value": 1095.0989000565294,
+     "worlds": [
+      1118.1774089593735,
+      1114.7816580927627,
+      1059.8472603796158,
+      1087.5892727943656
+     ]
+    },
+    {
+     "trial": 460,
+     "t": {
+      "speed": 0.3,
+      "scent": 0.34,
+      "sense_distance": 0.28,
+      "outside": 0.34,
+      "rules": []
+     },
+     "value": 1062.9439710350123,
+     "worlds": [
+      1181.8235928796514,
+      1064.5744259537462,
+      930.274730223141,
+      1075.1031350835112
+     ]
+    },
+    {
+     "trial": 438,
+     "t": {
+      "speed": 0.43,
+      "scent": 0.66,
+      "sense_distance": 0.09,
+      "outside": 0.36,
+      "rules": []
+     },
+     "value": 1076.7787058557917,
+     "worlds": [
+      1132.7441534756235,
+      1104.8037942629055,
+      991.2041615884488,
+      1078.3627140961892
+     ]
+    },
+    {
+     "trial": 446,
+     "t": {
+      "speed": 0.5,
+      "scent": 0.53,
+      "sense_distance": 0.26,
+      "outside": 0.32,
+      "rules": []
+     },
+     "value": 1065.566426299961,
+     "worlds": [
+      1122.2188669109923,
+      1076.6566257477728,
+      983.3075885129233,
+      1080.0826240281551
+     ]
+    },
+    {
+     "trial": 419,
+     "t": {
+      "speed": 0.44,
+      "scent": 0.79,
+      "sense_distance": 0.12,
+      "outside": 0.34,
+      "rules": []
+     },
+     "value": 1063.9610723118296,
+     "worlds": [
+      1133.067754917712,
+      1104.8211859564221,
+      998.8599199676433,
+      1019.0954284055412
+     ]
+    },
+    {
+     "trial": 395,
+     "t": {
+      "speed": 0.5,
+      "scent": 0.55,
+      "sense_distance": 0.26,
+      "outside": 0.3,
+      "rules": []
+     },
+     "value": 1056.8279003358878,
+     "worlds": [
+      1136.9590875353751,
+      1093.6677997405666,
+      949.9065441492781,
+      1046.7781699183313
+     ]
+    },
+    {
+     "trial": 452,
+     "t": {
+      "speed": 0.26,
+      "scent": 0.44,
+      "sense_distance": 0.08,
+      "outside": 0.39,
+      "rules": []
+     },
+     "value": 1064.9756190065402,
+     "worlds": [
+      1153.5370195027251,
+      1100.4080645407187,
+      949.3291727819911,
+      1056.6282192007263
+     ]
+    },
+    {
+     "trial": 469,
+     "t": {
+      "speed": 0.35,
+      "scent": 0.19,
+      "sense_distance": 0.13,
+      "outside": 0.31,
+      "rules": []
+     },
+     "value": 1061.0894657165,
+     "worlds": [
+      1213.9733953510174,
+      1099.817738020268,
+      887.5229942348824,
+      1043.0437352598321
+     ]
+    },
+    {
+     "trial": 350,
+     "t": {
+      "speed": 0.26,
+      "scent": 0.5,
+      "sense_distance": 0.19,
+      "outside": 0.34,
+      "rules": []
+     },
+     "value": 1052.5262749806245,
+     "worlds": [
+      1191.9425873545158,
+      1063.9849665343872,
+      917.6121725160698,
+      1036.5653735175258
+     ]
+    },
+    {
+     "trial": 405,
+     "t": {
+      "speed": 0.26,
+      "scent": 0.5,
+      "sense_distance": 0.19,
+      "outside": 0.34,
+      "rules": []
+     },
+     "value": 1052.5262749806245,
+     "worlds": [
+      1191.9425873545158,
+      1063.9849665343872,
+      917.6121725160698,
+      1036.5653735175258
+     ]
+    },
+    {
+     "trial": 461,
+     "t": {
+      "speed": 0.26,
+      "scent": 0.5,
+      "sense_distance": 0.19,
+      "outside": 0.34,
+      "rules": []
+     },
+     "value": 1052.5262749806245,
+     "worlds": [
+      1191.9425873545158,
+      1063.9849665343872,
+      917.6121725160698,
+      1036.5653735175258
+     ]
+    },
+    {
+     "trial": 463,
+     "t": {
+      "speed": 0.26,
+      "scent": 0.5,
+      "sense_distance": 0.19,
+      "outside": 0.34,
+      "rules": []
+     },
+     "value": 1052.5262749806245,
+     "worlds": [
+      1191.9425873545158,
+      1063.9849665343872,
+      917.6121725160698,
+      1036.5653735175258
+     ]
+    },
+    {
+     "trial": 476,
+     "t": {
+      "speed": 0.26,
+      "scent": 0.5,
+      "sense_distance": 0.19,
+      "outside": 0.34,
+      "rules": []
+     },
+     "value": 1052.5262749806245,
+     "worlds": [
+      1191.9425873545158,
+      1063.9849665343872,
+      917.6121725160698,
+      1036.5653735175258
+     ]
+    },
+    {
+     "trial": 454,
+     "t": {
+      "speed": 0.26,
+      "scent": 0.28,
+      "sense_distance": 0.08,
+      "outside": 0.33,
+      "rules": []
+     },
+     "value": 1052.712086390836,
+     "worlds": [
+      1207.8134863300932,
+      1092.6890239576153,
+      879.1840677183563,
+      1031.161767557279
+     ]
+    },
+    {
+     "trial": 311,
+     "t": {
+      "speed": 0.26,
+      "scent": 0.2,
+      "sense_distance": 0.31,
+      "outside": 0.33,
+      "rules": []
+     },
+     "value": 1046.8118366762128,
+     "worlds": [
+      1194.5621926449455,
+      1050.4189825466356,
+      896.4760320477866,
+      1045.790139465484
+     ]
+    },
+    {
+     "trial": 403,
+     "t": {
+      "speed": 0.26,
+      "scent": 0.2,
+      "sense_distance": 0.31,
+      "outside": 0.33,
+      "rules": []
+     },
+     "value": 1046.8118366762128,
+     "worlds": [
+      1194.5621926449455,
+      1050.4189825466356,
+      896.4760320477866,
+      1045.790139465484
+     ]
+    },
+    {
+     "trial": 471,
+     "t": {
+      "speed": 0.4,
+      "scent": 0.47,
+      "sense_distance": 0.04,
+      "outside": 0.39,
+      "rules": []
+     },
+     "value": 1078.2677341674048,
+     "worlds": [
+      1121.261825473457,
+      1120.7676266047044,
+      994.2694534536631,
+      1076.772031137795
+     ]
+    },
+    {
+     "trial": 456,
+     "t": {
+      "speed": 0.26,
+      "scent": 0.25,
+      "sense_distance": 0.31,
+      "outside": 0.33,
+      "rules": []
+     },
+     "value": 1040.7452676648693,
+     "worlds": [
+      1182.1536877615288,
+      1057.355508866677,
+      880.5933001261678,
+      1042.8785739051043
+     ]
+    }
+   ]
+  },
+  "rules": {
+   "trials": 500,
+   "winner": {
+    "trial": 405,
+    "t": {
+     "speed": 0.41,
+     "scent": 0.5,
+     "sense_distance": 0.19,
+     "outside": 0.09,
+     "rules": [
+      {
+       "when": [
+        {
+         "sense": "store_per_ant",
+         "op": ">",
+         "limit": 1.25
+        }
+       ],
+       "outside": 0.33,
+       "hold": 60
+      },
+      {
+       "when": [
+        {
+         "sense": "hungry_larvae",
+         "op": ">",
+         "limit": 0.48
+        }
+       ],
+       "outside": 1,
+       "hold": 45
+      },
+      {
+       "when": [
+        {
+         "sense": "losses",
+         "op": "<",
+         "limit": 3.78
+        }
+       ],
+       "outside": 0.66,
+       "hold": 60
+      },
+      {
+       "when": [
+        {
+         "sense": "store_per_ant",
+         "op": ">",
+         "limit": 5.97
+        }
+       ],
+       "outside": 0.79,
+       "hold": 0
+      }
+     ]
+    },
+    "value": 1113.4343940585748,
+    "worlds": [
+     1165.016437924471,
+     1152.6564247942017,
+     1018.5218265907484,
+     1117.5428869248774
+    ],
+    "file": {
+     "format": 2,
+     "name": "best-rules",
+     "body": {
+      "speed": 0.41,
+      "scent": 0.5,
+      "sense_distance": 0.19
+     },
+     "start": {
+      "outside": 0.09
+     },
+     "nest": [
+      {
+       "if": [
+        "store_per_ant > 1.25"
+       ],
+       "do": {
+        "outside": 0.33
+       },
+       "for": 60
+      },
+      {
+       "if": [
+        "hungry_larvae > 0.48"
+       ],
+       "do": {
+        "outside": 1
+       },
+       "for": 45
+      },
+      {
+       "if": [
+        "losses < 3.78"
+       ],
+       "do": {
+        "outside": 0.66
+       },
+       "for": 60
+      },
+      {
+       "if": [
+        "store_per_ant > 5.97"
+       ],
+       "do": {
+        "outside": 0.79
+       },
+       "for": 0
+      }
+     ]
+    }
+   },
+   "perWorld": [
+    {
+     "trial": 483,
+     "t": {
+      "speed": 0.43,
+      "scent": 0.56,
+      "sense_distance": 0.19,
+      "outside": 0.3,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.24
+         }
+        ],
+        "outside": 0.14,
+        "hold": 10
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.52
+         }
+        ],
+        "outside": 1,
+        "hold": 0
+       },
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 1.76
+         }
+        ],
+        "outside": 0.67,
+        "hold": 0
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.55
+         }
+        ],
+        "outside": 0.73,
+        "hold": 30
+       }
+      ]
+     },
+     "value": 1041.0014470863139,
+     "worlds": [
+      1193.3898989865534,
+      1095.2409770261531,
+      856.4473963225282,
+      1018.9275160100206
+     ],
+     "file": {
+      "format": 2,
+      "name": "best-rules",
+      "body": {
+       "speed": 0.43,
+       "scent": 0.56,
+       "sense_distance": 0.19
+      },
+      "start": {
+       "outside": 0.3
+      },
+      "nest": [
+       {
+        "if": [
+         "hungry_larvae > 0.24"
+        ],
+        "do": {
+         "outside": 0.14
+        },
+        "for": 10
+       },
+       {
+        "if": [
+         "hungry_larvae > 0.52"
+        ],
+        "do": {
+         "outside": 1
+        },
+        "for": 0
+       },
+       {
+        "if": [
+         "store_per_ant > 1.76"
+        ],
+        "do": {
+         "outside": 0.67
+        },
+        "for": 0
+       },
+       {
+        "if": [
+         "hungry_larvae > 0.55"
+        ],
+        "do": {
+         "outside": 0.73
+        },
+        "for": 30
+       }
+      ]
+     }
+    },
+    {
+     "trial": 405,
+     "t": {
+      "speed": 0.41,
+      "scent": 0.5,
+      "sense_distance": 0.19,
+      "outside": 0.09,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 1.25
+         }
+        ],
+        "outside": 0.33,
+        "hold": 60
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.48
+         }
+        ],
+        "outside": 1,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "losses",
+          "op": "<",
+          "limit": 3.78
+         }
+        ],
+        "outside": 0.66,
+        "hold": 60
+       },
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 5.97
+         }
+        ],
+        "outside": 0.79,
+        "hold": 0
+       }
+      ]
+     },
+     "value": 1113.4343940585748,
+     "worlds": [
+      1165.016437924471,
+      1152.6564247942017,
+      1018.5218265907484,
+      1117.5428869248774
+     ],
+     "file": {
+      "format": 2,
+      "name": "best-rules",
+      "body": {
+       "speed": 0.41,
+       "scent": 0.5,
+       "sense_distance": 0.19
+      },
+      "start": {
+       "outside": 0.09
+      },
+      "nest": [
+       {
+        "if": [
+         "store_per_ant > 1.25"
+        ],
+        "do": {
+         "outside": 0.33
+        },
+        "for": 60
+       },
+       {
+        "if": [
+         "hungry_larvae > 0.48"
+        ],
+        "do": {
+         "outside": 1
+        },
+        "for": 45
+       },
+       {
+        "if": [
+         "losses < 3.78"
+        ],
+        "do": {
+         "outside": 0.66
+        },
+        "for": 60
+       },
+       {
+        "if": [
+         "store_per_ant > 5.97"
+        ],
+        "do": {
+         "outside": 0.79
+        },
+        "for": 0
+       }
+      ]
+     }
+    },
+    {
+     "trial": 452,
+     "t": {
+      "speed": 0.48,
+      "scent": 0.9,
+      "sense_distance": 0.19,
+      "outside": 0.39,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 0.91
+         }
+        ],
+        "outside": 0.38,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.46
+         }
+        ],
+        "outside": 0.8,
+        "hold": 0
+       },
+       {
+        "when": [
+         {
+          "sense": "income_per_ant",
+          "op": ">",
+          "limit": 4.52
+         }
+        ],
+        "outside": 0.77,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": "<",
+          "limit": 3.77
+         }
+        ],
+        "outside": 0.59,
+        "hold": 10
+       }
+      ]
+     },
+     "value": 1079.430686823535,
+     "worlds": [
+      1067.8935273155394,
+      1100.3579687360007,
+      1100.1197889427176,
+      1049.3514622998825
+     ],
+     "file": {
+      "format": 2,
+      "name": "best-rules",
+      "body": {
+       "speed": 0.48,
+       "scent": 0.9,
+       "sense_distance": 0.19
+      },
+      "start": {
+       "outside": 0.39
+      },
+      "nest": [
+       {
+        "if": [
+         "store_per_ant > 0.91"
+        ],
+        "do": {
+         "outside": 0.38
+        },
+        "for": 45
+       },
+       {
+        "if": [
+         "hungry_larvae > 0.46"
+        ],
+        "do": {
+         "outside": 0.8
+        },
+        "for": 0
+       },
+       {
+        "if": [
+         "income_per_ant > 4.52"
+        ],
+        "do": {
+         "outside": 0.77
+        },
+        "for": 45
+       },
+       {
+        "if": [
+         "store_per_ant < 3.77"
+        ],
+        "do": {
+         "outside": 0.59
+        },
+        "for": 10
+       }
+      ]
+     }
+    },
+    {
+     "trial": 356,
+     "t": {
+      "speed": 0.5,
+      "scent": 0.02,
+      "sense_distance": 0.39,
+      "outside": 0.41,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 3.3
+         }
+        ],
+        "outside": 0.14,
+        "hold": 45
+       }
+      ]
+     },
+     "value": 1058.4752879116722,
+     "worlds": [
+      1179.9551657647226,
+      1130.722003148394,
+      774.243989948564,
+      1148.9799927850083
+     ],
+     "file": {
+      "format": 2,
+      "name": "best-rules",
+      "body": {
+       "speed": 0.5,
+       "scent": 0.02,
+       "sense_distance": 0.39
+      },
+      "start": {
+       "outside": 0.41
+      },
+      "nest": [
+       {
+        "if": [
+         "store_per_ant > 3.3"
+        ],
+        "do": {
+         "outside": 0.14
+        },
+        "for": 45
+       }
+      ]
+     }
+    }
+   ],
+   "finalists": [
+    {
+     "trial": 405,
+     "t": {
+      "speed": 0.41,
+      "scent": 0.5,
+      "sense_distance": 0.19,
+      "outside": 0.09,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 1.25
+         }
+        ],
+        "outside": 0.33,
+        "hold": 60
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.48
+         }
+        ],
+        "outside": 1,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "losses",
+          "op": "<",
+          "limit": 3.78
+         }
+        ],
+        "outside": 0.66,
+        "hold": 60
+       },
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 5.97
+         }
+        ],
+        "outside": 0.79,
+        "hold": 0
+       }
+      ]
+     },
+     "value": 1113.4343940585748,
+     "worlds": [
+      1165.016437924471,
+      1152.6564247942017,
+      1018.5218265907484,
+      1117.5428869248774
+     ]
+    },
+    {
+     "trial": 398,
+     "t": {
+      "speed": 0.56,
+      "scent": 0.67,
+      "sense_distance": 0.19,
+      "outside": 0.31,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.24
+         }
+        ],
+        "outside": 0.28,
+        "hold": 10
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.39
+         }
+        ],
+        "outside": 0.86,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "income_per_ant",
+          "op": ">",
+          "limit": 4.45
+         }
+        ],
+        "outside": 0.73,
+        "hold": 5
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.4
+         }
+        ],
+        "outside": 0.83,
+        "hold": 30
+       }
+      ]
+     },
+     "value": 1079.0390833349393,
+     "worlds": [
+      1141.3228611342836,
+      1092.6087546817207,
+      995.2469585853936,
+      1086.9777589383593
+     ]
+    },
+    {
+     "trial": 356,
+     "t": {
+      "speed": 0.5,
+      "scent": 0.02,
+      "sense_distance": 0.39,
+      "outside": 0.41,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 3.3
+         }
+        ],
+        "outside": 0.14,
+        "hold": 45
+       }
+      ]
+     },
+     "value": 1058.4752879116722,
+     "worlds": [
+      1179.9551657647226,
+      1130.722003148394,
+      774.243989948564,
+      1148.9799927850083
+     ]
+    },
+    {
+     "trial": 462,
+     "t": {
+      "speed": 0.44,
+      "scent": 0.75,
+      "sense_distance": 0.2,
+      "outside": 0.65,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 0.3
+         }
+        ],
+        "outside": 0.36,
+        "hold": 60
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.61
+         }
+        ],
+        "outside": 1,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "income_per_ant",
+          "op": ">",
+          "limit": 3.41
+         }
+        ],
+        "outside": 0.78,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.17
+         }
+        ],
+        "outside": 0.72,
+        "hold": 30
+       }
+      ]
+     },
+     "value": 1066.068638512896,
+     "worlds": [
+      1113.985371740022,
+      1090.8628244824056,
+      990.5394725971508,
+      1068.8868852320065
+     ]
+    },
+    {
+     "trial": 441,
+     "t": {
+      "speed": 0.37,
+      "scent": 1.1,
+      "sense_distance": 0.18,
+      "outside": 0.26,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": "<",
+          "limit": 3.73
+         }
+        ],
+        "outside": 0.37,
+        "hold": 10
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.25
+         },
+         {
+          "sense": "income_per_ant",
+          "op": ">",
+          "limit": 4.69
+         }
+        ],
+        "outside": 0.02,
+        "hold": 30
+       },
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 4.15
+         },
+         {
+          "sense": "losses",
+          "op": "<",
+          "limit": 5.28
+         }
+        ],
+        "outside": 0.39,
+        "hold": 30
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": "<",
+          "limit": 0.52
+         }
+        ],
+        "outside": 0.69,
+        "hold": 20
+       }
+      ]
+     },
+     "value": 1076.287373172703,
+     "worlds": [
+      1095.187008611602,
+      1083.8755926690544,
+      1068.9860360537994,
+      1057.1008553563559
+     ]
+    },
+    {
+     "trial": 492,
+     "t": {
+      "speed": 0.33,
+      "scent": 1.04,
+      "sense_distance": 0.16,
+      "outside": 0.31,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 0.2
+         }
+        ],
+        "outside": 0.35,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.39
+         }
+        ],
+        "outside": 0.81,
+        "hold": 0
+       },
+       {
+        "when": [
+         {
+          "sense": "income_per_ant",
+          "op": ">",
+          "limit": 4.14
+         }
+        ],
+        "outside": 0.82,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.4
+         }
+        ],
+        "outside": 0.71,
+        "hold": 30
+       }
+      ]
+     },
+     "value": 1054.0191174660004,
+     "worlds": [
+      1134.7706563991435,
+      1065.6146651907595,
+      979.6137340933291,
+      1036.07741418077
+     ]
+    },
+    {
+     "trial": 457,
+     "t": {
+      "speed": 0.44,
+      "scent": 0.67,
+      "sense_distance": 0.19,
+      "outside": 0.6,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 0.91
+         }
+        ],
+        "outside": 0.25,
+        "hold": 20
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.66
+         }
+        ],
+        "outside": 0.83,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "income_per_ant",
+          "op": ">",
+          "limit": 2.98
+         }
+        ],
+        "outside": 0.94,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.23
+         }
+        ],
+        "outside": 0.71,
+        "hold": 30
+       }
+      ]
+     },
+     "value": 1069.7642237015432,
+     "worlds": [
+      1183.692288920891,
+      1136.4445502945728,
+      911.949329313955,
+      1046.9707262767536
+     ]
+    },
+    {
+     "trial": 452,
+     "t": {
+      "speed": 0.48,
+      "scent": 0.9,
+      "sense_distance": 0.19,
+      "outside": 0.39,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 0.91
+         }
+        ],
+        "outside": 0.38,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.46
+         }
+        ],
+        "outside": 0.8,
+        "hold": 0
+       },
+       {
+        "when": [
+         {
+          "sense": "income_per_ant",
+          "op": ">",
+          "limit": 4.52
+         }
+        ],
+        "outside": 0.77,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": "<",
+          "limit": 3.77
+         }
+        ],
+        "outside": 0.59,
+        "hold": 10
+       }
+      ]
+     },
+     "value": 1079.430686823535,
+     "worlds": [
+      1067.8935273155394,
+      1100.3579687360007,
+      1100.1197889427176,
+      1049.3514622998825
+     ]
+    },
+    {
+     "trial": 419,
+     "t": {
+      "speed": 0.32,
+      "scent": 0.67,
+      "sense_distance": 0.19,
+      "outside": 0.39,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 0.91
+         }
+        ],
+        "outside": 0.45,
+        "hold": 60
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.48
+         }
+        ],
+        "outside": 0.86,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "losses",
+          "op": "<",
+          "limit": 0
+         }
+        ],
+        "outside": 0.66,
+        "hold": 60
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0
+         }
+        ],
+        "outside": 0.93,
+        "hold": 30
+       }
+      ]
+     },
+     "value": 1058.1114020851219,
+     "worlds": [
+      1065.8875373628537,
+      1102.5136180001982,
+      1029.1124590856898,
+      1034.9319938917458
+     ]
+    },
+    {
+     "trial": 453,
+     "t": {
+      "speed": 0.29,
+      "scent": 1.27,
+      "sense_distance": 0.39,
+      "outside": 0.29,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "losses",
+          "op": ">",
+          "limit": 8.86
+         }
+        ],
+        "outside": 0.15,
+        "hold": 60
+       },
+       {
+        "when": [
+         {
+          "sense": "losses",
+          "op": ">",
+          "limit": 8.92
+         }
+        ],
+        "outside": 0.29,
+        "hold": 0
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0
+         }
+        ],
+        "outside": 0.28,
+        "hold": 20
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": "<",
+          "limit": 0.06
+         }
+        ],
+        "outside": 0.49,
+        "hold": 5
+       }
+      ]
+     },
+     "value": 1049.7465405210687,
+     "worlds": [
+      1152.7674158520583,
+      1072.8083858175562,
+      906.6409129614716,
+      1066.7694474531884
+     ]
+    },
+    {
+     "trial": 459,
+     "t": {
+      "speed": 0.5,
+      "scent": 0.84,
+      "sense_distance": 0.19,
+      "outside": 0.27,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 0.91
+         }
+        ],
+        "outside": 0.3,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 0.4
+         }
+        ],
+        "outside": 0.55,
+        "hold": 20
+       },
+       {
+        "when": [
+         {
+          "sense": "income_per_ant",
+          "op": ">",
+          "limit": 3.5
+         }
+        ],
+        "outside": 0.65,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.4
+         }
+        ],
+        "outside": 0.68,
+        "hold": 30
+       }
+      ]
+     },
+     "value": 1052.465647667623,
+     "worlds": [
+      1119.7617654217213,
+      1110.0688431713577,
+      935.5354315779001,
+      1044.4965504995128
+     ]
+    },
+    {
+     "trial": 464,
+     "t": {
+      "speed": 0.5,
+      "scent": 0.53,
+      "sense_distance": 0.29,
+      "outside": 0.57,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 0.91
+         }
+        ],
+        "outside": 0.25,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.31
+         }
+        ],
+        "outside": 1,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "income_per_ant",
+          "op": ">",
+          "limit": 1.31
+         }
+        ],
+        "outside": 0.71,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.12
+         }
+        ],
+        "outside": 0.88,
+        "hold": 30
+       }
+      ]
+     },
+     "value": 1043.751154436018,
+     "worlds": [
+      1148.6467369398363,
+      1107.0585847314815,
+      875.7315511655212,
+      1043.5677449072327
+     ]
+    },
+    {
+     "trial": 483,
+     "t": {
+      "speed": 0.43,
+      "scent": 0.56,
+      "sense_distance": 0.19,
+      "outside": 0.3,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.24
+         }
+        ],
+        "outside": 0.14,
+        "hold": 10
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.52
+         }
+        ],
+        "outside": 1,
+        "hold": 0
+       },
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 1.76
+         }
+        ],
+        "outside": 0.67,
+        "hold": 0
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.55
+         }
+        ],
+        "outside": 0.73,
+        "hold": 30
+       }
+      ]
+     },
+     "value": 1041.0014470863139,
+     "worlds": [
+      1193.3898989865534,
+      1095.2409770261531,
+      856.4473963225282,
+      1018.9275160100206
+     ]
+    },
+    {
+     "trial": 438,
+     "t": {
+      "speed": 0.29,
+      "scent": 1.27,
+      "sense_distance": 0.5,
+      "outside": 0.29,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": "<",
+          "limit": 0
+         },
+         {
+          "sense": "losses",
+          "op": "<",
+          "limit": 0
+         }
+        ],
+        "outside": 0.49,
+        "hold": 10
+       },
+       {
+        "when": [
+         {
+          "sense": "losses",
+          "op": ">",
+          "limit": 8.92
+         }
+        ],
+        "outside": 0.29,
+        "hold": 0
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.12
+         }
+        ],
+        "outside": 0.28,
+        "hold": 20
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": "<",
+          "limit": 0.06
+         }
+        ],
+        "outside": 0.49,
+        "hold": 5
+       }
+      ]
+     },
+     "value": 1032.1876604432578,
+     "worlds": [
+      1128.5745157325016,
+      1012.8707835155619,
+      923.6474821763868,
+      1063.6578603485805
+     ]
+    },
+    {
+     "trial": 451,
+     "t": {
+      "speed": 0.32,
+      "scent": 0.6,
+      "sense_distance": 0.19,
+      "outside": 0.39,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 0.2
+         }
+        ],
+        "outside": 0.45,
+        "hold": 60
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.42
+         }
+        ],
+        "outside": 0.86,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "losses",
+          "op": "<",
+          "limit": 5.75
+         }
+        ],
+        "outside": 0.66,
+        "hold": 60
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.1
+         }
+        ],
+        "outside": 0.87,
+        "hold": 30
+       }
+      ]
+     },
+     "value": 1059.1040670392802,
+     "worlds": [
+      1077.0788424180505,
+      1108.4241864757041,
+      1014.8589113124044,
+      1036.0543279509611
+     ]
+    },
+    {
+     "trial": 422,
+     "t": {
+      "speed": 0.43,
+      "scent": 0.67,
+      "sense_distance": 0.19,
+      "outside": 0.31,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.24
+         }
+        ],
+        "outside": 0.42,
+        "hold": 10
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.52
+         }
+        ],
+        "outside": 1,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "income_per_ant",
+          "op": ">",
+          "limit": 3.61
+         }
+        ],
+        "outside": 0.75,
+        "hold": 10
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.4
+         }
+        ],
+        "outside": 0.62,
+        "hold": 30
+       }
+      ]
+     },
+     "value": 1031.1969004525681,
+     "worlds": [
+      1080.4423109466234,
+      1059.4612885445974,
+      986.6839037284443,
+      998.2000985906078
+     ]
+    },
+    {
+     "trial": 300,
+     "t": {
+      "speed": 0.5,
+      "scent": 0.67,
+      "sense_distance": 0.19,
+      "outside": 0.56,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 0.91
+         }
+        ],
+        "outside": 0.25,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.39
+         }
+        ],
+        "outside": 0.95,
+        "hold": 0
+       },
+       {
+        "when": [
+         {
+          "sense": "income_per_ant",
+          "op": ">",
+          "limit": 1.69
+         }
+        ],
+        "outside": 0.77,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.18
+         }
+        ],
+        "outside": 0.57,
+        "hold": 30
+       }
+      ]
+     },
+     "value": 1051.45341306464,
+     "worlds": [
+      1156.8547253332965,
+      1110.9997861906602,
+      917.2978148843605,
+      1020.6613258502429
+     ]
+    },
+    {
+     "trial": 496,
+     "t": {
+      "speed": 0.5,
+      "scent": 0.43,
+      "sense_distance": 0.19,
+      "outside": 0.56,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 0.91
+         }
+        ],
+        "outside": 0.25,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.43
+         }
+        ],
+        "outside": 0.95,
+        "hold": 10
+       },
+       {
+        "when": [
+         {
+          "sense": "income_per_ant",
+          "op": ">",
+          "limit": 1.69
+         }
+        ],
+        "outside": 0.77,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.1
+         }
+        ],
+        "outside": 0.74,
+        "hold": 30
+       }
+      ]
+     },
+     "value": 1038.3528519434478,
+     "worlds": [
+      1167.3985958491128,
+      1124.067569954296,
+      830.3327551592402,
+      1031.6124868111426
+     ]
+    },
+    {
+     "trial": 353,
+     "t": {
+      "speed": 0.56,
+      "scent": 0.67,
+      "sense_distance": 0.19,
+      "outside": 0.39,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 0.91
+         }
+        ],
+        "outside": 0.25,
+        "hold": 20
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.56
+         }
+        ],
+        "outside": 0.83,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "income_per_ant",
+          "op": ">",
+          "limit": 3.65
+         }
+        ],
+        "outside": 0.84,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.32
+         }
+        ],
+        "outside": 0.63,
+        "hold": 30
+       }
+      ]
+     },
+     "value": 1026.000278280806,
+     "worlds": [
+      1131.0428160824256,
+      1104.5794860014555,
+      875.9436157528294,
+      992.4351952865136
+     ]
+    },
+    {
+     "trial": 355,
+     "t": {
+      "speed": 0.32,
+      "scent": 0.58,
+      "sense_distance": 0.16,
+      "outside": 0.3,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "losses",
+          "op": ">",
+          "limit": 3.87
+         }
+        ],
+        "outside": 0.63,
+        "hold": 30
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": "<",
+          "limit": 0.16
+         },
+         {
+          "sense": "hungry_larvae",
+          "op": "<",
+          "limit": 0.27
+         }
+        ],
+        "outside": 0.23,
+        "hold": 20
+       }
+      ]
+     },
+     "value": 980.0539932300861,
+     "worlds": [
+      1113.1874458571385,
+      1059.4337227912465,
+      810.1096263762921,
+      937.4851778956671
+     ]
+    },
+    {
+     "trial": 473,
+     "t": {
+      "speed": 0.22,
+      "scent": 0.86,
+      "sense_distance": 0.18,
+      "outside": 0.43,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": "<",
+          "limit": 3.73
+         }
+        ],
+        "outside": 0.37,
+        "hold": 20
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.04
+         },
+         {
+          "sense": "income_per_ant",
+          "op": ">",
+          "limit": 5
+         }
+        ],
+        "outside": 0.02,
+        "hold": 30
+       },
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 4.83
+         },
+         {
+          "sense": "losses",
+          "op": "<",
+          "limit": 5.44
+         }
+        ],
+        "outside": 0.39,
+        "hold": 30
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": "<",
+          "limit": 0.51
+         }
+        ],
+        "outside": 0.69,
+        "hold": 20
+       }
+      ]
+     },
+     "value": 1017.8222147508285,
+     "worlds": [
+      1133.4097712043636,
+      1011.3388207961831,
+      898.2858957144113,
+      1028.254371288356
+     ]
+    },
+    {
+     "trial": 450,
+     "t": {
+      "speed": 0.37,
+      "scent": 1.1,
+      "sense_distance": 0.18,
+      "outside": 0.3,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": "<",
+          "limit": 3.73
+         }
+        ],
+        "outside": 0.46,
+        "hold": 0
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.41
+         },
+         {
+          "sense": "income_per_ant",
+          "op": ">",
+          "limit": 4.69
+         }
+        ],
+        "outside": 0.04,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 4.09
+         },
+         {
+          "sense": "losses",
+          "op": "<",
+          "limit": 6.48
+         }
+        ],
+        "outside": 0.39,
+        "hold": 30
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": "<",
+          "limit": 0.43
+         }
+        ],
+        "outside": 0.63,
+        "hold": 20
+       }
+      ]
+     },
+     "value": 1036.353482351329,
+     "worlds": [
+      1025.0113900908848,
+      1119.1334414699015,
+      1013.3106040483693,
+      987.9584937961594
+     ]
+    },
+    {
+     "trial": 350,
+     "t": {
+      "speed": 0.49,
+      "scent": 0.67,
+      "sense_distance": 0.19,
+      "outside": 0.64,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 0.91
+         }
+        ],
+        "outside": 0.26,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.39
+         }
+        ],
+        "outside": 0.96,
+        "hold": 0
+       },
+       {
+        "when": [
+         {
+          "sense": "income_per_ant",
+          "op": ">",
+          "limit": 4.32
+         }
+        ],
+        "outside": 0.81,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.16
+         }
+        ],
+        "outside": 0.79,
+        "hold": 30
+       }
+      ]
+     },
+     "value": 1047.6818815195531,
+     "worlds": [
+      1165.235143556514,
+      1124.4546343206903,
+      887.3009258769699,
+      1013.7368223240378
+     ]
+    },
+    {
+     "trial": 482,
+     "t": {
+      "speed": 0.36,
+      "scent": 0.85,
+      "sense_distance": 0.19,
+      "outside": 0.2,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 1.25
+         }
+        ],
+        "outside": 0.43,
+        "hold": 60
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.48
+         }
+        ],
+        "outside": 1,
+        "hold": 10
+       },
+       {
+        "when": [
+         {
+          "sense": "losses",
+          "op": "<",
+          "limit": 3.09
+         }
+        ],
+        "outside": 0.66,
+        "hold": 60
+       },
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 5.97
+         }
+        ],
+        "outside": 0.79,
+        "hold": 0
+       }
+      ]
+     },
+     "value": 1059.2776097838325,
+     "worlds": [
+      1074.5452642049497,
+      1084.6466499659075,
+      1051.8065523720263,
+      1026.1119725924466
+     ]
+    },
+    {
+     "trial": 381,
+     "t": {
+      "speed": 0.32,
+      "scent": 0.46,
+      "sense_distance": 0.19,
+      "outside": 0.39,
+      "rules": [
+       {
+        "when": [
+         {
+          "sense": "store_per_ant",
+          "op": ">",
+          "limit": 0.91
+         }
+        ],
+        "outside": 0.45,
+        "hold": 60
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.48
+         }
+        ],
+        "outside": 0.86,
+        "hold": 45
+       },
+       {
+        "when": [
+         {
+          "sense": "losses",
+          "op": "<",
+          "limit": 3.78
+         }
+        ],
+        "outside": 0.66,
+        "hold": 60
+       },
+       {
+        "when": [
+         {
+          "sense": "hungry_larvae",
+          "op": ">",
+          "limit": 0.1
+         }
+        ],
+        "outside": 0.93,
+        "hold": 30
+       }
+      ]
+     },
+     "value": 1049.151901827934,
+     "worlds": [
+      1081.3176725522346,
+      1081.6367034937712,
+      990.1215609162879,
+      1043.5316703494407
+     ]
+    }
+   ]
+  }
+ },
+ "tests": {
+  "1": {
+   "pass": false,
+   "gain": {
+    "percent": 0.7322226026504441,
+    "range": [
+     -0.8745172738431478,
+     2.338962479144036
+    ],
+    "seeds": [
+     -3.4494658087784695,
+     4.251710009487364
+    ]
+   },
+   "strategy": [
+    1044.409545666194,
+    1057.21777369085,
+    1099.7545995817286,
+    1075.640310428274,
+    1092.9676509278147,
+    1076.805793339514,
+    1050.1980055541967,
+    1118.4609272800558,
+    1055.7571473549297,
+    1035.6093536654837,
+    1093.6796234294416,
+    1020.8504809890749
+   ],
+   "fixed": [
+    1071.8779538286824,
+    1062.1767866199243,
+    1066.483489687364,
+    1077.7314465523123,
+    1058.8768291787005,
+    1035.4156438703924,
+    1063.3067857720732,
+    1096.6657185512697,
+    1060.2464095928394,
+    1072.6086213199246,
+    1083.5461020078328,
+    979.2170132232584
+   ],
+   "worlds": [
+    {
+     "id": "meadow",
+     "percent": 3.7802734128906077,
+     "range": [
+      2.8744541002554724,
+      4.686092725525743
+     ],
+     "seeds": [
+      1.1023458512886293,
+      5.644202990181328
+     ]
+    },
+    {
+     "id": "far-side",
+     "percent": 4.635729306764812,
+     "range": [
+      2.9547754315882897,
+      6.316683181941335
+     ],
+     "seeds": [
+      2.0221828245893843,
+      10.465069751444883
+     ]
+    },
+    {
+     "id": "two-routes",
+     "percent": -9.6046947129589,
+     "range": [
+      -14.543278959757249,
+      -4.66611046616055
+     ],
+     "seeds": [
+      -25.95316176615658,
+      4.018645843704944
+     ]
+    },
+    {
+     "id": "feast",
+     "percent": 2.8265802613766686,
+     "range": [
+      0.09648737095301341,
+      5.556673151800323
+     ],
+     "seeds": [
+      -3.3761640241339648,
+      9.9145362508473
+     ]
+    }
+   ]
+  },
+  "2": {
+   "pass": true,
+   "maximum": 278.5349839815965,
+   "default": 994.0059626490452,
+   "bySeed": {
+    "maximum": [
+     286.63578829410613,
+     269.1477213733124,
+     269.06463290007974,
+     282.33803610125074,
+     284.97078303067997,
+     289.78843898223477,
+     281.20493483150636,
+     285.8877159745891,
+     283.95334181769357,
+     279.14885725584514,
+     275.5801694874879,
+     254.6993877303728
+    ],
+    "default": [
+     995.6988332614247,
+     995.8869636877597,
+     995.2153747722945,
+     997.4290131580927,
+     993.531260520363,
+     996.432960426482,
+     989.9108990635955,
+     991.6180068502867,
+     989.6177015698187,
+     993.9131905958236,
+     995.4097455332608,
+     993.4076023493374
+    ]
+   }
+  },
+  "3": {
+   "rules": {
+    "pass": true,
+    "loss": {
+     "percent": 42.00384469712381,
+     "range": [
+      39.704997600462704,
+      44.30269179378492
+     ],
+     "seeds": [
+      36.655071919437894,
+      46.01912868253797
+     ]
+    },
+    "without": [
+     579.457568451325,
+     597.3723235093034,
+     615.0952270130538,
+     580.6400118110357,
+     623.9232388367802,
+     596.9748820289456,
+     601.4033273134722,
+     667.165601730574,
+     594.1283067069213,
+     651.3949328012193,
+     681.6783375898709,
+     646.6570029926017
+    ]
+   },
+   "parts": {
+    "speed": {
+     "pass": true,
+     "values": [
+      0,
+      0.2,
+      0.4,
+      0.6,
+      0.8,
+      1
+     ],
+     "best": [
+      0.2,
+      0.4,
+      0.4,
+      0.4
+     ],
+     "scores": [
+      [
+       1026.2798587540328,
+       1197.4728504092254,
+       1178.8260368138854,
+       1074.9849335347578,
+       978.4854994530943,
+       868.6950853720704
+      ],
+      [
+       698.7936546231194,
+       1015.8978980638973,
+       1171.707722498987,
+       1118.5506762484422,
+       1011.7554657469085,
+       911.2973114507968
+      ],
+      [
+       635.1372913066207,
+       798.689044156129,
+       1003.423302421727,
+       966.2714490534454,
+       906.3706353512729,
+       764.1359642049209
+      ],
+      [
+       832.8376480443308,
+       1014.7561875655587,
+       1108.5997201019009,
+       1039.9258223915901,
+       934.3311569363781,
+       814.8288035636923
+      ]
+     ]
+    },
+    "scent": {
+     "pass": false,
+     "values": [
+      0,
+      0.4,
+      0.8,
+      1.2,
+      1.6,
+      2
+     ],
+     "best": [
+      0.4,
+      0.4,
+      0.4,
+      0.4
+     ],
+     "scores": [
+      [
+       1166.2689162030786,
+       1184.293528302995,
+       1142.472244431592,
+       1101.343136438409,
+       1062.0039281493475,
+       999.4559687006603
+      ],
+      [
+       1066.6998344074266,
+       1157.1340639487364,
+       1137.5217021095516,
+       1092.1184366490252,
+       1048.1745035055335,
+       960.211706315405
+      ],
+      [
+       550.2430031587804,
+       1027.9805824651535,
+       1016.9093047754599,
+       976.6852059571906,
+       974.5706338346477,
+       945.0386483977503
+      ],
+      [
+       1060.1131931673608,
+       1105.2762789317862,
+       1102.8791774110216,
+       1062.4097214304977,
+       1000.2956778142683,
+       946.9057151705861
+      ]
+     ]
+    },
+    "sense_distance": {
+     "pass": true,
+     "values": [
+      0,
+      0.2,
+      0.4,
+      0.6,
+      0.8,
+      1
+     ],
+     "best": [
+      0,
+      0.2,
+      0.4,
+      0.4
+     ],
+     "scores": [
+      [
+       1174.418220101529,
+       1163.922960313277,
+       1144.3167494783681,
+       1097.7980592789027,
+       1053.7182726190308,
+       991.9485670335697
+      ],
+      [
+       1150.2937534080882,
+       1156.3395146178075,
+       1115.4968742753301,
+       1064.4830853948927,
+       1023.0048683412192,
+       951.8113416083448
+      ],
+      [
+       878.1644797730956,
+       1004.6692326240274,
+       1014.6939917407902,
+       990.6268334794657,
+       863.8851486177804,
+       823.4395411897881
+      ],
+      [
+       1076.8591853169835,
+       1123.988766585209,
+       1131.7642544929315,
+       1097.4100187318716,
+       1024.1510364475948,
+       963.3370311397117
+      ]
+     ]
+    }
+   },
+   "pass": false
+  },
+  "5": {
+   "pass": true,
+   "hashes": [
+    [
+     "13742777970276362097",
+     "13742777970276362097"
+    ],
+    [
+     "3234443859440451262",
+     "3234443859440451262"
+    ],
+    [
+     "13615818619169341726",
+     "13615818619169341726"
+    ],
+    [
+     "17800532633277498331",
+     "17800532633277498331"
+    ],
+    [
+     "18418035910443712407",
+     "18418035910443712407"
+    ],
+    [
+     "5192041642269699489",
+     "5192041642269699489"
+    ],
+    [
+     "9132179140151590373",
+     "9132179140151590373"
+    ],
+    [
+     "5077343059538793850",
+     "5077343059538793850"
+    ]
+   ]
+  },
+  "6": {
+   "pass": false,
+   "strategy": 24,
+   "fixed": 13,
+   "draws": 11,
+   "pairs": [
+    {
+     "seed": 720101,
+     "world": "meadow",
+     "side": "a",
+     "by": 0.038689065073912454
+    },
+    {
+     "seed": 720101,
+     "world": "far-side",
+     "side": "a",
+     "by": 0.0315739144148679
+    },
+    {
+     "seed": 720101,
+     "world": "two-routes",
+     "side": "b",
+     "by": 0.13381355720637256
+    },
+    {
+     "seed": 720101,
+     "world": "feast",
+     "side": null,
+     "by": 0.007666706382595034
+    },
+    {
+     "seed": 720102,
+     "world": "meadow",
+     "side": "a",
+     "by": 0.020495759668300195
+    },
+    {
+     "seed": 720102,
+     "world": "far-side",
+     "side": "a",
+     "by": 0.03562094784920533
+    },
+    {
+     "seed": 720102,
+     "world": "two-routes",
+     "side": "b",
+     "by": 0.11518747256504769
+    },
+    {
+     "seed": 720102,
+     "world": "feast",
+     "side": "b",
+     "by": 0.035738455694262594
+    },
+    {
+     "seed": 720103,
+     "world": "meadow",
+     "side": null,
+     "by": 0.01756145244338625
+    },
+    {
+     "seed": 720103,
+     "world": "far-side",
+     "side": "a",
+     "by": 0.02207293820778755
+    },
+    {
+     "seed": 720103,
+     "world": "two-routes",
+     "side": "b",
+     "by": 0.08444312057662984
+    },
+    {
+     "seed": 720103,
+     "world": "feast",
+     "side": "a",
+     "by": 0.05679062001427071
+    },
+    {
+     "seed": 720104,
+     "world": "meadow",
+     "side": "a",
+     "by": 0.022313932284446336
+    },
+    {
+     "seed": 720104,
+     "world": "far-side",
+     "side": "a",
+     "by": 0.04773029651237559
+    },
+    {
+     "seed": 720104,
+     "world": "two-routes",
+     "side": "b",
+     "by": 0.08292850063655677
+    },
+    {
+     "seed": 720104,
+     "world": "feast",
+     "side": "a",
+     "by": 0.03082417835636342
+    },
+    {
+     "seed": 720105,
+     "world": "meadow",
+     "side": null,
+     "by": 0.014000181254931077
+    },
+    {
+     "seed": 720105,
+     "world": "far-side",
+     "side": "a",
+     "by": 0.02132956036082212
+    },
+    {
+     "seed": 720105,
+     "world": "two-routes",
+     "side": "b",
+     "by": 0.1632000350268119
+    },
+    {
+     "seed": 720105,
+     "world": "feast",
+     "side": "a",
+     "by": 0.05859295286647592
+    },
+    {
+     "seed": 720106,
+     "world": "meadow",
+     "side": "a",
+     "by": 0.04589268099810795
+    },
+    {
+     "seed": 720106,
+     "world": "far-side",
+     "side": "a",
+     "by": 0.04977812852130703
+    },
+    {
+     "seed": 720106,
+     "world": "two-routes",
+     "side": "b",
+     "by": 0.1969481918124929
+    },
+    {
+     "seed": 720106,
+     "world": "feast",
+     "side": null,
+     "by": 0.01956731704683401
+    },
+    {
+     "seed": 720107,
+     "world": "meadow",
+     "side": null,
+     "by": 0.0005374637172101959
+    },
+    {
+     "seed": 720107,
+     "world": "far-side",
+     "side": "a",
+     "by": 0.04473208297002129
+    },
+    {
+     "seed": 720107,
+     "world": "two-routes",
+     "side": "b",
+     "by": 0.036796999934033625
+    },
+    {
+     "seed": 720107,
+     "world": "feast",
+     "side": "a",
+     "by": 0.03263955535171248
+    },
+    {
+     "seed": 720108,
+     "world": "meadow",
+     "side": "a",
+     "by": 0.04094435176241551
+    },
+    {
+     "seed": 720108,
+     "world": "far-side",
+     "side": "a",
+     "by": 0.08423272545285854
+    },
+    {
+     "seed": 720108,
+     "world": "two-routes",
+     "side": "b",
+     "by": 0.20025190378797908
+    },
+    {
+     "seed": 720108,
+     "world": "feast",
+     "side": "a",
+     "by": 0.023716562529213725
+    },
+    {
+     "seed": 720109,
+     "world": "meadow",
+     "side": "a",
+     "by": 0.03291371606074267
+    },
+    {
+     "seed": 720109,
+     "world": "far-side",
+     "side": "a",
+     "by": 0.07342212136368076
+    },
+    {
+     "seed": 720109,
+     "world": "two-routes",
+     "side": "b",
+     "by": 0.2033253584291368
+    },
+    {
+     "seed": 720109,
+     "world": "feast",
+     "side": "b",
+     "by": 0.04445672193872574
+    },
+    {
+     "seed": 720110,
+     "world": "meadow",
+     "side": null,
+     "by": 0.010510060561651713
+    },
+    {
+     "seed": 720110,
+     "world": "far-side",
+     "side": "a",
+     "by": 0.05299100493192577
+    },
+    {
+     "seed": 720110,
+     "world": "two-routes",
+     "side": "b",
+     "by": 0.12491447282456503
+    },
+    {
+     "seed": 720110,
+     "world": "feast",
+     "side": null,
+     "by": 0.01618002811609731
+    },
+    {
+     "seed": 720111,
+     "world": "meadow",
+     "side": "a",
+     "by": 0.037404791796792125
+    },
+    {
+     "seed": 720111,
+     "world": "far-side",
+     "side": null,
+     "by": 0.013139003708762864
+    },
+    {
+     "seed": 720111,
+     "world": "two-routes",
+     "side": "b",
+     "by": 0.09596487270934007
+    },
+    {
+     "seed": 720111,
+     "world": "feast",
+     "side": "a",
+     "by": 0.04413524260517043
+    },
+    {
+     "seed": 720112,
+     "world": "meadow",
+     "side": null,
+     "by": 0.00979834043885508
+    },
+    {
+     "seed": 720112,
+     "world": "far-side",
+     "side": "a",
+     "by": 0.055374289765820484
+    },
+    {
+     "seed": 720112,
+     "world": "two-routes",
+     "side": null,
+     "by": 0.01878577036065021
+    },
+    {
+     "seed": 720112,
+     "world": "feast",
+     "side": null,
+     "by": 0.014095334559690809
+    }
+   ]
+  }
+ },
+ "matches": 4916,
+ "cpuHours": 3.615333487499993,
+ "perWorld": {
+  "worlds": [
+   {
+    "id": "meadow",
+    "trial": 483,
+    "values": [
+     1163.5256206392507,
+     1169.9918585328733,
+     1233.0341195914957,
+     1155.6088618990943,
+     1166.1504730864951,
+     1164.7272949548694,
+     1168.0210812383546,
+     1137.038816051807,
+     1173.3935543367652,
+     1157.8650721776544,
+     1206.0925269769787,
+     1146.2133490427339
+    ],
+    "single": [
+     1175.7862724906154,
+     1180.6880485840304,
+     1193.9127053166405,
+     1159.9659762745348,
+     1156.7213842458439,
+     1155.7629115534712,
+     1131.7944034653467,
+     1155.853078231334,
+     1175.2762436779499,
+     1143.504125314266,
+     1184.2248461246218,
+     1155.9153751532415
+    ],
+    "gain": {
+     "percent": 0.5172536423734859,
+     "range": [
+      -0.5231319437279918,
+      1.5576392284749638
+     ],
+     "seeds": [
+      -1.6277382077241256,
+      3.27673992417056
+     ]
+    }
+   },
+   {
+    "id": "far-side",
+    "trial": 405,
+    "values": [
+     1150.9469871373892,
+     1104.4367437769959,
+     1169.5701186602776,
+     1149.8936938227325,
+     1145.6775808490052,
+     1175.161533938676,
+     1126.674959380367,
+     1147.6214225870065,
+     1098.3029279427712,
+     1238.238327894515,
+     1136.6190426302642,
+     1120.2076543228939
+    ],
+    "single": [
+     1150.9469871373892,
+     1104.4367437769959,
+     1169.5701186602776,
+     1149.8936938227325,
+     1145.6775808490052,
+     1175.161533938676,
+     1126.674959380367,
+     1147.6214225870065,
+     1098.3029279427712,
+     1238.238327894515,
+     1136.6190426302642,
+     1120.2076543228939
+    ],
+    "gain": {
+     "percent": 0,
+     "range": [
+      0,
+      0
+     ],
+     "seeds": [
+      0,
+      0
+     ]
+    }
+   },
+   {
+    "id": "two-routes",
+    "trial": 452,
+    "values": [
+     989.3557093373719,
+     912.831622960462,
+     1045.050565324844,
+     1028.853007986454,
+     1062.4376117876018,
+     1084.067731698016,
+     1016.1560845281841,
+     1090.7454243245995,
+     1117.2897291261663,
+     1015.7181965404669,
+     1057.1165557071547,
+     905.4128407533175
+    ],
+    "single": [
+     775.1359977808058,
+     881.2338340121489,
+     883.5560774430243,
+     892.5158816269188,
+     834.8135175417226,
+     877.4751409810123,
+     884.887268152915,
+     1081.1135686520372,
+     906.7888827277638,
+     706.0541956357265,
+     935.2955070845,
+     758.666569925256
+    ],
+    "gain": {
+     "percent": 18.31045803593525,
+     "range": [
+      12.197418826261366,
+      24.423497245609127
+     ],
+     "seeds": [
+      0.8909198766760085,
+      43.858389741019955
+     ]
+    }
+   },
+   {
+    "id": "feast",
+    "trial": 356,
+    "values": [
+     1175.0912345026036,
+     1085.3551580157157,
+     1152.9920535813608,
+     1116.108446129445,
+     1175.6458946403397,
+     1100.1808662742042,
+     1158.8689490184286,
+     1182.8330827648683,
+     1095.4478948834192,
+     1168.2039475484219,
+     1163.8171032659616,
+     1022.8481555092048
+    ],
+    "single": [
+     1075.768925255965,
+     1062.512468390225,
+     1151.9794969069724,
+     1100.18568998891,
+     1234.6581210746867,
+     1098.8235868848963,
+     1057.4353912181587,
+     1089.2556396498462,
+     1042.6605350712337,
+     1054.6407658174273,
+     1118.5790978783798,
+     1048.6123245549077
+    ],
+    "gain": {
+     "percent": 3.5194274852004623,
+     "range": [
+      0.30388107634122935,
+      6.734973894059697
+     ],
+     "seeds": [
+      -4.779641054236198,
+      10.767949183433505
+     ]
+    }
+   }
+  ],
+  "average": {
+   "percent": 4.761660061580833,
+   "range": [
+    3.18104622991502,
+    6.342273893246646
+   ],
+   "seeds": [
+    1.0344200034097943,
+    10.563542322940197
+   ]
+  }
+ }
+}

@@ -467,6 +467,11 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
         w.nurses = value == 1.0f32
         return true
     }
+    if key == 25u32 {
+        if w.tick != 0u32 || value < MEAL_DEFAULT || value > 1.0f32 { return false }
+        w.meal = value
+        return true
+    }
     false
 }
 
@@ -603,6 +608,11 @@ priv fn compute_hash(w: World) -> u64 {
         h = hash_u64(h, 24u64)
         h = hash_u64(h, w.waiting[0].to_u64())
         h = hash_u64(h, w.waiting[1].to_u64())
+    }
+    // Likewise key 25 at its default.
+    if w.meal != MEAL_DEFAULT {
+        h = hash_u64(h, 25u64)
+        h = hash_f32(h, w.meal)
     }
     h
 }

@@ -117,6 +117,15 @@ node arena/tune.mjs --brain 0 --steps 12 --out arena/entries/my-tuned.json
 node --test arena/test/arena.test.mjs
 ```
 
+## Strategies with rules
+
+Entry format 2 is a body and up to 4 if-then rules that set the share of ants outside. It is described in
+[scoring/README.md](scoring/README.md#strategies-entry-format-2). The page and `arena/cli.mjs` do not read it yet.
+Format 1, above, is unchanged.
+
+`node arena/strategies-pass.mjs` searches for the best strategy and the best fixed setup and compares them on new seeds
+(the pass test of issue 72). It takes CPU hours. The plan and the pass rules are at the top of the file.
+
 ## How the score and ranking work
 
 - **Match:** two colonies share one world and its food for a fixed number of ticks (default `5400` ticks = 180 simulated seconds, matching one average prototype adult lifespan). World settings and mutation rate are identical for both colonies. Each colony has one queen who lays every egg; a setup's `genes` are all her gene sets. A results file made when workers bred by default does not replay to the same result on this engine.

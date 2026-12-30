@@ -75,6 +75,7 @@ export const GLOSSARY = [
       setting("crew-hold"),
       setting("body-price"),
       setting("nurses"),
+      setting("meal-price"),
       setting("walking"),
       setting("food-places"),
       setting("scent-view"),
