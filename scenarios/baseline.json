@@ -16,7 +16,7 @@
     "turn-at-edges": "pass",
     "foreign-scent": "pass",
     "nurses": "known-failure",
-    "nest-walk": "known-failure",
-    "nest-room": "known-failure"
+    "nest-walk": "pass",
+    "nest-room": "pass"
   }
 }
