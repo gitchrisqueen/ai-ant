@@ -1914,6 +1914,23 @@ button.term-link:hover:not(:disabled) {
   display: none;
 }
 
+.nest-mode-switch button {
+  padding: 4px 8px;
+}
+
+.nest-3d-note,
+.nest-mode-status {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.nest-3d-note[hidden],
+.nest-mode-status:empty {
+  display: none;
+}
+
 /* Shows or hides a panel, so it is marked but not filled like a chosen tool */
 .nest-toggle[aria-pressed="true"] {
   background: var(--btn-bg);
@@ -1958,6 +1975,18 @@ button.term-link:hover:not(:disabled) {
   height: 100%;
 }
 
+.nest-canvas-3d {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.nest-canvas-3d[hidden] {
+  display: none;
+}
+
 .nest-frame.is-farm {
   overflow: hidden;
 }
@@ -1988,7 +2017,8 @@ button.term-link:hover:not(:disabled) {
     column-gap: 4px;
   }
 
-  .workspace.has-settings .nest-switch button {
+  .workspace.has-settings .nest-switch button,
+  .workspace.has-settings .nest-mode-switch button {
     padding-inline: 6px;
   }
 
@@ -2010,6 +2040,7 @@ button.term-link:hover:not(:disabled) {
   position: absolute;
   right: 6px;
   top: 6px;
+  z-index: 2;
   display: flex;
   gap: 4px;
 }
@@ -2162,7 +2193,9 @@ button.term-link:hover:not(:disabled) {
   .first-steps p,
   .first-steps strong,
   .nest-hint,
-  .nest-note {
+  .nest-note,
+  .nest-3d-note,
+  .nest-mode-status {
     font-size: 16px;
   }
 
@@ -2182,7 +2215,9 @@ button.term-link:hover:not(:disabled) {
 #field-help,
 #inheritance-note,
 .nest-note,
-.nest-hint {
+.nest-hint,
+.nest-3d-note,
+.nest-mode-status {
   max-width: 60ch;
 }
 

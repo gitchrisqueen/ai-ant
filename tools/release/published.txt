@@ -33,6 +33,7 @@ simulation/camera.js
 simulation/charts.js
 simulation/engine.js
 simulation/farm.js
+simulation/farm3d.js
 simulation/flags.js
 simulation/food.js
 simulation/gl.js
