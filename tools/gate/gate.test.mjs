@@ -10,7 +10,7 @@ import { after, test } from "node:test";
 import { compare } from "../../scenarios/check-baseline.mjs";
 import { loadEngine } from "../../scenarios/host.mjs";
 import { ALL_SCENARIOS, FULL_SEEDS } from "../../scenarios/scenarios.mjs";
-import { changedFiles, decide } from "./behaviour-needed.mjs";
+import { bloodNote, changedFiles, decide } from "./behaviour-needed.mjs";
 import { check, serve } from "./browser-check.mjs";
 import { firstDifference, INPUTS, verdict, WORLDS } from "./defaults-check.mjs";
 import { isPureRevert } from "./revert.mjs";
@@ -67,18 +67,78 @@ test("the checker refuses results of an older module", () => {
   assert.equal(check().status, 0, check().stdout);
 });
 
-test("behaviour runs for the engine, and fails when the change cannot be listed", () => {
-  assert.deepEqual(changedFiles("0".repeat(40), "HEAD"), null);
-  assert.deepEqual(changedFiles("f".repeat(40), "HEAD"), null);
-  const cli = spawnSync(process.execPath, ["tools/gate/behaviour-needed.mjs", "f".repeat(40), "HEAD"], { encoding: "utf8" });
-  assert.equal(cli.status, 1);
-  assert.match(cli.stderr, /cannot list/);
-  for (const file of ["core/step.blood", "dev", "Dockerfile", "bench/Dockerfile"]) assert.equal(decide([file]).engine, true, file);
-  assert.equal(decide(["arena/index.js"]).run, true);
-  assert.equal(decide(["scenarios/lib.mjs"]).engine, false);
-  assert.equal(decide(["web/app.js", "README.md"]).run, false);
+const runsAll = { run: true, engine: true, tools: true };
+const flags = (files) => {
+  const { run, engine, tools } = decide(files);
+  return { run, engine, tools };
+};
+
+test("the engine, and what builds or checks it, makes everything run", () => {
+  const files = ["core/step.blood", "dev", "Dockerfile", "bench/Dockerfile", ".github/actions/toolchain/action.yml"];
+  for (const file of [...files, ".github/workflows/ci.yml", ".github/scripts/check-blood-lint.mjs"]) {
+    assert.deepEqual(flags([file]), runsAll, file);
+  }
+});
+
+test("the scenarios and the Arena run the behaviour scenarios and the tool tests, not the Blood checks", () => {
+  for (const file of ["scenarios/lib.mjs", "arena/index.js"]) {
+    assert.deepEqual(flags(["README.md", file]), { run: true, engine: false, tools: true }, file);
+  }
+});
+
+test("a file that a tool test reads runs the tool tests", () => {
+  const read = ["tools/gate/revert.mjs", ".github/dependabot.yml", ".claude/skills/release/SKILL.md", "web/build-site.mjs"];
+  for (const file of [...read, "LICENSE", "THIRD-PARTY-NOTICES.md"]) {
+    assert.deepEqual(flags([file]), { run: false, engine: false, tools: true }, file);
+  }
+});
+
+test("a page or a document change runs none of the three", () => {
+  const files = ["web/app.js", "web/home/index.html", "README.md", "docs/design.md", ".claude/skills/blood-lang/SKILL.md"];
+  assert.deepEqual(flags(files), { run: false, engine: false, tools: false });
+});
+
+test("everything runs on a push, and when the change cannot be listed", () => {
+  assert.equal(changedFiles("0".repeat(40), "HEAD"), null);
+  assert.equal(changedFiles("f".repeat(40), "HEAD"), null);
+  assert.deepEqual(flags(null), runsAll);
+  const cli = (base, event) =>
+    spawnSync(process.execPath, ["tools/gate/behaviour-needed.mjs", base, "HEAD"], {
+      encoding: "utf8",
+      env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_STEP_SUMMARY: "" },
+    });
+  const unreadable = cli("f".repeat(40), "pull_request");
+  assert.equal(unreadable.stdout, "run=true\nengine=true\ntools=true\n", unreadable.stderr);
+  assert.match(unreadable.stderr, /cannot list/);
+  // Nothing differs between HEAD and HEAD: only the push makes it run.
+  assert.equal(cli("HEAD", "push").stdout, "run=true\nengine=true\ntools=true\n");
+  assert.equal(cli("HEAD", "pull_request").stdout, "run=false\nengine=false\ntools=false\n");
+});
+
+test("the note for the job blood names what it skips", () => {
+  assert.match(bloodNote(decide(["web/app.js"])), /^Skipped: Blood check.*tests under tools\//);
+  assert.doesNotMatch(bloodNote(decide(["tools/gate/revert.mjs"])), /tests under/);
+  assert.match(bloodNote(decide(["core/step.blood"])), /^Nothing skipped/);
+});
+
+test("the job blood never puts its checks of every change behind a condition", () => {
+  const steps = readFileSync(".github/workflows/ci.yml", "utf8").split("\n  behaviour")[0].split(/\n(?=      - )/);
+  const always = ["Relative links", "Markdown lint", "Workflow files", "Secret scan"];
+  for (const name of always) {
+    const step = steps.find((text) => text.includes(`name: ${name}`));
+    assert.ok(step, name);
+    assert.doesNotMatch(step, /^\s+if:/m, name);
+  }
+});
+
+// The job `blood` leaves determinism to the job `behaviour`, so the baseline must keep requiring it.
+test("the baseline requires determinism", () => {
+  assert.equal(baseline.scenarios.determinism, "pass");
+
+test("league data runs no behaviour scenario", () => {
   assert.equal(decide(["arena/league/entries/octo/a-colony.json", "arena/league/standings.json"]).run, false);
   assert.equal(decide(["arena/league/league.mjs"]).run, true);
+});
 });
 
 test("CI fails the defaults step when the base cannot be read", () => {
@@ -99,6 +159,20 @@ test("CI accepts only the scenario runner's documented exit statuses", () => {
   assert.equal(status(0), 0);
   assert.equal(status(1), 0);
   for (const exit of [2, 3, 134]) assert.equal(status(exit), 1, `exit ${exit}`);
+});
+
+test("behaviour passes only when every job it needs did its work", () => {
+  const yml = readFileSync(".github/workflows/ci.yml", "utf8");
+  const script = yml.split("- name: Every needed job succeeded")[1].split("run: |\n")[1].split("\n      # actions/checkout")[0];
+  const status = (RUN, CHANGES, PARTS) => spawnSync("bash", ["-ec", script], { env: { ...process.env, RUN, CHANGES, PARTS } }).status;
+  assert.equal(status("true", "success", "success"), 0);
+  assert.equal(status("false", "success", "skipped"), 0);
+  for (const parts of ["skipped", "failure", "cancelled", ""]) assert.equal(status("true", "success", parts), 1, parts);
+  for (const parts of ["failure", "cancelled", "success"]) assert.equal(status("false", "success", parts), 1, parts);
+  for (const changes of ["failure", "cancelled", "skipped"]) assert.equal(status("", changes, "skipped"), 1, changes);
+  // No answer from the decision script is not a "no".
+  assert.equal(status("", "success", "skipped"), 1);
+  assert.match(yml, /^    needs: \[behaviour-changes, behaviour-part\]\n    if: always\(\)$/m);
 });
 
 const fakeEngine = (salt) => ({
@@ -188,7 +262,13 @@ test("browser check: a good site passes", { skip }, async () => {
   assert.equal(await problemsOf("good", page()), "");
 });
 
-test("browser check: a colony that nobody can see", { skip }, async () => {
+// Independent cases that mostly wait, run a few at a time. Each is its own subtest, so a failure names its case.
+const AT_ONCE = 4;
+const together = async (t, cases) => {
+  await Promise.all(Object.entries(cases).map(([name, run]) => t.test(name, run)));
+};
+
+test("browser check: a colony that nobody can see", { skip, concurrency: AT_ONCE }, async (t) => {
   const hidden = {
     visibility: "#colony-canvas { visibility: hidden; }",
     opacity: "#colony-canvas { opacity: 0; }",
@@ -196,18 +276,23 @@ test("browser check: a colony that nobody can see", { skip }, async () => {
     size: "#colony-canvas { width: 0; height: 0; }",
     outside: "#colony-canvas { position: fixed; left: -900px; }",
   };
-  for (const [name, style] of Object.entries(hidden)) {
-    assert.match(await problemsOf(`unseen-${name}`, page({ style })), /colony canvas is not visible/, name);
-  }
-  assert.match(await problemsOf("flat", page({ paint: false })), /colony canvas is one flat colour/);
   const framed = "#colony-canvas { border: 10px solid #000; padding: 5px; background: #fff; }";
-  assert.match(await problemsOf("framed", page({ paint: false, style: framed })), /colony canvas is one flat colour/);
-  assert.equal(await problemsOf("framed-good", page({ style: framed })), "");
   const scaled = (by) => framed.replace("}", `transform: scale(${by}); transform-origin: 0 0; }`);
-  assert.equal(await problemsOf("small", page({ style: scaled(0.3) })), "");
-  assert.match(await problemsOf("large", page({ paint: false, style: scaled(2) })), /colony canvas is one flat colour/);
   const covered = page({ style: "body::after { content: ''; position: fixed; inset: 0; background: #fff; }" });
-  assert.match(await problemsOf("covered", covered), /colony canvas is one flat colour/);
+  const flat = /colony canvas is one flat colour/;
+  const unseen = Object.entries(hidden).map(([name, style]) => [
+    name,
+    async () => assert.match(await problemsOf(`unseen-${name}`, page({ style })), /colony canvas is not visible/, name),
+  ]);
+  await together(t, {
+    ...Object.fromEntries(unseen),
+    flat: async () => assert.match(await problemsOf("flat", page({ paint: false })), flat),
+    framed: async () => assert.match(await problemsOf("framed", page({ paint: false, style: framed })), flat),
+    "framed-good": async () => assert.equal(await problemsOf("framed-good", page({ style: framed })), ""),
+    small: async () => assert.equal(await problemsOf("small", page({ style: scaled(0.3) })), ""),
+    large: async () => assert.match(await problemsOf("large", page({ paint: false, style: scaled(2) })), flat),
+    covered: async () => assert.match(await problemsOf("covered", covered), flat),
+  });
 });
 
 test("browser check: a page that throws", { skip }, async () => {
@@ -233,11 +318,14 @@ test("browser check: a shorter or longer commit is another build", { skip }, asy
   assert.match(await problemsOf("short", page(), { commit: "abc12345" }), /built from commit abc1234, expected abc12345/);
 });
 
-test("browser check: a home page that never gets ready, and a page that hangs", { skip }, async () => {
+test("browser check: a home page that never gets ready, and a page that hangs", { skip, concurrency: AT_ONCE }, async (t) => {
   const hung = page({ extra: "setTimeout(() => { for (;;); }, 200);" });
-  assert.match(await problemsOf("hangs", hung, undefined, { deadline: 8000 }), /did not finish within 8 s/);
   const unready = '<!doctype html><link rel="icon" href="data:,">';
-  assert.match(await problemsOf("unready", page(), undefined, { home: unready, deadline: 8000 }), /did not finish within|never said it was ready/);
+  await together(t, {
+    hangs: async () => assert.match(await problemsOf("hangs", hung, undefined, { deadline: 8000 }), /did not finish within 8 s/),
+    unready: async () =>
+      assert.match(await problemsOf("unready", page(), undefined, { home: unready, deadline: 8000 }), /did not finish within|never said it was ready/),
+  });
 });
 
 test("browser check: a clock that stands still", { skip }, async () => {
@@ -275,6 +363,9 @@ const HIDDEN = ["SOME_API_KEY", "FAKE_SECRET_TOKEN", "DOCKER_PASSWORD", "DOCKER_
 const STUBS = {
   dev: `#!/usr/bin/env bash
 set -e
+echo "dev $1 store=$AI_ANT_BLOOD_STORE"
+if [ "$AI_ANT_BLOOD_STORE" != off ]; then mkdir -p build/blood-cache; fi
+if [ -e build/blood-cache ]; then echo "dev $1 found a kept store"; fi
 mkdir -p build && echo module > build/ant.wasm
 if grep -q RESTORE web/app.js; then git show main:web/app.js > web/app.js; fi
 if grep -q STAGE web/app.js; then git show main:web/app.js > web/app.js; git add web/app.js; fi
@@ -316,6 +407,7 @@ process.exit(existsSync("arena/exit.txt") ? Number(readFileSync("arena/exit.txt"
 `,
   "scenarios/check-baseline.mjs": "\n",
   "tools/gate/browser-check.mjs": "\n",
+  "tools/gate/defaults-check.mjs": "\n",
   ".gitignore": "build/\n",
   "core/defaults.json": '{ "defaultsVersion": 1 }\n',
   "arena/loader.mjs": `import { existsSync, readFileSync } from "node:fs";
@@ -336,10 +428,12 @@ function setUp() {
   git("config", "user.name", "test");
   git("config", "user.email", "test@example.invalid");
   git("config", "commit.gpgsign", "false");
-  const real = ["verify-pr.sh", "verify-pr.mjs", "behaviour-needed.mjs", "revert.mjs"].map((name) => `tools/gate/${name}`);
-  const league = ["league/league.mjs", "cli.mjs", "index.js", "package.json", "worker.mjs", "test/fake_module.mjs", "entries/default-rules.json"].map(
-    (name) => `arena/${name}`,
-  );
+  const real = ["verify-pr.sh", "verify-pr.mjs", "lost-changes.mjs", "behaviour-needed.mjs", "revert.mjs"].map((name) => `tools/gate/${name}`);
+  const arena = ["league/league.mjs", "league/worker.mjs", "cli.mjs", "worker.mjs", "index.js", "loader.mjs", "options.js", "setup.js",
+    "package.json", "test/fake_module.mjs", "entries/default-rules.json"];
+  // The match the league plays is the Arena page's own.
+  const page = ["rounds", "worlds", "match", "route"].map((name) => `web/arena-${name}.js`);
+  const league = [...arena.map((name) => `arena/${name}`), ...page, "web/engine.js", "web/standin.js"];
   for (const path of [...real, ...league, ".github/scripts/needs-read.mjs", ".github/scripts/run-tests.mjs", "scenarios/host.mjs"]) {
     cpSync(path, join(work, path), { recursive: true });
   }
@@ -392,7 +486,7 @@ function propose({ files = {}, make, stop, fork = false, pr = {}, later, extra =
   git("push", "--quiet", "--force", "origin", "pr:refs/pull/1/head");
   git("checkout", "--quiet", "--force", "main");
   git("clean", "-qfdx");
-  const answer = { headRefOid: head, isCrossRepository: fork, baseRefName: "main", state: "OPEN", isDraft: false, ...pr };
+  const answer = { headRefOid: head, isCrossRepository: fork, baseRefName: "main", state: "OPEN", isDraft: false, body: "", ...pr };
   rmSync(join(temp, "gh-seen"), { force: true });
   const env = {
     ...process.env,
@@ -444,7 +538,7 @@ test("the gate refuses a new Arena entry mixed with any other file, as CI does",
 test("the gate plays the matches of a new entry, and passes only after they ran", () => {
   const out = gate({ files: { [ENTRY]: ENTRY_TEXT }, passes: true });
   const played = out.indexOf("### Arena: octo/a-colony");
-  assert.ok(played > 0 && out.includes("6 matches"), out);
+  assert.ok(played > 0 && out.includes("3 matches: seeds 101, 202, 303"), out);
   assert.ok(out.indexOf("PASSED head") > played, out);
 
   const failed = gate({ files: { [ENTRY]: JSON.stringify({ ...JSON.parse(ENTRY_TEXT), notes: "FAILPLAY" }) } });
@@ -454,7 +548,7 @@ test("the gate plays the matches of a new entry, and passes only after they ran"
 /** The script of one step of ci.yml. */
 function ciStep(name) {
   const yml = readFileSync(".github/workflows/ci.yml", "utf8");
-  return yml.split(`- name: ${name}\n`)[1].split("run: |\n")[1].split("\n      - ")[0];
+  return yml.split(`- name: ${name}\n`)[1].split("run: |\n")[1].split(/\n {6}- |\n {2}(?=[a-z])/)[0];
 }
 
 test("CI takes the lane and behaviour scripts from the base commit, not from the pull request", () => {
@@ -463,7 +557,7 @@ test("CI takes the lane and behaviour scripts from the base commit, not from the
   const commit = () => (run("add", "-A"), run("commit", "-q", "--allow-empty", "-m", "c"), run("rev-parse", "HEAD"));
   run("init", "-q");
   const without = commit();
-  const scripts = ["league/league.mjs", "cli.mjs", "index.js", "loader.mjs", "package.json"].map((name) => `arena/${name}`);
+  const scripts = ["league/league.mjs", "cli.mjs", "index.js", "loader.mjs", "options.js", "setup.js", "package.json"].map((name) => `arena/${name}`);
   for (const path of [...scripts, "tools/gate/behaviour-needed.mjs"]) cpSync(path, join(root, path));
   const base = commit();
   const decide = (from) => {
@@ -490,7 +584,7 @@ test("CI takes the lane and behaviour scripts from the base commit, not from the
   write(root, "tools/gate/behaviour-needed.mjs", 'console.log("run=false\\nengine=false");\n');
   write(root, "core/a.blood", "x\n");
   commit();
-  assert.deepEqual(decide(base), { lane: "entry=\n", behaviour: "run=true\nengine=true\n" });
+  assert.deepEqual(decide(base), { lane: "entry=\n", behaviour: "run=true\nengine=true\ntools=true\n" });
   // A base without the scripts: the full checks.
   assert.deepEqual(decide(without), { lane: "", behaviour: "run=true\nengine=true\n" });
 });
@@ -608,6 +702,22 @@ test("the gate refuses a fork and a branch behind main", () => {
   assert.match(gate({ make: () => git("reset", "--quiet", "--hard", "main~1") }), /does not hold the head of main/);
 });
 
+test("only recovery can bypass the gate's lost-changes check", (t) => {
+  const main = git("rev-parse", "main");
+  t.after(() => {
+    git("reset", "--hard", main);
+    git("push", "--quiet", "--force", "origin", "main");
+  });
+  write(work, "web/app.js", "// a third version\n");
+  git("commit", "-qam", "fix: third version (#60)");
+  git("push", "--quiet", "origin", "main");
+  const make = () => git("revert", "--no-edit", "HEAD");
+  assert.match(gate({ make }), /Replaces: #60/);
+  gate({ make, pr: { body: "Replaces: #60" }, passes: true });
+  assert.match(gate({ make, pr: { body: "Replaces: #60" }, later: { body: "" } }), /body changed during the run/);
+  gate({ make, args: ["--recovery"], passes: true });
+});
+
 test("the gate refuses while stopped, or when the label cannot be read", () => {
   const files = { "web/app.js": "// three\n" };
   const stop = '[{"number":7}]';
@@ -652,6 +762,15 @@ test("the gate ignores AI_ANT overrides and refuses a site with another module",
   gate({ files: { "web/app.js": "// three\n" }, extra: { AI_ANT_WASM: join(temp, "planted.wasm") }, passes: true });
   assert.match(gate({ files: { "web/app.js": "// OTHERWASM\n" } }), /not the module in build\/ant.wasm/);
   assert.match(gate({ files: { "web/app.js": "// SWAPWASM\n" } }), /a step replaced build\/ant.wasm: publishable site/);
+});
+
+test("every step of the gate runs without the kept Blood store", () => {
+  // The stand-in for ./dev makes the store unless it is off. An engine change also runs the Blood check and tests.
+  const files = { "core/step.blood": "// new\n" };
+  const out = gate({ files, extra: { AI_ANT_BLOOD_STORE: "on" }, passes: true });
+  const calls = out.split("\n").filter((line) => line.startsWith("dev "));
+  for (const step of ["wasm", "check", "test"]) assert.ok(calls.includes(`dev ${step} store=off`), step);
+  assert.deepEqual(calls.filter((line) => !line.endsWith(" store=off")), []);
 });
 
 test("the gate accepts only the scenario runner's documented exit statuses", () => {

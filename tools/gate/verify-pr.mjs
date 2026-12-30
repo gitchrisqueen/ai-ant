@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
 import { needsRead } from "../../.github/scripts/needs-read.mjs";
 import { sortPullRequest } from "../../arena/league/league.mjs";
 import { decide } from "./behaviour-needed.mjs";
-import { isPureRevert } from "./revert.mjs";
+import { findLostChanges, lostChangesMessage } from "./lost-changes.mjs";
+import { revertedCommit } from "./revert.mjs";
 
 const HELP = `usage: tools/gate/verify-pr.sh <pull request number> [--recovery [--revert-depth N]] [--step-seconds N]
 
@@ -123,15 +124,16 @@ export function sortChanges(changes, revert = false, tracked = []) {
   return { checks: revert ? changes : checks, overlay };
 }
 
-/** Refuses unless the pull request can be merged into main, and returns its head. Asked before and after the run. */
+/** Refuses unless the pull request can be merged into main, and returns its head and body. Asked before and after the run. */
 function lookUp(number) {
-  const fields = "headRefOid,isCrossRepository,baseRefName,state,isDraft";
+  const fields = "headRefOid,isCrossRepository,baseRefName,state,isDraft,body";
   const pr = gh(["pr", "view", number, "--json", fields], `pull request ${number}`);
   if (pr.isCrossRepository !== false) refuse("the pull request comes from a fork");
   if (pr.state !== "OPEN") refuse(`the pull request is ${pr.state}`);
   if (pr.isDraft !== false) refuse("the pull request is a draft");
   if (pr.baseRefName !== "main") refuse(`the pull request is against ${pr.baseRefName}, not main`);
-  return pr.headRefOid;
+  if (typeof pr.body !== "string") refuse("cannot read the pull request body");
+  return pr;
 }
 
 /** Refuses now, not minutes into the run, if a program the gate needs is missing. */
@@ -167,11 +169,12 @@ function inspect(number, recovery, depth) {
   const claimed = lookUp(number);
   git("fetch", "--quiet", "origin", `refs/pull/${number}/head`);
   const head = git("rev-parse", "FETCH_HEAD");
-  if (head !== claimed) refuse(`fetched ${head}, but GitHub says the head is ${claimed}. Run again.`);
+  if (head !== claimed.headRefOid) refuse(`fetched ${head}, but GitHub says the head is ${claimed.headRefOid}. Run again.`);
   console.log(`head ${head}`);
 
   const stops = openStops();
-  const revert = isPureRevert(main, head, ROOT, depth);
+  const revertOf = revertedCommit(main, head, ROOT, depth);
+  const revert = revertOf !== null;
   if (recovery && !revert) {
     refuse(
       "--recovery is only for a pull request that is a pure revert of one commit on main. Only the last " +
@@ -194,6 +197,11 @@ function inspect(number, recovery, depth) {
     }
   }
 
+  if (!recovery) {
+    const lost = lostChangesMessage(findLostChanges(main, head, { cwd: ROOT, body: claimed.body, revertOf }));
+    if (lost) refuse(lost);
+  }
+
   const raw = run("git", ["diff", "--no-renames", "--raw", "-z", main, head]).split("\0");
   const changes = [];
   for (let i = 0; i + 1 < raw.length; i += 2) {
@@ -209,7 +217,7 @@ function inspect(number, recovery, depth) {
     console.log(`published files change; the site check holds the build to the new list:\n  ${delta.map((l) => JSON.stringify(l)).join("\n  ")}`);
   }
   if (checks.length) console.log(`read before merging, not judged here:\n${checks.map((c) => `  ${JSON.stringify(c.path)}`).join("\n")}`);
-  return { main, head, revert, entry, files: changes, overlay };
+  return { main, head, body: claimed.body, revert, entry, files: changes, overlay };
 }
 
 /** What the tree holds now: its .git file, HEAD, and every tracked file as the index has it. */
@@ -273,6 +281,8 @@ async function judge({ main, head, revert, entry, files, overlay }, work, limit)
   git("worktree", "add", "--quiet", "--detach", tree, main);
   let pinned = pin(tree);
   const clean = Object.fromEntries(Object.entries(process.env).filter(([name]) => PASSED_ON.test(name)));
+  // Cold: no step may take a Blood result that an earlier step left behind.
+  clean.AI_ANT_BLOOD_STORE = "off";
   const sha = (path) => (existsSync(join(tree, path)) ? createHash("sha256").update(readFileSync(join(tree, path))).digest("hex") : null);
   let built; // the engine that every later step must judge
   const step = async (title, command, args, { env = {}, timeout = limit, exits = [0] } = {}) => {
@@ -296,7 +306,7 @@ async function judge({ main, head, revert, entry, files, overlay }, work, limit)
   for (const { status, path } of overlay) if (status !== "D") lay("checkout", "--quiet", head, "--", path);
   pinned = pin(tree);
   const commit = head.slice(0, 7);
-  const env = { AI_ANT_COMMIT: commit, AI_ANT_VERSION: "dev", AI_ANT_AI_MODELS: "0" };
+  const env = { AI_ANT_COMMIT: commit, AI_ANT_VERSION: "dev" };
   if (engine) {
     await step("Blood check", "./dev", ["check"]);
     await step("Blood tests", "./dev", ["test"]);
@@ -358,7 +368,8 @@ async function main() {
     git("fetch", "--quiet", "origin", "main");
     if (git("rev-parse", "FETCH_HEAD") !== found.main) refuse("main moved during the run. Update the branch and run again.");
     const now = lookUp(rest[0]);
-    if (now !== found.head) refuse(`the head moved to ${now} during the run`);
+    if (now.headRefOid !== found.head) refuse(`the head moved to ${now.headRefOid} during the run`);
+    if (!recovery && now.body !== found.body) refuse("the pull request body changed during the run. Run again.");
     console.log(`\nPASSED head ${found.head} base ${found.main}\nMerge only this head: gh pr merge ${rest[0]} --squash --match-head-commit ${found.head}`);
   } catch (err) {
     console.error(`\nREFUSED: ${err instanceof Refused ? err.message : err.stack}`);

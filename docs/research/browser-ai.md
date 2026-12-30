@@ -1,5 +1,7 @@
 # In-Browser AI Runtimes and Small Models for Colony Steering
 
+> **Removed:** The in-browser language model was removed from the page. It was already off in the published site, gave noise or one repeated letter on real graphics cards, depended on wall-clock timing, and this kind of advice did not beat fixed settings.
+
 *Researched on 2026-12-28 against live npm, GitHub, and Hugging Face metadata.*
 
 > **Correction, 2026-12-28:** the default model does **not** run in a browser without WebGPU, so the CPU fallback described below is turned off. The CPU figures in this file come from Node.js (`onnxruntime-node`), not from a browser. See [Default model: CPU failure and replacement check](#default-model-cpu-failure-and-replacement-check).

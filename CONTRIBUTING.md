@@ -63,6 +63,9 @@ welcome to send one. There are no rewards.
 
 You need Git, Bash, Node.js 22 and, to play matches, Docker.
 
+An entry is data. No code in it runs. A match is four worlds: in each, the two colonies play twice, once on each
+side. Whoever wins more worlds wins. The league plays your entry against up to 10 setups.
+
 ### 1. Make it
 
 Fork the repository on GitHub. Set `ME` to your GitHub login **in lower case**, then:
@@ -102,6 +105,9 @@ This needs only Node.js and works offline. To play the same matches as your pull
 node arena/league/league.mjs play $ME/my-colony
 ```
 
+The first command needs no network. `./dev wasm` downloads its tools the first time. The second command plays up to
+240 rounds and takes several minutes.
+
 The first `./dev wasm` downloads the build tools, so it needs a network. After that it works offline. The matches
 take a few minutes. Another engine gives other results, so compare only runs with the same module hash.
 
@@ -132,8 +138,10 @@ The third command must print `Arena pull request accepted`. Open a pull request 
 | Files in a new-entry pull request | 1, in your own folder |
 | Entries in one folder | 2 |
 | File size | 16 KiB |
+| `name` and `author` | 1 to 64 characters each, no control characters |
+| `notes` | at most 500 characters, and new lines are the only control characters |
 | File name | 3 to 24 characters of `a-z`, `0-9` and `-`, then `.json`. No `-` first or last |
-| Matches in one pull request | at most 60: 10 opponents, 3 seeds, both sides |
+| Matches in one pull request | at most 30: 10 opponents and 3 seeds |
 
 The standings show `login/name`, never the `name`, `author` or `notes` in the file.
 

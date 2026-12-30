@@ -31,7 +31,8 @@ An entry is a single JSON file (at most 16 KB, valid UTF-8 without NUL bytes or 
 - `genes` (optional): array of exactly 72 finite numbers:
   - `0..7` in `[0, 1]`: speed, sensing distance, sensing angle, turn rate, wander, scent strength, pull toward scent, trail scent output
   - `8..66` in `[-4, 4]`: network weights and biases (`40 + 4` hidden, `12 + 3` output)
-  - `67..71`: unused, must be `0`
+  - `67`: reaction to foreign scent. The engine has it, but the Arena reserves it: it must be `0`
+  - `68..71`: unused, must be `0`
 - `settings` (optional): per-colony keys only (`"5"` forager share in `[0, 1]`, `"6"` scent strength in `[0, 2]`, `"7"` brood feed share in `[0, 1]`). World keys (`1..4`, `9`) and starting adults (`8`) are refused.
 - `notes` (optional): plain text, up to 500 characters.
 
@@ -41,6 +42,30 @@ Shipped baselines live in `arena/entries/`:
 - `trail-harvesters.json`: strong scent trails and close trail following
 - `fast-scouts.json`: fast, wide-ranging scouts with heavy brood feeding
 - `cautious-keepers.json`: slower movement with more ants kept inside the nest
+- `everything-at-maximum.json`: every number at the top of its range, the simplest plan to compare a setup with
+
+## Four rounds, in the page
+
+In the Arena, **Play four rounds** plays both sides and then each setup alone, in one of four worlds: Meadow, Far side,
+Two routes, or Feast and famine. **Play all four worlds** does so in each; who wins more worlds wins. The two rounds against each
+other decide the winner; the solo scores are shown beside it. See [the contract](../docs/contract.md#four-rounds-page). The command line has no such
+command yet.
+
+## Let an AI assistant set up a colony
+
+```bash
+node arena/cli.mjs brief                 # the rules: paste them into any AI assistant
+node arena/cli.mjs setup answer.json     # its saved reply, turned into an entry
+```
+
+The assistant answers once, with a JSON object that names the options of [options.js](options.js). Text and code marks
+around the object are ignored. A number left out gets its default, and `setup` names it. With no `body` number at all,
+the entry has no genes and the seed draws the founders, as with the page's sliders. A list, a second object, braces in
+the words around it, a name written twice, an unknown name or a value out of range is refused, with a message you can send back to
+the assistant. The result is a normal entry (format 1, brain 0).
+
+Nothing here shows that an assistant plans well. `node arena/ai-setup-pass.mjs` compares answers with random setups and
+with `everything-at-maximum`; its saved answers go in [test/ai-answers](test/ai-answers/README.md).
 
 ### 2. Check an entry
 

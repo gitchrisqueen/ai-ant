@@ -14,11 +14,21 @@ The [budget](#4-budget) below is not built. There is no limit per day and no lim
 CI takes the scripts that choose what runs from the base commit. A pull request can still edit `ci.yml` itself, which is
 why the merge gate runs the checks again from `main`.
 
+## The match, since issue 80
+
+[Issue 80](https://github.com/gitchrisqueen/ai-ant/issues/80) changed what a match is, after this proposal was written. Where the two disagree, issue 80 is right. What is built:
+
+- A match is four worlds of 7,200 ticks. In each world the two setups play twice, once on each side. Whoever wins more worlds wins the match; equal is a draw.
+- Each setup also plays alone on the Arena page. That is shown there and never decides a match, so the league does not play it.
+- The league ranks head-to-head matches only. The second ranking of this proposal, against worlds alone, is not built.
+
+The duel matches, match length, gate, round counts and costs below describe the older design. They are not what runs.
+
 ## Decisions
 
 1. **Lanes.** The one check, `blood`, sorts pull requests. Exactly one plain file at `arena/league/entries/<your login>/<name>.json` is an Arena pull request. A mix fails.
 2. **Security.** A pull request never starts the league. A daily timer on `main` does, with `main`'s code. It reads entries as numbers and publishes only numbers and checked ids.
-3. **The run.** Two scores: worlds, then duels. Start against the lowest ranks, compare with what number 10 scores, stop when it is clear.
+3. **The run.** Head-to-head matches as above. Not built: starting against the lowest ranks and stopping when it is clear.
 4. **Budget.** One run a day, at most 30 minutes of play and 4 entries. Worst case $7.01 a month while private, $0 when public.
 5. **Standings.** Data and `STANDINGS.md` live on a branch, `league-data`. The page is built from it. `main` links to it.
 6. **Seasons.** A season pins one engine file. A new engine means a new season.
@@ -90,7 +100,7 @@ No pull request value is placed inside a shell command. The author's login goes 
 ### Shared by both scores
 
 - Ranking worlds are hidden, or drawn after the entry's commit is fixed. The seeds in `arena/index.js` are for practice.
-- A match is 9,000 ticks. The qualifying round uses fewer worlds, not shorter matches, because [skipping brood pays off in short ones](../arena/README.md).
+- A match is the one above. This proposal had one of 9,000 ticks, because [skipping brood pays off in short ones](../arena/README.md). The worlds of issue 80 are 7,200 ticks, so that effect is worth measuring.
 - Every goal's raw value is stored for every match, so a new formula can re-score without playing.
 - Early stopping uses [a betting test](https://arxiv.org/abs/2010.09686) of "this entry is as good as number 10". It stays valid when checked after every batch; [an ordinary test does not](https://arxiv.org/abs/1512.04922). It stops at odds of 10 to 1.
 - **Lost** means the test stopped against the entry. **Unclear** means it reached the match limit first; then the full ranking decides and the row says so.
