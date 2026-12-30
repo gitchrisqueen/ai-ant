@@ -133,7 +133,7 @@ export function readRecording(text, size) {
     if (commands[i].type === "set" && commands[i].key === 9 && commands[i].value !== 2) return refuse(WORKERS_BRED);
     if (!whole(commands[i].tick, last, endTick)) return refuse(`command ${i + 1} is out of order or past the end`);
     last = commands[i].tick;
-    if (commands[i].type === "set" && SETTINGS[commands[i].key].first && last > 0) {
+    if (commands[i].type === "set" && SETTINGS[commands[i].key]?.first && last > 0) {
       return refuse(`command ${i + 1} sets something that can only be set before the first step`);
     }
   }

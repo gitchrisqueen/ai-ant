@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { buildWorld, createCheck, readRecording } from "./recording.js";
+import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, readRecording } from "./recording.js";
 import { createRunLog } from "./runlog.js";
 
 // The JavaScript stand-in has no spider, so these need the built engine.
@@ -90,4 +90,12 @@ test("a key 13 value that is 0 or 1 as a 32-bit float loads, as the engine takes
     assert.equal(saved.commands.length, 1, `the engine refused ${value}`);
     assert.equal(load(saved), true);
   }
+});
+
+test("a colony link carries a spider and key 13", { skip }, () => {
+  const saved = record([[0, fight(0, 0)], [20, release]]);
+  const { saved: read, error } = decodeColonyLink(encodeColonyLink(saved), size);
+  assert.equal(error, undefined);
+  assert.deepEqual(read.commands.map(({ type, key, kind }) => [type, key ?? kind]), [["set", 13], ["input", 6]]);
+  assert.equal(load(read), true);
 });
