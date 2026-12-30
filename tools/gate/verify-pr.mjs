@@ -261,6 +261,8 @@ async function judge({ main, head, revert, files, overlay }, work, limit) {
   git("worktree", "add", "--quiet", "--detach", tree, main);
   let pinned = pin(tree);
   const clean = Object.fromEntries(Object.entries(process.env).filter(([name]) => PASSED_ON.test(name)));
+  // Cold: no step may take a Blood result that an earlier step left behind.
+  clean.AI_ANT_BLOOD_STORE = "off";
   const sha = (path) => (existsSync(join(tree, path)) ? createHash("sha256").update(readFileSync(join(tree, path))).digest("hex") : null);
   let built; // the engine that every later step must judge
   const step = async (title, command, args, { env = {}, timeout = limit, exits = [0] } = {}) => {

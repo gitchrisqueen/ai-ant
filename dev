@@ -2,11 +2,14 @@
 # One command for the Blood toolchain and site build: ./dev check | lint | test | wasm | smoke | site | bench | all
 # Runs blood inside the pinned docker image (see Dockerfile). Needs docker and node.
 # Containers get at most 3 CPUs and 4 GB; change that with AI_ANT_CPUS and AI_ANT_MEMORY.
+# Blood keeps its results in build/blood-cache and runs again only what a change reaches.
+# AI_ANT_BLOOD_STORE=off runs without it. Deleting the folder is always safe.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
 IMAGE="${AI_ANT_IMAGE:-ai-ant-blood:0.0.25}"
 OUT="build/ant.wasm"
+STORE="build/blood-cache"
 # Container limits. The CPU default never asks for more than Docker has, or docker run refuses to start.
 # The Blood release is built for x86-64 only; other machines run it by emulation.
 PLATFORM="linux/amd64"
@@ -25,7 +28,13 @@ blood() {
     CPUS="$(docker info --format '{{.NCPU}}')"
     if (( CPUS > 3 )); then CPUS=3; fi
   fi
-  docker run --rm --platform "$PLATFORM" --cpus "$CPUS" --memory "$MEMORY" --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work/core "$IMAGE" blood "$@"
+  local store=()
+  if [[ "${AI_ANT_BLOOD_STORE:-on}" != off ]]; then
+    mkdir -p "$STORE"
+    store=(-e "HOME=/work/$STORE" -e "BLOOD_DB=/work/$STORE/db")
+  fi
+  # ${store[@]+...}: an empty array is an unset variable to the bash that macOS ships.
+  docker run --rm --platform "$PLATFORM" --cpus "$CPUS" --memory "$MEMORY" --user "$(id -u):$(id -g)" -v "$PWD:/work" ${store[@]+"${store[@]}"} -w /work/core "$IMAGE" blood "$@"
 }
 
 cmd_check() { blood check; }
