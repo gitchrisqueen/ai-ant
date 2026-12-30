@@ -27,10 +27,11 @@ import {
   LINK_CHECKING, LINK_STOPPED, NO_ENGINE,
 } from "./link-notice.js";
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withDigging, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
-import { createRenderer } from "./renderer.js";
+import { createRenderer, DRAWING_QUALITY, readDrawingQuality, writeDrawingQuality } from "./renderer.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { createColonyEnd } from "./colony-end.js";
 import { mountAiSetup } from "./ai-setup.js";
+import { mountRounds } from "./arena-rounds.js";
 import { GENE_LABELS, drawPopulationChart, createKinds, drawRecoveryChart } from "./charts.js";
 import { createNestView } from "./nest.js";
 
@@ -117,19 +118,43 @@ async function boot() {
   const stats1 = new Float32Array(STATS_LEN);
   const inspectorGenes = new Float32Array(GENES_LEN);
 
+  let drawingQuality = readDrawingQuality(() => window.localStorage);
+  let drawingResizeDue = false;
+  let contextLost = false;
+  const selectDrawing = document.getElementById("select-drawing");
+  if (selectDrawing) selectDrawing.value = drawingQuality;
   const renderer = createRenderer(document.getElementById("colony-canvas"), maxAntsCap, (event) => {
-    if (event === "lost") metricRenderer.textContent = "WebGL2 lost, waiting to restore";
-    else if (event === "fallback") metricRenderer.textContent = "Canvas 2D (WebGL2 did not come back)";
-    else showRenderer();
+    if (event === "lost") {
+      contextLost = true;
+      metricRenderer.textContent = "WebGL2 lost, waiting to restore";
+    } else if (event === "fallback") {
+      contextLost = true;
+      metricRenderer.textContent = "Canvas 2D (WebGL2 did not come back)";
+    } else {
+      contextLost = false;
+      drawingResizeDue = true;
+      if (selectDrawing) selectDrawing.value = drawingQuality;
+      showRenderer();
+    }
     colonyEnd?.redraw();
   });
   const canvas = renderer.canvas;
   function showRenderer() {
+    if (contextLost) return;
+    const preset = DRAWING_QUALITY[drawingQuality];
     metricRenderer.textContent =
       renderer.backend === "webgl2"
-        ? `WebGL2 (${renderer.isSoftware ? "software" : "GPU"})`
+        ? `WebGL2 (${renderer.isSoftware ? "software" : "GPU"}${preset.id === "light" ? ", Light" : ""})`
         : "Canvas 2D (fallback)";
   }
+  selectDrawing?.addEventListener("change", () => {
+    drawingQuality = selectDrawing.value === "light" ? "light" : "full";
+    writeDrawingQuality(() => window.localStorage, drawingQuality);
+    drawingResizeDue = true;
+    showRenderer();
+    if (typeof updateNest === "function") updateNest(true);
+    colonyEnd?.redraw();
+  });
   showRenderer();
 
   // Simulation settings
@@ -497,6 +522,7 @@ async function boot() {
       stats1,
       antsBuf,
       antCount: state.lastAntCount,
+      maxDpr: DRAWING_QUALITY[drawingQuality].maxDpr,
       hasColony1: state.colonies === 2,
       isDark: theme === "dark",
       force,
@@ -773,7 +799,6 @@ async function boot() {
   }
 
   // --- Following the inspected ant (camera.js decides; nothing of it is saved or sent to the engine) ---
-  const FIELD = { w: WORLD_W, h: WORLD_H };
   const btnFollow = document.getElementById("btn-follow");
   const followNote = document.getElementById("follow-note");
   const sheetStatus = document.getElementById("sheet-status");
@@ -830,7 +855,7 @@ async function boot() {
     }
     if (!rec || !follow.active || nestLeads) return;
     const { view } = camera;
-    const next = followView(rec, view, camera.zoom, FIELD, Boolean(prefersReducedMotion?.matches));
+    const next = followView(rec, view, camera.zoom, camera.world, Boolean(prefersReducedMotion?.matches));
     if (next.x === view.x && next.y === view.y) return;
     centreOn(next.x + next.w / 2, next.y + next.h / 2);
     if (!fieldCursor.classList.contains("hidden")) showCursor();
@@ -1006,7 +1031,7 @@ async function boot() {
   function drawOverview() {
     if (camera.zoom === 1) return;
     const ctx = overview.getContext("2d");
-    const k = overview.width / WORLD_W;
+    const k = overview.width / camera.world.w;
     const css = getComputedStyle(document.documentElement);
     const colour = (name) => css.getPropertyValue(name).trim();
     ctx.fillStyle = colour("--panel");
@@ -1371,8 +1396,8 @@ async function boot() {
       ev.preventDefault();
       const step = (ev.shiftKey ? 64 : 16) / camera.zoom; // the same distance on screen
       const from = { ...cursor };
-      cursor.x = clamp(cursor.x + arrow[0] * step, 0, WORLD_W);
-      cursor.y = clamp(cursor.y + arrow[1] * step, 0, WORLD_H);
+      cursor.x = clamp(cursor.x + arrow[0] * step, 0, camera.world.w);
+      cursor.y = clamp(cursor.y + arrow[1] * step, 0, camera.world.h);
       revealCursor();
       if (enterHeld && state.tool !== "inspect") {
         // A long step would leave gaps in a wall, so fill the way there. Food is placed once.
@@ -2025,6 +2050,7 @@ async function boot() {
   let arenaSetupPromise = null;
   let activeArenaCancel = null;
   let arenaViewer = null;
+  let arenaRounds = null;
 
   function showValidEntry(side, statusEl, entry) {
     statusEl.textContent = `Valid entry: ${entry.name || "Unnamed"} (brain ${entry.brain ?? 0})`;
@@ -2098,7 +2124,7 @@ async function boot() {
   }
 
   async function openArenaView() {
-    if (activeArenaCancel) return; // a match is running: leave its controls as they are
+    if (activeArenaCancel || arenaRounds?.isRunning()) return; // a match is running: leave its controls as they are
     const mod = await tryLoadArenaModule();
     if (!mod) {
       arenaStatus.textContent =
@@ -2146,8 +2172,21 @@ async function boot() {
               const textarea = side === "a" ? arenaJsonA : arenaJsonB;
               textarea.value = JSON.stringify(entry, null, 2);
               validateArenaJson(textarea, side === "a" ? arenaValidA : arenaValidB);
+              arenaRounds?.reset();
             },
           });
+        }
+        arenaRounds = mountRounds({
+          engine,
+          isStandin: loaded.isStandin,
+          loadArena: tryLoadArenaModule,
+          readSetup: readArenaSetup,
+          watch: (match) => arenaViewer?.watchRound(match),
+          busy: (on) => (btnArenaRun.disabled = btnArenaWatch.disabled = on || loaded.isStandin),
+        });
+        // Results belong to the setups, the seed and the length they were played with.
+        for (const form of [document.querySelector(".arena-grid"), document.getElementById("arena-options")]) {
+          for (const type of ["input", "change"]) form.addEventListener(type, () => arenaRounds.reset());
         }
         arenaJsonA.addEventListener("input", () => validateArenaJson(arenaJsonA, arenaValidA));
         arenaJsonB.addEventListener("input", () => validateArenaJson(arenaJsonB, arenaValidB));
@@ -2180,6 +2219,7 @@ async function boot() {
           };
 
           btnArenaRun.disabled = btnArenaWatch.disabled = true;
+          arenaRounds.wait(true);
           btnArenaCancel.classList.remove("hidden");
           arenaOutput.classList.remove("hidden");
           arenaOutput.textContent = "Running match…";
@@ -2239,6 +2279,7 @@ async function boot() {
           } finally {
             activeArenaCancel = null;
             btnArenaRun.disabled = btnArenaWatch.disabled = loaded.isStandin;
+            arenaRounds.wait(false);
             const onCancel = document.activeElement === btnArenaCancel;
             btnArenaCancel.classList.add("hidden");
             if (onCancel) btnArenaRun.focus();
@@ -2304,8 +2345,9 @@ async function boot() {
 
   function switchMode(mode) {
     // An Arena match keeps running behind the glossary
-    if (mode !== "arena" && mode !== "glossary" && typeof activeArenaCancel === "function") {
-      activeArenaCancel();
+    if (mode !== "arena" && mode !== "glossary") {
+      if (typeof activeArenaCancel === "function") activeArenaCancel();
+      arenaRounds?.leave();
     }
     if (mode !== "living") endFastStart();
     state.activeMode = mode;
@@ -2470,7 +2512,7 @@ async function boot() {
   function syncCanvasSize() {
     const rect = canvas.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, DRAWING_QUALITY[drawingQuality].maxDpr);
       renderer.resize(rect.width, rect.height, dpr);
     }
   }
@@ -2567,6 +2609,10 @@ async function boot() {
     }
     updateFollow(selectedRec); // before drawing, so that this frame already holds the ant
 
+    if (drawingResizeDue) {
+      drawingResizeDue = false;
+      syncCanvasSize();
+    }
     const renderStart = performance.now();
     renderer.render({
       version: state.version,
@@ -2590,6 +2636,7 @@ async function boot() {
       blend: state.speed === 1 && !state.paused && !state.frozen && !colonyEnd.stopped ? accumulatorMs / TICK_MS : 1,
       reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
       timeSec: state.frozen ? state.worldTick / 30 : now * 0.001,
+      quality: DRAWING_QUALITY[drawingQuality],
     });
     const renderElapsed = performance.now() - renderStart;
     updateNest(colonyEnd.stopped, now);
@@ -2693,6 +2740,7 @@ async function boot() {
         backend: renderer.backend,
         rendererInfo: renderer.rendererInfo,
         isSoftware: renderer.isSoftware,
+        drawingQuality,
         antCount: state.lastAntCount,
         thingCount: state.lastThingCount,
         tick: Math.round(stats0[0]),
@@ -2755,7 +2803,8 @@ async function boot() {
     updateKinds(true);
   }
 
-  function showMatch(world, [brain0, brain1], restart) {
+  // `size` is given for a world smaller than the field: the view and the cursor then stay inside it.
+  function showMatch(world, [brain0, brain1], restart, size) {
     pending.cancel();
     comparison.stop(MATCH);
     const { world: living, worldTick, run, replay, history, stratHistory, lastSampleTick, colonies, paused, speed, tool } = state;
@@ -2766,6 +2815,8 @@ async function boot() {
     document.body.classList.add("is-watching");
     markMode();
     showColonyCount(2);
+    camera.resize(size?.width, size?.height);
+    Object.assign(cursor, { x: camera.world.w / 2, y: camera.world.h / 2 });
     redrawAll();
     sampleHistoryIfNeeded(true);
     setPaused(false);
@@ -2778,6 +2829,7 @@ async function boot() {
     document.body.classList.remove("is-watching");
     markMode();
     showColonyCount(state.colonies);
+    camera.resize();
     redrawAll();
     setSpeed(speed);
     setTool(tool);
