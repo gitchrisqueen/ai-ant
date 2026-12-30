@@ -724,7 +724,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     return true;
   }
 
-  function drawFarmFrame({ now, world, stats0, stats1, antsBuf, antCount, isDark, reducedMotion, selectedId, selectedColony, version, force }) {
+  function drawFarmFrame({ now, world, stats0, stats1, antsBuf, antCount, isDark, reducedMotion, selectedId, selectedColony, version, maxDpr = 2, force }) {
     const due = force || dirty || now - lastDrawMs >= REDRAW_INTERVAL_MS;
     if (due) {
       // Layout, counts and words: a few times a second is enough.
@@ -732,7 +732,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       const rect = canvas.getBoundingClientRect();
       size.width = Math.max(120, Math.round(rect.width));
       size.height = Math.max(72, Math.round(rect.height));
-      size.dpr = Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 2);
+      size.dpr = Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, maxDpr);
       countAntsAtHome(antsBuf, antCount, homeCounts);
       Object.assign(shown, readColonyNest(selected ? stats1 : stats0, homeCounts[selected]));
     }
@@ -807,7 +807,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     const box = {
       width: Math.max(120, Math.round(rect.width)),
       height: Math.max(72, Math.round(rect.height)),
-      dpr: Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 2),
+      dpr: Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, state.maxDpr ?? 2),
     };
     const stateKey = [box.width, box.height, box.dpr, selected, isDark, colony.stored, colony.eggs, colony.larvae, colony.pupae, colony.atHome].join();
     if (!mustDraw && stateKey === lastStateKey) return false;

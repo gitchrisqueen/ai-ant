@@ -5,7 +5,10 @@ export const MAX_ZOOM = 8;
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
-export function createCamera(worldW, worldH, maxZoom = MAX_ZOOM) {
+export function createCamera(fullW, fullH, maxZoom = MAX_ZOOM) {
+  // The part of the field that holds a world: all of it, unless a smaller world is being shown.
+  let worldW = fullW;
+  let worldH = fullH;
   // The visible rectangle in world units. It never leaves the world.
   const view = { x: 0, y: 0, w: worldW, h: worldH };
   let zoom = 1;
@@ -21,6 +24,14 @@ export function createCamera(worldW, worldH, maxZoom = MAX_ZOOM) {
 
   return {
     view,
+    get world() {
+      return { w: worldW, h: worldH };
+    },
+    /** Show a world of this size, from its upper left corner, or with no size the whole field again. */
+    resize(width = fullW, height = fullH) {
+      [worldW, worldH] = [width, height];
+      this.reset();
+    },
     get zoom() {
       return zoom;
     },
