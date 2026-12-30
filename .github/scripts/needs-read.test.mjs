@@ -51,6 +51,7 @@ const MUST_READ = [
   "tools/gate/verify-pr.sh",
   "tools/gate/verify-pr.mjs",
   "tools/gate/browser-check.mjs",
+  "tools/watch/watch.mjs",
   "web/home/highlight.mjs",
   "arena/test/fake_module.mjs",
   "web/standin.test.mjs",
