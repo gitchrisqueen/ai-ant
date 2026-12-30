@@ -9,7 +9,7 @@ Those numbers come from an engine where workers bred by default. One queen is th
 1. **Formula.** Each world gives a score from three goals: food brought home, colony size over time, and the share of ants that reach old age. They are multiplied, not added.
 2. **Two scores, never mixed.** *Best against worlds* is this formula: every entry plays the same worlds, on its own. *Best against others* comes from duels (section 3 and the [league design](arena-league.md)).
 3. **Rivals.** One kind of world has a fixed house colony on the same map, so reacting to a rival still counts.
-4. **Entries.** Format 2 adds short if-then rules with memory, for the nest and for the single ant. It is still data, never code.
+4. **Entries.** Format 2 adds short if-then rules for the nest. It is still data, never code.
 5. **Match.** 9,000 ticks (5 simulated minutes), 70 worlds: 7 kinds, 10 of each.
 6. **Constants** are measured per engine and fixed for the season. The weights are not refitted.
 
@@ -73,7 +73,7 @@ A **round** is two matches on a shared map, sides swapped. The higher food^0.4 Ã
 | Open point | Answer |
 |---|---|
 | (a) Kind of contest | **Both, as two scores.** The season key and its fingerprint are needed |
-| (b) Entry format and limits | Format 2, section 5. At most **12 nest rules, 16 ant rules, 3 conditions each, 4 memories per level**, 16 KiB. This replaces the proposed 64 rules with 4 conditions |
+| (b) Entry format and limits | Format 2, section 5. At most **4 rules with 2 conditions each**, 16 KiB. This replaces the proposed 64 rules with 4 conditions |
 | Copy rule | Leave out `name`, `author`, `notes` and `why`. Same rules in the same order, and every number within 2% of its range: a copy |
 | (c) Goal columns | **Score, Food Ã—, Size Ã—, Full lives %**. Shown but not scored: ants lost after the shock, generations, raw deaths |
 | (d) Match length | **9,000 ticks**, 5 minutes. The refit measures it again, between 5 and 10 minutes |
@@ -88,49 +88,29 @@ A **round** is two matches on a shared map, sides swapped. The higher food^0.4 Ã
 
 ## 5. Entry format 2: setups that decide
 
-A format 2 entry holds body values, starting values, and two short lists of if-then rules, one read by the nest and one by each ant. The first true rule from the top wins for each output, and a rule can stay on for some seconds or leave a memory that later decisions can read. This is `trail-breakers`, shortened:
+A format 2 entry holds body values, a starting share of ants outside and up to 4 if-then rules for the nest. The first
+true rule from the top wins, and a rule can stay on for some seconds. It is called a strategy. An earlier draft also had
+rules for single ants and memories; both are left out ([issue 72](https://github.com/gitchrisqueen/ai-ant/issues/72)).
+This is `nurses-first`, shortened:
 
 ```json
 {
   "format": 2,
-  "name": "trail-breakers",
-  "author": "ai-ant",
-  "body": { "speed": 0.85, "sense_distance": 0.65, "wander": 0.4, "scent_pull": 0.6 },
-  "start": { "foragers": 0.7, "scent": 1, "brood": 0.6 },
-  "nest": [
-    { "if": ["income_trend < 0.4"], "do": { "scent": 0.2, "foragers": 0.95 }, "for": 20,
-      "why": "Loads have dropped: the old trail is no use, send searchers." },
-    { "if": ["income_trend > 1.3"], "do": { "scent": 1.6 }, "why": "A good source: mark it strongly." }
-  ],
-  "ant": [
-    { "if": ["carrying > 0.5"], "do": { "move": "go_home", "lay_food": 1 } },
-    { "if": ["food_seen > 0.5"], "do": { "move": "go_to_food" }, "remember": { "on_trail": 25 } }
-  ]
+  "name": "nurses-first",
+  "body": { "speed": 0.35, "scent": 0.1, "sense_distance": 0.2 },
+  "start": { "outside": 0.55 },
+  "nest": [{ "if": ["hungry_larvae > 0.46"], "do": { "outside": 0.05 }, "for": 10 }]
 }
 ```
 
-The second example, [`alarm-shelter`](../arena/scoring/examples/alarm-shelter.json), has two moods. A heavy loss sets a 40-second memory. For the first half the colony stays in and breeds; for the second half everyone goes out:
-
-```json
-"nest": [
-  { "if": ["loss > 0.2"],    "do": { "foragers": 0.3 }, "remember": { "shelter": 40 } },
-  { "if": ["shelter > 20"],  "do": { "foragers": 0.4, "brood": 0.75 } },
-  { "if": ["shelter > 0"],   "do": { "foragers": 1 } }
-]
-```
-
-A third, [`lean-keepers`](../arena/scoring/examples/lean-keepers.json), stops breeding when little comes in. The complete files pass the checker in [`rules.mjs`](../arena/scoring/rules.mjs). **Their nest rules run today on the real engine**, as commands between ticks. Their ant rules are checked but do nothing yet, because the engine has no place for them.
-
-| Level | Decides | May sense | May set |
-|---|---|---|---|
-| **Nest** | Every 5 s | Store, income and brood per ant; income against usual; share lost in the last 5 s; number of ants | Share outside, scent strength, brood feeding |
-| **Ant** | Every 10 ticks, in turn | Food and home scent, nest distance, food seen, wall ahead, carrying, energy, crowding, met a loaded ant, rival near | One of 6 moves, speed, wander, both scents |
-
-**Why this grows fast.** With 12 nest rules there are up to 4,096 combinations of true and false, and memory makes the same moment lead to different answers. A search over fixed numbers doesn't cover that. More possible behaviour is not the same as better behaviour; section 6 shows the difference.
+More than half of the ants go out. If almost half of the larvae wait for a nurse, nearly everyone who comes home
+stays. The three files in [`examples`](../arena/scoring/examples) pass the checker in
+[`rules.mjs`](../arena/scoring/rules.mjs), and their rules run on the engine as commands between ticks. What a rule
+may test is listed in [`arena/scoring/README.md`](../arena/scoring/README.md#strategies-entry-format-2).
 
 **Keeping it honest.** No rule sees a map, a position, the rival's numbers or the clock. Real nests do steer this way: harvester ants leave faster when loaded ants return faster, ["without any central control"](https://journals.plos.org/ploscompbiol/article?id=10.1371/journal.pcbi.1002670). But a shared number is still a shortcut, so the page must label it: **"This colony uses nest signals"**. Also, a new scent strength reaches ants far outside at once today. It should apply only when an ant next leaves the nest.
 
-**Who can write one.** A person edits sentences like `income_trend < 0.4`. A tool changes numbers, or adds and removes rules. A language model can write the whole file, because the checker refuses anything outside fixed lists and gives the position of the fault. In the version 2 brain interface in [`design.md`](design.md), format 2 is "rules" (kind 2), and "program" (kind 4) stays the larger option.
+**Who can write one.** A person edits sentences like `store_per_ant < 0.5`. A tool changes numbers, or adds and removes rules. A language model can write the whole file, because the checker refuses anything outside fixed lists and gives the position of the fault. In the version 2 brain interface in [`design.md`](design.md), format 2 is "rules" (kind 2), and "program" (kind 4) stays the larger option.
 
 | Other form | Why not first |
 |---|---|
@@ -168,7 +148,7 @@ So there are really **two** separate things here: output (food and size together
 
 **Do decisions pay?** Not yet, and the worlds are the reason. For each kind of world I picked the best fixed setup on two seeds and scored it on the third. Changing setup per world gave **1,551** points. One fixed setup for all gave **1,554**. So today even a perfect switch between these 55 setups gains nothing: `fast-scouts` is best or nearly best everywhere.
 
-**The example rules do not help yet either.** Each example played against the same setup with its nest rules removed, on the old engine, in 5-minute trials. The run was stopped part way.
+**The example rules do not help yet either.** Each example of the earlier draft played against the same setup with its nest rules removed, on the old engine, in 5-minute trials. The run was stopped part way.
 
 | Example | Change from its rules, 95% range | Pairs played, of 18 |
 |---|---|---|

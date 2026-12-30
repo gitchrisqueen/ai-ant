@@ -1,117 +1,105 @@
-// Entry format 2 (prototype): checker and nest-rule interpreter. Entries are data; nothing in them is evaluated.
-// The engine has no per-ant rules yet, so "ant" rules are checked but not run. Nest rules run as commands between ticks.
+// Entry format 2: checker and nest-rule interpreter. Entries are data; nothing in them is evaluated.
+// Rules run as normal "set" commands between ticks, so the engine needs no change.
+// strategy.schema.json beside this file describes the same format.
 
-export const LIMITS = { bytes: 16384, nestRules: 12, antRules: 16, conditions: 3, memories: 4, seconds: 120 };
-export const NEST_SENSES = ["store_per_ant", "income_per_ant", "income_trend", "brood_per_ant", "loss", "ants"];
-export const ANT_SENSES = ["food_scent", "home_scent", "nest_distance", "food_seen", "wall_ahead", "carrying",
-  "energy", "crowding", "met_loaded", "rival_near"];
-export const BODY = ["speed", "sense_distance", "sense_angle", "turn", "wander", "scent_laid", "scent_pull", "trail"];
-const BODY_DEFAULT = [0.6, 0.55, 0.5, 0.55, 0.25, 0.65, 0.7, 0.75];
-const MOVES = ["search", "follow_food_scent", "follow_home_scent", "go_home", "go_to_food", "stay"];
-const NEST_DO = { foragers: 1, scent: 2, brood: 1 }; // name: largest value
-const ANT_DO = { speed: 1, wander: 1, lay_food: 1, lay_home: 1 };
-const KEY = { foragers: 5, scent: 6, brood: 7 };
-const NAME = /^[a-z][a-z_]{0,15}$/;
-const CONDITION = /^([a-z][a-z_]{0,15}) ([<>]) (\d{1,5}(?:\.\d{1,4})?)$/;
-const TOP = ["format", "name", "author", "notes", "body", "start", "nest", "ant"];
-export const DECIDE_TICKS = 150; // nest rules are read every 5 simulated seconds
+export const LIMITS = { bytes: 16384, rules: 4, conditions: 2, seconds: 60 };
+export const SENSES = ["hungry_larvae", "store_per_ant", "income_per_ant", "losses"];
+export const BODY = {
+  speed: { max: 1, value: 0.6 },
+  scent: { max: 2, value: 1 },
+  sense_distance: { max: 1, value: 0.55 },
+};
+export const DECIDE_TICKS = 150; // rules are read every 5 simulated seconds
+export const STATS_NEEDED = 23; // ant_read_stats with the three extra stats; a rule also reads readWaiting
+
+// The founder genes a strategy does not set: speed, sense distance, sense angle, turn, wander, scent laid,
+// scent pull and trail. The rest of the 72 genes are 0.
+const GENES = [0.6, 0.55, 0.5, 0.55, 0.25, 0.65, 0.7, 0.75];
+const TOP = ["format", "name", "author", "why", "body", "start", "nest"];
+const RULE = ["if", "do", "for", "why"];
+const CONDITION = /^(hungry_larvae|store_per_ant|income_per_ant|losses) ([<>]) (\d{1,5}(?:\.\d{1,4})?)$/;
+const HIDDEN = /[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
 
 const inRange = (v, hi) => typeof v === "number" && v >= 0 && v <= hi;
-const has = (o, k) => Object.hasOwn(o, k);
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const only = (o, names) => Object.keys(o).every((k) => names.includes(k));
+const text = (v, lo, hi) => typeof v === "string" && [...v].length >= lo && [...v].length <= hi;
+const share = (o) => isObject(o) && only(o, ["outside"]) && inRange(o.outside, 1);
 
-function checkRules(list, { where, max, senses, outputs, moves }, fail) {
-  if (!Array.isArray(list) || list.length > max) { fail(`${where}: needs a list of at most ${max} rules`); return []; }
-  if (!list.every((r) => isObject(r) && isObject(r.do) && isObject(r.remember ?? {}))) {
-    fail(`${where}: every rule needs "if" and "do"`); return [];
-  }
-  const memories = new Set(list.flatMap((r) => Object.keys(r.remember ?? {})));
-  if (memories.size > LIMITS.memories) fail(`${where}: at most ${LIMITS.memories} memories`);
-  return list.map((rule, i) => {
-    const at = `${where}[${i}]`;
-    for (const k of Object.keys(rule)) {
-      if (!["if", "do", "for", "remember", "why"].includes(k)) fail(`${at}: unknown field`);
-    }
-    const texts = Array.isArray(rule.if) ? rule.if : [];
-    if (texts.length < 1 || texts.length > LIMITS.conditions) fail(`${at}: needs 1 to ${LIMITS.conditions} conditions`);
-    const when = texts.map((text, c) => {
-      const m = typeof text === "string" ? CONDITION.exec(text) : null;
-      if (!m) { fail(`${at}: cannot read condition ${c}`); return ["", "<", 0]; }
-      if (!senses.includes(m[1]) && !memories.has(m[1])) fail(`${at}: unknown sense in condition ${c}`);
-      return [m[1], m[2], Number(m[3])];
-    });
-    const act = rule.do;
-    if (Object.keys(act).length === 0) fail(`${at}: does nothing`);
-    for (const k of Object.keys(act)) {
-      const ok = k === "move" && moves ? MOVES.includes(act[k]) : has(outputs, k) && inRange(act[k], outputs[k]);
-      if (!ok) fail(`${at}: bad output`);
-    }
-    if (rule.for !== undefined && !inRange(rule.for, LIMITS.seconds)) fail(`${at}: "for" is 0 to ${LIMITS.seconds}`);
-    for (const k of Object.keys(rule.remember ?? {})) {
-      if (!NAME.test(k) || senses.includes(k) || !inRange(rule.remember[k], LIMITS.seconds)) fail(`${at}: bad memory`);
-    }
-    return { when, act, hold: rule.for ?? 0, remember: rule.remember ?? {} };
-  });
-}
-
-/** Checks one entry given as text. Returns { ok, errors, brain, genes, settings, nest, ant }. */
-export function readEntry(text) {
-  const errors = [], fail = (m) => errors.push(m);
-  if (Buffer.byteLength(text) > LIMITS.bytes) return { ok: false, errors: ["file is over 16 KiB"] };
-  let e; try { e = JSON.parse(text); } catch { return { ok: false, errors: ["not JSON"] }; }
-  if (!isObject(e)) return { ok: false, errors: ["not a JSON object"] };
-  if (!isObject(e.body ?? {}) || !isObject(e.start ?? {})) return { ok: false, errors: ["body and start are objects"] };
+/** Checks one entry given as text. Returns { ok, errors } and, if ok, brain, genes, settings, start and nest. */
+export function readEntry(source) {
+  const errors = [], fail = (m) => errors.push(m), no = (m) => ({ ok: false, errors: [m] });
+  if (new TextEncoder().encode(source).length > LIMITS.bytes) return no("file is over 16 KiB");
+  let e; try { e = JSON.parse(source); } catch { return no("not JSON"); }
+  if (!isObject(e)) return no("not a JSON object");
   if (e.format !== 2) fail("format must be 2");
-  if (Object.keys(e).some((k) => !TOP.includes(k))) fail("unknown field");
-  for (const k of Object.keys(e.body ?? {})) if (!BODY.includes(k) || !inRange(e.body[k], 1)) fail("bad body value");
-  for (const k of Object.keys(e.start ?? {})) {
-    if (!has(NEST_DO, k) || !inRange(e.start[k], NEST_DO[k])) fail("bad start value");
+  if (!only(e, TOP)) fail("unknown field");
+  if (!text(e.name, 1, 64) || HIDDEN.test(e.name)) fail("name is 1 to 64 plain characters");
+  if (e.author !== undefined && (!text(e.author, 1, 64) || HIDDEN.test(e.author))) {
+    fail("author is 1 to 64 plain characters");
   }
-  const nest = checkRules(e.nest ?? [], { where: "nest", max: LIMITS.nestRules, senses: NEST_SENSES, outputs: NEST_DO },
-    fail);
-  const ant = checkRules(e.ant ?? [], { where: "ant", max: LIMITS.antRules, senses: ANT_SENSES, outputs: ANT_DO,
-    moves: true }, fail);
+  if (e.why !== undefined && !text(e.why, 0, 500)) fail("why is at most 500 characters");
+  if (!isObject(e.body) || !only(e.body, Object.keys(BODY))) fail("body: unknown name or not an object");
+  else for (const k in e.body) if (!inRange(e.body[k], BODY[k].max)) fail(`body: ${k} is 0 to ${BODY[k].max}`);
+  if (!share(e.start)) fail('start needs "outside", 0 to 1, and nothing else');
+  const nest = [];
+  if (!Array.isArray(e.nest) || e.nest.length > LIMITS.rules) fail(`nest: a list of at most ${LIMITS.rules} rules`);
+  else e.nest.forEach((rule, i) => {
+    const at = `nest[${i}]`;
+    if (!isObject(rule) || !only(rule, RULE)) return fail(`${at}: unknown field or not a rule`);
+    const list = Array.isArray(rule.if) ? rule.if : [];
+    if (list.length < 1 || list.length > LIMITS.conditions) fail(`${at}: needs 1 to ${LIMITS.conditions} conditions`);
+    const when = list.map((c) => (typeof c === "string" ? CONDITION.exec(c) : null));
+    if (when.includes(null)) fail(`${at}: cannot read a condition`);
+    if (!share(rule.do)) fail(`${at}: "do" sets "outside", 0 to 1, and nothing else`);
+    if (rule.for !== undefined && !inRange(rule.for, LIMITS.seconds)) fail(`${at}: "for" is 0 to ${LIMITS.seconds}`);
+    if (rule.why !== undefined && !text(rule.why, 0, 200)) fail(`${at}: "why" is at most 200 characters`);
+    if (!errors.length) {
+      nest.push({ when: when.map((m) => [m[1], m[2], Number(m[3])]), outside: rule.do.outside, hold: rule.for ?? 10 });
+    }
+  });
   if (errors.length) return { ok: false, errors };
   const genes = new Array(72).fill(0);
-  BODY.forEach((k, i) => { genes[i] = e.body?.[k] ?? BODY_DEFAULT[i]; });
-  const start = { foragers: 0.35, scent: 1, brood: 0.5, ...e.start };
-  return { ok: true, errors, brain: 0, genes, settings: { 5: start.foragers, 6: start.scent, 7: start.brood }, start,
-    nest, ant };
+  GENES.forEach((v, i) => { genes[i] = v; });
+  genes[0] = e.body.speed ?? BODY.speed.value;
+  genes[1] = e.body.sense_distance ?? BODY.sense_distance.value;
+  const settings = { 5: e.start.outside, 6: e.body.scent ?? BODY.scent.value };
+  return { ok: true, errors, brain: 0, genes, settings, start: { outside: e.start.outside }, nest };
 }
 
 /**
- * Nest-rule interpreter for one colony. Call decide(stats) every DECIDE_TICKS with the 20 stats of that colony.
- * Per output, the first rule from the top that is true, or still held by "for", wins; else the start value.
- * Rules read memory as the last decision left it, so their order never changes what they sense.
+ * Rule interpreter for one colony. Every DECIDE_TICKS, the first time before the first step, call
+ * decide(stats, waiting) with STATS_NEEDED stats and readWaiting of that colony. Returns the commands [key, value].
+ * The first rule from the top that is true, or still held by "for", wins; else the start value.
+ *
+ *   hungry_larvae   stat 24 (readWaiting) / stat 3 (larvae that found no nurse in the last tick / all larvae)
+ *   store_per_ant   stat 5 / stat 1
+ *   income_per_ant  rise of stat 10 since the last decision, per adult and minute, half new and half old value
+ *   losses          rise of (stat 7 - stat 20) over the last two decisions (10 s), per 100 adults of stat 1.
+ *                   Stat 7 counts every adult that died, stat 20 those that reached old age.
  */
 export function nestRules({ nest, start }) {
-  const step = DECIDE_TICKS / 30, memory = Object.create(null), held = nest.map(() => 0);
-  let delivered = 0, fast = null, slow = null, ants = 0, births = 0;
-  return function decide(st) {
-    const alive = st[1], income = alive > 0 ? (st[10] - delivered) / alive * (60 / step) : 0;
-    fast = fast === null ? income : 0.5 * fast + 0.5 * income;
-    slow = slow === null ? income : 0.9 * slow + 0.1 * income;
+  const step = DECIDE_TICKS / 30, held = nest.map(() => 0);
+  let delivered = 0, income = null, early = [];
+  return function decide(st, waiting) {
+    if (!(st.length >= STATS_NEEDED)) throw new RangeError(`rules need ${STATS_NEEDED} stats`);
+    const alive = st[1], now = alive > 0 ? (st[10] - delivered) / alive * (60 / step) : 0;
+    income = income === null ? now : 0.5 * income + 0.5 * now;
+    delivered = st[10];
+    early = [...early, st[7] - st[20]].slice(-3);
     const sense = {
+      hungry_larvae: st[3] > 0 ? waiting / st[3] : 0,
       store_per_ant: alive > 0 ? st[5] / alive : 0,
-      income_per_ant: fast, // loads per ant and minute, smoothed
-      income_trend: slow > 0.01 ? fast / slow : 1, // 1 means as usual
-      brood_per_ant: alive > 0 ? (st[2] + st[3] + st[4]) / alive : 0,
-      loss: ants > 0 ? Math.max(0, (ants + st[6] - births - alive) / ants) : 0, // share that died in the last 5 s
-      ants: alive,
+      income_per_ant: income,
+      losses: alive > 0 ? (early.at(-1) - early[0]) / alive * 100 : 0,
     };
-    [delivered, ants, births] = [st[10], alive, st[6]];
-    const out = {}, noted = {};
+    let outside = null;
     nest.forEach((rule, i) => {
-      const yes = rule.when.every(([name, op, v]) => {
-        const x = has(sense, name) ? sense[name] : memory[name] ?? 0;
-        return op === "<" ? x < v : x > v;
-      });
-      if (yes) { held[i] = rule.hold; Object.assign(noted, rule.remember); }
-      if (yes || held[i] > 0) for (const k in rule.act) out[k] ??= rule.act[k];
+      const yes = rule.when.every(([name, op, v]) => (op === "<" ? sense[name] < v : sense[name] > v));
+      if (yes) held[i] = rule.hold;
+      if (yes || held[i] > 0) outside ??= rule.outside;
       if (!yes && held[i] > 0) held[i] -= step;
     });
-    for (const k in memory) memory[k] = Math.max(0, memory[k] - step);
-    Object.assign(memory, noted);
-    return Object.keys(KEY).map((k) => [KEY[k], out[k] ?? start[k]]);
+    return [[5, outside ?? start.outside]];
   };
 }
