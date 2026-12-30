@@ -1,6 +1,7 @@
 // Looks at the live site after a deploy. Usage: TAG=vX.Y.Z SHA=<commit> node tools/release/live-check.mjs <base URL>
 // First it waits, at most LIVE_WAIT_SECONDS, until version.json names that version and commit.
 // Then it runs the browser check. It only reads: it changes no release, tag or deployed file.
+import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { check, OTHER_BUILD } from "../gate/browser-check.mjs";
 
@@ -28,7 +29,7 @@ export async function served(base, timeout) {
   }
 }
 
-/** Returns { ok, message }. `message` is one line. */
+/** Returns { ok, verdict, message }. `message` is one line. */
 export async function liveCheck({
   base,
   tag,
@@ -59,7 +60,7 @@ export async function liveCheck({
   if (!right(site)) {
     const minutes = Math.round(waitSeconds / 6) / 10;
     say(`the site has ${name(site)}`);
-    return { ok: false, message: `NOT UPDATED: after ${minutes} minutes the site does not name ${wanted}, see the line above; ${SKILL}` };
+    return { ok: false, verdict: "not-updated", message: `NOT UPDATED: after ${minutes} minutes the site does not name ${wanted}, see the line above; ${SKILL}` };
   }
 
   say(`the site has ${wanted}; opening it in the browser`);
@@ -78,7 +79,7 @@ export async function liveCheck({
       say(`attempt ${attempt} of ${ATTEMPTS}: the browser check did not run: ${err.message}`);
       continue;
     }
-    if (problems.length === 0) return { ok: true, message: `live check passed: ${base} serves ${wanted} and works` };
+    if (problems.length === 0) return { ok: true, verdict: "passed", message: `live check passed: ${base} serves ${wanted} and works` };
     ran++;
     // Only the script writes this mark right after the address, so page text cannot claim it.
     // Once seen it counts for the whole run: the browser was getting mixed files.
@@ -86,12 +87,12 @@ export async function liveCheck({
     for (const problem of problems) say(`attempt ${attempt} of ${ATTEMPTS}: ${problem}`);
   }
   if (ran === 0) {
-    return { ok: false, message: `CHECK DID NOT RUN: the site has ${wanted}, but no browser started; ${SKILL}` };
+    return { ok: false, verdict: "not-run", message: `CHECK DID NOT RUN: the site has ${wanted}, but no browser started; ${SKILL}` };
   }
   if (otherBuild) {
-    return { ok: false, message: `NOT UPDATED: the site names ${wanted}, but the browser got another build, see above; ${SKILL}` };
+    return { ok: false, verdict: "not-updated", message: `NOT UPDATED: the site names ${wanted}, but the browser got another build, see above; ${SKILL}` };
   }
-  return { ok: false, message: `BROKEN: the site has ${wanted}, and the browser check failed ${ran} time(s), problems above; ${SKILL}` };
+  return { ok: false, verdict: "broken", message: `BROKEN: the site has ${wanted}, and the browser check failed ${ran} time(s), problems above; ${SKILL}` };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -103,7 +104,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(2);
   }
   const base = address.endsWith("/") ? address : `${address}/`;
-  const { ok, message } = await liveCheck({ base, tag, sha, waitSeconds });
+  const { ok, verdict, message } = await liveCheck({ base, tag, sha, waitSeconds });
+  // The workflow restores only for a site that was looked at and found wrong.
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `verdict=${verdict}\n`);
   console.log(ok ? message : `::error::${message}`);
   process.exitCode = ok ? 0 : 1;
 }

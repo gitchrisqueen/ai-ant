@@ -239,6 +239,7 @@ test("a browser that gets another commit than the read did fails the check", { s
 test("the job runs after a successful deploy only, with read access and values from env", () => {
   const workflow = readFileSync(new URL("../../.github/workflows/release.yml", import.meta.url), "utf8");
   const job = workflow.split("\n  live:\n")[1];
+  assert.match(job, /verdict: \$\{\{ steps\.check\.outputs\.verdict \}\}\n/);
   assert.match(job, /needs: \[precheck, release, pages\]\n/);
   assert.match(job, /if: \$\{\{ !cancelled\(\) && needs\.pages\.result == 'success' \}\}\n/);
   assert.match(job, /timeout-minutes: \d+\n/);

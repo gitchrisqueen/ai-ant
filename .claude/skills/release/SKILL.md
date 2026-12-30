@@ -8,8 +8,9 @@ description: How versions, releases and the Pages site work here, how to undo on
 `.github/workflows/release.yml` runs every hour (at minute 17) and on demand. It releases only when there is a
 releasable commit since the newest `v*` tag, the `ci` run for the head of `main` succeeded, and no issue
 labelled `stop` is open (see "Merges and the `stop` label").
-It creates a tag and a GitHub Release, then attaches `ai-ant.html` and `ai-ant.html.sha256`. After the site
-is deployed, it also attaches the site files as `ai-ant-site.tar.gz`.
+It creates a tag and a GitHub Release, then attaches `ai-ant.html` and `ai-ant.html.sha256`. After the live
+check of the deployed site passes, it also attaches the site files as `ai-ant-site.tar.gz`. So that file marks a
+release that worked, and a new release that fails the check is replaced by the last one that has it.
 It never pushes commits to `main`.
 It does not finish a release that stopped halfway. It reports it: see "A half-done release".
 
@@ -86,7 +87,7 @@ gh run view "${run:?}" --log | grep -E 'Releasing from|No release:|Releases are 
 
 Only "Releasing from" releases. Then check that the newest release has the new tag and these files:
 `ai-ant.html`, `ai-ant.html.sha256` and `ai-ant-site.tar.gz`. The last one is expected only when Pages is on and
-the `pages` job succeeded.
+the `pages` and `live` jobs succeeded.
 
 ```bash
 gh release view --json tagName,assets --jq '.tagName, .assets[].name'
@@ -175,6 +176,7 @@ gh run view "${run:?}" --json jobs --jq '.jobs[] | [.name, .conclusion] | @tsv'
 | `pages` failed or was cancelled | The same |
 | `pages` was skipped because Pages is off, and `assets` failed | Run only the `assets` job again, as below |
 | `pages` succeeded, and `assets` failed or was cancelled | Run only the `assets` job again, as below |
+| `live` failed | Read "When the live check is red" first |
 
 While an issue labelled `stop` is open, wait before a run with `tag=`, as in "A tag without a release".
 
@@ -191,7 +193,7 @@ gh run rerun --job "${job:?}" && sleep 10 && gh run watch "${run:?}" --exit-stat
 ```
 
 Check that the files are attached. This must print `ai-ant.html` and `ai-ant.html.sha256`, and also
-`ai-ant-site.tar.gz` if the `pages` job of that run succeeded:
+`ai-ant-site.tar.gz` if the `pages` and `live` jobs of that run succeeded:
 
 ```bash
 gh release view vX.Y.Z --json assets --jq '.assets[] | select(.state == "uploaded") | .name'
@@ -209,7 +211,9 @@ In a run without a tag, an open `stop` issue holds this job too.
 - The release workflow reads the label too. The label `stop` must exist: without it, or when it or its issues
   cannot be read, a run that has something to release fails.
 - While a `stop` issue is open, nothing new is released: `precheck` is green and says
-  "No release: stopped by open issue #N". This holds for a merged recovery too, until the issue is closed.
+  "No release: stopped by open issue #N". One exception: when `main` is the newest release with one commit taken
+  back and nothing else, it is released ("a pure revert, while stopped"). Give that commit a `revert:` title. If
+  anything else was merged since that release, it is held like any other.
 - The label is asked again three times: right before the tag and GitHub Release are made, right before the files
   are attached, and right before the Pages deploy. This also happens when failed jobs are run again.
 - Held in `release` ("Not releasing"): nothing was created. A later run releases once the issue is closed.
@@ -223,17 +227,37 @@ In a run without a tag, an open `stop` issue holds this job too.
   - Pages is off: `pages` is skipped, the run can still be green, and nothing deploys;
   - the release has a checksum attached that the rebuilt `ai-ant.html` does not match: `assets` fails and attaches
     nothing, although `pages` can still deploy.
-- A run for a named tag does not ask the label, so a rollback works while a `stop` issue is open.
-  It also deploys a release that was held. So while the issue is open, name only a tag that was live before.
-- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: an outside
-  watcher. A half-done release is finished by hand, and the last good site is put back by hand.
+- While a `stop` issue is open, a run for a named tag deploys only the last good release: the highest version
+  with `ai-ant-site.tar.gz` attached. Any other tag fails in `precheck`. To go back further, delete that file
+  from the bad release (`gh release delete-asset vX.Y.Z ai-ant-site.tar.gz`), after you saved a copy.
+- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: nothing opens
+  or closes the `stop` issue by itself. A half-done release is finished by hand.
 
 ## When the live check is red
 
 After a successful `pages` job, the job `live` opens the live site (`tools/release/live-check.mjs`). It waits up
 to 10 minutes for `simulation/version.json` to name the deployed version and commit, then runs
 `tools/gate/browser-check.mjs` there, up to three times. It only reads. A red `live` job leaves the tag, the
-GitHub Release, its files and the site as they are, and nothing is put back by itself.
+GitHub Release and its files as they are, without `ai-ant-site.tar.gz`.
+
+### What happens by itself
+
+When the run made a new release and the check says `BROKEN` or `NOT UPDATED`:
+
+1. `fallback` takes the stored site of the last good release, after the same checks as a restore.
+2. `redeploy` deploys it, and `recheck` runs the live check on it. The run stays red.
+
+It happens once, in the first attempt of the run only. It does not happen for a run with a `tag`, while
+`RELEASES_PAUSED` is `true`, when a newer release exists, or when the check did not run. It opens no issue: **open
+one with the label `stop`**, with the address of the run, or the next releasable commit is released as usual. If
+`fallback`, `redeploy` or `recheck` is red, roll back by hand.
+
+```bash
+gh issue create --label stop --title "Live check failed after a release" --body "Run: <address>"
+```
+
+Close it when `main` is green and the live check passes. To deploy the failed release after all, for example after
+a fault of the check itself, close the issue and start a run with its tag.
 
 **It proves**, at that moment and from a GitHub runner, that the site served that version and commit at its own
 addresses, that both pages carry that build's stamp, that the home page said it was ready, and that the simulation ran the WebAssembly engine, drew the colony,
@@ -249,7 +273,8 @@ than that version. Look at the site in a browser before you decide that it is br
 
 ### What to do
 
-This check alone is never a reason to roll back or to deploy something. It runs in one browser on one machine.
+For everything that did not happen by itself: this check alone is never a reason to roll back or to deploy
+something. It runs in one browser on one machine.
 
 1. If a newer release run has deployed since, stop: only the `live` job of the newest deploy counts. Set `run`
    to the number of the red run. Most hourly runs do nothing. This looks through the newer runs of the last week

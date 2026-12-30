@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { isPureRevert } from "../gate/revert.mjs";
 
 export function releasable(message) {
   const [subject, ...body] = message.split("\n");
@@ -52,9 +53,26 @@ function openStops(repo, api) {
     .map((item) => `#${item.number}`);
 }
 
+/**
+ * The highest version whose published release holds the stored site, or "". Only a passed live check attaches
+ * that file. The `fallback` job in release.yml picks the same way.
+ */
+function lastGood(repo, api) {
+  // An unreadable list is an error: not knowing the last good release never deploys another one.
+  const releases = JSON.parse(api(`repos/${repo}/releases?per_page=100`, null, "--paginate", "--slurp")).flat();
+  const stored = (release) =>
+    !release.draft &&
+    !release.prerelease &&
+    VERSION.test(release.tag_name) &&
+    release.assets.some((a) => a.name === "ai-ant-site.tar.gz" && a.state === "uploaded");
+  const order = new Intl.Collator("en", { numeric: true }).compare;
+  return releases.filter(stored).map((release) => release.tag_name).sort(order).pop() ?? "";
+}
+
 /** Asked again right before the tag is made, for an issue opened since the pre-check, also when a failed job is run again. */
-export function beforeRelease({ repo, api }) {
+export function beforeRelease({ repo, api, recovery }) {
   const stops = openStops(repo, api);
+  if (stops.length && recovery === "true") return `Stopped by open issue ${stops.join(", ")}: releasing a pure revert.`;
   if (stops.length) throw new Error(`Not releasing: stopped by open issue ${stops.join(", ")}. Nothing was created.`);
   return 'No open "stop" issue: releasing.';
 }
@@ -62,8 +80,9 @@ export function beforeRelease({ repo, api }) {
 /**
  * git(args) and api(path, jq, ...flags), where a null jq means the whole answer, return trimmed text and throw when the command fails.
  * Returns { release, sha, tag, message }. `tag` is set only for a rebuild that was asked for.
+ * `recovery` is set when a release goes out despite a "stop" issue, because it only takes a change back.
  */
-export function decide({ given, paused, repo, git, api, log = () => {} }) {
+export function decide({ given, paused, repo, git, api, log = () => {}, reverts = isPureRevert }) {
   // The only job in ci.yml is `blood`, so a successful run is a successful `blood`.
   const passedOnMain = (sha) => {
     const runs = `repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${sha}&branch=main&event=push&status=success`;
@@ -118,6 +137,15 @@ export function decide({ given, paused, repo, git, api, log = () => {} }) {
     git(["merge-base", "--is-ancestor", sha, "HEAD"]);
     requireRelease(given);
     if (!passedOnMain(sha)) throw new Error(`ci has not succeeded on main for ${sha}, the commit of ${given}.`);
+    // While stopped, the only old site that may go out is the last good one. It is asked about first, so that
+    // putting it back never depends on reading the issues.
+    const good = lastGood(repo, api);
+    if (good && given !== good) {
+      const stops = openStops(repo, api);
+      if (stops.length) {
+        throw new Error(`Stopped by open issue ${stops.join(", ")}: only the last good release, ${good}, may be deployed.`);
+      }
+    }
     return { release: false, sha, tag: given, message: `Rebuilding ${given} from ${sha}.` };
   }
 
@@ -146,7 +174,12 @@ export function decide({ given, paused, repo, git, api, log = () => {} }) {
   if (!newer) return none(`no releasable commit since ${newest}`);
   if (!passedOnMain(sha)) return { ...none(`ci has not succeeded for ${sha}`), warning };
   const stops = openStops(repo, api);
-  if (stops.length) return none(`stopped by open issue ${stops.join(", ")}`);
+  if (stops.length) {
+    // What goes out must be the newest release with one commit taken back, and nothing else.
+    if (!reverts(newest, sha)) return none(`stopped by open issue ${stops.join(", ")}`);
+    const message = `Releasing from ${sha}: a pure revert, while stopped by open issue ${stops.join(", ")}.`;
+    return { release: true, recovery: true, sha, tag: "", message, warning };
+  }
   return { release: true, sha, tag: "", message: `Releasing from ${sha}.`, warning };
 }
 
@@ -160,7 +193,7 @@ function summarize(line) {
 
 function main() {
   if (process.argv.includes("--before-release")) {
-    console.log(beforeRelease({ repo: process.env.GITHUB_REPOSITORY, api: gh }));
+    console.log(beforeRelease({ repo: process.env.GITHUB_REPOSITORY, api: gh, recovery: process.env.RECOVERY }));
     return;
   }
   const result = decide({
@@ -182,7 +215,7 @@ function main() {
   // A run that releases nothing is green, so say why where the owner will see it.
   if (!result.release && !result.tag) summarize(result.message);
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `should_release=${result.release}\nsha=${result.sha}\ntag=${result.tag}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, `should_release=${result.release}\nsha=${result.sha}\ntag=${result.tag}\nrecovery=${result.recovery ?? false}\n`);
   }
 }
 

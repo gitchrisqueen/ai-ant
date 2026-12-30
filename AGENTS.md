@@ -78,7 +78,8 @@ machine with the toolchain image already built. The first run also builds the im
   renaming an existing test or fixture needs its own pull request, merged first.
 - `tools/release/published.txt` changes with the product change that adds or removes the published file.
 - While an issue labelled `stop` is open, nothing merges but a proven pure revert (`--recovery`). The release
-  workflow then releases nothing new. A run for a named tag does not ask, so a rollback still works.
+  workflow then releases nothing new but a pure revert of the newest release, and a run for a named tag deploys
+  only the last good release, so a rollback still works.
 - A pull request from a fork is never merged directly. It is read, then a maintainer makes it again on a
   branch of this repository and credits the author.
 - Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: finishing a

@@ -14,7 +14,7 @@ const job = (name) => workflow.split(`\n  ${name}:\n`)[1].split(/\n\n(?:  #.*\n)
 const scriptOf = (jobName, stepName) =>
   job(jobName)
     .split(`- name: ${stepName}\n`)[1]
-    .split("        run: |\n")[1]
+    .split(/        run: (?:&\w+ )?\|\n/)[1]
     .split(/^      (?:- |#)/m)[0]
     .replace(/^ {10}/gm, "");
 const attachScript = scriptOf("assets", "Attach the files to the GitHub Release");
@@ -38,6 +38,7 @@ function release(tag) {
 }
 if (args[0] === "api") {
   if (args[1].includes("/actions/workflows/ci.yml/runs")) answer({ total_count: 1 });
+  else if (args[1].includes("/releases?")) process.stdout.write("[[]]");
   else {
     const { meta } = release(args[1].split("/releases/tags/")[1]);
     answer({ draft: meta.draft, assets: Object.entries(meta.assets).map(([name, digest]) => ({ name, digest })) });
@@ -80,7 +81,7 @@ const files = (dir) =>
   );
 
 // A repository with a tag, a release for it, and a built site packed as the build job packs it.
-function world({ pages = "success", draft = false } = {}) {
+function world({ pages = "success", live = "success", draft = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), "restore-"));
   const [bin, repo, built, store] = ["bin", "repo", "built", "store"].map((name) => join(root, name));
   for (const dir of [bin, repo, built, join(store, "v0.2.0")]) mkdirSync(dir, { recursive: true });
@@ -106,7 +107,7 @@ function world({ pages = "success", draft = false } = {}) {
   const attach = () => {
     const dir = mkdtempSync(join(root, "assets-"));
     cpSync(built, dir, { recursive: true, filter: (path) => !path.endsWith("/site") });
-    return bash(attachScript, dir, { TAG: "v0.2.0", PAGES: pages });
+    return bash(attachScript, dir, { TAG: "v0.2.0", PAGES: pages, LIVE: live });
   };
   const attached = attach();
   assert.equal(attached.status, 0, attached.stderr);
@@ -147,6 +148,13 @@ test("the site file is attached only after its deploy succeeded", () => {
     const result = restore();
     assert.equal(result.deploys, false);
     assert.match(result.output, /has no ai-ant-site\.tar\.gz with a recorded digest/);
+  }
+});
+
+test("the site file is attached only after the live check passed", () => {
+  for (const live of ["skipped", "failure", "cancelled", ""]) {
+    const { release } = world({ live });
+    assert.deepEqual(Object.keys(release().assets), ["ai-ant.html", "ai-ant.html.sha256"], live);
   }
 });
 
@@ -296,19 +304,19 @@ for (const [name, python, message] of [
 
 // Which jobs a run starts, read from the workflow's own `needs` and `if` lines. As on GitHub, a condition
 // without a status function also needs success from every job before it.
-function ran({ inputs = {}, vars = {}, outputs }) {
+function ran({ inputs = {}, vars = {}, outputs, live = "success", attempt = 1 }) {
   const needs = {};
   const before = (name) => {
     const line = job(name).match(/^    needs: (.*)$/m)?.[1] ?? "";
     const direct = line.replace(/[[\]\s]/g, "").split(",").filter(Boolean);
     return [...direct, ...direct.flatMap(before)];
   };
-  for (const name of ["precheck", "release", "build", "restore", "pages", "assets", "live"]) {
+  for (const name of ["precheck", "release", "build", "restore", "pages", "live", "assets", "fallback", "redeploy", "recheck"]) {
     const condition = (job(name).match(/^    if: (.*)$/m)?.[1] ?? "true").replace(/^\$\{\{|\}\}$/g, "");
     const implicit = !condition.includes("cancelled()") && before(name).some((n) => needs[n].result !== "success");
     const holds = new Function("needs", "inputs", "vars", "github", "cancelled", `return (${condition});`);
-    const runs = !implicit && holds(needs, inputs, vars, { ref: "refs/heads/main" }, () => false);
-    needs[name] = { result: runs ? "success" : "skipped", outputs: outputs[name] ?? {} };
+    const runs = !implicit && holds(needs, inputs, vars, { ref: "refs/heads/main", run_attempt: attempt }, () => false);
+    needs[name] = { result: !runs ? "skipped" : name === "live" ? live : "success", outputs: outputs[name] ?? {} };
   }
   return Object.keys(needs).filter((name) => needs[name].result === "success");
 }
@@ -317,11 +325,82 @@ test("each kind of run starts the expected jobs", () => {
   const on = { PAGES_ENABLED: "true" };
   const named = { precheck: { should_release: "false", tag: "v0.2.0" } };
   const normal = { precheck: { should_release: "true", tag: "" }, release: { tag: "v0.3.0" } };
-  assert.deepEqual(ran({ inputs: { tag: "v0.2.0" }, vars: on, outputs: named }), ["precheck", "build", "pages", "assets", "live"]);
+  assert.deepEqual(ran({ inputs: { tag: "v0.2.0" }, vars: on, outputs: named }), ["precheck", "build", "pages", "live", "assets"]);
   assert.deepEqual(ran({ inputs: { tag: "v0.2.0", restore: true }, vars: on, outputs: named }), ["precheck", "restore", "pages", "live"]);
-  assert.deepEqual(ran({ vars: on, outputs: normal }), ["precheck", "release", "build", "pages", "assets", "live"]);
+  assert.deepEqual(ran({ vars: on, outputs: normal }), ["precheck", "release", "build", "pages", "live", "assets"]);
   assert.deepEqual(ran({ outputs: normal }), ["precheck", "release", "build", "assets"]);
   assert.match(job("assets"), /^    if: \$\{\{ !cancelled\(\) && needs\.build\.result == 'success' \}\}$/m);
+});
+
+test("only a failed live check of a new release puts the last good site back, once", () => {
+  const vars = { PAGES_ENABLED: "true" };
+  const outputs = (verdict) => ({ precheck: { should_release: "true", tag: "" }, release: { tag: "v0.3.0" }, live: { verdict } });
+  const chain = ["fallback", "redeploy", "recheck"];
+  const started = (more) => ran({ vars, outputs: outputs("broken"), live: "failure", ...more }).filter((name) => chain.includes(name));
+
+  assert.deepEqual(started(), chain);
+  assert.deepEqual(started({ outputs: outputs("not-updated") }), chain);
+  // No look at the site, a passed check, a second attempt, a rollback by hand or a named tag: nothing is put back.
+  assert.deepEqual(started({ outputs: outputs("not-run") }), []);
+  assert.deepEqual(started({ outputs: outputs(undefined) }), []);
+  assert.deepEqual(started({ outputs: outputs("passed"), live: "success" }), []);
+  assert.deepEqual(started({ attempt: 2 }), []);
+  assert.deepEqual(started({ vars: { ...vars, RELEASES_PAUSED: "true" } }), []);
+  // On GitHub the output of a skipped job is empty. The model above needs that said.
+  const named = { precheck: { should_release: "false", tag: "v0.2.0" }, release: { tag: "" }, live: { verdict: "broken" } };
+  assert.deepEqual(started({ inputs: { tag: "v0.2.0" }, outputs: named }), []);
+});
+
+test("nothing follows the second look, so it cannot loop", () => {
+  assert.doesNotMatch(workflow, /needs:.*\brecheck\b/);
+  assert.equal(workflow.match(/uses: actions\/deploy-pages@/g).length, 2);
+  assert.match(job("fallback"), /run: \*unpack\n/);
+  assert.doesNotMatch(job("fallback"), /permissions:|actions\/checkout|tools\/|\.\/dev/);
+  assert.doesNotMatch(job("redeploy"), /actions\/checkout|actions\/setup-node|tools\/|contents:/);
+});
+
+const pick = scriptOf("fallback", "Find the last good release");
+const release = (tag, { site = true, draft = false, state = "uploaded" } = {}) => ({
+  tag_name: tag,
+  draft,
+  prerelease: false,
+  assets: site ? [{ name: SITE, state }] : [{ name: "ai-ant.html", state }],
+});
+
+// The job's own script, with a stand-in for gh that lists these releases.
+function picked(releases, failed = "v0.10.0") {
+  const dir = mkdtempSync(join(tmpdir(), "pick-"));
+  writeFileSync(join(dir, "releases.json"), JSON.stringify([releases]));
+  writeFileSync(join(dir, "gh"), `#!/bin/sh\ncase "$*" in *releases?*) cat "${dir}/releases.json" ;; *) echo abc ;; esac\n`, { mode: 0o755 });
+  const [output, summary] = [join(dir, "output"), join(dir, "summary")];
+  const env = { PATH: `${dir}:${process.env.PATH}`, GH_REPO: "o/r", FAILED: failed, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary };
+  const run = spawnSync("bash", ["-e", "-c", pick], { cwd: dir, encoding: "utf8", env });
+  return { status: run.status, log: run.stdout, output: existsSync(output) ? readFileSync(output, "utf8") : "" };
+}
+
+test("the last good release is the highest earlier one with a stored site", () => {
+  const good = picked([
+    release("v0.10.0", { site: false }),
+    release("v0.9.0", { site: false }),
+    release("v0.8.0", { state: "starter" }),
+    release("v0.7.0", { draft: true }),
+    release("v0.2.0"),
+    release("v0.6.0"),
+  ]);
+  assert.equal(good.status, 0, good.log);
+  assert.equal(good.output, "tag=v0.6.0\nsha=abc\n");
+});
+
+test("nothing is put back over a newer release, or without a stored site", () => {
+  for (const [releases, message] of [
+    [[release("v0.11.0", { site: false }), release("v0.2.0")], /newer than v0\.10\.0 exists/],
+    [[release("v0.10.0"), release("v0.2.0", { site: false })], /No earlier release has a stored site/],
+  ]) {
+    const result = picked(releases);
+    assert.equal(result.status, 1, result.log);
+    assert.match(result.log, message);
+    assert.equal(result.output, "");
+  }
 });
 
 test("the workflow deploys a restore only after its checks, without a build or a new permission", () => {
@@ -332,6 +411,6 @@ test("the workflow deploys a restore only after its checks, without a build or a
   assert.match(job("build"), /if: \$\{\{ !cancelled\(\) && !inputs\.restore && /);
   assert.match(job("pages"), /needs: \[precheck, release, build, restore\]/);
   assert.match(job("pages"), /\(needs\.build\.result == 'success' \|\| needs\.restore\.result == 'success'\) &&/);
-  assert.match(job("assets"), /needs: \[precheck, release, build, pages\]/);
+  assert.match(job("assets"), /needs: \[precheck, release, build, pages, live\]/);
   assert.match(job("assets"), /PAGES: \$\{\{ needs\.pages\.result \}\}/);
 });
