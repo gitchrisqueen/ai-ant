@@ -302,6 +302,7 @@ Step 1 of [defence.md](defence.md), made smaller. It lives in `core/spider.blood
 - When several things ask an ant to turn, the spider comes first, then the other colony's scent (gene 67, issue 83), then everything else; a wall or an edge comes before all of them.
 - A hunting spider whose direct step would enter a wall takes one step to the left or the right instead, drawn from its stream. There is no path search.
 - Killed, it is gone and leaves nothing. It also vanishes after 8 ants, after 90 s, or when under 35% health with under 6 holders.
+- With key 31 at 1 the ants the spider leaves alone are exactly those inside the nest (On foot, under Digging): it does not sense, strike or count them, they do not sense, bite or react to it, and an ant of state nest that is still outside is fair game. With key 31 at 0 it leaves alone the ants whose state is nest, as before.
 - A spider draws its random numbers from its own stream. `ant_hash` covers the spiders, key 13, and each ant's target, fright and mood once a spider has been released, or while key 13 is 0. Otherwise the hash is that of an engine without spiders: setting key 13 to 0 and back before the first step changes nothing.
 
 ## Page
