@@ -143,8 +143,7 @@ niger*, an ant became more aggressive with more nestmates around it, and ants di
 ([Sakata and Katayama 2001](https://doi.org/10.1046/j.1440-1703.2001.00404.x), abstract only, which is also in
 [Crossref's record](https://api.crossref.org/works/10.1046/j.1440-1703.2001.00404.x)).
 
-An engine without a spider refuses input 6, and every clause fails. It is listed as a known failure because
-the engine has no spider yet.
+An engine without a spider refuses input 6, and every clause fails.
 
 ## full-map
 
@@ -259,3 +258,40 @@ least 90% of what a colony brings home when both ignore. The result comes with t
 
 That a value of 0 gives the `ant_hash` of the engine before the trait is checked by the merge gate's default check and
 in the pull request, because a scenario sees one engine only.
+
+## nest-walk
+
+The pass test of the first step of [issue 29](https://github.com/gitchrisqueen/ai-ant/issues/29), written before
+the engine had it: ants enter and leave the nest on foot (key 31). One colony on 1024 x 640, `maxAnts` 5000,
+worlds 101 to 110, 18,000 ticks, key 2 at 0.2, key 5 at 0.35, key 21 at 1. Key 31 at 1 is compared with 0 in the
+same world. It expects no gain, only no loss. It needs all four:
+
+- **Keeps ants and food.** In at least 8 of 10 worlds, both: at least 80% of the mean adults over the last 3,000
+  ticks, and at least 90% of the food delivered.
+- **Repeatable.** In all 10, the same `ant_hash` twice.
+- **One cell a tick.** In all 10, no ant that stays in the slab moves more than one cell in a tick. On the heap the
+  row is where the heap ends, so only the column counts there.
+- **Ages inside.** In all 10, every ant in the slab grows older every tick.
+
+The last three are judged with key 31 at 1.
+
+It is listed as a known failure because the engine refuses key 31.
+
+## nest-room
+
+The pass test of the second step of [issue 29](https://github.com/gitchrisqueen/ai-ant/issues/29), written before
+the engine had it: food lies in the cells of the nest (key 32). One colony on 1024 x 640, `maxAnts` 5000, worlds
+301 to 310, 18,000 ticks, key 2 at 0.2, key 5 at 0.35. Each world is run as **room** (keys 21, 31 and 32 at 1),
+**no digging** (21 at 3, so no ant senses another and none digs) and **walking** (21 and 31 at 1). Adults are the
+mean over the last 3,000 ticks. It needs all four:
+
+- **Digging gives ants.** In at least 8 of 10 worlds, room has at least 10% more adults than no digging.
+- **Keeps ants and food.** In at least 8 of 10 worlds, both: room has at least 80% of the adults and 90% of the food
+  delivered of walking.
+- **Repeatable.** In all 10, room gives the same `ant_hash` twice.
+- **Cells hold.** In all 10, room, every 100 ticks: no cell above 8 loads, food only in open cells, and the loads in
+  the cells minus the store between -0.001 and 1.001.
+
+A run with digging only (key 21 at 1) is reported beside them and not judged.
+
+It is listed as a known failure because the engine refuses key 32.

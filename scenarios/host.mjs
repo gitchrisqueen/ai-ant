@@ -423,6 +423,21 @@ function openInstance(mod) {
         return count;
       },
 
+      // Key 32: the loads in each cell of the nest, in the order of readNest. 0 from an engine without it.
+      readNestFood(colony, u8) {
+        if (!(u8 instanceof Uint8Array)) {
+          throw new TypeError("readNestFood expects a Uint8Array");
+        }
+        if (freed || typeof e.ant_read_nest_food !== "function") return 0;
+        const ptr = ensureScratch(u8.byteLength);
+        const count = e.ant_read_nest_food(handle, colony >>> 0, ptr, u8.length) >>> 0;
+        const bytesRead = Math.min(count, u8.length);
+        if (bytesRead > 0) {
+          u8.set(new Uint8Array(e.memory.buffer, ptr, bytesRead));
+        }
+        return count;
+      },
+
       // Both predator reads are optional: an engine without them returns 0.
       readCreatures(f32) {
         if (!(f32 instanceof Float32Array)) {
