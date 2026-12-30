@@ -1,17 +1,30 @@
-// Side-view cutaway illustration of each colony's nest beside the field.
-// Draws a diagram from numbers the engine already counts (stored food, eggs, larvae,
-// pupae and ants at home). The engine models each nest as one point with no tunnels.
+// The frame beside the field that shows one colony's nest at a time. When the ants dig, it shows the ant
+// farm (farm.js): the slab the engine holds. Without digging (the stand-in, an Arena match, an old recording)
+// it shows a side-view illustration, drawn from numbers the engine counts: stored food, eggs, larvae, pupae
+// and ants at home.
 
+import { drawFarm, attachFarmControls, farmOf, measureNest, NEST_CELLS, NEST_ANTS_MAX, NEST_ANT_STRIDE, STARTER_CELLS } from "./farm.js";
+
+import { isDead } from "./colony-end.js";
 import { ANT_STRIDE } from "./engine.js";
-import { setupCanvas } from "./charts.js";
 
 export const MAX_MARKS = 40;
 export const REDRAW_INTERVAL_MS = 250; // at most 4 redraws per second
 export const STORAGE_KEY = "ai-ant:nest-view-open";
-export const ILLUSTRATION_NOTE =
-  "A cutaway picture of each nest, drawn from the live numbers. The real simulation has no tunnels or rooms, so the layout and the queen are only an illustration. Each room shows at most 40 icons.";
-export const GUIDE_NOTE =
-  "Eggs hatch into larvae, grow into pupae, then become ants. Watch the eggs and food change as the colony grows.";
+// What stands under the picture is true for the picture shown.
+export const STARTING_NOTE = "The ants are starting to dig from a short starter shaft. The three rooms are drawings showing real counts.";
+export const TUNNEL_CELLS_DUG = 20; // dug beyond the shaft before the picture speaks of tunnels
+export const NOTE = "A picture drawn from the live counts. The ants do not dig in this run.";
+export const OFFER_NOTE = "This run has no digging, so the picture is drawn from the live counts.";
+export const FARM_NOTE = "The ants dug these tunnels from a short starter shaft. The three rooms are drawings showing real counts.";
+export const GONE_NOTE = "This colony has died out. The queen in the picture is only a drawing.";
+export const DIG_ON = "Restart and let the ants dig";
+export const DIG_OFF = "Restart without digging";
+// Said before the press, under the button.
+export const DIG_HINT = "This starts the colony again from the beginning. Digging does not change what the ants on the field do.";
+export const SOIL_INTERVAL_MS = 250; // the soil is read at most 4 times a second
+export const SPOKEN_INTERVAL_MS = 4000;
+const SETTLE_MS = 300; // the longest an ant takes to reach its cell and turn
 
 const TAU = Math.PI * 2;
 const TOP_PAD = 16;
@@ -144,6 +157,11 @@ export function planChamberMarks(count) {
 
 function plural(n, one, many) {
   return n === 1 ? one : many;
+}
+
+export function formatFarmSize(size) {
+  const dug = Math.max(0, size.cells - STARTER_CELLS);
+  return `Dug: ${dug} ${plural(dug, "cell", "cells")}. With the starter shaft the nest is ${size.wide} wide and ${size.deep} deep.`;
 }
 
 export function formatNestSummary(label, colony) {
@@ -472,25 +490,31 @@ function el(doc, tag, className, text) {
   return node;
 }
 
-function buildColonyCard(doc, colonyIndex, label) {
-  const card = el(doc, "figure", `nest-card ${colonyIndex === 0 ? "col-a" : "col-b"}`);
-  const head = el(doc, "figcaption", "nest-card-head");
-  const name = el(doc, "span", "colony-name");
-  name.append(el(doc, "span", `swatch ${colonyIndex === 0 ? "a" : "b"}`), doc.createTextNode(label));
-  head.append(name);
-
-  const canvas = el(doc, "canvas", "nest-canvas");
-  canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", `${label} nest illustration`);
-
-  const summary = el(doc, "p", "nest-summary", `${label} nest: loading…`);
-  card.append(head, canvas, summary);
-  return { colonyIndex, label, card, canvas, summary, lastSummary: "", lastStateKey: "" };
+/**
+ * Today's drawing. The frame hands a drawing function a canvas, its size on screen ({ width, height, dpr })
+ * and one colony ({ index, dark, alive, eggs, larvae, pupae, stored, atHome }), and nothing else, so another
+ * picture can take its place here. A bigger box gets bigger marks, upright or wide.
+ * A colony whose ants dig also has `nest`, the slab to draw (farm.js).
+ */
+export function drawCutaway(canvas, size, colony) {
+  if (colony.nest) return drawFarm(canvas, size, colony);
+  const { width, height, dpr } = size;
+  const pw = Math.round(width * dpr);
+  const ph = Math.round(height * dpr);
+  if (canvas.width !== pw || canvas.height !== ph) {
+    canvas.width = pw;
+    canvas.height = ph;
+  }
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const scale = Math.max(1, Math.min(1.8, width / 280, height / 210));
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+  drawNestCrossSection(ctx, width / scale, height / scale, colony.index, colony, colony.dark);
 }
 
-export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }) {
+export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, onDig, onPick, follow, draw = drawCutaway }) {
   // An old cached page without the panel still runs; it only has no nest view.
-  if (!panel) return { isOpen: () => false, toggle() {}, invalidate() {}, update: () => false };
+  if (!panel) return { isOpen: () => false, toggle() {}, show() {}, invalidate() {}, halt() {}, followZoom: () => 1, followSlot: () => null, onScreen: () => false, update: () => false };
   const doc = panel.ownerDocument;
   let store = storage;
   if (store === undefined) {
@@ -500,16 +524,62 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }
   panel.textContent = "";
   let open = readSavedOpen(store);
   let broken = false;
-  let grid = null;
-  let cards = null;
+  let canvas = null;
+  let frame = null;
+  let picks = null;
+  let selected = 0;
   let lastDrawMs = -Infinity;
   let dirty = true;
   let lastHasColony1 = null;
+  let lastStateKey = "";
+  let lastSeen = "";
+  let lastSummary = "";
   const homeCounts = [0, 0];
+  // The farm. Every buffer is made once, when a world first digs.
+  let farm = false; // the last frame drew the farm
+  let controls = null;
+  let note = null;
+  let digButton = null;
+  let digHint = null;
+  let digging = false; // the visitor's choice, as the page says it
+  let dug = 0; // cells the ants have dug in the nest shown
+  let gone = false; // the colony shown has died out
+  let offered = false; // whether this run could dig
+  let soil = null;
+  let soilRead = null;
+  let nest = null;
+  let soilWorld = null;
+  let soilColony = -1;
+  let soilKey = 0;
+  let soilMs = -Infinity;
+  let spokenMs = -Infinity;
+  let lastFrame = null;
+  let halted = false; // the engine faulted: nothing more is read
+  // What the last farm picture was drawn from, to leave a colony that stands still alone.
+  const seen = { version: undefined, soil: -1, selected: -1, dark: false, reduced: false, moving: false, changedMs: -Infinity };
+  const size = { width: 0, height: 0, dpr: 1 };
+  const shown = { index: 0, dark: false, alive: 0, eggs: 0, larvae: 0, pupae: 0, stored: 0, atHome: 0, nest: null };
+
+  function pick(index) {
+    selected = index;
+    picks.forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
+    frame.className = `nest-frame ${index === 0 ? "col-a" : "col-b"}`;
+    dirty = true;
+  }
 
   function ensureBuilt() {
-    if (cards) return;
+    if (canvas) return;
     const header = el(doc, "div", "nest-head");
+    const group = el(doc, "div", "speed-group nest-switch");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", "Which colony’s nest");
+    picks = ["Colony A", "Colony B"].map((label, i) => {
+      const button = el(doc, "button", `nest-pick ${i === 0 ? "col-a" : "col-b"}`, label);
+      button.type = "button";
+      button.addEventListener("click", () => pick(i));
+      return button;
+    });
+    group.append(...picks);
     const closeBtn = el(doc, "button", "nest-close", "Close");
     closeBtn.type = "button";
     closeBtn.setAttribute("aria-label", "Close nest view");
@@ -517,13 +587,30 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }
       setOpen(false);
       toggleBtn?.focus?.();
     });
-    header.append(el(doc, "h2", "nest-title", "Inside the nest"), closeBtn);
+    header.append(el(doc, "h2", "nest-title", "Inside the nest"), group, closeBtn);
 
-    const note = el(doc, "p", "nest-note", ILLUSTRATION_NOTE);
-    grid = el(doc, "div", "nest-grid");
-    cards = [buildColonyCard(doc, 0, "Colony A"), buildColonyCard(doc, 1, "Colony B")];
-    grid.append(cards[0].card, cards[1].card);
-    panel.append(header, note, el(doc, "p", "nest-note", GUIDE_NOTE), grid);
+    frame = el(doc, "div", "nest-frame");
+    canvas = el(doc, "canvas", "nest-canvas");
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "Colony A nest illustration");
+    frame.append(canvas);
+    note = el(doc, "p", "nest-note", NOTE);
+    digButton = el(doc, "button", "nest-dig", DIG_ON);
+    digButton.type = "button";
+    digButton.hidden = true;
+    digButton.addEventListener("click", () => onDig?.(!digging));
+    panel.append(header, frame);
+    controls = attachFarmControls(doc, canvas, frame, () => {
+      // A move of the view shows at once, also while the simulation is paused.
+      dirty = true;
+      if (lastFrame) update({ ...lastFrame, now: performance.now() });
+    });
+    farmOf(canvas).onPick = (id) => onPick?.(id);
+    if (follow) farmOf(canvas).follow = follow;
+    digHint = el(doc, "p", "nest-hint", DIG_HINT);
+    digHint.hidden = true;
+    panel.append(...controls.lines, digButton, digHint, note);
+    pick(selected);
   }
 
   function syncOpenUI() {
@@ -572,56 +659,199 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle }
 
   syncOpenUI();
 
-  function drawCard(cardObj, colony, isDark, force) {
-    const { ctx, w, h, dpr } = setupCanvas(cardObj.canvas);
-    const text = formatNestSummary(cardObj.label, colony);
-    if (text !== cardObj.lastSummary) {
-      cardObj.lastSummary = text;
-      cardObj.summary.textContent = text;
-      cardObj.canvas.setAttribute("aria-label", text);
+  function showNote() {
+    const text = gone ? GONE_NOTE : farm ? (dug < TUNNEL_CELLS_DUG ? STARTING_NOTE : FARM_NOTE) : offered && !digging ? OFFER_NOTE : NOTE;
+    if (note.textContent !== text) note.textContent = text;
+  }
+
+  // The one control for digging. It shows where the run could dig, and says what a press does.
+  function showDig(canDig, on) {
+    offered = Boolean(canDig);
+    digging = Boolean(on);
+    if (digButton.hidden === offered) {
+      digButton.hidden = !offered;
+      digHint.hidden = !offered;
     }
-    if (!ctx) return false;
+    const text = digging ? DIG_OFF : DIG_ON;
+    if (digButton.textContent !== text) digButton.textContent = text;
+    showNote();
+  }
 
-    const stateKey = `${w}x${h}@${dpr}:${isDark ? 1 : 0}:${colony.stored}:${colony.eggs}:${colony.larvae}:${colony.pupae}:${colony.atHome}`;
-    if (!force && stateKey === cardObj.lastStateKey) return false;
-    cardObj.lastStateKey = stateKey;
+  function setFarm(next) {
+    if (next === farm) return;
+    farm = next;
+    showNote();
+    frame.classList?.toggle("is-farm", next);
+    canvas.setAttribute("role", next ? "application" : "img");
+    canvas.setAttribute("tabindex", next ? "0" : "-1");
+    canvas.setAttribute("aria-description", next ? "A cut through the soil. Arrow keys move a pointer and Enter inspects the ant under it. Plus and minus zoom, 0 shows the whole nest." : "");
+    controls.set(next);
+    lastSummary = lastStateKey = "";
+    spokenMs = -Infinity;
+    dirty = true;
+  }
 
-    drawNestCrossSection(ctx, w, h, cardObj.colonyIndex, colony, isDark);
+  // Reads the soil when it is due, and says whether this world's ants dig. An engine without the reads, the
+  // stand-in and a world with key 21 at 0 all give nothing.
+  function readSoil(world, now) {
+    if (typeof world?.readNest !== "function") return false;
+    if (world === soilWorld && selected === soilColony && now - soilMs < SOIL_INTERVAL_MS) return nest !== null;
+    soil ??= new Uint8Array(NEST_CELLS);
+    soilRead ??= new Uint8Array(NEST_CELLS);
+    const other = world !== soilWorld || selected !== soilColony;
+    soilWorld = world;
+    soilColony = selected;
+    soilMs = now;
+    if (world.readNest(selected, soilRead) !== NEST_CELLS) {
+      nest = null;
+      return false;
+    }
+    let changed = other || nest === null;
+    for (let i = 0; i < NEST_CELLS && !changed; i++) changed = soil[i] !== soilRead[i];
+    nest ??= { key: 0, soil, soilVersion: 0, ants: new Float32Array(NEST_ANTS_MAX * NEST_ANT_STRIDE), antCount: 0, now: 0, reducedMotion: false, selectedId: -1 };
+    if (other) {
+      nest.key = ++soilKey;
+      // Counts and words are the new colony's at once, never the last one's.
+      spokenMs = -Infinity;
+      dirty = true;
+    }
+    if (changed) {
+      soil.set(soilRead);
+      nest.soilVersion++;
+      dug = measureNest(soil).cells - STARTER_CELLS;
+      if (farm) showNote();
+    }
     return true;
   }
 
-  function drawFrame({ now, stats0, stats1, antsBuf, antCount, hasColony1, isDark, force = false }) {
+  function drawFarmFrame({ now, world, stats0, stats1, antsBuf, antCount, isDark, reducedMotion, selectedId, selectedColony, version, force }) {
+    const due = force || dirty || now - lastDrawMs >= REDRAW_INTERVAL_MS;
+    if (due) {
+      // Layout, counts and words: a few times a second is enough.
+      lastDrawMs = now;
+      const rect = canvas.getBoundingClientRect();
+      size.width = Math.max(120, Math.round(rect.width));
+      size.height = Math.max(72, Math.round(rect.height));
+      size.dpr = Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 2);
+      countAntsAtHome(antsBuf, antCount, homeCounts);
+      Object.assign(shown, readColonyNest(selected ? stats1 : stats0, homeCounts[selected]));
+    }
+    const reduced = Boolean(reducedMotion);
+    const chosen = selectedId > 0 ? selectedId : -1;
+    // `version` counts the page's copies of the world. A caller without one is drawn every time.
+    nest.selectedHere = chosen > 0 && selectedColony === selected; // it is alive and of this colony
+    const wanted = follow ? follow.wanted : true;
+    const changed = force || dirty || wanted !== seen.wanted || version === undefined || version !== seen.version || nest.soilVersion !== seen.soil
+      || chosen !== seen.selected || isDark !== seen.dark || reduced !== seen.reduced;
+    dirty = false;
+    if (changed) seen.changedMs = now;
+    shown.index = selected;
+    shown.dark = isDark;
+    shown.nest = nest;
+    if (now - spokenMs >= SPOKEN_INTERVAL_MS) {
+      spokenMs = now;
+      const summary = `${formatNestSummary(selected ? "Colony B" : "Colony A", shown)} ${formatFarmSize(measureNest(soil))}`;
+      if (summary !== lastSummary) {
+        lastSummary = summary;
+        canvas.setAttribute("aria-label", summary);
+      }
+    }
+    // Paused or frozen, once the ants have arrived and the crop has grown: keep the picture as it is.
+    if (!changed && !seen.moving && now - seen.changedMs >= SETTLE_MS) return false;
+    seen.version = version;
+    seen.wanted = wanted;
+    seen.soil = nest.soilVersion;
+    seen.selected = chosen;
+    seen.dark = isDark;
+    seen.reduced = reduced;
+    nest.antCount = Math.min(NEST_ANTS_MAX, world.readNestAnts(selected, nest.ants));
+    nest.now = now;
+    nest.reducedMotion = reduced;
+    nest.selectedId = chosen;
+    seen.moving = draw(canvas, size, shown) === true;
+    return true;
+  }
+
+  function drawFrame(state) {
+    const { now, world, stats0, stats1, antsBuf, antCount, hasColony1, isDark, version, force = false } = state;
+    lastFrame = state;
+    const stats = selected ? stats1 : stats0;
+    gone = stats[0] > 0 && isDead(stats); // at tick 0 the first ants may still be to come
+    showDig(state.canDig, state.digging);
+    if (hasColony1 !== lastHasColony1) {
+      lastHasColony1 = hasColony1;
+      picks[1].hidden = !hasColony1;
+      if (!hasColony1) pick(0);
+    }
+    setFarm(readSoil(world, now));
+    if (farm) return drawFarmFrame(state);
     const mustDraw = force || dirty;
     if (!mustDraw && now - lastDrawMs < REDRAW_INTERVAL_MS) return false;
+    // `version` counts the copies of the world: the same one in the same theme has nothing new to show
+    const copy = `${version} ${hasColony1} ${isDark}`;
+    if (!mustDraw && version !== undefined && copy === lastSeen) return false;
+    lastSeen = copy;
     lastDrawMs = now;
     dirty = false;
 
-    if (hasColony1 !== lastHasColony1) {
-      lastHasColony1 = hasColony1;
-      cards[1].card.hidden = !hasColony1;
-      grid.classList.toggle("is-single", !hasColony1);
+    countAntsAtHome(antsBuf, antCount, homeCounts);
+    const colony = { index: selected, dark: isDark, ...readColonyNest(selected ? stats1 : stats0, homeCounts[selected]) };
+    // The counts in words, for those who do not see the picture
+    const summary = formatNestSummary(selected ? "Colony B" : "Colony A", colony);
+    if (summary !== lastSummary) {
+      lastSummary = summary;
+      canvas.setAttribute("aria-label", summary);
     }
 
-    countAntsAtHome(antsBuf, antCount, homeCounts);
-    let drew = drawCard(cards[0], readColonyNest(stats0, homeCounts[0]), isDark, mustDraw);
-    if (hasColony1) {
-      drew = drawCard(cards[1], readColonyNest(stats1, homeCounts[1]), isDark, mustDraw) || drew;
+    const rect = canvas.getBoundingClientRect();
+    const box = {
+      width: Math.max(120, Math.round(rect.width)),
+      height: Math.max(72, Math.round(rect.height)),
+      dpr: Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 2),
+    };
+    const stateKey = [box.width, box.height, box.dpr, selected, isDark, colony.stored, colony.eggs, colony.larvae, colony.pupae, colony.atHome].join();
+    if (!mustDraw && stateKey === lastStateKey) return false;
+    lastStateKey = stateKey;
+    draw(canvas, box, colony);
+    return true;
+  }
+  function update(state) {
+    if (!open || halted) return false;
+    try {
+      return drawFrame(state);
+    } catch (err) {
+      stopAfterFault(err);
+      return false;
     }
-    return drew;
   }
 
   return {
     isOpen: () => open,
     toggle: () => setOpen(!open),
-    invalidate: () => { dirty = true; },
-    update(frame) {
-      if (!open) return false;
-      try {
-        return drawFrame(frame);
-      } catch (err) {
-        stopAfterFault(err);
-        return false;
-      }
+    /** Open the panel on one colony, as a click on its nest does. */
+    show(index) {
+      setOpen(true);
+      if (open) pick(index === 1 && lastHasColony1 !== false ? 1 : 0);
     },
+    invalidate: () => { dirty = true; },
+    /** The nest picture's zoom while it shows the inspected ant, else 1. */
+    followZoom: () => (open && !halted && farm && farmOf(canvas).holds ? farmOf(canvas).camera.zoom : 1),
+    /** Where "Stop following" stands while the nest picture shows the ant. */
+    followSlot: () => controls?.group ?? null,
+    /** Whether the middle of the nest picture is in the window, with nothing such as the inspector over it. */
+    onScreen() {
+      if (!canvas || typeof document === "undefined") return false;
+      const r = canvas.getBoundingClientRect();
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return Boolean(top) && frame.contains(top);
+    },
+    /** After an engine fault: read nothing more from the world, and turn the close view off. */
+    halt() {
+      halted = true;
+      lastFrame = null;
+      controls?.set(false);
+      if (digButton) digButton.disabled = true;
+    },
+    update,
   };
 }

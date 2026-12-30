@@ -9,13 +9,16 @@ import { playMatch } from "../index.js";
 import { loadArenaEngine } from "../loader.mjs";
 import {
   COPY_REFUSAL,
+  LEAGUE_RULES,
   MAX_OPPONENTS,
   PULL_REQUEST_SEEDS,
   Refused,
+  checkSchedule,
   madeWith,
   opponents,
   playEntry,
   playKey,
+  schedule,
   readRanking,
   readSetups,
   sortPullRequest,
@@ -228,7 +231,7 @@ test("the command line gives one plain message and exit 1 for a mixed pull reque
   const head = commit();
   mkdirSync(join(root, "arena", "league"), { recursive: true });
   // The command looks at its own repository, so give the copy of it the test repository.
-  for (const file of ["cli.mjs", "index.js", "loader.mjs", "package.json", "league/league.mjs"]) copyFileSync(join(REPO, "arena", file), join(root, "arena", file));
+  for (const file of ["cli.mjs", "index.js", "loader.mjs", "options.js", "setup.js", "package.json", "league/league.mjs"]) copyFileSync(join(REPO, "arena", file), join(root, "arena", file));
   const run = spawnSync(process.execPath, [join(root, "arena/league/league.mjs"), "check", base, head], { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH } });
   assert.equal(run.status, 1);
   assert.equal(run.stderr.trim().split("\n").length, 1);
@@ -289,14 +292,14 @@ test("a standings file that cannot be used is like no file", async (t) => {
       const { root, put } = repository(sub);
       put(MINE, entry());
       put("arena/league/standings.json", text);
-      assert.match(await playEntry("octo/my-colony", { root, fake: true }), /18 matches/);
+      assert.match(await playEntry("octo/my-colony", { root, fake: true }), /9 matches/);
     });
   }
   await t.test("a folder in its place", async (sub) => {
     const { root, put } = repository(sub);
     put(MINE, entry());
     put("arena/league/standings.json/x", "");
-    assert.match(await playEntry("octo/my-colony", { root, fake: true }), /18 matches/);
+    assert.match(await playEntry("octo/my-colony", { root, fake: true }), /9 matches/);
   });
 });
 
@@ -349,7 +352,9 @@ test("standings show no text from a file, and the same input gives the same byte
     "octo/second",
     "other/their-colony",
   ]);
-  assert.equal(data.match.played, 10 * 2 * 2);
+  assert.equal(data.match.played, 10 * 2);
+  assert.deepEqual(data.match.worlds, ["meadow", "far-side", "two-routes", "feast"]);
+  assert.equal(data.engine.rules, LEAGUE_RULES);
   assert.equal(data.rows.find((r) => r.entry === "octo/my-colony").madeWith, "ai");
 });
 
@@ -362,21 +367,59 @@ test("an unexpected file in the entries folder stops the standings", (t) => {
 test("a pull request plays at most ten opponents, ranked ones first, only from this engine", () => {
   const list = (prefix, n) => Array.from({ length: n }, (_, i) => ({ id: `${prefix}/s${i}` }));
   const setups = { house: list("house", 5), league: list("octo", 20) };
-  const table = { engine: { moduleSha256: "abc" }, rows: [{ entry: "octo/s19" }, { entry: "octo/s0" }, { entry: "gone/x" }] };
+  const table = { engine: { moduleSha256: "abc", rules: LEAGUE_RULES }, rows: [{ entry: "octo/s19" }, { entry: "octo/s0" }, { entry: "gone/x" }] };
   const ids = (sha) => opponents("octo/s0", setups, table, sha).map((s) => s.id);
   assert.equal(ids("abc").length, MAX_OPPONENTS);
   assert.equal(ids("abc")[0], "octo/s19");
   assert.ok(!ids("abc").includes("octo/s0"));
   assert.equal(ids("another engine")[0], "house/s0");
-  assert.equal(MAX_OPPONENTS * PULL_REQUEST_SEEDS.length * 2, 60);
+  assert.equal(opponents("octo/s0", setups, { ...table, engine: { moduleSha256: "abc", rules: 1 } }, "abc")[0].id, "house/s0");
+  assert.equal(MAX_OPPONENTS * PULL_REQUEST_SEEDS.length, 30);
 });
 
 test("a new entry plays each opponent on each seed with both sides", async (t) => {
   const { root, put } = repository(t);
   put(MINE, entry());
   const report = await playEntry("octo/my-colony", { root, fake: true });
-  assert.match(report, /18 matches: seeds 101, 202, 303, both sides/);
+  assert.match(report, /9 matches: seeds 101, 202, 303\. A match is every world/);
   assert.equal(report.split("\n").filter((line) => /^\| (house|other)\//.test(line)).length, 3);
+});
+
+// The example in issue 14: each seed with sides swapped is four rounds, and four rows can still miss one.
+test("a round played twice does not hide a missing round", () => {
+  const planned = schedule([["a", "b"]], [101, 202], ["meadow"]);
+  const row = (seed, left) => ({ a: "a", b: "b", seed, world: "meadow", left, moduleSha256: "abc", rules: LEAGUE_RULES });
+  const good = [row(101, "a"), row(101, "b"), row(202, "a"), row(202, "b")];
+  checkSchedule(planned, good, "abc");
+  assert.throws(() => checkSchedule(planned, [...good.slice(0, 3), row(202, "a")], "abc"), {
+    message:
+      "Not ranked. played 2 times: a against b, seed 202, meadow, a on the left; " +
+      "missing: a against b, seed 202, meadow, b on the left.",
+  });
+  assert.throws(() => checkSchedule(planned, good.slice(1), "abc"), /missing: a against b, seed 101/);
+  assert.throws(() => checkSchedule(planned, [...good, row(303, "a")], "abc"), /not in the schedule/);
+  // A row of another engine, or of other league rules, is never counted.
+  for (const other of [{ moduleSha256: "def" }, { rules: LEAGUE_RULES - 1 }]) {
+    assert.throws(() => checkSchedule(planned, [...good.slice(0, 3), { ...good[3], ...other }], "abc"), /another engine or rules/);
+  }
+});
+
+test("a name, author or note over its limit or with a control character is refused", async (t) => {
+  const changes = {
+    "a long name": { name: "n".repeat(65) },
+    "a long author": { author: "n".repeat(65) },
+    "long notes": { notes: "n".repeat(501) },
+    "a new line in the name": { name: "a\n::warning::b" },
+    "an escape in the author": { author: "a\u001b[31m" },
+    "a null in the notes": { notes: "a\u0000b" },
+  };
+  for (const [what, change] of Object.entries(changes)) {
+    await t.test(what, (sub) => {
+      const { put, sort } = repository(sub);
+      put(MINE, entry(change));
+      refused(sort, /entry checker refused/);
+    });
+  }
 });
 
 test("the command line refuses an unknown command", () => {

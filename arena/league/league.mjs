@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { checkEntryFileJson } from "../cli.mjs";
-import { DEFAULT_MATCH_OPTIONS, MAX_ENTRY_BYTES, QUICK_TOURNAMENT_SEEDS, checkEntry, computeRanking } from "../index.js";
+import { MAX_ENTRY_BYTES, QUICK_TOURNAMENT_SEEDS, checkEntry, computeRanking } from "../index.js";
 import { loadArenaEngine } from "../loader.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
@@ -23,6 +23,9 @@ const ENTRY_PATH = new RegExp(`^${ENTRIES}/(${LOGIN})/(${NAME})\\.json$`);
 
 export const MAX_PER_FOLDER = 2;
 export const MAX_OPPONENTS = 10;
+// The number of the league's own rules: what a match is and how it is scored. Raise it when either changes.
+// Results with another number, or from another engine, are never ranked with these. 2 is the match of issue 80.
+export const LEAGUE_RULES = 2;
 export const PULL_REQUEST_SEEDS = Object.freeze([101, 202, 303]);
 export const STANDINGS_SEEDS = QUICK_TOURNAMENT_SEEDS;
 export const MADE_WITH = Object.freeze(["person", "ai-assisted", "ai"]);
@@ -166,27 +169,93 @@ export function readSetups(root = ROOT) {
   return { house, league };
 }
 
-/** Plays each pair on each seed with both sides, on `jobs` threads. The order of the result is fixed. */
-export async function playPairs(pairs, seeds, engine, { jobs = 2, fake = false, root = ROOT } = {}) {
-  const list = [];
-  for (const [a, b] of pairs) {
-    for (const seed of seeds) {
-      for (const [x, y] of [[a, b], [b, a]]) {
-        const { width, height, maxAnts, ticks } = DEFAULT_MATCH_OPTIONS;
-        const matchOptions = { seed, width, height, maxAnts, ticks };
-        list.push({ index: list.length, entryA: x.entry, entryB: y.entry, hashA: x.hash, hashB: y.hash, matchOptions });
-      }
-    }
+// The worlds and the scoring are the Arena page's own. They are loaded only to play, because `check` in CI
+// runs from a copy of arena/ alone.
+const pageRules = () => Promise.all([import("../../web/arena-rounds.js"), import("../../web/arena-worlds.js")]);
+
+/** Every round of the pairs: each seed, each world, and each setup once on each side. */
+export function schedule(pairs, seeds, worlds) {
+  return pairs.flatMap(([a, b]) =>
+    seeds.flatMap((seed) => worlds.flatMap((world) => [a, b].map((left) => ({ a, b, seed, world, left })))),
+  );
+}
+
+const roundName = ({ a, b, seed, world, left }) => `${a} against ${b}, seed ${seed}, ${world}, ${left} on the left`;
+
+/**
+ * Throws unless the played rounds are the schedule, each exactly once, all from one engine and one rules number.
+ * A count alone is not enough: a round played twice can hide a round that is missing.
+ */
+export function checkSchedule(planned, rows, moduleSha256) {
+  const count = new Map(planned.map((round) => [roundName(round), 0]));
+  const wrong = [];
+  for (const row of rows) {
+    const name = roundName(row);
+    if (row.moduleSha256 !== moduleSha256 || row.rules !== LEAGUE_RULES) wrong.push(`another engine or rules number: ${name}`);
+    else if (!count.has(name)) wrong.push(`not in the schedule: ${name}`);
+    else count.set(name, count.get(name) + 1);
   }
+  for (const [name, n] of count) {
+    if (n !== 1) wrong.push(`${n ? `played ${n} times` : "missing"}: ${name}`);
+  }
+  if (wrong.length) {
+    const more = wrong.length > 20 ? `, and ${wrong.length - 20} more` : "";
+    throw new Error(`Not ranked. ${wrong.slice(0, 20).join("; ")}${more}.`);
+  }
+}
+
+const mean = (list) => list.reduce((sum, n) => sum + n, 0) / list.length;
+
+/**
+ * One match for each pair and seed, from checked rounds. The winner is whoever wins more worlds against each
+ * other (issue 80). `tally` and `matchWinner` are the Arena page's. The solo rounds never decide, so the league
+ * does not play them: the two rounds against each other stand in their places, and only `lead` is read.
+ */
+function matchesOf(rows, { tally, matchWinner }) {
+  const matches = new Map();
+  for (const row of rows) {
+    const key = `${row.a} ${row.b} ${row.seed}`;
+    if (!matches.has(key)) matches.set(key, []);
+    matches.get(key).push(row);
+  }
+  return [...matches.values()].map((rounds) => {
+    const { a, b, seed } = rounds[0];
+    const worlds = [...new Set(rounds.map((r) => r.world))];
+    const leads = worlds.map((world) => {
+      const [first, second] = [a, b].map((left) => rounds.find((r) => r.world === world && r.left === left));
+      return tally([first, second, first, second], first).lead;
+    });
+    const won = matchWinner(leads);
+    const scoreA = won.side === "a" ? 1 : won.side === "b" ? 0 : 0.5;
+    // A setup is the first of the two sides of a round when it is on the left.
+    const of = (id, key) => rounds.map((r) => r.sides[r.left === id ? 0 : 1][key]);
+    return {
+      seed, a, b, scoreA, scoreB: 1 - scoreA, worldsA: won.a, worldsB: won.b, worldsDrawn: won.draws,
+      foodA: mean(of(a, "food")), foodB: mean(of(b, "food")),
+      aliveA: of(a, "ants").every((n) => n > 0), aliveB: of(b, "ants").every((n) => n > 0),
+    };
+  });
+}
+
+/** Plays each pair's rounds on `jobs` threads, checks them against the schedule, and returns the matches. */
+export async function playPairs(pairs, seeds, engine, { jobs = 2, fake = false, root = ROOT } = {}) {
+  const [{ tally, matchWinner }, { WORLDS }] = await pageRules();
+  const byId = new Map(pairs.flat().map((setup) => [setup.id, setup.entry]));
+  const planned = schedule(pairs.map(([a, b]) => [a.id, b.id]), seeds, WORLDS.map((w) => w.id));
+  const list = planned.map((round, index) => {
+    const right = round.left === round.a ? round.b : round.a;
+    return { index, ...round, entries: [byId.get(round.left), byId.get(right)] };
+  });
   const count = Math.max(1, Math.min(jobs, list.length));
   const parts = await Promise.all(
     Array.from({ length: count }, (_, k) =>
       new Promise((done, fail) => {
-        const worker = new Worker(new URL("../worker.mjs", import.meta.url), {
+        const worker = new Worker(new URL("./worker.mjs", import.meta.url), {
           workerData: {
             useFake: fake,
             modulePath: fake ? undefined : join(root, "build", "ant.wasm"),
             sha256: engine.sha256,
+            rules: LEAGUE_RULES,
             jobs: list.filter((_, i) => i % count === k),
           },
         });
@@ -196,7 +265,9 @@ export async function playPairs(pairs, seeds, engine, { jobs = 2, fake = false, 
       }),
     ),
   );
-  return parts.flat().sort((a, b) => a.index - b.index).map(({ durationMs: _ignored, ...match }) => match);
+  const rows = parts.flat().sort((a, b) => a.index - b.index);
+  checkSchedule(planned, rows, engine.sha256);
+  return matchesOf(rows, { tally, matchWinner });
 }
 
 function loadEngineAt(root, fake) {
@@ -215,10 +286,11 @@ export function readRanking(root = ROOT) {
   }
 }
 
-/** Up to MAX_OPPONENTS: the top of the standings for this engine, then the shipped setups, then other entries. */
+/** Up to MAX_OPPONENTS: the top of the standings for this engine and these rules, then the shipped setups, then other entries. */
 export function opponents(id, setups, standings, sha256) {
   const all = new Map([...setups.house, ...setups.league].map((setup) => [setup.id, setup]));
-  const ranked = standings?.engine?.moduleSha256 === sha256 ? standings.rows.map((row) => row.entry) : [];
+  const same = standings?.engine?.moduleSha256 === sha256 && standings.engine.rules === LEAGUE_RULES;
+  const ranked = same ? standings.rows.map((row) => row.entry) : [];
   return [...new Set([...ranked, ...all.keys()])]
     .filter((other) => other !== id && all.has(other))
     .slice(0, MAX_OPPONENTS)
@@ -236,14 +308,14 @@ export async function playEntry(id, { root = ROOT, jobs = 2, fake = false } = {}
   const matches = await playPairs(others.map((other) => [mine, other]), PULL_REQUEST_SEEDS, engine, { jobs, fake, root });
 
   const rows = others.map((other) => {
-    const row = { other: other.id, wins: 0, draws: 0, losses: 0, food: 0, theirs: 0, games: 0 };
+    const row = { other: other.id, wins: 0, draws: 0, losses: 0, worlds: 0, lost: 0, food: 0, theirs: 0, games: 0 };
     for (const match of matches) {
-      if (match.a !== other.id && match.b !== other.id) continue;
-      const first = match.a === id;
-      const score = first ? match.scoreA : match.scoreB;
-      row[score === 1 ? "wins" : score === 0 ? "losses" : "draws"] += 1;
-      row.food += first ? match.foodA : match.foodB;
-      row.theirs += first ? match.foodB : match.foodA;
+      if (match.b !== other.id) continue; // the new entry is always the first of the pair
+      row[match.scoreA === 1 ? "wins" : match.scoreA === 0 ? "losses" : "draws"] += 1;
+      row.worlds += match.worldsA;
+      row.lost += match.worldsB;
+      row.food += match.foodA;
+      row.theirs += match.foodB;
       row.games += 1;
     }
     return row;
@@ -252,12 +324,13 @@ export async function playEntry(id, { root = ROOT, jobs = 2, fake = false } = {}
   return [
     `### Arena: ${id}`,
     "",
-    `Engine defaults ${defaultsVersion(root)}, module \`${engine.sha256}\`. ${matches.length} matches: seeds ${PULL_REQUEST_SEEDS.join(", ")}, both sides.`,
+    `League rules ${LEAGUE_RULES}, engine defaults ${defaultsVersion(root)}, module \`${engine.sha256}\`.`,
+    `${matches.length} matches: seeds ${PULL_REQUEST_SEEDS.join(", ")}. A match is every world, with each setup once on each side.`,
     `Made with (self-reported): ${mine.madeWith}.`,
     "",
-    "| Against | Won | Drawn | Lost | Your mean food | Their mean food |",
-    "|---|---|---|---|---|---|",
-    ...rows.map((r) => `| ${r.other} | ${r.wins} | ${r.draws} | ${r.losses} | ${Math.round(r.food / r.games)} | ${Math.round(r.theirs / r.games)} |`),
+    "| Against | Won | Drawn | Lost | Worlds won-lost | Your mean food | Their mean food |",
+    "|---|---|---|---|---|---|---|",
+    ...rows.map((r) => `| ${r.other} | ${r.wins} | ${r.draws} | ${r.losses} | ${r.worlds}-${r.lost} | ${Math.round(r.food / r.games)} | ${Math.round(r.theirs / r.games)} |`),
     "",
     `Total: ${sum("wins")} won, ${sum("draws")} drawn, ${sum("losses")} lost. A few matches are a first look, not a rank.`,
     "",
@@ -279,11 +352,12 @@ export async function standings({ root = ROOT, jobs = 2, fake = false, seeds = S
   const matches = await playPairs(pairs, seeds, engine, { jobs, fake, root });
   const { ranking } = computeRanking(all, matches, seeds, { anchorName: `${HOUSE}/default-rules` });
   const byId = new Map(all.map((setup) => [setup.id, setup]));
-  const { width, height, maxAnts, ticks } = DEFAULT_MATCH_OPTIONS;
+  const [, { WORLDS, WORLD_WIDTH, WORLD_HEIGHT, WORLD_TICKS }] = await pageRules();
+  const worlds = WORLDS.map((w) => w.id);
   const data = {
     date: made,
-    engine: { defaultsVersion: defaultsVersion(root), moduleSha256: engine.sha256 },
-    match: { width, height, maxAnts, ticks, seeds: [...seeds], sidesPerSeed: 2, played: matches.length },
+    engine: { rules: LEAGUE_RULES, defaultsVersion: defaultsVersion(root), moduleSha256: engine.sha256 },
+    match: { width: WORLD_WIDTH, height: WORLD_HEIGHT, ticks: WORLD_TICKS, worlds, seeds: [...seeds], sidesPerWorld: 2, played: matches.length },
     confidence: 0.95,
     rows: ranking.map((r, i) => ({
       rank: i + 1,
@@ -304,8 +378,8 @@ export async function standings({ root = ROOT, jobs = 2, fake = false, seeds = S
     "",
     "Made by `node arena/league/league.mjs standings`. Do not edit by hand.",
     "",
-    `Made on ${made} (UTC). Engine defaults ${data.engine.defaultsVersion}, module \`${engine.sha256}\`.`,
-    `Every setup played every other: seeds ${seeds.join(", ")}, both sides, ${ticks} ticks, ${matches.length} matches.`,
+    `Made on ${made} (UTC). League rules ${LEAGUE_RULES}, engine defaults ${data.engine.defaultsVersion}, module \`${engine.sha256}\`.`,
+    `Every setup played every other: ${matches.length} matches, seeds ${seeds.join(", ")}. A match is ${worlds.length} worlds, each on both sides. More worlds won wins it.`,
     "",
     "| Rank | Range (95%) | Entry | Rating (95% interval) | Won-drawn-lost | Mean food | Made with (self-reported) |",
     "|---|---|---|---|---|---|---|",

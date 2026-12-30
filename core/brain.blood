@@ -11,6 +11,8 @@ priv const TRAIT_COUNT: u64 = 8
 priv const WEIGHT_START: u64 = 8
 priv const WEIGHT_COUNT: u64 = 59
 priv const WEIGHT_END: u64 = 67
+/// Reaction to the other colony's food scent, -1 (avoid) to 1 (approach). 0 ignores it. The engine applies it.
+priv const FOREIGN_GENE: u64 = 67
 
 priv const DEFAULT_SCENT_PULL: f32 = 0.70
 priv const DEFAULT_TRAIL: f32 = 0.75
@@ -114,7 +116,8 @@ priv fn rng_tri(mut state: u32) -> f32 {
 /// - Genes 0..5 (speed, sensing distance, sensing angle, turn rate, wander, scent strength)
 ///   are applied by the engine, not by `decide`, so no gene is applied twice.
 /// - Genes 8..66 (network weights and biases) are used only by kind 1.
-/// - Genes 67..71 are unused (always 0).
+/// - Gene 67 (reaction to foreign scent) is applied by the engine after either brain.
+/// - Genes 68..71 are unused (always 0).
 /// Kind 0 uses only gene 6 (pull toward scent) and gene 7 (trail amount in output 2).
 @inline
 priv fn decide_rules(genes: [f32], obs: [f32], mut act: [f32]) {
@@ -229,7 +232,8 @@ priv fn decide_net(genes: [f32], obs: [f32], mut act: [f32]) {
 /// Genes not used by `decide`:
 /// - 0..5 are applied by the engine (top speed, sensing distance, sensing angle,
 ///   turn rate, wander, scent strength).
-/// - 67..71 are unused.
+/// - 67 is applied by the engine (reaction to foreign scent).
+/// - 68..71 are unused.
 /// - Kind 0 reads only genes 6 and 7; kind 1 reads only genes 8..66.
 pub fn decide(kind: u32, genes: [f32], obs: [f32], mut act: [f32]) {
     if act.len() < ACT { return }
@@ -317,6 +321,15 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 
     for i in WEIGHT_END..GENES {
         child[i] = 0.0
+    }
+    // Two parents at 0 give exactly 0. Its draws come from a stream of their own, so this gene
+    // never moves the numbers that the rest of the world gets.
+    if mother[FOREIGN_GENE] != 0.0 || father[FOREIGN_GENE] != 0.0 {
+        let own: u32 = rand ^ 0x5bd1_e995u32
+        let pick: u32 = rng_next(mut own)
+        let raw: f32 = if (pick & 1u32) == 0u32 { mother[FOREIGN_GENE] } else { father[FOREIGN_GENE] }
+        let base: f32 = clamp_or(raw, -1.0, 1.0, 0.0)
+        child[FOREIGN_GENE] = clamp_or(base + r * 0.25 * rng_tri(mut own), -1.0, 1.0, base)
     }
 
     rng

@@ -1,0 +1,19 @@
+{
+  "name": "swift-harvest",
+  "body": {
+    "speed": 1,
+    "sense_distance": 0.85,
+    "sense_angle": 0.45,
+    "turn": 0.75,
+    "wander": 0.2,
+    "scent_laid": 0.75,
+    "scent_pull": 0.75,
+    "trail": 0.8
+  },
+  "start": {
+    "foragers": 0.65,
+    "scent": 1.2,
+    "brood": 0.5
+  },
+  "why": "Walking faster costs no energy, so top speed means more ground searched and more trips before ants starve. Long senses find heaps sooner, and sharper turning keeps fast ants on the trail. A larger forager share brings food in early, which speeds up egg laying, while enough adults stay home to limit losses outside. Full brood feeding replaces ants that die of age."
+}

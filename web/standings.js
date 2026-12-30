@@ -23,6 +23,8 @@ export function readStandings(data) {
   try {
     const { date, engine, rows } = data;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^[0-9a-f]{64}$/.test(engine.moduleSha256) || !rows.length) return null;
+    // A table of other league rules is another kind of table.
+    const rules = number(engine.rules);
     const texts = rows.map((row) => [
       places(row.rankRange, rows.length),
       String(row.entry),
@@ -36,7 +38,7 @@ export function readStandings(data) {
     // "Made with" is the last column. It is left out while it has nothing to say.
     const width = texts.some((row) => row.at(-1) !== "not said") ? COLUMNS.length : COLUMNS.length - 1;
     return {
-      made: `Made on ${date}. Engine build ${engine.moduleSha256.slice(0, 12)}, defaults ${number(engine.defaultsVersion)}.`,
+      made: `Made on ${date}. League rules ${rules}, engine build ${engine.moduleSha256.slice(0, 12)}, defaults ${number(engine.defaultsVersion)}.`,
       columns: COLUMNS.slice(0, width),
       rows: texts.map((row) => row.slice(0, width)),
     };
