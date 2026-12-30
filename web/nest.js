@@ -6,6 +6,7 @@
 import { drawFarm, attachFarmControls, farmOf, measureNest, NEST_CELLS, NEST_ANTS_MAX, NEST_ANT_STRIDE, STARTER_CELLS } from "./farm.js";
 
 import { isDead } from "./colony-end.js";
+import { CELL_LOADS, createFoodWatch, HAS_FOOD, NO_ROOM_TEXT, ROOM_CELLS } from "./nest-food.js";
 import { ANT_STRIDE } from "./engine.js";
 
 export const MAX_MARKS = 40;
@@ -17,11 +18,14 @@ export const TUNNEL_CELLS_DUG = 20; // dug beyond the shaft before the picture s
 export const NOTE = "A picture drawn from the live counts. The ants do not dig in this run.";
 export const OFFER_NOTE = "This run has no digging, so the picture is drawn from the live counts.";
 export const FARM_NOTE = "The ants dug these tunnels from a short starter shaft. The three rooms are drawings showing real counts.";
+// The same two, for a nest whose food lies in cells.
+export const FOOD_STARTING_NOTE = "The shaft and first room were there at the start. Seeds are real. Brood and Queen are drawn.";
+export const FOOD_NOTE = "Tunnels, ants and food seeds are real. Brood and Queen are drawn rooms showing real counts.";
 export const GONE_NOTE = "This colony has died out. The queen in the picture is only a drawing.";
 export const DIG_ON = "Restart and let the ants dig";
 export const DIG_OFF = "Restart without digging";
 // Said before the press, under the button.
-export const DIG_HINT = "This starts the colony again from the beginning. Digging does not change what the ants on the field do.";
+export const DIG_HINT = "This starts the colony again from the beginning. With digging, ants walk their food into the nest, so the field changes too.";
 export const SOIL_INTERVAL_MS = 250; // the soil is read at most 4 times a second
 export const SPOKEN_INTERVAL_MS = 4000;
 const SETTLE_MS = 300; // the longest an ant takes to reach its cell and turn
@@ -159,9 +163,10 @@ function plural(n, one, many) {
   return n === 1 ? one : many;
 }
 
-export function formatFarmSize(size) {
-  const dug = Math.max(0, size.cells - STARTER_CELLS);
-  return `Dug: ${dug} ${plural(dug, "cell", "cells")}. With the starter shaft the nest is ${size.wide} wide and ${size.deep} deep.`;
+export function formatFarmSize(size, room = false) {
+  const dug = Math.max(0, size.cells - STARTER_CELLS - (room ? ROOM_CELLS : 0));
+  const start = room ? "the starter shaft and first room" : "the starter shaft";
+  return `Dug: ${dug} ${plural(dug, "cell", "cells")}. With ${start} the nest is ${size.wide} wide and ${size.deep} deep.`;
 }
 
 export function formatNestSummary(label, colony) {
@@ -552,6 +557,10 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   let soilColony = -1;
   let soilKey = 0;
   let soilMs = -Infinity;
+  let foodRead = null;
+  let hungry = null; // the line under the picture when there is no room for food
+  const foodWatch = createFoodWatch();
+  let said = -1; // the world and colony the line has been spoken for
   let spokenMs = -Infinity;
   let lastFrame = null;
   let halted = false; // the engine faulted: nothing more is read
@@ -609,7 +618,9 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     if (follow) farmOf(canvas).follow = follow;
     digHint = el(doc, "p", "nest-hint", DIG_HINT);
     digHint.hidden = true;
-    panel.append(...controls.lines, digButton, digHint, note);
+    hungry = el(doc, "p", "nest-hungry", "");
+    hungry.setAttribute("role", "status"); // empty until there is something to say
+    panel.append(hungry, ...controls.lines, digButton, digHint, note);
     pick(selected);
   }
 
@@ -660,7 +671,9 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   syncOpenUI();
 
   function showNote() {
-    const text = gone ? GONE_NOTE : farm ? (dug < TUNNEL_CELLS_DUG ? STARTING_NOTE : FARM_NOTE) : offered && !digging ? OFFER_NOTE : NOTE;
+    const early = dug < TUNNEL_CELLS_DUG;
+    const dugNote = nest?.food ? (early ? FOOD_STARTING_NOTE : FOOD_NOTE) : early ? STARTING_NOTE : FARM_NOTE;
+    const text = gone ? GONE_NOTE : farm ? dugNote : offered && !digging ? OFFER_NOTE : NOTE;
     if (note.textContent !== text) note.textContent = text;
   }
 
@@ -677,9 +690,21 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     showNote();
   }
 
+  // Spoken the first time a colony has no room; if it comes back for the same colony it is only shown.
+  function showHungry(full) {
+    const text = full ? NO_ROOM_TEXT : "";
+    if (!hungry || hungry.textContent === text) return;
+    if (full) {
+      hungry.setAttribute("aria-live", said === nest.key ? "off" : "polite");
+      said = nest.key;
+    }
+    hungry.textContent = text;
+  }
+
   function setFarm(next) {
     if (next === farm) return;
     farm = next;
+    if (!next) showHungry(false);
     showNote();
     frame.classList?.toggle("is-farm", next);
     canvas.setAttribute("role", next ? "application" : "img");
@@ -706,10 +731,21 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       nest = null;
       return false;
     }
+    foodRead ??= new Uint8Array(NEST_CELLS);
+    const hasFood = world.readNestFood?.(selected, foodRead) === NEST_CELLS;
     let changed = other || nest === null;
     for (let i = 0; i < NEST_CELLS && !changed; i++) changed = soil[i] !== soilRead[i];
     nest ??= { key: 0, soil, soilVersion: 0, ants: new Float32Array(NEST_ANTS_MAX * NEST_ANT_STRIDE), antCount: 0, now: 0, reducedMotion: false, selectedId: -1 };
+    let fed = hasFood !== Boolean(nest.food);
+    for (let i = 0; hasFood && i < NEST_CELLS && !fed; i++) fed = nest.food[i] !== foodRead[i];
+    if (fed) {
+      nest.food = hasFood ? (nest.food ?? new Uint8Array(NEST_CELLS)) : null;
+      nest.food?.set(foodRead);
+      nest.soilVersion++; // the picture is drawn again
+    }
     if (other) {
+      foodWatch.reset();
+      showHungry(false);
       nest.key = ++soilKey;
       // Counts and words are the new colony's at once, never the last one's.
       spokenMs = -Infinity;
@@ -718,7 +754,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     if (changed) {
       soil.set(soilRead);
       nest.soilVersion++;
-      dug = measureNest(soil).cells - STARTER_CELLS;
+      dug = measureNest(soil).cells - STARTER_CELLS - (hasFood ? ROOM_CELLS : 0);
       if (farm) showNote();
     }
     return true;
@@ -750,7 +786,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     shown.nest = nest;
     if (now - spokenMs >= SPOKEN_INTERVAL_MS) {
       spokenMs = now;
-      const summary = `${formatNestSummary(selected ? "Colony B" : "Colony A", shown)} ${formatFarmSize(measureNest(soil))}`;
+      const summary = `${formatNestSummary(selected ? "Colony B" : "Colony A", shown)} ${formatFarmSize(measureNest(soil), Boolean(nest.food))}`;
       if (summary !== lastSummary) {
         lastSummary = summary;
         canvas.setAttribute("aria-label", summary);
@@ -768,6 +804,16 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     nest.now = now;
     nest.reducedMotion = reduced;
     nest.selectedId = chosen;
+    if (nest.food) {
+      const stats = selected ? stats1 : stats0;
+      let carriers = 0;
+      for (let o = 0; o < nest.antCount * NEST_ANT_STRIDE; o += NEST_ANT_STRIDE) if (nest.ants[o + 4] & HAS_FOOD) carriers++;
+      let loads = 0;
+      for (let i = 0; i < NEST_CELLS; i++) loads += nest.food[i];
+      // Places are in every open cell beyond the starter shaft: `dug` and the first room.
+      const full = loads >= (CELL_LOADS / 2) * (dug + ROOM_CELLS);
+      showHungry(foodWatch.look(stats[0], stats[10], carriers, full));
+    }
     seen.moving = draw(canvas, size, shown) === true;
     return true;
   }

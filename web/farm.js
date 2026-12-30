@@ -4,6 +4,7 @@
 
 import { createCamera, createFollow, followView, isTwoFingerDrag } from "./camera.js";
 import { SHEETS } from "./sheets.js";
+import { drawFood, drawSeed, HAS_FOOD, ON_HEAP, ROOM_CELLS } from "./nest-food.js";
 
 // docs/contract.md, "Digging": 192 by 128 cells, rows from the top, the soil starts at row 44.
 export const NEST_COLS = 192;
@@ -414,7 +415,7 @@ export function createNestMotion() {
      */
     place(ants, o, now, dt, still) {
       const ant = ants[o] + 1, k = ants[o] & (SLOTS - 1);
-      const surface = ants[o + 4] >= 2;
+      const surface = (ants[o + 4] & ON_HEAP) !== 0;
       const jx = (noise(ants[o] | 0, 7) - 0.5) * (surface ? 0.3 : 0.5), jy = surface ? 0.12 : (noise(ants[o] | 0, 9) - 0.5) * 0.5;
       // Rounded as the arrays hold them, or an ant that stands still would never compare equal.
       const tx = Math.fround(ants[o + 1] + 0.5 + jx), ty = Math.fround(ants[o + 2] + 0.5 + jy);
@@ -508,16 +509,26 @@ function drawRooms(ctx, doc, colony, rooms, theme, dpr) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = `600 ${font * dpr}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  // With food in the nest's cells the store is a number here: the seeds themselves lie in the tunnels.
+  const counted = Boolean(colony.nest?.food);
+  // In a row the number takes only its own width, up to four digits, and the two rooms left share the rest.
+  const slim = counted && !rooms.upright ? Math.min(cw, ctx.measureText("Food 8888")?.width + 24 * dpr || cw) : 0;
   for (let room = 0; room < 3; room++) {
-    const left = x0 + (rooms.upright ? 0 : room * cw), top = y0 + (rooms.upright ? room * ch : 0);
     const label = (font + 6) * dpr;
-    const cx = left + cw / 2, cy = top + label + (ch - label) / 2;
-    const rx = Math.max(8, cw / 2 - 6 * dpr), ry = Math.max(8, (ch - label) / 2 - 3 * dpr);
+    const plain = room === 0 && counted;
+    // In a column of rooms a number needs only its own line, and the two rooms left share the rest.
+    const stacked = rooms.upright && counted;
+    const tall = !stacked ? ch : plain ? label + 6 * dpr : (h - label - 6 * dpr) / 2;
+    const wide = !slim ? cw : plain ? slim : (w - slim) / 2;
+    const left = x0 + (rooms.upright || room === 0 ? 0 : slim ? slim + (room - 1) * wide : room * cw);
+    const top = y0 + (!rooms.upright || room === 0 ? 0 : stacked ? label + 6 * dpr + (room - 1) * tall : room * ch);
+    const cx = left + wide / 2, cy = top + label + (tall - label) / 2;
+    const rx = Math.max(8, wide / 2 - 6 * dpr), ry = Math.max(8, (tall - label) / 2 - 3 * dpr);
     ctx.lineWidth = 5 * dpr;
-    oval(ctx, cx, cy, rx, ry, 0, T.open, T.wall);
+    if (!plain) oval(ctx, cx, cy, rx, ry, 0, T.open, T.wall);
     ctx.lineWidth = dpr * 0.8;
     const capacity = Math.max(6, Math.floor((rx * ry) / (14 * unit * unit)));
-    if (room === 0) {
+    if (room === 0 && !plain) {
       const n = Math.min(count(colony.stored), capacity);
       for (let i = 0; i < n; i++) {
         const [x, y, a] = spot(i, capacity, cx, cy, rx, ry);
@@ -534,7 +545,7 @@ function drawRooms(ctx, doc, colony, rooms, theme, dpr) {
         else if (at < eggs + larvae) oval(ctx, x, y, 4.2 * unit, 2.2 * unit, a, "#f2e5cb", "#8a7a55");
         else oval(ctx, x, y, 4 * unit, 2.6 * unit, a, "#cdb187", "#6c5d47");
       }
-    } else {
+    } else if (room === 2) {
       const length = Math.min(rx * 1.45, ry * 2.1);
       const sheet = antSheet(doc, T.tunnelAnt[b][0], T.tunnelAnt[b][1], b === 1);
       ctx.save();
@@ -549,14 +560,15 @@ function drawRooms(ctx, doc, colony, rooms, theme, dpr) {
       ctx.restore();
     }
     // The label, on a card so that it reads on any soil
-    const wide = Math.min(cw - 4 * dpr, ctx.measureText(labels[room])?.width + 12 * dpr || cw - 8 * dpr);
+    const cardW = Math.min(wide - 4 * dpr, ctx.measureText(labels[room])?.width + 12 * dpr || wide - 8 * dpr);
+    const cardH = (font + 4) * dpr, cardY = plain && slim ? y0 + (h - cardH) / 2 : top + 4 * dpr;
     ctx.fillStyle = card.fill;
-    ctx.fillRect(cx - wide / 2, top + 4 * dpr, wide, (font + 4) * dpr);
+    ctx.fillRect(cx - cardW / 2, cardY, cardW, cardH);
     ctx.strokeStyle = card.edge;
     ctx.lineWidth = dpr;
-    ctx.strokeRect(cx - wide / 2, top + 4 * dpr, wide, (font + 4) * dpr);
+    ctx.strokeRect(cx - cardW / 2, cardY, cardW, cardH);
     ctx.fillStyle = card.text;
-    ctx.fillText(labels[room], cx, top + 4 * dpr + ((font + 4) * dpr) / 2 + dpr);
+    ctx.fillText(labels[room], cx, cardY + cardH / 2 + dpr);
   }
 }
 
@@ -749,6 +761,7 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
   ctx.beginPath();
   ctx.rect(0, 0, sw, sh);
   ctx.clip();
+  if (nest.food) drawFood(ctx, nest.food, view, ppc, dpr, holeX, holeY);
   drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr);
   ctx.restore();
   drawRooms(ctx, doc, colony, layout.rooms, theme, dpr);
@@ -778,7 +791,7 @@ function drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr) {
     const cell = ants[o + 2] * NEST_COLS + ants[o + 1];
     if (farm.crowd[cell] >= most && ants[o] !== nest.selectedId) continue;
     farm.crowd[cell]++;
-    const flags = ants[o + 4], onTop = flags >= 2;
+    const flags = ants[o + 4], onTop = (flags & ON_HEAP) !== 0;
     const step = nest.reducedMotion ? 2 : Math.floor(motion.walked[k] * 16) & 15;
     const cos = Math.cos(motion.heading[k]), sin = Math.sin(motion.heading[k]);
     const mirror = step >= 8 ? -1 : 1;
@@ -791,6 +804,8 @@ function drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr) {
     } else {
       plainAnt(ctx, (onTop ? T.surfaceAnt : T.tunnelAnt)[b][0], unit);
     }
+    // A load of food, held in the jaws.
+    if (flags & HAS_FOOD) drawSeed(ctx, 6.6 * unit, 0, Math.max(1.8 * dpr, 2.3 * unit), 0.5);
     if (flags & 1) {
       ctx.fillStyle = T.grain;
       ctx.strokeStyle = T.grainDark;

@@ -26,7 +26,7 @@ import {
   howFar, keepFocus, leaveLink, sayCopied, clockTime, tabStops, linkReplay, moduleBuild, openShared, dropColonyLink,
   LINK_CHECKING, LINK_STOPPED, NO_ENGINE,
 } from "./link-notice.js";
-import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withDigging, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
+import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withNest, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
 import { createRenderer, DRAWING_QUALITY, readDrawingQuality, writeDrawingQuality } from "./renderer.js";
 import { wipeNote } from "./settings-guide.js";
 import { mountArenaViewer } from "./arena-view.js";
@@ -250,7 +250,7 @@ async function boot() {
   });
   let parked = null; // the living colony, kept as it was while a match is on the field
 
-  // A new colony digs (key 21) from before its first step, whatever the last one did. The stand-in cannot.
+  // A new colony digs (keys 21, 31 and 32) from before its first step, whatever the last one did. The stand-in cannot.
   // "Restart without digging" and a replay say otherwise, and an Arena match never digs.
   function createFreshWorld(customStartAdults, dig = !loaded.isStandin) {
     endFastStart();
@@ -270,13 +270,13 @@ async function boot() {
       brain0: state.brain0,
       brain1: state.brain1,
       adults: customStartAdults ?? state.startAdults,
-      keys: withDigging(state.keys, dig),
+      keys: withNest(state.keys, dig),
     };
     const w = buildWorld(engine, start, worldSize());
     if (!w) {
       throw new Error("Engine failed to create world.");
     }
-    state.dig = dig;
+    state.dig = Boolean(dig);
     state.replay = null;
     showTips(); // a restart during a replay brings the first steps back
     // What was said about the last world goes with it. The stand-in's line says why loading is off, and stays.
@@ -1564,7 +1564,7 @@ async function boot() {
     showStart(saved.start);
     const dig = saved.start.keys[21] === 1; // a file without the key was made without digging
     const address = location.href;
-    createFreshWorld(saved.start.adults, dig);
+    createFreshWorld(saved.start.adults, dig && saved.start.keys); // the keys the file holds, no others
     if (keepAddress) history.replaceState(null, "", address); // it still names this colony
     state.run.strategists = saved.strategists;
     state.replay = Object.assign(createReplay(saved.commands, saved.endTick), { hash: saved.hash, saved });

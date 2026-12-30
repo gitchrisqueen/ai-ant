@@ -38,7 +38,7 @@ Ground is a map sheet, scent its ink, ants small lit specimens. The grid goes.
 - **Food:** grain `i` sits at distance `2 * sqrt(i + 0.5)`, angle `i * 2.39996`. That fills the engine's radius with one grain per unit, up to 400. Each load removes the outermost grain. A 1.5-unit gap in ground colour separates neighbours.
 - **Walls:** all shadows, then all fills at the real radius, then an outline inside the edge, only on the arcs that no other wall covers. Overlaps merge. Cracks use world position.
 - **Cutaway:** the engine counts brood but gives no places. Draw up to 40 marks per stage in fixed places and 60 resting ants, captioned "Diagram: 60 of 325 resting ants shown".
-- **Ant farm:** with digging on, as every new colony on the page starts (`docs/contract.md`, "Digging"), the panel beside the field draws the slab itself: soil, heaps, tunnels and the ants in them. Food, brood and the queen have no place in the soil: their three rooms are drawings showing real counts, beside the slab or below it.
+- **Ant farm:** with digging on, as every new colony on the page starts (`docs/contract.md`, "Digging"), the panel beside the field draws the slab itself: soil, heaps, tunnels and the ants in them. Under key 32 the food is real: the seeds in each cell are drawn from `ant_read_nest_food`, 0 to 8, an ant with a load holds a seed, and the store is a number beside the slab. Brood and the queen have no place in the soil: their rooms are drawings showing real counts, beside the slab or below it. Without key 32 food has a drawn room too.
 - **Ground:** a 512 × 512 noise tile made at load, contrast under 4%.
 
 **Scent**

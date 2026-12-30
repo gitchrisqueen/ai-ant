@@ -240,13 +240,12 @@ How much stored food an adult ant eats to go from no energy to 100%. It starts a
 
 ### Walking in and out
 
-At 1, ants walk into the nest and out of it, and do not jump. A load counts only when it is carried inside. It is off at 0.
+At 1, ants walk into the nest and out of it, and do not jump. A load counts only when it is carried inside. It is off at 0. The page starts new colonies with it on.
 
 - **Id:** `walking`, key 31
 - **Range:** 0 to 1. It starts at 0.
 - **Outside the range:** A value outside is refused.
 - **Applies to:** The whole world. Only before the first step.
-- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
 - **First:** Set these on first, in this order: Digging.
 - **Turn it up:** At 1: fewer ants alive, less food brought home and fewer deaths.
 - **Turn it down:** It already starts at its lowest tested value.
@@ -263,13 +262,12 @@ At 1, ants walk into the nest and out of it, and do not jump. A load counts only
 
 ### Places for food
 
-At 1, stored food lies in places inside the nest. An ant with a load must walk to a place with room. It is off at 0.
+At 1, stored food lies in places inside the nest. An ant with a load must walk to a place with room. It is off at 0. The page starts new colonies with it on.
 
 - **Id:** `food-places`, key 32
 - **Range:** 0 to 1. It starts at 0.
 - **Outside the range:** A value outside is refused.
 - **Applies to:** The whole world. Only before the first step.
-- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
 - **First:** Set these on first, in this order: Digging, then Walking in and out.
 - **Turn it up:** At 1: no clear effect.
 - **Turn it down:** It already starts at its lowest tested value.
