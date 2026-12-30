@@ -369,6 +369,7 @@ async function follow(saved, here) {
   const read = decodeColonyLink(encodeColonyLink(saved), size);
   const line = { textContent: "" };
   let shown = false;
+  let replay;
   await openShared({
     read,
     here,
@@ -380,30 +381,36 @@ async function follow(saved, here) {
       while (!result.done);
       if (!result.ok) return void (line.textContent = how.refusal);
       shown = true;
-      linkReplay(kept.endTick, line, how.note);
+      replay = linkReplay(kept.endTick, line, how.note);
     },
   });
-  return { shown, said: line.textContent };
+  const said = line.textContent;
+  replay?.finished(true);
+  return { shown, said, after: line.textContent };
 }
 
 test("a link from another engine version says so, and never shows another colony as the shared one", async () => {
   const here = "1111111111111111";
   const good = { ...record(1155), strategists: [] };
-  assert.deepEqual(await follow({ ...good, build: here }, here), { shown: true, said: linkGood(good.endTick) });
+  const ours = await follow({ ...good, build: here }, here);
+  assert.deepEqual([ours.shown, ours.said], [true, linkGood(good.endTick)]);
+  assert.doesNotMatch(ours.after, /another version/);
   // Another version that runs it differently ends on another world
   const wrong = { ...good, hash: "1", build: "2222222222222222" };
-  assert.deepEqual(await follow(wrong, here), { shown: false, said: OTHER_VERSION });
+  assert.deepEqual(await follow(wrong, here), { shown: false, said: OTHER_VERSION, after: OTHER_VERSION });
   // Another version whose settings this one does not know: the same message, not "damaged"
   const unknown = { ...good, start: { ...good.start, keys: { ...good.start.keys, 99: 1 } }, build: "2222222222222222" };
-  assert.deepEqual(await follow(unknown, here), { shown: false, said: OTHER_VERSION });
+  assert.deepEqual(await follow(unknown, here), { shown: false, said: OTHER_VERSION, after: OTHER_VERSION });
   // Another version that happens to give the same world: that colony is the shared one, and the line says both
   const same = await follow({ ...good, build: "2222222222222222" }, here);
   assert.equal(same.shown, true);
   assert.match(same.said, /^It was made with another version of the simulation, and still ends on the same world\. The link is good/);
+  // Still said when the replay is over, which for a short one is at once
+  assert.match(same.after, /^It was made with another version .* This colony was replayed up to .*, as in the link\.$/);
   // The same version and another world: the link was altered
-  assert.deepEqual(await follow({ ...good, hash: "1", build: here }, here), { shown: false, said: DIFFERS });
+  assert.deepEqual(await follow({ ...good, hash: "1", build: here }, here), { shown: false, said: DIFFERS, after: DIFFERS });
   // A link that names no engine claims nothing about one
-  assert.deepEqual(await follow({ ...good, hash: "1" }, here), { shown: false, said: DIFFERS });
+  assert.deepEqual(await follow({ ...good, hash: "1" }, here), { shown: false, said: DIFFERS, after: DIFFERS });
 });
 
 test("the digest a link carries names the module's bytes", async () => {

@@ -53,7 +53,7 @@ export function linkReplay(endTick, line, note = "") {
   };
   return {
     finished: (same) =>
-      say(same ? `This colony was replayed up to ${clockTime(endTick)}, as in the link.` : "The replay ended on a different world from the link's."),
+      say(same ? `${note}This colony was replayed up to ${clockTime(endTick)}, as in the link.` : "The replay ended on a different world from the link's."),
     stopped: () => say("The replay stopped because the colony was changed."),
   };
 }
