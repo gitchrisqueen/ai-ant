@@ -294,9 +294,12 @@ writeFileSync("build/site/simulation/ant.wasm", other ? "another" : readFileSync
 if (existsSync("web/extra.js")) writeFileSync("build/site/extra.js", "");
 `,
   "web/app.test.mjs": `import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 test("app", () => assert.doesNotMatch(readFileSync("web/app.js", "utf8"), /BROKEN/));
+test("keep main", () => {
+  if (existsSync("web/keep-main.js")) assert.equal(readFileSync("web/app.js", "utf8"), "// two\\n");
+});
 `,
   "tools/release/prepare-site.mjs": `import { readFileSync, writeFileSync } from "node:fs";
 if (/SWAPWASM/.test(readFileSync("web/app.js", "utf8"))) {
@@ -323,7 +326,7 @@ function setUp() {
   git("config", "user.name", "test");
   git("config", "user.email", "test@example.invalid");
   git("config", "commit.gpgsign", "false");
-  const real = ["verify-pr.sh", "verify-pr.mjs", "behaviour-needed.mjs", "revert.mjs"].map((name) => `tools/gate/${name}`);
+  const real = ["verify-pr.sh", "verify-pr.mjs", "ready-to-merge.mjs", "lost-changes.mjs", "behaviour-needed.mjs", "revert.mjs"].map((name) => `tools/gate/${name}`);
   for (const path of [...real, ".github/scripts/needs-read.mjs", ".github/scripts/run-tests.mjs", "scenarios/host.mjs"]) {
     cpSync(path, join(work, path), { recursive: true });
   }
@@ -344,6 +347,8 @@ function setUp() {
 const env = process.env;
 if (process.argv[2] === "auth") {
   process.exit(env.FAKE_LOGIN === "none" ? 1 : 0);
+} else if (process.argv[2] === "run") {
+  console.log(env.FAKE_CI || '[{"conclusion":"success"}]');
 } else if (process.argv[2] === "label") {
   console.log(env.FAKE_LABELS || '[{"name":"stop"}]');
 } else if (process.argv[2] === "issue") {
@@ -376,7 +381,7 @@ function propose({ files = {}, make, stop, fork = false, pr = {}, later, extra =
   git("push", "--quiet", "--force", "origin", "pr:refs/pull/1/head");
   git("checkout", "--quiet", "--force", "main");
   git("clean", "-qfdx");
-  const answer = { headRefOid: head, isCrossRepository: fork, baseRefName: "main", state: "OPEN", isDraft: false, ...pr };
+  const answer = { headRefOid: head, isCrossRepository: fork, baseRefName: "main", state: "OPEN", isDraft: false, body: "", ...pr };
   rmSync(join(temp, "gh-seen"), { force: true });
   const env = {
     ...process.env,
@@ -506,12 +511,21 @@ test("the gate refuses tracked build output and names that are not UTF-8", () =>
   assert.match(gate({ make: odd }), /not UTF-8/);
 });
 
-test("the gate refuses when main moves during the run", () => {
+test("the gate rechecks overlap when main moves during the run", () => {
   const main = git("rev-parse", "main");
-  git("push", "--quiet", "origin", `${git("commit-tree", "-p", main, "-m", "later", `${main}^{tree}`)}:refs/heads/later`);
-  git("fetch", "--quiet", "origin");
-  assert.match(gate({ files: { "web/app.js": "// MOVE\n" } }), /main moved during the run/);
-  git("push", "--quiet", "--force", "origin", `${main}:refs/heads/main`);
+  for (const overlap of [false, true]) {
+    git("checkout", "--quiet", "-B", "later", "main");
+    write(work, overlap ? "web/app.js" : "web/other.js", "// newer main work\n");
+    git("add", "-A");
+    git("commit", "--quiet", "-m", "later");
+    git("push", "--quiet", "--force", "origin", "later");
+    git("checkout", "--quiet", "main");
+    git("fetch", "--quiet", "origin");
+    const options = { files: { "web/app.js": "// MOVE\n" }, passes: !overlap };
+    if (overlap) assert.match(gate(options), /shared files: "web\/app.js"/);
+    else assert.match(gate(options), new RegExp(`PASSED head [0-9a-f]+ base ${main}`));
+    git("push", "--quiet", "--force", "origin", `${main}:refs/heads/main`);
+  }
 });
 
 test("the published list may change with the product, only as the site does", () => {
@@ -522,9 +536,43 @@ test("the published list may change with the product, only as the site does", ()
   assert.match(gate({ files: { ...added, [list]: "index.html\nsimulation/ant.wasm\nextra.js\n" }, passes: true }), /"\+extra.js"/);
 });
 
-test("the gate refuses a fork and a branch behind main", () => {
+test("the gate refuses a fork or overlap, and keeps main's files when the branch is behind", () => {
   assert.match(gate({ files: { "web/app.js": "// three\n" }, fork: true }), /comes from a fork/);
-  assert.match(gate({ make: () => git("reset", "--quiet", "--hard", "main~1") }), /does not hold the head of main/);
+  const old = () => git("reset", "--quiet", "--hard", "main~1");
+  assert.match(gate({ make: () => {
+    old();
+    write(work, "web/app.js", "// stale edit\n");
+  } }), /shared files: "web\/app.js"/);
+  gate({ make: () => {
+    old();
+    write(work, "web/keep-main.js", "// unrelated branch file\n");
+    // If the gate overlaid the branch's older web/app.js, main's test would fail.
+  }, passes: true });
+});
+
+test("the gate and the quick check read main CI and use the tested base", () => {
+  const files = { "web/app.js": "// three\n" };
+  const red = { FAKE_CI: '[{"conclusion":"failure"}]' };
+  assert.match(gate({ files, extra: red }), /main is red: repair or revert first/);
+  gate({ make: () => git("revert", "--no-edit", "HEAD"), extra: red, args: ["--recovery"], passes: true });
+  const env = propose({ files });
+  const head = JSON.parse(env.FAKE_PR).headRefOid;
+  const base = git("rev-parse", "main");
+  const ready = (extra = {}) => spawnSync(process.execPath,
+    ["tools/gate/ready-to-merge.mjs", "1", "--head", head, "--gate-base", base],
+    { cwd: work, encoding: "utf8", env: { ...env, ...extra } });
+  const good = ready();
+  assert.equal(good.status, 0, good.stderr);
+  assert.equal(good.stdout.trim(), `READY 1 ${head} on ${base}`);
+  const bad = ready(red);
+  assert.equal(bad.status, 1, bad.stderr);
+  assert.equal(bad.stderr.trim(), "NOT READY: main is red: repair or revert first");
+  const stopped = ready({ FAKE_STOP: '[{"number":7}]' });
+  assert.equal(stopped.status, 1, stopped.stderr);
+  assert.match(stopped.stderr, /^NOT READY: stopped by open issue #7/);
+  const moved = ready({ FAKE_LATER: JSON.stringify({ ...JSON.parse(env.FAKE_PR), headRefOid: "f".repeat(40) }) });
+  assert.equal(moved.status, 1, moved.stderr);
+  assert.match(moved.stderr, /^NOT READY: the head moved/);
 });
 
 test("the gate refuses while stopped, or when the label cannot be read", () => {

@@ -51,6 +51,14 @@ jobs:
         with:
           node-version: "22.23.4"
 
+      - name: Preserve recent work on main
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node tools/gate/lost-changes.mjs "$BASE" "$HEAD"
+
       - name: Say when a reviewer has to read the change
         if: github.event_name == 'pull_request'
         env:

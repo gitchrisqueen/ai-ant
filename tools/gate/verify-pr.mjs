@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { needsRead } from "../../.github/scripts/needs-read.mjs";
 import { decide } from "./behaviour-needed.mjs";
-import { isPureRevert } from "./revert.mjs";
+import { findLostChanges, inspectMerge, lostChangesMessage } from "./lost-changes.mjs";
 
 const HELP = `usage: tools/gate/verify-pr.sh <pull request number> [--recovery [--revert-depth N]] [--step-seconds N]
 
@@ -17,13 +17,13 @@ Chrome, and checks them first. CHROME names the browser when it is not "google-c
   CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 CHROME_FLAGS adds flags: root on Linux needs CHROME_FLAGS=--no-sandbox.
 With an engine change it takes about 10 minutes. Send the output to a file and read the end of it.
-Fetches the pull request head into a temporary worktree and lays its product files over main. Main's
+Fetches the pull request and lays the merge result's product files over main in a temporary worktree. Main's
 build, unit tests, scenarios, baseline, defaults check and browser check then judge them.
 Exit 0: passed, and the last lines name the head and the base it checked. Any other exit: do not merge.
 New test files of the pull request are not run here; its CI runs them.
 
-It refuses: a pull request from a fork, closed or in draft; a base other than main; a branch without the head of main, or a
-main that moves during the run; product files mixed with files that .github/scripts/needs-read.mjs names
+It refuses: a pull request from a fork, closed or in draft; a base other than main; overlap with newer
+work on main; lost work; red CI on main; product files mixed with files that .github/scripts/needs-read.mjs names
 (new test files may go with product code, and so may the matching lines of tools/release/published.txt);
 a changed, deleted or renamed test file together with product code; tracked files under build/; symbolic
 links, submodules and file names that are not UTF-8; a step that moves HEAD of the temporary tree or
@@ -31,7 +31,7 @@ changes anything in it outside build/, files of the pull request included; a sit
 build/ant.wasm; a file name that differs from one on main only in letter case; and any open issue labelled
 "stop", or a label that is missing or cannot be read.
 --recovery  Only for a pull request that is exactly the revert of one commit on main. It may go in while
-            stopped. A proven revert may mix kinds of files, and all of it must be read.
+            stopped or when main is red. A proven revert may mix kinds of files, and all of it must be read.
 The reverted commit is looked for in the last 50 commits of main (first parents only). An older one is
 not recognised; --revert-depth N looks at the last N.
 --step-seconds N  The longest one step may take (default 1200; the scenarios get at least 1800).
@@ -77,7 +77,7 @@ function gh(args, what) {
   }
 }
 
-function openStops() {
+export function openStops() {
   // Without the label the list below is empty, and nothing could stop a merge.
   const labels = gh(["label", "list", "--search", "stop", "--json", "name"], 'the "stop" label');
   if (!Array.isArray(labels) || !labels.some(({ name }) => name === "stop")) refuse('the repository has no "stop" label');
@@ -120,15 +120,53 @@ export function sortChanges(changes, revert = false, tracked = []) {
   return { checks: revert ? changes : checks, overlay };
 }
 
-/** Refuses unless the pull request can be merged into main, and returns its head. Asked before and after the run. */
-function lookUp(number) {
-  const fields = "headRefOid,isCrossRepository,baseRefName,state,isDraft";
+/** Check the pull request metadata and return its head and description. */
+export function lookUp(number) {
+  const fields = "headRefOid,isCrossRepository,baseRefName,state,isDraft,body";
   const pr = gh(["pr", "view", number, "--json", fields], `pull request ${number}`);
   if (pr.isCrossRepository !== false) refuse("the pull request comes from a fork");
   if (pr.state !== "OPEN") refuse(`the pull request is ${pr.state}`);
   if (pr.isDraft !== false) refuse("the pull request is a draft");
   if (pr.baseRefName !== "main") refuse(`the pull request is against ${pr.baseRefName}, not main`);
-  return pr.headRefOid;
+  if (!/^[0-9a-f]{40}$/.test(pr.headRefOid) || typeof pr.body !== "string") refuse("cannot read the pull request head or body");
+  return pr;
+}
+
+export function checkMainCI() {
+  const runs = gh(
+    ["run", "list", "--workflow", "ci.yml", "--branch", "main", "--event", "push", "--status", "completed",
+      "--limit", "1", "--json", "conclusion"],
+    "the newest finished CI run of main",
+  );
+  if (!Array.isArray(runs) || !runs[0]?.conclusion) refuse("cannot verify the newest finished CI run of main");
+  if (runs[0].conclusion !== "success") refuse("main is red: repair or revert first");
+}
+
+export function fetchMain() {
+  git("fetch", "--quiet", "origin", "main");
+  return git("rev-parse", "FETCH_HEAD");
+}
+
+export function fetchHead(number, expected) {
+  git("fetch", "--quiet", "origin", `refs/pull/${number}/head`);
+  const head = git("rev-parse", "FETCH_HEAD");
+  if (head !== expected) refuse(`fetched ${head}, but expected head ${expected}. Run again.`);
+  return head;
+}
+
+export function checkMerge(main, head, body, { recovery = false, depth, gateBase } = {}) {
+  const merge = inspectMerge(main, head, { cwd: ROOT, gateBase });
+  if (merge.reasons.length) refuse(`update the branch with main first: ${merge.reasons.join("; ")}`);
+  const { revert, findings } = findLostChanges(merge, { cwd: ROOT, body, revertDepth: depth });
+  if (recovery && !revert) {
+    refuse(
+      "--recovery is only for a pull request that is a pure revert of one commit on main. Only the last " +
+        `${depth} commits of main (first parents) were looked at; --revert-depth N looks further.`,
+    );
+  }
+  const why = lostChangesMessage(findings);
+  if (why) refuse(why);
+  return { tree: merge.tree, revert };
 }
 
 /** Refuses now, not minutes into the run, if a program the gate needs is missing. */
@@ -157,32 +195,19 @@ function checkTools() {
 function inspect(number, recovery, depth) {
   if (git("rev-parse", "--abbrev-ref", "HEAD") !== "main") refuse("run this from a checkout of main");
   if (git("status", "--porcelain")) refuse("the checkout is not clean");
-  git("fetch", "--quiet", "origin", "main");
-  const main = git("rev-parse", "FETCH_HEAD");
+  const main = fetchMain();
   if (git("rev-parse", "HEAD") !== main) refuse("this checkout is not at the head of origin/main");
 
-  const claimed = lookUp(number);
-  git("fetch", "--quiet", "origin", `refs/pull/${number}/head`);
-  const head = git("rev-parse", "FETCH_HEAD");
-  if (head !== claimed) refuse(`fetched ${head}, but GitHub says the head is ${claimed}. Run again.`);
+  const pr = lookUp(number);
+  const head = fetchHead(number, pr.headRefOid);
   console.log(`head ${head}`);
 
   const stops = openStops();
-  const revert = isPureRevert(main, head, ROOT, depth);
-  if (recovery && !revert) {
-    refuse(
-      "--recovery is only for a pull request that is a pure revert of one commit on main. Only the last " +
-        `${depth} commits of main (first parents) were looked at; --revert-depth N looks further.`,
-    );
-  }
   if (stops.length && !recovery) refuse(`stopped by open issue ${stops.join(", ")}`);
-  try {
-    git("merge-base", "--is-ancestor", main, head);
-  } catch {
-    refuse("the branch does not hold the head of main. Update it first.");
-  }
+  if (!recovery) checkMainCI();
+  const { tree, revert } = checkMerge(main, head, pr.body, { recovery, depth });
 
-  const raw = run("git", ["diff", "--no-renames", "--raw", "-z", main, head]).split("\0");
+  const raw = run("git", ["diff", "--no-renames", "--raw", "-z", main, tree]).split("\0");
   const changes = [];
   for (let i = 0; i + 1 < raw.length; i += 2) {
     const [, mode, , , status] = raw[i].split(" "); // ":oldmode newmode oldsha newsha status"
@@ -191,13 +216,13 @@ function inspect(number, recovery, depth) {
   const tracked = run("git", ["ls-tree", "-r", "-z", "--name-only", main]).split("\0");
   const { checks, overlay } = sortChanges(changes, revert, tracked);
   if (overlay.some(({ path }) => path === PUBLISHED)) {
-    const delta = git("diff", "--unified=0", main, head, "--", PUBLISHED)
+    const delta = git("diff", "--unified=0", main, tree, "--", PUBLISHED)
       .split("\n")
       .filter((line) => /^[+-](?![+-])/.test(line));
     console.log(`published files change; the site check holds the build to the new list:\n  ${delta.map((l) => JSON.stringify(l)).join("\n  ")}`);
   }
   if (checks.length) console.log(`read before merging, not judged here:\n${checks.map((c) => `  ${JSON.stringify(c.path)}`).join("\n")}`);
-  return { main, head, revert, files: changes, overlay };
+  return { main, head, mergeTree: tree, revert, files: changes, overlay };
 }
 
 /** What the tree holds now: its .git file, HEAD, and every tracked file as the index has it. */
@@ -256,7 +281,7 @@ function program(command, args, options, limit) {
   });
 }
 
-async function judge({ main, head, revert, files, overlay }, work, limit) {
+async function judge({ main, head, mergeTree, revert, files, overlay }, work, limit) {
   const tree = join(work, "tree");
   git("worktree", "add", "--quiet", "--detach", tree, main);
   let pinned = pin(tree);
@@ -278,10 +303,10 @@ async function judge({ main, head, revert, files, overlay }, work, limit) {
     await step("engine of main", "./dev", ["wasm"]);
     copyFileSync(join(tree, "build", "ant.wasm"), oldWasm);
   }
-  // Main's tree, with the pull request's product files and documents laid over it. Deletions go first.
+  // Main's tree, with the merge result's product files and documents laid over it. Deletions go first.
   const lay = (...args) => run("git", ["--literal-pathspecs", ...args], { cwd: tree });
   for (const { status, path } of overlay) if (status === "D") lay("rm", "--quiet", "--force", "--", path);
-  for (const { status, path } of overlay) if (status !== "D") lay("checkout", "--quiet", head, "--", path);
+  for (const { status, path } of overlay) if (status !== "D") lay("checkout", "--quiet", mergeTree, "--", path);
   pinned = pin(tree);
   const commit = head.slice(0, 7);
   const env = { AI_ANT_COMMIT: commit, AI_ANT_VERSION: "dev" };
@@ -342,11 +367,15 @@ async function main() {
     // All of these can change during the minutes the checks take.
     const stops = openStops();
     if (stops.length && !recovery) refuse(`stopped by open issue ${stops.join(", ")}`);
-    git("fetch", "--quiet", "origin", "main");
-    if (git("rev-parse", "FETCH_HEAD") !== found.main) refuse("main moved during the run. Update the branch and run again.");
     const now = lookUp(rest[0]);
-    if (now !== found.head) refuse(`the head moved to ${now} during the run`);
-    console.log(`\nPASSED head ${found.head} base ${found.main}\nMerge only this head: gh pr merge ${rest[0]} --squash --match-head-commit ${found.head}`);
+    if (now.headRefOid !== found.head) refuse(`the head moved to ${now.headRefOid} during the run`);
+    const main = fetchMain();
+    if (!recovery) checkMainCI();
+    checkMerge(main, found.head, now.body, { recovery, depth: Number(depth), gateBase: found.main });
+    console.log(`\nPASSED head ${found.head} base ${found.main}`);
+    if (!recovery) {
+      console.log(`Before merging: node tools/gate/ready-to-merge.mjs ${rest[0]} --head ${found.head} --gate-base ${found.main}`);
+    }
   } catch (err) {
     console.error(`\nREFUSED: ${err instanceof Refused ? err.message : err.stack}`);
     process.exitCode = 1;

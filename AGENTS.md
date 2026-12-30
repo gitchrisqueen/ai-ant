@@ -55,13 +55,25 @@ machine with the toolchain image already built. The first run also builds the im
 - No personal data, secrets or private paths.
 - Commit and pull request titles use the conventional form (`feat:`, `fix:`, `docs:` …). They set the version.
 - One builder per folder at a time. Outside your folder, ask for the change.
+- One open PR per group: `web/app.js`, `web/index.html`, `web/styles.css`; `core/step.blood`,
+  `core/world.blood`, `core/main.blood`; `scenarios/scenarios.mjs`, `scenarios/baseline.json`.
+  `docs/contract.md` and `tools/release/published.txt` go with the group of the feature.
+- Put new behaviour in a new module and wire it in through those files. Add a test that fails without each bug fix.
+- The branch builder resolves conflicts by hand and keeps both sides. Never use `-X ours`, `-X theirs`,
+  `checkout --ours` or copy a whole file from an older branch.
+- Use `git merge -s ours origin/main` only right after a squash merge of that branch and only when
+  `git diff --quiet <merged head> origin/main` confirms equal trees.
 
 ## The `main` branch
 
 - Changes arrive only through a pull request. No force-push and no deletion.
 - The required checks are `blood` and `behaviour`. Keep those job ids and names in `ci.yml`.
-- The repository rule "require branches to be up to date" is on, and the gate also checks that the branch holds
-  the head of `main`.
+- A PR may be behind `main` once the GitHub up-to-date rule is off. Update it first if files overlap,
+  Git reports a conflict, both sides touch the behaviour area, or main's checks or build changed.
+- CI and the gate catch recent changes that the merge discards or restores. Name intentional
+  replacements in the PR body on a line such as `Replaces: #60, #64`.
+- Run `node tools/gate/ready-to-merge.mjs <PR> --head <SHA> --gate-base <SHA>` just before a normal squash
+  merge, using the gate's two SHAs. During a stop or red main, use the gate's pure-revert recovery path.
 - Review threads must be resolved before merge.
 - Squash merge and keep the pull request title as the commit title: CI checks it.
 - Releases create tags and GitHub Releases. They never push to `main`.
