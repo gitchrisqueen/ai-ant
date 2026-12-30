@@ -23,7 +23,7 @@ I found no measured number of ants that kills a spider or beetle.
 It senses predators within 24 units, rivals within 6, alarm underfoot, ants in its 48 × 48 patch, and distance home.
 
 ```
-nerve   = gene 67 + a fixed personal offset of ±0.2, from its id
+nerve   = boldness + a fixed personal offset of ±0.2, from its id
 company = (own ants - rivals in patch) / 20, from -1 to 1
 home    = 1 within 60 units of the nest, falling to 0 at 180
 courage = nerve + 0.5 × company + 0.3 × home
@@ -31,16 +31,16 @@ courage = nerve + 0.5 × company + 0.3 × home
 
 1. **Fight:** enemy sensed, courage at least its **threat**. Charge at 1.3 × speed; within 6 units (rival: 4) hold on and bite.
 2. **Flee:** enemy sensed, less courage. Run away, then home, frightened for 5 s.
-3. **Help:** no enemy, but alarm above `0.005 + 0.045 × (1 - gene 69)`. Courage 0.8 or more: follow it to its source, even from rest in the nest. Less: go home.
+3. **Help:** no enemy, but alarm above `0.005 + 0.045 × (1 - alarm sensitivity)`. Courage 0.8 or more: follow it to its source, even from rest in the nest. Less: go home.
 4. **Ignore:** otherwise, normal life.
 
-- **Calling.** Biting ants lay alarm, `0.2 × gene 68` per tick. Frightened ants lay it too, fading over 5 s, and so carry the news home.
+- **Calling.** Biting ants lay alarm, `0.2 × alarm strength` per tick. Frightened ants lay it too, fading over 5 s, and so carry the news home.
 - **Alarm** halves in 3 s and spreads fast. Model: five callers reach 44 units in 5 s, and it is gone 10 s after they stop. A spider near the nest died in 27 of 30 runs with alarm, 14 without.
 - **Injury.** Health is 1. At 0.5 an ant walks home at 0.6 speed, can't fight or work, and heals in the nest in 20 s for 0.25 food. At 0 it dies and drops its load where it lies.
 - **Guards** are simply bold resting ants, who answer first.
 - **Dead ants** are drawn for 20 s and give no food.
 
-**Genes: 67 boldness, 68 alarm strength, 69 alarm sensitivity**, 0 to 1. Founders start at 0.5 ± 0.08.
+**Genes: boldness, alarm strength, alarm sensitivity**, 0 to 1. Each gets a spare gene, if they are ever built. Gene 67 is taken by the [reaction to foreign scent](foreign-scent.md). Founders start at 0.5 ± 0.08.
 
 **The price of boldness.** Alarmed ants use energy 1.5 × as fast and gather nothing. Bold ants also die alone. Model, spider far from help, at boldness 0.2, 0.5 and 0.8: 10 scattered ants lost 6.6, 7.9 and 9.6; 20 ants close together killed it in 0, 6 and 30 of 30 runs.
 
@@ -104,7 +104,7 @@ Each pair has an **odour gap**: 0 for a daughter founded with old workers, 0.5 f
 - **Score:** same formula. Fight deaths are early deaths, lost brood lowers size, predator bodies are food.
 - **Hiding fails:** no food scores 0; beetles visit nests.
 - **Aggression fails:** kills and raided food score nothing; fighting costs lives.
-- Format 1 entries get 0.5 for genes 67 to 69.
+- Format 1 entries get 0.5 for these three genes.
 
 ## 7. Engine
 
@@ -123,14 +123,14 @@ ant_read_events(handle: u64, mut out: [f32]) -> u32
   // last 256: number, tick, kind, x, y, colony, value
 ant_read_defence(handle: u64, colony: u32, mut out: [f32]) -> u32
   // killed by predators, killed by rivals, injured, brood lost,
-  // predators killed, food raided, food lost, biting, fleeing, mean gene 67
+  // predators killed, food raided, food lost, biting, fleeing, mean boldness
 ```
 
 States: 0 roaming, 1 hunting, 2 feeding, 3 held, 4 leaving. Events: 1 arrived, 2 ant killed, 3 predator killed, 4 driven off, 5 brood eaten, 6 food raided, 7 queen killed.
 
 **Tick order:** rules 1 to 3 override turn and speed after `decide`. After movement, add up all bites, then apply them together. Then predators act, then pick-up.
 
-**Repeatable:** new draws, genes 67 to 69 included, use a second random stream; arrivals a third. `ant_hash` covers all new state.
+**Repeatable:** new draws, the three genes included, use a second random stream; arrivals a third. `ant_hash` covers all new state.
 
 **Speed:** each predator sets its bit in nearby cells. Ants with no predator bit, foreign bit or alarm skip everything. Unmeasured targets, added per tick at 20,000 ants: calm 0.15 ms; 8 predators and 500 fighters 1.0 ms; plus 8 colonies at war 1.5 ms.
 
