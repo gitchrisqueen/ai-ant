@@ -2157,7 +2157,7 @@ button.term-link:hover:not(:disabled) {
 #arena-replay p,
 #inheritance-note,
 .glossary dd {
-  max-width: 70ch;
+  max-width: 62ch;
 }
 
 /* A ch is the width of "0", wider than the average letter: 70ch held 87 characters here */
@@ -2260,4 +2260,67 @@ body:has(#link-status:not(:empty)) {
 .link-notice:has(> p:empty) button,
 #btn-link-stop:not(.hidden) ~ #btn-link-close {
   display: none;
+}
+
+/* Break the colony: the button, one line of answer and its chart */
+.break-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 14px;
+}
+
+.break-bar p {
+  margin: 0;
+}
+
+#break-result {
+  flex: 1 1 280px;
+  max-width: 62ch;
+  font-size: 15px;
+}
+
+.break-chart {
+  flex-basis: 100%;
+  width: 100%;
+  height: 120px;
+  border: 1px solid var(--border);
+}
+
+.break-chart.hidden,
+.break-legend.hidden {
+  display: none;
+}
+
+.break-legend {
+  flex-basis: 100%;
+}
+
+.break-line {
+  display: inline-block;
+  width: 18px;
+  margin-right: 6px;
+  border-top: 2px solid #6b5e12;
+  vertical-align: middle;
+}
+
+.break-line.is-left {
+  border-top: 2px dashed var(--muted);
+}
+
+:root[data-theme="dark"] .break-line:not(.is-left) {
+  border-top-color: #d8c65a;
+}
+
+.break-note {
+  flex-basis: 100%;
+}
+
+.break-note a {
+  color: inherit;
+}
+
+.break-bar button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
 }
