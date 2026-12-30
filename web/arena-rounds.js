@@ -117,7 +117,7 @@ export function costText(cost) {
   if (cost === null) return "—";
   const share = Math.round(cost * 100);
   if (share === 0) return "none";
-  return share > 0 ? `${share}%` : `none, +${-share}%`;
+  return share > 0 ? `${share}%` : `none, ${-share}% higher`;
 }
 
 /** Who won one world, from its `lead`: "a", "b" or null for a draw, and why in one sentence. */
@@ -142,8 +142,8 @@ const node = (tag, className, ...children) => {
   return element;
 };
 
-const who = (key, name, slot = key === "a" ? 0 : 1) =>
-  node("span", "rounds-who", node("span", `swatch ${slot ? "b" : "a"}`), node("strong", "", `${key.toUpperCase()}: ${name}`));
+// The colour is the setup's own on every card. On the field it is the side's, and the page says so while you watch.
+const who = (key, name) => node("span", "rounds-who", node("span", `swatch ${key}`), node("strong", "", `${key.toUpperCase()}: ${name}`));
 
 // On a narrow screen each row becomes a block, so the roles are written out and each cell carries its heading.
 const role = (element, name, label) => {
@@ -181,7 +181,7 @@ function roundCard(result, i, names, watch) {
   const [left, right] = ROUNDS[i];
   const sides = [left, right].map((key, slot) =>
     node("div", "rounds-side",
-      key ? who(key, names[key], slot) : node("span", "rounds-who rounds-hint", "No rival"),
+      key ? who(key, names[key]) : node("span", "rounds-who rounds-hint", "No rival"),
       key ? node("span", "watch-score", node("b", "", whole(result.sides[slot].food)), ` food · ${whole(result.sides[slot].ants)} ants`) : "",
     ),
   );

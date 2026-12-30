@@ -87,7 +87,7 @@ test("the two rounds against each other decide the winner, never the solo rounds
 });
 
 test("the rival cost is said in words", () => {
-  assert.deepEqual([null, 0.001, 0.2, -0.03].map(costText), ["—", "none", "20%", "none, +3%"]);
+  assert.deepEqual([null, 0.001, 0.2, -0.03].map(costText), ["—", "none", "20%", "none, 3% higher"]);
 });
 
 test("an old match link still opens, with the same four fields", () => {
