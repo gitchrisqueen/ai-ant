@@ -156,6 +156,20 @@ test("CI accepts only the scenario runner's documented exit statuses", () => {
   for (const exit of [2, 3, 134]) assert.equal(status(exit), 1, `exit ${exit}`);
 });
 
+test("behaviour passes only when every job it needs did its work", () => {
+  const yml = readFileSync(".github/workflows/ci.yml", "utf8");
+  const script = yml.split("- name: Every needed job succeeded")[1].split("run: |\n")[1].split("\n      # actions/checkout")[0];
+  const status = (RUN, CHANGES, PARTS) => spawnSync("bash", ["-ec", script], { env: { ...process.env, RUN, CHANGES, PARTS } }).status;
+  assert.equal(status("true", "success", "success"), 0);
+  assert.equal(status("false", "success", "skipped"), 0);
+  for (const parts of ["skipped", "failure", "cancelled", ""]) assert.equal(status("true", "success", parts), 1, parts);
+  for (const parts of ["failure", "cancelled", "success"]) assert.equal(status("false", "success", parts), 1, parts);
+  for (const changes of ["failure", "cancelled", "skipped"]) assert.equal(status("", changes, "skipped"), 1, changes);
+  // No answer from the decision script is not a "no".
+  assert.equal(status("", "success", "skipped"), 1);
+  assert.match(yml, /^    needs: \[behaviour-changes, behaviour-part\]\n    if: always\(\)$/m);
+});
+
 const fakeEngine = (salt) => ({
   create({ seed }) {
     let tick = 0;
@@ -243,7 +257,13 @@ test("browser check: a good site passes", { skip }, async () => {
   assert.equal(await problemsOf("good", page()), "");
 });
 
-test("browser check: a colony that nobody can see", { skip }, async () => {
+// Independent cases that mostly wait, run a few at a time. Each is its own subtest, so a failure names its case.
+const AT_ONCE = 4;
+const together = async (t, cases) => {
+  await Promise.all(Object.entries(cases).map(([name, run]) => t.test(name, run)));
+};
+
+test("browser check: a colony that nobody can see", { skip, concurrency: AT_ONCE }, async (t) => {
   const hidden = {
     visibility: "#colony-canvas { visibility: hidden; }",
     opacity: "#colony-canvas { opacity: 0; }",
@@ -251,18 +271,23 @@ test("browser check: a colony that nobody can see", { skip }, async () => {
     size: "#colony-canvas { width: 0; height: 0; }",
     outside: "#colony-canvas { position: fixed; left: -900px; }",
   };
-  for (const [name, style] of Object.entries(hidden)) {
-    assert.match(await problemsOf(`unseen-${name}`, page({ style })), /colony canvas is not visible/, name);
-  }
-  assert.match(await problemsOf("flat", page({ paint: false })), /colony canvas is one flat colour/);
   const framed = "#colony-canvas { border: 10px solid #000; padding: 5px; background: #fff; }";
-  assert.match(await problemsOf("framed", page({ paint: false, style: framed })), /colony canvas is one flat colour/);
-  assert.equal(await problemsOf("framed-good", page({ style: framed })), "");
   const scaled = (by) => framed.replace("}", `transform: scale(${by}); transform-origin: 0 0; }`);
-  assert.equal(await problemsOf("small", page({ style: scaled(0.3) })), "");
-  assert.match(await problemsOf("large", page({ paint: false, style: scaled(2) })), /colony canvas is one flat colour/);
   const covered = page({ style: "body::after { content: ''; position: fixed; inset: 0; background: #fff; }" });
-  assert.match(await problemsOf("covered", covered), /colony canvas is one flat colour/);
+  const flat = /colony canvas is one flat colour/;
+  const unseen = Object.entries(hidden).map(([name, style]) => [
+    name,
+    async () => assert.match(await problemsOf(`unseen-${name}`, page({ style })), /colony canvas is not visible/, name),
+  ]);
+  await together(t, {
+    ...Object.fromEntries(unseen),
+    flat: async () => assert.match(await problemsOf("flat", page({ paint: false })), flat),
+    framed: async () => assert.match(await problemsOf("framed", page({ paint: false, style: framed })), flat),
+    "framed-good": async () => assert.equal(await problemsOf("framed-good", page({ style: framed })), ""),
+    small: async () => assert.equal(await problemsOf("small", page({ style: scaled(0.3) })), ""),
+    large: async () => assert.match(await problemsOf("large", page({ paint: false, style: scaled(2) })), flat),
+    covered: async () => assert.match(await problemsOf("covered", covered), flat),
+  });
 });
 
 test("browser check: a page that throws", { skip }, async () => {
@@ -288,11 +313,14 @@ test("browser check: a shorter or longer commit is another build", { skip }, asy
   assert.match(await problemsOf("short", page(), { commit: "abc12345" }), /built from commit abc1234, expected abc12345/);
 });
 
-test("browser check: a home page that never gets ready, and a page that hangs", { skip }, async () => {
+test("browser check: a home page that never gets ready, and a page that hangs", { skip, concurrency: AT_ONCE }, async (t) => {
   const hung = page({ extra: "setTimeout(() => { for (;;); }, 200);" });
-  assert.match(await problemsOf("hangs", hung, undefined, { deadline: 8000 }), /did not finish within 8 s/);
   const unready = '<!doctype html><link rel="icon" href="data:,">';
-  assert.match(await problemsOf("unready", page(), undefined, { home: unready, deadline: 8000 }), /did not finish within|never said it was ready/);
+  await together(t, {
+    hangs: async () => assert.match(await problemsOf("hangs", hung, undefined, { deadline: 8000 }), /did not finish within 8 s/),
+    unready: async () =>
+      assert.match(await problemsOf("unready", page(), undefined, { home: unready, deadline: 8000 }), /did not finish within|never said it was ready/),
+  });
 });
 
 test("browser check: a clock that stands still", { skip }, async () => {
