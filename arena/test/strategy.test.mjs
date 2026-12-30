@@ -94,6 +94,25 @@ test("hungry_larvae is the larvae that wait, divided by all larvae", () => {
   assert.equal(share(decide, { 3: 10, waiting: 6 }), 0);
 });
 
+test("store_per_ant is the stored food for each adult", () => {
+  const decide = reader({ if: ["store_per_ant > 0.6"], do: { outside: 0 }, for: 0 });
+  assert.ok(near(share(decide, { 5: 60 })));
+  assert.equal(share(decide, { 5: 61 }), 0);
+  assert.ok(near(share(decide, { 5: 61, 1: 200 })), "the same food for twice the adults");
+});
+
+test("income_per_ant is the loads for each adult in a minute, half new and half old value", () => {
+  const decide = reader(
+    { if: ["income_per_ant > 3.1"], do: { outside: 0.1 }, for: 0 },
+    { if: ["income_per_ant > 2.9"], do: { outside: 0.2 }, for: 0 },
+    { if: ["income_per_ant > 1.4"], do: { outside: 0.3 }, for: 0 },
+  );
+  assert.ok(near(share(decide, { 10: 0 })));
+  assert.equal(share(decide, { 10: 50 }), 0.2, "50 loads in 5 s by 100 adults are 6 a minute, so half of it is 3");
+  assert.equal(share(decide, { 10: 50 }), 0.3, "nothing new: 1.5");
+  assert.ok(near(share(decide, { 10: 50 })), "still nothing new: 0.75");
+});
+
 test("losses counts the early deaths of the last 10 s per 100 adults", () => {
   const decide = reader({ if: ["losses > 2"], do: { outside: 0 }, for: 0 });
   assert.ok(near(share(decide, { 7: 0 })));
@@ -115,7 +134,8 @@ test("the first true rule wins, both conditions must hold, and a rule stays on f
   assert.ok(near(share(decide, {})), "15 s after");
 });
 
-const engine = await loadEngine(readFileSync(process.env.AI_ANT_WASM || new URL("../../build/ant.wasm", import.meta.url)));
+const wasm = process.env.AI_ANT_WASM || new URL("../../build/ant.wasm", import.meta.url);
+const engine = await loadEngine(readFileSync(wasm));
 
 /** One minute of a strategy with keys 23 to 25 on. */
 function match(entry, seed) {
@@ -134,8 +154,13 @@ function match(entry, seed) {
   return { hash, shares };
 }
 
-test("the same seed and strategy give the same ant_hash twice", () => {
-  const entry = readEntry(read("../scoring/examples/nurses-first.json"));
-  assert.equal(match(entry, 7).hash, match(entry, 7).hash);
-  assert.notEqual(match(entry, 7).hash, match(entry, 8).hash);
+test("each example runs on the engine, and the same seed gives the same ant_hash twice", () => {
+  for (const file of examples) {
+    const entry = readEntry(read(`../scoring/examples/${file}`));
+    const { hash, shares } = match(entry, 7);
+    const known = [entry.start.outside, ...entry.nest.map((r) => r.outside)];
+    assert.ok([...shares].every((value) => known.includes(value)), file);
+    assert.equal(match(entry, 7).hash, hash, file);
+    assert.notEqual(match(entry, 8).hash, hash, file);
+  }
 });
