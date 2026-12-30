@@ -11,10 +11,15 @@ const measure = load("measure");
 /** The text of one job of ci.yml. */
 const job = (name) => ci.split(`\n  ${name}:\n`)[1].split(/\n(?=  (?:#|\S))/)[0];
 
-test("the key of the engine build is computed in one place", () => {
-  const env = { ...process.env, RUNNER_OS: "Linux", AI_ANT_IMAGE: "image:1" };
-  const key = execFileSync("bash", [".github/scripts/engine-key.sh", "."], { encoding: "utf8", env });
-  assert.match(key, /^engine-Linux-image:1-[0-9a-f]{64}\n$/);
+test("the key of the engine build is computed in one place, and is the same in both workflows", () => {
+  // Only what the workflow itself sets, so that a workflow without the image name fails here.
+  const keyIn = (workflow) => {
+    const image = workflow.match(/^env:\n(?: {2}.*\n)*? {2}AI_ANT_IMAGE: (\S+)$/m)?.[1];
+    const env = { PATH: process.env.PATH, RUNNER_OS: "Linux", ...(image && { AI_ANT_IMAGE: image }) };
+    return execFileSync("bash", [".github/scripts/engine-key.sh", "."], { encoding: "utf8", env });
+  };
+  assert.match(keyIn(ci), /^engine-Linux-ai-ant-blood:[0-9.]+-[0-9a-f]{64}\n$/);
+  assert.equal(keyIn(measure), keyIn(ci));
   for (const workflow of [ci, measure]) {
     assert.match(workflow, /bash \.github\/scripts\/engine-key\.sh /);
     assert.doesNotMatch(workflow, /key=engine-/);

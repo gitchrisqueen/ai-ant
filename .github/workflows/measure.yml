@@ -25,6 +25,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # As in ci.yml: part of the cache key, so another name would never find main's module.
+  AI_ANT_IMAGE: ai-ant-blood:0.0.25
+
 jobs:
   measure:
     name: measure
