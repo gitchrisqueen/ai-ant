@@ -77,5 +77,5 @@ Every number above is in the two result files.
 
 - [`strategies-meal-1.json`](strategies-meal-1.json) has the engine with SHA-256 `84b44c40…`.
 - [`strategies-meal-0.25.json`](strategies-meal-0.25.json) has the engine `04d510da…`, from before key 25 was there. The
-  second command above plays today's engine, so its result names another engine. To play the old one, run
-  `./dev wasm` at commit `9de61c8`, keep `build/ant.wasm`, and give its path in `AI_ANT_WASM`.
+  second command above plays today's engine. That is a new measurement, and its numbers can differ. To repeat the old
+  one, run `./dev wasm` at commit `9de61c8`, keep `build/ant.wasm`, and give its path in `AI_ANT_WASM`.
