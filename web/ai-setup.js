@@ -1,10 +1,10 @@
-// In a fold of its own for each colony: copy the rules for an AI assistant, and use the answer it gives.
+// In a fold of its own for each colony: copy the instructions for an AI assistant, and use the answer it gives.
 // The answer and every name in it are a stranger's text, so they only ever go in as text. Nothing is sent anywhere.
 
 /**
  * `setup` is arena/setup.js. `useEntry(side, entry)` puts the entry into that colony's setup.
  * `isStandin`: the engine did not load, so no match can be played. `strategyText` is the text to copy, strategy-rules.txt:
- * without it the button copies the rules of format 1.
+ * without it the button copies the older, shorter text of format 1, and says so.
  */
 export function mountAiSetup(options) {
   for (const side of ["a", "b"]) {
@@ -31,19 +31,22 @@ function mountColony(side, { setup, checkEntry, useEntry, isStandin = false, str
     out.textContent = text;
   };
 
+  // Without strategy-rules.txt the older text is copied, and the visitor is told which one they have.
+  const older = strategyText ? "" : " This is the older, shorter text (format 1): the full one did not load. Reload the page to try again.";
+
   el(`arena-ai-copy-${side}`).addEventListener("click", async () => {
     const text = strategyText || setup.rulesText();
     try {
       await navigator.clipboard.writeText(text);
       rules.hidden = true;
-      say("", "Copied. Paste it into any AI assistant, then paste its answer below.");
+      say("", `Copied. Paste it into any AI assistant, then paste its answer below.${older}`);
     } catch {
       rules.value = text;
       rules.hidden = false;
       rules.focus();
       rules.select();
       rules.scrollTop = 0; // selecting it all scrolls to the end
-      say("", "This browser did not let the page copy. Copy the text in the box by hand.");
+      say("", `This browser did not let the page copy. Copy the text in the box by hand.${older}`);
     }
   });
 
@@ -70,7 +73,18 @@ function mountColony(side, { setup, checkEntry, useEntry, isStandin = false, str
     const reason = entry.notes ?? entry.why;
     if (reason) lines.push(`The AI’s reason: ${reason}`);
     say("", lines.join("\n"));
+    if (!isStandin) out.append(watchLink());
   });
+
+  // The Watch match button can be far above this message. arena-view.js takes the visitor there.
+  function watchLink() {
+    const link = document.createElement("button");
+    link.type = "button";
+    link.className = "inline-go";
+    link.textContent = "Go to Watch match";
+    link.setAttribute?.("data-goto-watch", "");
+    return link;
+  }
 
   picker.addEventListener("change", () => {
     own?.remove();

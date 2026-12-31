@@ -2163,6 +2163,31 @@ details.licence-link pre {
 }
 
 /* A label that opens the glossary. It is 24px high to press, and takes the room of the text alone. */
+/* A button inside a sentence, shaped as a link. The padding makes it easy to press and moves no line. */
+button.inline-go {
+  display: inline-block;
+  min-width: 0;
+  min-height: 0;
+  margin: -10px 0; /* the padding adds nothing to the height of the line */
+  padding: 10px 2px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.arena-ai-out .inline-go {
+  display: block;
+  margin: 0;
+}
+
+button.inline-go:hover:not(:disabled) {
+  background: none;
+}
+
 button.term-link {
   display: block;
   width: max-content;
