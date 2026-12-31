@@ -106,7 +106,7 @@ Seeds 101 to 110, default settings, fixed now:
 | **Never empty**, 60 minutes | Someone is alive in 10 of 10, and at least one queen was replaced in each |
 | **Speed** | 8 nests and 5,000 ants under 4 ms per tick on a laptop |
 
-**Then:** (2) lone queens: of at least 200, 5 to 20% raise workers. (3) The family tree.
+**Then:** (2) lone queens: of at least 200, 5 to 20% raise workers. (3) The family tree: built, checked by [`family-run.mjs`](research/family-run.mjs).
 
 ## Contract changes for the first step
 

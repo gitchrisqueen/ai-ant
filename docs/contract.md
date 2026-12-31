@@ -334,7 +334,7 @@ Key 37, whole world, 0 or 1, default 0, only before the first step. At 0 nothing
 
 ## Founding (key 45)
 
-The design is [`founding.md`](founding.md). This is what is built: founding with workers. Lone queens, flights, the family-tree picture, fights and the odour gap are not. With key 45 at 0, the default, nothing here runs and `ant_hash` is that of an engine without the key. The Arena keeps it at 0. The numbers are choices, not biology.
+The design is [`founding.md`](founding.md). This is what is built: founding with workers. The page draws the family tree from `ant_read_family`. Lone queens, flights, fights between nests and the odour gap are not built. With key 45 at 0, the default, nothing here runs and `ant_hash` is that of an engine without the key. The Arena keeps it at 0. The numbers are choices, not biology.
 
 - **Slots.** The world has 8 colony slots. `ant_new` still starts 1 or 2 colonies. A new colony takes the lowest free slot and the next colony number. A number is never used again, and after number 256 no nest splits. Keys 5, 6 and 7 of a new colony start as its mother's. Key 8 and `ant_set_founder` work only for the colonies of `ant_new`.
 - **Raising a queen.** A colony with 300 adults and 150 stored food, at least 4 minutes after it dug in (or the start), pays 10 food and raises a queen for 40 s. It needs a free slot. The next round is at least 3 minutes after she leaves.
