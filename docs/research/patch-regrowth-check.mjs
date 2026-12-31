@@ -4,6 +4,7 @@
 //   AI_ANT_WASM=<engine with key 37> node docs/research/patch-regrowth-check.mjs --shard 0/3 --out build/patch-regrowth/r0.jsonl
 //   AI_ANT_WASM=<the same>           node docs/research/patch-regrowth-check.mjs --report   # writes patch-regrowth-check.txt
 //   ... --practice                   # one match of each kind on map 930299: food put back, repeats and time; no score
+// The engine c19655209b4a: git fetch origin pull/182/head, then ./dev wasm at commit f2a5a03.
 // The stop line stands in patch-regrowth.md and was written before the first match.
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -82,6 +83,7 @@ function report(done) {
 
 const { values: args } = parseArgs({ options: { shard: { type: "string", default: "0/1" }, out: { type: "string" }, dir: { type: "string", default: "build/patch-regrowth" }, report: { type: "boolean" }, practice: { type: "boolean" } } });
 const wasm = readFileSync(process.env.AI_ANT_WASM || here("../../build/ant.wasm")), sha = createHash("sha256").update(wasm).digest("hex");
+if (!args.report && !args.practice && !args.out) { console.error("patch-regrowth-check: --out is missing: name the file for the results of this shard, for example --out build/patch-regrowth/r0.jsonl"); process.exit(2); }
 if (!sha.startsWith(ENGINE)) throw new Error(`this check needs the engine ${ENGINE}, not ${sha.slice(0, 12)}: set AI_ANT_WASM`);
 const done = new Map();
 if (existsSync(args.dir)) for (const f of readdirSync(args.dir).filter((x) => x.endsWith(".jsonl"))) for (const line of readFileSync(join(args.dir, f), "utf8").split("\n")) if (line) { const r = JSON.parse(line); done.set(r.key, r); }

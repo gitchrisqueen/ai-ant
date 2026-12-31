@@ -1,0 +1,11 @@
+Unit tests of the prototype engine, commit 3359a39d43129faecc16985b20e7e43aa2b148f2, `./dev test` on 2026-12-31.
+The two that fail and the runner's last line, as printed. The backtraces are left out.
+
+antcore.not-a-number input cannot spread (depth 0, Direct) native
+  fail cases=1: blood trap: assertion_failed in antcore:antcore.assert_genes_in_range at brain_tests.blood:24
+
+antcore.queen: founder genes fill all three sets (depth 0, Direct) native
+  fail cases=1: blood failure: assert failed in antcore:antcore.queen: founder genes fill all three sets (queen_tests.blood:99)
+2.50000000e-01 != 0.0
+
+listed=0 picked=161 executed=80 passed=159 failed=2 skipped=0 refused=0 cached=81

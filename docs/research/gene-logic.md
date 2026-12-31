@@ -79,7 +79,7 @@ Those changed who is born. This changes what a living ant does.
 so it may add little to them. Before the run we expected Main 1 to pass. It did not.
 
 **Not merged.** The engine part is commit [`3359a39`](https://github.com/gitchrisqueen/ai-ant/commit/3359a39d43129faecc16985b20e7e43aa2b148f2), and the arm `home` of
-the script needs an engine built from it. It is a prototype: 2 of its 161 unit tests fail, because they demand that gene 71 is 0, and `ant_hash` does not cover its
+the script needs an engine built from it. It is a prototype: 2 of its 161 unit tests fail ([printed lines](gene-logic-tests.txt)), because they demand that gene 71 is 0, and `ant_hash` does not cover its
 new state.
 
 ## 3. Which world rules change each other (question 3, read from the code)
@@ -115,7 +115,10 @@ list, more genes for slopes.
 **The strongest argument against this:** a visitor sees none of it. Two worlds that need two numbers may be a better contest and still not a more lively colony. And
 all of it is one colony alone: a rival may make the numbers need each other without any new rule.
 
-**Limits.** Eight proof seeds. A search of 161 setups does not find the best possible one; with the gene it had one number more to search. The gene was not switched
+**The engines.** `e73359358ee9`, today's, is `./dev wasm` at commit b7f249f. `c19655209b4a`, with hunger, is the same at commit f2a5a03 of pull request 182
+(`git fetch origin pull/182/head`). Both were built again for this note and gave these files.
+
+**Limits.** Eight proof seeds. A search of 160 setups, or 161 with the gene, does not find the best possible one; with the gene it had one number more to search. The gene was not switched
 off inside its own best setup, so the 4.9% is the gain of the whole setup.
 
 ## 5. Idea 1 tested: near food and far food (measured)

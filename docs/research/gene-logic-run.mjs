@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // The measurements of gene-logic.md: how today's numbers make a score, and whether one idea changes that.
-//   ./dev wasm
+//   ./dev wasm                                               # at commit b7f249f this builds the engine e73359358ee9 of both studies
 //   node docs/research/gene-logic-run.mjs --stage screen --shard 0/3 --out build/gene-logic/a0.jsonl
 //   node docs/research/gene-logic-run.mjs --report            # reads every .jsonl in the folder, writes gene-logic.txt
 // Stages, in order, each needs all shards of the one before: screen and luck; then for each --arm: single, first, second,
 // finalists, proof. Exit 3: time is up (--minutes), run the same command again. The plan is in gene-logic-plan.md.
-// The arm "home" needs an engine with gene 71 (AI_ANT_WASM): see "Not merged" in gene-logic.md.
+// Another engine is named with AI_ANT_WASM. The arm "home" needs one with gene 71: see "Not merged" in gene-logic.md.
 // The second study, Far side as two worlds, is `--arm edges` with the stages first, second, finalists and proof, and
 // `--arm edges --report`. It has its own folder, build/gene-logic-edges, and its own output, gene-logic-edges.txt.
 import { createHash } from "node:crypto";
@@ -166,6 +166,22 @@ function edgeJobs(stage, played) {
   if (stage === "proof") { const w = each((e) => [edgeWinner(e, played)]); return each((e) => of(w, EDGES[e].proof)); }
   throw new Error(`unknown stage ${stage}`);
 }
+/** Not in the plan of the edges: made after the proof was read, from the saved matches. It decides nothing. */
+function edgeAfterText(played) {
+  const w = { near: edgeWinner("near", played), far: edgeWinner("far", played) }, raw = (x, s) => played.raw("today", x, "far-side", s), start = START("today");
+  const lost = (x, edge, part) => EDGES[edge][part].map((s) => 1 - raw(x, s) / raw(w[edge], s));
+  const both = unique([start, ...EDGE_FIRST]).map((x) => ({ x, near: mean(lost(x, "near", "search")), far: mean(lost(x, "far", "search")) }));
+  const even = both.reduce((a, b) => (Math.max(b.near, b.far) < Math.max(a.near, a.far) ? b : a));
+  return ["## Checked afterwards, not in the plan", "",
+    `- The default colony against each edge's best setup, on the proof maps: loses ${text(range(lost(start, "near", "proof")))} at the near edge and ${text(range(lost(start, "far", "proof")))} at the far edge.`,
+    `- One setup for both edges, from the search only: ${both.length} setups played the 2 search maps of both edges. The one whose larger loss is smallest loses ${pc(even.near)}% at the near edge and ${pc(even.far)}% at the far edge, against each edge's best setup. It is picked and scored on the same maps, so luck makes this too small. It is ${show("today", even.x)}.`, "",
+    ...searchText(Object.keys(EDGES).map((e) => [`${e} edge`, [unique([start, ...EDGE_FIRST]), edgeSecond(e, played), edgeFinalists(e, played)]]))];
+}
+/** How many different setups each search played, from the same lists that made the matches. */
+function searchText(rows) {
+  return ["## How many setups were searched", "", "| Search | First stage, with the default colony | New in the second stage | Together | Finalists, taken from these |", "|---|---|---|---|---|",
+    ...rows.map(([name, [first, then, last]]) => { const all = unique([...first, ...then]).length; return `| ${name} | ${first.length} | ${all - first.length} | ${all} | ${last.length} |`; }), ""];
+}
 function edgeText(played) {
   const w = { near: edgeWinner("near", played), far: edgeWinner("far", played) }, raw = (x, s) => played.raw("today", x, "far-side", s);
   const loss = (from, to) => EDGES[to].proof.map((s) => 1 - raw(w[from], s) / raw(w[to], s)), pass = (q) => q.mean >= 0.1 && q.low > 0;
@@ -310,8 +326,11 @@ function singleText(played, arm) {
 }
 
 // ---- run ----
+const stopWith = (text) => { console.error(`gene-logic-run: ${text}`); process.exit(2); };
 const { values: args } = parseArgs({ options: { stage: { type: "string" }, arm: { type: "string", default: "today" }, shard: { type: "string", default: "0/1" },
   out: { type: "string" }, dir: { type: "string" }, minutes: { type: "string", default: "9" }, report: { type: "boolean" } } });
+if (!args.report && !args.stage) stopWith("say what to do: --stage <name> --out <file>.jsonl plays matches, --report writes the tables");
+if (!args.report && !args.out) stopWith("--out is missing: name the file for the results of this shard, for example --out build/gene-logic/a0.jsonl");
 const edges = args.arm === "edges", dir = args.dir ?? (edges ? "build/gene-logic-edges" : "build/gene-logic");
 const wasm = readFileSync(process.env.AI_ANT_WASM || here("../../build/ant.wasm")), sha = createHash("sha256").update(wasm).digest("hex");
 if (edges && !sha.startsWith(EDGE_ENGINE)) throw new Error(`--arm edges needs the engine ${EDGE_ENGINE}, not ${sha.slice(0, 12)}: set AI_ANT_WASM`);
@@ -321,7 +340,7 @@ if (existsSync(dir)) for (const file of readdirSync(dir).filter((f) => f.endsWit
 }
 const spent = () => `${played.map.size} matches, ${([...played.map.values()].reduce((s, r) => s + r.cpu, 0) / 3600).toFixed(2)} CPU hours`;
 if (args.report && edges) {
-  const out = [`Engine ${[...new Set([...played.map.values()].map((r) => r.engine))].join(", ")}. ${spent()}.`, "", ...edgeText(played)].join("\n");
+  const out = [`Engine ${[...new Set([...played.map.values()].map((r) => r.engine))].join(", ")}. ${spent()}.`, "", ...edgeText(played), ...edgeAfterText(played)].join("\n");
   writeFileSync(here("gene-logic-edges.txt"), out);
   console.log(out);
 } else if (args.report) {
@@ -333,6 +352,7 @@ if (args.report && edges) {
   for (const arm of arms) { part(() => singleText(played, arm)); part(() => proofText(played, arm)); }
   part(() => geneText(played));
   part(() => afterText(played));
+  part(() => searchText(arms.map((arm) => [`arm ${arm}`, [unique([START(arm), ...FIRST[arm]]), second(arm, played), finalists(arm, played)]])));
   writeFileSync(here("gene-logic.txt"), out.join("\n"));
   console.log(out.join("\n"));
 } else {

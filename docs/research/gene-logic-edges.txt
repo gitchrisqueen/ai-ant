@@ -10,3 +10,15 @@ Both ways: PASS.
 - Best of the far edge: speed 0.58, sense distance 0.242, sense angle 0.427, turn 0.748, wander 0.19, scent pull 0.839, scent 0.23, outside 0.555. Score 883 at the near edge, 1451 at the far edge
 - Seeds of the near edge: search 930101, 930105; finalists 930106, 930107, 930109; proof 930110, 930111, 930114, 930117, 930118, 930119, 930120, 930125
 - Seeds of the far edge: search 930102, 930103; finalists 930104, 930108, 930112; proof 930113, 930115, 930116, 930121, 930122, 930123, 930124, 930126
+
+## Checked afterwards, not in the plan
+
+- The default colony against each edge's best setup, on the proof maps: loses 14.9% (13.2 to 16.7) at the near edge and 31.0% (29.9 to 32.2) at the far edge.
+- One setup for both edges, from the search only: 97 setups played the 2 search maps of both edges. The one whose larger loss is smallest loses 13.8% at the near edge and 13.0% at the far edge, against each edge's best setup. It is picked and scored on the same maps, so luck makes this too small. It is speed 0.504, sense distance 0.301, sense angle 0.576, turn 0.439, wander 0.144, scent pull 0.79, scent 0.47, outside 0.44.
+
+## How many setups were searched
+
+| Search | First stage, with the default colony | New in the second stage | Together | Finalists, taken from these |
+|---|---|---|---|---|
+| near edge | 97 | 63 | 160 | 16 |
+| far edge | 97 | 63 | 160 | 16 |
