@@ -200,7 +200,12 @@ export function createFightLayer(canvas) {
     update(frame) {
       const s = frame.fights;
       if (!s) {
-        if (drawn) sheet.getContext("2d").clearRect(0, 0, sheet.width, sheet.height);
+        if (drawn) {
+          const last = sheet.getContext("2d");
+          // The last draw left the view's zoom in force: without this, part of the sheet stays
+          last.setTransform(1, 0, 0, 1, 0, 0);
+          last.clearRect(0, 0, sheet.width, sheet.height);
+        }
         drawn = false;
         return;
       }
