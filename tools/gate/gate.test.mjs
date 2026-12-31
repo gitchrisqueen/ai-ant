@@ -312,7 +312,7 @@ function setUp() {
     "package.json", "scoring/rules.mjs", "test/fake_module.mjs", "test/fake_league.mjs",
     "entries/default-rules.json"];
   // The match the league plays is the Arena page's own.
-  const page = ["rounds", "worlds", "match", "route"].map((name) => `web/arena-${name}.js`);
+  const page = readdirSync("web").filter((name) => /^arena-.*\.js$/.test(name)).map((name) => `web/${name}`);
   const league = [...arena.map((name) => `arena/${name}`), ...page, "web/engine.js", "web/standin.js", "web/usage.js"];
   const others = [".github/scripts/needs-read.mjs", ".github/scripts/run-tests.mjs", "scenarios/host.mjs", "scenarios/parts.mjs"];
   for (const path of [...real, ...league, ...others]) {
