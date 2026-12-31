@@ -198,7 +198,7 @@ All of this is decided before any test score exists.
 | A model reports more tokens than the limit | The model is out at once, as in [the pilot](pilot.md#what-was-changed-on-the-way) |
 | A blind call fails three times | It is no answer. One more is asked, with the next free number |
 | A try fails three times | It counts as a refused reply. This can only hurt claim 3 |
-| More than 5 answers of one model fail like this | The model is out |
+| More than 5 calls of one model fail like this, blind answers and tries counted together | The model is out, for all three claims |
 | The model is no longer offered, or its service would keep the text | The model is out |
 | The service reports another model ID | The answer stays, and the report says so |
 
@@ -248,8 +248,8 @@ answer with its message. The 500 is an estimate. The output is the open question
 
 - **The stop line is 7 dollars** for all calls of this run together. The pilot's API key pays for them. Its limit
   is 8 dollars, and the pilot used 0.56 of it. That is the sum of `usage.cost` in its [31 saved replies](pilot/).
-- **A check after two blind answers of each model:** their mean cost gives the cost of the whole run. If that is above 7
-  dollars, every model gets 10 blind answers and 30 tries, not 15 and 45. No score is looked at for this.
+- **A check after two blind answers of each model:** their mean cost, and 500 more input tokens for each earlier answer,
+  give the cost of the whole run. If that is above 7 dollars, every model gets 10 blind answers and 30 tries, not 15 and 45. No score is looked at for this.
 - **If the line is reached later,** the run stops. The calls go round by answer number, so all models are about even. Then
   the first 10 chains of each model count, if they are complete. If they are not, there is no verdict until there is money.
 - **Processor time:** about 37 hours in all, at 2.8 seconds for a match, as in the 216 matches above. A busy laptop needs

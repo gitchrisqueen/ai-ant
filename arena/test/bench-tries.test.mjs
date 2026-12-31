@@ -152,12 +152,12 @@ test("tries stop and start again, and one limit counts the blind answers and the
   const stopped = await s.tries(String(max + 0.025));
   assert.equal(stopped.status, 4, stopped.stderr);
   assert.ok(s.asked.length > 2 && s.asked.length < 8);
-  // The check after two answers: four calls for each answer, at the mean cost so far.
+  // The check after two answers: four calls for each answer at the mean cost, and 3,000 input tokens for its tries.
   ok(await s.run("2"));
   const check = await command("tries", ["estimate", "--dir", s.dir, "--models", s.models, "--answers", "15",
     "--max-usd", "0.5"]);
   ok(check);
-  assert.match(check.stdout, /\$0\.6480\. ABOVE \$0\.5000/);
+  assert.match(check.stdout, /\$0\.8280\. ABOVE \$0\.5000/);
   ok(await s.tries());
   assert.equal(s.asked.length, 16, "4 blind answers and 12 tries, none asked twice");
   const saved = contents(s.dir);
@@ -213,6 +213,15 @@ test("a try that fails three times counts as refused, and the next one asks the 
   const two = read(join(s.dir, "a-001-try2.json"));
   assert.deepEqual([two.status, two.accepted, two.practice], ["no-answer", false, 0]);
   assert.deepEqual(s.asked[4].messages, s.asked[1].messages);
+});
+
+test("six failed tries take the model out, although its blind answers came", async (t) => {
+  const s = await folder(t, (body, n) => (n <= 5 ? chat(GOOD) : 503), ["a"]);
+  ok(await s.run("5"));
+  const out = await s.tries();
+  assert.equal(out.status, 2);
+  assert.match(out.stderr, /a is out: 6 of its answers got no reply/);
+  assert.equal(s.asked.length, 5 + 6 * 3);
 });
 
 test("the message after an answer is that of the plan", () => {

@@ -157,6 +157,8 @@ export async function tries(args, env = process.env, log = console.log) {
 
 // ---- the check after two answers ----
 
+/** Input tokens that each earlier answer with its message adds to a try (main-run-plan.md, an estimate). */
+const EARLIER = 500;
 /** The cost of the whole run from the mean cost of the blind answers so far: four calls for each answer. */
 export function estimate(args, log = console.log) {
   need(args, "estimate", ["dir", "models", "answers", "max-usd"]);
@@ -167,9 +169,10 @@ export function estimate(args, log = console.log) {
     const costs = numbers(args.dir, m).map((i) => readJson(join(args.dir, `${blindName(m, i)}.json`)))
       .filter((r) => r.status !== "no-answer").map((r) => r.costUsd);
     if (costs.length < 2) throw new Error(`${m.name}: two blind answers are needed first`);
-    all += 4 * count * mean(costs);
-    log(`${m.name}: ${costs.length} blind answers, ${usd(mean(costs))} each, `
-      + `${usd(4 * count * mean(costs))} for the run`);
+    // The three tries carry one, two and three earlier answers.
+    const cost = count * (4 * mean(costs) + (1 + 2 + 3) * EARLIER * m.priceInPerMillion / 1e6);
+    all += cost;
+    log(`${m.name}: ${costs.length} blind answers, ${usd(mean(costs))} each, ${usd(cost)} for the run`);
   }
   log(`all models, ${count} answers each: ${usd(all)}. ${all > line ? "ABOVE" : "Not above"} ${usd(line)}`);
   return all;

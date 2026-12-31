@@ -216,7 +216,8 @@ The scoring takes about 37 processor hours. `--shard 0/2` and `--shard 1/2` shar
 
    Only claim 1 of this last output counts.
 
-9. Copy the replies for the repository. Encrypted blocks become notes with a length and a SHA-256.
+9. Copy the replies for the repository. Encrypted blocks become notes with a length and a SHA-256. The keys of the models
+   must still be set, because the command looks for them in the files. Delete the keys only after it.
 
    ```bash
    node arena/bench/tries.mjs publish --dir ~/main --out ~/main-public --models ~/models.json
@@ -226,7 +227,9 @@ The scoring takes about 37 processor hours. `--shard 0/2` and `--shard 1/2` shar
 
 - Every command can stop and start again. A saved answer is never asked twice.
 - `--max-usd` counts blind answers and tries of one folder together. Exit code 4 means the next call may pass it.
-- A model with too many tokens, or six failed answers, is out. The command says so.
+- Exit code 4 of `score`, `compare.mjs` or `tries` can also mean that `--hours` is used up. The message says which.
+  Start the same command again with more hours. Exit code 3 means that the other `--shard` is not done yet.
+- A model with too many tokens, or six failed calls (blind answers and tries together), is out. The command says so.
 - Remove that model from `models.json`. Add the reserve and start at step 3.
 - A service may refuse a request, or no longer offer a model. Remove that model the same way.
 - If money ran out, `join --answers 10` uses the first 10 chains, if they are complete.
