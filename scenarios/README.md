@@ -336,3 +336,11 @@ node scenarios/founding.mjs --shard 1/4 --out build/founding-1.json   # and 2/4,
 node scenarios/founding.mjs --join build/founding-*.json
 ```
 
+The speed test does not use the default start, which never reaches 5,000 ants with 8 nests. It starts with 7,000 ants,
+room for 8,000, and puts food beside every nest. It counts only the stretches with 8 nests and at least 5,000 live
+ants:
+
+```bash
+node scenarios/founding.mjs --only speed --seeds 101
+```
+

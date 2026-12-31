@@ -15,6 +15,7 @@ const FULL_SEEDS = [101, 102, 103, 104, 105, 106, 107, 108, 109, 110];
 const MINUTE = 1800;
 const LAYING = 1;
 const FOUNDING = 45;
+const START_ANTS = 8;
 
 const nestsBuf = new Float32Array(COLONY_SLOTS * NEST_RECORD_LEN);
 const familyBuf = new Float32Array(256 * FAMILY_RECORD_LEN);
@@ -129,29 +130,42 @@ function empty(engine, seed) {
   return { aliveAtEnd: alive, firstEmpty, queensReplaced: replaced, colonies, nestsAtEnd: end.length, mostNests };
 }
 
-// Speed: ms per tick, taken at the moments with 8 nests. The most ants seen with 8 nests is reported too.
+// Speed: ms per tick with 8 nests and at least 5,000 live ants. The defaults never grow that big, so this
+// test starts with more ants (key 8) and puts food beside every nest. It measures time only.
+const SPEED_ANTS = 5000;
+const SPEED_MAX_ANTS = 8000;
+const SPEED_START_ANTS = 7000;
+const FOOD_INPUT = 1;
+
 function speed(engine, seed) {
-  const w = world(engine, seed, 2);
+  const w = engine.create({ seed, maxAnts: SPEED_MAX_ANTS });
+  if (!w.set(0, FOUNDING, 2)) throw new Error("this module has no key 45");
+  if (!w.set(0, START_ANTS, SPEED_START_ANTS)) throw new Error("the start count was refused");
   const samples = [];
   let mostNests = 0;
+  let mostAnts = 0;
   for (let tick = 0; tick < 40 * MINUTE && samples.length < 20; tick += 300) {
+    for (const nest of nests(w)) w.input(FOOD_INPUT, nest.x + 30, nest.y, 500);
     const start = performance.now();
     w.step(300);
     const ms = (performance.now() - start) / 300;
     const now = nests(w);
     mostNests = Math.max(mostNests, now.length);
     if (now.length === COLONY_SLOTS) {
-      samples.push({ ms, ants: now.reduce((sum, n) => sum + stats(w, n.slot).alive, 0) });
+      const ants = now.reduce((sum, n) => sum + stats(w, n.slot).alive, 0);
+      mostAnts = Math.max(mostAnts, ants);
+      if (ants >= SPEED_ANTS) samples.push({ ms, ants });
     }
   }
   w.free();
   samples.sort((a, b) => a.ms - b.ms);
   return {
     mostNests,
+    mostAnts,
     samples: samples.length,
     medianMs: samples.length ? samples[Math.floor(samples.length / 2)].ms : null,
     worstMs: samples.length ? samples.at(-1).ms : null,
-    ants: samples.length ? Math.max(...samples.map((s) => s.ants)) : null,
+    ants: samples.length ? Math.min(...samples.map((s) => s.ants)) : null,
   };
 }
 
@@ -177,8 +191,9 @@ function report(rows) {
     console.log(
       timed.length
         ? `Speed: 8 nests in ${timed.length} of ${of("speed").length} seeds, largest median ${worst.toFixed(2)} ms per tick ` +
-            `with up to ${Math.max(...timed.map((r) => r.ants))} ants (needs under 4 ms with 5,000 ants on a laptop)`
-        : `Speed: no seed reached 8 nests (most: ${Math.max(...of("speed").map((r) => r.mostNests))})`,
+            `with at least ${Math.min(...timed.map((r) => r.ants))} ants (needs under 4 ms with 5,000 ants on a laptop)`
+        : `Speed: no seed had 8 nests and 5,000 ants (most nests: ${Math.max(...of("speed").map((r) => r.mostNests))}, ` +
+            `most ants with 8 nests: ${Math.max(...of("speed").map((r) => r.mostAnts))})`,
     );
   }
 }
