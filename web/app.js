@@ -2993,6 +2993,13 @@ async function boot() {
     turn: () => turn,
   });
   followColonyLinks();
+  // Optional tools for an AI agent (docs/webmcp.md), loaded after the first picture. A renamed interface changes here.
+  const modelContext = document.modelContext;
+  if (modelContext && location.protocol !== "file:") {
+    const url = "./agent-tools.js";
+    const page = { state, command, setPaused, setSpeed, endFastStart, ended: () => colonyEnd.stopped };
+    requestAnimationFrame(() => setTimeout(() => import(url).then((m) => m.mountAgentTools(modelContext, page))));
+  }
   // Opened for this one action: its button is the only filled one, and the tips stay away
   btnBreak.classList.toggle("primary-btn", breakMode);
   if (breakMode) {
