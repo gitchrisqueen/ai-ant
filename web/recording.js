@@ -26,6 +26,8 @@ export const SETTINGS = {
   34: { lo: 10, hi: 300, first: true, missing: 70, startOnly: true },
   35: { lo: 0, hi: 3600, whole: true, first: true, missing: 0, startOnly: true },
   36: { lo: 0, hi: 3600, whole: true, first: true, missing: 0, startOnly: true },
+  // The colonies at war (fights.js).
+  40: { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true },
 };
 
 /** The settings a new world starts with. Digging is not among them: it is the visitor's choice, added below. */
@@ -113,11 +115,12 @@ function commandError(c, start, size) {
     return whole(c.colony, 0, start.colonies - 1) && ok ? null : "has a setting out of range";
   }
   if (c.type === "input") {
-    // A spider takes any value the engine takes: above 0 and finite as a 32-bit float.
-    const value = c.kind === 6
+    // A spider or a beetle (input 10) takes any value the engine takes: above 0 and finite as a 32-bit float.
+    const animal = c.kind === 6 || c.kind === 10;
+    const value = animal
       ? typeof c.value === "number" && Math.fround(c.value) > 0 && Number.isFinite(Math.fround(c.value))
       : within(c.value, 0, 1000);
-    const ok = whole(c.kind, 1, 6) && within(c.x, 0, size.width) && within(c.y, 0, size.height) && value;
+    const ok = (whole(c.kind, 1, 6) || c.kind === 10) && within(c.x, 0, size.width) && within(c.y, 0, size.height) && value;
     return ok ? null : "has a value out of range";
   }
   return "is of an unknown kind";

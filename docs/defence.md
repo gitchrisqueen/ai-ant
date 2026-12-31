@@ -1,6 +1,34 @@
 # Fighting and defence
 
-Proposal, 2026-12-28. Nothing is built. **Model** means a small throwaway simulation of these rules, 30+ runs per case, not the engine. Other numbers are design choices.
+Proposal of 2026-12-28. Built since: the spider, war between two colonies with injuries and raids, and the beetle. Section 0 says what the code does. Sections 1 to 9 are the proposal, and where they differ, section 0 and [contract.md](contract.md) win. **Model** means a small throwaway simulation of these rules, 30+ runs per case, not the engine. Other numbers are design choices.
+
+## 0. Built
+
+**War (key 40, default peace).** Numbers are in [contract.md](contract.md), "War". Against the proposal:
+
+- Courage to fight a rival is 0.7. The rivals close by are taken off the ant's own colony.
+- A bite has a chance of 1 in 120 a tick, one in 4 s, not 25% each second.
+- Raids are built: 1 food, never below a store of 30.
+
+**Beetle (input 10).** The numbers of section 3 are used unchanged: courage 0.8, health 200, at most 16 holders, 8 stop it from eating, 40 brood or 60 s. It leaves no body as food, as the spider leaves none. Resting ants that sense it go for it.
+
+**Not built:** alarm scent (the beetle's line was met without it on the training seeds), horned lizard, antlion, random arrivals and their slider, more than two colonies, founding queens, the Arena world with predators. The Living Colony and the Arena do not use war or the beetle. The nest picture, flat or 3D, does not show the beetle or injured ants.
+
+**Pass lines**, fixed before the first run. The script is [research/fights-run.mjs](research/fights-run.mjs). Numbers were tuned on seeds 201 to 220. War is on the Arena's Meadow with rules ants on both sides. The beetle comes at minute 10 of the Living Colony start. "No ant may fight" is key 13 at 0 from the start, so spiders are not fought either. The "40 against 10" runs use a 128 by 128 field with the nests 64 apart, because the engine cannot place ants. The 40 win if the 10 lose more ants (injured or dead) than the 40 in 30 s.
+
+| Line | Needed of 20 | Training seeds 201 to 220 |
+|---|---|---|
+| The 40 win | 18 or more | 19 |
+| The left colony ends bigger | 5 to 15 | 8 |
+| Both colonies lose ants in fights | 16 or more | 20 |
+| Both colonies alive after 5 minutes | 18 or more | 20 |
+| Fight deaths under 30% of births | all | 20 |
+| Beetle: at most 5 brood lost fighting, at least 20 not | 16 or more | 5 of 5 run (201 to 205) |
+| Alive 10 minutes after the beetle | 19 or more | 5 of 5 run (201 to 205) |
+
+What was tried: courage to fight a rival at 0.5, 0.6 and 0.7. At 0.5 the 40 won 17 of 20. At 0.7 they won 20 of 20 without raids and 19 with them. The beetle's numbers were not changed.
+
+The test seeds 1 to 20 have not been run yet.
 
 **Assumed:** `docs/survival.md` keeps colonies alive, storing about 80 seconds of income. Numbers marked † depend on it. Founding comes from `docs/inheritance-and-lab.md`, not yet written.
 

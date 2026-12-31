@@ -44,6 +44,7 @@ Some of these have had a part built since they were written. The [specification]
 | [`research/world-pressure.md`](research/world-pressure.md) | Do the pressures of a world make it harder together than alone? A pilot: no. With a design for a world with a hidden rule |
 | [`research/world-pressure-features.md`](research/world-pressure-features.md) | Which features the Arena should use, one by one, and what each needs first |
 | [`research/recovery.md`](research/recovery.md) | Is a wiped trail or a dropped wall worth a button in "break the colony"? Measured: no |
+| [`research/fights-run.mjs`](research/fights-run.mjs) | The pass lines for war and the beetle, measured |
 | [`research/rules-table.md`](research/rules-table.md) | Which rule each behaviour needs. The claim that every rule is needed failed |
 | [`research/strategies.md`](research/strategies.md) | Do if-then rules earn more than one fixed setup? Alone, a little; side by side, not clearly |
 | [`research/benchmark-plan.md`](research/benchmark-plan.md) | The plan for a benchmark: can a model write the rules for a colony in advance? With the first plan, which failed its own test |

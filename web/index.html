@@ -81,6 +81,7 @@
       <div class="stage-frame">
         <canvas id="colony-canvas" width="1024" height="640" tabindex="0" role="application" aria-label="Colony field" aria-describedby="field-help"></canvas>
         <p id="spider-status"></p>
+        <p id="beetle-status"></p>
         <div id="field-cursor" class="field-cursor hidden" aria-hidden="true"></div>
         <canvas id="overview" class="overview hidden" width="160" height="100" aria-hidden="true"></canvas>
         <p id="follow-note"></p>
@@ -104,6 +105,7 @@
             <button type="button" class="tool-btn edits-run" data-tool="wipe-scent" aria-pressed="false"><span>Wipe scent</span><kbd>6</kbd></button>
             <button type="button" class="tool-btn" data-tool="pan" aria-pressed="false"><span>Move view</span><kbd>7</kbd></button>
             <button type="button" class="tool-btn edits-run" data-tool="spider" aria-pressed="false"><span>Spider</span><kbd>8</kbd></button>
+            <button type="button" class="tool-btn edits-run" data-tool="beetle" aria-pressed="false"><span>Beetle</span><kbd>9</kbd></button>
           </div>
           <div class="slider-row brush-row edits-run">
             <span class="slider-head"><button type="button" class="term-link" data-term="brush" aria-describedby="term-hint"><span>Brush size</span></button><span class="slider-val" id="val-brush">24</span></span>
@@ -159,11 +161,12 @@
       </div>
       <div class="field-notes">
       <p id="touch-help" class="status-line touch-help">Tap to use the tool. Pinch to zoom, two fingers to move.</p>
-      <p id="field-help" class="status-line field-help">The field shows both nests, their ants, food, walls and scent trails. <span class="edits-run">Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 8 choose the tool.</span><span class="watch-only">Click an ant to inspect it. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Key 1 chooses Inspect and key 7 Move.</span> Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool. Zoomed in, the view follows an inspected ant until you move it. In the nest picture, while the ants dig: focus it, move the pointer with the arrow keys (Shift for bigger steps) and press Enter to inspect an ant there. + and - zoom it, and 0 shows the whole nest. In 3D, drag or use W, A, S and D to turn and tilt, and Home to reset.</p>
+      <p id="field-help" class="status-line field-help">The field shows both nests, their ants, food, walls and scent trails. <span class="edits-run">Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 9 choose the tool.</span><span class="watch-only">Click an ant to inspect it. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Key 1 chooses Inspect and key 7 Move.</span> Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool. Zoomed in, the view follows an inspected ant until you move it. In the nest picture, while the ants dig: focus it, move the pointer with the arrow keys (Shift for bigger steps) and press Enter to inspect an ant there. + and - zoom it, and 0 shows the whole nest. In 3D, drag or use W, A, S and D to turn and tilt, and Home to reset.</p>
       <p id="field-status" class="visually-hidden" role="status"></p>
       <p id="field-full" class="status-line"></p>
       <p id="spider-off" class="status-line edits-run"></p>
       <p id="spider-said" class="visually-hidden" role="status"></p>
+      <p id="beetle-said" class="visually-hidden" role="status"></p>
       <span id="term-hint" class="visually-hidden">Opens the glossary</span>
       </div>
       <div class="stage-strip">
@@ -249,6 +252,7 @@
                 <div class="stat-item"><span class="stat-label">Delivered</span><span class="stat-val" id="c0-delivered">0</span></div>
                 <div class="stat-item"><span class="stat-label">Stored</span><span class="stat-val" id="c0-stored">0</span></div>
                 <div class="stat-item"><button type="button" class="term-link" data-term="brood">Brood (E/L/P)</button><span class="stat-val" id="c0-brood">0/0/0</span></div>
+                <div class="stat-item hidden"><span class="stat-label">Lost in fights</span><span class="stat-val" id="c0-fights">0</span></div>
                 <div class="stat-item hidden"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c0-gen">0.0/0</span></div>
               </div>
             </div>
@@ -267,6 +271,7 @@
                 <div class="stat-item"><span class="stat-label">Delivered</span><span class="stat-val" id="c1-delivered">0</span></div>
                 <div class="stat-item"><span class="stat-label">Stored</span><span class="stat-val" id="c1-stored">0</span></div>
                 <div class="stat-item"><button type="button" class="term-link" data-term="brood">Brood (E/L/P)</button><span class="stat-val" id="c1-brood">0/0/0</span></div>
+                <div class="stat-item hidden"><span class="stat-label">Lost in fights</span><span class="stat-val" id="c1-fights">0</span></div>
                 <div class="stat-item hidden"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c1-gen">0.0/0</span></div>
               </div>
             </div>
@@ -347,6 +352,11 @@
             <input type="range" id="slider-key-34" aria-describedby="visits-when" aria-label="How far a spider senses"
               min="10" max="300" step="5" value="70">
           </div>
+          <label class="setting-choice">
+            <input type="checkbox" id="check-war" aria-describedby="war-when">
+            <span>Colonies at war</span>
+          </label>
+          <p class="status-line" id="war-when">A change here starts with the next colony.</p>
           <div class="btn-row"><button type="button" id="btn-visits-restart">Restart with these spiders</button></div>
           <p class="status-line">Times are in simulated time.
             The dashed circle around a spider is how far it senses ants.</p>

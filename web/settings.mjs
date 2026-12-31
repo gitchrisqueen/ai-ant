@@ -167,6 +167,16 @@ export const SETTINGS = Object.freeze([
     works: ["brood-food"],
   },
   {
+    id: "war", term: "war", name: "Colonies at war", kind: "world", key: 40,
+    range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START, low: 0, high: 1,
+    controls: ["check-war"],
+    means: "At 1, ants of the two colonies that meet fight or run, by how bold they are. A bite injures, a second one "
+      + "kills. An injured ant goes home to heal. A searching ant inside the other nest takes food. "
+      + "With one colony it does nothing.",
+    watch: "Count the ants lost in fights under each colony.",
+    works: ["outside"],
+  },
+  {
     id: "outside", term: "outside", name: "Share outside nest", kind: "colony", key: 5,
     range: [0, 1], start: 0.35, step: 0.01, outside: "cut", scope: COLONY, when: ANY, low: 0, high: 1,
     means: "The share of living adults the colony tries to keep out looking for food, from 0 to 1. A tired ant rests only when it happens to reach the nest.",
@@ -378,6 +388,16 @@ export const SETTINGS = Object.freeze([
     controls: ["spider"],
     means: "A hunter of ants. An ant that senses one runs, or fights if it is bold enough. Ants are bolder with others of their colony near, and near home. Enough ants kill it. Its numbers are choices of the model.",
     watch: "Look at what the ants do near it, and read the text on the field.",
+    works: ["spider-fight", "walking"],
+  },
+  {
+    id: "beetle", term: "beetle", name: "Beetle", kind: "tool", input: 10,
+    range: null, above: 0, start: null, scope: WORLD, when: ANY,
+    controls: ["beetle"],
+    means: "An attacker of the nest. It walks to a nest with 100 or more grown ants and eats brood. Bold ants hold it: "
+      + "each one slows it, and with 8 holding it cannot eat. It injures ants that hold it. Its numbers are choices "
+      + "of the model.",
+    watch: "Look at the nest it walks to, and read the text on the field.",
     works: ["spider-fight", "walking"],
   },
   {
