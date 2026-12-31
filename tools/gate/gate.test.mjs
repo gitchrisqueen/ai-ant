@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -277,7 +277,7 @@ process.exit(found.length ? 1 : 0);
 `,
   "tools/release/published.txt": "index.html\nsimulation/ant.wasm\n",
   "scenarios/run.mjs": `import { existsSync, readFileSync } from "node:fs";
-process.exit(existsSync("arena/exit.txt") ? Number(readFileSync("arena/exit.txt", "utf8")) : 0);
+process.exit(existsSync("scenarios/exit.txt") ? Number(readFileSync("scenarios/exit.txt", "utf8")) : 0);
 `,
   "scenarios/check-baseline.mjs": "\n",
   "tools/gate/browser-check.mjs": "\n",
@@ -291,8 +291,10 @@ function setUp() {
   git("config", "user.name", "test");
   git("config", "user.email", "test@example.invalid");
   git("config", "commit.gpgsign", "false");
-  const real = ["verify-pr.sh", "verify-pr.mjs", "lost-changes.mjs", "behaviour-needed.mjs", "revert.mjs"].map((name) => `tools/gate/${name}`);
-  for (const path of [...real, ".github/scripts/needs-read.mjs", ".github/scripts/run-tests.mjs", "scenarios/host.mjs"]) {
+  // Every module of the gate. The steps among them are replaced by the stand-ins below.
+  const real = readdirSync("tools/gate").filter((name) => !name.endsWith(".test.mjs")).map((name) => `tools/gate/${name}`);
+  const others = [".github/scripts/needs-read.mjs", ".github/scripts/run-tests.mjs", "scenarios/host.mjs", "scenarios/parts.mjs"];
+  for (const path of [...real, ...others]) {
     cpSync(path, join(work, path), { recursive: true });
   }
   cpSync("tools/release/check-site.mjs", join(work, "tools/release/list.mjs"));
@@ -567,8 +569,8 @@ test("every step of the gate runs without the kept Blood store", () => {
 });
 
 test("the gate accepts only the scenario runner's documented exit statuses", () => {
-  gate({ files: { "arena/exit.txt": "1" }, passes: true });
-  for (const exit of ["2", "3"]) assert.match(gate({ files: { "arena/exit.txt": exit } }), /failed: behaviour scenarios/, exit);
+  gate({ files: { "scenarios/exit.txt": "1" }, passes: true });
+  for (const exit of ["2", "3"]) assert.match(gate({ files: { "scenarios/exit.txt": exit } }), /failed: behaviour scenarios/, exit);
 });
 
 test("the gate says how far it looks for a revert, and can be told to look further", () => {

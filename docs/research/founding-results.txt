@@ -1,0 +1,42 @@
+The tests of a nest that splits (founding-run.mjs), as printed. Seeds 101 to 110, played on 2026-12-31 (UTC) with --page, so with
+the rules that the page switches on (keys 25 and 37 at 1). Engine module SHA-256 bcf7bd5dfd0f0141e295833b279cb31a358a00e369d334b05748ea48cac6cc5c.
+Pass lines, fixed before the engine was built: docs/founding.md, section 7.
+
+{"test":"splits","seed":101,"daughters":[{"number":2,"slot":1,"leftTick":8401,"dugTick":9182,"adultsLater":331,"left":104,"honest":true},{"number":3,"slot":2,"leftTick":15001,"dugTick":15362,"adultsLater":null,"left":90,"honest":true},{"number":4,"slot":3,"leftTick":17582,"dugTick":17943,"adultsLater":null,"left":73,"honest":true}],"split":true,"honest":true}
+{"test":"splits","seed":106,"daughters":[{"number":2,"slot":1,"leftTick":8401,"dugTick":8702,"adultsLater":403,"left":120,"honest":true},{"number":3,"slot":2,"leftTick":15001,"dugTick":15302,"adultsLater":null,"left":161,"honest":true},{"number":4,"slot":3,"leftTick":17102,"dugTick":18303,"adultsLater":null,"left":95,"honest":true}],"split":true,"honest":true}
+{"test":"off","seed":101,"noSplit":true}
+{"test":"off","seed":106,"noSplit":true}
+{"test":"empty","seed":101,"aliveAtEnd":1144,"firstEmpty":null,"queensReplaced":19,"colonies":19,"nestsAtEnd":8,"mostNests":8}
+{"test":"empty","seed":106,"aliveAtEnd":1105,"firstEmpty":null,"queensReplaced":20,"colonies":15,"nestsAtEnd":7,"mostNests":8}
+{"test":"splits","seed":102,"daughters":[{"number":2,"slot":1,"leftTick":8401,"dugTick":8882,"adultsLater":142,"left":86,"honest":true},{"number":3,"slot":2,"leftTick":15001,"dugTick":15302,"adultsLater":null,"left":114,"honest":true}],"split":true,"honest":true}
+{"test":"splits","seed":107,"daughters":[{"number":2,"slot":1,"leftTick":8401,"dugTick":8762,"adultsLater":163,"left":88,"honest":true},{"number":3,"slot":2,"leftTick":15001,"dugTick":15722,"adultsLater":null,"left":137,"honest":true}],"split":true,"honest":true}
+{"test":"off","seed":102,"noSplit":true}
+{"test":"off","seed":107,"noSplit":true}
+{"test":"empty","seed":102,"aliveAtEnd":1010,"firstEmpty":null,"queensReplaced":16,"colonies":14,"nestsAtEnd":5,"mostNests":8}
+{"test":"empty","seed":107,"aliveAtEnd":741,"firstEmpty":null,"queensReplaced":20,"colonies":13,"nestsAtEnd":7,"mostNests":8}
+{"test":"splits","seed":103,"daughters":[{"number":2,"slot":1,"leftTick":8401,"dugTick":8702,"adultsLater":363,"left":113,"honest":true},{"number":3,"slot":2,"leftTick":17102,"dugTick":17763,"adultsLater":null,"left":85,"honest":true}],"split":true,"honest":true}
+{"test":"splits","seed":108,"daughters":[{"number":2,"slot":1,"leftTick":8401,"dugTick":9422,"adultsLater":148,"left":162,"honest":true},{"number":3,"slot":2,"leftTick":15001,"dugTick":15902,"adultsLater":null,"left":172,"honest":true},{"number":4,"slot":3,"leftTick":21048,"dugTick":null,"adultsLater":null,"left":62,"honest":true}],"split":true,"honest":true}
+{"test":"off","seed":103,"noSplit":true}
+{"test":"off","seed":108,"noSplit":true}
+{"test":"empty","seed":103,"aliveAtEnd":1109,"firstEmpty":null,"queensReplaced":21,"colonies":13,"nestsAtEnd":7,"mostNests":8}
+{"test":"empty","seed":108,"aliveAtEnd":1060,"firstEmpty":null,"queensReplaced":19,"colonies":18,"nestsAtEnd":8,"mostNests":8}
+{"test":"splits","seed":104,"daughters":[{"number":2,"slot":1,"leftTick":8401,"dugTick":8702,"adultsLater":340,"left":114,"honest":true},{"number":3,"slot":2,"leftTick":15001,"dugTick":15542,"adultsLater":null,"left":150,"honest":true},{"number":4,"slot":3,"leftTick":17102,"dugTick":null,"adultsLater":null,"left":70,"honest":true}],"split":true,"honest":true}
+{"test":"splits","seed":109,"daughters":[{"number":2,"slot":1,"leftTick":8401,"dugTick":8762,"adultsLater":496,"left":127,"honest":true},{"number":3,"slot":2,"leftTick":15001,"dugTick":15302,"adultsLater":null,"left":114,"honest":true},{"number":4,"slot":3,"leftTick":17162,"dugTick":17703,"adultsLater":null,"left":114,"honest":true}],"split":true,"honest":true}
+{"test":"off","seed":104,"noSplit":true}
+{"test":"off","seed":109,"noSplit":true}
+{"test":"empty","seed":104,"aliveAtEnd":1107,"firstEmpty":null,"queensReplaced":20,"colonies":15,"nestsAtEnd":8,"mostNests":8}
+{"test":"empty","seed":109,"aliveAtEnd":1109,"firstEmpty":null,"queensReplaced":18,"colonies":19,"nestsAtEnd":8,"mostNests":8}
+{"test":"splits","seed":105,"daughters":[{"number":2,"slot":1,"leftTick":8401,"dugTick":8882,"adultsLater":118,"left":159,"honest":true},{"number":3,"slot":2,"leftTick":15001,"dugTick":15302,"adultsLater":null,"left":144,"honest":true}],"split":true,"honest":true}
+{"test":"splits","seed":110,"daughters":[{"number":2,"slot":1,"leftTick":8401,"dugTick":8702,"adultsLater":205,"left":138,"honest":true},{"number":3,"slot":2,"leftTick":15001,"dugTick":15422,"adultsLater":null,"left":153,"honest":true}],"split":true,"honest":true}
+{"test":"off","seed":105,"noSplit":true}
+{"test":"off","seed":110,"noSplit":true}
+{"test":"empty","seed":105,"aliveAtEnd":1114,"firstEmpty":null,"queensReplaced":14,"colonies":21,"nestsAtEnd":6,"mostNests":8}
+{"test":"empty","seed":110,"aliveAtEnd":1211,"firstEmpty":null,"queensReplaced":19,"colonies":13,"nestsAtEnd":8,"mostNests":8}
+Splits: 10 of 10 (needs 9 of 10) PASS
+Honest count: 10 of 10 (needs 10 of 10) PASS
+Off means off: 10 of 10 (needs 10 of 10) PASS
+Never empty: 10 of 10 (needs 10 of 10) PASS
+
+The speed test (--only speed --seeds 101), same engine, on a laptop with an Intel Core i9-9880H, while other work ran on it:
+
+{"test":"speed","seed":101,"mostNests":8,"mostAnts":6069,"samples":20,"medianMs":1.8172844600000098,"worstMs":1.8392285700000017,"ants":5914}

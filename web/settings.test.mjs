@@ -469,6 +469,7 @@ const OURS = {
 const EVERYDAY = new Set(`
 can could
 exactly others ran setting tell
+after beetle fills harmful harms harvests ill kinds large life live makes meal s shortens war
 address against ai alone answer author away a’s be behave better between bites bodies bold bolder born cannot care
 cares carried changed choices clock code colony’s colours comparison control costly dark data decide demonstration
 describing detail device did door draws edge enough erasing famine feast feels fight fights fits five follows group

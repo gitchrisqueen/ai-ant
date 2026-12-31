@@ -3,8 +3,10 @@
 # Started by hand, from main only: gh workflow run measure.yml -f ref=BRANCH -f scenario=all
 # Several scenarios of one commit go in one run (-f scenario=trail,switch), so that the engine is built once.
 # It runs the code of that ref on purpose, so it has a read-only token and no secret.
+# A research script runs in shards instead of the scenarios, see docs/research/README.md:
+#   gh workflow run measure.yml -f ref=BRANCH -f study=docs/research/NAME-run.mjs -f shards=8
 name: measure
-run-name: "measure: ${{ inputs.scenario }} at ${{ inputs.ref }}"
+run-name: "measure: ${{ inputs.study || inputs.scenario }} at ${{ inputs.ref }}"
 
 on:
   workflow_dispatch:
@@ -14,12 +16,21 @@ on:
         required: true
         type: string
       scenario:
-        description: Scenario names from scenarios/scenarios.mjs separated by commas, or all
-        required: true
+        description: Scenario names from scenarios/scenarios.mjs separated by commas, or all. Empty with a study
+        required: false
         type: string
       seeds:
-        description: Comma-separated seeds. Empty runs the full seeds
+        description: Comma-separated seeds. Empty runs the full seeds, or the study's own
         required: false
+        type: string
+      study:
+        description: A research script, docs/research/NAME-run.mjs, to run in place of the scenarios
+        required: false
+        type: string
+      shards:
+        description: Jobs the study is split over, 1 to 20
+        required: false
+        default: "1"
         type: string
 
 permissions:
@@ -34,6 +45,10 @@ jobs:
     name: measure
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+      shards: ${{ steps.commit.outputs.shards }}
+      wasm: ${{ steps.sum.outputs.wasm }}
     steps:
       - name: Check the ref and the inputs
         env:
@@ -41,11 +56,20 @@ jobs:
           REF: ${{ inputs.ref }}
           SCENARIO: ${{ inputs.scenario }}
           SEEDS: ${{ inputs.seeds }}
+          STUDY: ${{ inputs.study }}
+          SHARDS: ${{ inputs.shards }}
         run: |
           refuse() { echo "::error::$1"; exit 1; }
           [ "$FROM" = refs/heads/main ] || refuse "Start the measurement from main. The ref input chooses the code."
           [[ "$REF" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ && "$REF" != refs/* ]] || refuse "ref must be a branch name or a full commit SHA."
-          [[ "$SCENARIO" =~ ^[a-z]+(-[a-z]+)*(,[a-z]+(-[a-z]+)*)*$ ]] || refuse "scenario must be scenario names separated by commas, or all."
+          [[ "$STUDY" =~ ^(docs/research/[a-z0-9-]+-run\.mjs)?$ ]] || refuse "study must be docs/research/NAME-run.mjs."
+          [[ "$SHARDS" =~ ^([1-9]|1[0-9]|20)?$ ]] || refuse "shards must be a number from 1 to 20."
+          if [ -n "$STUDY" ]; then
+            [ -z "$SCENARIO" ] || refuse "Give a scenario or a study, not both."
+          else
+            names='^[a-z]+(-[a-z]+)*(,[a-z]+(-[a-z]+)*)*$'
+            [[ "$SCENARIO" =~ $names ]] || refuse "scenario must be scenario names separated by commas, or all."
+          fi
           [[ "$SEEDS" =~ ^([1-9][0-9]*(,[1-9][0-9]*)*)?$ ]] || refuse "seeds must be numbers separated by commas."
 
       # actions/checkout v7.0.1
@@ -62,6 +86,20 @@ jobs:
             echo "::error::No branch of this repository holds this commit."
             exit 1
           fi
+
+      # The jobs of a study take this commit, so that a branch that moves meanwhile changes nothing.
+      - name: The commit and the shards
+        id: commit
+        env:
+          STUDY: ${{ inputs.study }}
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          if [ -n "$STUDY" ] && [ ! -f "$STUDY" ]; then
+            echo "::error::This commit has no such study."
+            exit 1
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "shards=[$(seq -s, 1 "${SHARDS:-1}")]" >> "$GITHUB_OUTPUT"
 
       # actions/setup-node v7.2.0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -91,8 +129,25 @@ jobs:
         if: steps.engine.outputs.cache-hit != 'true'
         run: ./dev wasm
 
+      - name: Hash of the engine
+        id: sum
+        if: inputs.study != ''
+        run: echo "wasm=$(sha256sum build/ant.wasm | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Hand the engine to the shards
+        if: inputs.study != ''
+        # actions/upload-artifact v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: engine
+          path: build/ant.wasm
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
       - name: Scenarios
         id: scenarios
+        if: inputs.study == ''
         env:
           SCENARIO: ${{ inputs.scenario }}
           SEEDS: ${{ inputs.seeds }}
@@ -134,3 +189,83 @@ jobs:
           path: ${{ runner.temp }}/measure.json
           retention-days: 14
           if-no-files-found: warn
+
+  study:
+    name: study
+    needs: measure
+    if: inputs.study != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.measure.outputs.shards) }}
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.measure.outputs.sha }}
+          persist-credentials: false
+
+      # actions/setup-node v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "22.23.4"
+          package-manager-cache: false
+
+      # actions/download-artifact v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: engine
+          path: build
+
+      - name: One shard of the study
+        env:
+          STUDY: ${{ inputs.study }}
+          SEEDS: ${{ inputs.seeds }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+          WASM: ${{ needs.measure.outputs.wasm }}
+        run: |
+          echo "$WASM  build/ant.wasm" | sha256sum --check --strict
+          args=(--shard "$SHARD/$SHARDS" --out "$RUNNER_TEMP/shard-$SHARD.json")
+          [ -z "$SEEDS" ] || args+=(--seeds "$SEEDS")
+          node "$STUDY" "${args[@]}"
+          if [ ! -s "$RUNNER_TEMP/shard-$SHARD.json" ]; then
+            echo "::error::The study wrote nothing to the --out file."
+            exit 1
+          fi
+
+      # actions/upload-artifact v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
+        with:
+          name: study-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/shard-${{ matrix.shard }}.json
+          retention-days: 14
+          if-no-files-found: warn
+          overwrite: true
+
+  # One artifact with the output of every shard that wrote one. The run is red if a shard failed.
+  study-join:
+    name: study-join
+    needs: [measure, study]
+    if: ${{ !cancelled() && inputs.study != '' && needs.measure.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # actions/download-artifact v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: study-shard-*
+          path: ${{ runner.temp }}/study
+          merge-multiple: true
+
+      # actions/upload-artifact v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: study
+          path: ${{ runner.temp }}/study
+          retention-days: 14
+          if-no-files-found: error
+          overwrite: true
