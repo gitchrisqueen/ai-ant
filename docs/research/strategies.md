@@ -89,8 +89,8 @@ node arena/strategies-pass.mjs --meal 1 --dir build/strategies-meal-1
 node arena/strategies-pass.mjs --dir build/strategies-meal-0.25
 ```
 
-The processor time depends on the computer. It is `cpuHours` in each result file: 8.2 hours for the newest search,
-which ran in ten parts at once. Every match is saved in `--dir`, so a run that was stopped goes on where it was. Each
+The processor time depends on the computer. It is `cpuHours` in each result file: 8.2 hours for the newest search.
+Every match is saved in `--dir`, so a run that was stopped goes on where it was. Each
 engine and each meal price needs its own folder.
 
 - **Exit 3:** time is up, or the other process is not done. Run the same command again.
