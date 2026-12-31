@@ -91,7 +91,7 @@ In: prices and the hidden food. On trial: hunger, spiders that come by themselve
 
 ## How to judge a bundle
 
-This would replace "one at a time, each must pass alone" for features of the world. Each is still **built** one at a time, off by default.
+The owner chose this on 2026-12-31. It replaces "each must pass alone" for features of the world ([scope](../scope.md)). Each is still off by default.
 
 1. **Works.** Alone, a feature only has to do what it says and break nothing.
 2. **One plain sentence.** The owner sees each pass line before the run, such as: "In 16 of 20 worlds, the best simple plan is at
@@ -110,6 +110,9 @@ This would replace "one at a time, each must pass alone" for features of the wor
   **104 to 106** wait for step 3, or run on today's engine as version 1.
 
 ## Build order
+
+The owner chose this order on 2026-12-31, with fights between colonies and one more predator built beside steps 1 and 2
+([issue 18](https://github.com/gitchrisqueen/ai-ant/issues/18)). They join the bundle in step 3.
 
 | Step | Useful alone because | CPU | Stop if |
 |---|---|---|---|

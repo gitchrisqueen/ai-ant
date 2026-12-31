@@ -18,7 +18,7 @@ The numbers come from each feature's own note or issue.
 | Job switching | Badly built test (the "off" case refilled too) and a fault: a hungry colony kept its store | **Later** | Fix the fault, a new "off" case |
 | Two types of ant; queen chooses | Two bodies 2.7%, 3% needed; her choice 0.1% | **Types later, choice out** | A world where one body is not enough |
 | Big and small ants | Model: did not pay | **Later** | Attacks on the nest |
-| More predators, fights, raids | Not built | **Later** | Two harvests finished |
+| More predators, fights, raids ([18](https://github.com/gitchrisqueen/ai-ant/issues/18)) | Not built | **Later**; since the owner's decision of 2026-12-31, **on trial** | Its own test |
 | Valleys | No effect strong enough: 15 of 20, 16 needed | **Out of the Arena** | Another question: inheritance |
 | Best carriers breed | 0.019, 0.05 needed; not how ants breed | **Out** | |
 | Founding, several colonies | Not built | **Out** | Longer matches |
