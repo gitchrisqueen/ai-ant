@@ -197,7 +197,7 @@ All of this is decided before any test score exists.
 | The reply is cut at the output limit of 16,000 tokens | The same. What came back goes to the checker |
 | A model reports more tokens than the limit | The model is out at once, as in [the pilot](pilot.md#what-was-changed-on-the-way) |
 | A blind call fails three times | It is no answer. One more is asked, with the next free number |
-| A try fails three times | It counts as a refused reply. This can only hurt claim 3 |
+| A try fails three times | It counts as a refused reply, which scores 0 |
 | More than 5 calls of one model fail like this, blind answers and tries counted together | The model is out, for all three claims |
 | The model is no longer offered, or its service would keep the text | The model is out |
 | The service reports another model ID | The answer stays, and the report says so |
