@@ -17,6 +17,11 @@ export const NEST_ANT_STRIDE = 5;
 export const CREATURE_STRIDE = 8;
 export const SPAWN_SPIDER = 6;
 export const STATS_LEN = 20;
+// Key 45 (docs/contract.md, "Founding"): floats per used slot and per colony ever, and the slots.
+export const NEST_RECORD_LEN = 16;
+export const FAMILY_RECORD_LEN = 8;
+export const COLONY_SLOTS = 8;
+
 // docs/contract.md, "Extra stats": 20 floats, or 23 when there is room.
 const STATS_LEN_EXTRA = 23;
 export const FIELD_CELL = 4;
@@ -33,6 +38,7 @@ export const ANT_STATE = Object.freeze({
   SEARCHING: 0,
   CARRYING: 1,
   NEST: 2,
+  MOVING: 3,
 });
 
 export const THING_KIND = Object.freeze({
@@ -304,6 +310,18 @@ function openInstance(mod) {
   function worldFor(handle, shape) {
     let freed = false;
 
+    function readRecords(name, f32, stride) {
+      if (!(f32 instanceof Float32Array)) {
+        throw new TypeError(`${name} expects a Float32Array`);
+      }
+      if (freed || typeof e[name] !== "function") return 0;
+      const ptr = ensureScratch(f32.byteLength);
+      const count = e[name](handle, ptr, f32.length) >>> 0;
+      const floats = Math.min(count * stride, f32.length);
+      if (floats > 0) f32.set(new Float32Array(e.memory.buffer, ptr, floats));
+      return count;
+    }
+
     return {
       ...shape,
 
@@ -497,6 +515,16 @@ function openInstance(mod) {
           f32.set(new Float32Array(e.memory.buffer, ptr, floats));
         }
         return count;
+      },
+
+      // Key 45: the used slots. 0 with the key off, and from an engine without it.
+      readNests(f32) {
+        return readRecords("ant_read_nests", f32, NEST_RECORD_LEN);
+      },
+
+      // Key 45: every colony ever, oldest first.
+      readFamily(f32) {
+        return readRecords("ant_read_family", f32, FAMILY_RECORD_LEN);
       },
 
       readQueen(colony, f32) {
