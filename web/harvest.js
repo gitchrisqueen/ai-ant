@@ -1,10 +1,9 @@
-// Two harvests (engine keys 38 and 39, docs/contract.md): the switches in Settings, the panel under the field
+// Two harvests (engine key 38, docs/contract.md): the switch in Settings, the panel under the field
 // and the kind of every heap and load for the pictures. Which food harms is said only when the visitor asks.
 
 import { ANT_STRIDE, THING_STRIDE } from "./engine.js";
 
 const HARVEST_KEY = 38;
-const LEARN_KEY = 39;
 const FIRST_FOOD_INPUT = 7; // input kind 7 adds the first food, 8 the second
 const WINDOW_TICKS = 900; // the share of good loads is over the last 30 simulated seconds
 const ILL_SHARE = 0.25; // the page calls a colony ill when this share of its ants has been hurt
@@ -17,14 +16,14 @@ export const SECOND_FOOD = {
 };
 
 /** The keys of a choice for a new colony. The seed picks the food that harms. */
-export function harvestKeys({ on, learn }, seed) {
+export function harvestKeys({ on }, seed) {
   if (!on) return {};
-  return { [HARVEST_KEY]: 1 + (seed & 1), ...(learn ? { [LEARN_KEY]: 1 } : {}) };
+  return { [HARVEST_KEY]: 1 + (seed & 1) };
 }
 
 /** A recording's own keys for this, exactly as it holds them, so that it replays as it was made. */
 export function pickHarvestKeys(keys) {
-  return Object.fromEntries([HARVEST_KEY, LEARN_KEY].flatMap((k) => (k in keys ? [[k, keys[k]]] : [])));
+  return HARVEST_KEY in keys ? { [HARVEST_KEY]: keys[HARVEST_KEY] } : {};
 }
 
 export function answerText(mode) {
@@ -63,8 +62,8 @@ export function colonyText(name, read, alive, share) {
  */
 export function createHarvest(doc, { swap, restart }) {
   const byId = (id) => doc.getElementById(id);
-  const choice = { on: false, learn: true };
-  const on = byId("check-harvest"), learn = byId("check-learning"), again = byId("btn-harvest-restart");
+  const choice = { on: false };
+  const on = byId("check-harvest"), again = byId("btn-harvest-restart");
   const panel = byId("harvest-panel"), answer = byId("harvest-answer");
   const lines = [byId("harvest-line-0"), byId("harvest-line-1")];
   const read = new Float32Array(9);
@@ -77,17 +76,8 @@ export function createHarvest(doc, { swap, restart }) {
   const say = (node, text) => {
     if (node.textContent !== text) node.textContent = text;
   };
-  const showChoice = () => {
-    on.checked = choice.on;
-    learn.checked = choice.learn;
-    learn.disabled = on.disabled || !choice.on;
-  };
   on.addEventListener("change", () => {
     choice.on = on.checked;
-    showChoice();
-  });
-  learn.addEventListener("change", () => {
-    choice.learn = learn.checked;
   });
   again.addEventListener("click", restart);
   byId("btn-harvest-swap").addEventListener("click", () => {
@@ -96,13 +86,12 @@ export function createHarvest(doc, { swap, restart }) {
     answer.textContent = "";
   });
   byId("btn-harvest-answer").addEventListener("click", () => say(answer, answerText(mode)));
-  showChoice();
+  on.checked = choice.on;
 
   return {
     keys: (seed) => harvestKeys(choice, seed),
     disable() {
       on.disabled = again.disabled = true;
-      showChoice();
     },
     /** The input kind of the Food tool: the chosen food while there are two, else `plain`. */
     foodKind(plain) {

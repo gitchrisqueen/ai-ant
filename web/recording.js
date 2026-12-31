@@ -30,9 +30,8 @@ export const SETTINGS = {
   34: { lo: 10, hi: 300, first: true, missing: 70, startOnly: true },
   35: { lo: 0, hi: 3600, whole: true, first: true, missing: 0, startOnly: true },
   36: { lo: 0, hi: 3600, whole: true, first: true, missing: 0, startOnly: true },
-  // Two harvests (harvest.js). A command may swap the food that harms; learning is set for the whole run.
+  // Two harvests (harvest.js). A command may swap the food that harms.
   38: { lo: 0, hi: 3, whole: true, missing: 0 },
-  39: { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true },
 };
 
 /** The settings a new world starts with. Digging is not among them: it is the visitor's choice, added below. */

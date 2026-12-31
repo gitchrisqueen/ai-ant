@@ -258,8 +258,7 @@ priv fn step_one_tick(mut w: World) {
 
         // Visible food direction (0, 0 when none or when carrying).
         let vis_dist = sense_dist * 1.5f32 + 12.0f32
-        let looks = state == STATE_SEARCH && !harvest_resting(mut w, i)
-        let near_food = if looks { find_nearest_food(w, x, y, vis_dist) } else { -1i32 }
+        let near_food = if state == STATE_SEARCH { find_nearest_food(w, x, y, vis_dist) } else { -1i32 }
         if near_food >= 0i32 {
             let fi = near_food.to_u64()
             let fdx = w.thing_x[fi] - x
@@ -489,7 +488,7 @@ priv fn step_one_tick(mut w: World) {
                     let fdx = w.thing_x[fi] - nx
                     let fdy = w.thing_y[fi] - ny
                     let pick_r = w.thing_radius[fi] + 4.0f32
-                    if fdx * fdx + fdy * fdy <= pick_r * pick_r && !harvest_leaves(mut w, i, fi) {
+                    if fdx * fdx + fdy * fdy <= pick_r * pick_r {
                         w.claim_ant[claim_count] = i.to_u32()
                         w.claim_food[claim_count] = fi.to_u16()
                         claim_count += 1u64
@@ -600,7 +599,6 @@ priv fn step_one_tick(mut w: World) {
     }
 
     dig_step(mut w)
-    harvest_fade(mut w)
 
     w.tick += 1u32
 }
@@ -699,7 +697,6 @@ priv fn step_lifecycle(
                 w.ant_dir_x[i] = w.cos_lut[hi]
                 w.ant_dir_y[i] = w.sin_lut[hi]
                 w.ant_fresh[i] = 1.0f32
-                harvest_hear(mut w, i, cu)
                 col_outside[cu] += 1u32
             }
         } else if st == STATE_SEARCH && (if w.dig.walk { at_nest && !inside } else { in_nest }) {

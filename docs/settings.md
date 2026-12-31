@@ -375,23 +375,6 @@ At 0, there is one food. At 1 or 2, there are two kinds of food and one of them 
 - **Works together with:** Price on energy
 - **How we know:** Not measured.
 
-### Learning from meals
-
-At 1, each ant learns from its own meals. After a harmful meal it takes that food less often.
-
-- **Id:** `learning`, key 39
-- **Range:** 0 to 1. It starts at 0.
-- **Outside the range:** A value outside is refused.
-- **Applies to:** The whole world. Only before the first step.
-- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
-- **First:** Set these on first, in this order: Two harvests.
-- **Turn it up:** Not measured.
-- **Turn it down:** Not measured.
-- **Costs:** Not measured.
-- **Watch for:** See how often the ants leave each food.
-- **Works together with:** Two harvests
-- **How we know:** Not measured.
-
 ## Colony settings
 
 ### Share outside nest
@@ -523,22 +506,6 @@ One colony or two in the same world. Two colonies share the food.
 - **How we know:** Not measured.
 
 ## Traits
-
-### How fast an ant changes its mind
-
-A gene for how far one meal changes what an ant takes, with Learning from meals on. At -1 never, at 0 half of the way, at 1 all of it. Every ant here is born with 0.
-
-- **Id:** `mind`, gene 68
-- **Range:** -1 to 1. It starts at 0.
-- **Outside the range:** The simulation cuts it to the nearest end. Setup files and links refuse it.
-- **Applies to:** Each ant of a colony. Only before the first step.
-- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
-- **Turn it up:** Not measured.
-- **Turn it down:** Not measured.
-- **Costs:** Not measured.
-- **Watch for:** Look at how soon the ants leave the harmful food.
-- **Works together with:** Learning from meals
-- **How we know:** Not measured.
 
 ### Speed
 
@@ -1034,7 +1001,7 @@ Simulation file (SHA-256): `84b44c405bf09e45fc29bd1ac090597c14e615351f2970b10c7e
 - Pairs of settings.
 - Values between the tested ones.
 - Two colonies, other field sizes and longer runs.
-- These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Slow with little energy, Two harvests, Learning from meals, How fast an ant changes its mind, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
+- These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Slow with little energy, Two harvests, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
 
 ## Pass test with AI assistants
 

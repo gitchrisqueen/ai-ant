@@ -177,23 +177,6 @@ export const SETTINGS = Object.freeze([
     works: ["meal-price"],
   },
   {
-    id: "learning", term: "learning", name: "Learning from meals", kind: "world", key: 39, needs: "harvests",
-    range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
-    set: ONLY_PROGRAM,
-    means: "At 1, each ant learns from its own meals. After a harmful meal it takes that food less often.",
-    watch: "See how often the ants leave each food.",
-    works: ["harvests"],
-  },
-  {
-    id: "mind", term: "mind", name: "How fast an ant changes its mind", kind: "trait", gene: 68,
-    range: [-1, 1], start: 0, exact: true, step: 0.01, outside: "cut", scope: BODY, when: START,
-    set: ONLY_PROGRAM,
-    means: "A gene for how far one meal changes what an ant takes, with Learning from meals on. "
-      + "At -1 never, at 0 half of the way, at 1 all of it. Every ant here is born with 0.",
-    watch: "Look at how soon the ants leave the harmful food.",
-    works: ["learning"],
-  },
-  {
     id: "outside", term: "outside", name: "Share outside nest", kind: "colony", key: 5,
     range: [0, 1], start: 0.35, step: 0.01, outside: "cut", scope: COLONY, when: ANY, low: 0, high: 1,
     means: "The share of living adults the colony tries to keep out looking for food, from 0 to 1. A tired ant rests only when it happens to reach the nest.",

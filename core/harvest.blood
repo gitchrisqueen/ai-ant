@@ -3,10 +3,6 @@ namespace antcore
 // Key 38: two harvests, and a food that harms (docs/contract.md). The rule is ours and simplified.
 // Every heap, carried load and stored meal has a kind, 0 or 1. With the key off the kinds are still kept,
 // but nothing reads them and the hash does not cover them.
-//
-// Key 39: ants learn from their meals. A grown ant has one number for each kind, its liking, from 0 to 1,
-// and each colony has one for each kind too: the lesson its nest holds. A meal moves the eater's and then the
-// colony's. An ant takes on part of the colony's when it eats and when it goes out to look for food.
 
 // What a harmful meal does: it fills only this part of what a good one fills, and takes this much of the
 // ant's life, in ticks. Both sizes come from docs/research/two-harvests.md.
@@ -14,17 +10,6 @@ priv const HARM_FILL: f32 = 0.6
 priv const HARM_AGE: f32 = 300.0
 // With key 38 on, a death of old age counts as one only if the ant lived this part of its own span.
 priv const HARM_FULL_LIFE: f32 = 0.9
-// The gene that says how far a liking moves after a meal: 0 is half of the way, -1 never, 1 all of it.
-priv const MIND_GENE: u64 = 68
-// An ant picks up a load it likes least this often, so that it sometimes tries again.
-priv const LIKE_FLOOR: f32 = 0.05
-// Ticks for which an ant that left a load where it was looks at no food (20 s).
-priv const REFUSE_REST: u16 = 600
-// How far a lesson is passed on: the colony's liking moves this part of the way to the eater's, and an ant's
-// this part of the way to the colony's.
-priv const PASS_ON: f32 = 0.1
-// The part of the way back to 1 that a colony's liking goes in one tick, so that it tries a food again.
-priv const FORGET: f32 = 0.001
 
 priv struct Harvest {
     // Key 38: 0 one food, 1 kind 0 harms, 2 kind 1 harms, 3 two kinds and neither harms.
@@ -37,12 +22,6 @@ priv struct Harvest {
     thing: Vec<u8>
     load: Vec<u8>
     harm: Vec<f32>
-    // Key 39, and by ant: its liking for kind 0 and kind 1, and the ticks it still looks at no food.
-    learn: bool
-    like: Vec<f32>
-    rest: Vec<u16>
-    // Key 39, by colony and kind: the colony's liking.
-    shared: [f32; 4]
     // The part of the stores and of the food books that is kind 1. Kind 0 is the rest of the totals.
     stored1: [f64; 2]
     added1: f64
@@ -63,10 +42,6 @@ priv fn harvest_new(seed: u32, max_ants: u64) -> Harvest {
         thing: Vec.filled<u8>(MAX_THINGS, 0u8)
         load: Vec.filled<u8>(max_ants, 0u8)
         harm: Vec.filled<f32>(max_ants, 0.0f32)
-        learn: false
-        like: Vec.filled<f32>(max_ants * 2u64, 1.0f32)
-        rest: Vec.filled<u16>(max_ants, 0u16)
-        shared: [1.0f32; 4]
         stored1: [0.0f64, 0.0f64]
         added1: 0.0f64
         eaten1: 0.0f64
@@ -93,7 +68,6 @@ priv fn harvest_set(mut w: World, value: f32) -> bool {
         return true
     }
     w.harvest.mode = mode
-    if mode == 0u8 { w.harvest.learn = false }
     if mode == 0u8 || was == 0u8 { harvest_open_books(mut w) }
     true
 }
@@ -111,79 +85,6 @@ priv fn harvest_open_books(mut w: World) {
     w.harvest.added1 = if w.harvest.mode == 0u8 { 0.0f64 } else { added }
     w.harvest.eaten1 = 0.0f64
     w.harvest.lost1 = 0.0f64
-}
-
-// Key 39. Only before the first step, and only with two kinds.
-priv fn harvest_set_learn(mut w: World, value: f32) -> bool {
-    if w.tick != 0u32 || w.harvest.mode == 0u8 || !(value == 0.0f32 || value == 1.0f32) { return false }
-    w.harvest.learn = value == 1.0f32
-    true
-}
-
-// Every ant forgets: it likes both kinds again, as on the day it hatched.
-priv fn harvest_wipe(mut w: World) -> bool {
-    if !w.harvest.learn { return false }
-    for i in 0u64..w.alive.to_u64() { harvest_forget(mut w, i) }
-    for k in 0u64..4u64 { w.harvest.shared[k] = 1.0f32 }
-    true
-}
-
-priv fn harvest_forget(mut w: World, i: u64) {
-    w.harvest.like[i * 2u64] = 1.0f32
-    w.harvest.like[i * 2u64 + 1u64] = 1.0f32
-    w.harvest.rest[i] = 0u16
-}
-
-// Whether ant `i` looks at no food this tick, because it just left a load where it was.
-priv fn harvest_resting(mut w: World, i: u64) -> bool {
-    if !w.harvest.learn || w.harvest.rest[i] == 0u16 { return false }
-    w.harvest.rest[i] -= 1u16
-    true
-}
-
-// Ant `i` is at heap `t`. By its liking for that kind it takes a load, or turns round and walks off.
-priv fn harvest_leaves(mut w: World, i: u64, t: u64) -> bool {
-    if !w.harvest.learn { return false }
-    let like = w.harvest.like[i * 2u64 + w.harvest.thing[t].to_u64()]
-    if like >= 1.0f32 { return false }
-    w.harvest.rng = world_rng_next(w.harvest.rng)
-    if rng_u01(w.harvest.rng) < LIKE_FLOOR + (1.0f32 - LIKE_FLOOR) * like { return false }
-    w.harvest.rest[i] = REFUSE_REST
-    w.ant_wall_timer[i] = 0u8
-    w.ant_wall_side[i] = 0i8
-    let nh = wrap_tau(w.ant_heading[i] + std.f32.PI)
-    let at = trig_index(nh)
-    w.ant_heading[i] = nh
-    w.ant_dir_x[i] = w.cos_lut[at]
-    w.ant_dir_y[i] = w.sin_lut[at]
-    true
-}
-
-// Ant `i` takes on part of its colony's likings.
-priv fn harvest_hear(mut w: World, i: u64, c: u64) {
-    if !w.harvest.learn { return }
-    for k in 0u64..2u64 {
-        let at = i * 2u64 + k
-        w.harvest.like[at] += PASS_ON * (w.harvest.shared[c * 2u64 + k] - w.harvest.like[at])
-    }
-}
-
-// Once a tick: each colony's likings go a little way back to 1.
-priv fn harvest_fade(mut w: World) {
-    if !w.harvest.learn { return }
-    for k in 0u64..4u64 { w.harvest.shared[k] += FORGET * (1.0f32 - w.harvest.shared[k]) }
-}
-
-// After a meal the liking for that kind moves towards how it felt: 1 for a good meal, 0 for a harmful one.
-priv fn harvest_feel(mut w: World, i: u64, c: u64, kind: u8, felt: f32) {
-    if !w.harvest.learn { return }
-    let step = clamp_f32((1.0f32 + w.ant_genes[i * GENES + MIND_GENE]) * 0.5f32, 0.0f32, 1.0f32)
-    let at = i * 2u64 + kind.to_u64()
-    w.harvest.like[at] += step * (felt - w.harvest.like[at])
-    let held = c * 2u64 + kind.to_u64()
-    let moved = w.harvest.shared[held] + PASS_ON * (w.harvest.like[at] - w.harvest.shared[held])
-    w.harvest.shared[held] = clamp_f32(moved, LIKE_FLOOR, 1.0f32)
-    harvest_hear(mut w, i, c)
 }
 
 priv fn harvest_turn(mut w: World) -> u8 {
@@ -213,15 +114,11 @@ priv fn harvest_lost(mut w: World, kind: u8, amount: f64) {
 priv fn harvest_ant_moved(mut w: World, to: u64, from: u64) {
     w.harvest.load[to] = w.harvest.load[from]
     w.harvest.harm[to] = w.harvest.harm[from]
-    w.harvest.like[to * 2u64] = w.harvest.like[from * 2u64]
-    w.harvest.like[to * 2u64 + 1u64] = w.harvest.like[from * 2u64 + 1u64]
-    w.harvest.rest[to] = w.harvest.rest[from]
 }
 
 priv fn harvest_born(mut w: World, i: u64) {
     w.harvest.load[i] = 0u8
     w.harvest.harm[i] = 0.0f32
-    harvest_forget(mut w, i)
 }
 
 // Ant `i` takes a load from heap `t`.
@@ -262,7 +159,7 @@ priv fn harvest_meal(mut w: World, i: u64, c: u64, e: f32, fill: f32) -> (f32, f
     let cost = (fill - have).to_f64() * w.meal.to_f64()
     w.harvest.rng = world_rng_next(w.harvest.rng)
     let kind: u8 = if rng_u01(w.harvest.rng).to_f64() * total < one { 1u8 } else { 0u8 }
-    // A kind that cannot fill the meal gives way to the one that has more, so that no ant learns from crumbs.
+    // A kind that cannot fill the meal gives way to the one that has more, so that no meal is only crumbs.
     let here = if kind == 1u8 { one } else { zero }
     let there = total - here
     if here < cost && there > here {
@@ -281,7 +178,6 @@ priv fn harvest_meal(mut w: World, i: u64, c: u64, e: f32, fill: f32) -> (f32, f
         w.harvest.stored1[c] = clamp_f64(one, 0.0f64, w.food_stored[c])
     }
     let bad = harvest_harms(w, kind)
-    harvest_feel(mut w, i, c, kind, if bad { 0.0f32 } else { 1.0f32 })
     if bad {
         w.harvest.meals_bad[c] += 1u32
         w.harvest.harm[i] += HARM_AGE
@@ -322,15 +218,6 @@ priv fn harvest_hash(w: World, start: u64) -> u64 {
         h = hash_u64(h, w.harvest.load[i].to_u64())
         h = hash_f32(h, w.harvest.harm[i])
     }
-    if w.harvest.learn {
-        h = hash_u64(h, 39u64)
-        for k in 0u64..4u64 { h = hash_f32(h, w.harvest.shared[k]) }
-        for i in 0u64..w.alive.to_u64() {
-            h = hash_f32(h, w.harvest.like[i * 2u64])
-            h = hash_f32(h, w.harvest.like[i * 2u64 + 1u64])
-            h = hash_u64(h, w.harvest.rest[i].to_u64())
-        }
-    }
     h
 }
 
@@ -349,7 +236,7 @@ priv fn harvest_read_kinds(w: World, what: u32, mut out: [u8]) -> u32 {
 }
 
 // One colony's harvest, 9 floats: store of kind 0 and of kind 1, loads picked up that were good and that
-// harm, meals that were good and that harmed, grown ants that a bad meal has hurt, key 38, and key 39.
+// harm, meals that were good and that harmed, grown ants that a bad meal has hurt, key 38, and a 0.
 priv fn harvest_read(w: World, colony: u32, mut out: [f32]) -> u32 {
     if colony >= w.colonies || out.len() < HARVEST_FLOATS { return 0u32 }
     let c = colony.to_u64()
@@ -366,7 +253,7 @@ priv fn harvest_read(w: World, colony: u32, mut out: [f32]) -> u32 {
     out[5] = w.harvest.meals_bad[c].to_f32()
     out[6] = hurt.to_f32()
     out[7] = w.harvest.mode.to_f32()
-    out[8] = if w.harvest.learn { 1.0f32 } else { 0.0f32 }
+    out[8] = 0.0f32
     1u32
 }
 
