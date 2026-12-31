@@ -3,8 +3,8 @@
 // Usage: node tools/gate/behaviour-needed.mjs <base> <head> [--blood]. --blood words the note for the job `blood`.
 // A push, or a change that cannot be listed, makes everything run.
 import { execFileSync } from "node:child_process";
-import { appendFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { appendFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 // What the engine is built from, and what decides how it is built and checked.
 const ENGINE = /^(core\/|dev$|\.github\/actions\/toolchain\/|\.github\/workflows\/ci\.yml$|\.github\/scripts\/check-blood-lint\.mjs$|\.github\/scripts\/engine-key\.sh$)|(^|\/)[^/]*Dockerfile[^/]*$/;
@@ -46,7 +46,8 @@ export function changedFiles(base, head, cwd = process.cwd()) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Compared as real paths, because CI runs a copy from a temporary folder, which is behind a link on macOS.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const [base, head, flag] = process.argv.slice(2);
   const push = process.env.GITHUB_EVENT_NAME === "push";
   const files = push ? null : changedFiles(base, head);

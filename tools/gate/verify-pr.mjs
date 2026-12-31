@@ -12,6 +12,13 @@ import { ciResult, notTheSame } from "./ci-result.mjs";
 import { findLostChanges, lostChangesMessage } from "./lost-changes.mjs";
 import { revertedCommit } from "./revert.mjs";
 
+// Loaded here, so that a broken league on main stops new pull requests but never the revert that repairs it.
+const { sortPullRequest } = await import("../../arena/league/league.mjs").catch((err) => ({
+  sortPullRequest: () => {
+    throw new Error(`arena/league/league.mjs of main does not load: ${err.message}`);
+  },
+}));
+
 const HELP = `usage: tools/gate/verify-pr.sh <pull request number> [--recovery [--revert-depth N]] [--step-seconds N]
 
 Run from a clean checkout of main that equals origin/main. Needs git 2.40+, gh (signed in), Node 22+, Docker and
@@ -21,7 +28,8 @@ CHROME_FLAGS adds flags: root on Linux needs CHROME_FLAGS=--no-sandbox.
 With an engine change it takes about 10 minutes, longer when it waits for CI or runs the scenarios.
 Send the output to a file and read the end of it.
 Fetches the pull request head into a temporary worktree and lays its product files over main. Main's
-build, unit tests, scenarios, baseline, defaults check and browser check then judge them.
+build, unit tests, scenarios, baseline, defaults check and browser check then judge them. A new Arena entry also
+plays its matches.
 The scenario results are CI's when the pull request changes no file of needs-read, the tree laid out is the
 head's tree, the head is proposed to main only, and the newest ci.yml run of that head (event pull_request)
 and all its behaviour jobs succeeded with the very module the gate built. It waits up to 25 minutes for that
@@ -33,7 +41,8 @@ It refuses: a pull request from a fork, closed or in draft; a base other than ma
 main that moves during the run; product files mixed with files that .github/scripts/needs-read.mjs names
 (new test files may go with product code, and so may the matching lines of tools/release/published.txt);
 a changed, deleted or renamed test file together with product code; tracked files under build/; symbolic
-links, submodules and file names that are not UTF-8; a step that moves HEAD of the temporary tree or
+links, submodules and file names that are not UTF-8; a new Arena entry mixed with other files or breaking a
+rule of arena/league/; a step that moves HEAD of the temporary tree or
 changes anything in it outside build/, files of the pull request included; a site whose module is not
 build/ant.wasm; a file name that differs from one on main only in letter case; and any open issue labelled
 "stop", or a label that is missing or cannot be read.
@@ -190,6 +199,15 @@ function inspect(number, recovery, depth) {
   } catch {
     refuse("the branch does not hold the head of main. Update it first.");
   }
+  // Main's lane rule, as CI has it: a new Arena entry is never mixed with other files. A pure revert may mix.
+  let entry = null; // the new entry, whose matches must run
+  if (!revert) {
+    try {
+      entry = sortPullRequest(main, head, { root: ROOT });
+    } catch (err) {
+      refuse(err.message);
+    }
+  }
 
   if (!recovery) {
     const lost = lostChangesMessage(findLostChanges(main, head, { cwd: ROOT, body: claimed.body, revertOf }));
@@ -211,7 +229,7 @@ function inspect(number, recovery, depth) {
     console.log(`published files change; the site check holds the build to the new list:\n  ${delta.map((l) => JSON.stringify(l)).join("\n  ")}`);
   }
   if (checks.length) console.log(`read before merging, not judged here:\n${checks.map((c) => `  ${JSON.stringify(c.path)}`).join("\n")}`);
-  return { main, head, body: claimed.body, revert, files: changes, overlay };
+  return { main, head, body: claimed.body, revert, entry, files: changes, overlay };
 }
 
 /** What the tree holds now: its .git file, HEAD, and every tracked file as the index has it. */
@@ -270,7 +288,7 @@ function program(command, args, options, limit) {
   });
 }
 
-async function judge({ main, head, revert, files, overlay }, work, limit) {
+async function judge({ main, head, revert, entry, files, overlay }, work, limit) {
   const tree = join(work, "tree");
   git("worktree", "add", "--quiet", "--detach", tree, main);
   let pinned = pin(tree);
@@ -310,6 +328,7 @@ async function judge({ main, head, revert, files, overlay }, work, limit) {
   if (!built) refuse("the engine build left no build/ant.wasm");
   await step("site build", "node", ["web/build-site.mjs"], { env });
   await step("unit tests of main", "node", [".github/scripts/run-tests.mjs"]);
+  if (entry) await step(`matches of the new entry ${entry}`, "node", ["arena/league/league.mjs", "play", entry, "--jobs", "2"]);
   if (engine) {
     const args = [oldWasm, "build/ant.wasm", "--old-root", ROOT, "--new-root", tree, ...(revert ? ["--revert"] : [])];
     await step("defaults unchanged", "node", ["tools/gate/defaults-check.mjs", ...args]);

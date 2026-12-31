@@ -25,6 +25,7 @@ WebAssembly. Read [what is tested](#tests-and-checks), [what it cannot do](#limi
 - Turn on, in Settings, **A strong nest splits** (new nests, with a family tree), **Colonies at war** or
   **Two harvests** (one of two foods makes the colony ill).
 - Match two colony setups in the Arena, or see the [league table](arena/league/STANDINGS.md).
+  You can also [send your own setup to the league](CONTRIBUTING.md#arena-entries).
 - Let a scripted strategist steer a colony, save the recording and replay it.
 
 [What every setting does](docs/settings.md) starts with five to try first. An AI agent in the browser can use a few
