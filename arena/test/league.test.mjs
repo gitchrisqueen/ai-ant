@@ -458,6 +458,17 @@ const strategy = (extra = {}) => ({
   ...extra,
 });
 
+test("standings with an empty --out stops before any match", () => {
+  const run = spawnSync(process.execPath, [CLI, "standings", "--fake", "--out"], { encoding: "utf8" });
+  assert.equal(run.status, 2);
+  assert.equal(run.stdout, "");
+});
+
+test("a commit name that git would read as an option is refused", () => {
+  assert.throws(() => sortPullRequest("--output=x", "HEAD"), /cannot start with a dash/);
+  assert.throws(() => sortPullRequest("HEAD", "-O"), /cannot start with a dash/);
+});
+
 test("a new strategy with rules takes the light lane", (t) => {
   const { put, sort } = repository(t);
   put(MINE, JSON.stringify(strategy()));

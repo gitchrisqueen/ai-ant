@@ -311,7 +311,7 @@ Then open a pull request to `main` on GitHub, with the title `chore(arena): add 
 |---|---|
 | Files in a pull request | 1, in your own folder |
 | File size | 16 KiB |
-| File name | 3 to 32 characters: `a-z`, `0-9` and `-`, ending in `.json` |
+| File name | 3 to 24 characters: `a-z`, `0-9` and `-`, ending in `.json` |
 | Waiting entries | 1 per person |
 | Scored versions | 1 in 3 days per person |
 | Places in the top 10 | 2 per person |

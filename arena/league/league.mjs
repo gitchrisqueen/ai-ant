@@ -104,6 +104,8 @@ function onlyRenames(changes) {
  * here was pushed by someone with write access, who may make a fork's pull request again.
  */
 export function sortPullRequest(base, head, { login = "", fork = false, root = ROOT } = {}) {
+  // Git would read a name that starts with a dash as one of its own options.
+  if (`${base}`.startsWith("-") || `${head}`.startsWith("-")) throw new Error("A commit name cannot start with a dash.");
   const options = { cwd: root, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] };
   const git = (...args) => execFileSync("git", args, options);
   const raw = git("diff", "--no-renames", "--ignore-submodules=none", "--raw", "--abbrev=40", "-z", `${base}...${head}`)
@@ -488,7 +490,7 @@ async function main(argv) {
     const report = await playEntry(rest[0], { jobs, fake });
     console.log(report);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report);
-  } else if (command === "standings" && rest.length === 0 && Number.isInteger(jobs) && jobs > 0) {
+  } else if (command === "standings" && rest.length === 0 && Number.isInteger(jobs) && jobs > 0 && out) {
     const made = await standings({ jobs, fake, date });
     mkdirSync(out, { recursive: true });
     writeFileSync(join(out, "standings.json"), made.json);
