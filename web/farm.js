@@ -893,7 +893,7 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   const out = button("−", "Zoom out of the nest", () => camera.zoomAt(0.5, 0.5, 1 / 1.5));
   const closer = button("+", "Zoom into the nest", () => camera.zoomAt(0.5, 0.5, 1.5));
   const whole = button("Fit", "Fit whole nest", () => camera.reset());
-  const reset3d = button("Reset", "Return to start 3D view", () => {
+  const reset3d = button("Reset", "Reset the 3D view to the start", () => {
     camera.reset();
     farm.reset3d?.();
   });

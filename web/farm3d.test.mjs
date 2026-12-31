@@ -298,6 +298,7 @@ test("in 3D mode only Reset is shown (Fit is hidden), while flat shows Fit and h
   ctrl.set(true);
   const fitBtn = made.find((n) => n.textContent === "Fit");
   const resetBtn = made.find((n) => n.textContent === "Reset");
+  assert.match(resetBtn.getAttribute("aria-label"), /^Reset/, "the spoken name starts with the word on the button");
 
   assert.equal(fitBtn.hidden, false);
   assert.equal(resetBtn.hidden, true);

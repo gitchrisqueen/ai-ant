@@ -21,10 +21,10 @@ export const PITCH_MIN = -0.32;
 export const PITCH_MAX = 0.58;
 
 export const NOTE_3D = "The slab thickness is an illustration. The tunnels are the real ones.";
-export const FALLBACK_NO_WEBGL = "3D view needs WebGL2, so the flat view is shown.";
+export const FALLBACK_NO_WEBGL = "This browser or device cannot draw the 3D view, so the flat view is shown.";
 export const FALLBACK_LOST = "3D graphics were lost, so the flat view is shown.";
-export const FALLBACK_STANDIN = "3D view needs the main engine, not the JavaScript stand-in.";
-export const FALLBACK_NO_DIG = "3D view needs dug tunnels, so the flat view is shown.";
+export const FALLBACK_STANDIN = "The ant engine did not load, so there is no 3D view.";
+export const FALLBACK_NO_DIG = "Digging is off in this world, so the flat view is shown.";
 
 const FOV_RAD = (34 * Math.PI) / 180;
 const ENTRANCE = 96.5;
