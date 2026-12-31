@@ -691,6 +691,12 @@
       <p>League matches use rules 2: ants pay for their body, brood needs nurses, and a full meal costs more.</p>
       <p><a href="https://github.com/gitchrisqueen/ai-ant/blob/main/CONTRIBUTING.md#arena-entries">How to send your own setup</a></p>
       <table role="table" aria-labelledby="arena-standings-title"></table>
+      <div class="standings-tasks" data-standings-tasks hidden>
+        <h4 id="arena-tasks-title">Five tasks, each ranked by time</h4>
+        <p>No setup is best at everything, so each task has its own ranking. The five times are never added up, and they decide no match. <a href="https://github.com/gitchrisqueen/ai-ant/blob/main/docs/research/thesis.md">Why we rank time</a></p>
+        <p>Each setup plays alone, and the clock stops when the colony reaches the goal. A shorter bar is better. Setups share a place when the difference is smaller than the noise between the seeds. A goal not reached counts as all the time there was, and a dashed bar was never in time.</p>
+        <div class="task-cards" data-standings-cards></div>
+      </div>
     </section>
   </section>
   </main>
