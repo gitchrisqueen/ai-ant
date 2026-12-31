@@ -67,6 +67,8 @@ and date give the same bytes (`--date` sets it). It has no result cache, and eac
 
 A setup is shown as `login/name`. The `name`, `author` and `notes` in its file are never printed or written.
 
+The Arena view of the site shows `standings.json` under "Standings".
+
 ## How an AI is named
 
 An entry may hold one of these lines in `notes`: `made-with: person`, `made-with: ai-assisted`, `made-with: ai`.
@@ -74,4 +76,4 @@ The standings show it as self-reported. Any other text is shown as `not said`.
 
 ## Not built
 
-Scores against hidden worlds, early stopping, a daily run, a page on the site, and a check for near-copies.
+Scores against hidden worlds, early stopping, a daily run, and a check for near-copies.
