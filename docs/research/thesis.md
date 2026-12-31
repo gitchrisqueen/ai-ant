@@ -131,7 +131,9 @@ does not show how other setups behave. Line 6 is close for the new way: about on
 
 ## What changes
 
-This is the plan. The five rankings are not on the page yet.
+The five rankings are in the [league's standings](../../arena/league/STANDINGS.md) and on the Arena page. The first ones
+compare the six setups that ship with the Arena, on 10 seeds. `fast-scouts` is the fastest at three of the five tasks, but it
+never grows to 210 ants and never finds the new way in time. In the matches it is fifth of six.
 
 **Five tasks in the four worlds.** No world, no rule and no engine code changes.
 
@@ -146,8 +148,8 @@ This is the plan. The five rankings are not on the page yet.
 - **Not reached.** The clock stops at the end of the match, and that time counts. The page says "not in time". The same
   holds for a colony that died out.
 - **Five rankings by time.** Each setup plays the four worlds alone on 10 fixed seeds. Every task gets its own table, the
-  fastest first, and its fastest setup gets a title, such as "fastest grower". If the noise is larger than the lead, the
-  place is shared. The times are never added up.
+  fastest first, and its fastest setup is marked "fastest". If the noise is larger than the lead, the place is shared.
+  The times are never added up.
 - **The match stays.** When two colonies meet on one field, food, size and long lives decide the winner of a world, and
   more worlds won wins the match.
 - **Entries stay as they are.** Both formats, the same checker, no new field.

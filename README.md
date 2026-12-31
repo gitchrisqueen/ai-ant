@@ -24,7 +24,8 @@ WebAssembly. Read [what is tested](#tests-and-checks), [what it cannot do](#limi
 - Look inside a nest, flat or in 3D, and watch the tunnels the ants dig.
 - Turn on, in Settings, **A strong nest splits** (new nests, with a family tree), **Colonies at war** or
   **Two harvests** (one of two foods makes the colony ill).
-- Match two colony setups in the Arena, or see the [league table](arena/league/STANDINGS.md).
+- Match two colony setups in the Arena. The [league table](arena/league/STANDINGS.md) shows which one wins most, and
+  which one hauls, gathers or grows fastest.
   You can also [send your own setup to the league](CONTRIBUTING.md#arena-entries).
 - Let a scripted strategist steer a colony, save the recording and replay it.
 
@@ -102,6 +103,7 @@ flowchart TB
 - Each nest has one queen. She lays every egg, and workers never breed.
 - The same seed and the same inputs give the same world.
 - The [Arena](arena/README.md) runs two setups against each other over many seeds and writes a results file that anyone can replay.
+- The [league](arena/league/README.md#five-tasks) also times each setup at five tasks, such as bringing 300 loads home. Each task has its own ranking, because [no setup we measured was the fastest at all of them](docs/research/thesis.md).
 - The [contract](docs/contract.md) is the specification for all the parts. The [research notes](docs/research/ants.md) give the sources for the numbers.
 - [The list of documents](docs/README.md) says which designs are built and which are ideas.
 

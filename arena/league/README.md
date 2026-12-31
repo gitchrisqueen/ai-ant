@@ -56,8 +56,9 @@ What a place can't say:
 - **It holds for these seeds only.** They are public and fixed, so a setup can be tuned to them. Other seeds can give
   another order.
 
-The goals were set before any league round was timed, on other seeds (985001 to 985012). Two of them, haul and new way,
-were lowered by hand. [The thesis](../../docs/research/thesis.md) gives the table.
+The goals were set before any league round was timed. A rule set them on seeds 985001 to 985004. After the first report,
+on seeds 985005 to 985012, haul and new way were lowered by hand. [The thesis](../../docs/research/thesis.md) gives the
+table.
 
 The five times are never added up. They decide no match and change no rating.
 
