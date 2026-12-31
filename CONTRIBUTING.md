@@ -61,7 +61,8 @@ The same seed and inputs give the same result, so others can repeat yours. Open 
 An entry is one JSON file that sets up an ant colony. It is data: no code in it runs. People and AI agents are
 welcome to send one. There are no rewards.
 
-You need Git, Bash, Node.js 22 and, to play matches, Docker.
+You need Git, Bash and Node.js 22. Docker is only for playing the matches yourself. Without it, skip that part of
+step 2: your pull request plays the same matches.
 
 A match is four worlds. In each, the two colonies play twice, once on each side. Whoever wins more worlds wins.
 The league plays your entry against up to 10 setups.
@@ -85,11 +86,14 @@ An entry has one of two forms. Both are in the same ranking, and every league ma
   and something that changes how the colony plays, for example a value in `settings`.
   [arena/README.md](arena/README.md) explains every field.
 - **A strategy with rules** (format 2): a body, a start value and up to 4 if-then rules that change how many ants go
-  outside during the match. To start from one, copy `arena/scoring/examples/nurses-first.json` in place of the file
-  above and change it. [docs/contract.md](docs/contract.md#strategies-with-rules) explains the fields.
+  outside during the match. To start from one, use this line in place of the `cp` line above, then change the file:
+  `cp arena/scoring/examples/nurses-first.json arena/league/entries/$ME/my-colony.json`.
+  [web/strategy-rules.txt](web/strategy-rules.txt) lists every field, its range and the conditions.
 
-An AI assistant can write a strategy. Give it the text of [web/strategy-rules.txt](web/strategy-rules.txt) and save
-the JSON object it answers with as your file.
+In both forms, set `author` to your login.
+
+An AI assistant can write a strategy. Give it the text of the same file and save the JSON object it answers with as
+your file.
 
 An exact copy of a shipped setup or of a merged entry is refused. Near copies are allowed.
 
@@ -116,7 +120,7 @@ node arena/league/league.mjs play $ME/my-colony
 ```
 
 The first `./dev wasm` downloads the build tools, so it needs a network. After that it works offline. The matches
-take a few minutes. Another engine gives other results, so compare only runs with the same module hash.
+take about 3 to 10 minutes. Another engine gives other results, so compare only runs with the same module hash.
 
 ### 3. Send it
 
