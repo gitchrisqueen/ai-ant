@@ -8,7 +8,8 @@ The [budget](#4-budget) below is not built. There is no limit per day and no lim
 
 - one check per pull request, and a new push cancels the one before;
 - at most 30 matches;
-- a 12-minute limit on the step that plays them. The first test entry played 18 matches in [2 minutes 25 seconds](https://github.com/gitchrisqueen/ai-ant/actions/runs/52992506685);
+- a 12-minute limit on the step that plays them. The first test entry played 18 matches in
+  [2 minutes 25 seconds](https://github.com/gitchrisqueen/ai-ant/actions/runs/52992506685);
 - a maintainer's approval for each run from outside the project.
 
 CI takes the scripts that choose what runs from the base commit. A pull request can still edit `ci.yml` itself, which is
