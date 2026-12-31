@@ -176,6 +176,7 @@ function report(done, seeds, sha) {
   const bh = LOCK.harm, bn = LOCK.neutral;
   const out = [`Engine ${sha}`,
     `Seeds ${seeds[0]} to ${seeds.at(-1)}. Worlds: ${PLACES.join(", ")}. Keys 23, 24, 25 at 1.`,
+    `Matches: ${fixedJobs(seeds).length} (${seeds.length} seeds, ${PLACES.length} worlds, ${fixedJobs([0]).length / PLACES.length} plays of each).`,
     `Best fixed plan, found on seeds ${LOCK.seeds.join(", ")}: with one harmful food "${bh}", `
       + `with neither "${bn}".`, ""];
   const table = (head, rows) => out.push(`| seed | ${head.join(" | ")} |`, `|---|${head.map(() => "---").join("|")}|`,
