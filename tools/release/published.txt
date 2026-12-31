@@ -42,6 +42,7 @@ simulation/colony-end.js
 simulation/comparison.js
 simulation/engine.js
 simulation/farm.js
+simulation/farm3d.js
 simulation/food.js
 simulation/gl.js
 simulation/glossary.js
