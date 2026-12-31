@@ -62,4 +62,9 @@ node docs/research/match-length.mjs --seeds 1-8 --shard 0/8   # and 1/8 to 7/8; 
 node docs/research/match-length.mjs --seeds 1-8 --join
 ```
 
-The saved run took 20 processor seconds a game, 2.2 processor hours a seed. The raw lines stay in `build/match-length/` and are not in the repository.
+The saved run took 20 processor seconds a game, 2.2 processor hours a seed. Its 3,200 games are in
+[match-length-games.jsonl.gz](match-length-games.jsonl.gz), one line for each game. This makes the table again from them, in seconds:
+
+```bash
+node docs/research/match-length.mjs --seeds 1-8 --join --dir docs/research
+```

@@ -13,6 +13,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realp
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { gunzipSync } from "node:zlib";
 
 import { checkEntry, createMatch, scoreColonies } from "../../arena/index.js";
 import { random } from "../../arena/scoring/trial.mjs";
@@ -119,8 +120,9 @@ export function keyList(text) {
 
 export function readLines(dir) {
   const lines = new Map();
-  for (const file of existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".jsonl")).sort() : []) {
-    for (const text of readFileSync(join(dir, file), "utf8").split("\n")) {
+  for (const file of existsSync(dir) ? readdirSync(dir).filter((f) => /\.jsonl(\.gz)?$/.test(f)).sort() : []) {
+    const bytes = readFileSync(join(dir, file));
+    for (const text of (file.endsWith(".gz") ? gunzipSync(bytes) : bytes).toString("utf8").split("\n")) {
       let line;
       try { line = JSON.parse(text); } catch { continue; } // an empty line, or one cut off by a stop
       lines.set(line.key, line);

@@ -1,11 +1,12 @@
 // The join of match-length.mjs, on made-up lines. No engine is needed.
 import assert from "node:assert/strict";
-import { appendFileSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
-import { NO_BROOD, analyse, readLines, report, runShard, schedule, worldsFor } from "./match-length.mjs";
+import { NO_BROOD, analyse, oneEngine, readLines, report, runShard, schedule, worldsFor } from "./match-length.mjs";
 
 const NAMES = ["best", "middle", NO_BROOD], WORLDS = ["w1", "w2"], SEEDS = [1, 2, 3, 4];
 const side = (food, alive = [1, 1, 1]) => ({ food, adultTicks: [10, 20, 30], old: [0, 1, 2], deaths: [0, 1, 2], births: [100, 100, 100], alive });
@@ -84,4 +85,11 @@ test("a longer world starts like the league's own", async () => {
     assert.deepEqual(long.WORLDS[i].events(5).slice(0, same), short.WORLDS[i].events(5).slice(0, same), world.id);
   }
   assert.ok(long.WORLDS[0].events(5).at(-1).at > 17000);
+});
+
+test("the saved games give the published table", () => {
+  const seeds = [1, 2, 3, 4, 5, 6, 7, 8], games = [...readLines(fileURLToPath(new URL(".", import.meta.url))).values()];
+  assert.equal(games.length, 3200);
+  const table = readFileSync(new URL("./match-length.txt", import.meta.url), "utf8");
+  assert.equal(report(analyse(games, seeds), `Engine ${oneEngine(games)}. Seeds ${seeds.join(", ")}.`).trimEnd(), table.trimEnd());
 });
