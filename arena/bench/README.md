@@ -44,6 +44,95 @@ setups. Place 1 is the better of the two searched setups. A place can be below 0
 The score is the one of [`strategies-pass.mjs`](../strategies-pass.mjs). The two searched setups come from
 [`strategies-meal-1.json`](../../docs/research/strategies-meal-1.json); no new search is run.
 
+## Ask a model once
+
+`ask.mjs` asks each model for a setup, once for each answer, and keeps what comes back. It sends the text of
+[`web/strategy-rules.txt`](../../web/strategy-rules.txt) as one user message. It sends no tools, no system message and
+no follow-up.
+
+The model list is a JSON file. Keep it outside the repository. Take the model ID, the address and both prices from
+the service's own pages on the day of the run.
+
+```json
+[{ "name": "model-a", "id": "exact-model-id", "url": "https://service.example/v1/chat/completions",
+   "keyEnv": "MODEL_A_KEY", "priceInPerMillion": 1, "priceOutPerMillion": 5 }]
+```
+
+`keyEnv` is the name of the environment variable that holds the key, never the key. Prices are dollars for each
+million tokens. A service that wants `max_completion_tokens` in place of `max_tokens` needs
+`"limitField": "max_completion_tokens"`.
+Check each `url` and `keyEnv` before a run: the command sends that key to that address. Keep the answers folder out
+of any repository.
+
+```bash
+node arena/bench/ask.mjs run --models ~/models.json --answers 10 --dir ~/pilot --max-usd 5 --dry-run
+node arena/bench/ask.mjs run --models ~/models.json --answers 10 --dir ~/pilot --max-usd 5
+node arena/bench/ask.mjs score --dir ~/pilot --key-file ~/bench.key --hours 4.5 --out ~/pilot-scores.json
+```
+
+The `5` is an example. There is no default for `--max-usd`. The dry run calls nothing and writes nothing.
+
+### What it costs at most
+
+One call costs at most this many dollars:
+
+`((bytes of the text + 1000) x price in + output limit x price out) / 1,000,000`
+
+The text is 4,644 bytes on 2026-12-31. A token holds at least one byte, so the input is at most 5,644 tokens. The
+1,000 is room for what a service adds around a message. The output limit is `--max-output`, 8,000 if not given.
+The pilot is 3 models with 10 answers each. With one call for each answer, it costs at most the sum over the 3 models of
+`10 x (5,644 x price in + 8,000 x price out) / 1,000,000`. With both retries on every answer it is 3 times that.
+
+Before each call the command adds what the folder already counts as spent to the most this call can cost. If that is
+above `--max-usd`, it stops with exit code 4. A call with no token count is counted at its most. So is a call that
+failed, except when the service refused the request (most HTTP 4xx codes). Then it counts 0 and the run stops.
+
+### What is stored
+
+One file for each answer, `<name>-001.json` and so on. It holds the reply body as it came, the model ID asked for and
+the one the service reports, the date in UTC, the request settings, tokens, prices, cost, duration, the SHA-256 of the
+text, and the checker's verdict and message. Each try also has a `.sent.json` file, written before the call, and an
+`.end.json` file. No file is written over. If a reply holds the key, `[key removed]` takes its place and `keyRemoved`
+is true.
+
+The setup is the whole text of `choices[0].message.content`, without the white space at both ends. Nothing is cut out
+of it. A reply with a code fence or one word around the JSON object is refused. It scores 0, is kept and is never
+repaired. `fenced` marks a reply that began with a code fence.
+
+A retry happens only when no answer came back: a network error, a timeout, an empty body, or HTTP 408, 429 or 5xx.
+There are at most 2 for each answer, counted over all runs.
+
+`score` plays each accepted setup on the 12 seeds of each of the 4 worlds, as `compare.mjs` does, with the same
+`--key`, `--key-file`, `--shard` and `--hours`. It prints the best answer, the worst, and their gap in percent of the
+best. It prints this twice: with the refused replies as 0, and without them. Without a key it uses the practice seeds,
+and the result is marked as practice.
+
+### What could go wrong
+
+- One refused reply scores 0. Then the gap with all answers is 100%, which passes the plan's 10% line by itself. So
+  the gap of the accepted answers decides if the pilot goes on. The number of refused replies is reported beside it.
+- An answer with no reply after 3 tries is saved as `no-answer`. It is left out of the gap and is not asked for again.
+- A low output limit can cut a reply short, or leave it empty when a model thinks for long. It scores 0. See
+  `finishReason`.
+- The services reported may differ from what was asked, for example a dated version of a short name. The file says
+  `modelMismatch`, and the answer is still counted.
+- A service can bill more than the limit says, for example for thinking tokens. The command stops when the reported
+  tokens are above the limit, but that call is already paid. Set a spending limit at the service too.
+- The command sends no tools. It can't stop a service that searches the web on its own side. Choose models without that.
+- A run that was killed can leave a `lock` file in the folder. Delete it only if no run uses the folder.
+- A folder takes one text and one output limit. A new one needs a new `--dir`, and `--max-usd` does not see the old one.
+
+### What a model may already know
+
+This repository is public. A model may have learned from it during training: the formulas, the worlds, and also the
+best rule lists that the search found and the answers of other models. Such a model is not blind. Hidden seeds change
+where the food lies, not which setup is strong, so they help only in part.
+
+[The plan](../../docs/research/benchmark-plan.md) says that the report names which models had web access, and that one
+repeat uses changed constants. It does not say which constants, by how much, or how the result is judged. It does not
+mention the saved setups in the repository, and it has no test of whether a model has seen them. The runner does
+nothing about this.
+
 ## Practice numbers
 
 Without `--key` or `--key-file`, the public practice key is used. Practice numbers are not a benchmark result.

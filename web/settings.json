@@ -100,7 +100,7 @@
   "Link to a colony": "A web address that holds a colony, with its starting settings and your changes. Opening it runs the colony again. Only a short run fits.",
   "Link to a match": "A web address that opens one match with its seed, length and setups.",
   "WebGL2": "The browser’s way of drawing with the graphics chip. “software” means the processor is doing that work. “Canvas 2D” is the simpler fallback drawing.",
-  "fps": "Frames per second: how often the picture is redrawn. It is not the simulation speed.",
+  "fps": "Frames per second: how often the picture is redrawn. It is not the simulation speed. An iPhone in Low Power Mode stops at 30 frames a second.",
   "WebAssembly": "The compact program format in which the simulation engine runs inside your browser.",
   "Blood": "The young programming language the engine and ant brains are written in."
  },

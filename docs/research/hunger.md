@@ -73,5 +73,5 @@ Script for this and for the colony sizes: [`hunger-split-run.mjs`](hunger-split-
 - The share is often under 1 with no famine. So the page can say "Meals are a little smaller" in a normal run.
 - Half of the ants of minute 10 die in about a minute, under today's rules too. So the 15% line leaves
   little time, and it was met with a slowest speed of 10%, not the 40% first planned.
-- Seed 12 slowed no sooner than half had died. Seed 19 grew again and then fell back by minute 30.
+- Seed 12 slowed no sooner than half had died. Seed 19 did not grow again: 53 ants at minute 30, after a low of 51.
 - A scripted famine with every heap taken away is one kind of famine. Others were not tried.

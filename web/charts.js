@@ -30,6 +30,12 @@ export function setupCanvas(canvas) {
   return { ctx, w, h, dpr };
 }
 
+// 12px where the page is used on a phone (the same query as styles.css), 10px elsewhere.
+export function labelFont(win = globalThis.window) {
+  const phone = win?.matchMedia?.("(max-width: 640px), (pointer: coarse) and (max-height: 500px)").matches;
+  return `${phone ? 12 : 10}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+}
+
 function drawGrid(ctx, w, h, pad, isDark) {
   ctx.strokeStyle = isDark ? "rgba(255,255,255,0.08)" : "rgba(36,33,27,0.09)";
   ctx.lineWidth = 1;
@@ -71,7 +77,7 @@ export function drawPopulationChart(canvas, history, hasColony1, isDark) {
   ctx.clearRect(0, 0, w, h);
 
   // The top padding holds the food label, clear of a dashed line that reaches the maximum.
-  const pad = { left: 34, right: 8, top: 18, bottom: 16 };
+  const pad = { left: 34, right: 8, top: 18, bottom: 18 };
   drawGrid(ctx, w, h, pad, isDark);
 
   let maxPop = 50;
@@ -106,7 +112,7 @@ export function drawPopulationChart(canvas, history, hasColony1, isDark) {
 
   // Axis labels (left = ants, top-right = stored food scale)
   ctx.fillStyle = isDark ? "#9da297" : "#625c51";
-  ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.font = labelFont();
   ctx.textAlign = "right";
   ctx.textBaseline = "top";
   ctx.fillText(String(maxPop), pad.left - 4, pad.top - 2);
@@ -269,7 +275,7 @@ export function drawRecoveryChart(canvas, series, isDark) {
   stroke(isDark ? "#d8c65a" : "#6b5e12", 2, [], series.map(([s, mine]) => [x(s), y(mine)]));
 
   ctx.fillStyle = muted;
-  ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.font = labelFont();
   ctx.textBaseline = "middle";
   ctx.textAlign = "right";
   ctx.fillText(String(top), pad.left - 4, pad.top);

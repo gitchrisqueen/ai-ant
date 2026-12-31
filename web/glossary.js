@@ -132,7 +132,7 @@ export const GLOSSARY = [
     group: "Technical",
     terms: [
       term("webgl", "WebGL2", "The browser’s way of drawing with the graphics chip. “software” means the processor is doing that work. “Canvas 2D” is the simpler fallback drawing."),
-      term("fps", "fps", "Frames per second: how often the picture is redrawn. It is not the simulation speed."),
+      term("fps", "fps", "Frames per second: how often the picture is redrawn. It is not the simulation speed. An iPhone in Low Power Mode stops at 30 frames a second."),
       term("webassembly", "WebAssembly", "The compact program format in which the simulation engine runs inside your browser."),
       term("blood", "Blood", "The young programming language the engine and ant brains are written in."),
     ],
