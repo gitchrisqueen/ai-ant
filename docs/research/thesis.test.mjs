@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import * as arena from "../../arena/index.js";
 import { loadEngine } from "../../scenarios/host.mjs";
@@ -9,7 +10,7 @@ import { createRound } from "../../web/arena-rounds.js";
 import { WORLDS, WORLD_TICKS } from "../../web/arena-worlds.js";
 import {
   FAST_GROWERS, apart, difference, growersCost, jobs, level, opposite, play, rankCorrelation, steady,
-  until,
+  until, FINAL_SEEDS, lines, load,
 } from "./thesis.mjs";
 
 test("a goal that is not reached counts as all the time there was", () => {
@@ -46,6 +47,14 @@ test("a clock is steady when every other seed gives the same order", () => {
   const names = [1, 2, 3], seeds = [10, 11, 12, 13];
   assert.equal(steady(names, seeds, (name, seed) => name * seed), 1);
   assert.equal(steady(names, seeds, (name, seed) => (seed % 2 ? -name : name)), -1);
+});
+
+test("the saved test matches give the saved report, and all seven lines pass", () => {
+  const file = (name) => new URL(`thesis/${name}`, import.meta.url);
+  const said = [], done = load([fileURLToPath(file("final.jsonl.gz"))]);
+  const passed = lines(done, FINAL_SEEDS, undefined, (line) => said.push(line));
+  assert.deepEqual(passed, new Array(7).fill(true));
+  assert.equal(`${said.join("\n")}\n`, readFileSync(file("final-report.txt"), "utf8"));
 });
 
 const wasm = new URL("../../build/ant.wasm", import.meta.url);
