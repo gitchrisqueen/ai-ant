@@ -55,6 +55,8 @@ Some of these have had a part built since they were written. The [specification]
 | [`research/strategies.md`](research/strategies.md) | Do if-then rules earn more than one fixed setup? Alone, a little; side by side, not clearly |
 | [`research/benchmark-plan.md`](research/benchmark-plan.md) | The plan for a benchmark: can a model write the rules for a colony in advance? With the first plan, which failed its own test |
 | [`research/hunger.md`](research/hunger.md) | Hungry ants slow down (key 37): the rule, the famine test and its limits |
+| [`research/match-length.md`](research/match-length.md) | How long an Arena match should be, measured on 8 seeds: 7,200 ticks |
+| [`research/life-speed.md`](research/life-speed.md) | How long an ant should live and how fast it should walk: as today, and why a longer life was not taken |
 
 Other notes on learning, benchmarks and AI in the browser are in [`research/`](research/). Pictures for the root
 README are in `images/`.
