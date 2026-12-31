@@ -176,7 +176,7 @@
       <h2 id="join">Join in</h2>
       <ul class="join" role="list">
         <li><a href="{{REPO}}/issues">Report a problem</a></li>
-        <li><a href="{{BLOB}}/arena/README.md">Write an Arena setup</a></li>
+        <li><a href="{{BLOB}}/arena/README.md" data-usage="entry guide opened">Write an Arena setup</a></li>
         <li><a href="{{BLOB}}/docs/design.md">Designs not built yet</a></li>
       </ul>
       <p class="actions"><a class="button primary" href="./simulation/">Start the simulation</a></p>
@@ -185,8 +185,13 @@
 
   <footer>
     <p>Made by <a class="tap" href="https://christopherqueenconsulting.com">Christopher Queen</a></p>
-    <p>{{LICENCE}}No cookies, no analytics.</p>
+    <p>{{LICENCE}}A few actions and errors are counted. No cookies, recordings or visitor IDs.</p>
+    <p><a class="tap" href="{{BLOB}}/docs/usage-data.md">What is counted</a></p>
   </footer>
+  <script type="module">
+    import { usage } from "./simulation/usage.js";
+    usage.opened("home");
+  </script>
 
   <script>
 {{SCRIPT}}

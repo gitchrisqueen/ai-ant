@@ -4,6 +4,7 @@
 import { MATCH_WIDTH, MATCH_HEIGHT, MATCH_MAX_ANTS } from "./arena-match.js";
 import { WORLDS, WORLD_HEIGHT, WORLD_KEYS, WORLD_TICKS, WORLD_WIDTH, routes, withEvents } from "./arena-worlds.js";
 import { BUCKET, LOOK, buckets, createRouteCount, loadsBetween } from "./arena-route.js";
+import { usage } from "./usage.js";
 
 // The setup on the left and on the right; null is nobody. Both solo rounds are on the left, as in rounds 1 and 2.
 export const ROUNDS = Object.freeze([["a", "b"], ["b", "a"], ["a", null], ["b", null]].map(Object.freeze));
@@ -370,6 +371,7 @@ export function mountRounds(page) {
   const solos = new Map(); // a round with an empty side, kept while setup, world and seed are the same
   let run = 0; // the number of the run whose result is wanted
   let running = null; // the button of the run
+  let counted = () => {}; // tells usage.js how the run ended
   // With the winner on the screen, the line that says the same is only read aloud
   const say = (text, shown = true) => {
     status.classList.toggle("visually-hidden", !shown);
@@ -395,6 +397,7 @@ export function mountRounds(page) {
     page.busy(false);
   };
   function reset() {
+    counted(false);
     run++;
     if (running) idle();
     box.hidden = true;
@@ -452,6 +455,7 @@ export function mountRounds(page) {
     try {
       const arena = await page.loadArena();
       const { a, b, seed } = setup;
+      counted = usage.match([a, b]);
       const entries = { a, b };
       const rules = a.format === 2 || b.format === 2 ? 2 : 1;
       const pairs = [...ROUNDS.map(([left, right]) => [entries[left], right ? entries[right] : null]), [DEFAULT_COLONY, null]];
@@ -471,6 +475,7 @@ export function mountRounds(page) {
         const reference = results.pop();
         worlds.push({ name: world.name, results, reference });
       }
+      counted(true);
       const { title } = renderRounds(box, {
         names: { a: a.name, b: b.name },
         seed,
@@ -488,6 +493,7 @@ export function mountRounds(page) {
       idle();
     } catch (err) {
       if (mine !== run) return;
+      counted(false);
       idle();
       say(`The rounds failed: ${err.message}`);
     }
