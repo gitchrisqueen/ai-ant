@@ -1,0 +1,260 @@
+namespace antcore
+
+// Key 38: two harvests, and a food that harms (docs/contract.md). The rule is ours and simplified.
+// Every heap, carried load and stored meal has a kind, 0 or 1. With the key off the kinds are still kept,
+// but nothing reads them and the hash does not cover them.
+
+// What a harmful meal does: it fills only this part of what a good one fills, and takes this much of the
+// ant's life, in ticks. Both sizes come from docs/research/two-harvests.md.
+priv const HARM_FILL: f32 = 0.6
+priv const HARM_AGE: f32 = 300.0
+// With key 38 on, a death of old age counts as one only if the ant lived this part of its own span.
+priv const HARM_FULL_LIFE: f32 = 0.9
+
+priv struct Harvest {
+    // Key 38: 0 one food, 1 kind 0 harms, 2 kind 1 harms, 3 two kinds and neither harms.
+    mode: u8
+    // Random numbers of its own, so that the rest of the world draws what it drew.
+    rng: u32
+    // The kind of the next heap that nobody named a kind for: they take turns.
+    next: u8
+    // By thing, by ant: the kind of a heap and of a carried load, and the life a bad meal took, in ticks.
+    thing: Vec<u8>
+    load: Vec<u8>
+    harm: Vec<f32>
+    // The part of the stores and of the food books that is kind 1. Kind 0 is the rest of the totals.
+    stored1: [f64; 2]
+    added1: f64
+    eaten1: f64
+    lost1: f64
+    // By colony: loads picked up of food that does not harm and of food that does, and meals likewise.
+    good: [u32; 2]
+    bad: [u32; 2]
+    meals_good: [u32; 2]
+    meals_bad: [u32; 2]
+}
+
+priv fn harvest_new(seed: u32, max_ants: u64) -> Harvest {
+    Harvest {
+        mode: 0u8
+        rng: mix32(seed ^ 0x2B07_F00Du32)
+        next: 0u8
+        thing: Vec.filled<u8>(MAX_THINGS, 0u8)
+        load: Vec.filled<u8>(max_ants, 0u8)
+        harm: Vec.filled<f32>(max_ants, 0.0f32)
+        stored1: [0.0f64, 0.0f64]
+        added1: 0.0f64
+        eaten1: 0.0f64
+        lost1: 0.0f64
+        good: [0u32, 0u32]
+        bad: [0u32, 0u32]
+        meals_good: [0u32, 0u32]
+        meals_bad: [0u32, 0u32]
+    }
+}
+
+priv fn harvest_harms(w: World, kind: u8) -> bool {
+    (w.harvest.mode == 1u8 && kind == 0u8) || (w.harvest.mode == 2u8 && kind == 1u8)
+}
+
+// Key 38. From and to 0 only before the first step; between 1 and 2 at any time.
+priv fn harvest_set(mut w: World, value: f32) -> bool {
+    if !(value == 0.0f32 || value == 1.0f32 || value == 2.0f32 || value == 3.0f32) { return false }
+    let mode = value.to_u32().to_u8()
+    let was = w.harvest.mode
+    if w.tick != 0u32 {
+        if !((was == 1u8 || was == 2u8) && (mode == 1u8 || mode == 2u8)) { return false }
+        w.harvest.mode = mode
+        return true
+    }
+    w.harvest.mode = mode
+    if mode == 0u8 || was == 0u8 { harvest_open_books(mut w) }
+    true
+}
+
+// Before the first step: half of each store is kind 1, and the books start from what is there.
+priv fn harvest_open_books(mut w: World) {
+    let added: f64 = 0.0f64
+    for c in 0u64..w.colonies.to_u64() {
+        w.harvest.stored1[c] = if w.harvest.mode == 0u8 { 0.0f64 } else { w.food_stored[c] * 0.5f64 }
+        added += w.harvest.stored1[c]
+    }
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] == THING_FOOD && w.harvest.thing[t] == 1u8 { added += w.thing_size[t].to_f64() }
+    }
+    w.harvest.added1 = if w.harvest.mode == 0u8 { 0.0f64 } else { added }
+    w.harvest.eaten1 = 0.0f64
+    w.harvest.lost1 = 0.0f64
+}
+
+priv fn harvest_turn(mut w: World) -> u8 {
+    let kind = w.harvest.next
+    w.harvest.next = 1u8 - kind
+    kind
+}
+
+// A new food heap of one kind.
+priv fn harvest_add(mut w: World, x: f32, y: f32, amount: f32, colony: i8, kind: u8) -> bool {
+    let at = w.thing_count.to_u64()
+    if !add_thing(mut w, THING_FOOD, x, y, amount, colony) { return false }
+    w.harvest.thing[at] = kind
+    // A dropped load is the same food as before, not new food.
+    if colony != FOOD_DROPPED && kind == 1u8 && w.harvest.mode != 0u8 { w.harvest.added1 += amount.to_f64() }
+    true
+}
+
+priv fn harvest_thing_moved(mut w: World, to: u64, from: u64) {
+    w.harvest.thing[to] = w.harvest.thing[from]
+}
+
+priv fn harvest_lost(mut w: World, kind: u8, amount: f64) {
+    if kind == 1u8 && w.harvest.mode != 0u8 { w.harvest.lost1 += amount }
+}
+
+priv fn harvest_ant_moved(mut w: World, to: u64, from: u64) {
+    w.harvest.load[to] = w.harvest.load[from]
+    w.harvest.harm[to] = w.harvest.harm[from]
+}
+
+priv fn harvest_born(mut w: World, i: u64) {
+    w.harvest.load[i] = 0u8
+    w.harvest.harm[i] = 0.0f32
+}
+
+// Ant `i` takes a load from heap `t`.
+priv fn harvest_pick(mut w: World, i: u64, t: u64) {
+    let kind = w.harvest.thing[t]
+    w.harvest.load[i] = kind
+    if w.harvest.mode == 0u8 { return }
+    let c = w.ant_colony[i].to_u64()
+    if harvest_harms(w, kind) {
+        w.harvest.bad[c] += 1u32
+    } else {
+        w.harvest.good[c] += 1u32
+    }
+}
+
+// A load of this kind reaches a store, which food_stored has already counted.
+priv fn harvest_store(mut w: World, c: u64, kind: u8) {
+    if kind == 1u8 && w.harvest.mode != 0u8 { w.harvest.stored1[c] += 1.0f64 }
+}
+
+// Food that brood takes from the store: of both kinds, by their shares. Call before the store is lowered.
+priv fn harvest_brood(mut w: World, c: u64, eaten: f64) {
+    if w.harvest.mode == 0u8 || w.food_stored[c] <= 0.0f64 { return }
+    let part = if eaten >= w.food_stored[c] { w.harvest.stored1[c] } else {
+        eaten * (w.harvest.stored1[c] / w.food_stored[c])
+    }
+    w.harvest.stored1[c] -= part
+    w.harvest.eaten1 += part
+}
+
+// One meal of a grown ant with key 38 on: of one kind, drawn by the shares of the two in the store.
+// `e` is its energy and `fill` the most a meal gives. Returns the energy after it and the life it took.
+priv fn harvest_meal(mut w: World, i: u64, c: u64, e: f32, fill: f32) -> (f32, f32) {
+    let total = w.food_stored[c]
+    let one = clamp_f64(w.harvest.stored1[c], 0.0f64, total)
+    let zero = total - one
+    let have = if e < 0.0f32 { 0.0f32 } else { e }
+    let cost = (fill - have).to_f64() * w.meal.to_f64()
+    w.harvest.rng = world_rng_next(w.harvest.rng)
+    let kind: u8 = if rng_u01(w.harvest.rng).to_f64() * total < one { 1u8 } else { 0u8 }
+    // A kind that cannot fill the meal gives way to the one that has more, so that no ant learns from crumbs.
+    let here = if kind == 1u8 { one } else { zero }
+    let there = total - here
+    if here < cost && there > here {
+        kind = 1u8 - kind
+        here = there
+    }
+    let take = if here < cost { here } else { cost }
+    let full = take == cost
+    let got = if full { fill - have } else { take.to_f32() / w.meal }
+    w.food_eaten += take
+    w.food_stored[c] = if take >= total { 0.0f64 } else { total - take }
+    if kind == 1u8 {
+        w.harvest.stored1[c] = one - take
+        w.harvest.eaten1 += take
+    } else {
+        w.harvest.stored1[c] = clamp_f64(one, 0.0f64, w.food_stored[c])
+    }
+    let bad = harvest_harms(w, kind)
+    if bad {
+        w.harvest.meals_bad[c] += 1u32
+        w.harvest.harm[i] += HARM_AGE
+        return (clamp_f32(have + got * HARM_FILL, 0.0f32, 1.0f32), HARM_AGE)
+    }
+    w.harvest.meals_good[c] += 1u32
+    (if full { fill } else { clamp_f32(have + got, 0.0f32, 1.0f32) }, 0.0f32)
+}
+
+priv fn clamp_f64(x: f64, lo: f64, hi: f64) -> f64 {
+    if x < lo { lo } else if x > hi { hi } else { x }
+}
+
+// Whether ant `i`, dying at the end of its span, lived long enough for it to count as old age.
+priv fn harvest_full_life(w: World, i: u64, age: f32) -> bool {
+    w.harvest.mode == 0u8 || age - w.harvest.harm[i] >= w.ant_max_age[i] * HARM_FULL_LIFE
+}
+
+priv fn harvest_hash(w: World, start: u64) -> u64 {
+    let h = hash_u64(start, 38u64)
+    h = hash_u64(h, w.harvest.mode.to_u64())
+    h = hash_u64(h, w.harvest.rng.to_u64())
+    h = hash_u64(h, w.harvest.next.to_u64())
+    for c in 0u64..w.colonies.to_u64() {
+        h = hash_u64(h, w.harvest.stored1[c].to_bits())
+        h = hash_u64(h, w.harvest.good[c].to_u64())
+        h = hash_u64(h, w.harvest.bad[c].to_u64())
+        h = hash_u64(h, w.harvest.meals_good[c].to_u64())
+        h = hash_u64(h, w.harvest.meals_bad[c].to_u64())
+    }
+    h = hash_u64(h, w.harvest.added1.to_bits())
+    h = hash_u64(h, w.harvest.eaten1.to_bits())
+    h = hash_u64(h, w.harvest.lost1.to_bits())
+    for t in 0u64..w.thing_count.to_u64() {
+        h = hash_u64(h, w.harvest.thing[t].to_u64())
+    }
+    for i in 0u64..w.alive.to_u64() {
+        h = hash_u64(h, w.harvest.load[i].to_u64())
+        h = hash_f32(h, w.harvest.harm[i])
+    }
+    h
+}
+
+// Kinds for a reader, in the order of ant_read_things (what 0) or of ant_read_ants (what 1). A heap or a
+// load reads 1 or 2 for kind 0 or 1, and 0 for none; all read 0 with key 38 off.
+priv fn harvest_read_kinds(w: World, what: u32, mut out: [u8]) -> u32 {
+    if what > 1u32 { return 0u32 }
+    let total = if what == 0u32 { w.thing_count.to_u64() } else { w.alive.to_u64() }
+    let n = if total < out.len() { total } else { out.len() }
+    for i in 0u64..n {
+        let has = w.harvest.mode != 0u8
+            && (if what == 0u32 { w.thing_kind[i] == THING_FOOD } else { w.ant_state[i] == STATE_CARRY })
+        out[i] = if !has { 0u8 } else if what == 0u32 { w.harvest.thing[i] + 1u8 } else { w.harvest.load[i] + 1u8 }
+    }
+    n.to_u32()
+}
+
+// One colony's harvest, 9 floats: store of kind 0 and of kind 1, loads picked up that were good and that
+// harm, meals that were good and that harmed, grown ants that a bad meal has hurt, key 38, and key 39.
+priv fn harvest_read(w: World, colony: u32, mut out: [f32]) -> u32 {
+    if colony >= w.colonies || out.len() < HARVEST_FLOATS { return 0u32 }
+    let c = colony.to_u64()
+    let hurt: u32 = 0u32
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_colony[i].to_u64() == c && w.harvest.harm[i] > 0.0f32 { hurt += 1u32 }
+    }
+    let one = w.harvest.stored1[c]
+    out[0] = (w.food_stored[c] - one).to_f32()
+    out[1] = one.to_f32()
+    out[2] = w.harvest.good[c].to_f32()
+    out[3] = w.harvest.bad[c].to_f32()
+    out[4] = w.harvest.meals_good[c].to_f32()
+    out[5] = w.harvest.meals_bad[c].to_f32()
+    out[6] = hurt.to_f32()
+    out[7] = w.harvest.mode.to_f32()
+    out[8] = 0.0f32
+    1u32
+}
+
+priv const HARVEST_FLOATS: u64 = 9

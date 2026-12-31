@@ -584,6 +584,7 @@ priv fn dig_step(mut w: World) {
         if did == MOVE_UNLOADS {
             w.food_stored[c] += 1.0f64
             w.total_delivered[c] += 1.0f64
+            harvest_store(mut w, c, w.harvest.load[i])
             if outside[c] > (total[c].to_f32() * w.outside_share[c] + 0.5f32).to_u32() {
                 w.ant_state[i] = STATE_NEST
                 outside[c] -= 1u32

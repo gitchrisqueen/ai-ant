@@ -159,6 +159,24 @@ export const SETTINGS = Object.freeze([
     works: ["spider-first", "spider"],
   },
   {
+    id: "hunger", term: "hunger", name: "Hunger", kind: "world", key: 37,
+    range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
+    set: ONLY_PROGRAM,
+    means: "At 1, hungry ants walk and dig more slowly, and a short store makes every meal smaller.",
+    watch: "Look at how fast the ants walk when the store is nearly empty.",
+    works: ["meal-price"],
+  },
+  {
+    id: "harvests", term: "harvests", name: "Two harvests", kind: "world", key: 38,
+    range: [0, 3], choices: [0, 1, 2, 3], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
+    set: ONLY_PROGRAM,
+    means: "At 0, there is one food. At 1 or 2, there are two kinds of food and one of them makes ants ill. "
+      + "A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. "
+      + "After the start, only 1 and 2 can change into each other.",
+    watch: "Look at how long the ants live and how large the colony stays.",
+    works: ["meal-price"],
+  },
+  {
     id: "outside", term: "outside", name: "Share outside nest", kind: "colony", key: 5,
     range: [0, 1], start: 0.35, step: 0.01, outside: "cut", scope: COLONY, when: ANY, low: 0, high: 1,
     means: "The share of living adults the colony tries to keep out looking for food, from 0 to 1. A tired ant rests only when it happens to reach the nest.",

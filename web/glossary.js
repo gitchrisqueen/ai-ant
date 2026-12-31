@@ -26,6 +26,8 @@ export const GLOSSARY = [
       setting("spider-sense"),
       setting("spider-first"),
       setting("spider-every"),
+      setting("hunger"),
+      setting("harvests"),
       term("tick", "tick", "One step of the simulation. 30 ticks are one simulated second. The clock beside it shows minutes and seconds."),
     ],
   },
