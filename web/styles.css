@@ -2264,11 +2264,17 @@ button.inline-go {
   text-underline-offset: 3px;
 }
 
+/* The full stop never stands alone on the next line. */
+.together {
+  white-space: nowrap;
+}
+
 /* The next step after an AI's answer: the one filled button there. */
 .arena-ai-out .arena-ai-go {
   display: block;
   min-height: 44px;
   margin-top: 10px;
+  font-size: 16px;
   white-space: normal;
 }
 

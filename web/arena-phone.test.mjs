@@ -48,7 +48,7 @@ test("both messages that say to press Watch match lead to the button", () => {
   assert.equal(link.textContent, "Go to Watch match");
   assert.match(link.className, /primary-btn/);
   assert.equal(link.hasAttribute("data-goto-watch"), true);
-  assert.match(read("./index.html"), /press <button type="button" class="inline-go" data-goto-watch aria-label="Watch match: go to the button">Watch match<\/button>\. /);
+  assert.match(read("./index.html"), /press <span class="together"><button type="button" class="inline-go" data-goto-watch aria-label="Watch match: go to the button">Watch match<\/button>\.<\/span> /);
   assert.match(read("./arena-view.js"), /closest\?\.\("\[data-goto-watch\]"\)/);
 });
 
