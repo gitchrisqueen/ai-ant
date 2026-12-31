@@ -350,7 +350,8 @@ The rule is ours and simplified. Numbers and limits: [two-harvests.md](research/
 - **Old age.** With the key on, a death at the end of the life span counts as old age (stats 20) only if the ant lived 9 tenths of its own span.
 - **Books.** Heaps, loads and stores balance with added less eaten and lost, for each kind on its own. With key 38 at 0 the hash is that of an engine without it.
 
-- **Learning (key 39).** Each grown ant has two numbers, its liking for kind 0 and for kind 1, from 0 to 1. A new ant has 1 and 1. After a meal, the liking for that meal's kind moves towards 1 if the meal was good and towards 0 if it harmed, by gene 68. At a heap, an ant with liking L takes a load with chance 0.05 + 0.95 × L. If it leaves the load, it turns round and looks at no food for 600 ticks (20 s). Nothing else reads the liking. There is no memory of the colony and no message between ants.
+- **Learning (key 39).** Each grown ant has two numbers, its liking for kind 0 and for kind 1, from 0 to 1. A new ant has 1 and 1. After a meal, the liking for that meal's kind moves towards 1 if the meal was good and towards 0 if it harmed, by gene 68. At a heap, an ant with liking L takes a load with chance 0.05 + 0.95 × L. If it leaves the load, it turns round and looks at no food for 600 ticks (20 s). Only the heap rule reads the liking.
+- **The lesson passes on in the nest (key 39).** Each colony also has one liking for each kind, from 0.05 to 1, at first 1. After a meal it moves 1 tenth of the way to the eater's new liking for that kind. An ant takes on 1 tenth of the way to its colony's two likings after each meal and each time it goes out to look for food. Every tick a colony's likings go 1 thousandth of the way back to 1, so that it tries a refused food again. The wipe clears the ants' likings and the colonies'.
 
 ## The spider
 

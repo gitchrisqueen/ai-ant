@@ -171,15 +171,30 @@ test "harvest: a meal moves the liking of its own kind, and a wipe brings it bac
         return
     }
     assert harvest_set_learn(mut w, 1.0f32)
-    harvest_feel(mut w, 0u64, 0u8, 0.0f32)
-    assert w.harvest.like[0] == 0.5f32 && w.harvest.like[1] == 1.0f32
+    harvest_feel(mut w, 0u64, 0u64, 0u8, 0.0f32)
+    assert w.harvest.like[0] > 0.5f32 && w.harvest.like[0] < 0.6f32 && w.harvest.like[1] == 1.0f32
     w.ant_genes[68] = 1.0f32
-    harvest_feel(mut w, 0u64, 0u8, 1.0f32)
-    assert w.harvest.like[0] == 1.0f32
-    harvest_feel(mut w, 0u64, 1u8, 0.0f32)
-    assert w.harvest.like[1] == 0.0f32
+    harvest_feel(mut w, 0u64, 0u64, 0u8, 1.0f32)
+    assert w.harvest.like[0] > 0.99f32
+    harvest_feel(mut w, 0u64, 0u64, 1u8, 0.0f32)
+    assert w.harvest.like[1] < 0.1f32
     assert harvest_wipe(mut w)
-    assert w.harvest.like[1] == 1.0f32
+    assert w.harvest.like[1] == 1.0f32 && w.harvest.shared[1] == 1.0f32
+}
+
+test "harvest: a lesson reaches an ant of the same colony that never ate, and the colony forgets it" {
+    let .Some(w) = harvest_world(1.0f32, 2u32) else {
+        assert false
+        return
+    }
+    assert harvest_set_learn(mut w, 1.0f32)
+    for _ in 0u32..30u32 { harvest_feel(mut w, 0u64, 0u64, 0u8, 0.0f32) }
+    assert w.harvest.shared[0] < 0.2f32 && w.harvest.shared[2] == 1.0f32
+    for _ in 0u32..10u32 { harvest_hear(mut w, 1u64, 0u64) }
+    assert w.harvest.like[2] < 0.5f32 && w.harvest.like[3] == 1.0f32
+    let before = w.harvest.shared[0]
+    for _ in 0u32..3000u32 { harvest_fade(mut w) }
+    assert before < 0.2f32 && w.harvest.shared[0] > 0.9f32
 }
 
 test "harvest: an ant that likes a kind least leaves most of its loads, and takes every other" {

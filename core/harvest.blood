@@ -4,8 +4,9 @@ namespace antcore
 // Every heap, carried load and stored meal has a kind, 0 or 1. With the key off the kinds are still kept,
 // but nothing reads them and the hash does not cover them.
 //
-// Key 39: ants learn from their own meals. A grown ant has one number for each kind, its liking, from 0 to 1.
-// It is all the ant knows: the kind of a meal it ate and how that meal felt. No ant tells another.
+// Key 39: ants learn from their meals. A grown ant has one number for each kind, its liking, from 0 to 1,
+// and each colony has one for each kind too: the lesson its nest holds. A meal moves the eater's and then the
+// colony's. An ant takes on part of the colony's when it eats and when it goes out to look for food.
 
 // What a harmful meal does: it fills only this part of what a good one fills, and takes this much of the
 // ant's life, in ticks. Both sizes come from docs/research/two-harvests.md.
@@ -19,6 +20,11 @@ priv const MIND_GENE: u64 = 68
 priv const LIKE_FLOOR: f32 = 0.05
 // Ticks for which an ant that left a load where it was looks at no food (20 s).
 priv const REFUSE_REST: u16 = 600
+// How far a lesson is passed on: the colony's liking moves this part of the way to the eater's, and an ant's
+// this part of the way to the colony's.
+priv const PASS_ON: f32 = 0.1
+// The part of the way back to 1 that a colony's liking goes in one tick, so that it tries a food again.
+priv const FORGET: f32 = 0.001
 
 priv struct Harvest {
     // Key 38: 0 one food, 1 kind 0 harms, 2 kind 1 harms, 3 two kinds and neither harms.
@@ -35,6 +41,8 @@ priv struct Harvest {
     learn: bool
     like: Vec<f32>
     rest: Vec<u16>
+    // Key 39, by colony and kind: the colony's liking.
+    shared: [f32; 4]
     // The part of the stores and of the food books that is kind 1. Kind 0 is the rest of the totals.
     stored1: [f64; 2]
     added1: f64
@@ -58,6 +66,7 @@ priv fn harvest_new(seed: u32, max_ants: u64) -> Harvest {
         learn: false
         like: Vec.filled<f32>(max_ants * 2u64, 1.0f32)
         rest: Vec.filled<u16>(max_ants, 0u16)
+        shared: [1.0f32; 4]
         stored1: [0.0f64, 0.0f64]
         added1: 0.0f64
         eaten1: 0.0f64
@@ -115,6 +124,7 @@ priv fn harvest_set_learn(mut w: World, value: f32) -> bool {
 priv fn harvest_wipe(mut w: World) -> bool {
     if !w.harvest.learn { return false }
     for i in 0u64..w.alive.to_u64() { harvest_forget(mut w, i) }
+    for k in 0u64..4u64 { w.harvest.shared[k] = 1.0f32 }
     true
 }
 
@@ -149,12 +159,31 @@ priv fn harvest_leaves(mut w: World, i: u64, t: u64) -> bool {
     true
 }
 
+// Ant `i` takes on part of its colony's likings.
+priv fn harvest_hear(mut w: World, i: u64, c: u64) {
+    if !w.harvest.learn { return }
+    for k in 0u64..2u64 {
+        let at = i * 2u64 + k
+        w.harvest.like[at] += PASS_ON * (w.harvest.shared[c * 2u64 + k] - w.harvest.like[at])
+    }
+}
+
+// Once a tick: each colony's likings go a little way back to 1.
+priv fn harvest_fade(mut w: World) {
+    if !w.harvest.learn { return }
+    for k in 0u64..4u64 { w.harvest.shared[k] += FORGET * (1.0f32 - w.harvest.shared[k]) }
+}
+
 // After a meal the liking for that kind moves towards how it felt: 1 for a good meal, 0 for a harmful one.
-priv fn harvest_feel(mut w: World, i: u64, kind: u8, felt: f32) {
+priv fn harvest_feel(mut w: World, i: u64, c: u64, kind: u8, felt: f32) {
     if !w.harvest.learn { return }
     let step = clamp_f32((1.0f32 + w.ant_genes[i * GENES + MIND_GENE]) * 0.5f32, 0.0f32, 1.0f32)
     let at = i * 2u64 + kind.to_u64()
     w.harvest.like[at] += step * (felt - w.harvest.like[at])
+    let held = c * 2u64 + kind.to_u64()
+    let moved = w.harvest.shared[held] + PASS_ON * (w.harvest.like[at] - w.harvest.shared[held])
+    w.harvest.shared[held] = clamp_f32(moved, LIKE_FLOOR, 1.0f32)
+    harvest_hear(mut w, i, c)
 }
 
 priv fn harvest_turn(mut w: World) -> u8 {
@@ -252,7 +281,7 @@ priv fn harvest_meal(mut w: World, i: u64, c: u64, e: f32, fill: f32) -> (f32, f
         w.harvest.stored1[c] = clamp_f64(one, 0.0f64, w.food_stored[c])
     }
     let bad = harvest_harms(w, kind)
-    harvest_feel(mut w, i, kind, if bad { 0.0f32 } else { 1.0f32 })
+    harvest_feel(mut w, i, c, kind, if bad { 0.0f32 } else { 1.0f32 })
     if bad {
         w.harvest.meals_bad[c] += 1u32
         w.harvest.harm[i] += HARM_AGE
@@ -295,6 +324,7 @@ priv fn harvest_hash(w: World, start: u64) -> u64 {
     }
     if w.harvest.learn {
         h = hash_u64(h, 39u64)
+        for k in 0u64..4u64 { h = hash_f32(h, w.harvest.shared[k]) }
         for i in 0u64..w.alive.to_u64() {
             h = hash_f32(h, w.harvest.like[i * 2u64])
             h = hash_f32(h, w.harvest.like[i * 2u64 + 1u64])
