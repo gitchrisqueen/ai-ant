@@ -18,8 +18,8 @@ export function fedState(share, last) {
 }
 
 /**
- * The words under the field and under each colony's numbers in Settings. A screen reader hears a change of state once, and nothing about a
- * new world's first state.
+ * The words under the field and under each colony's numbers in Settings. A screen reader hears a change of
+ * state once, and nothing about a new world's first state.
  */
 export function createFedLines(doc) {
   const lines = [0, 1].map((c) => [`line-${c}-fed`, `c${c}-fed`].map((id) => doc.getElementById(id)));

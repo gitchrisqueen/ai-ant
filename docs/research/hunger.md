@@ -2,7 +2,8 @@
 
 ## Problem
 
-A famine stopped births but never made an ant weak or slow ([issue 156](https://github.com/gitchrisqueen/ai-ant/issues/156)).
+A famine stopped births but never made an ant weak or slow
+([issue 156](https://github.com/gitchrisqueen/ai-ant/issues/156)).
 A full meal cost only 0.25 food. Every ant filled up until the store was empty.
 
 ## Rule
@@ -30,7 +31,8 @@ minute 10 to 13, and every heap is taken away at minute 10.
 
 ## Numbers
 
-Seeds 1 to 20, run once. Script: [`hunger-run.mjs`](hunger-run.mjs). Every seed: [`hunger-results.txt`](hunger-results.txt).
+Seeds 1 to 20, run once. Script: [`hunger-run.mjs`](hunger-run.mjs).
+Every seed: [`hunger-results.txt`](hunger-results.txt).
 
 | | New rule | Today's rules |
 |---|---|---|

@@ -124,7 +124,8 @@ const median = (list) => {
 console.log(`build/ant.wasm sha256 ${sha}`);
 console.log(`seeds ${from} to ${to}, colony A, 30 simulated minutes; famine from minute 10 to 13`);
 for (const rule of only) {
-  console.log(`\n${rule === "new" ? "New rule (key 37 on, meal price 1)" : "Today's rules (key 37 off, meal price 0.25)"}`);
+  const title = rule === "new" ? "New rule (key 37 on, meal price 1)" : "Today's rules (key 37 off, meal price 0.25)";
+  console.log(`\n${title}`);
   console.log("seed | ants at 10 | slowed s | half dead s | slowest | fewest | ants at 30 | slowed first "
     + "| regrew | normal: ants | home | grown share");
   const rows = [];
