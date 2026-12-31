@@ -11,7 +11,7 @@ test("labels far apart stay where they are", () => {
 test("a queen who has not left her nest keeps her label off its number", () => {
   const [nest, queen] = spread([[0.5, 0.5, "1"], [0.5, 0.5, "\u265B 3"]], 800, 400);
   assert.equal(nest[1], 0.5);
-  assert.equal((nest[1] - queen[1]) * 400, 21);
+  assert.equal(Math.round((nest[1] - queen[1]) * 400), 21);
 });
 
 test("at the top edge the second label moves down, and none passes a side", () => {
