@@ -130,6 +130,35 @@ export const SETTINGS = Object.freeze([
     works: ["spider"],
   },
   {
+    id: "spider-sense", term: "spider-sense", name: "How far a spider senses", kind: "world", key: 34,
+    range: [10, 300], start: 70, step: 1, outside: "refused", scope: WORLD, when: START,
+    controls: ["slider-key-34"],
+    means: "How far away a spider senses an ant and goes for it, in field units. The field is 1024 by 640. "
+      + "An ant senses a spider from 24 units away. This setting does not change that.",
+    watch: "Look at how soon a spider turns towards the ants.",
+    works: ["spider", "spider-first"],
+  },
+  {
+    id: "spider-first", term: "spider-first", name: "First spider on its own", kind: "world", key: 35,
+    range: [0, 3600], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
+    controls: ["check-visits", "slider-key-35"],
+    means: "The number of seconds before a spider comes on its own, at the edge of the field. "
+      + "It is a whole number. At 0, none comes."
+      + " Living Colony starts with 180.",
+    watch: "Read the text on the field when the time is up.",
+    works: ["spider", "spider-every"],
+  },
+  {
+    id: "spider-every", term: "spider-every", name: "Time to the next spider", kind: "world", key: 36,
+    range: [0, 3600], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
+    controls: ["slider-key-36"],
+    means: "The number of seconds from one spider that comes on its own to the next. "
+      + "It is a whole number. At 0, only the first comes."
+      + " Living Colony starts with 240.",
+    watch: "Count how often a spider comes.",
+    works: ["spider-first", "spider"],
+  },
+  {
     id: "outside", term: "outside", name: "Share outside nest", kind: "colony", key: 5,
     range: [0, 1], start: 0.35, step: 0.01, outside: "cut", scope: COLONY, when: ANY, low: 0, high: 1,
     means: "The share of living adults the colony tries to keep out looking for food, from 0 to 1. A tired ant rests only when it happens to reach the nest.",

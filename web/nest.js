@@ -19,6 +19,7 @@ import {
 import { isDead } from "./colony-end.js";
 import { CELL_LOADS, createFoodWatch, HAS_FOOD, NO_ROOM_TEXT, ROOM_CELLS } from "./nest-food.js";
 import { ANT_STRIDE } from "./engine.js";
+import { usage } from "./usage.js";
 
 export const MAX_MARKS = 40;
 export const REDRAW_INTERVAL_MS = 250; // at most 4 redraws per second
@@ -682,6 +683,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       return;
     }
     mode = "3d";
+    usage.nest("3d");
     setModeStatus("");
     syncModeUI();
     redrawNow();
@@ -834,6 +836,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     syncOpenUI();
     if (focusInside) toggleBtn?.focus?.();
     if (open) dirty = true;
+    if (open) usage.nest(mode);
     onToggle?.(open);
   }
 
@@ -843,6 +846,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     broken = true;
     open = false;
     console.error("Nest view stopped after an error:", err);
+    usage.error(err);
     syncOpenUI();
     if (toggleBtn) {
       toggleBtn.disabled = true;
@@ -1079,6 +1083,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
 
   return {
     isOpen: () => open,
+    is3d: () => open && mode === "3d",
     toggle: () => setOpen(!open),
     /** Open the panel on one colony, as a click on its nest does. */
     show(index) {
