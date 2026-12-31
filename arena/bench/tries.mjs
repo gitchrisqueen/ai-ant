@@ -54,7 +54,7 @@ const numbers = (dir, model) => readdirSync(dir).map((f) => ANSWER_FILE.exec(f))
 /** The message after an answer. `of` is its record, with `practice` and, if accepted, `practiceWorlds`. */
 export function message(of, perWorld) {
   if (!of.accepted) {
-    return `The checker refused your setup: ${of.checkerMessage.replace(/\.+$/, "")}. It scores 0.\n${ASK_AGAIN}`;
+    return `The checker refused your setup: ${of.checkerMessage.replace(/\.$/, "")}. It scores 0.\n${ASK_AGAIN}`;
   }
   const worlds = WORLDS.map((w) => `${w.name}: ${Math.round(of.practiceWorlds[w.id])}.`).join(" ");
   return `Your setup played ${perWorld * WORLDS.length} practice rounds, ${WORDS[perWorld] ?? perWorld} in each `
@@ -168,7 +168,8 @@ export function estimate(args, log = console.log) {
       .filter((r) => r.status !== "no-answer").map((r) => r.costUsd);
     if (costs.length < 2) throw new Error(`${m.name}: two blind answers are needed first`);
     all += 4 * count * mean(costs);
-    log(`${m.name}: ${costs.length} blind answers, ${usd(mean(costs))} each, ${usd(4 * count * mean(costs))} for the run`);
+    log(`${m.name}: ${costs.length} blind answers, ${usd(mean(costs))} each, `
+      + `${usd(4 * count * mean(costs))} for the run`);
   }
   log(`all models, ${count} answers each: ${usd(all)}. ${all > line ? "ABOVE" : "Not above"} ${usd(line)}`);
   return all;
