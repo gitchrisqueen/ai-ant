@@ -1,0 +1,44 @@
+{
+  "name": "claude-sonnet-5-6",
+  "answer": 6,
+  "status": "reply",
+  "modelAsked": "anthropic/claude-sonnet-5.6",
+  "modelReported": "anthropic/claude-sonnet-5.6",
+  "modelMismatch": false,
+  "dateUtc": "2026-12-31T20:48:16.368Z",
+  "request": {
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "maxOutput": 16000,
+    "limitField": "max_tokens",
+    "stream": false,
+    "timeoutSeconds": 600
+  },
+  "textFile": "web/strategy-rules.txt",
+  "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+  "tokensIn": 1761,
+  "tokensOut": 813,
+  "price": {
+    "inPerMillion": 2,
+    "outPerMillion": 10
+  },
+  "costUsd": 0.011652,
+  "costIsUpperBound": false,
+  "durationMs": 6980,
+  "finishReason": "stop",
+  "accepted": true,
+  "checkerMessage": "accepted",
+  "fenced": false,
+  "keyRemoved": false,
+  "rawReply": "\n         \n\n         \n\n         \n{\"id\":\"gen-1798750096-76rA72TEKKk9Oag3JlOV\",\"object\":\"chat.completion\",\"created\":1798750096,\"model\":\"anthropic/claude-sonnet-5.6\",\"provider\":\"Amazon Bedrock\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"end_turn\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-harvest\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.4, \\\"scent\\\": 1.1, \\\"sense_distance\\\": 0.4 },\\n  \\\"start\\\": { \\\"outside\\\": 0.6 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"income_per_ant < 0.45\\\", \\\"store_per_ant > 0.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.32 }, \\\"for\\\": 5, \\\"why\\\": \\\"Little food is coming in, so save meals and nurse while the store lasts, keeping some scouts out.\\\" },\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.3\\\", \\\"store_per_ant > 0.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.45 }, \\\"for\\\": 10, \\\"why\\\": \\\"Food is in store but larvae are waiting, so add nurses.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant > 1.6\\\"], \\\"do\\\": { \\\"outside\\\": 0.72 }, \\\"for\\\": 15, \\\"why\\\": \\\"Rich food has been found, so collect it quickly before it runs out or the rival takes it.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.7 }, \\\"for\\\": 10, \\\"why\\\": \\\"The store is nearly empty, so more ants must search.\\\" }\\n  ],\\n  \\\"why\\\": \\\"Cheap, moderately fast ants with good trails keep numbers high and share food finds. The colony harvests hard in good times, saves meals in lean times and protects its larvae.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"I need to put together a JSON strategy. The ant colony's costs favor cheaper ants that start in bigger numbers, with food and adult counts averaged, moderate body size, and a mild speed. I'm settling on rules that shift outside activity based on hungry larvae, low stores, and a feast-or-famine case, capped at four rules. The first rule I'm drafting triggers when the store per ant falls below 0.4, with the starting outside ratio around 0.6.\\n\\nStill fleshing out the rules: a famine case that keeps ants home at 0.35, then an ordered set of checks for hungry larvae, low stores, and feast income, with body traits set to speed 0.4, scent 1.0, and sense 0.4.\\n\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I need to put together a JSON strategy. The ant colony's costs favor cheaper ants that start in bigger numbers, with food and adult counts averaged, moderate body size, and a mild speed. I'm settling on rules that shift outside activity based on hungry larvae, low stores, and a feast-or-famine case, capped at four rules. The first rule I'm drafting triggers when the store per ant falls below 0.4, with the starting outside ratio around 0.6.\\n\\nStill fleshing out the rules: a famine case that keeps ants home at 0.35, then an ordered set of checks for hungry larvae, low stores, and feast income, with body traits set to speed 0.4, scent 1.0, and sense 0.4.\\n\\n\",\"format\":\"anthropic-claude-v1\",\"index\":0,\"signature\":\"[cut: 1912 characters, SHA-256 36ae3aa1f4750cf006cf9810b9c67826078ba5eeddf3961d278555ba96599b01]\"}]}}],\"usage\":{\"prompt_tokens\":1761,\"completion_tokens\":813,\"total_tokens\":2574,\"cost\":0.011652,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.011652,\"upstream_inference_prompt_cost\":0.003522,\"upstream_inference_completions_cost\":0.00813},\"completion_tokens_details\":{\"reasoning_tokens\":350,\"image_tokens\":0,\"audio_tokens\":0}}}",
+  "attempts": [
+    {
+      "try": 1,
+      "dateUtc": "2026-12-31T20:48:16.368Z",
+      "costUsd": 0.011652,
+      "durationMs": 6980,
+      "status": "reply",
+      "http": 200,
+      "keyRemoved": false
+    }
+  ]
+}

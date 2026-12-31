@@ -1,0 +1,44 @@
+{
+  "name": "gpt-6-1-sol",
+  "answer": 8,
+  "status": "reply",
+  "modelAsked": "openai/gpt-6.1-sol",
+  "modelReported": "openai/gpt-6.1-sol",
+  "modelMismatch": false,
+  "dateUtc": "2026-12-31T20:49:09.340Z",
+  "request": {
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "maxOutput": 16000,
+    "limitField": "max_tokens",
+    "stream": false,
+    "timeoutSeconds": 600
+  },
+  "textFile": "web/strategy-rules.txt",
+  "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+  "tokensIn": 1249,
+  "tokensOut": 702,
+  "price": {
+    "inPerMillion": 2,
+    "outPerMillion": 10
+  },
+  "costUsd": 0.009518,
+  "costIsUpperBound": false,
+  "durationMs": 14441,
+  "finishReason": "stop",
+  "accepted": true,
+  "checkerMessage": "accepted",
+  "fenced": false,
+  "keyRemoved": false,
+  "rawReply": "\n         \n\n         \n\n         \n\n         \n\n         \n{\"id\":\"gen-1798750149-5hzguTPzpbGb4haJRrEx\",\"object\":\"chat.completion\",\"created\":1798750149,\"model\":\"openai/gpt-6.1-sol\",\"provider\":\"Azure\",\"system_fingerprint\":null,\"service_tier\":\"default\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"completed\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"Steady Harvest\\\",\\n  \\\"body\\\": {\\n    \\\"speed\\\": 0.7,\\n    \\\"scent\\\": 0.7,\\n    \\\"sense_distance\\\": 0.65\\n  },\\n  \\\"start\\\": {\\n    \\\"outside\\\": 0.68\\n  },\\n  \\\"nest\\\": [\\n    {\\n      \\\"if\\\": [\\\"losses > 1.5\\\", \\\"income_per_ant < 0.8\\\"],\\n      \\\"do\\\": {\\n        \\\"outside\\\": 0.35\\n      },\\n      \\\"for\\\": 10,\\n      \\\"why\\\": \\\"Reduce exposure when deaths rise and foraging yields little.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"hungry_larvae > 0.18\\\", \\\"store_per_ant > 0.6\\\"],\\n      \\\"do\\\": {\\n        \\\"outside\\\": 0.45\\n      },\\n      \\\"for\\\": 5,\\n      \\\"why\\\": \\\"Keep more nurses home when food reserves can support growing larvae.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"store_per_ant < 0.7\\\", \\\"income_per_ant < 0.5\\\"],\\n      \\\"do\\\": {\\n        \\\"outside\\\": 0.4\\n      },\\n      \\\"for\\\": 5,\\n      \\\"why\\\": \\\"Conserve food during shortages while retaining scouts to find new heaps.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"store_per_ant < 1.4\\\"],\\n      \\\"do\\\": {\\n        \\\"outside\\\": 0.78\\n      },\\n      \\\"for\\\": 5,\\n      \\\"why\\\": \\\"Rebuild low reserves aggressively unless poor returns or nursing needs take priority.\\\"\\n    }\\n  ],\\n  \\\"why\\\": \\\"Balance travel speed, useful trails, and detection without maximizing body cost. Maintain a substantial foraging force, but protect nurses and reduce costly exposure during famine.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"**Analyzing resource management**\\n\\nI need to consider how to balance speed and cost effectively. Setting a factor of .7 seems reasonable. It’s important not to be too extreme in either area. There’s an analysis about conservation at low stores, which ties into low income traps — maybe around .4 is sufficient. If income starts at zero and store levels rise, aiming for .68 seems like a good baseline. The focus should also be on protecting adults during tough times.\",\"reasoning_details\":[{\"type\":\"reasoning.summary\",\"summary\":\"**Analyzing resource management**\\n\\nI need to consider how to balance speed and cost effectively. Setting a factor of .7 seems reasonable. It’s important not to be too extreme in either area. There’s an analysis about conservation at low stores, which ties into low income traps — maybe around .4 is sufficient. If income starts at zero and store levels rise, aiming for .68 seems like a good baseline. The focus should also be on protecting adults during tough times.\",\"format\":\"openai-responses-v1\",\"index\":0},{\"type\":\"reasoning.encrypted\",\"data\":\"[cut: 5440 characters, SHA-256 8ac0f1d3f21378e9ded5d411a634b9dd6852349e2fbd7f88e42941f43d125a22]\",\"format\":\"azure-openai-responses-v1\",\"id\":\"rs_090003e73a7093ed016b36bfc6a34087d1b33639182312caca\",\"index\":1}]}}],\"usage\":{\"prompt_tokens\":1249,\"completion_tokens\":702,\"total_tokens\":1951,\"cost\":0.0071506,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1246,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.0071506,\"upstream_inference_prompt_cost\":0.0001306,\"upstream_inference_completions_cost\":0.00702},\"completion_tokens_details\":{\"reasoning_tokens\":318,\"image_tokens\":0,\"audio_tokens\":0}}}",
+  "attempts": [
+    {
+      "try": 1,
+      "dateUtc": "2026-12-31T20:49:09.340Z",
+      "costUsd": 0.009518,
+      "durationMs": 14441,
+      "status": "reply",
+      "http": 200,
+      "keyRemoved": false
+    }
+  ]
+}

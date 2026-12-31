@@ -1,0 +1,44 @@
+{
+  "name": "claude-sonnet-5-6",
+  "answer": 4,
+  "status": "reply",
+  "modelAsked": "anthropic/claude-sonnet-5.6",
+  "modelReported": "anthropic/claude-sonnet-5.6",
+  "modelMismatch": false,
+  "dateUtc": "2026-12-31T17:23:15.704Z",
+  "request": {
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "maxOutput": 16000,
+    "limitField": "max_tokens",
+    "stream": false,
+    "timeoutSeconds": 600
+  },
+  "textFile": "web/strategy-rules.txt",
+  "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+  "tokensIn": 1761,
+  "tokensOut": 690,
+  "price": {
+    "inPerMillion": 2,
+    "outPerMillion": 10
+  },
+  "costUsd": 0.010422,
+  "costIsUpperBound": false,
+  "durationMs": 5664,
+  "finishReason": "stop",
+  "accepted": true,
+  "checkerMessage": "accepted",
+  "fenced": false,
+  "keyRemoved": false,
+  "rawReply": "\n         \n\n         \n{\"id\":\"gen-1798737795-E3PhJiVFqVkefX9zyayq\",\"object\":\"chat.completion\",\"created\":1798737795,\"model\":\"anthropic/claude-sonnet-5.6\",\"provider\":\"Amazon Bedrock\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"end_turn\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"lean-foragers\\\",\\\"body\\\":{\\\"speed\\\":0.38,\\\"scent\\\":0.75,\\\"sense_distance\\\":0.45},\\\"start\\\":{\\\"outside\\\":0.54},\\\"nest\\\":[{\\\"if\\\":[\\\"income_per_ant < 0.45\\\",\\\"store_per_ant < 0.9\\\"],\\\"do\\\":{\\\"outside\\\":0.3},\\\"for\\\":10,\\\"why\\\":\\\"Food is scarce, so keep most ants home to save meals while some still scout.\\\"},{\\\"if\\\":[\\\"hungry_larvae > 0.25\\\",\\\"store_per_ant > 0.6\\\"],\\\"do\\\":{\\\"outside\\\":0.4},\\\"for\\\":5,\\\"why\\\":\\\"There is enough food but larvae are waiting, so add nurses.\\\"},{\\\"if\\\":[\\\"income_per_ant > 1.3\\\"],\\\"do\\\":{\\\"outside\\\":0.71},\\\"for\\\":15,\\\"why\\\":\\\"Food is flowing, so send more ants to collect it before the rival does.\\\"},{\\\"if\\\":[\\\"store_per_ant < 0.8\\\"],\\\"do\\\":{\\\"outside\\\":0.63},\\\"for\\\":10,\\\"why\\\":\\\"Stores are running low while some food is still coming in, so search harder.\\\"}],\\\"why\\\":\\\"Fairly cheap ants keep the colony large. Foraging rises when food is plentiful, falls in famine to save meals, and nurses are added when larvae wait.\\\"}\",\"refusal\":null,\"reasoning\":\"I'm settling on a JSON-only answer with a simple strategy: cheap ants in larger numbers, with adults counted on average, and a moderate speed and scent trail. The rules are to send more out when the store runs low, bring more in when larvae are hungry, and pull back outside when losses climb. Starting from 200 food and 100 adults, that's 2 food per ant, so I'm checking the first rule, which sends 0.4 outside when hungry larvae are above 0.3 and store per ant is above 0.5.\\n\\nNext I'm setting the remaining rules: famine mode pulls outside to 0.25 when both store and income per ant are low, since outside ants burn food faster. Income above 1.5 pushes outside to 0.7, and a store under 1 per ant gives 0.65. The baseline is 0.55, with speed 0.4, scent 0.8, and sense 0.5.\\n\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I'm settling on a JSON-only answer with a simple strategy: cheap ants in larger numbers, with adults counted on average, and a moderate speed and scent trail. The rules are to send more out when the store runs low, bring more in when larvae are hungry, and pull back outside when losses climb. Starting from 200 food and 100 adults, that's 2 food per ant, so I'm checking the first rule, which sends 0.4 outside when hungry larvae are above 0.3 and store per ant is above 0.5.\\n\\nNext I'm setting the remaining rules: famine mode pulls outside to 0.25 when both store and income per ant are low, since outside ants burn food faster. Income above 1.5 pushes outside to 0.7, and a store under 1 per ant gives 0.65. The baseline is 0.55, with speed 0.4, scent 0.8, and sense 0.5.\\n\\n\",\"format\":\"anthropic-claude-v1\",\"index\":0,\"signature\":\"[cut: 1696 characters, SHA-256 1d8c55cd6c4db723f6001840b1bd32f8a79565f525462eca425fc2ff25735c7e]\"}]}}],\"usage\":{\"prompt_tokens\":1761,\"completion_tokens\":690,\"total_tokens\":2451,\"cost\":0.010422,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.010422,\"upstream_inference_prompt_cost\":0.003522,\"upstream_inference_completions_cost\":0.0069},\"completion_tokens_details\":{\"reasoning_tokens\":294,\"image_tokens\":0,\"audio_tokens\":0}}}",
+  "attempts": [
+    {
+      "try": 1,
+      "dateUtc": "2026-12-31T17:23:15.704Z",
+      "costUsd": 0.010422,
+      "durationMs": 5664,
+      "status": "reply",
+      "http": 200,
+      "keyRemoved": false
+    }
+  ]
+}

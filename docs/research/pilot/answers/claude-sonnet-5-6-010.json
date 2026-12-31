@@ -1,0 +1,44 @@
+{
+  "name": "claude-sonnet-5-6",
+  "answer": 10,
+  "status": "reply",
+  "modelAsked": "anthropic/claude-sonnet-5.6",
+  "modelReported": "anthropic/claude-sonnet-5.6",
+  "modelMismatch": false,
+  "dateUtc": "2026-12-31T20:49:47.245Z",
+  "request": {
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "maxOutput": 16000,
+    "limitField": "max_tokens",
+    "stream": false,
+    "timeoutSeconds": 600
+  },
+  "textFile": "web/strategy-rules.txt",
+  "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+  "tokensIn": 1761,
+  "tokensOut": 734,
+  "price": {
+    "inPerMillion": 2,
+    "outPerMillion": 10
+  },
+  "costUsd": 0.010862,
+  "costIsUpperBound": false,
+  "durationMs": 5921,
+  "finishReason": "stop",
+  "accepted": true,
+  "checkerMessage": "accepted",
+  "fenced": false,
+  "keyRemoved": false,
+  "rawReply": "\n         \n\n         \n{\"id\":\"gen-1798750187-knMglLwcD8y7HgzrZOOf\",\"object\":\"chat.completion\",\"created\":1798750187,\"model\":\"anthropic/claude-sonnet-5.6\",\"provider\":\"Amazon Bedrock\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"end_turn\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"lean-foragers\\\",\\\"body\\\":{\\\"speed\\\":0.4,\\\"scent\\\":0.8,\\\"sense_distance\\\":0.45},\\\"start\\\":{\\\"outside\\\":0.55},\\\"nest\\\":[{\\\"if\\\":[\\\"hungry_larvae > 0.3\\\",\\\"store_per_ant > 0.4\\\"],\\\"do\\\":{\\\"outside\\\":0.38},\\\"for\\\":10,\\\"why\\\":\\\"There is food in store but larvae are waiting, so more ants should nurse.\\\"},{\\\"if\\\":[\\\"income_per_ant < 0.45\\\",\\\"store_per_ant > 0.3\\\"],\\\"do\\\":{\\\"outside\\\":0.3},\\\"for\\\":5,\\\"why\\\":\\\"When little food is coming in, keeping ants home saves meals, while some still scout.\\\"},{\\\"if\\\":[\\\"store_per_ant < 0.6\\\"],\\\"do\\\":{\\\"outside\\\":0.68},\\\"for\\\":10,\\\"why\\\":\\\"When stores run low, more ants need to search.\\\"},{\\\"if\\\":[\\\"income_per_ant > 1.8\\\"],\\\"do\\\":{\\\"outside\\\":0.64},\\\"for\\\":15,\\\"why\\\":\\\"When food is rich, collect it before the rival does.\\\"}],\\\"why\\\":\\\"Moderately cheap ants give a large colony that can still follow trails to big heaps. The rules shift ants between nursing, saving food in lean times and gathering hard in rich times.\\\"}\",\"refusal\":null,\"reasoning\":\"I need to put together a JSON, so I'm working out a strategy first. I'm weighing the food budget against the number of adults: cheaper ants let me start with more of them, but population turnover over the roughly 240-second rounds means I still need enough nurses for the larvae.\\n\\nI'm settling on the outside-worker rule set now: more foragers when hungry larvae pile up, fewer when food is short and income is low. I'm setting the starting outside ratio at 0.6 and will finalize these thresholds.\\n\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I need to put together a JSON, so I'm working out a strategy first. I'm weighing the food budget against the number of adults: cheaper ants let me start with more of them, but population turnover over the roughly 240-second rounds means I still need enough nurses for the larvae.\\n\\nI'm settling on the outside-worker rule set now: more foragers when hungry larvae pile up, fewer when food is short and income is low. I'm setting the starting outside ratio at 0.6 and will finalize these thresholds.\\n\\n\",\"format\":\"anthropic-claude-v1\",\"index\":0,\"signature\":\"[cut: 1964 characters, SHA-256 730adea56b91495499a8c34fdd7c5e405792d138bfb0ad90ef008eaae298473e]\"}]}}],\"usage\":{\"prompt_tokens\":1761,\"completion_tokens\":734,\"total_tokens\":2495,\"cost\":0.010862,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.010862,\"upstream_inference_prompt_cost\":0.003522,\"upstream_inference_completions_cost\":0.00734},\"completion_tokens_details\":{\"reasoning_tokens\":344,\"image_tokens\":0,\"audio_tokens\":0}}}",
+  "attempts": [
+    {
+      "try": 1,
+      "dateUtc": "2026-12-31T20:49:47.245Z",
+      "costUsd": 0.010862,
+      "durationMs": 5921,
+      "status": "reply",
+      "http": 200,
+      "keyRemoved": false
+    }
+  ]
+}

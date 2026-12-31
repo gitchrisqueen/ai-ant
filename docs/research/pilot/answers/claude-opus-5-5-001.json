@@ -1,0 +1,44 @@
+{
+  "name": "claude-opus-5-5",
+  "answer": 1,
+  "status": "reply",
+  "modelAsked": "anthropic/claude-opus-5.5",
+  "modelReported": "anthropic/claude-opus-5.5",
+  "modelMismatch": false,
+  "dateUtc": "2026-12-31T20:50:28.364Z",
+  "request": {
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "maxOutput": 16000,
+    "limitField": "max_tokens",
+    "stream": false,
+    "timeoutSeconds": 600
+  },
+  "textFile": "web/strategy-rules.txt",
+  "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+  "tokensIn": 1761,
+  "tokensOut": 807,
+  "price": {
+    "inPerMillion": 4,
+    "outPerMillion": 20
+  },
+  "costUsd": 0.023184,
+  "costIsUpperBound": false,
+  "durationMs": 8655,
+  "finishReason": "stop",
+  "accepted": true,
+  "checkerMessage": "accepted",
+  "fenced": false,
+  "keyRemoved": false,
+  "rawReply": "\n         \n\n         \n\n         \n{\"id\":\"gen-1798750228-Xsp3KLHPDjXsrrpqu5Xi\",\"object\":\"chat.completion\",\"created\":1798750228,\"model\":\"anthropic/claude-opus-5.5\",\"provider\":\"Amazon Bedrock\",\"system_fingerprint\":null,\"service_tier\":\"default\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"end_turn\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-trail-foragers\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.6, \\\"scent\\\": 1.0, \\\"sense_distance\\\": 0.7 },\\n  \\\"start\\\": { \\\"outside\\\": 0.6 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"losses > 3\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 15, \\\"why\\\": \\\"Many early deaths mean foragers are starving far away, so pull more ants home to eat and recover.\\\" },\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.4\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 10, \\\"why\\\": \\\"Too many larvae lack nurses, so keep more ants home to save the brood.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.4\\\", \\\"income_per_ant < 0.6\\\"], \\\"do\\\": { \\\"outside\\\": 0.45 }, \\\"for\\\": 10, \\\"why\\\": \\\"In a famine with little coming in, fewer ants outside saves food burned by hunger.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant > 2.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.5 }, \\\"for\\\": 10, \\\"why\\\": \\\"The store is rich, so shift some ants to nursing and grow the colony.\\\" }\\n  ],\\n  \\\"why\\\": \\\"A balanced body with good scent and cheap sensing finds distant heaps and keeps trails alive. Most ants forage by default, and the rules pull ants home when deaths, hungry larvae, famine or a full store call for it.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"I'm settling on a concise strategy that puts the most weight on food supply and the number of adult ants, since cheaper ants can be produced in larger numbers. Meals are costly, and foraging drains hunger twice as fast, so I'm weighing that cost against the body traits: moderate speed, moderate scent for trails to the food heaps, and fairly sharp senses since those are cheap. The first rule I'm drafting is that when hungry larvae exceed 0.4, a larger share of ants goes to nursing at 0.35.\\n\\nNext I'm laying out the remaining rules: if the hungry share stays high, nursing gets a bump, and if food per ant is very low, I'm cutting back outside work to conserve hunger, though that clashes with needing more food. I'm also setting the starting outside share and the body traits for speed, scent and senses.\\n\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I'm settling on a concise strategy that puts the most weight on food supply and the number of adult ants, since cheaper ants can be produced in larger numbers. Meals are costly, and foraging drains hunger twice as fast, so I'm weighing that cost against the body traits: moderate speed, moderate scent for trails to the food heaps, and fairly sharp senses since those are cheap. The first rule I'm drafting is that when hungry larvae exceed 0.4, a larger share of ants goes to nursing at 0.35.\\n\\nNext I'm laying out the remaining rules: if the hungry share stays high, nursing gets a bump, and if food per ant is very low, I'm cutting back outside work to conserve hunger, though that clashes with needing more food. I'm also setting the starting outside share and the body traits for speed, scent and senses.\\n\\n\",\"format\":\"anthropic-claude-v1\",\"index\":0,\"signature\":\"[cut: 1893 characters, SHA-256 1d88c450c410498469b26d2ca98d259c3c65fde04d766ec2d3725cb075e46e5b]\"}]}}],\"usage\":{\"prompt_tokens\":1761,\"completion_tokens\":807,\"total_tokens\":2568,\"cost\":0.023184,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.023184,\"upstream_inference_prompt_cost\":0.007044,\"upstream_inference_completions_cost\":0.01614},\"completion_tokens_details\":{\"reasoning_tokens\":334,\"image_tokens\":0,\"audio_tokens\":0}}}",
+  "attempts": [
+    {
+      "try": 1,
+      "dateUtc": "2026-12-31T20:50:28.364Z",
+      "costUsd": 0.023184,
+      "durationMs": 8655,
+      "status": "reply",
+      "http": 200,
+      "keyRemoved": false
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "name": "claude-opus-5-5",
+  "answer": 10,
+  "status": "reply",
+  "modelAsked": "anthropic/claude-opus-5.5",
+  "modelReported": "anthropic/claude-opus-5.5",
+  "modelMismatch": false,
+  "dateUtc": "2026-12-31T20:51:50.458Z",
+  "request": {
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "maxOutput": 16000,
+    "limitField": "max_tokens",
+    "stream": false,
+    "timeoutSeconds": 600
+  },
+  "textFile": "web/strategy-rules.txt",
+  "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+  "tokensIn": 1761,
+  "tokensOut": 892,
+  "price": {
+    "inPerMillion": 4,
+    "outPerMillion": 20
+  },
+  "costUsd": 0.024884,
+  "costIsUpperBound": false,
+  "durationMs": 9482,
+  "finishReason": "stop",
+  "accepted": true,
+  "checkerMessage": "accepted",
+  "fenced": false,
+  "keyRemoved": false,
+  "rawReply": "\n         \n\n         \n\n         \n\n         \n{\"id\":\"gen-1798750310-CuTVxJvigI0ywlILv6jp\",\"object\":\"chat.completion\",\"created\":1798750310,\"model\":\"anthropic/claude-opus-5.5\",\"provider\":\"Amazon Bedrock\",\"system_fingerprint\":null,\"service_tier\":\"default\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"end_turn\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-trail-keepers\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.6, \\\"scent\\\": 1.2, \\\"sense_distance\\\": 0.7 },\\n  \\\"start\\\": { \\\"outside\\\": 0.55 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"losses > 2\\\"], \\\"do\\\": { \\\"outside\\\": 0.35 }, \\\"for\\\": 15, \\\"why\\\": \\\"Ants are dying young outside, so keep more at home where they can eat.\\\" },\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.4\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 10, \\\"why\\\": \\\"Many larvae lack nurses, so bring more ants in before the brood is lost.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant < 0.5\\\", \\\"store_per_ant < 0.6\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 15, \\\"why\\\": \\\"In famine, searching costs more food than it finds, so save ants and food.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant > 2\\\", \\\"store_per_ant < 2.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.7 }, \\\"for\\\": 10, \\\"why\\\": \\\"Food is flowing and the store has room, so send more ants to the good trails.\\\" }\\n  ],\\n  \\\"why\\\": \\\"A mid-speed body with strong scent and good sensing lets the colony find big or distant heaps and share them. The rules protect adults and brood when times are hard and push foraging when food is rich.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"I'm weighing speed against count, since faster ants cost more and there are fewer of them, and the average adult count and food supply matter too. I'm going with a moderate body: speed 0.6, scent 1.2, sense 0.7, raising sense because it's cheap, and I'll start outside at 0.55.\\n\\nI'm now settling the rules for the outside ratio: losses above 2 or many hungry larvae should push it down to 0.35, while a famine-like low store and income should hold it at 0.4, and a large store should nudge it up to 0.45. I'm also wondering whether to add a rule for high income with low store, at 0.7, but I'm leaning toward keeping it to four rules, ordered losses, hungry larvae, famine, and boom.\\n\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I'm weighing speed against count, since faster ants cost more and there are fewer of them, and the average adult count and food supply matter too. I'm going with a moderate body: speed 0.6, scent 1.2, sense 0.7, raising sense because it's cheap, and I'll start outside at 0.55.\\n\\nI'm now settling the rules for the outside ratio: losses above 2 or many hungry larvae should push it down to 0.35, while a famine-like low store and income should hold it at 0.4, and a large store should nudge it up to 0.45. I'm also wondering whether to add a rule for high income with low store, at 0.7, but I'm leaning toward keeping it to four rules, ordered losses, hungry larvae, famine, and boom.\\n\\n\",\"format\":\"anthropic-claude-v1\",\"index\":0,\"signature\":\"[cut: 2221 characters, SHA-256 416a09d9819a63a2a3c3649904fccc261cc03b8a98a614832ec913e47c11b5ee]\"}]}}],\"usage\":{\"prompt_tokens\":1761,\"completion_tokens\":892,\"total_tokens\":2653,\"cost\":0.024884,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.024884,\"upstream_inference_prompt_cost\":0.007044,\"upstream_inference_completions_cost\":0.01784},\"completion_tokens_details\":{\"reasoning_tokens\":433,\"image_tokens\":0,\"audio_tokens\":0}}}",
+  "attempts": [
+    {
+      "try": 1,
+      "dateUtc": "2026-12-31T20:51:50.458Z",
+      "costUsd": 0.024884,
+      "durationMs": 9482,
+      "status": "reply",
+      "http": 200,
+      "keyRemoved": false
+    }
+  ]
+}

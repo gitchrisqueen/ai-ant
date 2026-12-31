@@ -1,0 +1,49 @@
+{
+  "name": "claude-sonnet-5-6",
+  "answer": 5,
+  "status": "reply",
+  "modelAsked": "anthropic/claude-sonnet-5.6",
+  "modelReported": "anthropic/claude-sonnet-5.6",
+  "modelMismatch": false,
+  "dateUtc": "2026-12-31T20:47:52.567Z",
+  "request": {
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "maxOutput": 16000,
+    "limitField": "max_tokens",
+    "stream": false,
+    "timeoutSeconds": 600
+  },
+  "textFile": "web/strategy-rules.txt",
+  "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+  "tokensIn": 1761,
+  "tokensOut": 887,
+  "price": {
+    "inPerMillion": 2,
+    "outPerMillion": 10
+  },
+  "costUsd": 0.18368800000000002,
+  "costIsUpperBound": true,
+  "durationMs": 8905,
+  "finishReason": "stop",
+  "accepted": true,
+  "checkerMessage": "accepted",
+  "fenced": false,
+  "keyRemoved": false,
+  "rawReply": "\n         \n\n         \n\n         \n{\"id\":\"gen-1798750072-2pe1o1yAXr9NYZVOgFes\",\"object\":\"chat.completion\",\"created\":1798750072,\"model\":\"anthropic/claude-sonnet-5.6\",\"provider\":\"Amazon Bedrock\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"end_turn\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"lean-adaptive-foragers\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.4, \\\"scent\\\": 0.9, \\\"sense_distance\\\": 0.45 },\\n  \\\"start\\\": { \\\"outside\\\": 0.56 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"losses > 3\\\", \\\"store_per_ant < 0.6\\\"], \\\"do\\\": { \\\"outside\\\": 0.36 }, \\\"for\\\": 10, \\\"why\\\": \\\"When ants are dying and food is short, fewer outside means slower hunger and fewer deaths.\\\" },\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.3\\\", \\\"store_per_ant > 0.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.42 }, \\\"for\\\": 10, \\\"why\\\": \\\"There is food, so bring more nurses home to raise the waiting larvae.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant < 0.4\\\", \\\"store_per_ant < 1.2\\\"], \\\"do\\\": { \\\"outside\\\": 0.34 }, \\\"for\\\": 5, \\\"why\\\": \\\"In a famine, keep a smaller group searching to save meals but still find new food.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant > 1.3\\\"], \\\"do\\\": { \\\"outside\\\": 0.72 }, \\\"for\\\": 15, \\\"why\\\": \\\"When food flows well, send more carriers to take it before the rival does.\\\" }\\n  ],\\n  \\\"why\\\": \\\"A fairly cheap body gives many ants, with enough scent to share big heaps. The colony pushes out when food flows and pulls back when food is scarce or larvae are waiting.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"I need to settle on a design and reply with JSON, so I'll pick reasonable values. Cheaper ants mean more of them at the start. I'm leaning toward a moderate speed of 0.4, a scent strength around 0.8, a sense value of 0.5, and an outside rate near 0.55. The rules I'm weighing: lower the outside rate when larvae are hungry or losses are high, raise it when the store runs low, and I'm still unsure what to do when the store is high but income is low. In a feast-and-famine case, with income low and the store fine, the ants should stay home to save food and avoid deaths.\\n\\nI'm setting the outside rate by rule: it drops to 0.3 when losses are high, to 0.4 when larvae are hungry and the store is healthy, and to 0.25 when income is low but the store is still fine. It rises to 0.7 when income is high and to 0.65 when the store runs low. At the start the store is well stocked and nothing has been found yet, so I need to make sure the low-income rule doesn't keep everyone home before exploration begins.\\n\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I need to settle on a design and reply with JSON, so I'll pick reasonable values. Cheaper ants mean more of them at the start. I'm leaning toward a moderate speed of 0.4, a scent strength around 0.8, a sense value of 0.5, and an outside rate near 0.55. The rules I'm weighing: lower the outside rate when larvae are hungry or losses are high, raise it when the store runs low, and I'm still unsure what to do when the store is high but income is low. In a feast-and-famine case, with income low and the store fine, the ants should stay home to save food and avoid deaths.\\n\\nI'm setting the outside rate by rule: it drops to 0.3 when losses are high, to 0.4 when larvae are hungry and the store is healthy, and to 0.25 when income is low but the store is still fine. It rises to 0.7 when income is high and to 0.65 when the store runs low. At the start the store is well stocked and nothing has been found yet, so I need to make sure the low-income rule doesn't keep everyone home before exploration begins.\\n\\n\",\"format\":\"anthropic-claude-v1\",\"index\":0,\"signature\":\"[cut: 2152 characters, SHA-256 c658ff062b8df0a7d94071785d58dad6f302ee37072b13ab5edefbfea9174434]\"}]}}],\"usage\":{\"prompt_tokens\":1761,\"completion_tokens\":887,\"total_tokens\":2648,\"cost\":0.012392,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.012392,\"upstream_inference_prompt_cost\":0.003522,\"upstream_inference_completions_cost\":0.00887},\"completion_tokens_details\":{\"reasoning_tokens\":410,\"image_tokens\":0,\"audio_tokens\":0}}}",
+  "attempts": [
+    {
+      "try": 1,
+      "status": "interrupted",
+      "costUsd": 0.171296
+    },
+    {
+      "try": 2,
+      "dateUtc": "2026-12-31T20:47:52.567Z",
+      "costUsd": 0.012392,
+      "durationMs": 8905,
+      "status": "reply",
+      "http": 200,
+      "keyRemoved": false
+    }
+  ]
+}

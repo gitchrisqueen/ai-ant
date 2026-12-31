@@ -1,0 +1,40 @@
+End score
+
+model              answers  mean   lowest  highest  gap    spread
+claude-opus-5-5    10       1004.5 972.6   1047.8   7.2%   27.3
+claude-sonnet-5-6  10       1068.9 1047.6  1093.8   4.2%   14.0
+gpt-6-1-sol        10       933.0  913.3   961.9    5.1%   20.3
+
+all 30: best 1093.8, worst 913.3, gap 16.5%
+picked on half of the seeds, measured on the other half, 2000 times: mean 15.8%, lowest 10.4%, highest 18.1%
+
+Other setups on the same worlds, played after the scores
+
+everything at maximum           289.4
+random, the middle of 50        708.6
+default colony                  994.0
+best fixed setup of a search    1069.1
+best rule list of a search      1103.2
+
+Mean seconds for each task (seeds that reached the goal)
+
+                        Haul                Gather              Grow                New way             Lean times
+claude-opus-5-5         83.6 (120 of 120)   147.2 (120 of 120)  149.4 (120 of 120)  81.4 (118 of 120)   119.3 (120 of 120)
+claude-sonnet-5-6       79.9 (120 of 120)   141.8 (120 of 120)  127.7 (120 of 120)  88.3 (114 of 120)   113.3 (120 of 120)
+gpt-6-1-sol             80.0 (120 of 120)   140.5 (120 of 120)  198.8 (120 of 120)  86.4 (116 of 120)   117.1 (120 of 120)
+house/default-rules     96.8 (12 of 12)     147.1 (12 of 12)    143.5 (12 of 12)    67.9 (12 of 12)     145.8 (12 of 12)
+house/cautious-keepers  94.5 (12 of 12)     144.8 (12 of 12)    135.9 (12 of 12)    94.8 (11 of 12)     121.2 (12 of 12)
+
+Body numbers in the answers, lowest to highest
+
+                   speed           scent           sense_distance
+claude-opus-5-5    0.4 to 0.6      0.8 to 1.2      0.6 to 0.8
+claude-sonnet-5-6  0.38 to 0.45    0.75 to 1.1     0.4 to 0.45
+gpt-6-1-sol        0.65 to 0.75    0.55 to 0.7     0.65 to 0.9
+
+What the service reports
+
+model              cost      tokens out  of them thinking  answered by
+claude-opus-5-5    $0.244    8672        3966              Amazon Bedrock
+claude-sonnet-5-6  $0.114    7878        3723              Amazon Bedrock
+gpt-6-1-sol        $0.077    7258        3570              Azure

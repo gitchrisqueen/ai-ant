@@ -59,6 +59,7 @@ new nests and the family tree among them. The [specification](contract.md) says 
 | [`research/thesis.md`](research/thesis.md) | What the Arena should claim: no setup is best at everything. Time to reach goals against the end score, measured |
 | [`research/strategies.md`](research/strategies.md) | Do if-then rules earn more than one fixed setup? Alone, a little; side by side, not clearly |
 | [`research/benchmark-plan.md`](research/benchmark-plan.md) | The plan for a benchmark: can a model write the rules for a colony in advance? With the first plan, which failed its own test |
+| [`research/pilot.md`](research/pilot.md) | The benchmark pilot: 30 answers of three models, scored on hidden worlds. The replies and the key |
 | [`research/hunger.md`](research/hunger.md) | Hungry ants slow down (key 37): the rule, the famine test and its limits |
 | [`research/arena-worlds.md`](research/arena-worlds.md) | The pass test of the Arena's four worlds |
 | [`research/benchmark.md`](research/benchmark.md) | Design notes for a competitive benchmark and a sandbox |

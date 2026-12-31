@@ -1,0 +1,44 @@
+{
+  "name": "claude-opus-5-5",
+  "answer": 7,
+  "status": "reply",
+  "modelAsked": "anthropic/claude-opus-5.5",
+  "modelReported": "anthropic/claude-opus-5.5",
+  "modelMismatch": false,
+  "dateUtc": "2026-12-31T20:51:22.400Z",
+  "request": {
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "maxOutput": 16000,
+    "limitField": "max_tokens",
+    "stream": false,
+    "timeoutSeconds": 600
+  },
+  "textFile": "web/strategy-rules.txt",
+  "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+  "tokensIn": 1761,
+  "tokensOut": 854,
+  "price": {
+    "inPerMillion": 4,
+    "outPerMillion": 20
+  },
+  "costUsd": 0.024124,
+  "costIsUpperBound": false,
+  "durationMs": 9103,
+  "finishReason": "stop",
+  "accepted": true,
+  "checkerMessage": "accepted",
+  "fenced": false,
+  "keyRemoved": false,
+  "rawReply": "\n         \n\n         \n\n         \n{\"id\":\"gen-1798750282-a3d2vOJLnmVfLfTZbE1H\",\"object\":\"chat.completion\",\"created\":1798750282,\"model\":\"anthropic/claude-opus-5.5\",\"provider\":\"Amazon Bedrock\",\"system_fingerprint\":null,\"service_tier\":\"default\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"end_turn\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-trail-foragers\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.5, \\\"scent\\\": 1.0, \\\"sense_distance\\\": 0.6 },\\n  \\\"start\\\": { \\\"outside\\\": 0.6 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"losses > 3\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 15, \\\"why\\\": \\\"Ants are dying young, likely hungry far from home, so keep more of them in the nest for a while.\\\" },\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.4\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 10, \\\"why\\\": \\\"Many larvae wait for care, so bring more nurses home before the larvae die.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant > 2\\\", \\\"hungry_larvae < 0.25\\\"], \\\"do\\\": { \\\"outside\\\": 0.75 }, \\\"for\\\": 10, \\\"why\\\": \\\"Food is flowing and the brood is cared for, so send more ants out while the heaps last.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.4\\\", \\\"income_per_ant < 0.4\\\"], \\\"do\\\": { \\\"outside\\\": 0.5 }, \\\"for\\\": 10, \\\"why\\\": \\\"In famine, keep a moderate search going without starving many ants far from the nest.\\\" }\\n  ],\\n  \\\"why\\\": \\\"A balanced mid-cost body with real scent finds and reuses big heaps. Outside rises when income is strong and falls when larvae or adults are at risk.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"I'm settling on a strategy: food and adult numbers matter most, since cheap ants start in bigger groups but meals are costly and hungry ants leave twice as fast. Moderate speed helps the trips, scent is key for finding the big food heaps on the far side, and sensing distance is cheap and useful, so I'm leaning toward speed around 0.5, scent 1, and sense around 0.6, maybe with speed a bit lower to save cost.\\n\\nI'm going with a speed of 0.45, scent 0.9, and sense 0.6, then laying out the rules: more outside nurses when hungry larvae pile up, a lower outside rate when losses climb, a moderate 0.5 in famine, and a higher 0.75 to exploit a feast. I'll start at 0.6 and probably check losses first.\\n\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I'm settling on a strategy: food and adult numbers matter most, since cheap ants start in bigger groups but meals are costly and hungry ants leave twice as fast. Moderate speed helps the trips, scent is key for finding the big food heaps on the far side, and sensing distance is cheap and useful, so I'm leaning toward speed around 0.5, scent 1, and sense around 0.6, maybe with speed a bit lower to save cost.\\n\\nI'm going with a speed of 0.45, scent 0.9, and sense 0.6, then laying out the rules: more outside nurses when hungry larvae pile up, a lower outside rate when losses climb, a moderate 0.5 in famine, and a higher 0.75 to exploit a feast. I'll start at 0.6 and probably check losses first.\\n\\n\",\"format\":\"anthropic-claude-v1\",\"index\":0,\"signature\":\"[cut: 2065 characters, SHA-256 efc4352fd3a47a3dc9201468c614609299113b90cc4d3f2b4419a9be1a0f0c23]\"}]}}],\"usage\":{\"prompt_tokens\":1761,\"completion_tokens\":854,\"total_tokens\":2615,\"cost\":0.024124,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.024124,\"upstream_inference_prompt_cost\":0.007044,\"upstream_inference_completions_cost\":0.01708},\"completion_tokens_details\":{\"reasoning_tokens\":389,\"image_tokens\":0,\"audio_tokens\":0}}}",
+  "attempts": [
+    {
+      "try": 1,
+      "dateUtc": "2026-12-31T20:51:22.400Z",
+      "costUsd": 0.024124,
+      "durationMs": 9103,
+      "status": "reply",
+      "http": 200,
+      "keyRemoved": false
+    }
+  ]
+}

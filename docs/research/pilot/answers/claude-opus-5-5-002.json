@@ -1,0 +1,44 @@
+{
+  "name": "claude-opus-5-5",
+  "answer": 2,
+  "status": "reply",
+  "modelAsked": "anthropic/claude-opus-5.5",
+  "modelReported": "anthropic/claude-opus-5.5",
+  "modelMismatch": false,
+  "dateUtc": "2026-12-31T20:50:37.038Z",
+  "request": {
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "maxOutput": 16000,
+    "limitField": "max_tokens",
+    "stream": false,
+    "timeoutSeconds": 600
+  },
+  "textFile": "web/strategy-rules.txt",
+  "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+  "tokensIn": 1761,
+  "tokensOut": 926,
+  "price": {
+    "inPerMillion": 4,
+    "outPerMillion": 20
+  },
+  "costUsd": 0.025564,
+  "costIsUpperBound": false,
+  "durationMs": 9591,
+  "finishReason": "stop",
+  "accepted": true,
+  "checkerMessage": "accepted",
+  "fenced": false,
+  "keyRemoved": false,
+  "rawReply": "\n         \n\n         \n\n         \n\n         \n{\"id\":\"gen-1798750237-4d1fQIt0ooCzY2roLowC\",\"object\":\"chat.completion\",\"created\":1798750237,\"model\":\"anthropic/claude-opus-5.5\",\"provider\":\"Amazon Bedrock\",\"system_fingerprint\":null,\"service_tier\":\"default\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"end_turn\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-trail-keepers\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.55, \\\"scent\\\": 1.1, \\\"sense_distance\\\": 0.7 },\\n  \\\"start\\\": { \\\"outside\\\": 0.55 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"losses > 3\\\"], \\\"do\\\": { \\\"outside\\\": 0.3 }, \\\"for\\\": 15, \\\"why\\\": \\\"Ants are dying young, likely from hunger outside, so keep more at home to eat and rest.\\\" },\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.4\\\"], \\\"do\\\": { \\\"outside\\\": 0.3 }, \\\"for\\\": 10, \\\"why\\\": \\\"Many larvae wait for a nurse, so bring ants in before the larvae die.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant < 0.3\\\", \\\"store_per_ant < 1\\\"], \\\"do\\\": { \\\"outside\\\": 0.35 }, \\\"for\\\": 10, \\\"why\\\": \\\"Food is scarce and the store is low, so fewer hungry searchers save meals.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant > 2\\\", \\\"hungry_larvae < 0.2\\\"], \\\"do\\\": { \\\"outside\\\": 0.7 }, \\\"for\\\": 10, \\\"why\\\": \\\"Food is flowing and the nursery is fine, so send more ants to haul.\\\" }\\n  ],\\n  \\\"why\\\": \\\"A balanced, fairly cheap body with good scent and sensing finds big heaps again and keeps adult numbers high. Rules pull ants home when they die young, larvae starve or food dries up, and push them out when income is strong.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"I need a reasonable strategy, so I'll keep the reasoning brief. For the body, moderately high speed helps with trips, scent matters for big heaps on the far side reached by two routes, and higher sense distance is cheap. Cheaper ants start with larger numbers, and the averaged adult count weighs heavily. I'm settling on speed 0.5, scent 1, and sense 0.7, with the outside default around 0.5.\\n\\nI'm working through the outside-ant rules in order: losses first, then hungry larvae, then famine and boom. The plan is to cut outside ants to 0.3 when larvae are hungry or many are dying outside, drop to 0.35 when income is very low, and raise to 0.7 when income is high and larvae are well fed. I'll start at 0.55.\\n\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I need a reasonable strategy, so I'll keep the reasoning brief. For the body, moderately high speed helps with trips, scent matters for big heaps on the far side reached by two routes, and higher sense distance is cheap. Cheaper ants start with larger numbers, and the averaged adult count weighs heavily. I'm settling on speed 0.5, scent 1, and sense 0.7, with the outside default around 0.5.\\n\\nI'm working through the outside-ant rules in order: losses first, then hungry larvae, then famine and boom. The plan is to cut outside ants to 0.3 when larvae are hungry or many are dying outside, drop to 0.35 when income is very low, and raise to 0.7 when income is high and larvae are well fed. I'll start at 0.55.\\n\\n\",\"format\":\"anthropic-claude-v1\",\"index\":0,\"signature\":\"[cut: 2249 characters, SHA-256 2e610a700c409369170767aba5281ad24bd0885ea59f44ac413d8221080124e4]\"}]}}],\"usage\":{\"prompt_tokens\":1761,\"completion_tokens\":926,\"total_tokens\":2687,\"cost\":0.025564,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.025564,\"upstream_inference_prompt_cost\":0.007044,\"upstream_inference_completions_cost\":0.01852},\"completion_tokens_details\":{\"reasoning_tokens\":443,\"image_tokens\":0,\"audio_tokens\":0}}}",
+  "attempts": [
+    {
+      "try": 1,
+      "dateUtc": "2026-12-31T20:50:37.038Z",
+      "costUsd": 0.025564,
+      "durationMs": 9591,
+      "status": "reply",
+      "http": 200,
+      "keyRemoved": false
+    }
+  ]
+}
