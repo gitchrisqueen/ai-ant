@@ -18,6 +18,7 @@ New here? Read the first group. To change the code, read the second. The third h
 | File | What it is |
 |---|---|
 | [`contract.md`](contract.md) | The specification. The code follows it |
+| [`webmcp.md`](webmcp.md) | Tools an AI agent in the browser can use on the page. Few agents can today |
 | [`usage-data.md`](usage-data.md) | What the published page counts, what it never sends, and how to stop it |
 | [`survival.md`](survival.md) | Why colonies died out, and the rule that fixed it |
 | [`graphics.md`](graphics.md) | Drawing design. Only some of its steps are built |

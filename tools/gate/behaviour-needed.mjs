@@ -8,11 +8,10 @@ import { fileURLToPath } from "node:url";
 
 // What the engine is built from, and what decides how it is built and checked.
 const ENGINE = /^(core\/|dev$|\.github\/actions\/toolchain\/|\.github\/workflows\/ci\.yml$|\.github\/scripts\/check-blood-lint\.mjs$|\.github\/scripts\/engine-key\.sh$)|(^|\/)[^/]*Dockerfile[^/]*$/;
-const BEHAVIOUR = /^(scenarios|arena)\//;
+// Of the Arena, only what scenarios/ imports, directly or through another file. ci-result.test.mjs holds it to that.
+const BEHAVIOUR = /^(scenarios\/|arena\/(index\.js|loader\.mjs|scoring\/rules\.mjs|package\.json)$)/;
 // Text for readers. No build and no scenario reads it. The one test that does, in arena/test/, runs on every change.
 const TEXT = /^(core|scenarios|arena)\/.*\.md$/;
-// League data: no scenario reads it, and an entry pull request must stay short.
-const LEAGUE_DATA = /^arena\/league\/(entries\/[^/]+\/[^/]+\.json|standings\.json|STANDINGS\.md)$/;
 // What the tests under tools/ and .github/ read, besides the engine. Add to it when a test reads something new.
 const TOOLS = /^(tools\/|\.github\/|\.claude\/skills\/release\/|scenarios\/|arena\/|web\/build-site\.mjs$|LICENSE$|THIRD-PARTY-NOTICES\.md$)/;
 
@@ -21,9 +20,11 @@ export function decide(files) {
   if (files === null) return { run: true, engine: true, tools: true, why: "a push to main, or the change cannot be listed" };
   const code = files.filter((f) => !TEXT.test(f));
   const engine = code.some((f) => ENGINE.test(f));
-  const run = engine || code.some((f) => BEHAVIOUR.test(f) && !LEAGUE_DATA.test(f));
+  const run = engine || code.some((f) => BEHAVIOUR.test(f));
   const tools = engine || files.some((f) => TOOLS.test(f));
-  const why = run ? "the engine, the scenarios or the Arena changed" : "no code in core/, scenarios/, arena/, dev or a Dockerfile changed";
+  const why = run
+    ? "the engine, the scenarios or an Arena file they read changed"
+    : "no code in core/, scenarios/, dev, a Dockerfile or an Arena file they read changed";
   return { run, engine, tools, why };
 }
 

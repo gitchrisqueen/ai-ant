@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { needsRead } from "../../.github/scripts/needs-read.mjs";
 import { decide } from "./behaviour-needed.mjs";
+import { ciResult, notTheSame } from "./ci-result.mjs";
 import { findLostChanges, lostChangesMessage } from "./lost-changes.mjs";
 import { revertedCommit } from "./revert.mjs";
 
@@ -24,10 +25,15 @@ Run from a clean checkout of main that equals origin/main. Needs git 2.40+, gh (
 Chrome, and checks them first. CHROME names the browser when it is not "google-chrome". On macOS:
   CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 CHROME_FLAGS adds flags: root on Linux needs CHROME_FLAGS=--no-sandbox.
-With an engine change it takes about 10 minutes. Send the output to a file and read the end of it.
+With an engine change it takes about 10 minutes, longer when it waits for CI or runs the scenarios.
+Send the output to a file and read the end of it.
 Fetches the pull request head into a temporary worktree and lays its product files over main. Main's
 build, unit tests, scenarios, baseline, defaults check and browser check then judge them. A new Arena entry also
 plays its matches.
+The scenario results are CI's when the pull request changes no file of needs-read, the tree laid out is the
+head's tree, the head is proposed to main only, and the newest ci.yml run of that head (event pull_request)
+and all its behaviour jobs succeeded with the very module the gate built. It waits up to 25 minutes for that
+run. In every other case the gate runs the scenarios itself. A line starting "behaviour:" says which.
 Exit 0: passed, and the last lines name the head and the base it checked. Any other exit: do not merge.
 New test files of the pull request are not run here; its CI runs them.
 
@@ -329,9 +335,21 @@ async function judge({ main, head, revert, entry, files, overlay }, work, limit)
   }
   if (behaviour) {
     rmSync(join(tree, "build", "scenarios.json"), { force: true });
-    // run.mjs exits 0 when all pass and 1 when a scenario failed, as the known failure does. Then the baseline decides.
-    const options = { exits: [0, 1], timeout: Math.max(limit, 30 * 60_000) };
-    await step("behaviour scenarios, 10 seeds (minutes)", "node", ["scenarios/run.mjs", "--no-bench", "--jobs", "3"], options);
+    const trees = { gate: pinned.files, head: git("rev-parse", `${head}^{tree}`) };
+    const why = notTheSame(files, trees);
+    const ci = why ? { why } : await ciResult({ sha: head, wasm: built, into: join(work, "ci") }, () => stopped);
+    if (ci.reports) {
+      console.log(`\nbehaviour: taking the results of CI run ${ci.run}; the scenarios do not run here`);
+      const joined = ["scenarios/parts.mjs", "join", "build/scenarios.json", ...ci.reports];
+      await step("behaviour results of CI", "node", joined);
+    } else {
+      console.log(`\nbehaviour: running the scenarios here, because ${ci.why}`);
+      // run.mjs exits 0 when all pass and 1 when a scenario failed, as the known failure does.
+      // Then the baseline decides.
+      const options = { exits: [0, 1], timeout: Math.max(limit, 30 * 60_000) };
+      const scenarios = ["scenarios/run.mjs", "--no-bench", "--jobs", "3"];
+      await step("behaviour scenarios, 10 seeds (minutes)", "node", scenarios, options);
+    }
     await step("behaviour baseline", "node", ["scenarios/check-baseline.mjs"]);
   }
   await step("publishable site", "node", ["tools/release/prepare-site.mjs", "."]);

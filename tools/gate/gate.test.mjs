@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -142,9 +142,8 @@ test("the baseline requires determinism", () => {
   assert.equal(baseline.scenarios.determinism, "pass");
 });
 
-test("league data runs no behaviour scenario", () => {
-  assert.equal(decide(["arena/league/entries/octo/a-colony.json", "arena/league/standings.json"]).run, false);
-  assert.equal(decide(["arena/league/league.mjs"]).run, true);
+test("the league runs no behaviour scenario", () => {
+  assert.equal(decide(["arena/league/entries/octo/a-colony.json", "arena/league/standings.json", "arena/league/league.mjs"]).run, false);
 });
 
 test("CI fails the defaults step when the base cannot be read", () => {
@@ -282,7 +281,7 @@ process.exit(found.length ? 1 : 0);
 `,
   "tools/release/published.txt": "index.html\nsimulation/ant.wasm\n",
   "scenarios/run.mjs": `import { existsSync, readFileSync } from "node:fs";
-process.exit(existsSync("arena/exit.txt") ? Number(readFileSync("arena/exit.txt", "utf8")) : 0);
+process.exit(existsSync("scenarios/exit.txt") ? Number(readFileSync("scenarios/exit.txt", "utf8")) : 0);
 `,
   "scenarios/check-baseline.mjs": "\n",
   "tools/gate/browser-check.mjs": "\n",
@@ -307,14 +306,16 @@ function setUp() {
   git("config", "user.name", "test");
   git("config", "user.email", "test@example.invalid");
   git("config", "commit.gpgsign", "false");
-  const real = ["verify-pr.sh", "verify-pr.mjs", "lost-changes.mjs", "behaviour-needed.mjs", "revert.mjs"].map((name) => `tools/gate/${name}`);
+  // Every module of the gate. The steps among them are replaced by the stand-ins below.
+  const real = readdirSync("tools/gate").filter((name) => !name.endsWith(".test.mjs")).map((name) => `tools/gate/${name}`);
   const arena = ["league/league.mjs", "league/worker.mjs", "cli.mjs", "worker.mjs", "index.js", "loader.mjs", "options.js", "setup.js",
     "package.json", "scoring/rules.mjs", "test/fake_module.mjs", "test/fake_league.mjs",
     "entries/default-rules.json"];
   // The match the league plays is the Arena page's own.
   const page = ["rounds", "worlds", "match", "route"].map((name) => `web/arena-${name}.js`);
   const league = [...arena.map((name) => `arena/${name}`), ...page, "web/engine.js", "web/standin.js", "web/usage.js"];
-  for (const path of [...real, ...league, ".github/scripts/needs-read.mjs", ".github/scripts/run-tests.mjs", "scenarios/host.mjs"]) {
+  const others = [".github/scripts/needs-read.mjs", ".github/scripts/run-tests.mjs", "scenarios/host.mjs", "scenarios/parts.mjs"];
+  for (const path of [...real, ...league, ...others]) {
     cpSync(path, join(work, path), { recursive: true });
   }
   cpSync("tools/release/check-site.mjs", join(work, "tools/release/list.mjs"));
@@ -668,8 +669,8 @@ test("every step of the gate runs without the kept Blood store", () => {
 });
 
 test("the gate accepts only the scenario runner's documented exit statuses", () => {
-  gate({ files: { "arena/exit.txt": "1" }, passes: true });
-  for (const exit of ["2", "3"]) assert.match(gate({ files: { "arena/exit.txt": exit } }), /failed: behaviour scenarios/, exit);
+  gate({ files: { "scenarios/exit.txt": "1" }, passes: true });
+  for (const exit of ["2", "3"]) assert.match(gate({ files: { "scenarios/exit.txt": exit } }), /failed: behaviour scenarios/, exit);
 });
 
 test("the gate says how far it looks for a revert, and can be told to look further", () => {
