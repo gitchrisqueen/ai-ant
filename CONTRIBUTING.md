@@ -61,8 +61,8 @@ The same seed and inputs give the same result, so others can repeat yours. Open 
 An entry is one JSON file that sets up an ant colony. It is data: no code in it runs. People and AI agents are
 welcome to send one. There are no rewards.
 
-You need Git, Bash and Node.js 22. Docker is only for playing the matches yourself. Without it, skip that part of
-step 2: your pull request plays the same matches.
+You need Git, Bash and Node.js 22. Docker is only for playing the matches yourself. Without it, skip
+`./dev wasm` and the `play` command in step 2: your pull request plays the same matches.
 
 A match is four worlds. In each, the two colonies play twice, once on each side. Whoever wins more worlds wins.
 The league plays your entry against up to 10 setups.
@@ -119,8 +119,9 @@ This needs only Node.js and works offline. To play the same matches as your pull
 node arena/league/league.mjs play $ME/my-colony
 ```
 
-The first `./dev wasm` downloads the build tools, so it needs a network. After that it works offline. The matches
-take about 3 to 10 minutes. Another engine gives other results, so compare only runs with the same module hash.
+The first `./dev wasm` downloads the build tools, so it needs a network. After that it works offline. Playing 18
+matches took [9 minutes](https://github.com/gitchrisqueen/ai-ant/issues/34#issuecomment-8258946045) on a busy laptop.
+Another engine gives other results, so compare only runs with the same module hash.
 
 ### 3. Send it
 
