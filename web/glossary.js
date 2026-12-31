@@ -16,7 +16,7 @@ export const GLOSSARY = [
     terms: [
       term("colony", "Colony A / Colony B", "Two ant families in one world, each with its own nest and scent trails. They share the food."),
       term("scent", "Scent trails", "Smells ants leave on the ground, like real pheromone. Searching ants lay home scent and carrying ants lay food scent. Ants follow only their own colony’s."),
-      term("queen", "Queen", "Each colony has one queen, and she lays every egg. The ants are her daughters. Workers never breed. She is not one of the ants on the field."),
+      term("queen", "Queen", "Each colony has one queen, and she lays every egg. The ants are her daughters. Workers never breed. She is not one of the ants on the field. With New nests on, she grows old and a new queen takes her place."),
       term("brood", "Brood (E/L/P)", "Young ants as eggs, larvae and pupae. At the starting temperature they last 10, 18 and 12 seconds. A larva needs 1 unit of food, and dies after 60 seconds with none."),
       term("fight-deaths", "Lost in fights", "Ants of this colony that rivals have killed since the start. Shown when the colonies are at war."),
       setting("seed"),
@@ -36,6 +36,7 @@ export const GLOSSARY = [
   {
     group: "Colony",
     terms: [
+      term("family-tree", "Family tree of nests", "One bar for each nest there has been, with its number on it. A bar starts where the nest left its mother nest. It is as thick as the number of ants. A ring marks a new queen. A cross marks the end."),
       term("ants", "Ants", "Adult ants alive in the colony now, inside the nest or out. Eggs, larvae and pupae are not counted. A colony with no ants and no eggs, larvae or pupae has died out. When none is left, the simulation stops."),
       term("carrying", "Carrying", "Adult ants that have a load of food with them right now. One load is 1 unit of food. If the ant dies, the load drops where it died, or joins the food heap it is on. If the field has no room for another heap, the load is lost. An ant that dies inside a dug nest drops its load on the field at the nest."),
       term("delivered", "Delivered", "Loads of food the colony’s ants have brought into the nest since this world started. It only goes up."),

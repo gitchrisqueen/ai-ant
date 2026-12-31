@@ -99,7 +99,7 @@ ref does not count. The job summary names the head and the base. Check the branc
 - Squash merge and keep the pull request title as the commit title: CI checks it.
 - An agent merges with the owner's account. So a merge under that name does not show that a person read the change.
 - Releases create tags and GitHub Releases. They never push to `main`.
-- The check `behaviour` runs all behaviour scenarios when `core/`, `scenarios/`, `arena/`, `dev`, a
+- The check `behaviour` runs all behaviour scenarios when `core/`, `scenarios/`, an Arena file that they read, `dev`, a
   `Dockerfile`, `ci.yml`, the toolchain action, the engine key script or the Blood lint check changed, and on every push to `main`. It
   compares them with `scenarios/baseline.json`. They run in parallel `behaviour-part` jobs; a new scenario goes
   into one part in `scenarios/parts.mjs`. The job `behaviour-changes` builds the engine, or takes it from main's
@@ -113,6 +113,9 @@ ref does not count. The job summary names the head and the base. Check the branc
 - Both checks run the workflow and tests of the pull request itself. So the merging agent also runs
   `tools/gate/verify-pr.sh <number>` from a clean checkout of `main`, or starts it [on GitHub](#runs-on-github),
   and merges only the head it passed.
+- The gate takes CI's scenario results in place of its own run only when the pull request changes no file of
+  `needs-read.mjs` and CI's newest run of that head is green with the module the gate built;
+  `tools/gate/ci-result.mjs` has every condition. It waits up to 25 minutes for CI. Otherwise it runs them itself.
 - A change to what checks, builds or publishes, or to what agents are told (`AGENTS.md`, `CLAUDE.md`, `.claude/`), is
   read by an independent reviewing agent before merging, however green it is. The list is
   `.github/scripts/needs-read.mjs`. The gate does not judge those files.

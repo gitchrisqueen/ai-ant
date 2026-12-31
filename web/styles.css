@@ -2967,3 +2967,92 @@ body:has(#link-status:not(:empty)) {
 .nest-hungry:empty {
   display: none;
 }
+
+/* The family tree of nests (web/family-view.js) */
+.family-tree {
+  max-height: 420px;
+  overflow: hidden auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.family-tree svg {
+  display: block;
+}
+
+.family-bar {
+  cursor: pointer;
+  fill: currentColor;
+}
+
+.family-hit {
+  fill: transparent;
+}
+
+.family-bar[aria-pressed="true"] .family-hit {
+  fill: var(--border);
+  fill-opacity: 0.5;
+}
+
+.family-bar:focus-visible {
+  outline: none;
+}
+
+/* Drawn 1 px inside, so that the panel does not cut the ring */
+.family-bar:focus-visible .family-hit {
+  x: 1px;
+  width: calc(100% - 2px);
+  height: 42px;
+  transform: translateY(1px);
+  stroke: var(--ink);
+  stroke-width: 2px;
+}
+
+.family-branch,
+.family-cross,
+.family-rings circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2px;
+}
+
+.family-rings circle,
+.family-cross {
+  stroke: var(--ink);
+}
+
+/* Seen on the darkest bar as well */
+.family-rings circle {
+  fill: var(--bg);
+}
+
+.family-tag {
+  fill: var(--bg);
+  stroke: currentColor;
+  stroke-width: 2px;
+}
+
+.family-number {
+  fill: var(--ink);
+  font: 700 12px system-ui, sans-serif;
+}
+
+.family-track {
+  height: 16px;
+}
+
+.family-gene {
+  top: 4px;
+}
+
+.family-off {
+  top: 1px;
+}
+
+.family-value {
+  position: absolute;
+  right: 4px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--muted);
+}

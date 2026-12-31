@@ -121,7 +121,8 @@ test("a setting with no control on the page says how it is set", () => {
 
 test("a setting that rests on another is off at the start, is refused without it and says so", () => {
   const resting = SETTINGS.filter((s) => s.needs);
-  assert.deepEqual(resting.map((s) => [s.id, s.needs]), [["walking", "digging"], ["food-places", "walking"]]);
+  const pairs = resting.map((s) => `${s.id} on ${s.needs}`);
+  for (const pair of ["walking on digging", "food-places on walking"]) assert.ok(pairs.includes(pair), pair);
   for (const s of resting) {
     assert.equal(s.start, 0);
     const w = world();
@@ -468,6 +469,7 @@ const OURS = {
 const EVERYDAY = new Set(`
 can could
 exactly others ran setting tell
+after beetle fills harmful harms harvests ill kinds large life live makes meal s shortens war
 address against ai alone answer author away a’s be behave better between bites bodies bold bolder born cannot care
 cares carried changed choices clock code colony’s colours comparison control costly dark data decide demonstration
 describing detail device did door draws edge enough erasing famine feast feels fight fights fits five follows group

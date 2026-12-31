@@ -165,7 +165,7 @@
       <ul id="founding-list" class="colony-strip founding-list" aria-label="Nests" hidden></ul>
       <div class="field-notes">
       <p id="touch-help" class="status-line touch-help">Tap to use the tool. Pinch to zoom, two fingers to move.</p>
-      <p id="field-help" class="status-line field-help">The field shows both nests, their ants, food, walls and scent trails. <span class="edits-run">Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 9 choose the tool.</span><span class="watch-only">Click an ant to inspect it. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Key 1 chooses Inspect and key 7 Move.</span> Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool. Zoomed in, the view follows an inspected ant until you move it. In the nest picture, while the ants dig: focus it, move the pointer with the arrow keys (Shift for bigger steps) and press Enter to inspect an ant there. + and - zoom it, and 0 shows the whole nest. In 3D, drag, or use W, A, S, D or I, J, K, L to turn and tilt, and Home to reset.</p>
+      <p id="field-help" class="status-line field-help">The field shows the nests, their ants, food, walls and scent trails. <span class="edits-run">Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 9 choose the tool.</span><span class="watch-only">Click an ant to inspect it. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Key 1 chooses Inspect and key 7 Move.</span> Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool. Zoomed in, the view follows an inspected ant until you move it. In the nest picture, while the ants dig: focus it, move the pointer with the arrow keys (Shift for bigger steps) and press Enter to inspect an ant there. + and - zoom it, and 0 shows the whole nest. In 3D, drag, or use W, A, S, D or I, J, K, L to turn and tilt, and Home to reset.</p>
       <p id="field-status" class="visually-hidden" role="status"></p>
       <p id="field-full" class="status-line"></p>
       <p id="spider-off" class="status-line edits-run"></p>
@@ -183,6 +183,17 @@
         <button type="button" id="btn-key-help" class="key-help-btn" aria-expanded="false" aria-controls="field-help">Keyboard help</button>
       </div>
       <!-- Charts -->
+      <details class="inst-section" id="section-family" hidden>
+        <summary>Family tree of nests</summary>
+        <div class="inst-body">
+          <p class="status-line">Time runs from left to right. A bar starts where the nest left its mother nest, and a thicker bar has more ants. A ring marks a new queen, a cross the end of a nest.</p>
+          <div id="family-tree" class="family-tree"></div>
+          <ul id="family-list" class="visually-hidden" aria-label="Every nest in words"></ul>
+          <p id="family-status" class="visually-hidden" role="status"></p>
+          <div id="family-detail"></div>
+        </div>
+      </details>
+
       <details class="inst-section" id="section-charts">
         <summary>Population &amp; Traits</summary>
         <div class="inst-body chart-body">
@@ -382,7 +393,7 @@
           <p class="status-line">A nest with 300 ants and 150 food raises a new queen.
             She walks out with a fifth of the ants and starts a second nest. There can be 8 nests.
             Each has a number.</p>
-          <p class="status-line">Scent and the nest view are drawn for nests 1 and 2 only, and for a later nest that takes their place.</p>
+          <p class="status-line">Scent and the nest view show nests 1 and 2. When one of them ends, a later nest can take over its place in these views.</p>
         </div>
       </details>
 
