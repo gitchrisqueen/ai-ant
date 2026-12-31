@@ -1,0 +1,194 @@
+namespace antcore
+
+// Key 38: two harvests (docs/contract.md, issue 169).
+
+priv fn harvest_world(mode: f32, colonies: u32) -> Option<World> {
+    let w = world_new(11u32, 512u32, 320u32, 400u32, colonies, 0u32, 0u32)?
+    if !apply_set(mut w, 0u32, 38u32, mode) { return .None }
+    .Some(move w)
+}
+
+// How far the books of one kind are from what is in the world: heaps, loads and stores against
+// added, less eaten and lost.
+priv fn kind_gap(w: World, kind: u8) -> f64 {
+    let held: f64 = 0.0f64
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] == THING_FOOD && w.harvest.thing[t] == kind { held += w.thing_size[t].to_f64() }
+    }
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_state[i] == STATE_CARRY && w.harvest.load[i] == kind { held += 1.0f64 }
+    }
+    let one: f64 = 0.0f64
+    for c in 0u64..w.colonies.to_u64() {
+        one += w.harvest.stored1[c]
+        held += if kind == 1u8 { w.harvest.stored1[c] } else { w.food_stored[c] - w.harvest.stored1[c] }
+    }
+    let books = if kind == 1u8 {
+        w.harvest.added1 - w.harvest.eaten1 - w.harvest.lost1
+    } else {
+        (w.food_added - w.harvest.added1) - (w.food_eaten - w.harvest.eaten1) - (w.food_lost - w.harvest.lost1)
+    }
+    let gap = held - books
+    if gap < 0.0f64 { 0.0f64 - gap } else { gap }
+}
+
+test "harvest: key 38 takes 0 to 3, and only 1 and 2 change during a run" {
+    let a = ant_new(5u32, 256u32, 160u32, 200u32, 2u32, 0u32, 0u32)
+    let start = ant_hash(a)
+    assert ant_set(a, 0u32, 38u32, 0.0f32) && ant_hash(a) == start
+    assert !ant_set(a, 0u32, 38u32, 4.0f32) && !ant_set(a, 0u32, 38u32, 1.5f32) && ant_hash(a) == start
+    assert ant_set(a, 0u32, 38u32, 1.0f32) && ant_hash(a) != start
+    assert ant_set(a, 0u32, 38u32, 0.0f32) && ant_hash(a) == start
+    assert ant_set(a, 0u32, 38u32, 1.0f32)
+    assert ant_step(a, 1u32) == 1u32
+    assert !ant_set(a, 0u32, 38u32, 0.0f32) && !ant_set(a, 0u32, 38u32, 3.0f32)
+    assert ant_set(a, 0u32, 38u32, 2.0f32) && ant_set(a, 0u32, 38u32, 1.0f32)
+    assert ant_free(a)
+    let b = ant_new(5u32, 256u32, 160u32, 200u32, 2u32, 0u32, 0u32)
+    assert ant_step(b, 1u32) == 1u32
+    let running = ant_hash(b)
+    assert !ant_set(b, 0u32, 38u32, 1.0f32) && ant_hash(b) == running
+    assert ant_free(b)
+}
+
+test "harvest: the engine's heaps take turns, and a tool names a kind" {
+    let .Some(w) = harvest_world(3.0f32, 2u32) else {
+        assert false
+        return
+    }
+    let of: [u32; 2] = [0u32, 0u32]
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] == THING_FOOD { of[w.harvest.thing[t].to_u64()] += 1u32 }
+    }
+    assert of[0] == 2u32 && of[1] == 2u32
+    assert w.harvest.stored1[0] == 100.0f64 && w.harvest.stored1[1] == 100.0f64
+    for kind in 7u32..9u32 {
+        let at = w.thing_count.to_u64()
+        assert apply_input(mut w, kind, 100.0f32, 40.0f32, 5.0f32)
+        assert w.harvest.thing[at].to_u32() == kind - 7u32
+    }
+    assert kind_gap(w, 0u8) == 0.0f64 && kind_gap(w, 1u8) == 0.0f64
+    let .Some(plain) = harvest_world(0.0f32, 1u32) else {
+        assert false
+        return
+    }
+    assert !apply_input(mut plain, 7u32, 100.0f32, 40.0f32, 5.0f32)
+}
+
+test "harvest: the books of each kind balance through a run with deaths, erasing and a swap" {
+    let .Some(w) = harvest_world(1.0f32, 2u32) else {
+        assert false
+        return
+    }
+    let _ = apply_set(mut w, 0u32, 2u32, 1.0f32)
+    for t in 0u32..5400u32 {
+        if t % 600u32 == 599u32 {
+            let _ = apply_input(mut w, 4u32, 180.0f32, 160.0f32, 60.0f32)
+            let _ = apply_input(mut w, 3u32, 380.0f32, 100.0f32, 40.0f32)
+            let _ = apply_set(mut w, 0u32, 38u32, if (t / 600u32) % 2u32 == 0u32 { 2.0f32 } else { 1.0f32 })
+        }
+        step_one_tick(mut w)
+    }
+    assert w.harvest.meals_bad[0] > 0u32 && w.harvest.meals_good[0] > 0u32
+    assert kind_gap(w, 0u8) < 0.000001f64 && kind_gap(w, 1u8) < 0.000001f64
+}
+
+test "harvest: the books balance with places for food in the nest" {
+    let .Some(w) = harvest_world(2.0f32, 1u32) else {
+        assert false
+        return
+    }
+    let _ = apply_set(mut w, 0u32, 21u32, 1.0f32)
+    let _ = apply_set(mut w, 0u32, 31u32, 1.0f32)
+    let _ = apply_set(mut w, 0u32, 32u32, 1.0f32)
+    for _ in 0u32..3600u32 { step_one_tick(mut w) }
+    assert kind_gap(w, 0u8) < 0.000001f64 && kind_gap(w, 1u8) < 0.000001f64
+}
+
+// A hungry ant in the nest eats once from a store of one kind. Returns its energy and age after it.
+priv fn one_meal(mode: f32, kind: u8) -> (f32, f32) {
+    let .Some(w) = harvest_world(mode, 1u32) else { return (0.0f32, 0.0f32) }
+    let _ = apply_set(mut w, 0u32, 2u32, 0.0f32)
+    w.ant_state[0] = STATE_NEST
+    w.ant_energy[0] = 0.5f32
+    w.ant_age[0] = 0.0f32
+    for i in 1u64..w.alive.to_u64() { w.ant_energy[i] = 1.0f32 }
+    w.harvest.stored1[0] = if kind == 1u8 { w.food_stored[0] } else { 0.0f64 }
+    step_one_tick(mut w)
+    (w.ant_energy[0], w.ant_age[0])
+}
+
+test "harvest: a harmful meal fills less and takes life, and with 3 no meal does" {
+    let (good, young) = one_meal(1.0f32, 1u8)
+    assert good == 1.0f32 && young == 1.0f32
+    let (bad, old) = one_meal(1.0f32, 0u8)
+    assert bad > 0.79f32 && bad < 0.81f32 && old == 1.0f32 + HARM_AGE
+    let (either, same) = one_meal(3.0f32, 0u8)
+    assert either == 1.0f32 && same == 1.0f32
+}
+
+test "harvest: a load dropped by a dead ant keeps its kind" {
+    let .Some(w) = harvest_world(1.0f32, 1u32) else {
+        assert false
+        return
+    }
+    w.ant_state[0] = STATE_CARRY
+    w.ant_x[0] = 400.0f32
+    w.ant_y[0] = 80.0f32
+    w.harvest.load[0] = 1u8
+    let before = w.thing_count.to_u64()
+    kill_ant_at(mut w, 0u64)
+    assert w.thing_count.to_u64() == before + 1u64 && w.harvest.thing[before] == 1u8
+}
+
+test "harvest: a party takes both foods with it, and an ended nest leaves a heap of each" {
+    let .Some(w) = ready_world() else {
+        assert false
+        return
+    }
+    assert apply_set(mut w, 0u32, 38u32, 1.0f32)
+    step_one_tick(mut w)
+    w.found.raising[0] = 1u32
+    step_one_tick(mut w)
+    assert w.found.used[1]
+    // The party carries the mother's shares: close to half of each.
+    let part = w.harvest.stored1[1] / w.food_stored[1]
+    assert w.food_stored[1] > 0.0f64 && part > 0.4f64 && part < 0.6f64
+    for _ in 0u32..1200u32 { step_one_tick(mut w) }
+    assert kind_gap(w, 0u8) < 0.01f64 && kind_gap(w, 1u8) < 0.01f64
+    let heaps = w.thing_count
+    end_colony(mut w, 1u64)
+    assert w.harvest.stored1[1] == 0.0f64 && w.thing_count >= heaps
+    assert kind_gap(w, 0u8) < 0.01f64 && kind_gap(w, 1u8) < 0.01f64
+}
+
+test "harvest: with war on, raids, bites and healing keep the books of each kind" {
+    let .Some(w) = world_new(11u32, 128u32, 128u32, 80u32, 2u32, 0u32, 0u32) else { assert false; return }
+    assert apply_set(mut w, 0u32, 2u32, 0.0f32)
+    assert apply_set(mut w, 0u32, 38u32, 1.0f32)
+    assert apply_set(mut w, 0u32, 40u32, 1.0f32)
+    assert apply_set(mut w, 0u32, 5u32, 1.0f32)
+    assert apply_set(mut w, 1u32, 5u32, 1.0f32)
+    assert apply_input(mut w, 7u32, 64.0f32, 40.0f32, 100.0f32)
+    assert apply_input(mut w, 8u32, 64.0f32, 88.0f32, 100.0f32)
+    for _ in 0u32..1800u32 {
+        step_one_tick(mut w)
+        let one = w.harvest.stored1[0] + w.harvest.stored1[1]
+        let all = w.food_stored[0] + w.food_stored[1]
+        for t in 0u64..w.thing_count.to_u64() {
+            if w.thing_kind[t] != THING_FOOD { continue }
+            all += w.thing_size[t].to_f64()
+            if w.harvest.thing[t] == 1u8 { one += w.thing_size[t].to_f64() }
+        }
+        for i in 0u64..w.alive.to_u64() {
+            if w.ant_state[i] != STATE_CARRY { continue }
+            all += 1.0f64
+            if w.harvest.load[i] == 1u8 { one += 1.0f64 }
+        }
+        let off = all - (w.food_added - w.food_eaten - w.food_lost)
+        let off1 = one - (w.harvest.added1 - w.harvest.eaten1 - w.harvest.lost1)
+        assert off < 0.001f64 && off > -0.001f64
+        assert off1 < 0.001f64 && off1 > -0.001f64
+    }
+    assert w.war.deaths[0] + w.war.deaths[1] > 0u32
+}

@@ -52,6 +52,7 @@ simulation/founding.js
 simulation/gl.js
 simulation/glossary.js
 simulation/ground.js
+simulation/harvest.js
 simulation/host.mjs
 simulation/hunger.js
 simulation/index.html

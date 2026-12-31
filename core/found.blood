@@ -529,6 +529,8 @@ priv fn split(mut w: World, mother: u64, adults: [u32; 8]) -> u64 {
         }
     }
     let carried = gone.to_f64()
+    harvest_new_nest(mut w, c)
+    harvest_move(mut w, mother, c, carried)
     w.food_stored[mother] -= carried
     w.food_stored[c] = carried
     w.total_births[c] = gone
@@ -555,6 +557,8 @@ priv fn end_colony(mut w: World, c: u64) {
         }
         t += 1u64
     }
+    // With two kinds the store goes down kind by kind, and nothing is left for the single heap below.
+    if w.harvest.mode != 0u8 { harvest_spill(mut w, c) }
     let store = w.food_stored[c]
     let heap = store.to_u32().to_f32()
     if heap >= 1.0f32 && add_thing(mut w, THING_FOOD, w.nest_x[c], w.nest_y[c], heap, -1i8) {
@@ -644,6 +648,7 @@ priv fn rejoin(mut w: World, c: u64, mother: u64) {
         }
     }
     let food = w.food_stored[c]
+    harvest_move(mut w, c, mother, food)
     w.food_stored[mother] += food
     w.food_stored[c] = 0.0f64
     found_dig_load(mut w, mother, food.to_u32())
@@ -769,6 +774,7 @@ priv fn found_tick(mut w: World, temp_rate: f32) {
             w.found.raising[c] = 0u32
             if adults[c] >= HEIR_ADULTS && w.food_stored[c] >= HEIR_STORE {
                 // A strong colony raises a daughter, who takes over.
+                harvest_brood(mut w, c, QUEEN_COST)
                 w.food_stored[c] -= QUEEN_COST
                 w.food_eaten += QUEEN_COST
                 let _ = new_queen(mut w, c, c, adults)
@@ -799,6 +805,7 @@ priv fn found_tick(mut w: World, temp_rate: f32) {
         } else if w.tick >= w.found.round[c] && adults[c] >= RAISE_ADULTS && w.food_stored[c] >= RAISE_STORE
             && free_slot(w) < SLOTS && w.found.next_number <= FAMILY_MAX
         {
+            harvest_brood(mut w, c, QUEEN_COST)
             w.food_stored[c] -= QUEEN_COST
             w.food_eaten += QUEEN_COST
             w.found.raising[c] = RAISE_TICKS

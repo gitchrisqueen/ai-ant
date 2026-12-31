@@ -106,6 +106,8 @@ ant_read_nest_ants(handle: u64, colony: u32, mut out: [f32]) -> u32
 ant_input(handle: u64, kind: u32, x: f32, y: f32, value: f32) -> bool
 ant_set(handle: u64, colony: u32, key: u32, value: f32) -> bool
 ant_set_founder(handle: u64, colony: u32, genes: [f32]) -> bool
+ant_read_kinds(handle: u64, what: u32, mut out: [u8]) -> u32
+ant_read_harvest(handle: u64, colony: u32, mut out: [f32]) -> u32
 ant_hash(handle: u64) -> u64
 ```
 
@@ -118,6 +120,9 @@ ant_hash(handle: u64) -> u64
 - `ant_read_stats` and `ant_read_genes` return 1 for a full record, else 0.
 - `ant_read_queen` writes one colony's queen: set A, set B, then her mate's set M, 72 genes each, 216 floats. It returns 1 for a full record. The slice must hold at least 216 floats; a longer one gets the 216 and nothing past them. It returns 0 and writes nothing if the handle or colony is wrong, or the slice is shorter. `ant_read_field` returns the number of cells, or 0 if the slice is too short.
 - Every read returns 0 for a bad handle and never writes past the slice.
+
+- `ant_read_kinds`: the kinds of the heaps (`what` 0), in the order of `ant_read_things`, or of the carried loads (`what` 1), in the order of `ant_read_ants`. A byte reads 1 for kind 0, 2 for kind 1 and 0 for none, and all read 0 with key 38 off.
+- `ant_read_harvest`: one colony's 9 floats: stored food of kind 0 and of kind 1, loads picked up that were good and that harm, meals that were good and that harmed, living ants that a harmful meal has hurt, key 38, and a 0 that is not used. It returns 0 if the colony is not there or the slice is under 9.
 
 **Ant record, 8 floats:** x, y, heading in radians, state, colony, age 0 to 1, energy 0 to 1, id. States: 0 searching, 1 carrying, 2 inside the nest.
 
@@ -135,7 +140,7 @@ ant_hash(handle: u64) -> u64
 
 **Spiders killed:** if the slice holds 24 floats or more, stat 23 is the number of spiders the ants have killed in the world, the same for each colony.
 
-**Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). Food below 1 is refused. A wall is refused while there are 256 walls, and food while there are 256 heaps.
+**Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). 7 add food of kind 0 and 8 add food of kind 1 (value is amount, only with key 38 on). Food below 1 is refused. A wall is refused while there are 256 walls, and food while there are 256 heaps.
 
 **Walls:** an ant's path never enters or crosses a wall, whatever order ants or walls were added in, also between two walls and at the edge of the world. A wall that would overlap a nest is refused. A new wall pushes ants under it to the nearest free place. If there is none, the wall is refused.
 
@@ -171,6 +176,8 @@ The JavaScript stand-in does not follow this rule: its ants still turn in one ti
 | 35 | Seconds until the first spider comes by itself, whole world, only before the first step, default 0: never | 0 to 3600, whole |
 | 36 | Seconds between later spiders that come by themselves, whole world, only before the first step, default 0: no more after the first | 0 to 3600, whole |
 | 37 | Hungry ants slow down and a short store shrinks every meal, whole world, only before the first step, default 0 (Hunger, below) | 0, 1 |
+| 38 | Two harvests, whole world, default 0: one food. At 1 food of kind 0 harms, at 2 kind 1 harms, at 3 neither does (Two harvests, below) | 0, 1, 2, 3 |
+| 39 | Reserved. No engine takes it | none |
 | 40 | War between the two colonies, whole world, only before the first step, default 0: peace (War, below) | 0, 1 |
 | 45 | New colonies (Founding, below), whole world, only before the first step, default 0: off; 2: a nest splits and a queen leaves with workers | 0, 2 |
 
@@ -333,6 +340,19 @@ Key 37, whole world, 0 or 1, default 0, only before the first step. At 0 nothing
 - `ant_hash` also covers the key and the shares of the first two slots, and with key 45 on those of the other six.
 - Stat 25 (`ant_read_stats` with room for 26) is the colony's share in the last tick: 1 with key 37 off.
 
+## Two harvests (key 38)
+
+The rule is ours and simplified. Numbers and limits: [two-harvests.md](research/two-harvests.md).
+
+- **Kinds.** Every food heap, carried load and stored meal is of kind 0 or 1. At key 38 = 1 kind 0 harms, at 2 kind 1 harms, at 3 neither does. Before the first step the key takes 0 to 3; after it, it only changes between 1 and 2, which swaps the harmful food.
+- **Heaps.** The engine's own first heaps come in pairs, one near each nest, and the pairs take turns. New food (key 2) and tool 1 take turns too. Tools 7 and 8 name the kind. A dropped load keeps its kind and joins only a heap of that kind.
+- **Stores.** Half of each starting store is kind 1. A store counts both kinds. A grown ant's meal is of one kind, drawn with the two kinds' shares of the store, so an ant can't pick inside the nest. A kind with too little for the meal gives way to the other if that one has more. Brood takes both kinds by their shares and is not harmed.
+- **A harmful meal** fills 6 tenths of what a good meal fills and takes 300 ticks (10 s) of the ant's life.
+- **Old age.** With the key on, a death at the end of the life span counts as old age (stats 20) only if the ant lived 9 tenths of its own span.
+- **Books.** Heaps, loads and stores balance with added less eaten and lost, for each kind on its own. With key 38 at 0 the hash is that of an engine without it.
+- **With hunger (key 37).** No rule of its own: the colony's share sets how full a meal is, and the meal is of one kind as above.
+- **With new nests (key 45).** Each nest's store has its own share of the two kinds. Food that moves between nests takes the store's shares with it: what a party carries out or brings back. A party on the move eats from the food it carries by the same meal rule. The food a queen costs is taken from both kinds by their shares. The store of a nest that ends lies on the ground as one heap of each kind.
+
 ## War (key 40)
 
 Part of steps 3 and 5 of [defence.md](defence.md). It lives in `core/war.blood`. In a world that started with one colony key 40 does nothing.
@@ -349,7 +369,7 @@ Part of steps 3 and 5 of [defence.md](defence.md). It lives in `core/war.blood`.
 
 Step 3 of [defence.md](defence.md). It lives in `core/beetle.blood` and shares the spider's slots, courage, holding and hash.
 
-- Visitor input `kind` 10 releases a beetle at x, y. Spiders and beetles together are at most 8; kinds 7 to 9 are refused.
+- Visitor input `kind` 10 releases a beetle at x, y. Spiders and beetles together are at most 8; kind 9 is refused.
 - In `ant_read_creatures` its kind is 2, health is of 200, and the last float is the brood it has eaten.
 - It walks 0.9 units a tick to the nearest nest with 100 or more adults, less 12% for every ant holding it, at least 15%. With no such nest it wanders. It does not walk into walls.
 - At the nest it eats one egg, larva or pupa a second, unless 8 or more hold it.
@@ -366,6 +386,14 @@ Step 3 of [defence.md](defence.md). It lives in `core/beetle.blood` and shares t
 - **Raids** reach any nest of the other side. A queen still walking has no nest.
 - **The beetle** goes for the nearest nest with 100 or more adults, a daughter's too. It does not go for a walking queen's party.
 - **A hungry fighter** (key 37) is slower, when it charges and when it runs, as in all its walking. Courage and bites do not change.
+
+## War and the beetle with two harvests (key 38)
+
+- **Fighting.** The kind of food an ant carries, or has eaten, changes nothing in its courage, its bites or what the beetle does.
+- **Loads.** A load dropped by a bitten ant keeps its kind. A load that goes into the store counts as its own kind.
+- **Raids.** The raider can't pick: the food it takes is of one kind, drawn with the two kinds' shares of the store, or of the other kind if that one has less than 1. A raid is not counted as a pick-up.
+- **Healing** takes both kinds from the store by their shares, as brood does, and harms nobody.
+
 
 ## Founding (key 45)
 

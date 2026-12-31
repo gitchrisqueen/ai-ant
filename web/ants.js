@@ -32,6 +32,7 @@ flat out float v_cell;
 flat out float v_colony;
 flat out float v_selected;
 flat out float v_seed;
+flat out float v_second;
 flat out float v_alpha;
 
 void main() {
@@ -84,6 +85,7 @@ void main() {
   v_colony = float(colony);
   v_selected = float((flags >> 3) & 1);
   v_seed = seed ? 1.0 : 0.0;
+  v_second = seed ? float((flags >> 10) & 1) : 0.0;
   v_alpha = state == 2 ? max(u_rest, v_selected) : 1.0;
 
   vec2 clip = vec2(
@@ -103,6 +105,7 @@ flat in float v_cell;
 flat in float v_colony;
 flat in float v_selected;
 flat in float v_seed;
+flat in float v_second;
 flat in float v_alpha;
 
 uniform sampler2D u_field;
@@ -112,6 +115,8 @@ uniform vec3 u_cols[8];    // one per colony slot
 uniform vec3 u_oval;       // the mark of every second colony
 uniform vec3 u_seedFill;
 uniform vec3 u_seedEdge;
+uniform vec3 u_seed2Fill;
+uniform vec3 u_seed2Edge;
 uniform vec3 u_ground;
 uniform vec3 u_reticle;
 uniform float u_closeMix;  // 0 field sheet, 1 close sheet
@@ -184,6 +189,15 @@ void main() {
     outColor = vec4(0.0, 0.0, 0.0, a * inside() * 0.22 * v_alpha);
     return;
   }
+  if (v_second > 0.5) {
+    // The second food of Two harvests: a diamond, not the sheet's seed
+    vec2 p = v_uv - 0.5;
+    float d = abs(p.x) / 0.40 + abs(p.y) / 0.31;
+    float shape = (1.0 - smoothstep(0.9, 1.0, d)) * v_alpha;
+    if (shape < 0.004) discard;
+    outColor = vec4(mix(u_seed2Fill, u_seed2Edge, smoothstep(0.55, 0.85, d)), 1.0) * shape;
+    return;
+  }
   bool seed = v_seed > 0.5;
   vec3 base = seed ? u_seedFill : u_cols[int(v_colony + 0.5)];
   vec4 c = vec4(0.0);
@@ -208,6 +222,7 @@ void main() {
 const UNIFORMS = [
   "u_view", "u_blend", "u_length", "u_stride", "u_still", "u_rest", "u_seedScale", "u_offset",
   "u_field", "u_close", "u_small", "u_cols", "u_oval", "u_seedFill", "u_seedEdge",
+  "u_seed2Fill", "u_seed2Edge",
   "u_ground", "u_reticle", "u_closeMix", "u_shine", "u_rim", "u_shadow", "u_gain", "u_farRim",
 ];
 
@@ -284,7 +299,7 @@ export function createAntPass(gl, maxAnts) {
           gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
           gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
         }
-        n = motion.pack(ants, antCount, view, length * 1.5, selected, rest > 0, data);
+        n = motion.pack(ants, antCount, view, length * 1.5, selected, rest > 0, data, frame.antKinds);
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * PACKED);
       }
@@ -315,6 +330,8 @@ export function createAntPass(gl, maxAnts) {
       gl.uniform3fv(u.u_oval, pal.oval);
       gl.uniform3fv(u.u_seedFill, pal.foodFill);
       gl.uniform3fv(u.u_seedEdge, pal.foodEdge);
+      gl.uniform3fv(u.u_seed2Fill, pal.food2Fill);
+      gl.uniform3fv(u.u_seed2Edge, pal.food2Edge);
       gl.uniform3fv(u.u_ground, pal.ground);
       gl.uniform3fv(u.u_reticle, pal.reticle);
       gl.uniform1f(u.u_closeMix, closeMix);

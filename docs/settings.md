@@ -238,22 +238,6 @@ How much stored food an adult ant eats to go from no energy to 100%. It starts a
 | start (0.25) | 1598.1 ± 76.6 | 10211.3 ± 242.1 | 5638.4 ± 217 |
 | high (1) | 650.7 ± 81.3 | 10100.2 ± 414.3 | 4026.7 ± 193.9 |
 
-### Slow with little energy
-
-At 1, when there is little stored food, each ant eats less. An ant with little energy is less fast at walking and digging. It is off at 0. The page starts new colonies with it on.
-
-- **Id:** `hunger`, key 37
-- **Range:** 0 to 1. It starts at 0.
-- **Outside the range:** A value outside is refused.
-- **Applies to:** The whole world. Only before the first step.
-- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
-- **Turn it up:** Not measured.
-- **Turn it down:** Not measured.
-- **Costs:** Not measured.
-- **Watch for:** Look at what the page shows about how fed each colony is. There are four in all.
-- **Works together with:** Price on energy, New food appearing
-- **How we know:** Not measured.
-
 ### Walking in and out
 
 At 1, ants walk into the nest and out of it, and do not jump. A load counts only when it is carried inside. It is off at 0. The page starts new colonies with it on.
@@ -357,6 +341,37 @@ The number of seconds from one spider that comes on its own to the next. It is a
 - **Costs:** Not measured.
 - **Watch for:** Count how often a spider comes.
 - **Works together with:** First spider on its own, Spider
+- **How we know:** Not measured.
+
+### Slow with little energy
+
+At 1, when there is little stored food, each ant eats less. An ant with little energy is less fast at walking and digging. It is off at 0. The page starts new colonies with it on.
+
+- **Id:** `hunger`, key 37
+- **Range:** 0 to 1. It starts at 0.
+- **Outside the range:** A value outside is refused.
+- **Applies to:** The whole world. Only before the first step.
+- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
+- **Turn it up:** Not measured.
+- **Turn it down:** Not measured.
+- **Costs:** Not measured.
+- **Watch for:** Look at what the page shows about how fed each colony is. There are four in all.
+- **Works together with:** Price on energy, New food appearing
+- **How we know:** Not measured.
+
+### Two harvests
+
+At 0, there is one food. At 1 or 2, there are two kinds of food and one of them makes ants ill. A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. The page chooses 1 or 2 and does not tell you which. After the start, only 1 and 2 can change into each other.
+
+- **Id:** `harvests`, key 38
+- **Range:** 0 to 3. It starts at 0.
+- **Outside the range:** A value outside is refused.
+- **Applies to:** The whole world. Only before the first step.
+- **Turn it up:** Not measured.
+- **Turn it down:** Not measured.
+- **Costs:** Not measured.
+- **Watch for:** The page shows if a colony is ill. See how long its ants live and how large it stays.
+- **Works together with:** Price on energy
 - **How we know:** Not measured.
 
 ### Colonies at war
@@ -1025,7 +1040,7 @@ Simulation file (SHA-256): `84b44c405bf09e45fc29bd1ac090597c14e615351f2970b10c7e
 - Pairs of settings.
 - Values between the tested ones.
 - Two colonies, other field sizes and longer runs.
-- These entries: Who breeds, Slow with little energy, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Colonies at war, A strong nest starts a new nest, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Beetle, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
+- These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Slow with little energy, Two harvests, Colonies at war, A strong nest starts a new nest, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Beetle, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
 
 ## Pass test with AI assistants
 

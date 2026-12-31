@@ -100,6 +100,22 @@ pub fn ant_read_stats(handle: u64, colony: u32, mut out: [f32]) -> u32 {
     read_stats_into(w, colony, mut out[0u64..len])
 }
 
+@export("ant_read_kinds")
+pub fn ant_read_kinds(handle: u64, what: u32, mut out: [u8]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    harvest_read_kinds(w, what, mut out[0u64..len])
+}
+
+@export("ant_read_harvest")
+pub fn ant_read_harvest(handle: u64, colony: u32, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    harvest_read(w, colony, mut out[0u64..len])
+}
+
 @export("ant_read_genes")
 pub fn ant_read_genes(handle: u64, ant_id: u32, mut out: [f32]) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
@@ -327,7 +343,14 @@ priv fn apply_input(mut w: World, kind: u32, x: f32, y: f32, value: f32) -> bool
         // A heap below 1 cannot give a load, so it is never created.
         if value < 1.0f32 { return false }
         let amount = if value > MAX_HEAP { MAX_HEAP } else { value }
-        return add_thing(mut w, THING_FOOD, cx, cy, amount, -1i8)
+        let turn = harvest_turn(mut w)
+        return harvest_add(mut w, cx, cy, amount, -1i8, turn)
+    }
+    if kind == 7u32 || kind == 8u32 {
+        // Add food of a named kind: 7 is kind 0, and 8 is kind 1.
+        if value < 1.0f32 || w.harvest.mode == 0u8 { return false }
+        let amount = if value > MAX_HEAP { MAX_HEAP } else { value }
+        return harvest_add(mut w, cx, cy, amount, -1i8, if kind == 7u32 { 0u8 } else { 1u8 })
     }
     if kind == 2u32 {
         return add_wall(mut w, cx, cy, clamp_f32(value, 4.0f32, 200.0f32))
@@ -518,6 +541,9 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
         w.hunger = value == 1.0f32
         return true
     }
+    if key == 38u32 {
+        return harvest_set(mut w, value)
+    }
     false
 }
 
@@ -670,6 +696,8 @@ priv fn compute_hash(w: World) -> u64 {
         h = hash_f32(h, w.share[0])
         h = hash_f32(h, w.share[1])
     }
+    // Likewise key 38.
+    if w.harvest.mode != 0u8 { h = harvest_hash(w, h) }
     // Likewise key 45, with the shares of the other six slots when key 37 is on too.
     if w.found.mode != FOUND_OFF {
         h = found_hash(w, h)

@@ -27,6 +27,7 @@ export const GLOSSARY = [
       setting("spider-sense"),
       setting("spider-first"),
       setting("spider-every"),
+      setting("harvests"),
       setting("war"),
       setting("beetle"),
       setting("founding"),
