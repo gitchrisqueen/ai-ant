@@ -207,6 +207,12 @@ for (const [name, jobs] of [
   });
 }
 
+test("an answer of more than 1 MiB is read to its end", () => {
+  const host = server();
+  host.set({ runs: [7, 6].map((id) => ({ ...release(id), padding: "x".repeat(1024 * 1024) })) });
+  assert.match(host.run(), /OK {3}stop switch: opened a stop issue for run 6/);
+});
+
 test("a newer run that passed, or runs that deployed nothing, open nothing", () => {
   for (const jobs of [{ 8: passedRun, 6: failedRun }, { 8: idle }, {}]) {
     const host = server({ jobs });

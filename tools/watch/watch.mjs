@@ -175,7 +175,11 @@ export async function get(url, { token = process.env.GITHUB_TOKEN, request = fet
   return response.json();
 }
 
-const runGh = (args) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30_000 });
+// 100 runs are more than 1 MiB of JSON, which is where Node stops reading unless it is told otherwise (ENOBUFS).
+const runGh = (args) =>
+  execFileSync("gh", args, {
+    encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30_000, maxBuffer: 64 * 1024 * 1024,
+  });
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const acting = process.argv.includes("--act");
