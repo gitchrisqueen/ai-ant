@@ -22,13 +22,19 @@ const SAMPLE_TICKS = 30;
 // Where the seeds of one cell lie, from its middle, in cells: the first is the only seed of a cell with one.
 export const PILE = [[0, 0.1], [-0.36, 0.22], [0.36, 0.2], [-0.18, -0.16], [0.2, -0.2], [-0.42, -0.2], [0.44, -0.16], [0, -0.42]];
 
-/** One seed, pointed and shaded, added to the path of `ctx` and painted. */
-export function drawSeed(ctx, x, y, r, angle) {
-  ctx.fillStyle = SEED_FILL;
-  ctx.strokeStyle = SEED_EDGE;
+/** One seed, pointed and shaded, added to the path of `ctx` and painted. `second` (colours): a diamond instead. */
+export function drawSeed(ctx, x, y, r, angle, second) {
+  ctx.fillStyle = second ? second.fill : SEED_FILL;
+  ctx.strokeStyle = second ? second.edge : SEED_EDGE;
   ctx.lineWidth = r * 0.3;
   ctx.beginPath();
-  ctx.ellipse(x, y, r, r * 0.66, angle, 0, TAU);
+  if (second) {
+    ctx.moveTo(x - r, y);
+    ctx.lineTo(x, y - r * 0.8);
+    ctx.lineTo(x + r, y);
+    ctx.lineTo(x, y + r * 0.8);
+    ctx.closePath();
+  } else ctx.ellipse(x, y, r, r * 0.66, angle, 0, TAU);
   ctx.fill();
   ctx.stroke();
 }

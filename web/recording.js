@@ -30,6 +30,8 @@ export const SETTINGS = {
   34: { lo: 10, hi: 300, first: true, missing: 70, startOnly: true },
   35: { lo: 0, hi: 3600, whole: true, first: true, missing: 0, startOnly: true },
   36: { lo: 0, hi: 3600, whole: true, first: true, missing: 0, startOnly: true },
+  // Two harvests (harvest.js). A command may swap the food that harms.
+  38: { lo: 0, hi: 3, whole: true, missing: 0 },
   // The colonies at war (fights.js).
   40: { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true },
   // A nest splits (founding.js). The engine takes 0 and 2.
@@ -136,7 +138,7 @@ function commandError(c, start, size) {
     const value = animal
       ? typeof c.value === "number" && Math.fround(c.value) > 0 && Number.isFinite(Math.fround(c.value))
       : within(c.value, 0, 1000);
-    const ok = (whole(c.kind, 1, 6) || c.kind === 10) && within(c.x, 0, size.width) && within(c.y, 0, size.height) && value;
+    const ok = (whole(c.kind, 1, 8) || c.kind === 10) && within(c.x, 0, size.width) && within(c.y, 0, size.height) && value;
     return ok ? null : "has a value out of range";
   }
   return "is of an unknown kind";

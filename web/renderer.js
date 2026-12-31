@@ -5,8 +5,9 @@ import { WORLD_W, WORLD_H, FIELD_W, FIELD_H, ANT_STRIDE, THING_STRIDE } from "./
 import { createProgram, uniforms } from "./gl.js";
 import { createAntPass } from "./ants.js";
 import { createGroundPass } from "./ground.js";
-import { createFoodPass, heapRadius, MAX_GRAINS } from "./food.js";
+import { createFoodPass, diamondReach, heapRadius, MAX_GRAINS } from "./food.js";
 import { createLabels } from "./labels.js";
+import { SECOND_FOOD } from "./harvest.js";
 import { createFightLayer } from "./fights.js";
 import { COLONY_COLORS } from "./founding.js";
 import { createSpiderLayer } from "./spider.js";
@@ -127,6 +128,15 @@ function createWallCache() {
   };
 }
 
+/** The second food of Two harvests, in 2D: a diamond added to the path. */
+function diamond(g, x, y, r) {
+  g.moveTo(x - r, y);
+  g.lineTo(x, y - r * 0.8);
+  g.lineTo(x + r, y);
+  g.lineTo(x, y + r * 0.8);
+  g.closePath();
+}
+
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
 // Theme palettes (calm nature documentary: warm mineral paper in light, deep forest loam in dark)
@@ -186,13 +196,17 @@ const PALETTES = {
 const SPRITE_COLORS = {
   light: {
     antA: hex("#7A2508"), antB: hex("#0A3A5E"), oval: hex("#CFE6F5"), ground: hex("#EFE7D8"),
-    foodFill: hex("#C9B24A"), foodEdge: hex("#6B5E12"), reticle: [0.15, 0.13, 0.11], rim: 0.75, gain: 1, farRim: 0.4,
+    foodFill: hex("#C9B24A"), foodEdge: hex("#6B5E12"),
+    food2Fill: hex(SECOND_FOOD.light.fill), food2Edge: hex(SECOND_FOOD.light.edge),
+    reticle: [0.15, 0.13, 0.11], rim: 0.75, gain: 1, farRim: 0.4,
     fillA: hex("#E8853F"), fillB: hex("#4E9BD1"), mark: 0.45,
     cols: new Float32Array(COLONY_COLORS.light.flatMap((c) => [...hex(c)])),
   },
   dark: {
     antA: hex("#FFB27A"), antB: hex("#8FD3FF"), oval: hex("#0A3A5E"), ground: hex("#151815"),
-    foodFill: hex("#D8C65A"), foodEdge: hex("#4A4210"), reticle: [0.95, 0.92, 0.84], rim: 0.95, gain: 0.84, farRim: 1,
+    foodFill: hex("#D8C65A"), foodEdge: hex("#4A4210"),
+    food2Fill: hex(SECOND_FOOD.dark.fill), food2Edge: hex(SECOND_FOOD.dark.edge),
+    reticle: [0.95, 0.92, 0.84], rim: 0.95, gain: 0.84, farRim: 1,
     fillA: hex("#B4501A"), fillB: hex("#1F6A9E"), mark: 0.55,
     cols: new Float32Array(COLONY_COLORS.dark.flatMap((c) => [...hex(c)])),
   },
@@ -741,24 +755,36 @@ function createCanvas2DRenderer(canvas) {
     return pat;
   }
 
-  function heapSprite(grains, scale, theme, pal) {
-    const key = `${grains} ${scale.toFixed(2)} ${theme}`;
+  function heapSprite(grains, scale, theme, pal, second) {
+    const key = `${grains} ${scale.toFixed(2)} ${theme} ${second}`;
     let sprite = heaps.get(key);
     if (sprite) return sprite;
     if (heaps.size > 64) heaps.clear();
-    const half = heapRadius(grains) + 3;
+    const half = heapRadius(grains) * (second ? 1.25 : 1) + 3;
     sprite = document.createElement("canvas");
     sprite.width = sprite.height = Math.max(1, Math.round(half * 2 * scale));
     const g = sprite.getContext("2d");
     g.scale(sprite.width / (half * 2), sprite.width / (half * 2));
-    g.fillStyle = rgbCss(pal.food);
-    g.strokeStyle = rgbCss(pal.foodEdge);
+    g.fillStyle = second ? SECOND_FOOD[theme === "dark" ? "dark" : "light"].fill : rgbCss(pal.food);
+    g.strokeStyle = second ? SECOND_FOOD[theme === "dark" ? "dark" : "light"].edge : rgbCss(pal.foodEdge);
     g.lineWidth = 0.6;
     for (let i = grains - 1; i >= 0; i--) {
-      const r = 2 * Math.sqrt(i + 0.5);
+      const a = i * 2.39996;
+      const r = 2 * Math.sqrt(i + 0.5) * (second ? diamondReach(a) : 1);
       g.beginPath();
-      g.ellipse(half + r * Math.cos(i * 2.39996), half + r * Math.sin(i * 2.39996), 2.2, 1.5, i, 0, Math.PI * 2);
+      const x = half + r * Math.cos(a), y = half + r * Math.sin(a);
+      if (second) diamond(g, x, y, 2.4);
+      else g.ellipse(x, y, 2.2, 1.5, i, 0, Math.PI * 2);
       g.fill();
+      g.stroke();
+    }
+    if (second) {
+      g.lineWidth = Math.max(2.5, 2 / scale);
+      g.beginPath();
+      const d = half - g.lineWidth;
+      g.moveTo(half - d, half);
+      for (const [x, y] of [[half, half - d], [half + d, half], [half, half + d]]) g.lineTo(x, y);
+      g.closePath();
       g.stroke();
     }
     heaps.set(key, sprite);
@@ -914,8 +940,8 @@ function createCanvas2DRenderer(canvas) {
         const size = things[o + 3];
         const colony = things[o + 4];
         if (kind === 1) {
-          const heap = heapSprite(Math.min(MAX_GRAINS, Math.floor(size)), sx, theme, pal);
-          const half = heapRadius(size) + 3;
+          const heap = heapSprite(Math.min(MAX_GRAINS, Math.floor(size)), sx, theme, pal, frame.thingKinds?.[i] === 2);
+          const half = heapRadius(size) * (frame.thingKinds?.[i] === 2 ? 1.25 : 1) + 3;
           ctx.drawImage(heap, x - half, y - half, half * 2, half * 2);
         } else if (kind === 3) {
           ctx.fillStyle = rgbCss(pal.nestFill, 0.96);
@@ -961,9 +987,11 @@ function createCanvas2DRenderer(canvas) {
         ctx.fill();
 
         if (state > 0.5 && state < 1.5) {
-          ctx.fillStyle = morselCss;
+          const second = frame.antKinds?.[i] === 2;
+          ctx.fillStyle = second ? SECOND_FOOD[theme === "dark" ? "dark" : "light"].fill : morselCss;
           ctx.beginPath();
-          ctx.arc(x + cos * 3.7, y + sin * 3.7, 1.35 * scale, 0, Math.PI * 2);
+          if (second) diamond(ctx, x + cos * 3.7, y + sin * 3.7, 1.9 * scale);
+          else ctx.arc(x + cos * 3.7, y + sin * 3.7, 1.35 * scale, 0, Math.PI * 2);
           ctx.fill();
         }
       }

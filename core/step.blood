@@ -536,6 +536,7 @@ priv fn step_one_tick(mut w: World) {
             } else if dnx * dnx + dny * dny <= NEST_RADIUS * NEST_RADIUS {
                 w.food_stored[cu] += 1.0f64
                 w.total_delivered[cu] += 1.0f64
+                harvest_store(mut w, cu, w.harvest.load[i])
                 w.ant_state[i] = STATE_SEARCH
                 w.ant_fresh[i] = 1.0f32
                 w.ant_wall_timer[i] = 0u8
@@ -562,6 +563,7 @@ priv fn step_one_tick(mut w: World) {
                 depleted = true
             }
             w.ant_state[ai] = STATE_CARRY
+            harvest_pick(mut w, ai, fi)
             w.ant_fresh[ai] = 1.0f32
             w.ant_wall_timer[ai] = 0u8
             w.ant_wall_side[ai] = 0i8
@@ -687,7 +689,12 @@ priv fn step_lifecycle(
         // Refill energy in nest: a full tank costs 0.25 food, or what key 25 says.
         // With key 37 a meal fills only up to the colony's share.
         let fill = w.share[cu]
-        if !held && in_nest && e < 0.7f32 && e < fill && w.food_stored[cu] > 0.0f64 {
+        if !held && in_nest && e < 0.7f32 && e < fill && w.food_stored[cu] > 0.0f64 && w.harvest.mode != 0u8 {
+            // Key 38: the meal is of one kind, and a harmful one fills less and takes some of the ant's life.
+            let (fed, lost) = harvest_meal(mut w, i, cu, e, fill)
+            e = fed
+            age += lost
+        } else if !held && in_nest && e < 0.7f32 && e < fill && w.food_stored[cu] > 0.0f64 {
             let need = fill - (if e < 0.0f32 { 0.0f32 } else { e })
             let cost = need.to_f64() * w.meal.to_f64()
             if w.food_stored[cu] >= cost {
@@ -706,7 +713,7 @@ priv fn step_lifecycle(
         if !held && (if w.dig.walk { inside } else { st == STATE_NEST }) { war_heal(mut w, i, cu) }
 
         if !held && (e <= 0.0f32 || age >= w.ant_max_age[i]) {
-            if age >= w.ant_max_age[i] { w.old_age_deaths[cu] += 1u32 }
+            if age >= w.ant_max_age[i] && harvest_full_life(w, i, age) { w.old_age_deaths[cu] += 1u32 }
             if st != STATE_NEST && col_outside[cu] > 0u32 {
                 col_outside[cu] -= 1u32
             }
@@ -839,6 +846,7 @@ priv fn step_lifecycle(
                 // The last bite takes the rounding remainder, so 540 bites make a whole larva.
                 let ask = if want + 0.000001f64 < rem_food { want } else { rem_food }
                 let eaten = if w.food_stored[cu] < ask { w.food_stored[cu] } else { ask }
+                harvest_brood(mut w, cu, eaten)
                 w.food_stored[cu] -= eaten
                 w.brood_food[b] += eaten
                 w.food_eaten += eaten
@@ -954,6 +962,7 @@ priv fn hatch_brood(mut w: World, b: u64) {
     w.ant_gen[idx] = gen
     w.ant_wall_side[idx] = 0i8
     w.ant_wall_timer[idx] = 0u8
+    harvest_born(mut w, idx)
 
     let dst = idx * GENES
     let src = b * GENES
@@ -1106,7 +1115,8 @@ priv fn step_food_spawn(mut w: World) {
         if ok {
             w.rng = world_rng_next(w.rng)
             let amt = 80.0f32 + rng_u01(w.rng) * 80.0f32
-            let _ = add_thing(mut w, THING_FOOD, fx, fy, amt, -1i8)
+            let kind = harvest_turn(mut w)
+            let _ = harvest_add(mut w, fx, fy, amt, -1i8, kind)
             return
         }
     }

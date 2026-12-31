@@ -51,6 +51,7 @@ Some of these have had a part built since they were written. The [specification]
 | [`research/fights.md`](research/fights.md) | The seven lines and the battle tick times, with engine and command |
 | [`research/fights-battle.mjs`](research/fights-battle.mjs) | Tick time in one large battle |
 | [`research/rules-table.md`](research/rules-table.md) | Which rule each behaviour needs. The claim that every rule is needed failed |
+| [`research/two-harvests.md`](research/two-harvests.md) | A food that harms: what it costs a fixed plan |
 | [`research/strategies.md`](research/strategies.md) | Do if-then rules earn more than one fixed setup? Alone, a little; side by side, not clearly |
 | [`research/benchmark-plan.md`](research/benchmark-plan.md) | The plan for a benchmark: can a model write the rules for a colony in advance? With the first plan, which failed its own test |
 | [`research/hunger.md`](research/hunger.md) | Hungry ants slow down (key 37): the rule, the famine test and its limits |

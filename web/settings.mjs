@@ -106,14 +106,6 @@ export const SETTINGS = Object.freeze([
     works: ["outside", "new-food"],
   },
   {
-    id: "hunger", term: "hunger", name: "Slow with little energy", kind: "world", key: 37,
-    range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
-    set: ONLY_PROGRAM,
-    means: "At 1, when there is little stored food, each ant eats less. An ant with little energy is less fast at walking and digging. It is off at 0. The page starts new colonies with it on.",
-    watch: "Look at what the page shows about how fed each colony is. There are four in all.",
-    works: ["meal-price", "new-food"],
-  },
-  {
     id: "walking", term: "walking", name: "Walking in and out", kind: "world", key: 31,
     range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START, low: 0, high: 1,
     needs: "digging", controls: ["nest-dig"],
@@ -165,6 +157,25 @@ export const SETTINGS = Object.freeze([
       + " Living Colony starts with 240.",
     watch: "Count how often a spider comes.",
     works: ["spider-first", "spider"],
+  },
+  {
+    id: "hunger", term: "hunger", name: "Slow with little energy", kind: "world", key: 37,
+    range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
+    set: ONLY_PROGRAM,
+    means: "At 1, when there is little stored food, each ant eats less. An ant with little energy is less fast at walking and digging. It is off at 0. The page starts new colonies with it on.",
+    watch: "Look at what the page shows about how fed each colony is. There are four in all.",
+    works: ["meal-price", "new-food"],
+  },
+  {
+    id: "harvests", term: "harvests", name: "Two harvests", kind: "world", key: 38,
+    range: [0, 3], choices: [0, 1, 2, 3], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
+    controls: ["check-harvest", "btn-harvest-swap"],
+    means: "At 0, there is one food. At 1 or 2, there are two kinds of food and one of them makes ants ill. "
+      + "A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. "
+      + "The page chooses 1 or 2 and does not tell you which. "
+      + "After the start, only 1 and 2 can change into each other.",
+    watch: "The page shows if a colony is ill. See how long its ants live and how large it stays.",
+    works: ["meal-price"],
   },
   {
     id: "war", term: "war", name: "Colonies at war", kind: "world", key: 40,

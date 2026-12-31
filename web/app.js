@@ -43,6 +43,7 @@ import { mountAiSetup } from "./ai-setup.js";
 import { mountRounds } from "./arena-rounds.js";
 import { GENE_LABELS, drawPopulationChart, createKinds, drawRecoveryChart } from "./charts.js";
 import { createNestView } from "./nest.js";
+import { createHarvest, pickHarvestKeys, SECOND_FOOD } from "./harvest.js";
 import { usage } from "./usage.js";
 
 const TICK_MS = 1000 / 30;
@@ -187,7 +188,7 @@ async function boot() {
     // other number here would start the two colonies unequal.
     keys: startKeys(),
     visits: { ...LIVING_VISITS }, // the visitor's choice for a new colony: keys 34 to 36
-    fileVisits: null, // a recording's own keys 34 to 36, for the world it is about to make
+    fileVisits: null, // a recording's own keys 34 to 36 and 38, for the world it is about to make
     war: false, // the visitor's choice for a new colony: key 40
     fileWar: null, // a recording's own key 40, likewise
     founding: false, // the visitor's choice for a new colony: key 45, a nest splits
@@ -296,7 +297,10 @@ async function boot() {
       adults: customStartAdults ?? state.startAdults,
       keys: {
         ...(loaded.isStandin && !saved ? withNest(state.keys, dig) : withLiving(withNest(state.keys, dig), saved)),
-        ...(loaded.isStandin ? {} : { ...(fromFile ?? visitKeys(state.visits)), ...foundingKeys(state.founding) }),
+        ...(loaded.isStandin ? {} : {
+          ...(fromFile ?? { ...visitKeys(state.visits), ...harvest.keys(state.seed) }),
+          ...foundingKeys(state.founding),
+        }),
         ...(war ? { [WAR_KEY]: 1 } : {}),
       },
     };
@@ -402,6 +406,11 @@ async function boot() {
     }
     // With key 45 the first colony may die while its daughters live
     colonyEnd.check(w, state.colonies, !state.watch && !state.replay && !state.colonyRows);
+    state.kinds = harvest.look(w, {
+      colonies: state.colonies, alive: [stats0[1], stats1[1]], nests: state.colonyRows,
+      tick: state.worldTick, worldEpoch: state.worldEpoch,
+      thingsBuf, thingCount: state.lastThingCount, antsBuf, antCount: state.lastAntCount,
+    });
     state.stale = false;
     state.version++;
   }
@@ -593,6 +602,7 @@ async function boot() {
       stats1,
       antsBuf,
       antCount: state.lastAntCount,
+      secondLoads: state.kinds?.secondLoads,
       things: thingsBuf,
       thingCount: state.lastThingCount,
       fights: fights.view(state.world),
@@ -1121,6 +1131,19 @@ async function boot() {
     });
   }
   if (loaded.isStandin) checkFounding.disabled = foundingRestart.disabled = true;
+  const harvest = createHarvest(document, {
+    swap: (mode) => {
+      command({ type: "set", colony: 0, key: 38, value: mode });
+      readAllBuffers();
+    },
+    restart: () => {
+      if (!takeSeed()) return;
+      createFreshWorld();
+      sheetStatus.textContent = "";
+      requestAnimationFrame(() => (sheetStatus.textContent = "The colony restarted with this choice."));
+    },
+  });
+  if (loaded.isStandin) harvest.disable();
   const visitsRestart = byId("btn-visits-restart");
   visitsRestart.addEventListener("click", () => {
     if (!takeSeed()) return;
@@ -1178,7 +1201,14 @@ async function boot() {
       const radius = kind === 1 ? clamp(2 * Math.sqrt(thingsBuf[o + 3]), 4, 40) : thingsBuf[o + 3];
       ctx.fillStyle = kind === 1 ? colour("--accent-food") : kind === 2 ? colour("--muted") : colonies[thingsBuf[o + 4]];
       ctx.beginPath();
-      ctx.arc(thingsBuf[o + 1] * k, thingsBuf[o + 2] * k, Math.max(1.5, radius * k), 0, Math.PI * 2);
+      const x = thingsBuf[o + 1] * k, y = thingsBuf[o + 2] * k, r = Math.max(1.5, radius * k);
+      if (state.kinds?.things[i] === 2) {
+        ctx.fillStyle = SECOND_FOOD[theme === "dark" ? "dark" : "light"].fill;
+        ctx.moveTo(x - r * 1.3, y);
+        ctx.lineTo(x, y - r);
+        ctx.lineTo(x + r * 1.3, y);
+        ctx.lineTo(x, y + r);
+      } else ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
     }
     for (let i = 0; i < state.lastAntCount; i++) {
@@ -1303,11 +1333,12 @@ async function boot() {
       }
       return;
     }
-    const kind = TOOL_TO_KIND[state.tool];
+    let kind = TOOL_TO_KIND[state.tool];
     if (!kind) return;
     // For food, value is amount; for others, value is radius
     const val = kind === 1 ? state.brushValue * 4 : state.brushValue;
     const removes = state.tool === "remove-ants";
+    if (state.tool === "food") kind = harvest.foodKind(kind);
     const ants = removes ? state.world.readAnts(antsBuf) : 0;
     const ok = command({ type: "input", kind, x: wx, y: wy, value: val });
     // A drag calls this many times. The same text again changes nothing on the screen.
@@ -1686,7 +1717,7 @@ async function boot() {
     for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
     showStart(saved.start);
     const address = location.href;
-    state.fileVisits = pickVisitKeys(saved.start.keys);
+    state.fileVisits = { ...pickVisitKeys(saved.start.keys), ...pickHarvestKeys(saved.start.keys) };
     state.fileWar = saved.start.keys[WAR_KEY] === 1;
     state.founding = foundingOf(saved.start.keys);
     createFreshWorld(saved.start.adults, saved.start.keys); // the keys the file holds, no others
@@ -2655,15 +2686,16 @@ async function boot() {
   // Desktop: field, nest, tools, colonies. Tablet: tools before the nest. Phone: the other tools come last.
   // app.js moves parts of the top bar between widths, so the sheet's inert parts are set again afterwards
   function placeStage() {
-    const [tools, nest, colonies, quickbar, matchFoot, frame] = ["#field-tools", "#nest-panel", "#colony-strip", "#quickbar", "#watch-foot", ".stage-frame"]
+    const [tools, nest, colonies, quickbar, matchFoot, harvestBar, frame] = ["#field-tools", "#nest-panel", "#colony-strip", "#quickbar",
+      "#watch-foot", "#harvest-panel", ".stage-frame"]
       .map((q) => document.querySelector(q));
     if (phoneScreen.matches) {
-      frame.after(quickbar, breakBar, matchFoot, firstSteps, nest, colonies, tools);
+      frame.after(quickbar, harvestBar, breakBar, matchFoot, firstSteps, nest, colonies, tools);
     } else if (wideScreen.matches) {
       frame.before(firstSteps);
-      frame.after(nest, matchFoot, tools, breakBar, quickbar, colonies);
+      frame.after(nest, matchFoot, tools, harvestBar, breakBar, quickbar, colonies);
     } else {
-      frame.after(matchFoot, firstSteps, tools, breakBar, quickbar, nest, colonies);
+      frame.after(matchFoot, firstSteps, tools, harvestBar, breakBar, quickbar, nest, colonies);
     }
     // On a phone the modes show under Menu, so they come after it in the page too
     const modes = document.querySelector(".mode-nav");
@@ -2819,6 +2851,8 @@ async function boot() {
       timeSec: state.frozen ? state.worldTick / 30 : now * 0.001,
       quality: DRAWING_QUALITY[drawingQuality],
       spiders: spiders.view(state.world),
+      thingKinds: state.kinds?.things,
+      antKinds: state.kinds?.ants,
       fights: fights.view(state.world),
     });
     const renderElapsed = performance.now() - renderStart;
