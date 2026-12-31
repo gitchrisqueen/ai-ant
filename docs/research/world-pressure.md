@@ -1,6 +1,6 @@
 # Do the world's pressures work together?
 
-Exploratory, 2026-12-31. The owner's idea: features that failed or gained little alone may, together, make a world that
+Exploratory, 2026-12-31 (UTC, as every date here). The owner's idea: features that failed or gained little alone may, together, make a world that
 high numbers alone can't win. And behaviour should come from what ants find out by acting.
 
 **Answer: not convinced for more pressures of the kind we have. The idea needs a hidden rule, not more hardship.**
@@ -29,12 +29,13 @@ none of them was in the pilot.
   numbers alone lose more (10.3%).
 
 **Limits.** Four seeds find big effects only; measure 4 is too noisy to exclude a real one. The plans were not searched for the full world. One strength of each pressure.
-Kept branches were left out: three are 61 to 76 commits behind `main` and lack the prices. On `research/leaves` the code
+Kept branches were left out: they are older than the prices or were built for another question. On `research/leaves` the code
 shows that a leaf never changes an ant's step; only a puddle does. So leaves can't change a score, alone or together.
 
 **What would change this answer:** the bundle test below, on new seeds, with interaction of 10 points or more.
 In real stress experiments the parts often don't add up, but they weaken each other about as often as they strengthen
-each other. In favour of the idea: a third stress doubled the cases where they strengthen each other ([Crain 2008](https://doi.org/10.1111/j.1461-0248.2008.01253.x), [Darling 2008](https://doi.org/10.1111/j.1461-0248.2008.01243.x), abstracts).
+each other ([Darling 2008](https://doi.org/10.1111/j.1461-0248.2008.01243.x), abstract).
+In favour of the idea: a third stress doubled the cases where they strengthen each other ([Crain 2008](https://doi.org/10.1111/j.1461-0248.2008.01253.x), abstract).
 
 ## What ants can learn today
 
@@ -106,7 +107,7 @@ The owner chose this on 2026-12-31. It replaces "each must pass alone" for featu
   Some good meals must feel bad, so that learning too fast costs something. Today the best and worst answers differ by 9.1% ([strategies.md](strategies.md)).
 - **It should help most between rounds:** claim 3 of the [plan](benchmark-plan.md), "trying helps", gets something to find out.
 - **Test:** 30 answers. The best and the worst differ by at least 15%. If not, keep today's four worlds.
-- **Issues 102 and 103:** the hidden key also draws which food harms. A new engine needs new searches: the last took 3.8 CPU hours.
+- **Issues 102 and 103:** the hidden key also draws which food harms. A new engine needs new searches: the last took 3.8 CPU hours ([saved result](strategies-meal-1.json), `cpuHours`).
   **104 to 106** wait for step 3, or run on today's engine as version 1.
 
 ## Build order

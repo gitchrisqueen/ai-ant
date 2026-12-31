@@ -22,7 +22,7 @@ It is built only if all of these are true:
 
 ## How a feature of the world is judged
 
-Set by the owner on 2026-12-31. Before, each feature had to improve something alone, or it was removed.
+Set by the owner on 2026-12-31 (UTC). Before, each feature had to improve something alone, or it was removed.
 
 1. **It works.** Alone, it only has to do what it says and break nothing. A broken feature is repaired, not judged.
 2. **Then all of them together.** The question: is the world now hard to win with high numbers alone?
