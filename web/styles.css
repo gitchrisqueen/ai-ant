@@ -1409,6 +1409,98 @@ input[type="range"]:disabled {
   }
 }
 
+/* The five task rankings below the match standings */
+.standings-tasks:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.standings-tasks h4,
+.standings-tasks h5 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 16px;
+}
+
+.standings-tasks h5 {
+  font-size: 15px;
+}
+
+.task-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 12px;
+}
+
+.task-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  padding: 12px;
+}
+
+.task-card p {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.task-card ol {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+/* Place, name and time on one line, the bar below them */
+.task-card li {
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 1fr) auto;
+  column-gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.task-card li.fastest {
+  font-weight: 700;
+}
+
+.task-place {
+  color: var(--muted);
+}
+
+.task-entry {
+  overflow-wrap: anywhere;
+}
+
+.task-bar {
+  grid-column: 2 / -1;
+  height: 6px;
+  margin: 3px 0;
+  background: var(--border-input);
+}
+
+.fastest .task-bar {
+  background: var(--focus);
+}
+
+/* Never in time: an outline, because no time was measured */
+.missed .task-bar {
+  border: 1px dashed var(--border-input);
+  background: none;
+}
+
+.task-card small {
+  grid-column: 2 / -1;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
 /* A watched Arena match: its bar above the field, and nothing that would change the run */
 .is-watching .edits-run,
 body:not(.is-watching) .watch-only {
