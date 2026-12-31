@@ -4,7 +4,7 @@
 //   node docs/research/thesis.mjs --out build/thesis/a.jsonl [--shard 1/2] [--minutes 9]   # play; goes on after a stop
 //   node docs/research/thesis.mjs --report build/thesis/*.jsonl                             # the tables
 //   node docs/research/thesis.mjs --report docs/research/thesis/matches.jsonl.gz            # the same, from saved data
-// --final: the same two commands for the test on the reserved seeds. It was played once, on 2026-12-31 (UTC).
+// --final: the same two commands for the test on the reserved seeds. Do not run it before the owner has read the lines.
 // Exit 3: time is up, run the same command again.
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";

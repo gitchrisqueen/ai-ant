@@ -1,0 +1,26 @@
+by chance: five different winners 44.7%, one setup first in 3 or more tasks 4.6%, one setup in the slower half in 2 or more tasks 81.3%
+
+haul: lowest mean opus-2 68.7 s, next haiku-1 +2.2 s (-1.7 to 6.1). Not told apart from the first: haiku-1, haiku-2, haiku-3
+gather: lowest mean best-fixed 141.3 s, next opus-3 +0.3 s (-2.2 to 2.7). Not told apart from the first: opus-3, opus-1, opus-2, haiku-2
+grow: lowest mean best-rules 65.4 s, next sonnet-3 +22.8 s (19.0 to 26.5). Not told apart from the first: nobody
+new way: lowest mean sonnet-1 72.4 s, next haiku-3 +1.5 s (-7.7 to 10.7). Not told apart from the first: haiku-3, haiku-2, haiku-1, sonnet-4
+lean times: lowest mean opus-1 108.0 s, next opus-2 +0.3 s (-0.4 to 0.9). Not told apart from the first: opus-2, opus-3
+
+tasks in which a setup is clearly slower than a rival (picked on one half of the seeds, tested on the other)
+best-fixed: haul, grow, new way, lean times | haul, grow, new way
+best-rules: haul, gather, new way, lean times | haul, gather, new way, lean times
+cautious-keepers: haul, gather, grow, new way | haul, grow, lean times
+default-rules: haul, grow, lean times | haul, gather, grow, lean times
+haiku-1: gather, grow, lean times | gather, grow, lean times
+haiku-2: grow, lean times | grow
+haiku-3: gather, grow, lean times | gather, grow, lean times
+opus-1: grow, new way | grow
+opus-2: grow, new way | grow
+opus-3: grow, new way | grow
+sonnet-1: haul, gather, grow, lean times | haul, gather, grow, lean times
+sonnet-2: haul, gather, grow, new way, lean times | haul, gather, grow, new way, lean times
+sonnet-3: haul, gather, grow, new way, lean times | haul, gather, grow, lean times
+sonnet-4: haul, gather, grow, lean times | haul, gather, grow, lean times
+in both halves: 14 of 14 setups
+
+the end score tells strong pairs apart: 75.8% on 20 seeds, 56.0% on the first 8

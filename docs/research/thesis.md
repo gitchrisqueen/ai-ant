@@ -1,6 +1,7 @@
 # What the Arena should claim
 
-2026-12-31 (UTC). Measured on tuning seeds first. Then tested once on 20 new seeds: **all seven lines passed.**
+2026-12-31 (UTC). Measured on tuning seeds first. Then tested once on 20 new seeds: **all seven lines passed.** Two of them
+pass easily, so read [what the lines are worth](#what-the-lines-are-worth).
 
 > **The thesis.** No setup is best at everything. A colony that grows fast needs longer to bring food home. So the Arena
 > ranks each task on its own, by the time a colony needs, and never adds the times up.
@@ -23,7 +24,7 @@ intelligence. We say how fast a colony reaches a goal, because that can be measu
 | Speed against accuracy, [Franks 2003](https://doi.org/10.1098/rspb.2003.2527) (abstract) | Under harsh conditions colonies choose faster and choose worse | Fast alone is not good |
 | Better food source, [Grüter 2012](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0044501) | Ants at each feeder every 2 minutes. Most ants had moved to the better one within 10 minutes on average, if the first was crowded | The time to switch can be measured. Our "new way" is close to it |
 | Changed maze, [Reid 2011](https://doi.org/10.1242/jeb.048173) (abstract) | Whether colonies still solve a maze after paths are closed and opened | A change in the world is a fair task |
-| Foragers taken away, [Gordon 2013](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0063363) | Ants that come back per second, before and after 3 minutes of removal. No recovery time is given | The rate is the basic number, and a recovery time is not standard |
+| Foragers taken away, [Gordon 2013](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0063363) | Ants that come back per second in the first 4 minutes. Then returning ants were held back for 3 minutes. No recovery time is given | The rate is the basic number, and a recovery time is not standard |
 | Success of colonies, [Gordon 2013](https://doi.org/10.1038/nature12137) (abstract) | Daughter colonies. The successful ones forage less on dry days | More work is not always better |
 
 Outside biology, [a benchmark for search programs](https://numbbo.github.io/coco-doc/perf-assessment/) prefers the time to a
@@ -35,7 +36,8 @@ that we could not read, so nothing here rests on them. The three abstracts were 
 ## What was measured
 
 The candidates and six lines were [committed before the first match](thesis/criteria.md). Then 58 setups each played alone:
-14 strong ones, 30 random ones and 14 others, in the four worlds of the Arena on 8 seeds. "Told apart" means
+14 strong ones, 30 random ones and 14 others, in the four worlds of the Arena on 8 seeds. That is 1,856 matches. The default
+colony played 16 more on 4 other seeds, to set the targets: 1,872 in all. "Told apart" means
 that the difference of two setups is larger than the noise between seeds (95% range).
 
 | Candidate | Strong pairs told apart | Random pairs | Rank correlation with the end score | Everything at maximum is behind |
@@ -94,15 +96,34 @@ before the first match. Then 1,200 matches were played on seeds 991001 to 991020
 | 6. Goals reached, the lowest of the five | 85% | 86.4% (new way) | pass |
 | 7. Same order on both halves of the seeds, the lowest | 0.7 | 0.88 (gather and new way) | pass |
 
-**Five tasks, five different winners:**
+### What the lines are worth
 
-| Task | Fastest of the 14 | Time | The end-score winner, `best-rules` |
+The lines were written to catch one setup that wins everything. Two of them pass easily when no setup does. If all 14 setups
+were equal and the tasks had nothing to do with each other, the chances would be:
+
+- Line 2 (nobody is first in three or more tasks) passes 95.4% of the time.
+- Line 3 (a given setup is in the slower half in two or more tasks) passes 81.3% of the time.
+- Five different winners, as found here, come up 44.7% of the time. So that alone shows nothing.
+
+**Line 1 carries the claim about growth.** For "no setup is best at everything" there is a better check. It was made after the
+test, on the same matches. For each setup and task, the fastest rival was picked on one half of the seeds, and the two were
+compared on the other half. **Each of the 14 setups is clearly slower than a rival in at least one task, in both halves.**
+
+Only growing has a clear winner. In the other four tasks the first place is shared:
+
+| Task | Lowest mean | Lead over the next (95% range) | Not told apart from the first |
 |---|---|---|---|
-| Haul | `opus-2` | 69 s | 75 s (7th) |
-| Gather | `best-fixed` | 141 s | 150 s (11th) |
-| Grow | `best-rules` | 65 s | 65 s (1st) |
-| New way | `sonnet-1` | 72 s | 136 s (14th) |
-| Lean times | `opus-1` | 108 s | 162 s (14th) |
+| Haul | `opus-2`, 69 s | 2.2 s (-1.7 to 6.1) | `haiku-1`, `haiku-2`, `haiku-3` |
+| Gather | `best-fixed`, 141 s | 0.3 s (-2.2 to 2.7) | `opus-3`, `opus-1`, `opus-2`, `haiku-2` |
+| Grow | `best-rules`, 65 s | 22.8 s (19.0 to 26.5) | nobody |
+| New way | `sonnet-1`, 72 s | 1.5 s (-7.7 to 10.7) | `haiku-3`, `haiku-2`, `haiku-1`, `sonnet-4` |
+| Lean times | `opus-1`, 108 s | 0.3 s (-0.4 to 0.9) | `opus-2`, `opus-3` |
+
+`best-rules` has the best end score and grows fastest. It has the highest mean time of the 14 for the new way (136 s) and in
+lean times (162 s).
+
+Line 5 is easier with 20 seeds than with 8: more seeds tell more pairs apart. On the first 8 new seeds the end score tells
+56.0% of the pairs apart, which is below the line. The numbers are in [weight-report.txt](thesis/weight-report.txt).
 
 The seeds are new, but the setups are not. The test shows that the trade-off holds for these 14 setups in new worlds. It
 does not show how other setups behave. Line 6 is close for the new way: about one match in seven does not reach that goal.
@@ -129,8 +150,7 @@ This is the plan. The five rankings are not on the page yet.
 - **The match stays.** When two colonies meet on one field, food, size and long lives decide the winner of a world, and
   more worlds won wins the match.
 - **Entries stay as they are.** Both formats, the same checker, no new field.
-- **The league** opens on 13 January 2027 with today's rules (number 3). The five rankings change no match result, so they
-  can be added before or after that day. They cost about 2 processor minutes for each entry (40 matches of 2.9 s).
+- **The league** keeps its rules (number 3). The five rankings change no match result. They cost about 2 processor minutes for each entry (40 matches of 2.9 s).
 - **The benchmark.** [Issue 104](https://github.com/gitchrisqueen/ai-ant/issues/104): the pilot stays as planned, with its
   10% line on the end score. The runner is to save the loads and ants of each second too, so that the clocks can be read.
   [Issue 105](https://github.com/gitchrisqueen/ai-ant/issues/105): the three claims stay. The clocks are "also seen", and
@@ -142,8 +162,15 @@ the hope that each world needs its own plan ([it failed](strategies.md#what-foll
 
 ## The test
 
-Written before anyone played seeds 991001 to 991020. The owner was sent these lines before the test. The 14 strong setups and "everything
-at maximum" played alone in the four worlds. That is 1,200 matches.
+Written before anyone played seeds 991001 to 991020, and frozen in commit
+[da09fbaa](https://github.com/gitchrisqueen/ai-ant/blob/da09fbaaec64c5cb53850839b0e295c89d93e271/docs/research/thesis.md#the-test).
+The 14 strong setups and "everything at maximum" played alone in the four worlds, once: 1,200 matches. The script with the
+clocks, the ten names and the lines is the frozen one. This prints nothing:
+
+```bash
+git fetch origin docs/thesis
+git diff da09fbaaec64c5cb53850839b0e295c89d93e271 HEAD -- docs/research/thesis.mjs
+```
 
 1. The five setups that grew fastest here need, on average, at least 5% more time than the five slowest to haul and in lean
    times, and both 95% ranges are above zero. The ten names are fixed in the script.
@@ -167,10 +194,25 @@ node docs/research/thesis.mjs --final --out build/thesis/final.jsonl           #
 node docs/research/thesis.mjs --final --report build/thesis/final.jsonl
 ```
 
+## Changes after the first report
+
+[criteria.md](thesis/criteria.md) sets each target by a rule: what the default colony has after 60% of the time. The table of
+candidates above uses those targets. After that report, the thesis changed three things. They are first in commit
+[876820e7](https://github.com/gitchrisqueen/ai-ant/commit/876820e7539681a113e99e7872fb22ee440df486), before the test.
+
+| Goal | By the rule | In the five clocks | Why |
+|---|---|---|---|
+| Find | 1 load | left out | it is over in 4 seconds |
+| Haul | 920 loads | 300, by hand | only 62.5% of the strong matches reached 920 |
+| Gather | 1,100 loads | 1,100 | |
+| Grow | 210 ants | 210 | |
+| New way | 170 loads | 100, by hand | only 79.5% of the strong matches reached 170 |
+| Lean times | 690 loads | 690 | |
+
 ## Limits
 
-- **The thesis came from looking at the tuning data.** The new seeds tested it once. Only the end-score comparison was planned. The clocks' targets for haul and
-  new way were lowered after the first report, because too few colonies reached them.
+- **The thesis came from looking at the tuning data.** The new seeds tested it once. Only the comparison
+  with the end score was planned. Two targets were lowered by hand after the first report, as the table above says.
 - **8 tuning seeds.** The tables above the result rest on them. The result rests on 20 new ones.
 - **Colonies alone.** The league plays two colonies on one field. Its order is different, and no clock was measured there.
 - **The strong group is narrow:** 10 answers of one maker's models, two searched setups and two shipped ones. The two searched
@@ -192,4 +234,8 @@ The 1,200 test matches are in [final.jsonl.gz](thesis/final.jsonl.gz), and their
 
 ```bash
 node docs/research/thesis.mjs --final --report docs/research/thesis/final.jsonl.gz
+node docs/research/thesis-weight.mjs                                            # weight-report.txt
 ```
+
+The script reads the setups from the repository. If a shipped setup is renamed or added later, make the first report at the
+commit that added this page.

@@ -12,6 +12,7 @@ import {
   FAST_GROWERS, apart, difference, growersCost, jobs, level, opposite, play, rankCorrelation, steady,
   until, FINAL_SEEDS, lines, load,
 } from "./thesis.mjs";
+import { byChance, weight } from "./thesis-weight.mjs";
 
 test("a goal that is not reached counts as all the time there was", () => {
   assert.deepEqual(until([0, 1, 0, 2], 3), { time: 4, reached: true });
@@ -41,6 +42,16 @@ test("the plan plays tuning seeds only", () => {
 
 test("the cost of fast growth is in percent of the slow growers' time", () => {
   assert.deepEqual(growersCost((name) => (FAST_GROWERS.includes(name) ? 110 : 88), [1, 2]), [25, 25]);
+});
+
+test("the chances of the lines, and the saved report on what they are worth", () => {
+  const chance = byChance();
+  assert.ok(Math.abs(chance.different - (14 * 13 * 12 * 11 * 10) / 14 ** 5) < 1e-12);
+  assert.ok(Math.abs(chance.slower - 26 / 32) < 1e-12);
+  assert.ok(Math.abs(chance.three - 0.0457101) < 1e-6);
+  const said = [];
+  weight((line) => said.push(line));
+  assert.equal(`${said.join("\n")}\n`, readFileSync(new URL("thesis/weight-report.txt", import.meta.url), "utf8"));
 });
 
 test("a clock is steady when every other seed gives the same order", () => {
