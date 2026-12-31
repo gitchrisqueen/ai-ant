@@ -1,6 +1,7 @@
 // The ant farm: a cut through the soil of one nest, as the engine holds it. It draws the sky, the heaps of
 // loose soil, the tunnels the ants dug and the ants in them, and it owns the close view of that picture.
 // The soil is painted into an offscreen canvas and painted again only when it or the view changes.
+// A browser may empty a canvas that is not on screen, and tells nobody (`keepSheets`).
 
 import { createCamera, createFollow, followView, isTwoFingerDrag } from "./camera.js";
 import { SHEETS } from "./sheets.js";
@@ -27,6 +28,7 @@ const PER_CELL = 1;
 const PER_CELL_CLOSE = 2;
 const SOIL_PX = 8; // pixels per cell of the baked soil texture
 const CACHE_MARGIN = 0.12;
+const CHECK_MS = 1000; // between two looks at the pictures kept off screen
 const TAU = Math.PI * 2;
 const SLOTS = 65536;
 
@@ -158,12 +160,12 @@ function drawSky(ctx, T, x, y, w, h) {
 
 function drawGround(ctx, T, sheet, x, y, w, h) {
   if (y + h <= SURFACE) return;
+  // Always the plain soil first: if the sheet is empty, the last picture must not show through.
+  ctx.fillStyle = `rgb(${T.soil[1]})`;
+  ctx.fillRect(x, SURFACE, w, NEST_ROWS - SURFACE);
   if (sheet) {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(sheet, 0, 0, NEST_COLS * SOIL_PX, (NEST_ROWS - SURFACE) * SOIL_PX, 0, SURFACE, NEST_COLS, NEST_ROWS - SURFACE);
-  } else {
-    ctx.fillStyle = `rgb(${T.soil[1]})`;
-    ctx.fillRect(x, SURFACE, w, NEST_ROWS - SURFACE);
   }
   // Pebbles, drawn as shapes so that they stay sharp close up.
   for (let i = 0; i < 420; i++) {
@@ -373,6 +375,37 @@ function antSheet(doc, colour, mark, spotted) {
   made = { big, small };
   antSheets.set(key, made);
   return made;
+}
+
+// A browser may empty canvases that are not on screen and tells nobody. That is the likely cause of a nest seen on an
+// iPad without soil and ants (issue 155). One pixel of each picture, solid when it was made, tells. An empty one is
+// forgotten and made again on its next use. Returns whether any was empty.
+let probe = null;
+let checkedMs = -Infinity;
+function keepSheets(doc, now) {
+  if (Math.abs(now - checkedMs) < CHECK_MS) return false;
+  checkedMs = now;
+  const kept = [];
+  for (const [key, sheet] of soilSheets) if (sheet) kept.push([soilSheets, key, sheet, 0, 0]);
+  for (const [key, { big, small }] of antSheets) {
+    kept.push([antSheets, key, big, SPRITE / 2, SPRITE / 2], [antSheets, key, small, SPRITE_SMALL / 2, SPRITE_SMALL / 2]);
+  }
+  if (!kept.length) return false;
+  // Read through a small canvas of its own: reading the pictures themselves would make them slow to draw.
+  probe ??= doc.createElement("canvas");
+  probe.width = kept.length; // this clears it too
+  probe.height = 1;
+  const ctx = probe.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return false;
+  kept.forEach(([, , sheet, x, y], i) => ctx.drawImage(sheet, x, y, 1, 1, i, 0, 1, 1));
+  const px = ctx.getImageData(0, 0, kept.length, 1).data;
+  let empty = false;
+  kept.forEach(([map, key], i) => {
+    if (px[i * 4 + 3] > 0) return;
+    map.delete(key);
+    empty = true;
+  });
+  return empty;
 }
 
 // Until the sprites are there: three body parts and six legs, as lines.
@@ -750,6 +783,9 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
   view.w = camera.view.w * base.w;
   view.h = camera.view.h * base.h;
   const ppc = sw / view.w;
+  // Before the 3D view too: the queen's room beside it shows an ant. The soil picture of this view is kept off
+  // screen like the others, so it may have gone with them.
+  if (keepSheets(doc, nest.now)) cached.theme = "";
   const rendered3d = farm.render3d ? farm.render3d(farm, colony, layout.slab, dpr, dt) : null;
   if (rendered3d && rendered3d.ok) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
