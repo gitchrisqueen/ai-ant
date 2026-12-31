@@ -77,3 +77,4 @@ The standings show it as self-reported. Any other text is shown as `not said`.
 ## Not built
 
 Scores against hidden worlds, early stopping, a daily run, and a check for near-copies.
+
