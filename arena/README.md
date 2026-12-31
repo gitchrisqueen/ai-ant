@@ -134,6 +134,8 @@ node arena/measure-senses.mjs             # the usual values of the four senses,
 `node arena/strategies-pass.mjs` searches for the best strategy and the best fixed setup and compares them on new seeds
 (the pass test of issue 72). It takes CPU hours. The plan and the pass rules are at the top of the file.
 
+To compare model answers on hidden worlds, see the [benchmark baselines](bench/README.md).
+
 ## How the score and ranking work
 
 - **Match:** two colonies share one world and its food for a fixed number of ticks (default `5400` ticks = 180 simulated seconds, matching one average prototype adult lifespan). World settings and mutation rate are identical for both colonies. Each colony has one queen who lays every egg; a setup's `genes` are all her gene sets. A results file made when workers bred by default does not replay to the same result on this engine.
