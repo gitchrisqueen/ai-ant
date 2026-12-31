@@ -8,7 +8,7 @@ The [budget](#4-budget) below is not built. There is no limit per day and no lim
 
 - one check per pull request, and a new push cancels the one before;
 - at most 30 matches;
-- a 12-minute limit on the step that plays them;
+- a 12-minute limit on the step that plays them. The first test entry played 18 matches in [2 minutes 25 seconds](https://github.com/gitchrisqueen/ai-ant/actions/runs/52992506685);
 - a maintainer's approval for each run from outside the project.
 
 CI takes the scripts that choose what runs from the base commit. A pull request can still edit `ci.yml` itself, which is
@@ -259,7 +259,7 @@ Each stage is one small pull request.
 
 ## What is not verified
 
-- The speed of Arena matches on GitHub's runners, and whether pushes to `league-data` count as activity for the 60-day rule.
+- Whether pushes to `league-data` count as activity for the 60-day rule.
 - The simulation assumes ten incumbents 40 points apart and independent matches. Match times come from the old engine.
 - `origin/proto/repo-setup` (562df35) had the new CI file but no release or Pages workflow yet. How the league calls the Pages deploy depends on that file.
 

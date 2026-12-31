@@ -49,8 +49,10 @@ A match here is the league's: four worlds, both sides, rules 2. Draws at either 
   match often says who lasted longest, and agreement could not be checked on matches where nobody died.
 - **Single games.** The command line and "Run match" on the page play one ordinary world and count food. Those were not measured.
   In the league's worlds, single games by food agree in only 83.0% at 7,200 and pass 90% from 11,700 on. One such game is weak evidence at 7,200 ticks.
-- **Engine.** Module `041e83c8b7a2`: main at #181 plus two test keys at 1, with the same position hashes as main on 10 seeds. It has no hunger,
-  founding, war or second harvest. The check has to be repeated once on the engine that has them.
+- **Engine.** The 3,200 games ran on module `041e83c8b7a2`: main at #181 plus two test keys at 1, with the same position
+  hashes as main on 10 seeds. Hunger, new nests, war and the second harvest came later. The 400 games of seed 1 were
+  played again on module `39acf5011897`, which has them, switched off as the league plays. [All 400 are the
+  same](match-length-repeat.test.mjs) in every saved value. The other seven seeds were not played again.
 - **Life and speed.** They were measured on the same engine and [stay as they are](life-speed.md).
 - **Longer worlds.** The league's worlds were carried on past 7,200 ticks. Far side gets no new food, and the crumbs of Feast and famine lie elsewhere
   than in the shorter world of the same seed.
