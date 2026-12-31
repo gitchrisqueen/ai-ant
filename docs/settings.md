@@ -361,13 +361,12 @@ At 1, when there is little stored food, each ant eats less. An ant with little e
 
 ### Two harvests
 
-At 0, there is one food. At 1 or 2, there are two kinds of food and one of them makes ants ill. A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. After the start, only 1 and 2 can change into each other.
+At 0, there is one food. At 1 or 2, there are two kinds of food and one of them makes ants ill. A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. The page chooses 1 or 2 and does not tell you which. After the start, only 1 and 2 can change into each other.
 
 - **Id:** `harvests`, key 38
 - **Range:** 0 to 3. It starts at 0.
 - **Outside the range:** A value outside is refused.
 - **Applies to:** The whole world. Only before the first step.
-- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
 - **Turn it up:** Not measured.
 - **Turn it down:** Not measured.
 - **Costs:** Not measured.
