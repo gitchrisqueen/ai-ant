@@ -65,6 +65,7 @@ simulation/settings.mjs
 simulation/settings.json
 simulation/sheets.js
 simulation/spider.js
+simulation/visits.js
 simulation/standin.js
 simulation/strategist-apply.js
 simulation/strategist/index.js
