@@ -68,6 +68,8 @@ simulation/sheets.js
 simulation/spider.js
 simulation/visits.js
 simulation/standin.js
+simulation/standings.js
+simulation/standings.json
 simulation/strategist-apply.js
 simulation/strategist/index.js
 simulation/strategist/prompt.js

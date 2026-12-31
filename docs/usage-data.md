@@ -22,7 +22,7 @@ browser for this. The code is [`web/usage.js`](../web/usage.js). No analytics li
 - "Pasted" setups are those that differ from the ones that come with the page: pasted, typed or changed.
 - `quality` is the drawing quality, full or light. `three_d` says whether the 3D nest view was open.
 - `message` is sent only when it is exactly one of a short list of common browser messages in the code.
-- "Standings opened" is not sent yet: the page has no standings.
+- "Standings opened" is not sent yet.
 
 Each count also carries the site's version, and three fixed values: the same visitor word (`visitor`) for
 everyone, "make no person profile" and "look up no location".
