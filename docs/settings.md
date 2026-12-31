@@ -968,11 +968,11 @@ Switches the page between light and dark colours.
 
 ### Ticks
 
-How long a match lasts. 3600 ticks are two simulated minutes. The Arena box takes 300 to 36000.
+How long a match lasts. 7200 ticks are four simulated minutes. The Arena box takes 300 to 36000.
 
 - **Id:** `match-length`
 - **In a link:** `ticks`
-- **Range:** 1 to 108000. It starts at 3600.
+- **Range:** 1 to 108000. It starts at 7200.
 - **Outside the range:** A value outside is refused.
 - **Applies to:** One Arena match. Only before the first step.
 - **Turn it up:** Not measured.
