@@ -61,6 +61,8 @@ the service's own pages on the day of the run.
 `keyEnv` is the name of the environment variable that holds the key, never the key. Prices are dollars for each
 million tokens. A service that wants `max_completion_tokens` in place of `max_tokens` needs
 `"limitField": "max_completion_tokens"`.
+Check each `url` and `keyEnv` before a run: the command sends that key to that address. Keep the answers folder out
+of any repository.
 
 ```bash
 node arena/bench/ask.mjs run --models ~/models.json --answers 10 --dir ~/pilot --max-usd 5 --dry-run
