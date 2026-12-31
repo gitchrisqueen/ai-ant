@@ -46,6 +46,7 @@ new nests and the family tree among them. The [specification](contract.md) says 
 | [`research/world-pressure.md`](research/world-pressure.md) | Do the pressures of a world make it harder together than alone? A pilot: no. With a design for a world with a hidden rule |
 | [`research/world-pressure-features.md`](research/world-pressure-features.md) | Which features the Arena should use, one by one, and what each needs first |
 | [`research/bundle-plan.md`](research/bundle-plan.md) | All features of the world together, then one out at a time: the plan and its pass lines, before the run |
+| [`research/bundle.md`](research/bundle.md) | The result: it missed. Only prices earned a place, so the Arena keeps its worlds |
 | [`research/gene-logic.md`](research/gene-logic.md) | Do the numbers of a setup need each other, and does an inherited "if" help? Measured: hardly, and not enough. Near and far food need different setups for a colony alone, but not enough in duels |
 | [`research/patch-regrowth.md`](research/patch-regrowth.md) | Food patches that regrow more slowly the harder they are used: a plan, stopped by its first check |
 | [`research/recovery.md`](research/recovery.md) | Is a wiped trail or a dropped wall worth a button in "break the colony"? Measured: no |

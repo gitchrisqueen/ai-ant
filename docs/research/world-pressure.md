@@ -32,7 +32,8 @@ none of them was in the pilot.
 Kept branches were left out: they are older than the prices or were built for another question. On `research/leaves` the code
 shows that a leaf never changes an ant's step; only a puddle does. So leaves can't change a score, alone or together.
 
-**What would change this answer:** the bundle test below, on new seeds, with interaction of 10 points or more.
+**What would change this answer:** the bundle test below, on new seeds, with interaction of 10 points or more. It was
+played on 2026-12-31 and [did not reach that](bundle.md).
 In real stress experiments the parts often don't add up, but they weaken each other about as often as they strengthen
 each other ([Darling 2008](https://doi.org/10.1111/j.1461-0248.2008.01243.x), abstract).
 In favour of the idea: a third stress doubled the cases where they strengthen each other ([Crain 2008](https://doi.org/10.1111/j.1461-0248.2008.01253.x), abstract).

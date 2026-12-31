@@ -49,6 +49,8 @@ the model:
 - [How long a match lasts](docs/research/match-length.md) and [how long an ant lives and how fast it walks](docs/research/life-speed.md)
   were compared over thousands of runs. In the second, another choice passed our lines and we
   still kept the old values. The note says why.
+- [All features of the world together](docs/research/bundle.md) did not make it hard enough to win with high numbers
+  alone. That test missed its main line, so the Arena keeps its worlds.
 - The [settings guide](docs/settings.md) says what was not measured.
 - Where real ants are known, the [research notes](docs/research/ants.md) give sources.
 
