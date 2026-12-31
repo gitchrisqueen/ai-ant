@@ -567,7 +567,7 @@ priv fn step_one_tick(mut w: World) {
         let cu = col.to_u64()
         let g_scent_laid = w.ant_genes[i * GENES + 5u64]
         let amt = w.ant_act_scent[i] * g_scent_laid * w.scent_strength[cu] * w.ant_fresh[i]
-        if amt > 0.0f32 {
+        if amt > 1000.0f32 {
             let gx = clamp_u32(w.ant_x[i].to_u32() >> 2u32, 0u32, w.fw - 1u32)
             let gy = clamp_u32(w.ant_y[i].to_u32() >> 2u32, 0u32, w.fh - 1u32)
             let lay_ch: u8 = if st == STATE_CARRY { 0u8 } else { 1u8 }
