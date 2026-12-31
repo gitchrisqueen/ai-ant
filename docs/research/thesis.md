@@ -110,7 +110,7 @@ the hope that each world needs its own plan ([it failed](strategies.md#what-foll
 
 ## The test
 
-Written before anyone plays seeds 991001 to 991020. **The owner reads these lines first.** The 14 strong setups and "everything
+Written before anyone plays seeds 991001 to 991020. The owner was sent these lines before the test. The 14 strong setups and "everything
 at maximum" play alone in the four worlds. That is 1,200 matches, about 1 processor hour.
 
 1. The five setups that grew fastest here need, on average, at least 5% more time than the five slowest to haul and in lean
