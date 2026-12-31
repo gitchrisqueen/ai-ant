@@ -544,6 +544,17 @@ export function drawCutaway(canvas, size, colony) {
   drawNestCrossSection(ctx, width / scale, height / scale, colony.index, colony, colony.dark);
 }
 
+// A panel is off the screen when less than half of what could show of it shows.
+export function mostlyOffScreen(rect, viewHeight) {
+  const seen = Math.min(rect.bottom, viewHeight) - Math.max(rect.top, 0);
+  return seen < Math.min(rect.height, viewHeight) / 2;
+}
+
+// Said where 3D is offered to a visitor who asks for less motion, and where 3D graphics were lost.
+export const CALM_NOTE = "You asked for less motion, so the view starts flat. 3D is one press away.";
+export const RETRY_3D = "Try 3D again";
+export const RESTORED_3D = "Show the 3D view again";
+
 export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, onDig, onPick, follow, draw = drawCutaway }) {
   // An old cached page without the panel still runs; it only has no nest view.
   if (!panel) return { isOpen: () => false, toggle() {}, show() {}, invalidate() {}, halt() {}, followZoom: () => 1, followSlot: () => null, onScreen: () => false, update: () => false };
@@ -572,6 +583,9 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   let inViewport = true;
   let modeStatus = null;
   let note3d = null;
+  let calmNote = null; // why the view starts flat
+  let retryButton = null; // the way back after the graphics were lost
+  let modeChosen = false; // the visitor has pressed Flat or 3D
   let lastDrawMs = -Infinity;
   let dirty = true;
   let lastHasColony1 = null;
@@ -624,7 +638,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       canvas.setAttribute(
         "aria-description",
         active3d
-          ? "A 3D cut through the soil. Drag or use W, A, S and D to turn and tilt, and Home to reset. Arrow keys move a pointer and Enter inspects the ant under it. Plus and minus zoom, 0 shows the whole nest."
+          ? "A 3D cut through the soil. Drag, or use W, A, S, D or I, J, K, L to turn and tilt, and Home to reset. Arrow keys move a pointer and Enter inspects the ant under it. Plus and minus zoom, 0 shows the whole nest."
           : "A cut through the soil. Arrow keys move a pointer and Enter inspects the ant under it. Plus and minus zoom, 0 shows the whole nest.",
       );
     }
@@ -636,8 +650,43 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     if (lastFrame && open && !halted) update({ ...lastFrame, now: performance.now(), force: true });
   }
 
+  // Opening the panel brings it into view.
+  function reveal() {
+    if (typeof window === "undefined" || !panel.scrollIntoView) return;
+    const show = () => {
+      if (!open || !mostlyOffScreen(panel.getBoundingClientRect(), window.innerHeight)) return;
+      const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      panel.scrollIntoView({ block: "nearest", behavior: calm ? "instant" : "smooth" });
+    };
+    // After the first picture, when the panel has its height.
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(show);
+    else show();
+  }
+
+  function offerRetry(label) {
+    if (!retryButton) return;
+    retryButton.textContent = label;
+    retryButton.hidden = false;
+  }
+
+  // After a loss that the browser did not undo, a new canvas gets a new renderer.
+  function retry3d() {
+    if (contextLost) {
+      canvas3d?.remove?.();
+      canvas3d = renderer3d = null;
+      contextLost = false;
+    }
+    webglFailed = false;
+    selectMode("3d");
+    // The button goes away, so the keyboard goes on at the view it brought back.
+    modeBtns[mode === "3d" ? 1 : 0].focus?.();
+  }
+
   function selectMode(next) {
     if (halted) return;
+    modeChosen = true;
+    if (calmNote) calmNote.textContent = "";
+    if (retryButton) retryButton.hidden = true;
     if (next === "flat") {
       mode = "flat";
       setModeStatus("");
@@ -670,21 +719,26 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
         canvas3d.hidden = true;
         frame.append(canvas3d);
       }
-      renderer3d = createFarm3DRenderer(canvas3d, {
+      const own = canvas3d; // a canvas that was replaced has nothing more to say
+      renderer3d = createFarm3DRenderer(own, {
         onReady: () => {
           dirty = true;
           if (lastFrame && open && !halted && mode === "3d") update({ ...lastFrame, now: performance.now(), force: true });
         },
         onLost: () => {
+          if (own !== canvas3d) return;
           contextLost = true;
           mode = "flat";
           setModeStatus(FALLBACK_LOST);
+          offerRetry(RETRY_3D);
           syncModeUI();
           redrawNow();
         },
         onRestored: () => {
+          if (own !== canvas3d) return;
           contextLost = false;
           setModeStatus("");
+          if (retryButton && !retryButton.hidden) offerRetry(RESTORED_3D);
           syncModeUI();
           redrawNow();
         },
@@ -758,6 +812,12 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     note3d.hidden = true;
     modeStatus = el(doc, "p", "nest-mode-status", "");
     modeStatus.setAttribute("role", "status");
+    calmNote = el(doc, "p", "nest-mode-status nest-calm-note", "");
+    calmNote.setAttribute("role", "status");
+    retryButton = el(doc, "button", "nest-retry", RETRY_3D);
+    retryButton.type = "button";
+    retryButton.hidden = true;
+    retryButton.addEventListener("click", retry3d);
     digButton = el(doc, "button", "nest-dig", DIG_ON);
     digButton.type = "button";
     digButton.hidden = true;
@@ -805,6 +865,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
         contextLost = true;
         mode = "flat";
         setModeStatus(FALLBACK_LOST);
+        offerRetry(RETRY_3D);
         syncModeUI();
         return null;
       }
@@ -831,7 +892,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     digHint.hidden = true;
     hungry = el(doc, "p", "nest-hungry", "");
     hungry.setAttribute("role", "status"); // empty until there is something to say
-    panel.append(hungry, ...controls.lines, modeStatus, note3d, digButton, digHint, note);
+    panel.append(hungry, ...controls.lines, modeStatus, calmNote, retryButton, note3d, digButton, digHint, note);
     pick(selected);
     syncModeUI();
   }
@@ -857,6 +918,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     if (open) dirty = true;
     if (open) usage.nest(mode);
     onToggle?.(open);
+    if (open) reveal();
   }
 
   // The panel is an extra: a fault here is reported once, then the panel stays off
@@ -926,6 +988,8 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       setModeStatus("");
     }
     showNote();
+    if (next && lastReduced && !modeChosen) calmNote.textContent = CALM_NOTE;
+    else if (!next) calmNote.textContent = "";
     frame.classList?.toggle("is-farm", next);
     canvas.setAttribute("role", next ? "application" : "img");
     canvas.setAttribute("tabindex", next ? "0" : "-1");
@@ -1126,8 +1190,10 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     toggle: () => setOpen(!open),
     /** Open the panel on one colony, as a click on its nest does. */
     show(index) {
+      const already = open;
       setOpen(true);
       if (open) pick(index === 1 && lastHasColony1 !== false ? 1 : 0);
+      if (already) reveal(); // a press on a nest, with the open panel out of sight
     },
     invalidate: () => { dirty = true; },
     /** The nest picture's zoom while it shows the inspected ant, else 1. */

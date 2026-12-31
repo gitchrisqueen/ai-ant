@@ -461,8 +461,9 @@ same `ant_hash`. Rules 2 allows no `startingAdults`.
 sends key 5. `match.ruleOn(colony)` gives the place of the rule that is on, null for none, and undefined for a colony
 without rules.
 
-**Page.** The button "Copy the rules for your AI" copies [`strategy-rules.txt`](../web/strategy-rules.txt), which the
-site also publishes. The text gives no formula and no measured result. The box takes an answer of format 2, or of
+**Page.** The button "Copy the instructions for your AI" copies [`strategy-rules.txt`](../web/strategy-rules.txt), which the
+site also publishes. If the page cannot load that file, it copies the shorter format 1 text and says so.
+The text gives no formula and no measured result. The box takes an answer of format 2, or of
 format 1 as before. A refused format 2 answer gets one sentence that says what to change. Its author becomes
 `ai-assistant`. While a match is watched, each colony with rules has a line: "No rule is on", or the number of the
 rule and its conditions in plain words. The words come from the fixed list of senses, never from the answer. The line

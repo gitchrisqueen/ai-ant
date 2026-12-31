@@ -2255,6 +2255,40 @@ details.licence-link pre {
   }
 }
 
+/* A button inside a sentence, shaped as a link. The padding makes it easy to press and moves no line. */
+button.inline-go {
+  display: inline-block;
+  min-width: 0;
+  min-height: 0;
+  margin: -12px 0; /* the padding adds nothing to the height of the line */
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The full stop never stands alone on the next line. */
+.together {
+  white-space: nowrap;
+}
+
+/* The next step after an AI's answer: the one filled button there. */
+.arena-ai-out .arena-ai-go {
+  display: block;
+  min-height: 44px;
+  margin-top: 10px;
+  font-size: 16px;
+  white-space: normal;
+}
+
+button.inline-go:hover:not(:disabled) {
+  background: none;
+}
+
 /* A label that opens the glossary. It is 24px high to press, and takes the room of the text alone. */
 button.term-link {
   display: block;
@@ -2473,12 +2507,14 @@ button.term-link:hover:not(:disabled) {
   outline-offset: 2px;
 }
 
-.nest-dig {
+.nest-dig,
+.nest-retry {
   align-self: flex-start;
   font-weight: 600;
 }
 
-.nest-dig[hidden] {
+.nest-dig[hidden],
+.nest-retry[hidden] {
   display: none;
 }
 
@@ -2654,6 +2690,28 @@ button.term-link:hover:not(:disabled) {
   }
 }
 
+/* Narrow screens: the zoom buttons stand under the nest picture and cover none of it. */
+@media (max-width: 1024px) {
+  .nest-frame.is-farm {
+    margin-bottom: 52px;
+    overflow: visible;
+  }
+
+  /* !important: farm.js places the buttons over the soil with inline styles. */
+  .nest-frame.is-farm .nest-zoom {
+    top: calc(100% + 6px);
+    right: 0 !important;
+    max-width: none !important;
+  }
+}
+
+/* A phone held upright: a tall frame, so that the rooms go under the soil and the soil takes the full width. */
+@media (max-width: 640px) {
+  .nest-frame.is-farm {
+    height: clamp(300px, 112vw, 460px);
+  }
+}
+
 @media (pointer: coarse) and (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
   .nest-toggle {
     position: relative;
@@ -2669,7 +2727,8 @@ button.term-link:hover:not(:disabled) {
   .nest-switch button,
   .nest-mode-switch button,
   .nest-close,
-  .nest-dig {
+  .nest-dig,
+  .nest-retry {
     min-height: 44px;
   }
 
