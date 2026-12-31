@@ -370,7 +370,7 @@ At 0, there is one food. At 1 or 2, there are two kinds of food and one of them 
 - **Turn it up:** Not measured.
 - **Turn it down:** Not measured.
 - **Costs:** Not measured.
-- **Watch for:** Look at how long the ants live and how large the colony stays.
+- **Watch for:** The page shows if a colony is ill. See how long its ants live and how large it stays.
 - **Works together with:** Price on energy
 - **How we know:** Not measured.
 

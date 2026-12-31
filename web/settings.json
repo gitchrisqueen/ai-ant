@@ -1177,7 +1177,7 @@
    "down": "Not measured.",
    "compared": null,
    "costs": "Not measured.",
-   "watch": "Look at how long the ants live and how large the colony stays.",
+   "watch": "The page shows if a colony is ill. See how long its ants live and how large it stays.",
    "worksWith": [
     "Price on energy"
    ],

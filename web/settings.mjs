@@ -174,7 +174,7 @@ export const SETTINGS = Object.freeze([
       + "A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. "
       + "The page chooses 1 or 2 and does not tell you which. "
       + "After the start, only 1 and 2 can change into each other.",
-    watch: "Look at how long the ants live and how large the colony stays.",
+    watch: "The page shows if a colony is ill. See how long its ants live and how large it stays.",
     works: ["meal-price"],
   },
   {
