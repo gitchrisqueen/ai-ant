@@ -171,9 +171,9 @@ export const SETTINGS = Object.freeze([
     range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
     controls: ["check-war"],
     means: "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an "
-      + "ant. After only one, the ant leaves its load, goes home slowly and rests there to get well again. "
+      + "ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. "
       + "An ant searching inside the other nest can carry food away from it. With one colony this does nothing.",
-    watch: "Look at ants of the two colonies when they meet. See the count of fight deaths for each colony.",
+    watch: "Look at ants of the two colonies when they meet. See Fight deaths for each colony.",
     works: ["outside"],
     known: "Not measured: the measured runs have one colony, and war needs two.",
   },

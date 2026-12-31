@@ -58,7 +58,7 @@ export function colonyNote({ walking, queenless, raising, mother }) {
 
 /**
  * The list under the field: one line for each colony that exists. With hunger on, `world` is given, and each line
- * also says how fed its colony is. With war on, `war` is the world, and each line counts the ants lost in fights.
+ * also says how fed its colony is. With war on, `war` is the world, and each line counts its fight deaths.
  */
 export function createColonyList(list) {
   let shown = "";
@@ -95,7 +95,7 @@ export function createColonyList(list) {
         const note = document.createElement("span");
         note.textContent = [fedWords[i], colonyNote(colony)].filter(Boolean).join(", ");
         item.append(name, part(document, colony.ants, "ants"), part(document, colony.delivered, "food brought home"),
-          part(document, colony.stored, "stored"), ...(war ? [part(document, lost[i], "lost in fights")] : []), note);
+          part(document, colony.stored, "stored"), ...(war ? [part(document, lost[i], "fight deaths")] : []), note);
         return item;
       }));
     },

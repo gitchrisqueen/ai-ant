@@ -17,17 +17,17 @@ function list() {
 // A daughter in slot 2 has a line of its own
 const rows = [0, 2].map((slot, i) => ({ slot, number: i + 1, ants: 10, delivered: 0, stored: 5 }));
 
-test("with war on, every colony's line says how many ants it lost in fights", () => {
+test("with war on, every colony's line says its fight deaths", () => {
   const { el, lines } = list();
   const colonies = createColonyList(el);
   const deaths = [3, 0, 7];
   const war = { readFightDeaths: (slot) => deaths[slot] };
   colonies.update(rows, "light", null, war);
-  assert.match(lines()[0], /3 lost in fights/);
-  assert.match(lines()[1], /7 lost in fights/);
+  assert.match(lines()[0], /3 fight deaths/);
+  assert.match(lines()[1], /7 fight deaths/);
   deaths[2] = 8;
   colonies.update(rows, "light", null, war);
-  assert.match(lines()[1], /8 lost in fights/);
+  assert.match(lines()[1], /8 fight deaths/);
 });
 
 test("at peace no line speaks of fights", () => {

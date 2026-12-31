@@ -361,7 +361,7 @@ The number of seconds from one spider that comes on its own to the next. It is a
 
 ### Colonies at war
 
-At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After only one, the ant leaves its load, goes home slowly and rests there to get well again. An ant searching inside the other nest can carry food away from it. With one colony this does nothing.
+At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. An ant searching inside the other nest can carry food away from it. With one colony this does nothing.
 
 - **Id:** `war`, key 40
 - **Range:** 0 to 1. It starts at 0.
@@ -370,7 +370,7 @@ At 1, ants of the two colonies that meet fight or run, by how bold they are. Two
 - **Turn it up:** Not measured.
 - **Turn it down:** Not measured.
 - **Costs:** Not measured.
-- **Watch for:** Look at ants of the two colonies when they meet. See the count of fight deaths for each colony.
+- **Watch for:** Look at ants of the two colonies when they meet. See Fight deaths for each colony.
 - **Works together with:** Share outside nest
 - **How we know:** Not measured: the measured runs have one colony, and war needs two.
 
