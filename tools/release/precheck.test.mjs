@@ -35,6 +35,7 @@ function fakeApi({ runs = "1", release = "false", label = "stop", stops = "[[]]"
     asked.push(path);
     if (path.endsWith("/labels/stop")) return answer(label);
     if (path.includes("/issues?labels=stop&state=open")) return answer(stops);
+    if (path.includes("/releases?")) return "[[]]";
     if (path.includes("/releases/tags/")) {
       if (release === null) throw Object.assign(new Error("failed"), { stderr: "gh: Not Found (HTTP 404)" });
       return jq === ".draft" ? release : complete(release === "true");
@@ -158,7 +159,7 @@ const answers = [
   ["a number that is not whole", page({ number: 1.5 }), unread],
   ["a pull request without a number", page({ pull_request: {} }), unread],
 ];
-const normal = (api) => decide({ given: "", repo: "o/r", git: fakeGit("v0.1.0"), api });
+const normal = (api) => decide({ given: "", repo: "o/r", git: fakeGit("v0.1.0"), api, reverts: () => false });
 const again = (api) => beforeRelease({ repo: "o/r", api });
 
 for (const [name, body, expected] of answers) {
@@ -188,6 +189,119 @@ for (const [name, fails, message] of [
     assert.throws(() => again(fakeApi(fails).api), message);
   });
 }
+
+const stored = (...tags) =>
+  JSON.stringify([tags.map((tag) => ({ tag_name: tag, draft: false, prerelease: false, assets: [{ name: FILES[2], state: "uploaded" }] }))]);
+
+test("while stopped, only the last good release may be deployed by name", () => {
+  const given = (tag, fails = {}) => {
+    const { api } = fakeApi({ stops: page({ number: 7 }), ...fails });
+    const listing = (path, jq) => (path.includes("/releases?") ? stored("v0.2.0", "v0.10.0") : api(path, jq));
+    return decide({ given: tag, repo: "o/r", git: fakeGit("v0.10.0"), api: listing });
+  };
+  assert.equal(given("v0.10.0").tag, "v0.10.0");
+  assert.throws(() => given("v0.2.0"), /open issue #7: only the last good release, v0\.10\.0/);
+  assert.equal(given("v0.2.0", { stops: "[[]]" }).tag, "v0.2.0");
+  assert.equal(given("v0.10.0", { label: 403 }).tag, "v0.10.0");
+  assert.throws(() => given("v0.2.0", { label: 403 }), /Cannot read/);
+});
+
+test("the last good release is published, not a prerelease, and its site file finished uploading", () => {
+  const release = (tag_name, more = {}, state = "uploaded") => ({ tag_name, draft: false, prerelease: false, assets: [{ name: FILES[2], state }], ...more });
+  const listed = [release("v0.2.0"), release("v0.3.0", { draft: true }), release("v0.4.0", { prerelease: true }), release("v0.5.0", {}, "starter")];
+  const { api } = fakeApi({ stops: page({ number: 7 }) });
+  const listing = (path, jq) => (path.includes("/releases?") ? JSON.stringify([listed]) : api(path, jq));
+  for (const given of ["v0.3.0", "v0.4.0", "v0.5.0"]) {
+    assert.throws(() => decide({ given, repo: "o/r", git: fakeGit(given), api: listing }), /only the last good release, v0\.2\.0/);
+  }
+});
+
+test("a release list that cannot be read deploys nothing by name", () => {
+  const { api } = fakeApi();
+  for (const answer of ["some text", "{}"]) {
+    const listing = (path, jq) => (path.includes("/releases?") ? answer : api(path, jq));
+    assert.throws(() => decide({ given: "v0.1.0", repo: "o/r", git: fakeGit("v0.1.0"), api: listing }));
+  }
+});
+
+test("a long release list does not stop a run for a named tag", () => {
+  const dir = mkdtempSync(join(tmpdir(), "long-"));
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@invalid", ...args], { cwd: dir });
+  git("init", "-q");
+  git("commit", "-q", "--allow-empty", "-m", "feat: a");
+  git("tag", "v0.1.0");
+  const [[release]] = JSON.parse(stored("v0.1.0"));
+  // More than the 1 MiB at which Node stops reading by default.
+  writeFileSync(join(dir, "releases.json"), JSON.stringify([[{ ...release, body: "x".repeat(2 * 1024 * 1024) }]]));
+  const script = `#!/bin/sh
+case "$*" in
+  *releases?per_page=100*) cat "${join(dir, "releases.json")}" ;;
+  *releases/tags/v0.1.0*) echo false ;;
+  *ci.yml/runs*) echo 1 ;;
+  *) exit 9 ;;
+esac
+`;
+  writeFileSync(join(dir, "gh"), script, { mode: 0o755 });
+  const out = execFileSync(process.execPath, [fileURLToPath(new URL("./precheck.mjs", import.meta.url))], {
+    cwd: dir,
+    env: { PATH: `${dir}:${process.env.PATH}`, HOME: dir, GITHUB_REPOSITORY: "o/r", GIVEN_TAG: "v0.1.0" },
+    encoding: "utf8",
+  });
+  assert.match(out, /^Rebuilding v0\.1\.0 from /);
+});
+
+test("while stopped, a release goes out only as a pure revert of the newest one", () => {
+  const stopped = (pure) => {
+    const asked = [];
+    const reverts = (...args) => (asked.push(args), pure);
+    const result = decide({ given: "", repo: "o/r", git: fakeGit("v0.1.0"), api: fakeApi({ stops: page({ number: 7 }) }).api, reverts });
+    assert.deepEqual(asked, [["v0.1.0", HEAD]]);
+    return result;
+  };
+  assert.equal(stopped(false).release, false);
+  assert.deepEqual([stopped(true).release, stopped(true).recovery], [true, true]);
+
+  const api = () => fakeApi({ stops: page({ number: 7 }) }).api;
+  assert.match(beforeRelease({ repo: "o/r", api: api(), recovery: "true" }), /pure revert/);
+  for (const recovery of ["false", "", undefined]) {
+    assert.throws(() => beforeRelease({ repo: "o/r", api: api(), recovery }), /Not releasing/);
+  }
+});
+
+test("with a real history, only the newest release with one commit taken back goes out while stopped", () => {
+  const dir = mkdtempSync(join(tmpdir(), "revert-"));
+  const git = (args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@invalid", ...args], { cwd: dir, encoding: "utf8" }).trim();
+  const commit = (name, text, message) => {
+    writeFileSync(join(dir, name), text);
+    git(["add", name]);
+    git(["commit", "-q", "-m", message]);
+  };
+  git(["init", "-q"]);
+  commit("a", "1", "feat: a");
+  commit("a", "2", "feat: bad");
+  git(["tag", "v0.2.0"]);
+  git(["revert", "--no-edit", "HEAD"]);
+  git(["commit", "--amend", "-q", "-m", "revert: bad"]);
+  const here = process.cwd();
+  const stopped = () => decide({ given: "", repo: "o/r", git, api: fakeApi({ stops: page({ number: 7 }) }).api });
+  process.chdir(dir);
+  try {
+    assert.equal(stopped().recovery, true);
+    commit("b", "new", "feat: more");
+    assert.equal(stopped().release, false);
+  } finally {
+    process.chdir(here);
+  }
+});
+
+test("workflow step: a pure revert goes on while stopped, and still needs the label to be readable", () => {
+  for (const name of ["assets", "pages"]) {
+    const env = { ...fakeGh(), PAGES: page({ number: 7 }), RECOVERY: "true" };
+    assert.match(askStep(name, env), /pure revert: going on/);
+    assert.throws(() => askStep(name, { ...env, RECOVERY: "false" }), exits(/stopped by open issue #7/));
+    assert.throws(() => askStep(name, { ...env, LABEL_EXIT: "1" }), exits(unread));
+  }
+});
 
 test("a rebuild of a named, published tag does not ask about stop, so a rollback still works", () => {
   const asked = fakeApi({ stops: page({ number: 7 }) });

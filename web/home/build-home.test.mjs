@@ -159,8 +159,11 @@ test("text and code colours reach 4.5 to 1 in light and dark", () => {
   });
 });
 
-test("the footer claims no analytics, and nothing about tracking by the host", () => {
+test("the footer says what is counted, and nothing about tracking by the host", () => {
   const source = read(HERE, "index.html");
-  assert.match(source, /No cookies, no analytics\./);
+  // Either nothing is counted, or the footer says what the page does without and links to the list.
+  const none = source.includes("No cookies, no analytics.");
+  const listed = source.includes("No cookies, recordings or visitor IDs.") && source.includes("/docs/usage-data.md");
+  assert.ok(none || listed, "the footer must say that nothing is counted, or link to what is");
   assert.doesNotMatch(source, /no tracking/i);
 });
