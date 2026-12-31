@@ -6,8 +6,8 @@ Three commands for testing how well a model writes an ant colony setup:
 - `compare.mjs` scores the setups that every model answer is compared with.
 - `ask.mjs` asks the models, keeps their answers and scores them.
 
-The question and the rules are in [the plan](../../docs/research/benchmark-plan.md). The pilot is
-paused after 4 of its 30 answers, and nothing is scored yet.
+The question and the rules are in [the plan](../../docs/research/benchmark-plan.md). [The
+pilot](../../docs/research/pilot.md) passed its line; the main run comes next.
 
 ## The idea
 

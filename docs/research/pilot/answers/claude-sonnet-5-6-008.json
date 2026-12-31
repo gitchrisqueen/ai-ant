@@ -1,0 +1,44 @@
+{
+  "name": "claude-sonnet-5-6",
+  "answer": 8,
+  "status": "reply",
+  "modelAsked": "anthropic/claude-sonnet-5.6",
+  "modelReported": "anthropic/claude-sonnet-5.6",
+  "modelMismatch": false,
+  "dateUtc": "2026-12-31T20:49:03.113Z",
+  "request": {
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "maxOutput": 16000,
+    "limitField": "max_tokens",
+    "stream": false,
+    "timeoutSeconds": 600
+  },
+  "textFile": "web/strategy-rules.txt",
+  "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+  "tokensIn": 1761,
+  "tokensOut": 681,
+  "price": {
+    "inPerMillion": 2,
+    "outPerMillion": 10
+  },
+  "costUsd": 0.010332,
+  "costIsUpperBound": false,
+  "durationMs": 6219,
+  "finishReason": "stop",
+  "accepted": true,
+  "checkerMessage": "accepted",
+  "fenced": false,
+  "keyRemoved": false,
+  "rawReply": "\n         \n\n         \n{\"id\":\"gen-1798750143-ZHeNOVdua8DiRUbiWTJx\",\"object\":\"chat.completion\",\"created\":1798750143,\"model\":\"anthropic/claude-sonnet-5.6\",\"provider\":\"Amazon Bedrock\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"end_turn\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"steady-foragers\\\",\\\"body\\\":{\\\"speed\\\":0.45,\\\"scent\\\":0.9,\\\"sense_distance\\\":0.45},\\\"start\\\":{\\\"outside\\\":0.58},\\\"nest\\\":[{\\\"if\\\":[\\\"income_per_ant < 0.5\\\",\\\"store_per_ant > 0.5\\\"],\\\"do\\\":{\\\"outside\\\":0.28},\\\"for\\\":5,\\\"why\\\":\\\"When little food is coming in and there are reserves, stay home to halve hunger and keep larvae nursed.\\\"},{\\\"if\\\":[\\\"hungry_larvae > 0.3\\\",\\\"store_per_ant > 0.5\\\"],\\\"do\\\":{\\\"outside\\\":0.42},\\\"for\\\":10,\\\"why\\\":\\\"With food in store, waiting larvae need more nurses.\\\"},{\\\"if\\\":[\\\"losses > 3\\\",\\\"income_per_ant < 1.2\\\"],\\\"do\\\":{\\\"outside\\\":0.38},\\\"for\\\":10,\\\"why\\\":\\\"Deaths with poor returns mean searching is not paying off.\\\"},{\\\"if\\\":[\\\"income_per_ant > 1.2\\\"],\\\"do\\\":{\\\"outside\\\":0.72},\\\"for\\\":15,\\\"why\\\":\\\"When food is flowing, send more ants to collect it before the rival does.\\\"}],\\\"why\\\":\\\"A mid-priced body with good trails keeps numbers high while finding food reliably. The colony pushes out when food is rich and shelters and nurses when it is scarce.\\\"}\",\"refusal\":null,\"reasoning\":\"I need to produce JSON and skip any time estimate, since the answer itself is all that matters. The design is a moderate-speed body that senses scent, with cheaper ants starting in bigger numbers, and food and adult counts feeding into it. The rules are to cut outside activity when hungry larvae are high or losses exceed 3, raise it when the store runs low, and keep ants inside to save food during a famine when the store is fine. Outside activity defaults to around 0.6.\\n\\nAh, this is the continuation of the JSON rule list, so it's the same code being written. I'll just give a short phrase for it.\\n\\nWriting rule thresholds...\\n\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I need to produce JSON and skip any time estimate, since the answer itself is all that matters. The design is a moderate-speed body that senses scent, with cheaper ants starting in bigger numbers, and food and adult counts feeding into it. The rules are to cut outside activity when hungry larvae are high or losses exceed 3, raise it when the store runs low, and keep ants inside to save food during a famine when the store is fine. Outside activity defaults to around 0.6.\\n\\nAh, this is the continuation of the JSON rule list, so it's the same code being written. I'll just give a short phrase for it.\\n\\nWriting rule thresholds...\\n\\n\",\"format\":\"anthropic-claude-v1\",\"index\":0,\"signature\":\"[cut: 1680 characters, SHA-256 bf57573800caf4636c34378f24aea0a710fdcdf5d1edc8bc3c5d72ae6b7b2ac3]\"}]}}],\"usage\":{\"prompt_tokens\":1761,\"completion_tokens\":681,\"total_tokens\":2442,\"cost\":0.010332,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.010332,\"upstream_inference_prompt_cost\":0.003522,\"upstream_inference_completions_cost\":0.00681},\"completion_tokens_details\":{\"reasoning_tokens\":275,\"image_tokens\":0,\"audio_tokens\":0}}}",
+  "attempts": [
+    {
+      "try": 1,
+      "dateUtc": "2026-12-31T20:49:03.113Z",
+      "costUsd": 0.010332,
+      "durationMs": 6219,
+      "status": "reply",
+      "http": 200,
+      "keyRemoved": false
+    }
+  ]
+}

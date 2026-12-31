@@ -1,0 +1,44 @@
+{
+  "name": "claude-sonnet-5-6",
+  "answer": 7,
+  "status": "reply",
+  "modelAsked": "anthropic/claude-sonnet-5.6",
+  "modelReported": "anthropic/claude-sonnet-5.6",
+  "modelMismatch": false,
+  "dateUtc": "2026-12-31T20:48:40.445Z",
+  "request": {
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "maxOutput": 16000,
+    "limitField": "max_tokens",
+    "stream": false,
+    "timeoutSeconds": 600
+  },
+  "textFile": "web/strategy-rules.txt",
+  "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+  "tokensIn": 1761,
+  "tokensOut": 772,
+  "price": {
+    "inPerMillion": 2,
+    "outPerMillion": 10
+  },
+  "costUsd": 0.011242,
+  "costIsUpperBound": false,
+  "durationMs": 6656,
+  "finishReason": "stop",
+  "accepted": true,
+  "checkerMessage": "accepted",
+  "fenced": false,
+  "keyRemoved": false,
+  "rawReply": "\n         \n\n         \n\n         \n{\"id\":\"gen-1798750120-pzMUVHcpKn1c5WkBP2Sc\",\"object\":\"chat.completion\",\"created\":1798750120,\"model\":\"anthropic/claude-sonnet-5.6\",\"provider\":\"Amazon Bedrock\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"end_turn\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"lean-trail-keepers\\\",\\\"body\\\":{\\\"speed\\\":0.4,\\\"scent\\\":0.9,\\\"sense_distance\\\":0.45},\\\"start\\\":{\\\"outside\\\":0.56},\\\"nest\\\":[{\\\"if\\\":[\\\"income_per_ant < 0.45\\\",\\\"store_per_ant < 0.9\\\"],\\\"do\\\":{\\\"outside\\\":0.32},\\\"for\\\":10,\\\"why\\\":\\\"In lean times, keeping ants home halves their hunger and saves stored food, while some still scout.\\\"},{\\\"if\\\":[\\\"hungry_larvae > 0.3\\\",\\\"store_per_ant > 0.5\\\"],\\\"do\\\":{\\\"outside\\\":0.42},\\\"for\\\":10,\\\"why\\\":\\\"There is food in store but larvae are waiting, so more nurses are needed.\\\"},{\\\"if\\\":[\\\"income_per_ant > 1.4\\\"],\\\"do\\\":{\\\"outside\\\":0.68},\\\"for\\\":15,\\\"why\\\":\\\"Food is flowing, so send more ants to collect it before the rival does.\\\"},{\\\"if\\\":[\\\"store_per_ant < 0.6\\\"],\\\"do\\\":{\\\"outside\\\":0.66},\\\"for\\\":5,\\\"why\\\":\\\"The store is running low while some food is still coming in, so search harder.\\\"}],\\\"why\\\":\\\"Fairly cheap ants give large numbers and still leave good trails. The colony pushes out when food is rich, pulls back in famine and protects its brood.\\\"}\",\"refusal\":null,\"reasoning\":\"I need to put together a JSON strategy now, so I'm weighing food income, the number of adults, and how many die of old age. Cheaper ants can be produced in larger numbers, so I'm starting from a default of 100 adults with a moderately cheap body, and I'm settling on rules that shift the outside-foraging share up or down depending on larvae hunger, store levels, and losses.\\n\\nI'm settling the rules now: if losses are high and income per ant is low, I'd drop the outside share to 0.25 so they stay home, and if hungry larvae pass 0.3 I'd pull it to 0.4. When stores are thin and income is weak, I'd go to 0.35, and when income is strong I'd push it up to 0.7, starting from 0.55.\\n\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I need to put together a JSON strategy now, so I'm weighing food income, the number of adults, and how many die of old age. Cheaper ants can be produced in larger numbers, so I'm starting from a default of 100 adults with a moderately cheap body, and I'm settling on rules that shift the outside-foraging share up or down depending on larvae hunger, store levels, and losses.\\n\\nI'm settling the rules now: if losses are high and income per ant is low, I'd drop the outside share to 0.25 so they stay home, and if hungry larvae pass 0.3 I'd pull it to 0.4. When stores are thin and income is weak, I'd go to 0.35, and when income is strong I'd push it up to 0.7, starting from 0.55.\\n\\n\",\"format\":\"anthropic-claude-v1\",\"index\":0,\"signature\":\"[cut: 2020 characters, SHA-256 318f614c5608ff69cdd5d88f2f4c6b86104187d416d651a7eb0ea2442fbfd0c6]\"}]}}],\"usage\":{\"prompt_tokens\":1761,\"completion_tokens\":772,\"total_tokens\":2533,\"cost\":0.011242,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.011242,\"upstream_inference_prompt_cost\":0.003522,\"upstream_inference_completions_cost\":0.00772},\"completion_tokens_details\":{\"reasoning_tokens\":369,\"image_tokens\":0,\"audio_tokens\":0}}}",
+  "attempts": [
+    {
+      "try": 1,
+      "dateUtc": "2026-12-31T20:48:40.445Z",
+      "costUsd": 0.011242,
+      "durationMs": 6656,
+      "status": "reply",
+      "http": 200,
+      "keyRemoved": false
+    }
+  ]
+}

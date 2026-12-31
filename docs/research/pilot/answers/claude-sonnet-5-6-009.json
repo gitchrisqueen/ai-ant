@@ -1,0 +1,44 @@
+{
+  "name": "claude-sonnet-5-6",
+  "answer": 9,
+  "status": "reply",
+  "modelAsked": "anthropic/claude-sonnet-5.6",
+  "modelReported": "anthropic/claude-sonnet-5.6",
+  "modelMismatch": false,
+  "dateUtc": "2026-12-31T20:49:23.796Z",
+  "request": {
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "maxOutput": 16000,
+    "limitField": "max_tokens",
+    "stream": false,
+    "timeoutSeconds": 600
+  },
+  "textFile": "web/strategy-rules.txt",
+  "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+  "tokensIn": 1761,
+  "tokensOut": 904,
+  "price": {
+    "inPerMillion": 2,
+    "outPerMillion": 10
+  },
+  "costUsd": 0.012562,
+  "costIsUpperBound": false,
+  "durationMs": 8020,
+  "finishReason": "stop",
+  "accepted": true,
+  "checkerMessage": "accepted",
+  "fenced": false,
+  "keyRemoved": false,
+  "rawReply": "\n         \n\n         \n\n         \n{\"id\":\"gen-1798750163-cI3TuSSgtWl9BakSJsQu\",\"object\":\"chat.completion\",\"created\":1798750163,\"model\":\"anthropic/claude-sonnet-5.6\",\"provider\":\"Amazon Bedrock\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"end_turn\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"thrifty-foragers\\\",\\\"body\\\":{\\\"speed\\\":0.4,\\\"scent\\\":0.8,\\\"sense_distance\\\":0.4},\\\"start\\\":{\\\"outside\\\":0.56},\\\"nest\\\":[{\\\"if\\\":[\\\"income_per_ant < 0.45\\\",\\\"store_per_ant < 1.4\\\"],\\\"do\\\":{\\\"outside\\\":0.28},\\\"for\\\":5,\\\"why\\\":\\\"When little food comes in, fewer ants outside saves meals and losses, while some keep scouting.\\\"},{\\\"if\\\":[\\\"hungry_larvae > 0.3\\\",\\\"store_per_ant > 0.5\\\"],\\\"do\\\":{\\\"outside\\\":0.4},\\\"for\\\":5,\\\"why\\\":\\\"Waiting larvae need nurses while there is still food to feed the colony.\\\"},{\\\"if\\\":[\\\"income_per_ant > 1.4\\\"],\\\"do\\\":{\\\"outside\\\":0.72},\\\"for\\\":15,\\\"why\\\":\\\"Rich food is worth collecting quickly, before the rival takes it.\\\"},{\\\"if\\\":[\\\"store_per_ant < 0.7\\\"],\\\"do\\\":{\\\"outside\\\":0.66},\\\"for\\\":10,\\\"why\\\":\\\"A low store with some food still coming in calls for more foragers.\\\"}],\\\"why\\\":\\\"Fairly cheap ants keep numbers high and still lay useful trails. They push out when food flows, pull back in famine, and protect the brood when nurses run short.\\\"}\",\"refusal\":null,\"reasoning\":\"I need to return only JSON here, so I'm settling on a balanced strategy. The trade-off I'm weighing is that cheaper ants let me start with more of them, but food and average adult count matter most, and meals are costly. I'm also weighing moderate speed, scent, and sense as the baseline traits. My rules are tied to hunger, store levels, and losses: when larvae are hungry I lower the outside share, and when the store runs low I raise it. When losses spike, I pull back outside because of famine. I'm also considering staying home during lean periods, since outside ants burn food twice as fast, and I'm checking how that interacts with the store being fine.\\n\\nI'm working through the rule order now: losses together with low income triggers a pullback to 0.2 for ten rounds, and low income with a thin store is treated as famine at 0.3. I'm also checking the hunger and rich-income thresholds against the starting store, which is what sets the start at 0.55.\\n\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I need to return only JSON here, so I'm settling on a balanced strategy. The trade-off I'm weighing is that cheaper ants let me start with more of them, but food and average adult count matter most, and meals are costly. I'm also weighing moderate speed, scent, and sense as the baseline traits. My rules are tied to hunger, store levels, and losses: when larvae are hungry I lower the outside share, and when the store runs low I raise it. When losses spike, I pull back outside because of famine. I'm also considering staying home during lean periods, since outside ants burn food twice as fast, and I'm checking how that interacts with the store being fine.\\n\\nI'm working through the rule order now: losses together with low income triggers a pullback to 0.2 for ten rounds, and low income with a thin store is treated as famine at 0.3. I'm also checking the hunger and rich-income thresholds against the starting store, which is what sets the start at 0.55.\\n\\n\",\"format\":\"anthropic-claude-v1\",\"index\":0,\"signature\":\"[cut: 2448 characters, SHA-256 1f782343f1ff89b2d36f50179f7eb892399afe071601952e7ae22f5829cce37e]\"}]}}],\"usage\":{\"prompt_tokens\":1761,\"completion_tokens\":904,\"total_tokens\":2665,\"cost\":0.012562,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.012562,\"upstream_inference_prompt_cost\":0.003522,\"upstream_inference_completions_cost\":0.00904},\"completion_tokens_details\":{\"reasoning_tokens\":500,\"image_tokens\":0,\"audio_tokens\":0}}}",
+  "attempts": [
+    {
+      "try": 1,
+      "dateUtc": "2026-12-31T20:49:23.796Z",
+      "costUsd": 0.012562,
+      "durationMs": 8020,
+      "status": "reply",
+      "http": 200,
+      "keyRemoved": false
+    }
+  ]
+}

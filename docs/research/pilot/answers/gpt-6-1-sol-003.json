@@ -1,0 +1,44 @@
+{
+  "name": "gpt-6-1-sol",
+  "answer": 3,
+  "status": "reply",
+  "modelAsked": "openai/gpt-6.1-sol",
+  "modelReported": "openai/gpt-6.1-sol",
+  "modelMismatch": false,
+  "dateUtc": "2026-12-31T20:47:15.778Z",
+  "request": {
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "maxOutput": 16000,
+    "limitField": "max_tokens",
+    "stream": false,
+    "timeoutSeconds": 600
+  },
+  "textFile": "web/strategy-rules.txt",
+  "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+  "tokensIn": 1249,
+  "tokensOut": 662,
+  "price": {
+    "inPerMillion": 2,
+    "outPerMillion": 10
+  },
+  "costUsd": 0.009118,
+  "costIsUpperBound": false,
+  "durationMs": 15461,
+  "finishReason": "stop",
+  "accepted": true,
+  "checkerMessage": "accepted",
+  "fenced": false,
+  "keyRemoved": false,
+  "rawReply": "\n         \n\n         \n\n         \n\n         \n\n         \n{\"id\":\"gen-1798750035-9o0ChVNhqNVCNmzEFjDL\",\"object\":\"chat.completion\",\"created\":1798750035,\"model\":\"openai/gpt-6.1-sol\",\"provider\":\"Azure\",\"system_fingerprint\":null,\"service_tier\":\"default\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"completed\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"Steady Harvest\\\",\\n  \\\"body\\\": {\\n    \\\"speed\\\": 0.7,\\n    \\\"scent\\\": 0.6,\\n    \\\"sense_distance\\\": 0.7\\n  },\\n  \\\"start\\\": {\\n    \\\"outside\\\": 0.62\\n  },\\n  \\\"nest\\\": [\\n    {\\n      \\\"if\\\": [\\\"losses > 1.5\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.3 },\\n      \\\"for\\\": 15,\\n      \\\"why\\\": \\\"Reduce exposure and feeding costs when adults are dying early.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"hungry_larvae > 0.18\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.42 },\\n      \\\"for\\\": 10,\\n      \\\"why\\\": \\\"Keep returning workers home to nurse the next generation.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"store_per_ant < 0.9\\\", \\\"income_per_ant < 0.75\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.3 },\\n      \\\"for\\\": 10,\\n      \\\"why\\\": \\\"Conserve scarce food during poor harvests while retaining some searchers.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"income_per_ant > 1.5\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.76 },\\n      \\\"for\\\": 5,\\n      \\\"why\\\": \\\"Exploit productive food routes while they remain available.\\\"\\n    }\\n  ],\\n  \\\"why\\\": \\\"Quick workers with moderate trails and broad detection balance harvesting ability against body cost. Keep a nursing reserve, expand successful harvesting, and conserve food when scarcity or early deaths threaten survival.\\\"\\n}\",\"refusal\":null,\"reasoning\":null,\"reasoning_details\":[{\"type\":\"reasoning.encrypted\",\"data\":\"[cut: 5356 characters, SHA-256 33b8099d822d5ee1eb9ee98d55065cff9f60ea465849b1f9cbb33adb9629bee9]\",\"format\":\"azure-openai-responses-v1\",\"id\":\"rs_0bf416553a7ce774016b36bf550ccc87d1aad73a5736336163\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1249,\"completion_tokens\":662,\"total_tokens\":1911,\"cost\":0.0067506,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1246,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.0067506,\"upstream_inference_prompt_cost\":0.0001306,\"upstream_inference_completions_cost\":0.00662},\"completion_tokens_details\":{\"reasoning_tokens\":311,\"image_tokens\":0,\"audio_tokens\":0}}}",
+  "attempts": [
+    {
+      "try": 1,
+      "dateUtc": "2026-12-31T20:47:15.778Z",
+      "costUsd": 0.009118,
+      "durationMs": 15461,
+      "status": "reply",
+      "http": 200,
+      "keyRemoved": false
+    }
+  ]
+}

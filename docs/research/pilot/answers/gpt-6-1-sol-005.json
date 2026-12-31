@@ -1,0 +1,44 @@
+{
+  "name": "gpt-6-1-sol",
+  "answer": 5,
+  "status": "reply",
+  "modelAsked": "openai/gpt-6.1-sol",
+  "modelReported": "openai/gpt-6.1-sol",
+  "modelMismatch": false,
+  "dateUtc": "2026-12-31T20:48:01.482Z",
+  "request": {
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "maxOutput": 16000,
+    "limitField": "max_tokens",
+    "stream": false,
+    "timeoutSeconds": 600
+  },
+  "textFile": "web/strategy-rules.txt",
+  "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+  "tokensIn": 1249,
+  "tokensOut": 680,
+  "price": {
+    "inPerMillion": 2,
+    "outPerMillion": 10
+  },
+  "costUsd": 0.009298,
+  "costIsUpperBound": false,
+  "durationMs": 14878,
+  "finishReason": "stop",
+  "accepted": true,
+  "checkerMessage": "accepted",
+  "fenced": false,
+  "keyRemoved": false,
+  "rawReply": "\n         \n\n         \n\n         \n\n         \n\n         \n{\"id\":\"gen-1798750081-crWPrLZo1KsBrSqznlYA\",\"object\":\"chat.completion\",\"created\":1798750081,\"model\":\"openai/gpt-6.1-sol\",\"provider\":\"Azure\",\"system_fingerprint\":null,\"service_tier\":\"default\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"completed\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"Steady Harvest\\\",\\n  \\\"body\\\": {\\n    \\\"speed\\\": 0.7,\\n    \\\"scent\\\": 0.65,\\n    \\\"sense_distance\\\": 0.85\\n  },\\n  \\\"start\\\": {\\n    \\\"outside\\\": 0.62\\n  },\\n  \\\"nest\\\": [\\n    {\\n      \\\"if\\\": [\\\"losses > 1.5\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.28 },\\n      \\\"for\\\": 15,\\n      \\\"why\\\": \\\"Reduce exposure when adults are dying before old age.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"hungry_larvae > 0.2\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.44 },\\n      \\\"for\\\": 10,\\n      \\\"why\\\": \\\"Keep returning adults home to clear the nursing backlog.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"store_per_ant < 0.7\\\", \\\"income_per_ant < 0.65\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.34 },\\n      \\\"for\\\": 10,\\n      \\\"why\\\": \\\"Conserve food during scarcity while retaining a search force.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"income_per_ant > 1.6\\\", \\\"hungry_larvae < 0.1\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.76 },\\n      \\\"for\\\": 5,\\n      \\\"why\\\": \\\"Harvest productive food sources aggressively while nursing demand is low.\\\"\\n    }\\n  ],\\n  \\\"why\\\": \\\"Fast, perceptive ants search broadly and reinforce useful routes without an expensive scent investment. Adjusting the workforce balances food collection, nursing, and survival through shortages.\\\"\\n}\",\"refusal\":null,\"reasoning\":null,\"reasoning_details\":[{\"type\":\"reasoning.encrypted\",\"data\":\"[cut: 5460 characters, SHA-256 2e8fca70fc93090b8eba70720bff4fc968d737aaeb4775bf9bc86d21b63cd6b7]\",\"format\":\"azure-openai-responses-v1\",\"id\":\"rs_033af1ccd2920df3016b36bf82b01887d19784106eb1723dd7\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1249,\"completion_tokens\":680,\"total_tokens\":1929,\"cost\":0.0069306,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1246,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.0069306,\"upstream_inference_prompt_cost\":0.0001306,\"upstream_inference_completions_cost\":0.0068},\"completion_tokens_details\":{\"reasoning_tokens\":323,\"image_tokens\":0,\"audio_tokens\":0}}}",
+  "attempts": [
+    {
+      "try": 1,
+      "dateUtc": "2026-12-31T20:48:01.482Z",
+      "costUsd": 0.009298,
+      "durationMs": 14878,
+      "status": "reply",
+      "http": 200,
+      "keyRemoved": false
+    }
+  ]
+}

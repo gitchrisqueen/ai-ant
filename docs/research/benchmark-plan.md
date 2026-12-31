@@ -1,11 +1,9 @@
 # The benchmark: can a model write the rules in advance?
 
-Status on 2026-12-31 (UTC): the pilot is paused after 4 of its 30 answers, and nothing is scored yet. Two of the three
-models could not be reached, so others will be named on [issue
-104](https://github.com/gitchrisqueen/ai-ant/issues/104) before anyone asks them. What the Arena measures is settled:
-see [the thesis](thesis.md). The pilot keeps its 10% line on the end score. The worlds, the score, the entry checker,
-the hidden worlds, the setups to compare with and the runner exist. The [guide](../../arena/bench/README.md) has the
-commands.
+Status on 2026-12-31 (UTC): **[the pilot](pilot.md) passed.** The best and the worst of its 30 answers differ by 16.5%, and
+the line was 10%. The gap lies between the models: no model's own ten answers differ by 10%. Next comes the plan for the
+main run, written before its first answer. What the Arena measures is settled: see [the thesis](thesis.md). The
+[guide](../../arena/bench/README.md) has the commands.
 The work is in the issues of the milestone [Benchmark](https://github.com/gitchrisqueen/ai-ant/milestone/3).
 
 ## The question

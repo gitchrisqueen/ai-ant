@@ -1,0 +1,44 @@
+{
+  "name": "claude-sonnet-5-6",
+  "answer": 3,
+  "status": "reply",
+  "modelAsked": "anthropic/claude-sonnet-5.6",
+  "modelReported": "anthropic/claude-sonnet-5.6",
+  "modelMismatch": false,
+  "dateUtc": "2026-12-31T17:23:08.972Z",
+  "request": {
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "maxOutput": 16000,
+    "limitField": "max_tokens",
+    "stream": false,
+    "timeoutSeconds": 600
+  },
+  "textFile": "web/strategy-rules.txt",
+  "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+  "tokensIn": 1761,
+  "tokensOut": 722,
+  "price": {
+    "inPerMillion": 2,
+    "outPerMillion": 10
+  },
+  "costUsd": 0.010742,
+  "costIsUpperBound": false,
+  "durationMs": 6728,
+  "finishReason": "stop",
+  "accepted": true,
+  "checkerMessage": "accepted",
+  "fenced": false,
+  "keyRemoved": false,
+  "rawReply": "\n         \n\n         \n\n         \n{\"id\":\"gen-1798737789-J50rtcZIJiuHUOgEfbj5\",\"object\":\"chat.completion\",\"created\":1798737789,\"model\":\"anthropic/claude-sonnet-5.6\",\"provider\":\"Amazon Bedrock\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"end_turn\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"steady-forager\\\",\\\"body\\\":{\\\"speed\\\":0.4,\\\"scent\\\":0.8,\\\"sense_distance\\\":0.45},\\\"start\\\":{\\\"outside\\\":0.58},\\\"nest\\\":[{\\\"if\\\":[\\\"losses > 2\\\",\\\"income_per_ant < 1\\\"],\\\"do\\\":{\\\"outside\\\":0.28},\\\"for\\\":15,\\\"why\\\":\\\"Ants are dying and little food arrives, so keep more of them home to save meals.\\\"},{\\\"if\\\":[\\\"income_per_ant < 0.5\\\",\\\"store_per_ant < 1.2\\\"],\\\"do\\\":{\\\"outside\\\":0.32},\\\"for\\\":10,\\\"why\\\":\\\"In a famine, searching costs more than it brings, but some scouts stay out to find new food.\\\"},{\\\"if\\\":[\\\"hungry_larvae > 0.3\\\"],\\\"do\\\":{\\\"outside\\\":0.42},\\\"for\\\":10,\\\"why\\\":\\\"Larvae need nurses before they die waiting.\\\"},{\\\"if\\\":[\\\"income_per_ant > 1.4\\\",\\\"hungry_larvae < 0.15\\\"],\\\"do\\\":{\\\"outside\\\":0.75},\\\"for\\\":15,\\\"why\\\":\\\"Food is flowing and the brood is cared for, so collect it before the rival does.\\\"}],\\\"why\\\":\\\"A fairly cheap body keeps numbers high. The colony pushes out when food is rich and pulls back when it is scarce or the larvae need care.\\\"}\",\"refusal\":null,\"reasoning\":\"I'm working out a strategy that outputs JSON only, weighing how much food each ant brings home, the average adult's consumption, and deaths from old age. Meals are costly, while the body is cheaper, so more ants would mean higher upkeep. I'm also keeping speed, scent, and sense at moderate levels, with the outside share around 0.5. The open question is whether a low store should push more ants outside, since starving ants outside would mean cutting outside activity, and I'm still thinking through how that plays out in famine conditions.\\n\\nI'm setting the outside share by rules: drop it to 0.3 when losses are high and the store per ant is low, to 0.4 when hungry larvae exceed 0.35, to 0.35 in famine when income and store per ant are both low, and raise it to 0.75 when the store is low but income is above 1. I'm starting at 0.6, and I don't need to bring up timing.\\n\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I'm working out a strategy that outputs JSON only, weighing how much food each ant brings home, the average adult's consumption, and deaths from old age. Meals are costly, while the body is cheaper, so more ants would mean higher upkeep. I'm also keeping speed, scent, and sense at moderate levels, with the outside share around 0.5. The open question is whether a low store should push more ants outside, since starving ants outside would mean cutting outside activity, and I'm still thinking through how that plays out in famine conditions.\\n\\nI'm setting the outside share by rules: drop it to 0.3 when losses are high and the store per ant is low, to 0.4 when hungry larvae exceed 0.35, to 0.35 in famine when income and store per ant are both low, and raise it to 0.75 when the store is low but income is above 1. I'm starting at 0.6, and I don't need to bring up timing.\\n\\n\",\"format\":\"anthropic-claude-v1\",\"index\":0,\"signature\":\"[cut: 1896 characters, SHA-256 3a8cbe70e64d1cc460b94b1df4bdb118b189c420c01b439dabe8d37e14c165f1]\"}]}}],\"usage\":{\"prompt_tokens\":1761,\"completion_tokens\":722,\"total_tokens\":2483,\"cost\":0.010742,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.010742,\"upstream_inference_prompt_cost\":0.003522,\"upstream_inference_completions_cost\":0.00722},\"completion_tokens_details\":{\"reasoning_tokens\":321,\"image_tokens\":0,\"audio_tokens\":0}}}",
+  "attempts": [
+    {
+      "try": 1,
+      "dateUtc": "2026-12-31T17:23:08.972Z",
+      "costUsd": 0.010742,
+      "durationMs": 6728,
+      "status": "reply",
+      "http": 200,
+      "keyRemoved": false
+    }
+  ]
+}
