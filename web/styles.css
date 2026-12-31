@@ -383,7 +383,7 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
 }
 
 .brush-row {
-  width: 132px;
+  width: 96px;
 }
 
 .brush-row .slider-head {
@@ -393,7 +393,7 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
 }
 
 .field-tools .tool-btn {
-  gap: 8px;
+  gap: 5px;
 }
 
 .field-tools .zoom-group {

@@ -321,7 +321,8 @@ export function drawHealth(ctx, x, y, size, health, ink, halo, pixel) {
 }
 
 // A spider would hide the ants that hold it, so they are drawn again on top of it, in their colony's colour
-export function biters(ctx, s, frame, size, colours, halo) {
+// `hidden(x, y)` says where an ant is hidden: by default everywhere.
+export function biters(ctx, s, frame, size, colours, halo, hidden = () => true) {
   const n = Math.min(s.moodCount, frame.antCount);
   const list = frame.ants;
   ctx.lineWidth = size * 0.1;
@@ -329,6 +330,7 @@ export function biters(ctx, s, frame, size, colours, halo) {
   for (let i = 0; i < n; i++) {
     if (s.moods[i] !== BITING) continue;
     const o = i * ANT_STRIDE;
+    if (!hidden(list[o], list[o + 1])) continue;
     const h = list[o + 2];
     const cos = Math.cos(h) * size;
     const sin = Math.sin(h) * size;

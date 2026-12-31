@@ -211,8 +211,8 @@ function injured(ctx, s, frame, size) {
   for (let i = 0; i < n; i++) {
     if (s.moods[i] < INJURED) continue;
     const o = i * ANT_STRIDE;
-    ctx.moveTo(list[o] + size * 0.62, list[o + 1]);
-    ctx.arc(list[o], list[o + 1], size * 0.62, 0, Math.PI * 2);
+    ctx.moveTo(list[o] + size * 0.72, list[o + 1]);
+    ctx.arc(list[o], list[o + 1], size * 0.72, 0, Math.PI * 2);
   }
 }
 
@@ -264,15 +264,15 @@ export function createFightLayer(canvas) {
         drawBeetle(ctx, x, y, heading, size, ink, halo, mix(ink, halo, SOFT));
         drawHealth(ctx, x, y, size, health, ink, halo, pixel);
       }
-      biters(ctx, s, frame, length, colours, halo);
+      biters(ctx, s, frame, length, colours, halo, (x, y) => beetleNear(s, x, y, size * 1.3));
       marks(ctx, s, frame, length);
       injured(ctx, s, frame, length);
       ctx.lineCap = ctx.lineJoin = "round";
       ctx.strokeStyle = halo;
-      ctx.lineWidth = length * 0.3;
+      ctx.lineWidth = length * 0.24;
       ctx.stroke();
       ctx.strokeStyle = ink;
-      ctx.lineWidth = length * 0.13;
+      ctx.lineWidth = length * 0.1;
       ctx.stroke();
     },
   };

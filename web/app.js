@@ -2936,7 +2936,12 @@ async function boot() {
     hashAt(tick) {
       endFastStart();
       state.frozen = true;
-      while (state.worldTick < tick) state.worldTick = Number(state.world.step(Math.min(30, tick - state.worldTick)));
+      while (state.worldTick < tick) {
+        const steps = spiders.out(state.world) || fights.out(state.world) ? 1 : Math.min(30, tick - state.worldTick);
+        state.worldTick = Number(state.world.step(steps));
+        spiders.tick(state.world, state.worldTick);
+        fights.tick(state.world);
+      }
       readAllBuffers();
       return { tick: state.worldTick, hash: String(state.world.hash()) };
     },
