@@ -32,7 +32,7 @@ function mountColony(side, { setup, checkEntry, useEntry, isStandin = false, str
   };
 
   // Without strategy-rules.txt the older text is copied, and the visitor is told which one they have.
-  const older = strategyText ? "" : " This is the older, shorter text (format 1): the full one did not load. Reload the page to try again.";
+  const older = strategyText ? "" : " This is an older, shorter text: the full one did not load. Reload the page to try again.";
 
   el(`arena-ai-copy-${side}`).addEventListener("click", async () => {
     const text = strategyText || setup.rulesText();
@@ -80,7 +80,7 @@ function mountColony(side, { setup, checkEntry, useEntry, isStandin = false, str
   function watchLink() {
     const link = document.createElement("button");
     link.type = "button";
-    link.className = "inline-go";
+    link.className = "primary-btn arena-ai-go";
     link.textContent = "Go to Watch match";
     link.setAttribute?.("data-goto-watch", "");
     return link;

@@ -34,7 +34,7 @@ function stage(strategyText) {
 test("without the instructions file, the visitor is told that the older text was copied", async () => {
   const older = stage("");
   await older("arena-ai-copy-a").fire("click");
-  assert.match(older("arena-ai-out-a").textContent, /^Copied\..*older, shorter text \(format 1\)/);
+  assert.match(older("arena-ai-out-a").textContent, /^Copied\..*older, shorter text/);
   const full = stage("THE TEXT");
   await full("arena-ai-copy-a").fire("click");
   assert.doesNotMatch(full("arena-ai-out-a").textContent, /older/);
@@ -46,8 +46,9 @@ test("both messages that say to press Watch match lead to the button", () => {
   get("arena-ai-use-a").fire("click");
   const [link] = get("arena-ai-out-a").children;
   assert.equal(link.textContent, "Go to Watch match");
+  assert.match(link.className, /primary-btn/);
   assert.equal(link.hasAttribute("data-goto-watch"), true);
-  assert.match(read("./index.html"), /press <button type="button" class="inline-go" data-goto-watch>Watch match<\/button>/);
+  assert.match(read("./index.html"), /press <button type="button" class="inline-go" data-goto-watch aria-label="Watch match: go to the button">Watch match<\/button>\. /);
   assert.match(read("./arena-view.js"), /closest\?\.\("\[data-goto-watch\]"\)/);
 });
 
