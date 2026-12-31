@@ -14,6 +14,7 @@ The behaviour tests, the speed benchmark, and the one WebAssembly loader.
 | `valleys-results.json` | The full Valleys run on the one-queen engine: the rule failed |
 | `foreign-scent.mjs` | The measurements of the `foreign-scent` test, and the same colonies on the full map. CI does not run the full map |
 | `valleys.test.mjs` | Repeatability and control tests for `valleys.mjs` |
+| `founding.mjs` | The five tests of a nest that splits (key 45, [`founding.md`](../docs/founding.md#7-first-step-a-nest-splits)). CI does not run it |
 | `rules-table.mjs` | Which rule each behaviour needs: [the plan and the table](../docs/research/rules-table.md). CI does not run the table |
 | `rules-table.test.mjs` | Tests of its counting and of the switched-off rules |
 | `bench.mjs` | Tick time at several colony sizes |
@@ -323,3 +324,15 @@ still measured and reported in the summary line.
 
 The issue also asks that key 23 off keeps the `ant_hash` of the engine before the price. A scenario sees one engine
 only, so the merge gate's default check and the pull request's hash comparison cover that.
+
+## A nest splits (`founding.mjs`)
+
+The pass lines are those of [`founding.md`](../docs/founding.md#7-first-step-a-nest-splits), for seeds 101 to 110. Each run of
+one hour of the world is long, so split the work and join the parts:
+
+```bash
+./dev wasm
+node scenarios/founding.mjs --shard 1/4 --out build/founding-1.json   # and 2/4, 3/4, 4/4
+node scenarios/founding.mjs --join build/founding-*.json
+```
+
