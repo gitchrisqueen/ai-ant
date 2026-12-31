@@ -65,6 +65,8 @@ often be "not separated". The table says so where it is true.
 
 - **Worlds.** Meadow, Far side, Two routes and Feast, 12 hidden seeds each. Each colony plays alone, so no result
   depends on who else enters. Keys 23, 24 and 25 are at 1.
+  The [main run](main-run-plan.md#how-many-answers-and-seeds) uses 36 hidden seeds each. This was decided on 2026-12-31
+  (UTC), before its first answer. A simulation showed that with 12 the seeds hide too much of claim 1.
 - **Hidden seeds.** They come from a secret key. Its SHA-256 is published before the run and the key after it, so
   anyone can rebuild the worlds ([issue 102](https://github.com/gitchrisqueen/ai-ant/issues/102)).
 - **Answers.** Same text for every model, no tools, no web. Every reply is kept as it came. A reply that the checker

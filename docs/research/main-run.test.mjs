@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 import { dice, measure, passes, pilotExample, student, verdict } from "./main-run.mjs";
 
 const WORLDS = ["meadow", "far-side", "two-routes", "feast"];
-const flat = (value) => Object.fromEntries(WORLDS.map((w) => [w, Array.from({ length: 12 }, () => value)]));
+const SEEDS = 36; // for each world, as in the main run
+const flat = (value) => Object.fromEntries(WORLDS.map((w) => [w, Array.from({ length: SEEDS }, () => value)]));
 const quick = { draws: 300 };
 
 /** Made-up answers. Everything is a number we choose, with `noise` around it. */
@@ -17,7 +18,7 @@ function made({ blind = 1000, bare = blind, tries = [blind, blind, blind], noise
   const one = (value) => {
     const own = around(value);
     return { accepted: true, practice: own, scores: Object.fromEntries(WORLDS.map((w) =>
-      [w, Array.from({ length: 12 }, () => own + noise * (next() - 0.5))])) };
+      [w, Array.from({ length: SEEDS }, () => own + noise * (next() - 0.5))])) };
   };
   return Array.from({ length: n }, (_, i) =>
     ({ name: "made-up", answer: i + 1, ...one(blind), withoutRules: one(bare).scores, tries: tries.map(one) }));

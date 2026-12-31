@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 // How many answers does the main run need (main-run-plan.md)? Matches on the pilot's worlds, then a simulation.
 //   node docs/research/main-run-power.mjs play [--shard 0/1]   # 10 processor minutes, needs build/ant.wasm
-//   node docs/research/main-run-power.mjs table                # prints main-run/power.txt, 3 processor minutes
+//   node docs/research/main-run-power.mjs simulate [--shard 0/1]   # the parts of the table, in build/main-run-power
+//   node docs/research/main-run-power.mjs table                # prints main-run/power.txt, from these parts
 // `play` adds what the pilot did not play: the reference setup of claim 1 on all 48 worlds, and five answers of each
 // model without their rules on two seeds of each world. It writes main-run/pilot-extra.json.
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 
 import { TESTS, dice, measure, passes, student } from "./main-run.mjs";
 
@@ -66,8 +65,9 @@ async function play(shard) {
 
 const REPEATS = 400;
 const DRAWS = 200; // enough for a standard error; main-run.mjs takes more
-const PRACTICE = 12; // seeds
-const ANSWERS = [10, 15, 20];
+const PARTS = "build/main-run-power";
+// [answers, test seeds of each world, practice seeds of each world]
+const SIZES = [[20, 12, 3], ...[10, 15].flatMap((n) => [12, 24, 36].flatMap((s) => [3, 6].map((p) => [n, s, p])))];
 // What is true in each made-up run, in percent: against the search, lost without rules, gained by each try.
 const TRUTHS = [[-5, 0, 0], [-3, 3, 1], [-2, 4, 2], [-1, 5, 3], [0, 6, 4]];
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -104,20 +104,21 @@ function spreads() {
   });
 }
 
-/** For `n` answers: how often each claim passes, one row for each truth, one record for each spread. */
-function simulate(n) {
-  const next = dice(105 + n);
+/** How often each claim passes: one row for each truth, one record for each spread. */
+function simulate([n, perWorld, practice]) {
+  const next = dice(105 + n); // the same made-up answers for 3 and for 6 practice seeds
   const normal = () => Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next());
   const list = (size, make) => Array.from({ length: size }, make);
-  const split = (values) => Object.fromEntries(list(4, (_, i) => [`world${i}`, values.slice(i * 12, (i + 1) * 12)]));
+  const split = (values) => Object.fromEntries(list(4, (_, i) =>
+    [`world${i}`, values.slice(i * perWorld, (i + 1) * perWorld)]));
 
   /** One made-up model: normal numbers with the pilot's spread. The search scores 1,000 everywhere. */
   const madeUp = (a, b, [close, loss, gain]) => {
     const level = 1000 + 10 * close;
-    const [seeds, bareSeeds] = [a, b].map((x) => list(48, () => x.seed * normal()));
+    const [seeds, bareSeeds] = [a, b].map((x) => list(4 * perWorld, () => x.seed * normal()));
     const one = (value) => {
       const own = value + a.answer * normal();
-      return { accepted: true, practice: own + (a.rest / Math.sqrt(PRACTICE)) * normal(),
+      return { accepted: true, practice: own + (a.rest / Math.sqrt(4 * practice)) * normal(),
         scores: seeds.map((s) => own + s + a.rest * normal()) };
     };
     return list(n, () => {
@@ -130,7 +131,7 @@ function simulate(n) {
     });
   };
 
-  const reference = split(list(48, () => 1000));
+  const reference = split(list(4 * perWorld, () => 1000));
   const t = [student(0.025 / TESTS, n - 1), 0];
   const models = spreads();
   return TRUTHS.map((truth) => models.map(([, a, b]) => {
@@ -145,10 +146,17 @@ function simulate(n) {
   }));
 }
 
-async function table() {
-  const run = promisify(execFile);
-  const parted = await Promise.all(ANSWERS.map(async (n) =>
-    JSON.parse((await run(process.execPath, [fileURLToPath(import.meta.url), "simulate", String(n)])).stdout)));
+/** The saved part for one size, simulated first if it is not there. */
+function part(size) {
+  const file = `${PARTS}/${size.join("-")}.json`;
+  if (!existsSync(file)) {
+    mkdirSync(PARTS, { recursive: true });
+    writeFileSync(file, JSON.stringify(simulate(size)));
+  }
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
+function table() {
   const pad = (x, size = 10) => String(x).padEnd(size);
   const out = ["A simulation, not a result. Spread of the pilot, in points (1,000 is the default colony)", "",
     `${pad("", 20)}${pad("against the search", 28)}with rules minus without`,
@@ -157,31 +165,34 @@ async function table() {
     out.push(`${pad(name, 20)}${[a, b].map((x) =>
       pad(x.answer.toFixed(1)) + pad(x.seed.toFixed(1), 8) + pad(x.rest.toFixed(1))).join("")}`.trimEnd());
   }
-  out.push("", `How often a claim passes with the strict range, percent of ${REPEATS} made-up runs, 12 seeds a world.`,
-    "The lowest and the highest of the three spreads.", "");
+  out.push("", `How often a claim passes with the strict range, percent of ${REPEATS} made-up runs.`,
+    "The lowest and the highest of the three spreads. Seeds are for each world.", "");
   const titles = [["close", "Claim 1. True difference to the search", 0],
     ["rules", "Claim 2. True loss without rules", 1],
     ["tries", "Claim 3. True gain of each try after the first", 2],
     ["control", "Claim 3 and its control. True gain of each try after the first", 2]];
   for (const [k, title, at] of titles) {
-    out.push(title, `${pad("answers")}${TRUTHS.map((t) => pad(`${t[at]}%`, 12)).join("").trimEnd()}`);
-    ANSWERS.forEach((n, i) => {
-      const cells = parted[i].map((byModel) => {
+    const practised = k === "tries" || k === "control"; // practice seeds change nothing in claims 1 and 2
+    out.push(title, `${pad("answers")}${pad("seeds", 7)}${practised ? pad("practice") : ""}`
+      + TRUTHS.map((t) => pad(`${t[at]}%`, 12)).join("").trimEnd());
+    for (const size of SIZES.filter(([, , p]) => practised || p === 3)) {
+      const cells = part(size).map((byModel) => {
         const all = byModel.map((count) => Math.round((100 * count[k]) / REPEATS));
         return pad(`${Math.min(...all)} to ${Math.max(...all)}`, 12);
       });
-      out.push(`${pad(n)}${cells.join("").trimEnd()}`);
-    });
+      out.push(`${pad(size[0])}${pad(size[1], 7)}${practised ? pad(size[2]) : ""}${cells.join("").trimEnd()}`);
+    }
     out.push("");
   }
   return out.join("\n");
 }
 
-const [command, value] = process.argv.slice(2);
-if (command === "play") await play((value === "--shard" ? process.argv[4] : "0/1").split("/").map(Number));
-else if (command === "table") process.stdout.write(await table());
-else if (command === "simulate") process.stdout.write(JSON.stringify(simulate(Number(value))));
+const [command, option, value] = process.argv.slice(2);
+const shard = (option === "--shard" ? value : "0/1").split("/").map(Number);
+if (command === "play") await play(shard);
+else if (command === "simulate") SIZES.filter((_, i) => i % shard[1] === shard[0]).forEach(part);
+else if (command === "table") process.stdout.write(table());
 else {
-  console.error("usage: node docs/research/main-run-power.mjs play [--shard 0/1] | table");
+  console.error("usage: node docs/research/main-run-power.mjs play|simulate [--shard 0/1] | table");
   process.exitCode = 2;
 }

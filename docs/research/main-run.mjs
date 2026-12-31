@@ -89,7 +89,7 @@ export function measure(answers, reference, { draws = DRAWS, tests = TESTS, t } 
   const flat = (scores) => {
     const row = worlds.flatMap((w) => (scores ? scores[w] : reference[w].map(() => 0)));
     if (row.length !== mean(sizes) * sizes.length || !row.every((x) => x >= 0)) throw new Error("a score is missing");
-    return row;
+    return Float64Array.from(row);
   };
   const n = answers.length;
   if (n < PICKED_FROM) throw new Error(`a model needs at least ${PICKED_FROM} answers`);
@@ -106,7 +106,7 @@ export function measure(answers, reference, { draws = DRAWS, tests = TESTS, t } 
   }
   const weights = bestOfFour(n);
   const everyone = answers.map((_, i) => i);
-  const point = differences(data, everyone, data.reference.map((_, s) => s), weights);
+  const point = differences(data, everyone, [...data.reference.keys()], weights);
 
   const next = dice(1);
   const drawn = Object.fromEntries(Object.keys(point).map((k) => [k, []]));
