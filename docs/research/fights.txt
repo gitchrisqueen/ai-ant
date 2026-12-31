@@ -1,0 +1,67 @@
+{"part":"beetle","seed":1,"fought":{"adults":1006,"eaten":0,"holders":16,"health":0.002496001310646534,"seconds":21,"left":1019},"not":{"adults":865,"eaten":39,"holders":0,"health":1,"seconds":49,"left":null},"defends":true,"survives":true}
+{"part":"beetle","seed":2,"fought":{"adults":1074,"eaten":0,"holders":16,"health":0.00099560443777591,"seconds":21,"left":962},"not":{"adults":1011,"eaten":39,"holders":0,"health":1,"seconds":49,"left":null},"defends":true,"survives":true}
+{"part":"beetle","seed":3,"fought":{"adults":1131,"eaten":0,"holders":16,"health":0.0013286274624988437,"seconds":22,"left":1340},"not":{"adults":922,"eaten":39,"holders":0,"health":1,"seconds":50,"left":null},"defends":true,"survives":true}
+{"part":"beetle","seed":4,"fought":{"adults":918,"eaten":0,"holders":16,"health":0.0021625966764986515,"seconds":21,"left":1041},"not":{"adults":979,"eaten":39,"holders":0,"health":1,"seconds":49,"left":null},"defends":true,"survives":true}
+{"part":"beetle","seed":5,"fought":{"adults":944,"eaten":0,"holders":16,"health":0.0004952687304466963,"seconds":21,"left":937},"not":{"adults":827,"eaten":39,"holders":0,"health":1,"seconds":49,"left":null},"defends":true,"survives":true}
+{"part":"beetle","seed":6,"fought":{"adults":1089,"eaten":0,"holders":16,"health":0.00032910049776546657,"seconds":21,"left":1006},"not":{"adults":975,"eaten":39,"holders":0,"health":1,"seconds":49,"left":null},"defends":true,"survives":true}
+{"part":"beetle","seed":7,"fought":{"adults":844,"eaten":0,"holders":16,"health":0.0021625966764986515,"seconds":22,"left":831},"not":{"adults":921,"eaten":39,"holders":0,"health":1,"seconds":50,"left":null},"defends":true,"survives":true}
+{"part":"beetle","seed":8,"fought":{"adults":1026,"eaten":0,"holders":16,"health":0.0026623986195772886,"seconds":21,"left":1108},"not":{"adults":1045,"eaten":39,"holders":0,"health":1,"seconds":49,"left":null},"defends":true,"survives":true}
+{"part":"beetle","seed":9,"fought":{"adults":984,"eaten":0,"holders":16,"health":0.0003289479063823819,"seconds":21,"left":1100},"not":{"adults":1015,"eaten":39,"holders":0,"health":1,"seconds":49,"left":null},"defends":true,"survives":true}
+{"part":"beetle","seed":10,"fought":{"adults":1102,"eaten":0,"holders":16,"health":0.0016623372212052345,"seconds":22,"left":830},"not":{"adults":1204,"eaten":39,"holders":0,"health":1,"seconds":50,"left":null},"defends":true,"survives":true}
+{"part":"beetle","seed":11,"fought":{"adults":1053,"eaten":0,"holders":16,"health":0.00032971083419397473,"seconds":21,"left":983},"not":{"adults":1039,"eaten":39,"holders":0,"health":1,"seconds":49,"left":null},"defends":true,"survives":true}
+{"part":"beetle","seed":12,"fought":{"adults":1061,"eaten":0,"holders":16,"health":0.0006625050446018577,"seconds":21,"left":1075},"not":{"adults":1072,"eaten":39,"holders":0,"health":1,"seconds":49,"left":null},"defends":true,"survives":true}
+{"part":"beetle","seed":13,"fought":{"adults":968,"eaten":0,"holders":16,"health":0.0019956654869019985,"seconds":22,"left":872},"not":{"adults":914,"eaten":39,"holders":0,"health":1,"seconds":50,"left":null},"defends":true,"survives":true}
+{"part":"beetle","seed":14,"fought":{"adults":940,"eaten":0,"holders":16,"health":0.0011623830068856478,"seconds":21,"left":972},"not":{"adults":847,"eaten":39,"holders":0,"health":1,"seconds":49,"left":null},"defends":true,"survives":true}
+{"part":"beetle","seed":15,"fought":{"adults":991,"eaten":0,"holders":16,"health":0.0004955738550052047,"seconds":21,"left":1077},"not":{"adults":890,"eaten":39,"holders":0,"health":1,"seconds":49,"left":null},"defends":true,"survives":true}
+{"part":"beetle","seed":16,"fought":{"adults":1046,"eaten":0,"holders":16,"health":0.0006625812966376543,"seconds":21,"left":807},"not":{"adults":878,"eaten":39,"holders":0,"health":1,"seconds":50,"left":null},"defends":true,"survives":true}
+{"part":"beetle","seed":17,"fought":{"adults":1047,"eaten":0,"holders":16,"health":0.000995070324279368,"seconds":22,"left":926},"not":{"adults":821,"eaten":39,"holders":0,"health":1,"seconds":50,"left":null},"defends":true,"survives":true}
+{"part":"beetle","seed":18,"fought":{"adults":945,"eaten":0,"holders":16,"health":0.0019957416225224733,"seconds":21,"left":1037},"not":{"adults":935,"eaten":39,"holders":0,"health":1,"seconds":49,"left":null},"defends":true,"survives":true}
+{"part":"beetle","seed":19,"fought":{"adults":789,"eaten":0,"holders":16,"health":0.0013288563350215554,"seconds":21,"left":1043},"not":{"adults":1146,"eaten":39,"holders":0,"health":1,"seconds":49,"left":null},"defends":true,"survives":true}
+{"part":"beetle","seed":20,"fought":{"adults":998,"eaten":0,"holders":16,"health":0.0003292530891485512,"seconds":22,"left":1035},"not":{"adults":991,"eaten":39,"holders":0,"health":1,"seconds":50,"left":null},"defends":true,"survives":true}
+{"part":"numbers","seed":1,"lost40":2,"lost10":8,"dead40":0,"dead10":3,"win":true}
+{"part":"numbers","seed":2,"lost40":2,"lost10":8,"dead40":1,"dead10":4,"win":true}
+{"part":"numbers","seed":3,"lost40":5,"lost10":7,"dead40":0,"dead10":3,"win":true}
+{"part":"numbers","seed":4,"lost40":2,"lost10":9,"dead40":0,"dead10":8,"win":true}
+{"part":"numbers","seed":5,"lost40":10,"lost10":8,"dead40":0,"dead10":4,"win":false}
+{"part":"numbers","seed":6,"lost40":4,"lost10":8,"dead40":0,"dead10":2,"win":true}
+{"part":"numbers","seed":7,"lost40":6,"lost10":8,"dead40":0,"dead10":2,"win":true}
+{"part":"numbers","seed":8,"lost40":4,"lost10":8,"dead40":1,"dead10":3,"win":true}
+{"part":"numbers","seed":9,"lost40":4,"lost10":8,"dead40":0,"dead10":6,"win":true}
+{"part":"numbers","seed":10,"lost40":4,"lost10":5,"dead40":1,"dead10":4,"win":true}
+{"part":"numbers","seed":11,"lost40":4,"lost10":9,"dead40":0,"dead10":2,"win":true}
+{"part":"numbers","seed":12,"lost40":1,"lost10":10,"dead40":0,"dead10":3,"win":true}
+{"part":"numbers","seed":13,"lost40":4,"lost10":9,"dead40":0,"dead10":2,"win":true}
+{"part":"numbers","seed":14,"lost40":2,"lost10":9,"dead40":0,"dead10":2,"win":true}
+{"part":"numbers","seed":15,"lost40":3,"lost10":10,"dead40":0,"dead10":4,"win":true}
+{"part":"numbers","seed":16,"lost40":0,"lost10":7,"dead40":0,"dead10":3,"win":true}
+{"part":"numbers","seed":17,"lost40":2,"lost10":9,"dead40":0,"dead10":2,"win":true}
+{"part":"numbers","seed":18,"lost40":3,"lost10":6,"dead40":1,"dead10":3,"win":true}
+{"part":"numbers","seed":19,"lost40":2,"lost10":10,"dead40":0,"dead10":3,"win":true}
+{"part":"numbers","seed":20,"lost40":4,"lost10":10,"dead40":0,"dead10":6,"win":true}
+{"part":"war","seed":1,"ants":[1150,1251],"fightDeaths":[94,97],"births":[2240,2433],"leftBigger":false,"bothLose":true,"bothAlive":true,"share":0.04196428571428571}
+{"part":"war","seed":2,"ants":[1195,1126],"fightDeaths":[82,75],"births":[2275,2235],"leftBigger":true,"bothLose":true,"bothAlive":true,"share":0.03604395604395604}
+{"part":"war","seed":3,"ants":[1150,1338],"fightDeaths":[92,92],"births":[2224,2517],"leftBigger":false,"bothLose":true,"bothAlive":true,"share":0.04136690647482014}
+{"part":"war","seed":4,"ants":[1111,1006],"fightDeaths":[99,122],"births":[2339,2210],"leftBigger":true,"bothLose":true,"bothAlive":true,"share":0.05520361990950226}
+{"part":"war","seed":5,"ants":[1113,1158],"fightDeaths":[88,85],"births":[2130,2137],"leftBigger":false,"bothLose":true,"bothAlive":true,"share":0.04131455399061033}
+{"part":"war","seed":6,"ants":[1101,1209],"fightDeaths":[76,110],"births":[2231,2368],"leftBigger":false,"bothLose":true,"bothAlive":true,"share":0.0464527027027027}
+{"part":"war","seed":7,"ants":[1141,1319],"fightDeaths":[91,95],"births":[2279,2470],"leftBigger":false,"bothLose":true,"bothAlive":true,"share":0.03992979376919702}
+{"part":"war","seed":8,"ants":[1313,1203],"fightDeaths":[112,85],"births":[2452,2317],"leftBigger":true,"bothLose":true,"bothAlive":true,"share":0.04567699836867863}
+{"part":"war","seed":9,"ants":[1133,1170],"fightDeaths":[67,117],"births":[2153,2411],"leftBigger":false,"bothLose":true,"bothAlive":true,"share":0.04852758191621734}
+{"part":"war","seed":10,"ants":[797,1537],"fightDeaths":[57,81],"births":[1797,2633],"leftBigger":false,"bothLose":true,"bothAlive":true,"share":0.03171953255425709}
+{"part":"war","seed":11,"ants":[1115,1382],"fightDeaths":[109,100],"births":[2241,2589],"leftBigger":false,"bothLose":true,"bothAlive":true,"share":0.04863900044622936}
+{"part":"war","seed":12,"ants":[1165,1085],"fightDeaths":[68,75],"births":[2301,2140],"leftBigger":true,"bothLose":true,"bothAlive":true,"share":0.035046728971962614}
+{"part":"war","seed":13,"ants":[1148,1267],"fightDeaths":[86,82],"births":[2123,2416],"leftBigger":false,"bothLose":true,"bothAlive":true,"share":0.04050871408384362}
+{"part":"war","seed":14,"ants":[1228,927],"fightDeaths":[125,69],"births":[2582,2110],"leftBigger":true,"bothLose":true,"bothAlive":true,"share":0.04841208365608056}
+{"part":"war","seed":15,"ants":[1578,1004],"fightDeaths":[84,55],"births":[2851,2033],"leftBigger":true,"bothLose":true,"bothAlive":true,"share":0.029463346194317782}
+{"part":"war","seed":16,"ants":[1125,1158],"fightDeaths":[77,72],"births":[2177,2156],"leftBigger":false,"bothLose":true,"bothAlive":true,"share":0.03536977491961415}
+{"part":"war","seed":17,"ants":[1185,1204],"fightDeaths":[86,100],"births":[2312,2295],"leftBigger":false,"bothLose":true,"bothAlive":true,"share":0.04357298474945534}
+{"part":"war","seed":18,"ants":[1154,1182],"fightDeaths":[85,111],"births":[2312,2392],"leftBigger":false,"bothLose":true,"bothAlive":true,"share":0.04640468227424749}
+{"part":"war","seed":19,"ants":[1226,1191],"fightDeaths":[87,81],"births":[2463,2314],"leftBigger":true,"bothLose":true,"bothAlive":true,"share":0.03532277710109622}
+{"part":"war","seed":20,"ants":[1268,1112],"fightDeaths":[65,98],"births":[2414,2258],"leftBigger":true,"bothLose":true,"bothAlive":true,"share":0.043401240035429584}
+numbers: the 40 win (18 or more): 19 of 20
+war: left ends bigger (5 to 15): 8 of 20
+war: both lose ants in fights (16 or more): 20 of 20
+war: both alive (18 or more): 20 of 20
+war: fight deaths under 30% of births (all): 20 of 20
+beetle: at most 5 brood lost fighting, at least 20 not (16 or more): 20 of 20
+beetle: alive 10 minutes later (19 or more): 20 of 20

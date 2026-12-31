@@ -1155,7 +1155,7 @@ export function createFarm3DRenderer(canvas, { onReady, onLost, onRestored } = {
         const onTop = (flags & ON_HEAP) !== 0;
         if (id === nest.selectedId) { chosenSlot = k; chosenOnTop = onTop; }
         const cell = nest.ants[o + 2] * NEST_COLS + nest.ants[o + 1];
-        if (crowd[cell] >= most && id !== nest.selectedId) continue;
+        if (crowd[cell] >= most && id !== nest.selectedId && !nest.hurt?.has(id)) continue;
         crowd[cell]++;
         if (n >= MAX_ANTS_3D) break;
         const base = n * INST_FLOATS;

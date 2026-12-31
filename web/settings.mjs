@@ -167,6 +167,17 @@ export const SETTINGS = Object.freeze([
     works: ["spider-first", "spider"],
   },
   {
+    id: "war", term: "war", name: "Colonies at war", kind: "world", key: 40,
+    range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
+    controls: ["check-war"],
+    means: "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an "
+      + "ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. "
+      + "An ant searching inside the other nest can carry food away from it. With one colony this does nothing.",
+    watch: "Look at ants of the two colonies when they meet. See Fight deaths for each colony.",
+    works: ["outside"],
+    known: "Not measured: the measured runs have one colony, and war needs two.",
+  },
+  {
     id: "founding", term: "founding", name: "A strong nest starts a new nest", kind: "world", key: 45,
     range: [0, 2], choices: [0, 2], start: 0, step: 2, outside: "refused", scope: WORLD, when: START,
     controls: ["check-founding"],
@@ -387,6 +398,16 @@ export const SETTINGS = Object.freeze([
     controls: ["spider"],
     means: "A hunter of ants. An ant that senses one runs, or fights if it is bold enough. Ants are bolder with others of their colony near, and near home. Enough ants kill it. Its numbers are choices of the model.",
     watch: "Look at what the ants do near it, and read the text on the field.",
+    works: ["spider-fight", "walking"],
+  },
+  {
+    id: "beetle", term: "beetle", name: "Beetle", kind: "tool", input: 10,
+    range: null, above: 0, start: null, scope: WORLD, when: ANY,
+    controls: ["beetle"],
+    means: "It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it: each one slows it, "
+      + "and with 8 of them on it, it cannot eat. It bites the ants that hold it. "
+      + "Its numbers are choices of the model.",
+    watch: "Look at the nest it goes to, and read the text on the field.",
     works: ["spider-fight", "walking"],
   },
   {

@@ -256,6 +256,9 @@ priv struct World {
     // Predators (core/spider.blood)
     spider: Spiders
 
+    // War and injuries (core/war.blood)
+    war: War
+
     // Trig lookup tables (1024 entries)
     sin_lut: Vec<f32>
     cos_lut: Vec<f32>
@@ -462,6 +465,7 @@ priv fn world_new(
         things_dirty: true
 
         spider: spiders_new(seed, cap, crowd_len)
+        war: war_new(cap, crowd_len)
 
         sin_lut
         cos_lut
@@ -819,6 +823,7 @@ priv fn kill_ant_at(mut w: World, idx: u64) {
         }
     }
     spider_ant_moved(mut w, idx, last)
+    war_ant_moved(mut w, idx, last)
     w.alive -= 1u32
 }
 

@@ -7,6 +7,7 @@ import { createAntPass } from "./ants.js";
 import { createGroundPass } from "./ground.js";
 import { createFoodPass, heapRadius, MAX_GRAINS } from "./food.js";
 import { createLabels } from "./labels.js";
+import { createFightLayer } from "./fights.js";
 import { COLONY_COLORS } from "./founding.js";
 import { createSpiderLayer } from "./spider.js";
 
@@ -1013,6 +1014,7 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}, opt
   const names = Object.entries(SPRITE_COLORS).map(([theme, c]) => [...COLONY_COLORS[theme], rgbCss(c.ground, 0.9)]);
   const labels = options.labels === false ? null : createLabels(canvas, { light: names[0], dark: names[1] });
   const spiders = createSpiderLayer(canvas);
+  const fights = createFightLayer(canvas);
   if (!inner) {
     const plain = createCanvas2DRenderer(canvas);
     return {
@@ -1021,6 +1023,7 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}, opt
       render(frame) {
         plain.render(frame);
         spiders.update(frame);
+        fights.update(frame);
         labels?.update(frame);
       },
     };
@@ -1082,6 +1085,7 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}, opt
       if (flat) flat.render(frame);
       else if (!lost) inner.render(frame);
       spiders.update(frame);
+      fights.update(frame);
       labels?.update(frame);
     },
   };

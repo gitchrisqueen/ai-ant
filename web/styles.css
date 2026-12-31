@@ -383,7 +383,7 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
 }
 
 .brush-row {
-  width: 132px;
+  width: 96px;
 }
 
 .brush-row .slider-head {
@@ -393,7 +393,7 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
 }
 
 .field-tools .tool-btn {
-  gap: 8px;
+  gap: 5px;
 }
 
 .field-tools .zoom-group {
@@ -452,6 +452,7 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   padding: 0;
 }
 
+#section-war .setting-choice,
 #section-founding .setting-choice {
   min-height: 44px;
   align-items: center;
@@ -1969,11 +1970,13 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
 }
 
 #spider-off:empty,
+.stage-frame > #beetle-status:empty,
 .stage-frame > #spider-status:empty {
   display: none;
 }
 
 /* What the spider does, on the field: bottom left, clear of the overview at the bottom right */
+.stage-frame > #beetle-status,
 .stage-frame > #spider-status {
   position: absolute;
   left: 8px;
@@ -1993,6 +1996,11 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
   border: 1px solid var(--border-strong);
   border-radius: 4px;
   pointer-events: none;
+}
+
+/* With both lines out, the beetle's sits above the spider's, which takes at most two lines */
+.stage-frame > #spider-status:not(:empty) + #beetle-status {
+  bottom: 48px;
 }
 
 .visually-hidden {
@@ -2500,6 +2508,11 @@ button.term-link:hover:not(:disabled) {
 
 .nest-frame.is-farm {
   overflow: hidden;
+}
+
+/* The flat canvas lies over the 3D one, so that rings and the beetle show on both */
+.nest-frame.is-farm .nest-canvas {
+  z-index: 1;
 }
 
 .nest-canvas:focus-visible {

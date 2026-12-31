@@ -58,7 +58,7 @@ export function colonyNote({ walking, queenless, raising, mother }) {
 
 /**
  * The list under the field: one line for each colony that exists. With hunger on, `world` is given, and each line
- * also says how fed its colony is.
+ * also says how fed its colony is. With war on, `war` is the world, and each line counts its fight deaths.
  */
 export function createColonyList(list) {
   let shown = "";
@@ -71,14 +71,15 @@ export function createColonyList(list) {
     return span;
   };
   return {
-    update(colonies, theme, world = null) {
+    update(colonies, theme, world = null, war = null) {
       const rows = colonies ? [...colonies].sort((a, b) => a.number - b.number) : [];
       const fedWords = rows.map(({ number, slot }) => {
         if (!world?.readShare) return "";
         fed.set(number, fedState(world.readShare(slot), fed.get(number)));
         return FED_WORDS[fed.get(number)];
       });
-      const key = `${theme} ${fedWords} ${JSON.stringify(rows.map((c) => [c.number, c.slot, Math.round(c.ants), Math.round(c.delivered), Math.round(c.stored), colonyNote(c)]))}`;
+      const lost = war ? rows.map(({ slot }) => war.readFightDeaths?.(slot) ?? 0) : [];
+      const key = `${theme} ${fedWords} ${lost} ${JSON.stringify(rows.map((c) => [c.number, c.slot, Math.round(c.ants), Math.round(c.delivered), Math.round(c.stored), colonyNote(c)]))}`;
       if (key === shown) return;
       shown = key;
       list.hidden = !rows.length;
@@ -94,7 +95,7 @@ export function createColonyList(list) {
         const note = document.createElement("span");
         note.textContent = [fedWords[i], colonyNote(colony)].filter(Boolean).join(", ");
         item.append(name, part(document, colony.ants, "ants"), part(document, colony.delivered, "food brought home"),
-          part(document, colony.stored, "stored"), note);
+          part(document, colony.stored, "stored"), ...(war ? [part(document, lost[i], "fight deaths")] : []), note);
         return item;
       }));
     },

@@ -7,7 +7,7 @@
   "Pairs of settings.",
   "Values between the tested ones.",
   "Two colonies, other field sizes and longer runs.",
-  "These entries: Who breeds, Slow with little energy, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, A strong nest starts a new nest, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark."
+  "These entries: Who breeds, Slow with little energy, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Colonies at war, A strong nest starts a new nest, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Beetle, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark."
  ],
  "tryThisFirst": [
   "New food appearing",
@@ -19,8 +19,9 @@
  "words": {
   "Colony A / Colony B": "Two ant families in one world, each with its own nest and scent trails. They share the food.",
   "Scent trails": "Smells ants leave on the ground, like real pheromone. Searching ants lay home scent and carrying ants lay food scent. Ants follow only their own colony’s.",
-  "Queen": "Each colony has one queen, and she lays every egg. The ants are her daughters. Workers never breed. She is not one of the ants on the field.",
+  "Queen": "Each colony has one queen, and she lays every egg. The ants are her daughters. Workers never breed. She is not one of the ants on the field. With New nests on, she grows old and a new queen takes her place.",
   "Brood (E/L/P)": "Young ants as eggs, larvae and pupae. At the starting temperature they last 10, 18 and 12 seconds. A larva needs 1 unit of food, and dies after 60 seconds with none.",
+  "Fight deaths": "Ants of this colony that rivals have killed since the start. Shown when the colonies are at war.",
   "Seed": "A whole number from 1 to 4294967295 that sets all the world’s chance. The same seed, settings and actions give the same run.",
   "Number of colonies": "One colony or two in the same world. Two colonies share the food.",
   "Ants at the start": "How many adult ants each colony has at the start. The most ants allowed also limits it.",
@@ -29,6 +30,8 @@
   "How far a spider senses": "How far away a spider senses an ant and goes for it, in field units. The field is 1024 by 640. An ant senses a spider from 24 units away. This setting does not change that.",
   "First spider on its own": "The number of seconds before a spider comes on its own, at the edge of the field. It is a whole number. At 0, none comes. Living Colony starts with 180.",
   "Time to the next spider": "The number of seconds from one spider that comes on its own to the next. It is a whole number. At 0, only the first comes. Living Colony starts with 240.",
+  "Colonies at war": "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. An ant searching inside the other nest can carry food away from it. With one colony this does nothing.",
+  "Beetle": "It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it: each one slows it, and with 8 of them on it, it cannot eat. It bites the ants that hold it. Its numbers are choices of the model.",
   "A strong nest starts a new nest": "At 2, a nest with 300 adults and 150 food can get a new queen. She goes out with one of every five ants and starts a new nest. There can be 8 nests. At 0, no new nest starts.",
   "tick": "One step of the simulation. 30 ticks are one simulated second. The clock beside it shows minutes and seconds.",
   "Family tree of nests": "One bar for each nest there has been, with its number on it. A bar starts where the nest left its mother nest. It is as thick as the number of ants. A ring marks a new queen. A cross marks the end.",
@@ -1147,6 +1150,37 @@
     "Spider"
    ],
    "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "war",
+   "name": "Colonies at war",
+   "term": "war",
+   "kind": "world",
+   "engine": "key 40",
+   "linkValues": [],
+   "means": "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. An ant searching inside the other nest can carry food away from it. With one colony this does nothing.",
+   "range": [
+    0,
+    1
+   ],
+   "start": 0,
+   "rangeText": "0 to 1. It starts at 0.",
+   "outside": "A value outside is refused.",
+   "howToSet": null,
+   "needs": null,
+   "appliesTo": "The whole world",
+   "when": "Only before the first step",
+   "up": "Not measured.",
+   "down": "Not measured.",
+   "compared": null,
+   "costs": "Not measured.",
+   "watch": "Look at ants of the two colonies when they meet. See Fight deaths for each colony.",
+   "worksWith": [
+    "Share outside nest"
+   ],
+   "howWeKnow": "Not measured: the measured runs have one colony, and war needs two.",
    "lowAgainstHigh": null,
    "measured": null
   },
@@ -2514,8 +2548,8 @@
    "means": "A hunter of ants. An ant that senses one runs, or fights if it is bold enough. Ants are bolder with others of their colony near, and near home. Enough ants kill it. Its numbers are choices of the model.",
    "range": null,
    "start": null,
-   "rangeText": "Any number above 0.",
-   "outside": "Any size above 0 works. A size of 0 or less is refused.",
+   "rangeText": "No number to set. Each click puts one on the field.",
+   "outside": null,
    "howToSet": null,
    "needs": null,
    "appliesTo": "The whole world",
@@ -2525,6 +2559,35 @@
    "compared": null,
    "costs": null,
    "watch": "Look at what the ants do near it, and read the text on the field.",
+   "worksWith": [
+    "Ants may fight",
+    "Walking in and out"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "beetle",
+   "name": "Beetle",
+   "term": "beetle",
+   "kind": "tool",
+   "engine": "tool 10",
+   "linkValues": [],
+   "means": "It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it: each one slows it, and with 8 of them on it, it cannot eat. It bites the ants that hold it. Its numbers are choices of the model.",
+   "range": null,
+   "start": null,
+   "rangeText": "No number to set. Each click puts one on the field.",
+   "outside": null,
+   "howToSet": null,
+   "needs": null,
+   "appliesTo": "The whole world",
+   "when": "At any time",
+   "up": null,
+   "down": null,
+   "compared": null,
+   "costs": null,
+   "watch": "Look at the nest it goes to, and read the text on the field.",
    "worksWith": [
     "Ants may fight",
     "Walking in and out"

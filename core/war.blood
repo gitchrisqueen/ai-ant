@@ -1,0 +1,284 @@
+namespace antcore
+
+// War between colonies, and injuries (docs/contract.md, "War"; docs/defence.md sections 2 and 4).
+// An ant that senses a rival fights or flees by its courage. Bites of a tick are added up first and applied
+// together, so the order of the ants decides nothing. At peace only the injured pass through here.
+
+priv const WAR_SENSE: f32 = 16.0
+priv const WAR_REACH: f32 = 4.0
+priv const WAR_THREAT: f32 = 0.7
+// A bite takes half an ant's health. Each biter has this chance a tick: one bite in 4 s.
+priv const BITE_CHANCE: f32 = 0.25 / 30.0
+priv const MAX_BITERS: u32 = 3u32
+// An injured ant heals in the nest in 20 s, for 0.25 food in all.
+priv const HEAL_TICKS: u16 = 600
+priv const HEAL_COST: f64 = 0.25 / 600.0
+
+// A raider leaves a store at least this full.
+priv const RAID_FLOOR: f64 = 30.0
+
+priv const WAR_NONE: u8 = 0
+priv const WAR_FIGHT: u8 = 1
+priv const WAR_FLEE: u8 = 2
+
+priv struct War {
+    on: bool
+    // Per colony slot: which of the two starting colonies it comes from (rivals are of the other), and its ants
+    // that rivals have killed.
+    side: [u8; 8]
+    deaths: [u32; 8]
+    // Per ant: ticks of healing left (0: unhurt), and what it does about the rival it senses, and where that is.
+    wound: Vec<u16>
+    intent: Vec<u8>
+    foe_x: Vec<f32>
+    foe_y: Vec<f32>
+    bites: Vec<u32>
+    // The ants outside, listed by 16 x 16 cell: an ant's index plus 1, 0 at the end.
+    head: Vec<u32>
+    next: Vec<u32>
+}
+
+priv fn war_new(max_ants: u64, cells: u64) -> War {
+    War {
+        on: false
+        side: [0u8, 1u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8]
+        deaths: [0u32; 8]
+        wound: Vec.filled<u16>(max_ants, 0u16)
+        intent: Vec.filled<u8>(max_ants, 0u8)
+        foe_x: Vec.filled<f32>(max_ants, 0.0f32)
+        foe_y: Vec.filled<f32>(max_ants, 0.0f32)
+        bites: Vec.filled<u32>(max_ants, 0u32)
+        head: Vec.filled<u32>(cells, 0u32)
+        next: Vec.filled<u32>(max_ants, 0u32)
+    }
+}
+
+priv fn war_set(mut w: World, value: f32) -> bool {
+    if w.tick != 0u32 || (value != 0.0f32 && value != 1.0f32) { return false }
+    w.war.on = value == 1.0f32 && w.found.start == 2u32
+    true
+}
+
+// Key 45: a new colony is on its mother's side, with no ants lost yet.
+priv fn war_split(mut w: World, mother: u64, c: u64) {
+    w.war.side[c] = w.war.side[mother]
+    w.war.deaths[c] = 0u32
+}
+
+// The last ant moved into slot `idx`, which is free.
+priv fn war_ant_moved(mut w: World, idx: u64, last: u64) {
+    w.war.wound[idx] = w.war.wound[last]
+    w.war.intent[idx] = w.war.intent[last]
+    w.war.foe_x[idx] = w.war.foe_x[last]
+    w.war.foe_y[idx] = w.war.foe_y[last]
+    w.war.wound[last] = 0u16
+    w.war.intent[last] = WAR_NONE
+}
+
+// Half its health is gone: it lets go of its load and can neither fight nor carry until it has healed.
+priv fn war_wound(mut w: World, i: u64) {
+    w.war.wound[i] = HEAL_TICKS
+    let inside = w.dig.walk && w.dig.ant_flags[i] & NEST_IN_GRID != 0u8
+    if w.ant_state[i] == STATE_CARRY {
+        // As for an ant that dies: a load already inside goes into the store.
+        if inside && !w.dig.room {
+            let cu = w.ant_colony[i].to_u64()
+            w.food_stored[cu] += 1.0f64
+            w.total_delivered[cu] += 1.0f64
+        } else {
+            drop_load(mut w, w.ant_x[i], w.ant_y[i])
+        }
+        w.ant_state[i] = STATE_SEARCH
+    }
+    if inside { w.ant_state[i] = STATE_NEST }
+}
+
+// As courage(), but the rivals close by are taken off the ant's own side.
+priv fn war_courage(w: World, i: u64) -> f32 {
+    let nerve = 0.5f32 + (rng_u01(mix32(w.ant_id[i] ^ 0x2C9E_71B5u32)) - 0.5f32) * 0.4f32
+    let col = w.ant_colony[i].to_u64()
+    let cx = clamp_u32(w.ant_x[i].to_u32() >> CROWD_SHIFT, 0u32, w.cw - 1u32)
+    let cy = clamp_u32(w.ant_y[i].to_u32() >> CROWD_SHIFT, 0u32, w.ch - 1u32)
+    let company = 0.0f32
+    let gy = if cy > 0u32 { cy - 1u32 } else { 0u32 }
+    while gy <= cy + 1u32 && gy < w.ch {
+        let gx = if cx > 0u32 { cx - 1u32 } else { 0u32 }
+        while gx <= cx + 1u32 && gx < w.cw {
+            let cell = (gy.to_u64() * w.cw.to_u64() + gx.to_u64()) * 8u64
+            for k in 0u64..w.colonies.to_u64() {
+                let n = w.spider.near[cell + k].to_f32()
+                company += if w.war.side[k] == w.war.side[col] { n } else { -n }
+            }
+            gx += 1u32
+        }
+        gy += 1u32
+    }
+    let dx = w.ant_x[i] - w.nest_x[col]
+    let dy = w.ant_y[i] - w.nest_y[col]
+    let home = clamp_f32((180.0f32 - (dx * dx + dy * dy).sqrt()) * (1.0f32 / 120.0f32), 0.0f32, 1.0f32)
+    nerve + 0.5f32 * clamp_f32(company * 0.05f32, -1.0f32, 1.0f32) + 0.3f32 * home
+}
+
+// True if a rival of `side` is listed in the cell.
+priv fn war_rivals_in(w: World, cell: u64, side: u8) -> bool {
+    for k in 0u64..w.colonies.to_u64() {
+        if w.war.side[k] != side && w.spider.near[cell * 8u64 + k] > 0u16 { return true }
+    }
+    false
+}
+
+// The nearest rival of ant `i` among those listed in `cell`, if it beats `best` at `best_d2`.
+priv fn war_nearest(w: World, i: u64, side: u8, cell: u64, best: u64, best_d2: f32) -> (u64, f32) {
+    // No rival in the cell: nothing to walk through.
+    let at = if war_rivals_in(w, cell, side) { w.war.head[cell] } else { 0u32 }
+    let found = best
+    let found_d2 = best_d2
+    while at != 0u32 {
+        let j = (at - 1u32).to_u64()
+        at = w.war.next[j]
+        if w.war.side[w.ant_colony[j].to_u64()] == side { continue }
+        let dx = w.ant_x[j] - w.ant_x[i]
+        let dy = w.ant_y[j] - w.ant_y[i]
+        let d2 = dx * dx + dy * dy
+        if d2 < found_d2 || (d2 == found_d2 && (found == w.alive.to_u64() || w.ant_id[j] < w.ant_id[found])) {
+            found = j
+            found_d2 = d2
+        }
+    }
+    (found, found_d2)
+}
+
+// Finds the nearest rival of ant `i` (of two equally near, the lower id), decides, and counts its bite.
+priv fn war_look(mut w: World, i: u64) {
+    let side = w.war.side[w.ant_colony[i].to_u64()]
+    let cx = clamp_u32(w.ant_x[i].to_u32() >> CROWD_SHIFT, 0u32, w.cw - 1u32)
+    let cy = clamp_u32(w.ant_y[i].to_u32() >> CROWD_SHIFT, 0u32, w.ch - 1u32)
+    // Its own cell first: in a crowd the nearest rival is then close, and most cells around it are too far.
+    let own = cy.to_u64() * w.cw.to_u64() + cx.to_u64()
+    let (best, best_d2) = war_nearest(w, i, side, own, w.alive.to_u64(), WAR_SENSE * WAR_SENSE)
+    let x = w.ant_x[i]
+    let y = w.ant_y[i]
+    let gy = if cy > 0u32 { cy - 1u32 } else { 0u32 }
+    while gy <= cy + 1u32 && gy < w.ch {
+        // How far the row is from the ant, at least.
+        let oy = if gy < cy { y - (cy << CROWD_SHIFT).to_f32() } else if gy > cy { (gy << CROWD_SHIFT).to_f32() - y } else { 0.0f32 }
+        let gx = if cx > 0u32 { cx - 1u32 } else { 0u32 }
+        while gx <= cx + 1u32 && gx < w.cw {
+            let ox = if gx < cx { x - (cx << CROWD_SHIFT).to_f32() } else if gx > cx { (gx << CROWD_SHIFT).to_f32() - x } else { 0.0f32 }
+            let cell = gy.to_u64() * w.cw.to_u64() + gx.to_u64()
+            if cell != own && ox * ox + oy * oy <= best_d2 {
+                let (b, d2) = war_nearest(w, i, side, cell, best, best_d2)
+                best = b
+                best_d2 = d2
+            }
+            gx += 1u32
+        }
+        gy += 1u32
+    }
+    if best == w.alive.to_u64() { return }
+    w.war.foe_x[i] = w.ant_x[best]
+    w.war.foe_y[i] = w.ant_y[best]
+    if war_courage(w, i) < WAR_THREAT {
+        w.war.intent[i] = WAR_FLEE
+        return
+    }
+    w.war.intent[i] = WAR_FIGHT
+    if best_d2 <= WAR_REACH * WAR_REACH && !path_blocked(w, w.ant_x[i], w.ant_y[i], w.ant_x[best], w.ant_y[best]) {
+        w.war.bites[best] += 1u32
+    }
+}
+
+// After the spiders, before the ants move: everyone looks, then every bite of the tick lands at once.
+priv fn war_tick(mut w: World) {
+    if !w.war.on { return }
+    if w.things_dirty { rebuild_thing_grids(mut w) }
+    w.spider.rng = world_rng_next(w.spider.rng)
+    let salt = w.spider.rng
+    for c in 0u64..w.war.head.len() {
+        w.war.head[c] = 0u32
+    }
+    for i in 0u64..w.alive.to_u64() {
+        w.war.intent[i] = WAR_NONE
+        w.war.bites[i] = 0u32
+        if spider_spares(w, i) { continue }
+        let cell = near_cell(w, i) >> 3u32
+        w.war.next[i] = w.war.head[cell]
+        w.war.head[cell] = i.to_u32() + 1u32
+    }
+    for i in 0u64..w.alive.to_u64() {
+        // A party on the move can be bitten, and does not bite or run.
+        if spider_spares(w, i) || w.war.wound[i] > 0u16 || w.ant_state[i] == STATE_MOVE { continue }
+        war_look(mut w, i)
+    }
+    // From the last slot down: a death moves the last ant, which has had its turn, into the free slot.
+    let i = w.alive.to_u64()
+    while i > 0u64 {
+        i -= 1u64
+        let biters = if w.war.bites[i] < MAX_BITERS { w.war.bites[i] } else { MAX_BITERS }
+        let hits = 0u32
+        for b in 0u32..biters {
+            if rng_u01(mix32(salt ^ mix32(w.ant_id[i] * MAX_BITERS + b))) < BITE_CHANCE { hits += 1u32 }
+        }
+        if hits == 0u32 { continue }
+        if w.war.wound[i] > 0u16 || hits > 1u32 {
+            w.war.deaths[w.ant_colony[i].to_u64()] += 1u32
+            let cell = near_cell(w, i)
+            w.spider.near[cell] -= 1u16
+            kill_ant_at(mut w, i)
+        } else {
+            war_wound(mut w, i)
+        }
+    }
+}
+
+// A searching ant inside the rival's nest, with no heap in sight, takes 1 food from its store and turns round.
+priv fn war_raid(mut w: World, i: u64) {
+    if w.war.wound[i] > 0u16 || w.ant_near_food[i] >= 0i16 { return }
+    let side = w.war.side[w.ant_colony[i].to_u64()]
+    let other = w.colonies.to_u64()
+    for c in 0u64..w.colonies.to_u64() {
+        // A colony without a nest: an empty slot, or a queen still walking.
+        if w.war.side[c] == side || (w.found.mode != FOUND_OFF && (!w.found.used[c] || w.found.queen[c] == QUEEN_WALKING)) {
+            continue
+        }
+        let dx = w.ant_x[i] - w.nest_x[c]
+        let dy = w.ant_y[i] - w.nest_y[c]
+        if dx * dx + dy * dy <= NEST_RADIUS * NEST_RADIUS { other = c }
+    }
+    if other == w.colonies.to_u64() || w.food_stored[other] < RAID_FLOOR + 1.0f64 { return }
+    w.food_stored[other] -= 1.0f64
+    w.ant_state[i] = STATE_CARRY
+    w.ant_fresh[i] = 1.0f32
+    w.ant_wall_timer[i] = 0u8
+    w.ant_wall_side[i] = 0i8
+    let head = wrap_tau(w.ant_heading[i] + std.f32.PI)
+    let t = trig_index(head)
+    w.ant_heading[i] = head
+    w.ant_dir_x[i] = w.cos_lut[t]
+    w.ant_dir_y[i] = w.sin_lut[t]
+}
+
+// An injured ant in the nest heals, if its store can pay.
+priv fn war_heal(mut w: World, i: u64, cu: u64) {
+    if w.war.wound[i] == 0u16 || w.food_stored[cu] < HEAL_COST { return }
+    w.food_stored[cu] -= HEAL_COST
+    w.food_eaten += HEAL_COST
+    w.war.wound[i] -= 1u16
+}
+
+priv fn war_hash(w: World, seed: u64) -> u64 {
+    let h = hash_u64(seed, 40u64)
+    h = hash_u64(h, if w.war.on { 1u64 } else { 0u64 })
+    h = hash_u64(h, w.spider.rng.to_u64())
+    let founding = w.found.mode != FOUND_OFF
+    for c in 0u64..(if founding { 8u64 } else { 2u64 }) {
+        h = hash_u64(h, w.war.deaths[c].to_u64())
+        if founding { h = hash_u64(h, w.war.side[c].to_u64()) }
+    }
+    for i in 0u64..w.alive.to_u64() {
+        h = hash_u64(h, w.war.wound[i].to_u64())
+        h = hash_u64(h, w.spider.fright[i].to_u64())
+        h = hash_u64(h, w.spider.mood[i].to_u64())
+    }
+    h
+}

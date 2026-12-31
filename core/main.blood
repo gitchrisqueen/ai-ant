@@ -286,6 +286,8 @@ priv fn read_stats_into(w: World, colony: u32, mut out: [f32]) -> u32 {
     if out.len() > STATS_FLOATS_EXTRA + 1u64 { out[STATS_FLOATS_EXTRA + 1u64] = w.waiting[cu].to_f32() }
     // The part of a full meal this colony could give in the last tick: 1 with key 37 off.
     if out.len() > STATS_FLOATS_EXTRA + 2u64 { out[STATS_FLOATS_EXTRA + 2u64] = w.share[cu] }
+    // Ants of this colony that rivals have killed: 0 at peace.
+    if out.len() > STATS_FLOATS_EXTRA + 3u64 { out[STATS_FLOATS_EXTRA + 3u64] = w.war.deaths[cu].to_f32() }
     1u32
 }
 
@@ -397,6 +399,9 @@ priv fn apply_input(mut w: World, kind: u32, x: f32, y: f32, value: f32) -> bool
     if kind == 6u32 {
         return spider_release(mut w, cx, cy)
     }
+    if kind == 10u32 {
+        return beetle_release(mut w, cx, cy)
+    }
     false
 }
 
@@ -504,6 +509,9 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
         if w.tick != 0u32 || value < MEAL_DEFAULT || value > 1.0f32 { return false }
         w.meal = value
         return true
+    }
+    if key == 40u32 {
+        return war_set(mut w, value)
     }
     if key == 37u32 {
         if w.tick != 0u32 || (value != 0.0f32 && value != 1.0f32) { return false }
@@ -641,6 +649,8 @@ priv fn compute_hash(w: World) -> u64 {
     if w.spider.used || !w.spider.may_fight { h = spider_hash(w, h) }
     // Likewise keys 34 to 36 at their defaults.
     h = visit_hash(w, h)
+    // At peace, with nobody ever injured, the hash is that of an engine without war.
+    if w.war.on || w.spider.beetles { h = war_hash(w, h) }
     // With key 23 off, the hash is that of an engine without body prices.
     if w.body_price { h = hash_u64(h, 23u64) }
     // Likewise key 24.

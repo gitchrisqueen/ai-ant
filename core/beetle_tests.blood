@@ -1,0 +1,72 @@
+namespace antcore
+
+// The beetle (docs/contract.md, "The beetle").
+
+// One colony of 120 rules ants, all resting in the nest, with 30 of brood.
+priv fn beetle_world(fight: f32) -> u64 {
+    let .Some(w) = world_new(9u32, 512u32, 320u32, 400u32, 1u32, 0u32, 0u32) else { return 0u64 }
+    let _ = apply_set(mut w, 0u32, 2u32, 0.0f32)
+    let _ = apply_set(mut w, 0u32, 8u32, 120.0f32)
+    let _ = apply_set(mut w, 0u32, 5u32, 0.0f32)
+    let _ = apply_set(mut w, 0u32, 13u32, fight)
+    for i in 0u64..w.alive.to_u64() {
+        w.ant_state[i] = STATE_NEST
+    }
+    let genes: [f32; 72] = [0.0f32; 72]
+    for _ in 0u32..30u32 {
+        add_egg(mut w, 0u8, 0u32, genes)
+    }
+    match std.hot.try_box_new<World>(move w) {
+        .Ok(h) => h,
+        .Err(_) => 0u64,
+    }
+}
+
+// Releases it at the nest and runs until it is gone: (brood it ate, most holders).
+priv fn beetle_fate(h: u64) -> (f32, f32) {
+    let out = Vec.filled<f32>(64u64, 0.0f32)
+    let eaten = 0.0f32
+    let holders = 0.0f32
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return (0.0f32, 0.0f32) }
+    let _ = apply_input(mut w, 10u32, w.nest_x[0], w.nest_y[0], 1.0f32)
+    for _ in 0u32..1900u32 {
+        step_one_tick(mut w)
+        if read_creatures_into(w, mut out) == 0u32 { break }
+        eaten = out[7]
+        if out[6] > holders { holders = out[6] }
+    }
+    std.hot.box_put<World>(h, move w)
+    (eaten, holders)
+}
+
+test "beetle: resting ants stop it, and when no ant may fight it eats the brood" {
+    let a = beetle_world(1.0f32)
+    let (eaten, holders) = beetle_fate(a)
+    assert holders >= 8.0f32 && eaten <= 5.0f32
+    let b = beetle_world(0.0f32)
+    let (lost, none) = beetle_fate(b)
+    assert none == 0.0f32 && lost >= 20.0f32
+    assert ant_free(a) && ant_free(b)
+}
+
+test "beetle: input 10 changes the hash, and batched steps equal single steps" {
+    let a = ant_new(9u32, 512u32, 320u32, 400u32, 2u32, 0u32, 1u32)
+    let b = ant_new(9u32, 512u32, 320u32, 400u32, 2u32, 0u32, 1u32)
+    let start = ant_hash(a)
+    // Kinds 7 to 9 belong to no input here.
+    for kind in 7u32..10u32 {
+        assert !ant_input(a, kind, 100.0f32, 100.0f32, 1.0f32)
+    }
+    assert !ant_input(a, 10u32, 100.0f32, 100.0f32, 0.0f32)
+    assert ant_hash(a) == start
+    assert ant_input(a, 10u32, 100.0f32, 100.0f32, 1.0f32)
+    assert ant_input(b, 10u32, 100.0f32, 100.0f32, 1.0f32)
+    assert ant_hash(a) != start
+    let out = Vec.filled<f32>(8u64, 0.0f32)
+    assert ant_read_creatures(a, mut out) == 1u32
+    assert out[0] == 2.0f32 && out[4] == 1.0f32
+    assert ant_step(a, 600u32) == 600u32
+    for _ in 0u32..600u32 { let _ = ant_step(b, 1u32) }
+    assert ant_hash(a) == ant_hash(b)
+    assert ant_free(a) && ant_free(b)
+}
