@@ -920,8 +920,11 @@ export function attachFarmControls(doc, canvas, frame, changed) {
     b.textContent = text;
     b.setAttribute("aria-label", label);
     b.addEventListener("click", () => {
+      const held = doc.activeElement === b;
       act();
       moved();
+      // A button that turns itself off would drop the keyboard to the top of the page.
+      if (held && b.disabled) canvas.focus?.({ preventScroll: true });
     });
     group.append(b);
     return b;
