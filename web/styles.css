@@ -1309,6 +1309,10 @@ input[type="range"]:disabled {
   margin: 0;
 }
 
+.arena-standings p {
+  max-width: 62ch;
+}
+
 .arena-standings h3 {
   font-family: var(--font-serif);
   font-size: 18px;
@@ -1355,6 +1359,15 @@ input[type="range"]:disabled {
     margin-bottom: 8px;
   }
 
+  .arena-standings table {
+    font-size: 14px;
+  }
+
+  /* The place and the setup are the head of the card */
+  .arena-standings td:nth-child(-n + 2) {
+    font-weight: 600;
+  }
+
   .arena-standings td {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -1366,6 +1379,7 @@ input[type="range"]:disabled {
   .arena-standings td::before {
     content: attr(data-label);
     color: var(--muted);
+    font-weight: 400;
   }
 }
 

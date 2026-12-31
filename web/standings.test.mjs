@@ -34,7 +34,7 @@ function section() {
 test("the committed standings are read", () => {
   const shown = readStandings(real);
   assert.equal(shown.rows.length, real.rows.length);
-  assert.match(shown.made, /^Made on \d{4}-\d{2}-\d{2}\. League rules \d+, engine build [0-9a-f]{12}, defaults \d+\.$/);
+  assert.match(shown.made, /^Made on \d{4}-\d{2}-\d{2}, league rules \d+\.$/);
   assert.deepEqual(shown.rows.map((row) => row[1]), real.rows.map((row) => row.entry));
   assert.equal(shown.rows.find((row) => row[1] === "house/default-rules")[2], "1000 (fixed)");
 });
@@ -82,6 +82,19 @@ test("the Made with column appears only when a row says something", () => {
   const said = readStandings({ ...real, rows: rows("ai") });
   assert.equal(said.columns.at(-1), "Made with");
   assert.deepEqual(said.rows.map((row) => row.at(-1)), ["not said", "ai"]);
+});
+
+test("a lost connection is asked again the next time", async () => {
+  const target = section();
+  let asks = 0;
+  const lost = async () => {
+    asks += 1;
+    throw new TypeError("no network");
+  };
+  await showStandings(target, lost);
+  await showStandings(target, lost);
+  assert.equal(target.hidden, true);
+  assert.equal(asks, 2);
 });
 
 test("a missing file leaves the section hidden, and it is asked for once", async () => {

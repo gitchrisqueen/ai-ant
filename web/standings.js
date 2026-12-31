@@ -4,7 +4,7 @@
 const MADE_WITH = ["person", "ai-assisted", "ai"];
 // The ratings are measured from this setup, so it has no range of its own.
 const FIXED = "house/default-rules";
-const COLUMNS = ["Rank range", "Setup", "Rating (95% range)", "Won-drawn-lost", "Mean food", "Made with"];
+const COLUMNS = ["Place", "Setup", "Rating (95% range)", "Won-drawn-lost", "Mean food", "Made with"];
 
 const number = (value) => {
   if (!Number.isFinite(value)) throw new Error("not a number");
@@ -38,7 +38,7 @@ export function readStandings(data) {
     // "Made with" is the last column. It is left out while it has nothing to say.
     const width = texts.some((row) => row.at(-1) !== "not said") ? COLUMNS.length : COLUMNS.length - 1;
     return {
-      made: `Made on ${date}. League rules ${rules}, engine build ${engine.moduleSha256.slice(0, 12)}, defaults ${number(engine.defaultsVersion)}.`,
+      made: `Made on ${date}, league rules ${rules}.`,
       columns: COLUMNS.slice(0, width),
       rows: texts.map((row) => row.slice(0, width)),
     };
@@ -79,7 +79,7 @@ export function renderStandings(section, shown) {
 
 let asked = false;
 
-/** Asks for the file once, when the Arena is first opened. It does nothing from file://. */
+/** Asks for the file when the Arena is first opened. It does nothing from file://. */
 export async function showStandings(section, get = globalThis.fetch) {
   if (asked || !section) return;
   asked = true;
@@ -88,6 +88,7 @@ export async function showStandings(section, get = globalThis.fetch) {
     const shown = response.ok ? readStandings(await response.json()) : null;
     if (shown) renderStandings(section, shown);
   } catch {
-    // No file: the section stays hidden.
+    // No answer: the section stays hidden, and opening the Arena again asks again.
+    asked = false;
   }
 }
