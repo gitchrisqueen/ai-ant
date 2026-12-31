@@ -20,19 +20,21 @@ New here? Read the first group. To change the code, read the second. The third h
 | [`contract.md`](contract.md) | The specification. The code follows it |
 | [`webmcp.md`](webmcp.md) | Tools an AI agent in the browser can use on the page. Few agents can today |
 | [`usage-data.md`](usage-data.md) | What the published page counts, what it never sends, and how to stop it |
+| [`settings-pass-test.md`](settings-pass-test.md) | Can an AI assistant answer questions from the settings list alone? |
 | [`survival.md`](survival.md) | Why colonies died out, and the rule that fixed it |
 | [`graphics.md`](graphics.md) | Drawing design. Only some of its steps are built |
 
 ## Ideas, not built
 
-Some of these have had a part built since they were written. The [specification](contract.md) says what the code does.
+Several have had parts built since they were written: war, the beetle,
+new nests and the family tree among them. The [specification](contract.md) says what the code does.
 
 | File | What it is |
 |---|---|
 | [`design.md`](design.md) | Evolution, memory, mechanisms, brains and the Arena |
 | [`inheritance-and-lab.md`](inheritance-and-lab.md) | How genes are inherited (one queen is built), and an experiment page |
-| [`founding.md`](founding.md) | New colonies on the same map |
-| [`defence.md`](defence.md) | Fighting and predators |
+| [`founding.md`](founding.md) | New colonies on the same map. Founding with workers and the family tree are built |
+| [`defence.md`](defence.md) | Fighting and predators. The spider, war and the beetle are built |
 | [`jobs.md`](jobs.md) | Jobs and body sizes |
 | [`foreign-scent.md`](foreign-scent.md) | The inherited reaction to foreign scent, and the failed test of two scents that weaken each other |
 | [`rain-and-litter.md`](rain-and-litter.md) | Leaves and puddles: measured, and not added |
@@ -56,8 +58,25 @@ Some of these have had a part built since they were written. The [specification]
 | [`research/benchmark-plan.md`](research/benchmark-plan.md) | The plan for a benchmark: can a model write the rules for a colony in advance? With the first plan, which failed its own test |
 | [`research/hunger.md`](research/hunger.md) | Hungry ants slow down (key 37): the rule, the famine test and its limits |
 
-Other notes on learning, benchmarks and AI in the browser are in [`research/`](research/). Pictures for the root
-README are in `images/`.
+| [`research/arena-worlds.md`](research/arena-worlds.md) | The pass test of the Arena's four worlds |
+| [`research/benchmark.md`](research/benchmark.md) | Design notes for a competitive benchmark and a sandbox |
+| [`research/break-the-colony.md`](research/break-the-colony.md) | How much of one "remove half the ants" run is drift |
+| [`research/browser-ai.md`](research/browser-ai.md) | Small AI models that run in a browser, to steer a colony |
+| [`research/learning.md`](research/learning.md) | Methods of learning and evolution, and a brain contract. A study |
+| [`research/gene-logic-plan.md`](research/gene-logic-plan.md) | The plan of the gene logic study |
+
+Other scripts and results are in [`research/`](research/).
+
+## Pictures
+
+The root README uses `images/`. These should be renewed from the newest page, on a computer with a graphics card.
+Each README picture comes in a light and a dark file.
+
+| File in `images/` | What the page shows | Size in pixels |
+|---|---|---|
+| `colony-light.webp`, `colony-dark.webp` | The field only: the default start with two colonies, trails to food and a short wall near nest A | 967 × 604 |
+| `colony-close-light.webp`, `colony-close-dark.webp` | Zoomed in on one trail at a heap, with some ants carrying food | 1600 × 1000 |
+| `social-preview.png` | The default start, dark, with the title. [`capture.mjs`](../web/home/capture.mjs) makes it | 1280 × 640 |
 
 Check the links from the repository root:
 

@@ -1,5 +1,8 @@
 # New colonies on the same map
 
+**Status:** partly built. Founding with workers, queen replacement and the family tree are built.
+[`contract.md`](contract.md#founding-key-45) says what the code does.
+
 2026-12-28. **Measured** means a throwaway engine with the survival rule. **Model** means a small calculation outside it. Other numbers are design choices. The gene rules are in [`inheritance-and-lab.md`](inheritance-and-lab.md).
 
 ## Decisions

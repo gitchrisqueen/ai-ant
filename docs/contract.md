@@ -73,7 +73,7 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 | 5, 6 | Direction to visible food, sine and cosine. Both 0 when none |
 | 7 | Carrying food: 0 or 1 |
 | 8 | Energy, 0 to 1 |
-| 9 | Crowding, 0 to 1 |
+| 9 | Crowding, 0 to 1. The engine counts at most 65,535 ants in one cell |
 
 **Network layout:** hidden `h` reads input `i` through gene `8 + h*10 + i`, with bias `48 + h`. Output `o` reads hidden `h` through gene `52 + o*4 + h`, with bias `64 + o`. Tanh on both layers. Output 0 is the tanh value. Outputs 1 and 2 are `(tanh + 1) / 2`. `fast_tanh` returns a finite float from -1 to 1 inclusive (`-1 <= r <= 1`) for every input, including NaN and infinity.
 
@@ -282,7 +282,7 @@ These are prototype numbers, not biology. Research will replace them. The engine
 
 Egg, larva, pupa, adult, death by age or hunger. Times are shortened: at the starting temperature and normal speed, an egg is an adult after 40 seconds, if the larva is fed without a break.
 
-**What the page must say:** one queen lays every egg, and workers never breed. Her daughters do not change over generations, so nothing evolves inside one colony. Real colonies evolve through new queens and males, which are not built. Ants inherit genes, not memories.
+**What the page must say:** one queen lays every egg, and workers never breed. Her daughters do not change over generations, so nothing evolves inside one colony. Real colonies evolve through new queens and males. New queens are built only with founding (key 45, below), and nothing has shown that colonies evolve with it. Ants inherit genes, not memories.
 
 A claim that anything evolved needs a control. This prototype makes no such claim.
 
