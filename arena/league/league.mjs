@@ -5,11 +5,12 @@
 // which must match ENTRY_PATH, and by values from fixed lists.
 import { execFileSync } from "node:child_process";
 import {
-  appendFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
+  appendFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { checkEntryFileJson } from "../cli.mjs";
@@ -499,7 +500,9 @@ async function main(argv) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+// Compared as real paths: Node resolves links in import.meta.url, and a macOS temp folder is behind one. A mismatch
+// would make every command do nothing and exit 0.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   main(process.argv.slice(2)).catch((err) => {
     // Every message here is fixed text or has been through JSON.stringify.
     const plain = () => String(err?.message ?? err).replace(/[\x00-\x1f\x7f]/g, " ");
