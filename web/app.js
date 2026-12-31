@@ -2686,15 +2686,16 @@ async function boot() {
   // Desktop: field, nest, tools, colonies. Tablet: tools before the nest. Phone: the other tools come last.
   // app.js moves parts of the top bar between widths, so the sheet's inert parts are set again afterwards
   function placeStage() {
-    const [tools, nest, colonies, quickbar, matchFoot, frame] = ["#field-tools", "#nest-panel", "#colony-strip", "#quickbar", "#watch-foot", ".stage-frame"]
+    const [tools, nest, colonies, quickbar, matchFoot, harvestBar, frame] = ["#field-tools", "#nest-panel", "#colony-strip", "#quickbar",
+      "#watch-foot", "#harvest-panel", ".stage-frame"]
       .map((q) => document.querySelector(q));
     if (phoneScreen.matches) {
-      frame.after(quickbar, breakBar, matchFoot, firstSteps, nest, colonies, tools);
+      frame.after(quickbar, harvestBar, breakBar, matchFoot, firstSteps, nest, colonies, tools);
     } else if (wideScreen.matches) {
       frame.before(firstSteps);
-      frame.after(nest, matchFoot, tools, breakBar, quickbar, colonies);
+      frame.after(nest, matchFoot, tools, harvestBar, breakBar, quickbar, colonies);
     } else {
-      frame.after(matchFoot, firstSteps, tools, breakBar, quickbar, nest, colonies);
+      frame.after(matchFoot, firstSteps, tools, harvestBar, breakBar, quickbar, nest, colonies);
     }
     // On a phone the modes show under Menu, so they come after it in the page too
     const modes = document.querySelector(".mode-nav");

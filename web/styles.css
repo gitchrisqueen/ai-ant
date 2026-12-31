@@ -564,6 +564,14 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
     --chrome: 304px;
   }
 
+  .stage-col:has(> .harvest-bar:not(.hidden)) {
+    --chrome: 340px;
+  }
+
+  .stage-col:has(> .first-steps:not([hidden])):has(> .harvest-bar:not(.hidden)) {
+    --chrome: 394px;
+  }
+
   .stage-col:not(.has-nest) > .stage-frame {
     max-width: calc((100vh - var(--chrome)) * 1.6);
   }
@@ -2959,17 +2967,38 @@ body:has(#link-status:not(:empty)) {
   cursor: default;
 }
 
-/* Two harvests (web/harvest.js) */
+/* Two harvests (web/harvest.js): what the colonies show on the left, what the visitor can do on the right */
 .harvest-bar {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+
+.harvest-said {
+  flex: 1 1 380px;
+  display: grid;
+  gap: 3px;
+}
+
+.harvest-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .harvest-bar p {
   margin: 0;
   white-space: pre-line;
-  font-size: 15px;
+  font-size: 14px;
+}
+
+#harvest-answer.is-said {
+  font-weight: 600;
 }
 
 .harvest-kinds {
@@ -2977,8 +3006,18 @@ body:has(#link-status:not(:empty)) {
   flex-wrap: wrap;
   gap: 4px 16px;
   margin: 0;
-  padding: 4px 10px;
+  padding: 2px 10px 6px;
   border: 1px solid var(--border);
+}
+
+.harvest-kinds legend {
+  font-size: 13px;
+}
+
+/* In ink: orange and blue are the two colonies and mean nothing else */
+.harvest-kinds input,
+#check-harvest {
+  accent-color: var(--btn-active-bg);
 }
 
 .harvest-bar.hidden,

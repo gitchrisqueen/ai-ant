@@ -32,6 +32,9 @@ export function answerText(mode) {
   return "Neither food makes ants ill.";
 }
 
+const ASK = "Watch, then check your guess.";
+const SWAPPED = "Swapped. The other food makes ants ill now.";
+
 /** The share of good loads among those picked up in the last 30 seconds, from the two running counts. */
 export function createShare() {
   let seen = [];
@@ -53,7 +56,8 @@ export function colonyText(name, read, alive, share) {
   const ill = alive > 0 && hurt / alive >= ILL_SHARE;
   const good = share === null ? null : `${Math.round(share * 100)}% of new loads are good`;
   const loads = good ?? "no loads picked up lately";
-  const store = `In store: ● ${Math.round(first)} gold, ◆ ${Math.round(second)} purple.`;
+  // Spaces that do not break: a symbol stays on the line of its number.
+  const store = `In store: ●\u00a0${Math.round(first)}\u00a0gold, ◆\u00a0${Math.round(second)}\u00a0purple.`;
   return `${name}: ${ill ? "ill" : "not ill"}. ${loads}. ${store}`;
 }
 
@@ -71,10 +75,14 @@ export function createHarvest(doc, { swap, restart }) {
   const things = new Uint8Array(512);
   let ants = new Uint8Array(1024);
   const secondLoads = new Set();
-  let mode = 0, epoch = -1;
+  let mode = 0, epoch = -1, note = ""; // what the answer line says when the rule has changed
 
   const say = (node, text) => {
     if (node.textContent !== text) node.textContent = text;
+  };
+  const reply = (text) => {
+    say(answer, text || ASK);
+    answer.classList.toggle("is-said", Boolean(text));
   };
   on.addEventListener("change", () => {
     choice.on = on.checked;
@@ -82,10 +90,11 @@ export function createHarvest(doc, { swap, restart }) {
   again.addEventListener("click", restart);
   byId("btn-harvest-swap").addEventListener("click", () => {
     if (mode !== 1 && mode !== 2) return;
+    note = SWAPPED; // before the swap, which reads the world again at once
     swap(mode === 1 ? 2 : 1);
-    answer.textContent = "";
+    note = "";
   });
-  byId("btn-harvest-answer").addEventListener("click", () => say(answer, answerText(mode)));
+  byId("btn-harvest-answer").addEventListener("click", () => reply(answerText(mode)));
   on.checked = choice.on;
 
   return {
@@ -103,7 +112,11 @@ export function createHarvest(doc, { swap, restart }) {
      */
     look(world, { colonies, alive, nests, tick, worldEpoch, thingsBuf, thingCount, antsBuf, antCount }) {
       const found = world.readHarvest(0, read) ? read[7] : 0;
-      if (worldEpoch !== epoch || found !== mode) answer.textContent = "";
+      if (worldEpoch !== epoch) note = "";
+      if (worldEpoch !== epoch || found !== mode) {
+        reply(note);
+        note = "";
+      }
       if (worldEpoch !== epoch) shares.clear();
       epoch = worldEpoch;
       mode = found;

@@ -141,19 +141,21 @@
         <p class="status-line break-note"><a href="https://github.com/gitchrisqueen/ai-ant/blob/main/docs/research/break-the-colony.md" target="_blank" rel="noopener">How much can one run prove? We tried 10 different worlds (opens in a new tab)</a></p>
       </section>
       <section id="harvest-panel" class="harvest-bar hidden" aria-label="Two harvests">
-        <p id="harvest-line-0"></p>
-        <p id="harvest-line-1" class="hidden"></p>
-        <fieldset class="harvest-kinds edits-run">
-          <legend>Add food puts down</legend>
-          <label><input type="radio" name="harvest-kind" checked> <span aria-hidden="true">●</span> Gold grains</label>
-          <label><input type="radio" name="harvest-kind" id="harvest-food-second">
-            <span aria-hidden="true">◆</span> Purple diamonds</label>
-        </fieldset>
-        <div class="btn-row">
-          <button type="button" id="btn-harvest-swap" class="edits-run">Swap which food harms</button>
-          <button type="button" id="btn-harvest-answer">Show the answer</button>
+        <div class="harvest-said">
+          <p><strong>Which food makes ants ill?</strong> <span id="harvest-answer" role="status">Watch, then check your guess.</span></p>
+          <p id="harvest-line-0"></p>
+          <p id="harvest-line-1" class="hidden"></p>
         </div>
-        <p id="harvest-answer" role="status"></p>
+        <div class="harvest-do">
+          <fieldset class="harvest-kinds edits-run">
+            <legend>Add food puts down</legend>
+            <label><input type="radio" name="harvest-kind" checked> <span aria-hidden="true">●</span> Gold grains</label>
+            <label><input type="radio" name="harvest-kind" id="harvest-food-second">
+              <span aria-hidden="true">◆</span> Purple diamonds</label>
+          </fieldset>
+          <button type="button" id="btn-harvest-answer" class="primary-btn">Show the answer</button>
+          <button type="button" id="btn-harvest-swap" class="edits-run">Swap which food harms</button>
+        </div>
       </section>
       <div id="quickbar" class="quickbar" role="group" aria-label="Field tools">
         <button type="button" data-tool="inspect" aria-pressed="true">Inspect</button>

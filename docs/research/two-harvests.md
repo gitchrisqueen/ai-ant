@@ -11,11 +11,12 @@ Two routes is two halves. The score is the one of [arena-scoring.md](../arena-sc
 written before the first match.
 
 **Result: both pass lines were met.** Test seeds 1 to 20, 400 matches, engine `620d9b88de76` (commit `70cf6cb`).
-All numbers: [two-harvests.txt](two-harvests.txt).
+All numbers: [two-harvests.txt](two-harvests.txt). The 400 are 20 seeds in 4 worlds, with 5 plays of each: the best fixed plan
+with and without harm, the best plan without harm, and the default colony with and without harm.
 
 The same 400 matches were played again on the engine that ships, joined with hunger, new nests and war
-(`39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886`). Every line of the report is equal, except the
-engine hash.
+(`39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886`). Every line of
+[that report](two-harvests-joined.txt) is equal, except the engine hash.
 
 | Line | Test seeds 1 to 20 | |
 |---|---|---|

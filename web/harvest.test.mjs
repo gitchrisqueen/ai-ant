@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { answerText, colonyText, createShare, harvestKeys, pickHarvestKeys } from "./harvest.js";
+import { answerText, colonyText, createHarvest, createShare, harvestKeys, pickHarvestKeys } from "./harvest.js";
 import { createMotion } from "./motion.js";
 import { SETTINGS } from "./recording.js";
 
@@ -22,7 +22,7 @@ test("the panel says ill from a quarter of hurt ants, and the share of good load
   const read = (hurt) => [12, 5, 0, 0, 0, 0, hurt];
   assert.match(colonyText("Colony A", read(24), 100, 0.5), /^Colony A: not ill\. 50% of new loads are good\./);
   assert.match(colonyText("Colony A", read(25), 100, null), /^Colony A: ill\. no loads picked up lately/);
-  assert.match(colonyText("Colony A", read(0), 100, 1), /● 12 gold, ◆ 5 purple/);
+  assert.match(colonyText("Colony A", read(0), 100, 1), /●\u00a012\u00a0gold, ◆\u00a05\u00a0purple/);
   assert.equal(answerText(2), "The purple diamonds make ants ill.");
 });
 
@@ -44,4 +44,28 @@ test("an ant with the second food is flagged for the drawing", () => {
     return out[7];
   };
   assert.equal(flags(new Uint8Array([2])) - flags(new Uint8Array([1])), 1024);
+});
+
+test("the panel asks, answers, says that the foods were swapped, and asks again in a new world", () => {
+  const nodes = {};
+  const doc = { getElementById: (id) => (nodes[id] ??= { textContent: "", on: {}, classList: { toggle() {} },
+    addEventListener(type, run) { this.on[type] = run; } }) };
+  let mode = 1, worldEpoch = 1;
+  const world = { readHarvest: (_, read) => (read.fill(0), (read[7] = mode), true), readKinds() {} };
+  const look = () => panel.look(world, { colonies: 1, alive: [100], tick: 30, worldEpoch, thingCount: 0, antCount: 0 });
+  const panel = createHarvest(doc, { swap: (next) => { mode = next; look(); }, restart() {} });
+  const said = () => nodes["harvest-answer"].textContent;
+  look();
+  assert.match(said(), /check your guess/);
+  nodes["btn-harvest-answer"].on.click();
+  assert.equal(said(), answerText(1));
+  nodes["btn-harvest-swap"].on.click();
+  assert.match(said(), /^Swapped/);
+  look();
+  assert.match(said(), /^Swapped/);
+  nodes["btn-harvest-answer"].on.click();
+  assert.equal(said(), answerText(2));
+  worldEpoch = 2;
+  look();
+  assert.match(said(), /check your guess/);
 });
