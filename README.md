@@ -30,9 +30,11 @@ WebAssembly. [What is tested](#tests-and-checks) · [What it cannot do](#limits)
 [page tools](docs/webmcp.md); few agents can today.
 
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-close-light.webp">
-  <img src="docs/images/colony-close-dark.webp" alt="A close view of ants walking a scent trail to a heap of yellow seeds, some of them carrying one.">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/nest-light.webp">
+  <img src="docs/images/nest-dark.webp" alt="One nest shown twice. Left: a flat cut through the soil, with branching tunnels, ants in them and yellow seeds in the upper room. Right: the same nest in 3D, as a slab of soil in a frame.">
 </picture>
+
+One nest, flat and in 3D. The ants dug every tunnel beyond the shaft and the first room.
 
 ## What is measured and what is chosen
 
@@ -73,6 +75,11 @@ cd ai-ant
 `build/ai-ant.html`, which opens from disk.
 
 ## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-close-light.webp">
+  <img src="docs/images/colony-close-dark.webp" alt="A close view of a blue scent trail between nest B and a heap of yellow seeds. Ants walk along it, some of them carrying a seed home.">
+</picture>
 
 ```mermaid
 flowchart TB

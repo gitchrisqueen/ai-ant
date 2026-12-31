@@ -70,11 +70,13 @@ Other scripts and results are in [`research/`](research/).
 
 The root README uses `images/`. These should be renewed from the newest page, on a computer with a graphics card.
 Each README picture comes in a light and a dark file.
+The colony and nest pictures show seed 201 at tick 5,300, with one wall drawn by hand at tick 2,400.
 
 | File in `images/` | What the page shows | Size in pixels |
 |---|---|---|
-| `colony-light.webp`, `colony-dark.webp` | The field only: the default start with two colonies, trails to food and a short wall near nest A | 967 × 604 |
-| `colony-close-light.webp`, `colony-close-dark.webp` | Zoomed in on one trail at a heap, with some ants carrying food | 1600 × 1000 |
+| `colony-light.webp`, `colony-dark.webp` | The field only: the default start with two colonies, trails to food and a short wall near nest A | 1600 × 1000 |
+| `colony-close-light.webp`, `colony-close-dark.webp` | The same world, zoomed in on one trail between a heap and nest B | 1600 × 1000 |
+| `nest-light.webp`, `nest-dark.webp` | Nest A of the same world, flat and in 3D, side by side | 1966 × 722 |
 | `social-preview.png` | The default start, dark, with the title. [`capture.mjs`](../web/home/capture.mjs) makes it | 1280 × 640 |
 
 Check the links from the repository root:
