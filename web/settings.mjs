@@ -395,7 +395,8 @@ export const SETTINGS = Object.freeze([
     range: null, above: 0, start: null, scope: WORLD, when: ANY,
     controls: ["beetle"],
     means: "It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it: each one slows it, "
-      + "and with 8 of them on it, it cannot eat. It bites the ants that hold it. Its numbers are choices of the model.",
+      + "and with 8 of them on it, it cannot eat. It bites the ants that hold it. "
+      + "Its numbers are choices of the model.",
     watch: "Look at the nest it goes to, and read the text on the field.",
     works: ["spider-fight", "walking"],
   },
