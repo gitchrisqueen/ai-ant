@@ -52,13 +52,14 @@ export const ARMS = {
 };
 
 // ---- the plans: those of world-pressure-run.mjs, "no brood", "widest sight" and the default colony ----
-const read = (body, outside, feed) => {
+export const read = (body, outside, feed) => {
   const e = readEntry(JSON.stringify({ format: 2, name: "x", body, start: { outside }, nest: [] }));
   if (!e.ok) throw new Error(e.errors.join("; "));
   return { genes: e.genes, settings: { ...e.settings, ...(feed === undefined ? {} : { 7: feed }) } };
 };
 const found = JSON.parse(readFileSync(here("strategies-meal-1.json"), "utf8")).search;
-const base = found.fixed.winner.file, rules = found.rules.winner.file;
+export const base = found.fixed.winner.file;
+const rules = found.rules.winner.file;
 const max = checkEntry(readFileSync(here("../../arena/entries/everything-at-maximum.json"), "utf8")).entry;
 export const DEFAULT = "default colony";
 export const SIMPLE = {
@@ -96,12 +97,13 @@ export function events(id, seed) {
 }
 // At half time one beetle comes in at each side edge, level with the same point, drawn from the seed.
 const BEETLES_AT = WORLD_TICKS / 2;
-export const beetles = (seed) => [2, WORLD_WIDTH - 2].map((x) =>
-  ({ at: BEETLES_AT, kind: "beetle", x, y: 100 + ((seed * 97) % 201) }));
+export const beetles = (seed, times = [BEETLES_AT]) => times.flatMap((at) => [2, WORLD_WIDTH - 2].map((x) =>
+  ({ at, kind: "beetle", x, y: 100 + ((seed * 97) % 201) })));
 
 // ---- one match: the plan plays the left colony, the default colony is the rival on the right in every arm ----
-export function play(engine, { arm, plan, place, seed }, ticks = WORLD_TICKS) {
-  const on = new Set(ARMS[arm]);
+// `other` is for bundle-2-search.mjs: its own features, their strengths (keys), beetle ticks and setup.
+export function play(engine, { arm, plan, place, seed }, ticks = WORLD_TICKS, other = {}) {
+  const on = new Set(other.features ?? ARMS[arm]), keys = { ...KEYS, ...other.keys };
   const world = engine.create({ seed, width: WORLD_WIDTH, height: WORLD_HEIGHT, maxAnts: 5000, colonies: 2,
     brain0: 0, brain1: 0 });
   if (!world) throw new Error("the engine made no world");
@@ -110,17 +112,19 @@ export function play(engine, { arm, plan, place, seed }, ticks = WORLD_TICKS) {
   };
   for (const [key, value] of Object.entries(WORLD_KEYS)) set(key, value);
   // Whole-number keys go up in order, so 21 comes before 31 and 31 before 32, as the engine asks.
-  for (const f of on) for (const [key, value] of Object.entries(KEYS[f])) set(key, value);
+  for (const f of on) for (const [key, value] of Object.entries(keys[f])) set(key, value);
   set(38, on.has("harmful food") ? 1 + (seed % 2) : 3);
-  const { genes, settings = {} } = PLANS[plan];
+  const { genes, settings = {} } = other.setup ?? PLANS[plan];
   if (genes) world.setFounder(0, Float32Array.from(genes));
   for (const [key, value] of Object.entries(settings)) set(key, value);
 
-  const list = [...events(place, seed), ...(on.has("beetle") ? beetles(seed) : [])].sort((a, b) => a.at - b.at);
+  const list = [...events(place, seed), ...(on.has("beetle") ? beetles(seed, other.beetlesAt) : [])]
+    .sort((a, b) => a.at - b.at);
   const put = (e) => {
     const inputs = { food: [7 + e.of, e.amount], wall: [2, e.radius], clear: [3, e.radius], beetle: [10, 1] };
     const [kind, value] = inputs[e.kind];
-    if (!world.input(kind, e.x, e.y, value)) throw new Error(`the engine refused a ${e.kind} at tick ${e.at}`);
+    if (world.input(kind, e.x, e.y, value) || (e.kind === "beetle" && other.beetlesAt)) return;
+    throw new Error(`the engine refused a ${e.kind} at tick ${e.at}`);
   };
   for (let tick = 0, next = 0; ; ) {
     while (next < list.length && list[next].at === tick) put(list[next++]);

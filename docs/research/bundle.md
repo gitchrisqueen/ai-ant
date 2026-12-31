@@ -67,6 +67,29 @@ Both readings miss the same lines and keep the same feature.
   watch. This test says nothing against them there.
 - Nothing is tuned to make this bundle pass. The plan allows one other bundle.
 
+## The second bundle
+
+**No second bundle is tested.** No set of features reached the 20% that we asked for before a test.
+
+We looked at prices with one or two other features: 28 sets, with prices alone among them. Two features also had a
+stronger form. The first look had 7 plans and 2 seeds. The best two sets and prices alone then played 15 plans on
+[8 tuning seeds](bundle/second-search.txt). "No brood" was left out, because prices switch that number off.
+
+| Set | Gap (95% range) | Seeds at 20% or more | Best simple plan |
+|---|---|---|---|
+| Prices, digging, spiders | 15.7% (12.2 to 19.1) | 1 of 8 | Most ants |
+| Prices, hunger, many beetles | 13.8% (11.4 to 16.2) | 0 of 8 | Widest sight |
+| Prices alone | 11.5% (10.8 to 12.1) | 0 of 8 | Widest sight |
+
+- **The rule was fixed first:** without a mean gap of 20% on the tuning seeds, there is no second test.
+- **The best set adds 4.2 points to prices.** Line 3 asks for 10.
+- **15.7% may be too high.** It is the best of 28 sets, partly chosen on the same seeds.
+- **Numbers at zero do better still.** "No sight" is only 9.2% behind in the best set, and 2.8% with prices alone.
+- **What it can't show:** the first look had only 2 seeds, so it can have missed a set. Most features had one strength.
+
+The search took 3,032 matches and 2.74 CPU hours. No test seed was played, and seeds 990001 to 990020 stay unused.
+[Script](bundle-2-search.mjs), [every match](bundle/second-search.jsonl.gz).
+
 ## What it can't show
 
 The [limits in the plan](bundle-plan.md#what-it-cant-show) hold. The main ones: 16 plans are not a search, each feature

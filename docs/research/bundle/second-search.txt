@@ -1,0 +1,49 @@
+3032 matches, 2.74 CPU hours. Gap in %, 95% range over the seeds in brackets.
+
+First look, 2 seeds
+
+| Candidate | Gap | Best simple plan | Best balanced plan | fastest ants | widest sight | most scent | most ants | best fixed | rules removed | outside 0.4, speed 0.3 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| prices + digging + spiders | 16.3 (-10.0 to 42.6) | widest sight | outside 0.4, speed 0.3 | 401 | 537 | 519 | 535 | 602 | 611 | 643 |
+| prices + hunger + many beetles | 16.1 (-11.5 to 43.8) | widest sight | best fixed | 478 | 537 | 522 | 491 | 641 | 626 | 611 |
+| prices + digging + many beetles | 15.5 (-17.3 to 48.4) | widest sight | outside 0.4, speed 0.3 | 430 | 550 | 524 | 512 | 625 | 652 | 652 |
+| prices + digging + strong spiders | 15.4 (6.2 to 24.5) | most ants | outside 0.4, speed 0.3 | 324 | 484 | 455 | 498 | 541 | 549 | 588 |
+| prices + strong spiders + many beetles | 15.2 (-56.4 to 86.8) | most ants | outside 0.4, speed 0.3 | 368 | 489 | 473 | 527 | 601 | 585 | 625 |
+| prices + digging + harmful food | 14.2 (-23.0 to 51.5) | most ants | outside 0.4, speed 0.3 | 335 | 418 | 420 | 433 | 488 | 468 | 503 |
+| prices + hunger + spiders | 14.2 (-50.0 to 78.3) | most ants | outside 0.4, speed 0.3 | 450 | 530 | 516 | 534 | 616 | 606 | 618 |
+| prices + digging | 13.9 (5.6 to 22.3) | widest sight | outside 0.4, speed 0.3 | 458 | 585 | 580 | 558 | 656 | 670 | 680 |
+| prices + digging + hunger | 13.4 (5.8 to 21.1) | widest sight | outside 0.4, speed 0.3 | 429 | 517 | 500 | 495 | 574 | 573 | 597 |
+| prices + war + spiders | 13.0 (-28.5 to 54.6) | most ants | outside 0.4, speed 0.3 | 476 | 576 | 570 | 627 | 662 | 665 | 718 |
+| prices + many beetles | 12.8 (-12.3 to 37.9) | widest sight | best fixed | 517 | 631 | 612 | 592 | 724 | 723 | 709 |
+| prices + hunger + war | 12.6 (-33.0 to 58.1) | most ants | outside 0.4, speed 0.3 | 524 | 586 | 565 | 590 | 666 | 670 | 671 |
+| prices + war + many beetles | 12.5 (-17.1 to 42.0) | most ants | outside 0.4, speed 0.3 | 480 | 591 | 607 | 628 | 711 | 715 | 715 |
+| prices + spiders | 12.5 (-25.6 to 50.6) | most ants | outside 0.4, speed 0.3 | 484 | 581 | 590 | 602 | 681 | 671 | 686 |
+| prices + strong spiders | 12.3 (-58.2 to 82.8) | most ants | outside 0.4, speed 0.3 | 390 | 514 | 502 | 573 | 593 | 605 | 650 |
+| prices + hunger | 12.2 (-3.7 to 28.1) | widest sight | best fixed | 516 | 584 | 556 | 553 | 666 | 644 | 642 |
+| prices | 12.0 (10.0 to 14.1) | widest sight | best fixed | 560 | 650 | 645 | 629 | 739 | 733 | 736 |
+| prices + harmful food | 12.0 (-38.9 to 63.0) | widest sight | outside 0.4, speed 0.3 | 385 | 479 | 458 | 476 | 520 | 492 | 546 |
+| prices + war | 11.8 (-29.4 to 52.9) | most ants | outside 0.4, speed 0.3 | 550 | 639 | 638 | 665 | 742 | 724 | 750 |
+| prices + digging + war | 11.6 (-12.6 to 35.9) | most ants | outside 0.4, speed 0.3 | 461 | 572 | 569 | 601 | 645 | 670 | 679 |
+| prices + spiders + many beetles | 10.9 (-24.9 to 46.6) | widest sight | outside 0.4, speed 0.3 | 449 | 575 | 542 | 567 | 640 | 644 | 647 |
+| prices + hunger + strong spiders | 10.8 (-29.7 to 51.3) | most ants | outside 0.4, speed 0.3 | 364 | 460 | 457 | 525 | 561 | 532 | 587 |
+| prices + harmful food + many beetles | 10.6 (-15.5 to 36.7) | most ants | outside 0.4, speed 0.3 | 371 | 440 | 427 | 455 | 499 | 474 | 510 |
+| prices + war + strong spiders | 9.6 (-50.5 to 69.7) | most ants | outside 0.4, speed 0.3 | 417 | 536 | 511 | 603 | 615 | 614 | 664 |
+| prices + harmful food + spiders | 8.1 (-14.8 to 31.0) | most ants | outside 0.4, speed 0.3 | 345 | 423 | 398 | 466 | 478 | 442 | 508 |
+| prices + harmful food + hunger | 7.4 (-68.7 to 83.5) | widest sight | outside 0.4, speed 0.3 | 364 | 417 | 397 | 373 | 436 | 450 | 455 |
+| prices + harmful food + strong spiders | 7.2 (3.2 to 11.3) | most ants | outside 0.4, speed 0.3 | 290 | 370 | 344 | 434 | 450 | 409 | 468 |
+| prices + harmful food + war | 5.9 (-19.9 to 31.7) | most ants | outside 0.4, speed 0.3 | 390 | 462 | 428 | 497 | 505 | 504 | 527 |
+
+All plans, 8 seeds
+
+| Candidate | Gap | Best simple plan | Best balanced plan | everyone outside | fastest ants | widest sight | most scent | most ants | all at maximum | default colony | best fixed | rules removed | outside 0.15, speed 0.3 | outside 0.15, speed 0.6 | outside 0.4, speed 0.3 | outside 0.4, speed 0.6 | outside 0.7, speed 0.3 | outside 0.7, speed 0.6 | no scent | no sight |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| prices + digging + spiders | 15.7 (12.2 to 19.1) | most ants | outside 0.4, speed 0.3 | 283 | 406 | 519 | 504 | 520 | 150 | 534 | 580 | 592 | 412 | 384 | 616 | 542 | 463 | 390 | 480 | 559 |
+| prices + hunger + many beetles | 13.8 (11.4 to 16.2) | widest sight | best fixed | 361 | 473 | 528 | 505 | 486 | 225 | 555 | 613 | 600 | 418 | 409 | 596 | 601 | 492 | 488 | 521 | 598 |
+| prices | 11.5 (10.8 to 12.1) | widest sight | best fixed | 378 | 550 | 629 | 629 | 594 | 206 | 684 | 711 | 702 | 509 | 510 | 707 | 692 | 576 | 527 | 615 | 692 |
+
+prices + digging + spiders: 1 of 8 seeds at 20% or more. The default colony lives in all four places in 8 of 8. With the two low ends as simple plans too: 9.2 (8.0 to 10.4), best "no sight".
+
+prices + hunger + many beetles: 0 of 8 seeds at 20% or more. The default colony lives in all four places in 8 of 8. With the two low ends as simple plans too: 2.5 (-0.2 to 5.1), best "no sight".
+
+prices: 0 of 8 seeds at 20% or more. The default colony lives in all four places in 8 of 8. With the two low ends as simple plans too: 2.8 (0.9 to 4.6), best "no sight".
+
