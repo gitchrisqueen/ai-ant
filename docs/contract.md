@@ -171,6 +171,7 @@ The JavaScript stand-in does not follow this rule: its ants still turn in one ti
 | 35 | Seconds until the first spider comes by itself, whole world, only before the first step, default 0: never | 0 to 3600, whole |
 | 36 | Seconds between later spiders that come by themselves, whole world, only before the first step, default 0: no more after the first | 0 to 3600, whole |
 | 37 | Hungry ants slow down and a short store shrinks every meal, whole world, only before the first step, default 0 (Hunger, below) | 0, 1 |
+| 40 | War between the two colonies, whole world, only before the first step, default 0: peace (War, below) | 0, 1 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
 
@@ -330,6 +331,18 @@ Key 37, whole world, 0 or 1, default 0, only before the first step. At 0 nothing
 - A searcher goes home under 0.35, or 0.7 with key 31, times the leaving limit divided by 0.75.
 - `ant_hash` also covers the key and both shares.
 - Stat 25 (`ant_read_stats` with room for 26) is the colony's share in the last tick: 1 with key 37 off.
+
+## War (key 40)
+
+Part of steps 3 and 5 of [defence.md](defence.md). It lives in `core/war.blood`. In a world of one colony key 40 does nothing.
+
+- **Meeting.** An ant outside the nest senses a rival outside within 16 units. Courage is that of the spider, with the rivals in its 48 × 48 patch taken off its own colony's ants there (at most 20 either way). With courage of 0.7 or more it goes for the rival at up to 1.3 × its full step. With less it runs, and is frightened for 5 s. A spider comes first.
+- **Biting.** Within 4 units, with no wall between, it bites its nearest rival (of two equally near, the lower id) with a chance of 1 in 120 a tick: one bite in 4 s. At most 3 bites count on one ant. All bites of a tick are added up and then applied together. The draws come from the second random stream.
+- **Injury.** One bite injures. A second bite, or two in one tick, kills; a dead ant drops its load. An injured ant drops its load, neither fights nor carries, walks home at 0.6 of its full step and heals there in 20 s for 0.25 food. An empty store heals nobody.
+- **Out of reach.** Ants resting in the nest and the queen are never attacked.
+- **Raids.** A searching ant inside the rival's nest, with no heap in sight, takes 1 food from that store and turns round. A store of under 31 gives nothing, so a raid never takes it below 30.
+- `ant_read_moods` adds 8 for an injured ant. Stat 26 (`ant_read_stats` with room for 27) is the colony's ants that rivals have killed.
+- `ant_hash` covers war only with key 40 at 1: the key, the random stream, both counts, and each ant's healing ticks, fright and mood.
 
 ## The spider
 

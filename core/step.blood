@@ -133,6 +133,8 @@ priv fn path_blocked(w: World, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
 priv fn step_one_tick(mut w: World) {
     // Spiders first: they may kill ants and leave a body, before anything reads the ants or the things.
     spider_tick(mut w)
+    // Then the rivals bite.
+    war_tick(mut w)
 
     if w.things_dirty {
         rebuild_thing_grids(mut w)
@@ -481,6 +483,7 @@ priv fn step_one_tick(mut w: World) {
         let ny = w.ant_y[i]
 
         if state == STATE_SEARCH {
+            if w.war.on { war_raid(mut w, i) }
             let nf = w.ant_near_food[i]
             if nf >= 0i16 {
                 let fi = nf.to_u64()
@@ -662,6 +665,9 @@ priv fn step_lifecycle(
             }
         }
 
+        // An injured ant heals while it rests inside.
+        if !held && (if w.dig.walk { inside } else { st == STATE_NEST }) { war_heal(mut w, i, cu) }
+
         if !held && (e <= 0.0f32 || age >= w.ant_max_age[i]) {
             if age >= w.ant_max_age[i] { w.old_age_deaths[cu] += 1u32 }
             if st != STATE_NEST && col_outside[cu] > 0u32 {
@@ -680,7 +686,7 @@ priv fn step_lifecycle(
         // Inside-nest <-> foraging transitions based on key 5 (outside_share).
         if st == STATE_NEST {
             // Key 31: only an ant inside, without a grain and not on the heap, can be sent out.
-            let ready = !w.dig.walk || (inside && w.dig.ant_flags[i] & (NEST_GRAIN | NEST_ON_SURFACE) == 0u8)
+            let ready = w.war.wound[i] == 0u16 && (!w.dig.walk || (inside && w.dig.ant_flags[i] & (NEST_GRAIN | NEST_ON_SURFACE) == 0u8))
             if ready && e >= leave[cu] && col_outside[cu] < target_out[cu] {
                 w.rng = world_rng_next(w.rng)
                 let head = rng_u01(w.rng) * std.f32.TAU
@@ -695,7 +701,7 @@ priv fn step_lifecycle(
         } else if st == STATE_SEARCH && (if w.dig.walk { at_nest && !inside } else { in_nest }) {
             // Key 31: a searcher cannot eat on the field, so it goes home sooner.
             let hungry = hunger_home(if w.dig.walk { 0.7f32 } else { 0.35f32 }, leave[cu])
-            if e < hungry || col_outside[cu] > target_out[cu] {
+            if e < hungry || col_outside[cu] > target_out[cu] || w.war.wound[i] > 0u16 {
                 w.ant_state[i] = STATE_NEST
                 // The first crew, sent home on the first tick, appears in the shaft.
                 if w.dig.walk && w.tick != 0u32 { w.dig.ant_flags[i] = NEST_WAIT }
