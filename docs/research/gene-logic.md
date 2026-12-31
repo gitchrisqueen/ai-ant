@@ -26,3 +26,20 @@ its best single value". A search: the 96 setups, 64 changed copies, about 20 fin
 
 Seeds 930001 to 930018. A pilot of an idea uses the same search, the same seeds and the same two main lines. Its details are
 fixed in this file before its first match.
+
+## Plan of the pilot, written after the screen and before its first match
+
+The screen is today's engine only. Its first look (correlations, before any proof) shows the share of ants outside as the
+number that carries most of the score. So the inherited "if" goes there.
+
+**The rule.** *If more hungry larvae wait without a nurse than I put up with, I stay in the nest, or go in when I pass it.*
+Gene 71 is how much an ant puts up with, 0 to 1, as the share of hungry larvae without a nurse in the last tick. Each ant
+adds up to 0.15 either way, fixed by its id, so sisters do not all turn at once. At 0 the rule is off, and founders have 0.
+Key 5 stays as the largest share of ants outside. No other rule changes.
+
+**Arm "home".** The same search and proof as for today's engine, with this gene as a ninth number. The same two main lines
+decide. Two more, for the gene itself: the best setup with the gene scores at least 5% more than the best setup of today's
+engine on the same 8 proof seeds, 95% range above 0; and with the gene at 0 the hash is that of today's engine.
+
+**Guess, before the run:** Main 1 can pass, because the gene is worth little until more ants may go out. Main 2 will
+probably miss, because a rule that adjusts itself should make one setup fit more worlds, not fewer.
