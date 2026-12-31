@@ -1297,6 +1297,78 @@ input[type="range"]:disabled {
   display: none !important;
 }
 
+/* League standings under the Arena */
+.arena-standings:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.arena-standings h3,
+.arena-standings p {
+  margin: 0;
+}
+
+.arena-standings h3 {
+  font-family: var(--font-serif);
+  font-size: 18px;
+}
+
+.arena-standings a {
+  color: var(--focus);
+}
+
+.arena-standings table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--panel);
+  font-size: 13px;
+}
+
+.arena-standings th,
+.arena-standings td {
+  border: 1px solid var(--border);
+  padding: 6px 8px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* Narrow screens: each setup is a block of named values, so nothing scrolls sideways */
+@media (max-width: 640px) {
+  .arena-standings table,
+  .arena-standings tbody,
+  .arena-standings tr {
+    display: block;
+  }
+
+  .arena-standings thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .arena-standings tr {
+    border: 1px solid var(--border);
+    padding: 4px 0;
+    margin-bottom: 8px;
+  }
+
+  .arena-standings td {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 8px;
+    border: 0;
+    padding: 2px 8px;
+  }
+
+  .arena-standings td::before {
+    content: attr(data-label);
+    color: var(--muted);
+  }
+}
+
 /* A watched Arena match: its bar above the field, and nothing that would change the run */
 .is-watching .edits-run,
 body:not(.is-watching) .watch-only {
