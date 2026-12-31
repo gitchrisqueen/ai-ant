@@ -74,7 +74,8 @@ Both readings miss the same lines and keep the same feature.
 
 We looked at prices with one or two other features: 28 sets, with prices alone among them. Two features also had a
 stronger form. The first look had 7 plans and 2 seeds. The best two sets and prices alone then played 15 plans on
-[8 tuning seeds](bundle/second-search.txt). "No brood" was left out, because prices switch that number off.
+[8 tuning seeds](bundle/second-search.txt), and two more plans with a number at zero. Those two are reported apart.
+"No brood" was left out, because prices switch that number off.
 
 | Set | Gap (95% range) | Seeds at 20% or more | Best simple plan |
 |---|---|---|---|
