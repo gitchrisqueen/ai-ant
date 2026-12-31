@@ -133,6 +133,8 @@ priv fn path_blocked(w: World, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
 priv fn step_one_tick(mut w: World) {
     // Spiders first: they may kill ants and leave a body, before anything reads the ants or the things.
     spider_tick(mut w)
+    // Then the rivals bite.
+    war_tick(mut w)
 
     if w.things_dirty {
         rebuild_thing_grids(mut w)
@@ -144,8 +146,8 @@ priv fn step_one_tick(mut w: World) {
         w.crowd[i] = 0u16
     }
     let alive = w.alive.to_u64()
-    let col_alive: [u32; 2] = [0u32, 0u32]
-    let col_outside: [u32; 2] = [0u32, 0u32]
+    let col_alive: [u32; 8] = [0u32; 8]
+    let col_outside: [u32; 8] = [0u32; 8]
     for i in 0u64..alive {
         let cx = clamp_u32(w.ant_x[i].to_u32() >> CROWD_SHIFT, 0u32, w.cw - 1u32)
         let cy = clamp_u32(w.ant_y[i].to_u32() >> CROWD_SHIFT, 0u32, w.ch - 1u32)
@@ -176,6 +178,7 @@ priv fn step_one_tick(mut w: World) {
 
     // Asked once: a spider, or an ant still running from one.
     let spider_about = spider_active(w)
+    let beetle_near = beetle_about(w)
 
     // Step 1: Each ant senses the scent field as the last tick left it, decides, and moves.
     for i in 0u64..alive {
@@ -194,12 +197,15 @@ priv fn step_one_tick(mut w: World) {
                 let ang = rng_u01(w.rng) * std.f32.TAU
                 let ti = trig_index(ang)
                 let pace = if w.hunger { hunger_work(w.ant_energy[i]) } else { 1.0f32 }
+                // A beetle in the nest: the bold go for it instead of strolling.
+                let full = (0.55f32 + 1.75f32 * w.ant_genes[i * GENES]) * temp_rate * pace
+                let answers = beetle_near && beetle_call(mut w, i, full)
                 let tx = w.ant_x[i] + w.cos_lut[ti] * 0.5f32 * temp_rate * pace
                 let ty = w.ant_y[i] + w.sin_lut[ti] * 0.5f32 * temp_rate * pace
                 let dx = tx - nx_nest
                 let dy = ty - ny_nest
                 let rlim = NEST_RADIUS * 0.75f32
-                if dx * dx + dy * dy <= rlim * rlim {
+                if !answers && dx * dx + dy * dy <= rlim * rlim {
                     w.ant_x[i] = clamp_f32(tx, 2.0f32, w.w_f - 2.0f32)
                     w.ant_y[i] = clamp_f32(ty, 2.0f32, w.h_f - 2.0f32)
                 }
@@ -207,6 +213,12 @@ priv fn step_one_tick(mut w: World) {
             w.ant_fresh[i] = 1.0f32
             w.ant_act_scent[i] = 0.0f32
             w.ant_near_food[i] = -1i16
+            continue
+        }
+
+        // Key 45: an ant on the move follows its queen.
+        if state == STATE_MOVE {
+            found_follow(mut w, i, temp_rate)
             continue
         }
 
@@ -287,7 +299,7 @@ priv fn step_one_tick(mut w: World) {
         let ccnt = w.crowd[cy.to_u64() * w.cw.to_u64() + cx.to_u64()]
         obs[9] = clamp_f32((if ccnt > 1u16 { (ccnt - 1u16).to_f32() } else { 0.0f32 }) * (1.0f32 / 12.0f32), 0.0f32, 1.0f32)
 
-        let bkind = if col == 0u8 { w.brain0 } else { w.brain1 }
+        let bkind = colony_brain(w, col.to_u32())
         act[0] = 0.0f32
         act[1] = 0.5f32
         act[2] = 0.0f32
@@ -299,12 +311,23 @@ priv fn step_one_tick(mut w: World) {
 
         // Gene 67: a searching ant that sees no food turns away from the other colony's food scent, or
         // towards it. It smells it at its own left and right points, whatever its brain is.
-        if w.colonies == 2u32 && state == STATE_SEARCH && near_food < 0i32 {
+        if (w.colonies == 2u32 || w.found.mode != FOUND_OFF) && state == STATE_SEARCH && near_food < 0i32 {
             let g_foreign = w.ant_genes[gbase + FOREIGN_GENE]
             if g_foreign != 0.0f32 {
-                let foreign = (1u64 - cu) * 2u64 * w.plane_len
-                let f_left = sample_scent(w, foreign, x + w.cos_lut[l_idx] * sense_dist, y + w.sin_lut[l_idx] * sense_dist)
-                let f_right = sample_scent(w, foreign, x + w.cos_lut[r_idx] * sense_dist, y + w.sin_lut[r_idx] * sense_dist)
+                let lx = x + w.cos_lut[l_idx] * sense_dist
+                let ly = y + w.sin_lut[l_idx] * sense_dist
+                let rx = x + w.cos_lut[r_idx] * sense_dist
+                let ry = y + w.sin_lut[r_idx] * sense_dist
+                let f_left = 0.0f32
+                let f_right = 0.0f32
+                if w.found.mode == FOUND_OFF {
+                    let foreign = (1u64 - cu) * 2u64 * w.plane_len
+                    f_left = sample_scent(w, foreign, lx, ly)
+                    f_right = sample_scent(w, foreign, rx, ry)
+                } else {
+                    f_left = found_foreign(w, cu, lx, ly)
+                    f_right = found_foreign(w, cu, rx, ry)
+                }
                 a_turn = clamp_f32(a_turn + 2.5f32 * g_foreign * (f_right - f_left), -1.0f32, 1.0f32)
             }
         }
@@ -481,6 +504,7 @@ priv fn step_one_tick(mut w: World) {
         let ny = w.ant_y[i]
 
         if state == STATE_SEARCH {
+            if w.war.on { war_raid(mut w, i) }
             let nf = w.ant_near_food[i]
             if nf >= 0i16 {
                 let fi = nf.to_u64()
@@ -512,6 +536,7 @@ priv fn step_one_tick(mut w: World) {
             } else if dnx * dnx + dny * dny <= NEST_RADIUS * NEST_RADIUS {
                 w.food_stored[cu] += 1.0f64
                 w.total_delivered[cu] += 1.0f64
+                harvest_store(mut w, cu, w.harvest.load[i])
                 w.ant_state[i] = STATE_SEARCH
                 w.ant_fresh[i] = 1.0f32
                 w.ant_wall_timer[i] = 0u8
@@ -538,6 +563,7 @@ priv fn step_one_tick(mut w: World) {
                 depleted = true
             }
             w.ant_state[ai] = STATE_CARRY
+            harvest_pick(mut w, ai, fi)
             w.ant_fresh[ai] = 1.0f32
             w.ant_wall_timer[ai] = 0u8
             w.ant_wall_side[ai] = 0i8
@@ -564,7 +590,7 @@ priv fn step_one_tick(mut w: World) {
     let dep_count: u64 = 0u64
     for i in 0u64..alive {
         let st = w.ant_state[i]
-        if st == STATE_NEST { continue }
+        if st == STATE_NEST || st == STATE_MOVE { continue }
         let col = w.ant_colony[i]
         let cu = col.to_u64()
         let g_scent_laid = w.ant_genes[i * GENES + 5u64]
@@ -581,7 +607,7 @@ priv fn step_one_tick(mut w: World) {
     }
 
     // Step 4: Fade & spread old field, then add this tick's scent.
-    fade_and_spread_fields(mut w)
+    if w.found.mode == FOUND_OFF { fade_and_spread_fields(mut w) } else { found_fade(mut w) }
     for d in 0u64..dep_count {
         let p = w.dep_plane[d].to_u64()
         let idx = p * w.plane_len + w.dep_cell[d].to_u64()
@@ -590,13 +616,14 @@ priv fn step_one_tick(mut w: World) {
     }
 
     // Step 5: Eating, ageing, death, laying, hatching, new food.
-    step_lifecycle(mut w, temp_rate, brood_temp_rate, col_alive, col_outside)
+    step_lifecycle(mut w, temp_rate, brood_temp_rate, [col_alive[0], col_alive[1]], [col_outside[0], col_outside[1]])
     step_food_spawn(mut w)
     for i in 0u64..w.alive.to_u64() {
         w.adult_ticks[w.ant_colony[i].to_u64()] += 1u64
     }
 
     dig_step(mut w)
+    found_tick(mut w, temp_rate)
 
     w.tick += 1u32
 }
@@ -608,12 +635,25 @@ priv fn step_lifecycle(
     col_alive_in: [u32; 2],
     col_outside_in: [u32; 2],
 ) {
-    let col_alive = col_alive_in
-    let col_outside = col_outside_in
-    let target_out: [u32; 2] = [
-        (col_alive[0].to_f32() * w.outside_share[0] + 0.5f32).to_u32(),
-        (col_alive[1].to_f32() * w.outside_share[1] + 0.5f32).to_u32(),
-    ]
+    // The counts of the two first colonies come from the caller; with key 45 every slot is counted here.
+    let col_alive: [u32; 8] = [0u32; 8]
+    let col_outside: [u32; 8] = [0u32; 8]
+    if w.found.mode == FOUND_OFF {
+        for c in 0u64..2u64 {
+            col_alive[c] = col_alive_in[c]
+            col_outside[c] = col_outside_in[c]
+        }
+    } else {
+        for i in 0u64..w.alive.to_u64() {
+            let cu = w.ant_colony[i].to_u64()
+            col_alive[cu] += 1u32
+            if w.ant_state[i] != STATE_NEST { col_outside[cu] += 1u32 }
+        }
+    }
+    let target_out: [u32; 8] = [0u32; 8]
+    for c in 0u64..8u64 {
+        target_out[c] = (col_alive[c].to_f32() * w.outside_share[c] + 0.5f32).to_u32()
+    }
 
     let drain_out = temp_rate * (1.0f32 / 1800.0f32)
     let drain_in = temp_rate * (1.0f32 / NEST_ENERGY_TICKS)
@@ -624,7 +664,8 @@ priv fn step_lifecycle(
             w.share[c] = hunger_share(w.food_stored[c], col_alive[c], w.meal)
         }
     }
-    let leave: [f32; 2] = [hunger_leave(w.share[0]), hunger_leave(w.share[1])]
+    let leave: [f32; 8] = [0.0f32; 8]
+    for c in 0u64..8u64 { leave[c] = hunger_leave(w.share[c]) }
 
     // 5a. Adult eating, nest transitions, ageing, death.
     // Key 22 holds the crew: ants only go in and out.
@@ -642,12 +683,18 @@ priv fn step_lifecycle(
         let dx = w.ant_x[i] - w.nest_x[cu]
         let dy = w.ant_y[i] - w.nest_y[cu]
         let at_nest = dx * dx + dy * dy <= NEST_RADIUS * NEST_RADIUS
-        let in_nest = if w.dig.walk { inside } else { st == STATE_NEST || at_nest }
+        // An ant on the move eats from the food it carries.
+        let in_nest = st == STATE_MOVE || (if w.dig.walk { inside } else { st == STATE_NEST || at_nest })
 
         // Refill energy in nest: a full tank costs 0.25 food, or what key 25 says.
         // With key 37 a meal fills only up to the colony's share.
         let fill = w.share[cu]
-        if !held && in_nest && e < 0.7f32 && e < fill && w.food_stored[cu] > 0.0f64 {
+        if !held && in_nest && e < 0.7f32 && e < fill && w.food_stored[cu] > 0.0f64 && w.harvest.mode != 0u8 {
+            // Key 38: the meal is of one kind, and a harmful one fills less and takes some of the ant's life.
+            let (fed, lost) = harvest_meal(mut w, i, cu, e, fill)
+            e = fed
+            age += lost
+        } else if !held && in_nest && e < 0.7f32 && e < fill && w.food_stored[cu] > 0.0f64 {
             let need = fill - (if e < 0.0f32 { 0.0f32 } else { e })
             let cost = need.to_f64() * w.meal.to_f64()
             if w.food_stored[cu] >= cost {
@@ -662,8 +709,11 @@ priv fn step_lifecycle(
             }
         }
 
+        // An injured ant heals while it rests inside.
+        if !held && (if w.dig.walk { inside } else { st == STATE_NEST }) { war_heal(mut w, i, cu) }
+
         if !held && (e <= 0.0f32 || age >= w.ant_max_age[i]) {
-            if age >= w.ant_max_age[i] { w.old_age_deaths[cu] += 1u32 }
+            if age >= w.ant_max_age[i] && harvest_full_life(w, i, age) { w.old_age_deaths[cu] += 1u32 }
             if st != STATE_NEST && col_outside[cu] > 0u32 {
                 col_outside[cu] -= 1u32
             }
@@ -680,7 +730,7 @@ priv fn step_lifecycle(
         // Inside-nest <-> foraging transitions based on key 5 (outside_share).
         if st == STATE_NEST {
             // Key 31: only an ant inside, without a grain and not on the heap, can be sent out.
-            let ready = !w.dig.walk || (inside && w.dig.ant_flags[i] & (NEST_GRAIN | NEST_ON_SURFACE) == 0u8)
+            let ready = w.war.wound[i] == 0u16 && (!w.dig.walk || (inside && w.dig.ant_flags[i] & (NEST_GRAIN | NEST_ON_SURFACE) == 0u8))
             if ready && e >= leave[cu] && col_outside[cu] < target_out[cu] {
                 w.rng = world_rng_next(w.rng)
                 let head = rng_u01(w.rng) * std.f32.TAU
@@ -695,7 +745,7 @@ priv fn step_lifecycle(
         } else if st == STATE_SEARCH && (if w.dig.walk { at_nest && !inside } else { in_nest }) {
             // Key 31: a searcher cannot eat on the field, so it goes home sooner.
             let hungry = hunger_home(if w.dig.walk { 0.7f32 } else { 0.35f32 }, leave[cu])
-            if e < hungry || col_outside[cu] > target_out[cu] {
+            if e < hungry || col_outside[cu] > target_out[cu] || w.war.wound[i] > 0u16 {
                 w.ant_state[i] = STATE_NEST
                 // The first crew, sent home on the first tick, appears in the shaft.
                 if w.dig.walk && w.tick != 0u32 { w.dig.ant_flags[i] = NEST_WAIT }
@@ -717,6 +767,7 @@ priv fn step_lifecycle(
     for c in 0u32..w.colonies {
         let cu = c.to_u64()
         if w.food_stored[cu] >= 10.0f64
+            && may_lay(w, cu)
             && col_alive[cu] > 0u32
             && (w.alive + w.brood_count) < w.max_ants
             && w.next_ant_id < MAX_ANT_ID
@@ -726,21 +777,22 @@ priv fn step_lifecycle(
     }
 
     while (w.alive + w.brood_count) < w.max_ants && w.next_ant_id < MAX_ANT_ID {
-        let want0 = w.lay_timer[0] >= LAY_COST
-            && w.food_stored[0] >= 10.0f64
-            && col_alive[0] > 0u32
-        let want1 = w.colonies == 2u32
-            && w.lay_timer[1] >= LAY_COST
-            && w.food_stored[1] >= 10.0f64
-            && col_alive[1] > 0u32
-        if !want0 && !want1 { break }
-        let pick_c = if want0 && want1 {
+        let wants: [u32; 8] = [0u32; 8]
+        let n = 0u32
+        for c in 0u32..w.colonies {
+            let cu = c.to_u64()
+            if w.lay_timer[cu] >= LAY_COST && w.food_stored[cu] >= 10.0f64 && col_alive[cu] > 0u32 && may_lay(w, cu) {
+                wants[n.to_u64()] = c
+                n += 1u32
+            }
+        }
+        if n == 0u32 { break }
+        // Of two, the draw picks by its lowest bit, as `% 2` does.
+        let pick_c = if n > 1u32 {
             w.rng = world_rng_next(w.rng)
-            w.rng & 1u32
-        } else if want0 {
-            0u32
+            wants[(w.rng % n).to_u64()]
         } else {
-            1u32
+            wants[0]
         }
         w.lay_timer[pick_c.to_u64()] -= LAY_COST
         lay_egg(mut w, pick_c)
@@ -753,7 +805,7 @@ priv fn step_lifecycle(
     }
 
     // 5c. Existing brood development (egg -> larva -> pupa) and collect ready pupae.
-    let care = if w.nurses { care_plan(mut w, existing_brood) } else { Care { past: [0u64, 0u64], left: [0u32, 0u32] } }
+    let care = if w.nurses { care_plan(mut w, existing_brood) } else { Care { past: [0u32; 8], left: [0u32; 8] } }
     let ready_count: u64 = 0u64
     // Brood marked stage 0 (hatched or starved) is compacted away at the end.
     let gone: u32 = 0u32
@@ -794,6 +846,7 @@ priv fn step_lifecycle(
                 // The last bite takes the rounding remainder, so 540 bites make a whole larva.
                 let ask = if want + 0.000001f64 < rem_food { want } else { rem_food }
                 let eaten = if w.food_stored[cu] < ask { w.food_stored[cu] } else { ask }
+                harvest_brood(mut w, cu, eaten)
                 w.food_stored[cu] -= eaten
                 w.brood_food[b] += eaten
                 w.food_eaten += eaten
@@ -909,6 +962,7 @@ priv fn hatch_brood(mut w: World, b: u64) {
     w.ant_gen[idx] = gen
     w.ant_wall_side[idx] = 0i8
     w.ant_wall_timer[idx] = 0u8
+    harvest_born(mut w, idx)
 
     let dst = idx * GENES
     let src = b * GENES
@@ -1061,7 +1115,8 @@ priv fn step_food_spawn(mut w: World) {
         if ok {
             w.rng = world_rng_next(w.rng)
             let amt = 80.0f32 + rng_u01(w.rng) * 80.0f32
-            let _ = add_thing(mut w, THING_FOOD, fx, fy, amt, -1i8)
+            let kind = harvest_turn(mut w)
+            let _ = harvest_add(mut w, fx, fy, amt, -1i8, kind)
             return
         }
     }
@@ -1071,65 +1126,68 @@ priv fn step_food_spawn(mut w: World) {
 
 priv fn fade_and_spread_fields(mut w: World) {
     let keep = 1.0f32 - 0.02f32 * w.scent_fade
+    let planes = w.colonies.to_u64() * 2u64
+    for p in 0u64..planes {
+        spread_plane(mut w, p, keep, 0.03f32)
+    }
+    std.mem.swap(mut w.field, mut w.field_tmp)
+}
+
+// Writes plane `p` of the field, faded and spread, into the second buffer.
+priv fn spread_plane(mut w: World, p: u64, keep: f32, spread: f32) {
     let fw = w.fw.to_u64()
     let fh = w.fh.to_u64()
     let plen = w.plane_len
-    let planes = w.colonies.to_u64() * 2u64
-    let spread: f32 = 0.03f32
     let center_w = (1.0f32 - 4.0f32 * spread) * keep
     let neigh_w = spread * keep
     let has_walls = w.wall_count > 0u32
+    let off = p * plen
+    if fh >= 3u64 && fw >= 3u64 {
+        // Borders: fade only.
+        for x in 0u64..fw {
+            let v0 = w.field[off + x] * keep
+            w.field_tmp[off + x] = if v0 < 1.0e-6f32 { 0.0f32 } else { v0 }
+            let bot = (fh - 1u64) * fw + x
+            let vb = w.field[off + bot] * keep
+            w.field_tmp[off + bot] = if vb < 1.0e-6f32 { 0.0f32 } else { vb }
+        }
+        for y in 1u64..fh - 1u64 {
+            let row = y * fw
+            let vl = w.field[off + row] * keep
+            w.field_tmp[off + row] = if vl < 1.0e-6f32 { 0.0f32 } else { vl }
+            let vr = w.field[off + row + fw - 1u64] * keep
+            w.field_tmp[off + row + fw - 1u64] = if vr < 1.0e-6f32 { 0.0f32 } else { vr }
 
-    for p in 0u64..planes {
-        let off = p * plen
-        if fh >= 3u64 && fw >= 3u64 {
-            // Borders: fade only.
-            for x in 0u64..fw {
-                let v0 = w.field[off + x] * keep
-                w.field_tmp[off + x] = if v0 < 1.0e-6f32 { 0.0f32 } else { v0 }
-                let bot = (fh - 1u64) * fw + x
-                let vb = w.field[off + bot] * keep
-                w.field_tmp[off + bot] = if vb < 1.0e-6f32 { 0.0f32 } else { vb }
-            }
-            for y in 1u64..fh - 1u64 {
-                let row = y * fw
-                let vl = w.field[off + row] * keep
-                w.field_tmp[off + row] = if vl < 1.0e-6f32 { 0.0f32 } else { vl }
-                let vr = w.field[off + row + fw - 1u64] * keep
-                w.field_tmp[off + row + fw - 1u64] = if vr < 1.0e-6f32 { 0.0f32 } else { vr }
-
-                for x in 1u64..fw - 1u64 {
-                    let c = row + x
-                    let s = w.field[off + c] * center_w
-                        + (w.field[off + c - 1u64] + w.field[off + c + 1u64]
-                            + w.field[off + c - fw] + w.field[off + c + fw]) * neigh_w
-                    w.field_tmp[off + c] = if s < 1.0e-6f32 { 0.0f32 } else { s }
-                }
-            }
-        } else {
-            // Narrow or tiny worlds (fw <= 2 or fh <= 2): write every cell with clamped neighbors.
-            for y in 0u64..fh {
-                let row = y * fw
-                let up_row = if y > 0u64 { (y - 1u64) * fw } else { row }
-                let dn_row = if y + 1u64 < fh { (y + 1u64) * fw } else { row }
-                for x in 0u64..fw {
-                    let c = row + x
-                    let lx = if x > 0u64 { x - 1u64 } else { x }
-                    let rx = if x + 1u64 < fw { x + 1u64 } else { x }
-                    let s = w.field[off + c] * center_w
-                        + (w.field[off + row + lx] + w.field[off + row + rx]
-                            + w.field[off + up_row + x] + w.field[off + dn_row + x]) * neigh_w
-                    w.field_tmp[off + c] = if s < 1.0e-6f32 { 0.0f32 } else { s }
-                }
+            for x in 1u64..fw - 1u64 {
+                let c = row + x
+                let s = w.field[off + c] * center_w
+                    + (w.field[off + c - 1u64] + w.field[off + c + 1u64]
+                        + w.field[off + c - fw] + w.field[off + c + fw]) * neigh_w
+                w.field_tmp[off + c] = if s < 1.0e-6f32 { 0.0f32 } else { s }
             }
         }
-        if has_walls {
-            for i in 0u64..plen {
-                if w.wall_mask[i] != 0u8 {
-                    w.field_tmp[off + i] = 0.0f32
-                }
+    } else {
+        // Narrow or tiny worlds (fw <= 2 or fh <= 2): write every cell with clamped neighbors.
+        for y in 0u64..fh {
+            let row = y * fw
+            let up_row = if y > 0u64 { (y - 1u64) * fw } else { row }
+            let dn_row = if y + 1u64 < fh { (y + 1u64) * fw } else { row }
+            for x in 0u64..fw {
+                let c = row + x
+                let lx = if x > 0u64 { x - 1u64 } else { x }
+                let rx = if x + 1u64 < fw { x + 1u64 } else { x }
+                let s = w.field[off + c] * center_w
+                    + (w.field[off + row + lx] + w.field[off + row + rx]
+                        + w.field[off + up_row + x] + w.field[off + dn_row + x]) * neigh_w
+                w.field_tmp[off + c] = if s < 1.0e-6f32 { 0.0f32 } else { s }
             }
         }
     }
-    std.mem.swap(mut w.field, mut w.field_tmp)
+    if has_walls {
+        for i in 0u64..plen {
+            if w.wall_mask[i] != 0u8 {
+                w.field_tmp[off + i] = 0.0f32
+            }
+        }
+    }
 }

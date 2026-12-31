@@ -383,7 +383,7 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
 }
 
 .brush-row {
-  width: 132px;
+  width: 96px;
 }
 
 .brush-row .slider-head {
@@ -393,7 +393,7 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
 }
 
 .field-tools .tool-btn {
-  gap: 8px;
+  gap: 5px;
 }
 
 .field-tools .zoom-group {
@@ -444,6 +444,23 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   font: 600 16px var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--ink);
+}
+
+.founding-list {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+}
+
+#section-war .setting-choice,
+#section-founding .setting-choice {
+  min-height: 44px;
+  align-items: center;
+}
+
+.founding-list[hidden],
+#colony-strip[hidden] {
+  display: none;
 }
 
 .field-notes {
@@ -545,6 +562,14 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
 
   .stage-col:has(> .first-steps:not([hidden])) {
     --chrome: 304px;
+  }
+
+  .stage-col:has(> .harvest-bar:not(.hidden)) {
+    --chrome: 340px;
+  }
+
+  .stage-col:has(> .first-steps:not([hidden])):has(> .harvest-bar:not(.hidden)) {
+    --chrome: 394px;
   }
 
   .stage-col:not(.has-nest) > .stage-frame {
@@ -1318,6 +1343,7 @@ input[type="range"]:disabled {
   font-size: 18px;
 }
 
+.arena-slider-note a,
 .arena-standings a {
   color: var(--focus);
 }
@@ -1953,11 +1979,13 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
 }
 
 #spider-off:empty,
+.stage-frame > #beetle-status:empty,
 .stage-frame > #spider-status:empty {
   display: none;
 }
 
 /* What the spider does, on the field: bottom left, clear of the overview at the bottom right */
+.stage-frame > #beetle-status,
 .stage-frame > #spider-status {
   position: absolute;
   left: 8px;
@@ -1977,6 +2005,11 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
   border: 1px solid var(--border-strong);
   border-radius: 4px;
   pointer-events: none;
+}
+
+/* With both lines out, the beetle's sits above the spider's, which takes at most two lines */
+.stage-frame > #spider-status:not(:empty) + #beetle-status {
+  bottom: 48px;
 }
 
 .visually-hidden {
@@ -2486,6 +2519,11 @@ button.term-link:hover:not(:disabled) {
   overflow: hidden;
 }
 
+/* The flat canvas lies over the 3D one, so that rings and the beetle show on both */
+.nest-frame.is-farm .nest-canvas {
+  z-index: 1;
+}
+
 .nest-canvas:focus-visible {
   outline-offset: -3px;
 }
@@ -2930,6 +2968,64 @@ body:has(#link-status:not(:empty)) {
   cursor: default;
 }
 
+/* Two harvests (web/harvest.js): what the colonies show on the left, what the visitor can do on the right */
+.harvest-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+
+.harvest-said {
+  flex: 1 1 380px;
+  display: grid;
+  gap: 3px;
+}
+
+.harvest-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.harvest-bar p {
+  margin: 0;
+  white-space: pre-line;
+  font-size: 14px;
+}
+
+#harvest-answer.is-said {
+  font-weight: 600;
+}
+
+.harvest-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 2px 10px 6px;
+  border: 1px solid var(--border);
+}
+
+.harvest-kinds legend {
+  font-size: 13px;
+}
+
+/* In ink: orange and blue are the two colonies and mean nothing else */
+.harvest-kinds input,
+#check-harvest {
+  accent-color: var(--btn-active-bg);
+}
+
+.harvest-bar.hidden,
+.harvest-bar p.hidden {
+  display: none;
+}
+
 /* Under the nest picture, while the colony has no cell left for its food. */
 .nest-hungry {
   margin: 0;
@@ -2938,4 +3034,93 @@ body:has(#link-status:not(:empty)) {
 }
 .nest-hungry:empty {
   display: none;
+}
+
+/* The family tree of nests (web/family-view.js) */
+.family-tree {
+  max-height: 420px;
+  overflow: hidden auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.family-tree svg {
+  display: block;
+}
+
+.family-bar {
+  cursor: pointer;
+  fill: currentColor;
+}
+
+.family-hit {
+  fill: transparent;
+}
+
+.family-bar[aria-pressed="true"] .family-hit {
+  fill: var(--border);
+  fill-opacity: 0.5;
+}
+
+.family-bar:focus-visible {
+  outline: none;
+}
+
+/* Drawn 1 px inside, so that the panel does not cut the ring */
+.family-bar:focus-visible .family-hit {
+  x: 1px;
+  width: calc(100% - 2px);
+  height: 42px;
+  transform: translateY(1px);
+  stroke: var(--ink);
+  stroke-width: 2px;
+}
+
+.family-branch,
+.family-cross,
+.family-rings circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2px;
+}
+
+.family-rings circle,
+.family-cross {
+  stroke: var(--ink);
+}
+
+/* Seen on the darkest bar as well */
+.family-rings circle {
+  fill: var(--bg);
+}
+
+.family-tag {
+  fill: var(--bg);
+  stroke: currentColor;
+  stroke-width: 2px;
+}
+
+.family-number {
+  fill: var(--ink);
+  font: 700 12px system-ui, sans-serif;
+}
+
+.family-track {
+  height: 16px;
+}
+
+.family-gene {
+  top: 4px;
+}
+
+.family-off {
+  top: 1px;
+}
+
+.family-value {
+  position: absolute;
+  right: 4px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--muted);
 }

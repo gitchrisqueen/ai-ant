@@ -18,7 +18,7 @@ priv fn price(genes: [f32], kind: u32, strength: f32) -> f64 {
 // What the larva in brood slot `b` has to eat.
 priv fn brood_price(w: World, b: u64) -> f64 {
     let col = w.brood_colony[b].to_u64()
-    let kind = if col == 0u64 { w.brain0 } else { w.brain1 }
+    let kind = colony_brain(w, col.to_u32())
     price(w.brood_genes.view_of()[b * GENES..b * GENES + GENES], kind, w.scent_strength[col])
 }
 
@@ -31,14 +31,14 @@ priv fn priced_start(w: World, c: u32) -> u32 {
         let queen = (w.queen_genes[base + k] + w.queen_genes[base + GENES + k]) * 0.5f32
         mean[k] = (queen + w.queen_genes[base + 2u64 * GENES + k]) * 0.5f32
     }
-    let kind = if c == 0u32 { w.brain0 } else { w.brain1 }
+    let kind = colony_brain(w, c)
     let ants = (START_FOOD / price(mean, kind, w.scent_strength[c.to_u64()]) + 0.5f64).to_u32()
-    clamp_u32(ants, 1u32, w.max_ants / w.colonies)
+    clamp_u32(ants, 1u32, w.max_ants / w.found.start)
 }
 
 // Before the first step: makes the starting ants again, as many as their price allows.
 priv fn reprice(mut w: World) {
-    for c in 0u32..w.colonies {
+    for c in 0u32..w.found.start {
         w.start_adults[c.to_u64()] = priced_start(w, c)
     }
     rebuild_initial_ants(mut w)
@@ -50,10 +50,10 @@ priv fn price_set(mut w: World, value: f32) -> bool {
     if on == w.body_price { return true }
     w.body_price = on
     if on {
-        w.unpriced_start = [w.start_adults[0], w.start_adults[1]]
+        w.unpriced_start = w.start_adults
         reprice(mut w)
     } else {
-        w.start_adults = [w.unpriced_start[0], w.unpriced_start[1]]
+        w.start_adults = w.unpriced_start
         rebuild_initial_ants(mut w)
     }
     true

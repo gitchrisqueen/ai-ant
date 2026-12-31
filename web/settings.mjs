@@ -106,14 +106,6 @@ export const SETTINGS = Object.freeze([
     works: ["outside", "new-food"],
   },
   {
-    id: "hunger", term: "hunger", name: "Slow with little energy", kind: "world", key: 37,
-    range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
-    set: ONLY_PROGRAM,
-    means: "At 1, when there is little stored food, each ant eats less. An ant with little energy is less fast at walking and digging. It is off at 0. The page starts new colonies with it on.",
-    watch: "Look at what the page shows about how fed each colony is. There are four in all.",
-    works: ["meal-price", "new-food"],
-  },
-  {
     id: "walking", term: "walking", name: "Walking in and out", kind: "world", key: 31,
     range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START, low: 0, high: 1,
     needs: "digging", controls: ["nest-dig"],
@@ -165,6 +157,45 @@ export const SETTINGS = Object.freeze([
       + " Living Colony starts with 240.",
     watch: "Count how often a spider comes.",
     works: ["spider-first", "spider"],
+  },
+  {
+    id: "hunger", term: "hunger", name: "Slow with little energy", kind: "world", key: 37,
+    range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
+    set: ONLY_PROGRAM,
+    means: "At 1, when there is little stored food, each ant eats less. An ant with little energy is less fast at walking and digging. It is off at 0. The page starts new colonies with it on.",
+    watch: "Look at what the page shows about how fed each colony is. There are four in all.",
+    works: ["meal-price", "new-food"],
+  },
+  {
+    id: "harvests", term: "harvests", name: "Two harvests", kind: "world", key: 38,
+    range: [0, 3], choices: [0, 1, 2, 3], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
+    controls: ["check-harvest", "btn-harvest-swap"],
+    means: "At 0, there is one food. At 1 or 2, there are two kinds of food and one of them makes ants ill. "
+      + "A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. "
+      + "The page chooses 1 or 2 and does not tell you which. "
+      + "After the start, only 1 and 2 can change into each other.",
+    watch: "The page shows if a colony is ill. See how long its ants live and how large it stays.",
+    works: ["meal-price"],
+  },
+  {
+    id: "war", term: "war", name: "Colonies at war", kind: "world", key: 40,
+    range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
+    controls: ["check-war"],
+    means: "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an "
+      + "ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. "
+      + "An ant searching inside the other nest can carry food away from it. With one colony this does nothing.",
+    watch: "Look at ants of the two colonies when they meet. See Fight deaths for each colony.",
+    works: ["outside"],
+    known: "Not measured: the measured runs have one colony, and war needs two.",
+  },
+  {
+    id: "founding", term: "founding", name: "A strong nest starts a new nest", kind: "world", key: 45,
+    range: [0, 2], choices: [0, 2], start: 0, step: 2, outside: "refused", scope: WORLD, when: START,
+    controls: ["check-founding"],
+    means: "At 2, a nest with 300 adults and 150 food can get a new queen. She goes out with one of every five ants "
+      + "and starts a new nest. There can be 8 nests. At 0, no new nest starts.",
+    watch: "Look for ants that follow a queen.",
+    works: ["start-ants", "new-food"],
   },
   {
     id: "outside", term: "outside", name: "Share outside nest", kind: "colony", key: 5,
@@ -381,6 +412,16 @@ export const SETTINGS = Object.freeze([
     works: ["spider-fight", "walking"],
   },
   {
+    id: "beetle", term: "beetle", name: "Beetle", kind: "tool", input: 10,
+    range: null, above: 0, start: null, scope: WORLD, when: ANY,
+    controls: ["beetle"],
+    means: "It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it: each one slows it, "
+      + "and with 8 of them on it, it cannot eat. It bites the ants that hold it. "
+      + "Its numbers are choices of the model.",
+    watch: "Look at the nest it goes to, and read the text on the field.",
+    works: ["spider-fight", "walking"],
+  },
+  {
     id: "brush", term: "brush", name: "Brush size / food amount", kind: "tool",
     range: [8, 80], start: 24, step: 2, outside: "cut", scope: "Your tools", when: ANY,
     means: "The reach of the wall and erasing tools, in field units. The field is 1024 by 640. A food click adds four times this number.",
@@ -403,8 +444,8 @@ export const SETTINGS = Object.freeze([
   },
   {
     id: "match-length", term: "ticks", name: "Ticks", kind: "link", link: ["ticks"],
-    range: [1, 108000], start: 3600, step: 1, outside: "refused", scope: "One Arena match", when: START,
-    means: "How long a match lasts. 3600 ticks are two simulated minutes. The Arena box takes 300 to 36000.",
+    range: [1, 108000], start: 7200, step: 1, outside: "refused", scope: "One Arena match", when: START,
+    means: "How long a match lasts. 7200 ticks are four simulated minutes. The Arena box takes 300 to 36000.",
     watch: "A longer match can end with another winner.",
     works: ["seed"],
   },

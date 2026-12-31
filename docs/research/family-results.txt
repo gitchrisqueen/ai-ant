@@ -1,0 +1,13 @@
+The family tree of the page against the engine's own record (family-run.mjs), as printed. Seeds 101 to 110, 30 minutes each,
+default settings with key 45 at 2. Engine module SHA-256 bcf7bd5dfd0f. Pass line, fixed before: 10 of 10. Result: 10 of 10.
+
+{"seed":101,"wrong":[],"nests":8,"ended":0,"newQueens":7,"points":219}
+{"seed":102,"wrong":[],"nests":15,"ended":9,"newQueens":7,"points":219}
+{"seed":103,"wrong":[],"nests":13,"ended":5,"newQueens":6,"points":219}
+{"seed":104,"wrong":[],"nests":14,"ended":8,"newQueens":5,"points":219}
+{"seed":105,"wrong":[],"nests":14,"ended":6,"newQueens":5,"points":219}
+{"seed":106,"wrong":[],"nests":14,"ended":7,"newQueens":6,"points":219}
+{"seed":107,"wrong":[],"nests":10,"ended":2,"newQueens":7,"points":219}
+{"seed":108,"wrong":[],"nests":11,"ended":3,"newQueens":6,"points":219}
+{"seed":109,"wrong":[],"nests":12,"ended":4,"newQueens":5,"points":219}
+{"seed":110,"wrong":[],"nests":10,"ended":3,"newQueens":6,"points":219}

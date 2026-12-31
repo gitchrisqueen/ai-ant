@@ -60,6 +60,22 @@ pub fn ant_read_creatures(handle: u64, mut out: [f32]) -> u32 {
     read_creatures_into(w, mut out[0u64..len])
 }
 
+@export("ant_read_nests")
+pub fn ant_read_nests(handle: u64, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    read_nests_into(w, mut out[0u64..len])
+}
+
+@export("ant_read_family")
+pub fn ant_read_family(handle: u64, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    read_family_into(w, mut out[0u64..len])
+}
+
 @export("ant_read_moods")
 pub fn ant_read_moods(handle: u64, mut out: [u8]) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
@@ -84,6 +100,22 @@ pub fn ant_read_stats(handle: u64, colony: u32, mut out: [f32]) -> u32 {
     read_stats_into(w, colony, mut out[0u64..len])
 }
 
+@export("ant_read_kinds")
+pub fn ant_read_kinds(handle: u64, what: u32, mut out: [u8]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    harvest_read_kinds(w, what, mut out[0u64..len])
+}
+
+@export("ant_read_harvest")
+pub fn ant_read_harvest(handle: u64, colony: u32, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    harvest_read(w, colony, mut out[0u64..len])
+}
+
 @export("ant_read_genes")
 pub fn ant_read_genes(handle: u64, ant_id: u32, mut out: [f32]) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
@@ -105,6 +137,7 @@ pub fn ant_read_nest(handle: u64, colony: u32, mut out: [u8]) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
     defer { std.hot.box_put<World>(handle, move w) }
     let len = out.len()
+    if found_empty(w, colony) { return 0u32 }
     read_nest_into(w, colony, mut out[0u64..len])
 }
 
@@ -113,6 +146,7 @@ pub fn ant_read_nest_ants(handle: u64, colony: u32, mut out: [f32]) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
     defer { std.hot.box_put<World>(handle, move w) }
     let len = out.len()
+    if found_empty(w, colony) { return 0u32 }
     read_nest_ants_into(w, colony, mut out[0u64..len])
 }
 
@@ -121,6 +155,7 @@ pub fn ant_read_nest_food(handle: u64, colony: u32, mut out: [u8]) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
     defer { std.hot.box_put<World>(handle, move w) }
     let len = out.len()
+    if found_empty(w, colony) { return 0u32 }
     read_nest_food_into(w, colony, mut out[0u64..len])
 }
 
@@ -195,7 +230,7 @@ priv fn read_things_into(w: World, mut out: [f32]) -> u32 {
 }
 
 priv fn read_field_into(w: World, colony: u32, channel: u32, mut out: [u8]) -> u32 {
-    if colony >= w.colonies || channel > 1u32 { return 0u32 }
+    if colony >= w.colonies || channel > 1u32 || found_empty(w, colony) { return 0u32 }
     let plen = w.plane_len
     if out.len() < plen { return 0u32 }
     let off = (colony.to_u64() * 2u64 + channel.to_u64()) * plen
@@ -207,7 +242,7 @@ priv fn read_field_into(w: World, colony: u32, channel: u32, mut out: [u8]) -> u
 }
 
 priv fn read_stats_into(w: World, colony: u32, mut out: [f32]) -> u32 {
-    if colony >= w.colonies || out.len() < STATS_FLOATS { return 0u32 }
+    if colony >= w.colonies || found_empty(w, colony) || out.len() < STATS_FLOATS { return 0u32 }
     let cu = colony.to_u64()
     let col_u8 = colony.to_u8()
     let alive_c: u32 = 0u32
@@ -267,6 +302,8 @@ priv fn read_stats_into(w: World, colony: u32, mut out: [f32]) -> u32 {
     if out.len() > STATS_FLOATS_EXTRA + 1u64 { out[STATS_FLOATS_EXTRA + 1u64] = w.waiting[cu].to_f32() }
     // The part of a full meal this colony could give in the last tick: 1 with key 37 off.
     if out.len() > STATS_FLOATS_EXTRA + 2u64 { out[STATS_FLOATS_EXTRA + 2u64] = w.share[cu] }
+    // Ants of this colony that rivals have killed: 0 at peace.
+    if out.len() > STATS_FLOATS_EXTRA + 3u64 { out[STATS_FLOATS_EXTRA + 3u64] = w.war.deaths[cu].to_f32() }
     1u32
 }
 
@@ -285,7 +322,7 @@ priv fn read_genes_into(w: World, ant_id: u32, mut out: [f32]) -> u32 {
 }
 
 priv fn read_queen_into(w: World, colony: u32, mut out: [f32]) -> u32 {
-    if colony >= w.colonies || out.len() < QUEEN_FLOATS {
+    if colony >= w.colonies || found_empty(w, colony) || out.len() < QUEEN_FLOATS {
         return 0u32
     }
     let base = colony.to_u64() * QUEEN_FLOATS
@@ -306,7 +343,14 @@ priv fn apply_input(mut w: World, kind: u32, x: f32, y: f32, value: f32) -> bool
         // A heap below 1 cannot give a load, so it is never created.
         if value < 1.0f32 { return false }
         let amount = if value > MAX_HEAP { MAX_HEAP } else { value }
-        return add_thing(mut w, THING_FOOD, cx, cy, amount, -1i8)
+        let turn = harvest_turn(mut w)
+        return harvest_add(mut w, cx, cy, amount, -1i8, turn)
+    }
+    if kind == 7u32 || kind == 8u32 {
+        // Add food of a named kind: 7 is kind 0, and 8 is kind 1.
+        if value < 1.0f32 || w.harvest.mode == 0u8 { return false }
+        let amount = if value > MAX_HEAP { MAX_HEAP } else { value }
+        return harvest_add(mut w, cx, cy, amount, -1i8, if kind == 7u32 { 0u8 } else { 1u8 })
     }
     if kind == 2u32 {
         return add_wall(mut w, cx, cy, clamp_f32(value, 4.0f32, 200.0f32))
@@ -378,6 +422,9 @@ priv fn apply_input(mut w: World, kind: u32, x: f32, y: f32, value: f32) -> bool
     if kind == 6u32 {
         return spider_release(mut w, cx, cy)
     }
+    if kind == 10u32 {
+        return beetle_release(mut w, cx, cy)
+    }
     false
 }
 
@@ -420,7 +467,7 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
         return true
     }
     if key == 8u32 {
-        if w.body_price || w.tick != 0u32 || colony >= w.colonies { return false }
+        if w.body_price || w.tick != 0u32 || colony >= w.found.start { return false }
         if value < 1.0f32 || value > MAX_START_ADULTS.to_f32() { return false }
         let n = value.to_u32()
         if n < 1u32 || n > MAX_START_ADULTS || n > w.max_ants { return false }
@@ -470,6 +517,9 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
     if key == 36u32 {
         return spider_set_every(mut w, value)
     }
+    if key == 45u32 {
+        return found_set(mut w, value)
+    }
     if key == 23u32 {
         return price_set(mut w, value)
     }
@@ -483,16 +533,22 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
         w.meal = value
         return true
     }
+    if key == 40u32 {
+        return war_set(mut w, value)
+    }
     if key == 37u32 {
         if w.tick != 0u32 || (value != 0.0f32 && value != 1.0f32) { return false }
         w.hunger = value == 1.0f32
         return true
     }
+    if key == 38u32 {
+        return harvest_set(mut w, value)
+    }
     false
 }
 
 priv fn apply_set_founder(mut w: World, colony: u32, genes: [f32]) -> bool {
-    if w.tick != 0u32 || colony >= w.colonies || genes.len() != GENES {
+    if w.tick != 0u32 || colony >= w.found.start || genes.len() != GENES {
         return false
     }
     for k in 0u64..GENES {
@@ -619,6 +675,8 @@ priv fn compute_hash(w: World) -> u64 {
     if w.spider.used || !w.spider.may_fight { h = spider_hash(w, h) }
     // Likewise keys 34 to 36 at their defaults.
     h = visit_hash(w, h)
+    // At peace, with nobody ever injured, the hash is that of an engine without war.
+    if w.war.on || w.spider.beetles { h = war_hash(w, h) }
     // With key 23 off, the hash is that of an engine without body prices.
     if w.body_price { h = hash_u64(h, 23u64) }
     // Likewise key 24.
@@ -637,6 +695,15 @@ priv fn compute_hash(w: World) -> u64 {
         h = hash_u64(h, 37u64)
         h = hash_f32(h, w.share[0])
         h = hash_f32(h, w.share[1])
+    }
+    // Likewise key 38.
+    if w.harvest.mode != 0u8 { h = harvest_hash(w, h) }
+    // Likewise key 45, with the shares of the other six slots when key 37 is on too.
+    if w.found.mode != FOUND_OFF {
+        h = found_hash(w, h)
+        if w.hunger {
+            for c in 2u64..8u64 { h = hash_f32(h, w.share[c]) }
+        }
     }
     h
 }

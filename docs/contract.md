@@ -73,7 +73,7 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 | 5, 6 | Direction to visible food, sine and cosine. Both 0 when none |
 | 7 | Carrying food: 0 or 1 |
 | 8 | Energy, 0 to 1 |
-| 9 | Crowding, 0 to 1 |
+| 9 | Crowding, 0 to 1. The engine counts at most 65,535 ants in one cell |
 
 **Network layout:** hidden `h` reads input `i` through gene `8 + h*10 + i`, with bias `48 + h`. Output `o` reads hidden `h` through gene `52 + o*4 + h`, with bias `64 + o`. Tanh on both layers. Output 0 is the tanh value. Outputs 1 and 2 are `(tanh + 1) / 2`. `fast_tanh` returns a finite float from -1 to 1 inclusive (`-1 <= r <= 1`) for every input, including NaN and infinity.
 
@@ -106,6 +106,8 @@ ant_read_nest_ants(handle: u64, colony: u32, mut out: [f32]) -> u32
 ant_input(handle: u64, kind: u32, x: f32, y: f32, value: f32) -> bool
 ant_set(handle: u64, colony: u32, key: u32, value: f32) -> bool
 ant_set_founder(handle: u64, colony: u32, genes: [f32]) -> bool
+ant_read_kinds(handle: u64, what: u32, mut out: [u8]) -> u32
+ant_read_harvest(handle: u64, colony: u32, mut out: [f32]) -> u32
 ant_hash(handle: u64) -> u64
 ```
 
@@ -114,10 +116,13 @@ ant_hash(handle: u64) -> u64
 - `ant_set_founder`: gives one colony's queen these 72 genes as all three of her sets, and makes the colony's starting ants her daughters. It works only before the first step. It returns false and changes nothing if the count is not 72 or a value is not finite. Values are clamped to each gene's range.
 - Unknown brain kinds make `ant_new` return 0. The first ants are generation 0. `ant_set` with key 8 returns false if both colonies together would pass `max_ants`.
 - Width and height must divide by 4, and `max_ants` is 1 to 20,000 and at least the number of colonies. Otherwise `ant_new` returns 0.
-- `ant_read_ants` and `ant_read_things` return how many whole records they wrote, and stop when the slice is full. A world holds at most 578 things: 256 walls, 256 food heaps, 64 dropped loads and one nest per colony. Each kind has its own limit, so a full kind never stops another.
+- `ant_read_ants` and `ant_read_things` return how many whole records they wrote, and stop when the slice is full. A world holds at most 578 things: 256 walls, 256 food heaps, 64 dropped loads and one nest per colony. With key 45 there are up to 8 nests and at most 250 food heaps. Each kind has its own limit, so a full kind never stops another.
 - `ant_read_stats` and `ant_read_genes` return 1 for a full record, else 0.
 - `ant_read_queen` writes one colony's queen: set A, set B, then her mate's set M, 72 genes each, 216 floats. It returns 1 for a full record. The slice must hold at least 216 floats; a longer one gets the 216 and nothing past them. It returns 0 and writes nothing if the handle or colony is wrong, or the slice is shorter. `ant_read_field` returns the number of cells, or 0 if the slice is too short.
 - Every read returns 0 for a bad handle and never writes past the slice.
+
+- `ant_read_kinds`: the kinds of the heaps (`what` 0), in the order of `ant_read_things`, or of the carried loads (`what` 1), in the order of `ant_read_ants`. A byte reads 1 for kind 0, 2 for kind 1 and 0 for none, and all read 0 with key 38 off.
+- `ant_read_harvest`: one colony's 9 floats: stored food of kind 0 and of kind 1, loads picked up that were good and that harm, meals that were good and that harmed, living ants that a harmful meal has hurt, key 38, and a 0 that is not used. It returns 0 if the colony is not there or the slice is under 9.
 
 **Ant record, 8 floats:** x, y, heading in radians, state, colony, age 0 to 1, energy 0 to 1, id. States: 0 searching, 1 carrying, 2 inside the nest.
 
@@ -135,7 +140,7 @@ ant_hash(handle: u64) -> u64
 
 **Spiders killed:** if the slice holds 24 floats or more, stat 23 is the number of spiders the ants have killed in the world, the same for each colony.
 
-**Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). Food below 1 is refused. A wall is refused while there are 256 walls, and food while there are 256 heaps.
+**Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). 7 add food of kind 0 and 8 add food of kind 1 (value is amount, only with key 38 on). Food below 1 is refused. A wall is refused while there are 256 walls, and food while there are 256 heaps.
 
 **Walls:** an ant's path never enters or crosses a wall, whatever order ants or walls were added in, also between two walls and at the edge of the world. A wall that would overlap a nest is refused. A new wall pushes ants under it to the nearest free place. If there is none, the wall is refused.
 
@@ -171,6 +176,10 @@ The JavaScript stand-in does not follow this rule: its ants still turn in one ti
 | 35 | Seconds until the first spider comes by itself, whole world, only before the first step, default 0: never | 0 to 3600, whole |
 | 36 | Seconds between later spiders that come by themselves, whole world, only before the first step, default 0: no more after the first | 0 to 3600, whole |
 | 37 | Hungry ants slow down and a short store shrinks every meal, whole world, only before the first step, default 0 (Hunger, below) | 0, 1 |
+| 38 | Two harvests, whole world, default 0: one food. At 1 food of kind 0 harms, at 2 kind 1 harms, at 3 neither does (Two harvests, below) | 0, 1, 2, 3 |
+| 39 | Reserved. No engine takes it | none |
+| 40 | War between the two colonies, whole world, only before the first step, default 0: peace (War, below) | 0, 1 |
+| 45 | New colonies (Founding, below), whole world, only before the first step, default 0: off; 2: a nest splits and a queen leaves with workers | 0, 2 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
 
@@ -273,7 +282,7 @@ These are prototype numbers, not biology. Research will replace them. The engine
 
 Egg, larva, pupa, adult, death by age or hunger. Times are shortened: at the starting temperature and normal speed, an egg is an adult after 40 seconds, if the larva is fed without a break.
 
-**What the page must say:** one queen lays every egg, and workers never breed. Her daughters do not change over generations, so nothing evolves inside one colony. Real colonies evolve through new queens and males, which are not built. Ants inherit genes, not memories.
+**What the page must say:** one queen lays every egg, and workers never breed. Her daughters do not change over generations, so nothing evolves inside one colony. Real colonies evolve through new queens and males. New queens are built only with founding (key 45, below), and nothing has shown that colonies evolve with it. Ants inherit genes, not memories.
 
 A claim that anything evolved needs a control. This prototype makes no such claim.
 
@@ -328,8 +337,94 @@ Key 37, whole world, 0 or 1, default 0, only before the first step. At 0 nothing
 - The work speed of an adult is 1 at energy 0.7 or more and falls in a straight line to 0.1 at energy 0. It scales each step on the field. In the nest it is the chance that the ant makes its move, which covers walking and digging. Turning, scent and life span do not change.
 - The energy an ant needs to leave the nest is `0.9 × share`, at least 0.15, at most 0.75, and never above the share. At share 1 it is 0.75.
 - A searcher goes home under 0.35, or 0.7 with key 31, times the leaving limit divided by 0.75.
-- `ant_hash` also covers the key and both shares.
+- `ant_hash` also covers the key and the shares of the first two slots, and with key 45 on those of the other six.
 - Stat 25 (`ant_read_stats` with room for 26) is the colony's share in the last tick: 1 with key 37 off.
+
+## Two harvests (key 38)
+
+The rule is ours and simplified. Numbers and limits: [two-harvests.md](research/two-harvests.md).
+
+- **Kinds.** Every food heap, carried load and stored meal is of kind 0 or 1. At key 38 = 1 kind 0 harms, at 2 kind 1 harms, at 3 neither does. Before the first step the key takes 0 to 3; after it, it only changes between 1 and 2, which swaps the harmful food.
+- **Heaps.** The engine's own first heaps come in pairs, one near each nest, and the pairs take turns. New food (key 2) and tool 1 take turns too. Tools 7 and 8 name the kind. A dropped load keeps its kind and joins only a heap of that kind.
+- **Stores.** Half of each starting store is kind 1. A store counts both kinds. A grown ant's meal is of one kind, drawn with the two kinds' shares of the store, so an ant can't pick inside the nest. A kind with too little for the meal gives way to the other if that one has more. Brood takes both kinds by their shares and is not harmed.
+- **A harmful meal** fills 6 tenths of what a good meal fills and takes 300 ticks (10 s) of the ant's life.
+- **Old age.** With the key on, a death at the end of the life span counts as old age (stats 20) only if the ant lived 9 tenths of its own span.
+- **Books.** Heaps, loads and stores balance with added less eaten and lost, for each kind on its own. With key 38 at 0 the hash is that of an engine without it.
+- **With hunger (key 37).** No rule of its own: the colony's share sets how full a meal is, and the meal is of one kind as above.
+- **With new nests (key 45).** Each nest's store has its own share of the two kinds. Food that moves between nests takes the store's shares with it: what a party carries out or brings back. A party on the move eats from the food it carries by the same meal rule. The food a queen costs is taken from both kinds by their shares. The store of a nest that ends lies on the ground as one heap of each kind.
+
+## War (key 40)
+
+Part of steps 3 and 5 of [defence.md](defence.md). It lives in `core/war.blood`. In a world that started with one colony key 40 does nothing.
+
+- **Meeting.** An ant outside the nest senses a rival outside within 16 units. Courage is that of the spider, with the rivals in its 48 × 48 patch taken off its own colony's ants there (at most 20 either way). With courage of 0.7 or more it goes for the rival at up to 1.3 × its full step. With less it runs, and is frightened for 5 s. A spider comes first.
+- **Biting.** Within 4 units, with no wall between, it bites its nearest rival (of two equally near, the lower id) with a chance of 1 in 120 a tick: one bite in 4 s. At most 3 bites count on one ant. All bites of a tick are added up and then applied together. The draws come from the second random stream.
+- **Injury.** One bite injures. A second bite, or two in one tick, kills; a dead ant drops its load. An injured ant drops its load, neither fights nor carries, walks home at 0.6 of its full step and heals there in 20 s for 0.25 food. An empty store heals nobody.
+- **Out of reach.** Ants resting in the nest and the queen are never attacked.
+- **Raids.** A searching ant inside the rival's nest, with no heap in sight, takes 1 food from that store and turns round. A store of under 31 gives nothing, so a raid never takes it below 30.
+- `ant_read_moods` adds 8 for an injured ant. Stat 26 (`ant_read_stats` with room for 27) is the colony's ants that rivals have killed.
+- `ant_hash` covers war only with key 40 at 1: the key, the random stream, both counts, and each ant's healing ticks, fright and mood. With key 45 at 2 it covers all 8 counts and each slot's side.
+
+## The beetle
+
+Step 3 of [defence.md](defence.md). It lives in `core/beetle.blood` and shares the spider's slots, courage, holding and hash.
+
+- Visitor input `kind` 10 releases a beetle at x, y. Spiders and beetles together are at most 8; kind 9 is refused.
+- In `ant_read_creatures` its kind is 2, health is of 200, and the last float is the brood it has eaten.
+- It walks 0.9 units a tick to the nearest nest with 100 or more adults, less 12% for every ant holding it, at least 15%. With no such nest it wanders. It does not walk into walls.
+- At the nest it eats one egg, larva or pupa a second, unless 8 or more hold it.
+- Ants with courage of 0.8 or more hold it, at most 16, and each takes 1 health a second. Ants resting in the nest that sense it (24 units) go for it too. With key 13 at 0 no ant goes for it.
+- Once a second it strikes one of the ants that would bite it, with a 90% chance, and injures it (War, above).
+- It leaves after 40 brood, after 60 s, or under 30% health with under 8 holders. It leaves no body as food.
+- `ant_hash` covers it, and the injuries, once a beetle has been released.
+
+## War and the beetle with new nests (key 45) and hunger (key 37)
+
+- **Sides.** Every colony is on the side of the starting colony it comes from. A daughter takes her mother's side, so mother, daughters and sisters never fight or raid each other. Rivals are the ants of the other side, in any of the 8 slots. In courage, "own colony" means the whole side.
+- **Settings.** Keys 40 and 13 are for the whole world, so a new colony has them as its mother does.
+- **A party on the move** does not bite or run, as with a spider. It can be bitten. An injured ant stays with its party and can heal once it is in a nest.
+- **Raids** reach any nest of the other side. A queen still walking has no nest.
+- **The beetle** goes for the nearest nest with 100 or more adults, a daughter's too. It does not go for a walking queen's party.
+- **A hungry fighter** (key 37) is slower, when it charges and when it runs, as in all its walking. Courage and bites do not change.
+
+## War and the beetle with two harvests (key 38)
+
+- **Fighting.** The kind of food an ant carries, or has eaten, changes nothing in its courage, its bites or what the beetle does.
+- **Loads.** A load dropped by a bitten ant keeps its kind. A load that goes into the store counts as its own kind.
+- **Raids.** The raider can't pick: the food it takes is of one kind, drawn with the two kinds' shares of the store, or of the other kind if that one has less than 1. A raid is not counted as a pick-up.
+- **Healing** takes both kinds from the store by their shares, as brood does, and harms nobody.
+
+
+## Founding (key 45)
+
+The design is [`founding.md`](founding.md). This is what is built: founding with workers. The page draws the family tree from `ant_read_family`. Lone queens, flights and the odour gap are not built. Fights between nests are War, above. With key 45 at 0, the default, nothing here runs and `ant_hash` is that of an engine without the key. The Arena keeps it at 0. The numbers are choices, not biology.
+
+- **Slots.** The world has 8 colony slots. `ant_new` still starts 1 or 2 colonies. A new colony takes the lowest free slot and the next colony number. A number is never used again, and after number 256 no nest splits. Keys 5, 6 and 7 of a new colony start as its mother's. Key 8 and `ant_set_founder` work only for the colonies of `ant_new`.
+- **Raising a queen.** A colony with 300 adults and 150 stored food, at least 4 minutes after it dug in (or the start), pays 10 food and raises a queen for 40 s. It needs a free slot. The next round is at least 3 minutes after she leaves.
+- **Leaving.** A fifth of the adults, at least 40, follow her with 1 food each: those in the nest first, then those within 150 units, then others. Ants with a load stay. They are at most the store, and at most half the colony; with fewer than 40 she waits. The mother's store falls by the number that left, and that food is the new colony's store. It gets their count as its births.
+- **Ant state 3:** on the move. It follows the queen's path, lays no scent, does not fight or flee a spider, and eats from the food the party carries. With key 37 on, a party is under the same hunger rule as any colony: its share comes from the food it carries, and a hungry ant in it walks more slowly. A new colony lays no egg until it has dug in.
+- **Her queen's genes.** Her A is an egg cell of the mother queen and her B is the mother's M. Her M is an egg cell of the queen of another colony, drawn by number of adults, or a founder draw if there is none.
+- **The walk.** She moves at 0.8 units a tick times the temperature rate. Every 2 s she looks: no nest within 200, no wall or edge within 40, no spider within 100, and no scent above 0.05 at her place. A good place with food within 150, or the third good place, is where she digs. After 60 s she goes back to her last good place. With none, the group walks home and joins its mother, food and all. If the mother's nest is gone, she digs where she is.
+- **Digging in.** The nest thing appears. With key 21 on, it starts with the starter shaft, and with key 32 the food lies in the room. Ants within reach of the nest become nest ants and follow key 5 as any ant does. An ant that has not arrived 10 s later searches from where it is.
+- **Queen's life.** 10 to 15 minutes. Then a colony with 100 adults and 50 food pays 10 food and a daughter takes over: her A is an egg cell, her B the old M, and her M a male as above. A weaker colony lays no more.
+- **End of a nest.** A colony with no adult and no brood ends. Its nest thing and scent go, its whole food in store becomes a heap where the nest was, and the slot is free.
+- **Scent.** Each slot's two planes take their turn on the ticks where `(tick + slot) mod 4 = 0`: keep⁴ and 0.108 to each neighbour. New scent is added every tick.
+- **Gene 67** reacts to the strongest food scent of any other colony.
+- **Empty slot.** `ant_read_stats`, `ant_read_queen`, `ant_read_field` and the nest reads return 0 and write nothing.
+- **Draws** for founding come from a stream of their own. With key 45 at 2, `ant_hash` also covers that stream, the slots, the queens, the walk, the path and the family record.
+
+```
+ant_read_nests(handle: u64, mut out: [f32]) -> u32
+  // 16 floats per used slot: slot, colony number, mother number (0 none), x, y,
+  // queen stage (0 none, 1 laying, 2 walking), queen x, queen y, tick she left (0 for the start),
+  // ticks left of the queen being raised (0 none), then what the split that started the colony moved:
+  // ants, food, mother's adults before and after, mother's food before and after
+ant_read_family(handle: u64, mut out: [f32]) -> u32
+  // 8 floats per colony ever, oldest first: number, mother, mate's colony (0 stranger or none),
+  // founded tick, ended tick (-1 alive), way (0 start, 2 with workers), queens so far, most adults
+```
+
+Both return the number of whole records written, and 0 with key 45 off.
 
 ## The spider
 
@@ -377,7 +472,7 @@ export async function loadEngine(bytes)  // throws if the module has imports or 
 // engine.create({ seed, width, height, maxAnts, colonies, brain0, brain1 }) returns a world or null
 // world: step(n), readAnts(f32), readThings(f32), readField(colony, channel, u8), readStats(colony, f32),
 //        readGenes(id, f32), readQueen(colony, f32), readNest(colony, u8), readNestAnts(colony, f32), input(kind, x, y, value), set(colony, key, value), setFounder(colony, f32),
-//        readWaiting(colony), hash(), free(), copy() (the same world in a second instance, memory copied byte for byte)
+//        readNests(f32), readFamily(f32), readWaiting(colony), hash(), free(), copy() (the same world in a second instance, memory copied byte for byte)
 ```
 
 Reads copy into the caller's typed array and return the count. `readWaiting` is the one read without an array: it returns stat 24, or 0 if the colony or world is not there. `input`, `set` and `setFounder` return real booleans, and `hash` returns a BigInt. Inside, it calls `__wasm_call_ctors()` once for each instance if present, passes slice lengths in elements, and renews its views when memory grows. The arena's `module` argument is the object from `loadEngine`.

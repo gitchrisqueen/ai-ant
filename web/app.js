@@ -34,11 +34,16 @@ import { mountArenaViewer } from "./arena-view.js";
 import { showStandings } from "./standings.js";
 import { createColonyEnd } from "./colony-end.js";
 import { createSpiderWatch, NO_STANDIN } from "./spider.js";
+import { BEETLE_INPUT, createFightWatch, WAR_KEY } from "./fights.js";
 import { createVisitControls, LIVING_VISITS, pickVisitKeys, visitKeys, visitsOf } from "./visits.js";
+import { COLONY_COLORS, createColonyList, foundingKeys, foundingOf, readColonies } from "./founding.js";
+import { createNestNames } from "./nest-names.js";
+import { createFamilyPanel } from "./family-view.js";
 import { mountAiSetup } from "./ai-setup.js";
 import { mountRounds } from "./arena-rounds.js";
 import { GENE_LABELS, drawPopulationChart, createKinds, drawRecoveryChart } from "./charts.js";
 import { createNestView } from "./nest.js";
+import { createHarvest, pickHarvestKeys, SECOND_FOOD } from "./harvest.js";
 import { usage } from "./usage.js";
 
 const TICK_MS = 1000 / 30;
@@ -53,6 +58,7 @@ const TOOL_TO_KIND = {
   "remove-ants": 4,
   "wipe-scent": 5,
   spider: 6,
+  beetle: BEETLE_INPUT,
 };
 
 function formatBytes(n) {
@@ -182,7 +188,11 @@ async function boot() {
     // other number here would start the two colonies unequal.
     keys: startKeys(),
     visits: { ...LIVING_VISITS }, // the visitor's choice for a new colony: keys 34 to 36
-    fileVisits: null, // a recording's own keys 34 to 36, for the world it is about to make
+    fileVisits: null, // a recording's own keys 34 to 36 and 38, for the world it is about to make
+    war: false, // the visitor's choice for a new colony: key 40
+    fileWar: null, // a recording's own key 40, likewise
+    founding: false, // the visitor's choice for a new colony: key 45, a nest splits
+    colonyRows: null, // the colonies that exist, in a world with key 45
     // Colony B's scent strength. Only a loaded recording can change it.
     scentB: 1.0,
     dig: true, // what the world on screen does, for the nest panel's button
@@ -258,11 +268,16 @@ async function boot() {
 
   // A new colony digs (keys 21, 31 and 32) from before its first step, whatever the last one did. The stand-in cannot.
   // "Restart without digging" and a replay say otherwise, and an Arena match never digs.
+  const familyPanel = createFamilyPanel(document, maxAntsCap);
+
   function createFreshWorld(customStartAdults, dig = !loaded.isStandin) {
     // A recording's own start keys, or nothing for a new colony
     const saved = typeof dig === "object" ? dig : null;
     const fromFile = state.fileVisits; // for this one world
     state.fileVisits = null;
+    // The stand-in has no war
+    const war = !loaded.isStandin && (state.fileWar ?? state.war);
+    state.fileWar = null;
     endFastStart();
     if (state.watch) return state.watch.restart(); // R restarts the match on the field
     // At boot there is no world yet, and the address may hold the link that is about to be opened
@@ -280,10 +295,13 @@ async function boot() {
       brain0: state.brain0,
       brain1: state.brain1,
       adults: customStartAdults ?? state.startAdults,
-      // The stand-in engine knows neither the spider nor the hunger keys
       keys: {
         ...(loaded.isStandin && !saved ? withNest(state.keys, dig) : withLiving(withNest(state.keys, dig), saved)),
-        ...(loaded.isStandin ? {} : fromFile ?? visitKeys(state.visits)),
+        ...(loaded.isStandin ? {} : {
+          ...(fromFile ?? { ...visitKeys(state.visits), ...harvest.keys(state.seed) }),
+          ...foundingKeys(state.founding),
+        }),
+        ...(war ? { [WAR_KEY]: 1 } : {}),
       },
     };
     const w = buildWorld(engine, start, worldSize());
@@ -293,7 +311,10 @@ async function boot() {
     state.dig = start.keys[21] === 1; // a file without the key was made without digging
     const visits = fromFile ? visitsOf(fromFile) : state.visits;
     visitControls.show(visits);
+    checkFounding.checked = state.founding;
     spiders.expect(w, { visits: !loaded.isStandin && visits.on, range: visits.range });
+    warBox.checked = Boolean(war);
+    fights.expect(w, { war: Boolean(war) && state.colonies === 2 });
     state.replay = null;
     showTips(); // a restart during a replay brings the first steps back
     // What was said about the last world goes with it. The stand-in's line says why loading is off, and stays.
@@ -370,11 +391,26 @@ async function boot() {
       if (home) w.readField(1, 1, field1Home);
     }
     spiders.sync(w, state.worldTick);
+    fights.sync(w);
+    state.colonyRows = readColonies(w);
+    familyPanel.sample(w, state.worldTick, state.colonyRows);
+    // An empty slot writes nothing, so what an earlier colony left there goes, and the clock stays right
+    if (state.colonyRows) {
+      stats0.fill(0);
+      stats1.fill(0);
+      stats0[0] = state.worldTick;
+    }
     w.readStats(0, stats0);
     if (state.colonies === 2) {
       w.readStats(1, stats1);
     }
-    colonyEnd.check(w, state.colonies, !state.watch && !state.replay);
+    // With key 45 the first colony may die while its daughters live
+    colonyEnd.check(w, state.colonies, !state.watch && !state.replay && !state.colonyRows);
+    state.kinds = harvest.look(w, {
+      colonies: state.colonies, alive: [stats0[1], stats1[1]], nests: state.colonyRows,
+      tick: state.worldTick, worldEpoch: state.worldEpoch,
+      thingsBuf, thingCount: state.lastThingCount, antsBuf, antCount: state.lastAntCount,
+    });
     state.stale = false;
     state.version++;
   }
@@ -417,6 +453,8 @@ async function boot() {
     gen: document.getElementById("c1-gen"),
   };
 
+  const lostInFights = [0, 1].map((c) => document.getElementById(`c${c}-fights`));
+
   // One line of numbers per colony under the field
   const lines = [0, 1].map((c) => ({
     stats: c === 0 ? stats0 : stats1,
@@ -433,12 +471,21 @@ async function boot() {
     }
   }
 
+  const colonyList = createColonyList(document.getElementById("founding-list"));
+  const nestNames = createNestNames(document.body, "#view-arena");
   function updateStatsUI() {
     updateColonyLines();
+    const fedWorld = state.run?.start.keys[37] === 1 ? state.world : null;
+    colonyList.update(state.colonyRows, theme, fedWorld, fights.war(state.world) ? state.world : null);
+    nestNames.update(state.colonyRows);
+    familyPanel.update(state.colonyRows, [state.brain0, state.brain1], theme);
+    document.getElementById("colony-strip").hidden = Boolean(state.colonyRows);
     fedLines.update(state.world, state.run?.start.keys[37] === 1);
     const tick = Math.round(stats0[0]);
     metricTime.textContent = `${clockTime(tick)} (tick ${tick})`;
-    const totalAnts = Math.round(stats0[1]) + (state.colonies === 2 ? Math.round(stats1[1]) : 0);
+    const totalAnts = state.colonyRows
+      ? state.colonyRows.reduce((sum, c) => sum + Math.round(c.ants), 0)
+      : Math.round(stats0[1]) + (state.colonies === 2 ? Math.round(stats1[1]) : 0);
     metricAnts.textContent = `${totalAnts.toLocaleString()} ants`;
 
     elC0.alive.textContent = Math.round(stats0[1]);
@@ -446,6 +493,11 @@ async function boot() {
     elC0.delivered.textContent = Math.round(stats0[10]);
     elC0.stored.textContent = Math.round(stats0[5]);
     elC0.brood.textContent = `${Math.round(stats0[2])}/${Math.round(stats0[3])}/${Math.round(stats0[4])}`;
+    const war = fights.war(state.world);
+    for (const [c, el] of lostInFights.entries()) {
+      el.parentElement.classList.toggle("hidden", !war);
+      if (war) el.textContent = String(state.world.readFightDeaths?.(c) ?? 0);
+    }
     elC0.gen.textContent = `${stats0[8].toFixed(1)}/${Math.round(stats0[9])}`;
     // With a queen every ant is generation 0, so there is nothing to show.
     elC0.gen.parentElement.classList.toggle("hidden", stats0[9] === 0);
@@ -487,6 +539,7 @@ async function boot() {
   const wideScreen = window.matchMedia("(min-width: 1025px)");
   function openCharts() {
     chartsSection.open = wideScreen.matches;
+    document.getElementById("section-family").open = wideScreen.matches;
     updateCharts();
     if (state.world) updateKinds(true);
   }
@@ -549,6 +602,10 @@ async function boot() {
       stats1,
       antsBuf,
       antCount: state.lastAntCount,
+      secondLoads: state.kinds?.secondLoads,
+      things: thingsBuf,
+      thingCount: state.lastThingCount,
+      fights: fights.view(state.world),
       maxDpr: DRAWING_QUALITY[drawingQuality].maxDpr,
       hasColony1: state.colonies === 2,
       isDark: theme === "dark",
@@ -806,14 +863,16 @@ async function boot() {
     inspDetail.classList.remove("hidden");
     inspId.textContent = `#${rec.id}`;
     const brainKind = rec.colony === 0 ? state.brain0 : state.brain1;
-    inspColony.textContent = `${rec.colony === 0 ? "Colony A" : "Colony B"} · ${brainKind === 1 ? "Network" : "Rules"}`;
-    inspState.textContent = rec.state === 1 ? "Carrying food" : rec.state === 2 ? "Inside nest" : "Searching";
+    const nest = state.colonyRows?.find((c) => c.slot === rec.colony);
+    const who = nest ? `Nest ${nest.number}` : rec.colony === 0 ? "Colony A" : "Colony B";
+    inspColony.textContent = `${who} · ${brainKind === 1 ? "Network" : "Rules"}`;
+    inspState.textContent = rec.state === 1 ? "Carrying food" : rec.state === 2 ? "Inside nest" : rec.state === 3 ? "Moving to a new nest" : "Searching";
     inspVitals.textContent = `${Math.round(rec.age * 100)}% age · ${Math.round(rec.energy * 100)}% energy`;
 
     for (let i = 0; i < 8; i++) {
       const v = clamp(inspectorGenes[i], 0, 1);
       geneBarEls[i].fill.style.width = `${(v * 100).toFixed(1)}%`;
-      geneBarEls[i].fill.style.background = rec.colony === 0 ? "var(--accent-a)" : "var(--accent-b)";
+      geneBarEls[i].fill.style.background = COLONY_COLORS[theme === "dark" ? "dark" : "light"][rec.colony];
       geneBarEls[i].num.textContent = v.toFixed(2);
     }
 
@@ -1013,7 +1072,7 @@ async function boot() {
 
   function setTool(t) {
     if (state.watch && t !== "inspect" && t !== "pan") return; // a watched match is not changed
-    if (t === "spider" && loaded.isStandin) return;
+    if ((t === "spider" || t === "beetle") && loaded.isStandin) return;
     state.tool = t;
     for (const b of toolBtns) {
       b.setAttribute("aria-pressed", String(b.dataset.tool === t));
@@ -1038,6 +1097,15 @@ async function boot() {
     said: document.getElementById("spider-said"),
     maxAnts: maxAntsCap,
   });
+  const fights = createFightWatch({
+    line: document.getElementById("beetle-status"),
+    said: document.getElementById("beetle-said"),
+    maxAnts: maxAntsCap,
+  });
+  const warBox = document.getElementById("check-war");
+  warBox.addEventListener("change", () => {
+    state.war = warBox.checked; // for the next colony: the engine takes key 40 only before the first step
+  });
   const byId = (id) => document.getElementById(id);
   const visitInputs = {
     on: byId("check-visits"), first: byId("slider-key-35"), every: byId("slider-key-36"), range: byId("slider-key-34"),
@@ -1049,6 +1117,33 @@ async function boot() {
       state.visits = choice; // for the next colony: the engine takes these keys only before the first step
     },
   );
+  // A nest splits (key 45): for the next colony, as the engine takes it only before the first step
+  const checkFounding = byId("check-founding");
+  const foundingRestart = byId("btn-founding-restart");
+  checkFounding.addEventListener("change", () => (state.founding = checkFounding.checked));
+  const warRestart = byId("btn-war-restart");
+  for (const button of [foundingRestart, warRestart]) {
+    button.addEventListener("click", () => {
+      if (!takeSeed()) return;
+      createFreshWorld();
+      sheetStatus.textContent = "";
+      requestAnimationFrame(() => (sheetStatus.textContent = "The colony restarted."));
+    });
+  }
+  if (loaded.isStandin) checkFounding.disabled = foundingRestart.disabled = true;
+  const harvest = createHarvest(document, {
+    swap: (mode) => {
+      command({ type: "set", colony: 0, key: 38, value: mode });
+      readAllBuffers();
+    },
+    restart: () => {
+      if (!takeSeed()) return;
+      createFreshWorld();
+      sheetStatus.textContent = "";
+      requestAnimationFrame(() => (sheetStatus.textContent = "The colony restarted with this choice."));
+    },
+  });
+  if (loaded.isStandin) harvest.disable();
   const visitsRestart = byId("btn-visits-restart");
   visitsRestart.addEventListener("click", () => {
     if (!takeSeed()) return;
@@ -1057,8 +1152,8 @@ async function boot() {
     requestAnimationFrame(() => (sheetStatus.textContent = "The colony restarted with these spiders."));
   });
   if (loaded.isStandin) {
-    for (const control of [...Object.values(visitInputs), visitsRestart]) control.disabled = true;
-    for (const b of toolBtns) if (b.dataset.tool === "spider") b.disabled = true;
+    for (const control of [...Object.values(visitInputs), visitsRestart, warBox, warRestart]) control.disabled = true;
+    for (const b of toolBtns) if (b.dataset.tool === "beetle" || b.dataset.tool === "spider") b.disabled = true;
     document.getElementById("spider-off").textContent = NO_STANDIN;
   }
 
@@ -1097,21 +1192,28 @@ async function boot() {
     const k = overview.width / camera.world.w;
     const css = getComputedStyle(document.documentElement);
     const colour = (name) => css.getPropertyValue(name).trim();
+    const colonies = COLONY_COLORS[theme === "dark" ? "dark" : "light"];
     ctx.fillStyle = colour("--panel");
     ctx.fillRect(0, 0, overview.width, overview.height);
     for (let i = 0; i < state.lastThingCount; i++) {
       const o = i * THING_STRIDE;
       const kind = thingsBuf[o];
       const radius = kind === 1 ? clamp(2 * Math.sqrt(thingsBuf[o + 3]), 4, 40) : thingsBuf[o + 3];
-      ctx.fillStyle = kind === 1 ? colour("--accent-food") : kind === 2 ? colour("--muted") : colour(thingsBuf[o + 4] < 0.5 ? "--accent-a" : "--accent-b");
+      ctx.fillStyle = kind === 1 ? colour("--accent-food") : kind === 2 ? colour("--muted") : colonies[thingsBuf[o + 4]];
       ctx.beginPath();
-      ctx.arc(thingsBuf[o + 1] * k, thingsBuf[o + 2] * k, Math.max(1.5, radius * k), 0, Math.PI * 2);
+      const x = thingsBuf[o + 1] * k, y = thingsBuf[o + 2] * k, r = Math.max(1.5, radius * k);
+      if (state.kinds?.things[i] === 2) {
+        ctx.fillStyle = SECOND_FOOD[theme === "dark" ? "dark" : "light"].fill;
+        ctx.moveTo(x - r * 1.3, y);
+        ctx.lineTo(x, y - r);
+        ctx.lineTo(x + r * 1.3, y);
+        ctx.lineTo(x, y + r);
+      } else ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
     }
-    const colonies = [colour("--accent-a"), colour("--accent-b")];
     for (let i = 0; i < state.lastAntCount; i++) {
       const o = i * ANT_STRIDE;
-      ctx.fillStyle = colonies[antsBuf[o + 4] < 0.5 ? 0 : 1];
+      ctx.fillStyle = colonies[antsBuf[o + 4]];
       ctx.fillRect(antsBuf[o] * k, antsBuf[o + 1] * k, 1, 1);
     }
     const { x, y, w, h } = camera.view;
@@ -1172,7 +1274,7 @@ async function boot() {
   function nests() {
     const found = [];
     for (let o = 0; o < state.lastThingCount * THING_STRIDE; o += THING_STRIDE) {
-      if (thingsBuf[o] === 3) found.push({ x: thingsBuf[o + 1], y: thingsBuf[o + 2], r: thingsBuf[o + 3], colony: thingsBuf[o + 4] < 0.5 ? 0 : 1 });
+      if (thingsBuf[o] === 3) found.push({ x: thingsBuf[o + 1], y: thingsBuf[o + 2], r: thingsBuf[o + 3], colony: Math.round(thingsBuf[o + 4]) });
     }
     return found;
   }
@@ -1202,7 +1304,7 @@ async function boot() {
     if (state.tool === "inspect") {
       const nest = nestLabelAt(wx, wy);
       if (nest) {
-        showNest(nest.colony);
+        if (nest.colony < 2) showNest(nest.colony);
         camera.zoomAt(0.5, 0.5, 4 / camera.zoom);
         follow.letGo();
         centreOn(nest.x, nest.y);
@@ -1212,7 +1314,7 @@ async function boot() {
       // The middle of a nest has its door: it opens the panel on that nest.
       const door = nests().find((n) => Math.hypot(wx - n.x, wy - n.y) <= n.r / 2);
       if (door) {
-        showNest(door.colony);
+        if (door.colony < 2) showNest(door.colony);
         return "door";
       }
       const id = pickAntAt(wx, wy);
@@ -1231,15 +1333,18 @@ async function boot() {
       }
       return;
     }
-    const kind = TOOL_TO_KIND[state.tool];
+    let kind = TOOL_TO_KIND[state.tool];
     if (!kind) return;
     // For food, value is amount; for others, value is radius
     const val = kind === 1 ? state.brushValue * 4 : state.brushValue;
     const removes = state.tool === "remove-ants";
+    if (state.tool === "food") kind = harvest.foodKind(kind);
     const ants = removes ? state.world.readAnts(antsBuf) : 0;
     const ok = command({ type: "input", kind, x: wx, y: wy, value: val });
     // A drag calls this many times. The same text again changes nothing on the screen.
-    fieldFull.textContent = !ok ? (kind === 6 ? spiders.refusal(state.world) : fullMessage(state.tool)) : state.tool === "wipe-scent" ? scentWiped() : "";
+    const refused = () => (kind === 6 ? spiders.refusal(state.world)
+      : kind === BEETLE_INPUT ? fights.refusal(state.world) : fullMessage(state.tool));
+    fieldFull.textContent = !ok ? refused() : state.tool === "wipe-scent" ? scentWiped() : "";
     // Removing counts only when there were ants to remove
     const missed = ok && removes && state.world.readAnts(antsBuf) >= ants;
     if (ok && !missed) toolUsed(state.tool);
@@ -1281,6 +1386,7 @@ async function boot() {
   // so a fast wall has no gaps, and a long one does not use up the pieces a world can hold.
   function paintTo(point) {
     if (state.tool === "spider") return; // one click, one spider
+    if (state.tool === "beetle") return;
     if (state.tool === "food") {
       if (performance.now() - lastPaintTime >= 45) paintAt(point);
       return;
@@ -1399,7 +1505,7 @@ async function boot() {
   function placeBrush(x, y) {
     state.brush.x = x;
     state.brush.y = y;
-    state.brush.radius = state.tool === "food" ? clamp(2 * Math.sqrt(state.brushValue * 4), 6, 40) : state.tool === "spider" ? 12 : state.brushValue;
+    state.brush.radius = state.tool === "food" ? clamp(2 * Math.sqrt(state.brushValue * 4), 6, 40) : state.tool === "spider" || state.tool === "beetle" ? 12 : state.brushValue;
     state.brush.visible = state.tool !== "inspect" && state.tool !== "pan";
   }
 
@@ -1412,7 +1518,7 @@ async function boot() {
   const scentWiped = () => `Scent wiped. ${whyBack()}`.trim();
   const cursor = { x: WORLD_W / 2, y: WORLD_H / 2 };
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-  const TOOL_DONE = { food: "Food added", wall: "Wall added", erase: "Erased", "remove-ants": "Ants removed", "wipe-scent": "Scent wiped", spider: "Spider released" };
+  const TOOL_DONE = { food: "Food added", wall: "Wall added", erase: "Erased", "remove-ants": "Ants removed", "wipe-scent": "Scent wiped", spider: "Spider released", beetle: "Beetle released" };
   let enterHeld = false;
 
   function showCursor() {
@@ -1469,7 +1575,7 @@ async function boot() {
       cursor.x = clamp(cursor.x + arrow[0] * step, 0, camera.world.w);
       cursor.y = clamp(cursor.y + arrow[1] * step, 0, camera.world.h);
       revealCursor();
-      if (enterHeld && state.tool !== "inspect" && state.tool !== "spider") {
+      if (enterHeld && state.tool !== "inspect" && state.tool !== "spider" && state.tool !== "beetle") {
         // A long step would leave gaps in a wall, so fill the way there. Food is placed once.
         const parts = state.tool === "food" ? 1 : Math.ceil(step / state.brushValue);
         for (let i = 1; i < parts; i++) {
@@ -1524,6 +1630,7 @@ async function boot() {
     if (byVisitor) pending.edit(ok);
     if (ok) comparison.changed();
     if (ok && entry.kind === 6) spiders.released(state.world, state.worldTick);
+    if (ok && entry.kind === BEETLE_INPUT) fights.released(state.world);
     if (ok && state.replay) {
       state.replay.notice?.stopped();
       state.replay = null;
@@ -1552,6 +1659,7 @@ async function boot() {
     const set = (entry) => {
       const ok = state.run.apply(state.world, entry.tick, entry);
       if (ok && entry.kind === 6) spiders.released(state.world, entry.tick);
+      if (ok && entry.kind === BEETLE_INPUT) fights.released(state.world);
       if (entry.type === "set" && entry.colony === 0) showKey(entry.key, entry.value);
       else if (entry.type === "set" && entry.key === 6) state.scentB = entry.value;
       state.stale = true;
@@ -1609,7 +1717,9 @@ async function boot() {
     for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
     showStart(saved.start);
     const address = location.href;
-    state.fileVisits = pickVisitKeys(saved.start.keys);
+    state.fileVisits = { ...pickVisitKeys(saved.start.keys), ...pickHarvestKeys(saved.start.keys) };
+    state.fileWar = saved.start.keys[WAR_KEY] === 1;
+    state.founding = foundingOf(saved.start.keys);
     createFreshWorld(saved.start.adults, saved.start.keys); // the keys the file holds, no others
     if (keepAddress) history.replaceState(null, "", address); // it still names this colony
     state.run.strategists = saved.strategists;
@@ -2498,6 +2608,7 @@ async function boot() {
     else if (ev.key === "6") setTool("wipe-scent");
     else if (ev.key === "7") setTool("pan");
     else if (ev.key === "8") setTool("spider");
+    else if (ev.key === "9") setTool("beetle");
     else if (inerted.length && ["+", "=", "-", "_", "0"].includes(ev.key)) return; // the field is behind a dialog
     else if (ev.key === "+" || ev.key === "=") zoomBy(1.5);
     else if (ev.key === "-" || ev.key === "_") zoomBy(1 / 1.5);
@@ -2575,15 +2686,16 @@ async function boot() {
   // Desktop: field, nest, tools, colonies. Tablet: tools before the nest. Phone: the other tools come last.
   // app.js moves parts of the top bar between widths, so the sheet's inert parts are set again afterwards
   function placeStage() {
-    const [tools, nest, colonies, quickbar, matchFoot, frame] = ["#field-tools", "#nest-panel", "#colony-strip", "#quickbar", "#watch-foot", ".stage-frame"]
+    const [tools, nest, colonies, quickbar, matchFoot, harvestBar, frame] = ["#field-tools", "#nest-panel", "#colony-strip", "#quickbar",
+      "#watch-foot", "#harvest-panel", ".stage-frame"]
       .map((q) => document.querySelector(q));
     if (phoneScreen.matches) {
-      frame.after(quickbar, breakBar, matchFoot, firstSteps, nest, colonies, tools);
+      frame.after(quickbar, harvestBar, breakBar, matchFoot, firstSteps, nest, colonies, tools);
     } else if (wideScreen.matches) {
       frame.before(firstSteps);
-      frame.after(nest, matchFoot, tools, breakBar, quickbar, colonies);
+      frame.after(nest, matchFoot, tools, harvestBar, breakBar, quickbar, colonies);
     } else {
-      frame.after(matchFoot, firstSteps, tools, breakBar, quickbar, nest, colonies);
+      frame.after(matchFoot, firstSteps, tools, harvestBar, breakBar, quickbar, nest, colonies);
     }
     // On a phone the modes show under Menu, so they come after it in the page too
     const modes = document.querySelector(".mode-nav");
@@ -2672,11 +2784,12 @@ async function boot() {
           advance: advanceReplay,
           paused: () => state.paused,
           // Never past a whole second of the living colony, where the food is noted
-          room: () => Math.min(spiders.out(state.world) ? 1 : stepChunk, state.watch ? Infinity : comparison.room(), state.replay ? state.replay.room(state.worldTick) : Infinity),
+          room: () => Math.min(spiders.out(state.world) || fights.out(state.world) ? 1 : stepChunk, state.watch ? Infinity : comparison.room(), state.replay ? state.replay.room(state.worldTick) : Infinity),
           step(ticks) {
             state.worldTick = state.watch ? Number(state.world.step(ticks)) : comparison.step(ticks);
             state.stale = true;
             spiders.tick(state.world, state.worldTick);
+            fights.tick(state.world);
             // Nothing runs after the end of the last colony
             if (colonyEnd.check(state.world, state.colonies, !state.watch && !state.replay)) return false;
             if (performance.now() - simStart < MAX_FRAME_SIM_MS) return true;
@@ -2722,6 +2835,7 @@ async function boot() {
       field1Food,
       field1Home,
       hasColony1: state.colonies === 2,
+      colonies: state.colonyRows,
       things: thingsBuf,
       thingCount: state.lastThingCount,
       ants: antsBuf,
@@ -2737,6 +2851,9 @@ async function boot() {
       timeSec: state.frozen ? state.worldTick / 30 : now * 0.001,
       quality: DRAWING_QUALITY[drawingQuality],
       spiders: spiders.view(state.world),
+      thingKinds: state.kinds?.things,
+      antKinds: state.kinds?.ants,
+      fights: fights.view(state.world),
     });
     const renderElapsed = performance.now() - renderStart;
     updateNest(colonyEnd.stopped, now);
@@ -2823,7 +2940,12 @@ async function boot() {
     hashAt(tick) {
       endFastStart();
       state.frozen = true;
-      while (state.worldTick < tick) state.worldTick = Number(state.world.step(Math.min(30, tick - state.worldTick)));
+      while (state.worldTick < tick) {
+        const steps = spiders.out(state.world) || fights.out(state.world) ? 1 : Math.min(30, tick - state.worldTick);
+        state.worldTick = Number(state.world.step(steps));
+        spiders.tick(state.world, state.worldTick);
+        fights.tick(state.world);
+      }
       readAllBuffers();
       return { tick: state.worldTick, hash: String(state.world.hash()) };
     },

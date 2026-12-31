@@ -82,6 +82,7 @@
       <div class="stage-frame">
         <canvas id="colony-canvas" width="1024" height="640" tabindex="0" role="application" aria-label="Colony field" aria-describedby="field-help"></canvas>
         <p id="spider-status"></p>
+        <p id="beetle-status"></p>
         <div id="field-cursor" class="field-cursor hidden" aria-hidden="true"></div>
         <canvas id="overview" class="overview hidden" width="160" height="100" aria-hidden="true"></canvas>
         <p id="follow-note"></p>
@@ -105,6 +106,7 @@
             <button type="button" class="tool-btn edits-run" data-tool="wipe-scent" aria-pressed="false"><span>Wipe scent</span><kbd>6</kbd></button>
             <button type="button" class="tool-btn" data-tool="pan" aria-pressed="false"><span>Move view</span><kbd>7</kbd></button>
             <button type="button" class="tool-btn edits-run" data-tool="spider" aria-pressed="false"><span>Spider</span><kbd>8</kbd></button>
+            <button type="button" class="tool-btn edits-run" data-tool="beetle" aria-pressed="false"><span>Beetle</span><kbd>9</kbd></button>
           </div>
           <div class="slider-row brush-row edits-run">
             <span class="slider-head"><button type="button" class="term-link" data-term="brush" aria-describedby="term-hint"><span>Brush size</span></button><span class="slider-val" id="val-brush">24</span></span>
@@ -138,6 +140,23 @@
         </div>
         <p class="status-line break-note"><a href="https://github.com/gitchrisqueen/ai-ant/blob/main/docs/research/break-the-colony.md" target="_blank" rel="noopener">How much can one run prove? We tried 10 different worlds (opens in a new tab)</a></p>
       </section>
+      <section id="harvest-panel" class="harvest-bar hidden" aria-label="Two harvests">
+        <div class="harvest-said">
+          <p><strong>Which food makes ants ill?</strong> <span id="harvest-answer" role="status">Watch, then check your guess.</span></p>
+          <p id="harvest-line-0"></p>
+          <p id="harvest-line-1" class="hidden"></p>
+        </div>
+        <div class="harvest-do">
+          <fieldset class="harvest-kinds edits-run">
+            <legend>Add food puts down</legend>
+            <label><input type="radio" name="harvest-kind" checked> <span aria-hidden="true">●</span> Gold grains</label>
+            <label><input type="radio" name="harvest-kind" id="harvest-food-second">
+              <span aria-hidden="true">◆</span> Purple diamonds</label>
+          </fieldset>
+          <button type="button" id="btn-harvest-answer" class="primary-btn">Show the answer</button>
+          <button type="button" id="btn-harvest-swap" class="edits-run">Swap which food harms</button>
+        </div>
+      </section>
       <div id="quickbar" class="quickbar" role="group" aria-label="Field tools">
         <button type="button" data-tool="inspect" aria-pressed="true">Inspect</button>
         <button type="button" class="edits-run" data-tool="food" aria-pressed="false">Food</button>
@@ -160,13 +179,15 @@
           <span id="line-1-fed" hidden></span>
         </div>
       </div>
+      <ul id="founding-list" class="colony-strip founding-list" aria-label="Nests" hidden></ul>
       <div class="field-notes">
       <p id="touch-help" class="status-line touch-help">Tap to use the tool. Pinch to zoom, two fingers to move.</p>
-      <p id="field-help" class="status-line field-help">The field shows both nests, their ants, food, walls and scent trails. <span class="edits-run">Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 8 choose the tool.</span><span class="watch-only">Click an ant to inspect it. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Key 1 chooses Inspect and key 7 Move.</span> Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool. Zoomed in, the view follows an inspected ant until you move it. In the nest picture, while the ants dig: focus it, move the pointer with the arrow keys (Shift for bigger steps) and press Enter to inspect an ant there. + and - zoom it, and 0 shows the whole nest. In 3D, drag, or use W, A, S, D or I, J, K, L to turn and tilt, and Home to reset.</p>
+      <p id="field-help" class="status-line field-help">The field shows the nests, their ants, food, walls and scent trails. <span class="edits-run">Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 9 choose the tool.</span><span class="watch-only">Click an ant to inspect it. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Key 1 chooses Inspect and key 7 Move.</span> Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool. Zoomed in, the view follows an inspected ant until you move it. In the nest picture, while the ants dig: focus it, move the pointer with the arrow keys (Shift for bigger steps) and press Enter to inspect an ant there. + and - zoom it, and 0 shows the whole nest. In 3D, drag, or use W, A, S, D or I, J, K, L to turn and tilt, and Home to reset.</p>
       <p id="field-status" class="visually-hidden" role="status"></p>
       <p id="field-full" class="status-line"></p>
       <p id="spider-off" class="status-line edits-run"></p>
       <p id="spider-said" class="visually-hidden" role="status"></p>
+      <p id="beetle-said" class="visually-hidden" role="status"></p>
       <span id="term-hint" class="visually-hidden">Opens the glossary</span>
       </div>
       <div class="stage-strip">
@@ -179,6 +200,17 @@
         <button type="button" id="btn-key-help" class="key-help-btn" aria-expanded="false" aria-controls="field-help">Keyboard help</button>
       </div>
       <!-- Charts -->
+      <details class="inst-section" id="section-family" hidden>
+        <summary>Family tree of nests</summary>
+        <div class="inst-body">
+          <p class="status-line">Time runs from left to right. A bar starts where the nest left its mother nest, and a thicker bar has more ants. A ring marks a new queen, a cross the end of a nest.</p>
+          <div id="family-tree" class="family-tree"></div>
+          <ul id="family-list" class="visually-hidden" aria-label="Every nest in words"></ul>
+          <p id="family-status" class="visually-hidden" role="status"></p>
+          <div id="family-detail"></div>
+        </div>
+      </details>
+
       <details class="inst-section" id="section-charts">
         <summary>Population &amp; Traits</summary>
         <div class="inst-body chart-body">
@@ -252,6 +284,7 @@
                 <div class="stat-item"><span class="stat-label">Delivered</span><span class="stat-val" id="c0-delivered">0</span></div>
                 <div class="stat-item"><span class="stat-label">Stored</span><span class="stat-val" id="c0-stored">0</span></div>
                 <div class="stat-item"><button type="button" class="term-link" data-term="brood">Brood (E/L/P)</button><span class="stat-val" id="c0-brood">0/0/0</span></div>
+                <div class="stat-item hidden"><button type="button" class="term-link" data-term="fight-deaths">Fight deaths</button><span class="stat-val" id="c0-fights">0</span></div>
                 <div class="stat-item hidden"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c0-gen">0.0/0</span></div>
               </div>
               <p class="status-line" id="c0-fed" hidden></p>
@@ -271,6 +304,7 @@
                 <div class="stat-item"><span class="stat-label">Delivered</span><span class="stat-val" id="c1-delivered">0</span></div>
                 <div class="stat-item"><span class="stat-label">Stored</span><span class="stat-val" id="c1-stored">0</span></div>
                 <div class="stat-item"><button type="button" class="term-link" data-term="brood">Brood (E/L/P)</button><span class="stat-val" id="c1-brood">0/0/0</span></div>
+                <div class="stat-item hidden"><button type="button" class="term-link" data-term="fight-deaths">Fight deaths</button><span class="stat-val" id="c1-fights">0</span></div>
                 <div class="stat-item hidden"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c1-gen">0.0/0</span></div>
               </div>
               <p class="status-line" id="c1-fed" hidden></p>
@@ -355,6 +389,51 @@
           <div class="btn-row"><button type="button" id="btn-visits-restart">Restart with these spiders</button></div>
           <p class="status-line">Times are in simulated time.
             The dashed circle around a spider is how far it senses ants.</p>
+        </div>
+      </details>
+
+      <!-- Two harvests (key 38, web/harvest.js) -->
+      <details class="inst-section edits-run">
+        <summary>Two harvests</summary>
+        <div class="inst-body">
+          <label class="setting-choice">
+            <input type="checkbox" id="check-harvest" aria-describedby="harvest-when">
+            <span>Two harvests: one food makes the colony ill</span>
+          </label>
+          <p class="status-line" id="harvest-when">A change here starts with the next colony.</p>
+          <div class="btn-row"><button type="button" id="btn-harvest-restart">Restart with this choice</button></div>
+        </div>
+      </details>
+
+      <!-- War (key 40, web/fights.js) -->
+      <details class="inst-section edits-run" id="section-war">
+        <summary>War</summary>
+        <div class="inst-body">
+          <label class="setting-choice">
+            <input type="checkbox" id="check-war" aria-describedby="war-when war-what">
+            <span>Colonies at war</span>
+          </label>
+          <p class="status-line" id="war-when">A change here starts with the next colony.</p>
+          <div class="btn-row"><button type="button" id="btn-war-restart">Restart with this choice</button></div>
+          <p class="status-line" id="war-what">With two colonies, ants that meet a rival fight or run. It is off until you turn it on.
+            A ring marks an injured ant.</p>
+        </div>
+      </details>
+
+      <!-- A nest splits (key 45, web/founding.js) -->
+      <details class="inst-section edits-run" id="section-founding">
+        <summary>New nests</summary>
+        <div class="inst-body">
+          <label class="setting-choice">
+            <input type="checkbox" id="check-founding" aria-describedby="founding-when">
+            <span>A strong nest splits</span>
+          </label>
+          <p class="status-line" id="founding-when">A change here starts with the next colony.</p>
+          <div class="btn-row"><button type="button" id="btn-founding-restart">Restart with this choice</button></div>
+          <p class="status-line">A nest with 300 ants and 150 food raises a new queen.
+            She walks out with a fifth of the ants and starts a second nest. There can be 8 nests.
+            Each has a number.</p>
+          <p class="status-line">Scent and the nest view show nests 1 and 2. When one of them ends, a later nest can take over its place in these views.</p>
         </div>
       </details>
 
@@ -574,7 +653,7 @@
           </details>
         </div>
       </div>
-      <p class="status-line arena-slider-note">Try it: move one slider on one side, then press <span class="together"><button type="button" class="inline-go" data-goto-watch aria-label="Watch match: go to the button">Watch match</button>.</span> In our 40 test matches, the colony with faster ants, or with more ants out looking for food, brought home more. So on these two sliders, higher is better for now.</p>
+      <p class="status-line arena-slider-note">Try it: move one slider on one side, then press <span class="together"><button type="button" class="inline-go" data-goto-watch aria-label="Watch match: go to the button">Watch match</button>.</span> In <a href="https://github.com/gitchrisqueen/ai-ant/blob/main/docs/research/slider-tip.txt" target="_blank" rel="noopener">our 40 test matches</a>, the colony with faster ants, or with more ants out looking for food, brought home more. So on these two sliders, higher is better for now.</p>
       <p id="arena-genes-note" class="status-line arena-slider-note" role="status" aria-live="polite"></p>
       <details class="arena-fold" id="arena-options">
         <summary>Match options: seed, length, score only</summary>
@@ -585,7 +664,7 @@
           </div>
           <div class="seed-control">
             <button type="button" class="term-link" data-term="ticks" aria-describedby="term-hint">Ticks</button>
-            <input type="number" id="arena-ticks" aria-label="Ticks" value="3600" min="300" max="36000" step="300">
+            <input type="number" id="arena-ticks" aria-label="Ticks" value="7200" min="300" max="36000" step="300">
           </div>
           <button type="button" id="btn-arena-run">Run match (score only)</button>
           <button type="button" id="btn-arena-cancel" class="hidden">Cancel</button>

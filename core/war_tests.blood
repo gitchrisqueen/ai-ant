@@ -1,0 +1,127 @@
+namespace antcore
+
+// War between colonies (docs/contract.md, "War").
+
+test "war: key 40 is 0 or 1 before the first step, and at 0 the hash is untouched" {
+    let a = ant_new(5u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32)
+    let b = ant_new(5u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32)
+    assert ant_set(b, 0u32, 40u32, 0.0f32)
+    assert !ant_set(b, 0u32, 40u32, 0.5f32)
+    assert !ant_set(b, 0u32, 40u32, 2.0f32)
+    assert ant_step(a, 300u32) == 300u32
+    assert ant_step(b, 300u32) == 300u32
+    assert ant_hash(a) == ant_hash(b)
+    assert !ant_set(a, 0u32, 40u32, 1.0f32)
+    let c = ant_new(5u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32)
+    let start = ant_hash(c)
+    assert ant_set(c, 0u32, 40u32, 1.0f32)
+    assert ant_hash(c) != start
+    assert ant_free(a) && ant_free(b) && ant_free(c)
+}
+
+// Two colonies with their nests 64 units apart, all ants outside, no food.
+priv fn war_world(seed: u32, a: u32, b: u32) -> u64 {
+    let .Some(w) = world_new(seed, 128u32, 128u32, a + b, 2u32, 0u32, 0u32) else { return 0u64 }
+    let _ = apply_input(mut w, 3u32, 64.0f32, 64.0f32, 200.0f32)
+    let _ = apply_set(mut w, 0u32, 2u32, 0.0f32)
+    let _ = apply_set(mut w, 0u32, 8u32, 1.0f32)
+    let _ = apply_set(mut w, 1u32, 8u32, b.to_f32())
+    let _ = apply_set(mut w, 0u32, 8u32, a.to_f32())
+    let _ = apply_set(mut w, 0u32, 5u32, 1.0f32)
+    let _ = apply_set(mut w, 1u32, 5u32, 1.0f32)
+    let _ = apply_set(mut w, 0u32, 40u32, 1.0f32)
+    match std.hot.try_box_new<World>(move w) {
+        .Ok(h) => h,
+        .Err(_) => 0u64,
+    }
+}
+
+test "war: rivals injure and kill, the food count stays exact, and batched steps equal single steps" {
+    let a = war_world(11u32, 40u32, 40u32)
+    let b = war_world(11u32, 40u32, 40u32)
+    let moods = Vec.filled<u8>(80u64, 0u8)
+    let injured = false
+    for _ in 0u32..900u32 {
+        assert ant_step(b, 1u32) > 0u32
+        let n = ant_read_moods(b, mut moods)
+        for i in 0u64..n.to_u64() {
+            if moods[i] >= 8u8 { injured = true }
+        }
+    }
+    assert ant_step(a, 900u32) == 900u32
+    assert ant_hash(a) == ant_hash(b)
+    assert injured
+    let s = Vec.filled<f32>(27u64, -1.0f32)
+    assert ant_read_stats(a, 0u32, mut s) == 1u32
+    let lost = s[26]
+    assert ant_read_stats(a, 1u32, mut s) == 1u32
+    assert lost + s[26] > 0.0f32
+    let .Some(w) = std.hot.try_box_take<World>(a) else { assert false; return }
+    let food = w.food_stored[0] + w.food_stored[1]
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] == THING_FOOD { food += w.thing_size[t].to_f64() }
+    }
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_state[i] == STATE_CARRY { food += 1.0f64 }
+    }
+    let diff = food - (w.food_added - w.food_eaten - w.food_lost)
+    assert diff < 0.001f64 && diff > -0.001f64
+    std.hot.box_put<World>(a, move w)
+    assert ant_free(a) && ant_free(b)
+}
+
+test "war: a rival inside a nest takes 1 food, never below a store of 30" {
+    let .Some(w) = world_new(3u32, 128u32, 128u32, 2u32, 2u32, 0u32, 0u32) else { assert false; return }
+    assert apply_set(mut w, 0u32, 40u32, 1.0f32)
+    w.ant_x[0] = w.nest_x[1]
+    w.ant_y[0] = w.nest_y[1]
+    w.ant_near_food[0] = -1i16
+    w.food_stored[1] = 30.5f64
+    war_raid(mut w, 0u64)
+    assert w.ant_state[0] == STATE_SEARCH && w.food_stored[1] == 30.5f64
+    w.food_stored[1] = 31.0f64
+    war_raid(mut w, 0u64)
+    assert w.ant_state[0] == STATE_CARRY && w.food_stored[1] == 30.0f64
+}
+
+test "war: with a split, mother and daughter do not fight, and the daughter fights the other family" {
+    let .Some(w) = world_new(7u32, 1024u32, 640u32, 2000u32, 2u32, 0u32, 0u32) else { assert false; return }
+    assert apply_set(mut w, 0u32, 40u32, 1.0f32) && apply_set(mut w, 0u32, 45u32, 2.0f32)
+    assert apply_set(mut w, 1u32, 8u32, 10.0f32) && apply_set(mut w, 0u32, 8u32, 400.0f32)
+    assert w.war.on
+    w.food_stored[0] = 500.0f64
+    w.found.round[0] = 0u32
+    step_one_tick(mut w)
+    w.found.raising[0] = 1u32
+    step_one_tick(mut w)
+    assert w.found.used[2] && w.war.side[2] == w.war.side[0] && w.war.side[2] != w.war.side[1]
+    // Two ants side by side, outside: of the mother and the daughter, then of the daughter and the other colony.
+    let mum = w.alive.to_u64()
+    let child = w.alive.to_u64()
+    let foe = w.alive.to_u64()
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_colony[i] == 0u8 { mum = i }
+        if w.ant_colony[i] == 2u8 { child = i }
+        if w.ant_colony[i] == 1u8 { foe = i }
+    }
+    let pair: [u64; 2] = [mum, foe]
+    for k in 0u64..2u64 {
+        for i in 0u64..w.alive.to_u64() {
+            w.ant_state[i] = STATE_NEST
+        }
+        let other = pair[k]
+        w.ant_state[child] = STATE_SEARCH
+        w.ant_state[other] = STATE_SEARCH
+        w.ant_x[child] = 500.0f32
+        w.ant_y[child] = 100.0f32
+        w.ant_x[other] = 502.0f32
+        w.ant_y[other] = 100.0f32
+        for n in 0u64..w.spider.near.len() {
+            w.spider.near[n] = 0u16
+        }
+        w.spider.near[near_cell(w, child)] += 1u16
+        w.spider.near[near_cell(w, other)] += 1u16
+        war_tick(mut w)
+        assert (w.war.intent[child] != WAR_NONE) == (k == 1u64)
+    }
+}

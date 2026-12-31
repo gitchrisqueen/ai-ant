@@ -133,11 +133,11 @@ priv struct World {
     temperature: f32
     food_spawn_accum: f32
 
-    // Per-colony settings & state (fixed 2 colonies)
-    outside_share: [f32; 2]
-    scent_strength: [f32; 2]
-    brood_feed: [f32; 2]
-    start_adults: [u32; 2]
+    // Per-colony settings & state, one per slot: 2 without key 45
+    outside_share: [f32; 8]
+    scent_strength: [f32; 8]
+    brood_feed: [f32; 8]
+    start_adults: [u32; 8]
     // Key 23 (core/price.blood), and the starting counts to go back to when it is switched off again.
     body_price: bool
     // Key 24 (core/nurses.blood), and each colony's larvae that found no nurse in the last tick.
@@ -146,30 +146,32 @@ priv struct World {
     meal: f32
     // Key 37 (core/hunger.blood), and the part of a full meal each colony could give in the last tick.
     hunger: bool
-    share: [f32; 2]
-    waiting: [u32; 2]
-    unpriced_start: [u32; 2]
-    has_founder: [bool; 2]
+    share: [f32; 8]
+    // Key 38 (core/harvest.blood).
+    harvest: Harvest
+    waiting: [u32; 8]
+    unpriced_start: [u32; 8]
+    has_founder: [bool; 8]
     founder_genes: Vec<f32>
     // A, B and M of each colony's queen.
     queen_genes: Vec<f32>
 
-    nest_x: [f32; 2]
-    nest_y: [f32; 2]
-    food_stored: [f64; 2]
-    total_births: [u32; 2]
-    total_deaths: [u32; 2]
+    nest_x: [f32; 8]
+    nest_y: [f32; 8]
+    food_stored: [f64; 8]
+    total_births: [u32; 8]
+    total_deaths: [u32; 8]
     // Deaths at the end of the life span, and adults summed over every tick (Arena score).
-    old_age_deaths: [u32; 2]
-    adult_ticks: [u64; 2]
-    highest_gen: [u32; 2]
-    total_delivered: [f64; 2]
+    old_age_deaths: [u32; 8]
+    adult_ticks: [u64; 8]
+    highest_gen: [u32; 8]
+    total_delivered: [f64; 8]
     // Food count: what came into the world, what was eaten, what was erased or lost.
     // heaps + carried loads + stores == added - eaten - lost.
     food_added: f64
     food_eaten: f64
     food_lost: f64
-    lay_timer: [f64; 2]
+    lay_timer: [f64; 8]
 
     // Ant SoA arrays (length = max_ants, active indices 0..alive)
     ant_x: Vec<f32>
@@ -256,12 +258,18 @@ priv struct World {
     // Predators (core/spider.blood)
     spider: Spiders
 
+    // War and injuries (core/war.blood)
+    war: War
+
     // Trig lookup tables (1024 entries)
     sin_lut: Vec<f32>
     cos_lut: Vec<f32>
 
     // The nests (keys 21 and 22)
     dig: Dig
+
+    // New colonies (core/found.blood)
+    found: Found
 }
 
 priv fn world_new(
@@ -357,34 +365,35 @@ priv fn world_new(
         temperature: 0.65f32
         food_spawn_accum: 0.0f32
 
-        outside_share: [0.35f32, 0.35f32]
-        scent_strength: [1.0f32, 1.0f32]
-        brood_feed: [0.50f32, 0.50f32]
-        start_adults: [sa0, sa1]
+        outside_share: [0.35f32, 0.35f32, 0.35f32, 0.35f32, 0.35f32, 0.35f32, 0.35f32, 0.35f32]
+        scent_strength: [1.0f32, 1.0f32, 1.0f32, 1.0f32, 1.0f32, 1.0f32, 1.0f32, 1.0f32]
+        brood_feed: [0.50f32, 0.50f32, 0.50f32, 0.50f32, 0.50f32, 0.50f32, 0.50f32, 0.50f32]
+        start_adults: [sa0, sa1, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32]
         body_price: false
         nurses: false
         meal: MEAL_DEFAULT
         hunger: false
-        share: [1.0f32, 1.0f32]
-        waiting: [0u32, 0u32]
-        unpriced_start: [sa0, sa1]
-        has_founder: [false, false]
+        harvest: harvest_new(seed, cap)
+        share: [1.0f32; 8]
+        waiting: [0u32; 8]
+        unpriced_start: [sa0, sa1, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32]
+        has_founder: [false; 8]
         founder_genes: Vec.filled<f32>(2u64 * GENES, 0.0f32)
         queen_genes: Vec.filled<f32>(2u64 * QUEEN_FLOATS, 0.0f32)
 
-        nest_x: [nx0, nx1]
-        nest_y: [ny0, ny1]
-        food_stored: [200.0f64, 200.0f64]
-        total_births: [0u32, 0u32]
-        total_deaths: [0u32, 0u32]
-        old_age_deaths: [0u32, 0u32]
-        adult_ticks: [0u64, 0u64]
-        highest_gen: [0u32, 0u32]
-        total_delivered: [0.0f64, 0.0f64]
+        nest_x: [nx0, nx1, NOWHERE, NOWHERE, NOWHERE, NOWHERE, NOWHERE, NOWHERE]
+        nest_y: [ny0, ny1, NOWHERE, NOWHERE, NOWHERE, NOWHERE, NOWHERE, NOWHERE]
+        food_stored: [200.0f64, 200.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64]
+        total_births: [0u32; 8]
+        total_deaths: [0u32; 8]
+        old_age_deaths: [0u32; 8]
+        adult_ticks: [0u64; 8]
+        highest_gen: [0u32; 8]
+        total_delivered: [0.0f64; 8]
         food_added: colonies.to_f64() * 200.0f64
         food_eaten: 0.0f64
         food_lost: 0.0f64
-        lay_timer: [0.0f64, 0.0f64]
+        lay_timer: [0.0f64; 8]
 
         ant_x: Vec.filled<f32>(cap, 0.0f32)
         ant_y: Vec.filled<f32>(cap, 0.0f32)
@@ -459,11 +468,13 @@ priv fn world_new(
         things_dirty: true
 
         spider: spiders_new(seed, cap, crowd_len)
+        war: war_new(cap, crowd_len)
 
         sin_lut
         cos_lut
 
         dig: dig_off()
+        found: found_new(seed, colonies, brain0, brain1)
     }
 
     init_things(mut w)
@@ -491,7 +502,9 @@ priv fn add_thing(mut w: World, kind: u8, x: f32, y: f32, size: f32, colony: i8)
     } else if kind == THING_WALL {
         if count_placed(w, THING_WALL) >= MAX_WALLS { return false }
     } else if kind == THING_FOOD {
-        if count_placed(w, THING_FOOD) >= MAX_HEAPS { return false }
+        // With key 45 six heaps give way, so that 8 nests always fit in the list.
+        let room = if w.found.mode == FOUND_OFF { MAX_HEAPS } else { MAX_HEAPS - 6u64 }
+        if count_placed(w, THING_FOOD) >= room { return false }
     }
     let idx = w.thing_count.to_u64()
     if idx >= MAX_THINGS { return false }
@@ -514,7 +527,10 @@ priv fn add_thing(mut w: World, kind: u8, x: f32, y: f32, size: f32, colony: i8)
 
 priv fn remove_thing_at(mut w: World, idx: u64) {
     // A crumb or an erased heap leaves the world.
-    if w.thing_kind[idx] == THING_FOOD { w.food_lost += w.thing_size[idx].to_f64() }
+    if w.thing_kind[idx] == THING_FOOD {
+        w.food_lost += w.thing_size[idx].to_f64()
+        harvest_lost(mut w, w.harvest.thing[idx], w.thing_size[idx].to_f64())
+    }
     if w.thing_colony[idx] == FOOD_DROPPED { w.drop_count -= 1u32 }
     let last = w.thing_count.to_u64() - 1u64
     if idx != last {
@@ -524,6 +540,7 @@ priv fn remove_thing_at(mut w: World, idx: u64) {
         w.thing_size[idx] = w.thing_size[last]
         w.thing_radius[idx] = w.thing_radius[last]
         w.thing_colony[idx] = w.thing_colony[last]
+        harvest_thing_moved(mut w, idx, last)
     }
     w.thing_count -= 1u32
     w.things_dirty = true
@@ -552,7 +569,7 @@ priv fn init_things(mut w: World) {
             let ti = trig_index(a)
             let fx = clamp_f32(w.nest_x[0] + w.cos_lut[ti] * dist, min_x, max_x)
             let fy = clamp_f32(w.nest_y[0] + w.sin_lut[ti] * dist, min_y, max_y)
-            let _ = add_thing(mut w, THING_FOOD, fx, fy, 200.0f32, -1i8)
+            let _ = harvest_add(mut w, fx, fy, 200.0f32, -1i8, h.to_u8())
         }
     } else {
         fr = world_rng_next(fr)
@@ -567,10 +584,10 @@ priv fn init_things(mut w: World) {
             let dy = w.sin_lut[ti] * dist
             let fx0 = clamp_f32(w.nest_x[0] + dx, min_x, max_x)
             let fy0 = clamp_f32(w.nest_y[0] + dy, min_y, max_y)
-            let _ = add_thing(mut w, THING_FOOD, fx0, fy0, 200.0f32, -1i8)
+            let _ = harvest_add(mut w, fx0, fy0, 200.0f32, -1i8, h.to_u8())
             let fx1 = clamp_f32(w.nest_x[1] - dx, min_x, max_x)
             let fy1 = clamp_f32(w.nest_y[1] - dy, min_y, max_y)
-            let _ = add_thing(mut w, THING_FOOD, fx1, fy1, 200.0f32, -1i8)
+            let _ = harvest_add(mut w, fx1, fy1, 200.0f32, -1i8, h.to_u8())
         }
     }
 }
@@ -580,7 +597,7 @@ priv fn init_things(mut w: World) {
 // moves. The world's own stream does not move.
 priv fn crown_queen(mut w: World, c: u32) {
     let cu = c.to_u64()
-    let bkind = if c == 0u32 { w.brain0 } else { w.brain1 }
+    let bkind = colony_brain(w, c)
     let rng = mix32(w.rng ^ (0x7C15_9E37u32.wrapping_add(c.wrapping_mul(0x9E37_79B9u32))))
     let tmp: [f32; 72] = [0.0f32; 72]
     for s in 0u64..QUEEN_SETS {
@@ -677,6 +694,7 @@ priv fn spawn_colony_ants(mut w: World, c: u32, count: u32) {
         w.ant_wall_timer[idx] = 0u8
 
         born_daughter(mut w, idx, c, w.next_ant_id)
+        harvest_born(mut w, idx)
 
         w.next_ant_id += 1u32
         w.alive += 1u32
@@ -694,7 +712,7 @@ priv fn rebuild_initial_ants(mut w: World) {
     w.highest_gen[0] = 0u32
     w.highest_gen[1] = 0u32
 
-    for c in 0u32..w.colonies {
+    for c in 0u32..w.found.start {
         let cu = c.to_u64()
         let before = w.alive
         spawn_colony_ants(mut w, c, w.start_adults[cu])
@@ -733,6 +751,7 @@ priv fn set_colony_start_adults(mut w: World, colony: u32, n: u32) -> bool {
                 w.ant_gen[dst_i] = w.ant_gen[src_i]
                 w.ant_wall_side[dst_i] = w.ant_wall_side[src_i]
                 w.ant_wall_timer[dst_i] = w.ant_wall_timer[src_i]
+                harvest_ant_moved(mut w, dst_i, src_i)
                 let dg = dst_i * GENES
                 let sg = src_i * GENES
                 for k in 0u64..GENES {
@@ -750,9 +769,11 @@ priv fn set_colony_start_adults(mut w: World, colony: u32, n: u32) -> bool {
 }
 
 // The load of an ant that died at (x, y): onto the heap there, or a new heap of 1.
-priv fn drop_load(mut w: World, x: f32, y: f32) {
+priv fn drop_load(mut w: World, x: f32, y: f32, kind: u8) {
     for t in 0u64..w.thing_count.to_u64() {
         if w.thing_kind[t] != THING_FOOD { continue }
+        // With key 38 on, a load joins only a heap of its own kind.
+        if w.harvest.mode != 0u8 && w.harvest.thing[t] != kind { continue }
         let dx = x - w.thing_x[t]
         let dy = y - w.thing_y[t]
         let r = w.thing_radius[t]
@@ -769,9 +790,10 @@ priv fn drop_load(mut w: World, x: f32, y: f32) {
     }
     if w.drop_count >= DROP_CAP || w.thing_count.to_u64() >= MAX_THINGS {
         w.food_lost += 1.0f64
+        harvest_lost(mut w, kind, 1.0f64)
         return
     }
-    let _ = add_thing(mut w, THING_FOOD, x, y, 1.0f32, FOOD_DROPPED)
+    let _ = harvest_add(mut w, x, y, 1.0f32, FOOD_DROPPED, kind)
 }
 
 priv fn kill_ant_at(mut w: World, idx: u64) {
@@ -784,8 +806,9 @@ priv fn kill_ant_at(mut w: World, idx: u64) {
         if w.dig.walk && !w.dig.room && w.dig.ant_flags[idx] & NEST_IN_GRID != 0u8 {
             w.food_stored[cu] += 1.0f64
             w.total_delivered[cu] += 1.0f64
+            harvest_store(mut w, cu, w.harvest.load[idx])
         } else {
-            drop_load(mut w, w.ant_x[idx], w.ant_y[idx])
+            drop_load(mut w, w.ant_x[idx], w.ant_y[idx], w.harvest.load[idx])
         }
     }
     let last = w.alive.to_u64() - 1u64
@@ -806,6 +829,7 @@ priv fn kill_ant_at(mut w: World, idx: u64) {
         w.ant_gen[idx] = w.ant_gen[last]
         w.ant_wall_side[idx] = w.ant_wall_side[last]
         w.ant_wall_timer[idx] = w.ant_wall_timer[last]
+        harvest_ant_moved(mut w, idx, last)
         let dst = idx * GENES
         let src = last * GENES
         for k in 0u64..GENES {
@@ -813,6 +837,7 @@ priv fn kill_ant_at(mut w: World, idx: u64) {
         }
     }
     spider_ant_moved(mut w, idx, last)
+    war_ant_moved(mut w, idx, last)
     w.alive -= 1u32
 }
 

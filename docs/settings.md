@@ -238,22 +238,6 @@ How much stored food an adult ant eats to go from no energy to 100%. It starts a
 | start (0.25) | 1598.1 ± 76.6 | 10211.3 ± 242.1 | 5638.4 ± 217 |
 | high (1) | 650.7 ± 81.3 | 10100.2 ± 414.3 | 4026.7 ± 193.9 |
 
-### Slow with little energy
-
-At 1, when there is little stored food, each ant eats less. An ant with little energy is less fast at walking and digging. It is off at 0. The page starts new colonies with it on.
-
-- **Id:** `hunger`, key 37
-- **Range:** 0 to 1. It starts at 0.
-- **Outside the range:** A value outside is refused.
-- **Applies to:** The whole world. Only before the first step.
-- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
-- **Turn it up:** Not measured.
-- **Turn it down:** Not measured.
-- **Costs:** Not measured.
-- **Watch for:** Look at what the page shows about how fed each colony is. There are four in all.
-- **Works together with:** Price on energy, New food appearing
-- **How we know:** Not measured.
-
 ### Walking in and out
 
 At 1, ants walk into the nest and out of it, and do not jump. A load counts only when it is carried inside. It is off at 0. The page starts new colonies with it on.
@@ -357,6 +341,67 @@ The number of seconds from one spider that comes on its own to the next. It is a
 - **Costs:** Not measured.
 - **Watch for:** Count how often a spider comes.
 - **Works together with:** First spider on its own, Spider
+- **How we know:** Not measured.
+
+### Slow with little energy
+
+At 1, when there is little stored food, each ant eats less. An ant with little energy is less fast at walking and digging. It is off at 0. The page starts new colonies with it on.
+
+- **Id:** `hunger`, key 37
+- **Range:** 0 to 1. It starts at 0.
+- **Outside the range:** A value outside is refused.
+- **Applies to:** The whole world. Only before the first step.
+- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
+- **Turn it up:** Not measured.
+- **Turn it down:** Not measured.
+- **Costs:** Not measured.
+- **Watch for:** Look at what the page shows about how fed each colony is. There are four in all.
+- **Works together with:** Price on energy, New food appearing
+- **How we know:** Not measured.
+
+### Two harvests
+
+At 0, there is one food. At 1 or 2, there are two kinds of food and one of them makes ants ill. A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. The page chooses 1 or 2 and does not tell you which. After the start, only 1 and 2 can change into each other.
+
+- **Id:** `harvests`, key 38
+- **Range:** 0 to 3. It starts at 0.
+- **Outside the range:** A value outside is refused.
+- **Applies to:** The whole world. Only before the first step.
+- **Turn it up:** Not measured.
+- **Turn it down:** Not measured.
+- **Costs:** Not measured.
+- **Watch for:** The page shows if a colony is ill. See how long its ants live and how large it stays.
+- **Works together with:** Price on energy
+- **How we know:** Not measured.
+
+### Colonies at war
+
+At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. An ant searching inside the other nest can carry food away from it. With one colony this does nothing.
+
+- **Id:** `war`, key 40
+- **Range:** 0 to 1. It starts at 0.
+- **Outside the range:** A value outside is refused.
+- **Applies to:** The whole world. Only before the first step.
+- **Turn it up:** Not measured.
+- **Turn it down:** Not measured.
+- **Costs:** Not measured.
+- **Watch for:** Look at ants of the two colonies when they meet. See Fight deaths for each colony.
+- **Works together with:** Share outside nest
+- **How we know:** Not measured: the measured runs have one colony, and war needs two.
+
+### A strong nest starts a new nest
+
+At 2, a nest with 300 adults and 150 food can get a new queen. She goes out with one of every five ants and starts a new nest. There can be 8 nests. At 0, no new nest starts.
+
+- **Id:** `founding`, key 45
+- **Range:** 0 to 2. It starts at 0.
+- **Outside the range:** A value outside is refused.
+- **Applies to:** The whole world. Only before the first step.
+- **Turn it up:** Not measured.
+- **Turn it down:** Not measured.
+- **Costs:** Not measured.
+- **Watch for:** Look for ants that follow a queen.
+- **Works together with:** Ants at the start, New food appearing
 - **How we know:** Not measured.
 
 ## Colony settings
@@ -800,10 +845,20 @@ Removes scent near your click, for both colonies. The value is how far it reache
 A hunter of ants. An ant that senses one runs, or fights if it is bold enough. Ants are bolder with others of their colony near, and near home. Enough ants kill it. Its numbers are choices of the model.
 
 - **Id:** `spider`, tool 6
-- **Range:** Any number above 0.
-- **Outside the range:** Any size above 0 works. A size of 0 or less is refused.
+- **Range:** No number to set. Each click puts one on the field.
 - **Applies to:** The whole world. At any time.
 - **Watch for:** Look at what the ants do near it, and read the text on the field.
+- **Works together with:** Ants may fight, Walking in and out
+- **How we know:** Not measured.
+
+### Beetle
+
+It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it: each one slows it, and with 8 of them on it, it cannot eat. It bites the ants that hold it. Its numbers are choices of the model.
+
+- **Id:** `beetle`, tool 10
+- **Range:** No number to set. Each click puts one on the field.
+- **Applies to:** The whole world. At any time.
+- **Watch for:** Look at the nest it goes to, and read the text on the field.
 - **Works together with:** Ants may fight, Walking in and out
 - **How we know:** Not measured.
 
@@ -910,11 +965,11 @@ Switches the page between light and dark colours.
 
 ### Ticks
 
-How long a match lasts. 3600 ticks are two simulated minutes. The Arena box takes 300 to 36000.
+How long a match lasts. 7200 ticks are four simulated minutes. The Arena box takes 300 to 36000.
 
 - **Id:** `match-length`
 - **In a link:** `ticks`
-- **Range:** 1 to 108000. It starts at 3600.
+- **Range:** 1 to 108000. It starts at 7200.
 - **Outside the range:** A value outside is refused.
 - **Applies to:** One Arena match. Only before the first step.
 - **Turn it up:** Not measured.
@@ -985,7 +1040,7 @@ Simulation file (SHA-256): `84b44c405bf09e45fc29bd1ac090597c14e615351f2970b10c7e
 - Pairs of settings.
 - Values between the tested ones.
 - Two colonies, other field sizes and longer runs.
-- These entries: Who breeds, Slow with little energy, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
+- These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Slow with little energy, Two harvests, Colonies at war, A strong nest starts a new nest, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Beetle, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
 
 ## Pass test with AI assistants
 

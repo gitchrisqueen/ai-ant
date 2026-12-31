@@ -86,11 +86,11 @@ priv struct Dig {
     occ: Vec<u8>
     // Height of the heap, per column.
     pile: Vec<u8>
-    rng: [u32; 2]
-    dug: [u32; 2]
+    rng: [u32; 8]
+    dug: [u32; 8]
     // Grains carried away: off the slab, or out of the nest in an ant's jaws.
-    gone: [u32; 2]
-    walkers: [u32; 2]
+    gone: [u32; 8]
+    walkers: [u32; 8]
 
     // One entry per ant slot, as the other ant arrays.
     ant_col: Vec<u8>
@@ -113,10 +113,10 @@ priv fn dig_off() -> Dig {
         dug_at: Vec.filled<u32>(0u64, 0u32)
         occ: Vec.filled<u8>(0u64, 0u8)
         pile: Vec.filled<u8>(0u64, 0u8)
-        rng: [0u32, 0u32]
-        dug: [0u32, 0u32]
-        gone: [0u32, 0u32]
-        walkers: [0u32, 0u32]
+        rng: [0u32; 8]
+        dug: [0u32; 8]
+        gone: [0u32; 8]
+        walkers: [0u32; 8]
         ant_col: Vec.filled<u8>(0u64, 0u8)
         ant_row: Vec.filled<u8>(0u64, 0u8)
         ant_dir: Vec.filled<u8>(0u64, 0u8)
@@ -548,8 +548,8 @@ priv fn dig_step(mut w: World) {
         }
     }
     let alive = w.alive.to_u64()
-    let outside: [u32; 2] = [0u32, 0u32]
-    let total: [u32; 2] = [0u32, 0u32]
+    let outside: [u32; 8] = [0u32; 8]
+    let total: [u32; 8] = [0u32; 8]
     for i in 0u64..alive {
         let c = w.ant_colony[i].to_u64()
         total[c] += 1u32
@@ -584,6 +584,7 @@ priv fn dig_step(mut w: World) {
         if did == MOVE_UNLOADS {
             w.food_stored[c] += 1.0f64
             w.total_delivered[c] += 1.0f64
+            harvest_store(mut w, c, w.harvest.load[i])
             if outside[c] > (total[c].to_f32() * w.outside_share[c] + 0.5f32).to_u32() {
                 w.ant_state[i] = STATE_NEST
                 outside[c] -= 1u32

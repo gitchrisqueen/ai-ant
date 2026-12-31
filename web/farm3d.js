@@ -6,6 +6,7 @@ import { createProgram, uniforms } from "./gl.js";
 import { SHEETS } from "./sheets.js";
 import { NEST_COLS, NEST_ROWS, NEST_ANT_STRIDE, SURFACE, CELL, THEMES, noise, holeX, holeY, smoothTop } from "./farm.js";
 import { HAS_FOOD, ON_HEAP, PILE, SEED_EDGE, SEED_FILL } from "./nest-food.js";
+import { SECOND_FOOD, SECOND_KIND } from "./harvest.js";
 
 const SOIL_ROWS = NEST_ROWS - SURFACE; // 84 rows of soil (44..127)
 const FIELD_SCALE = 4; // 4 texels per soil cell -> 768 x 336 for smooth rounded tunnel walls
@@ -798,6 +799,7 @@ uniform sampler2D u_close;
 uniform vec2 u_slabX;
 uniform float u_hasSheet, u_shadow, u_colonyB;
 uniform vec3 u_tunnelBase, u_tunnelSpot, u_surfBase, u_surfSpot, u_grainFill, u_grainDark, u_seedFill, u_seedEdge, u_light;
+uniform vec3 u_seed2Fill, u_seed2Edge;
 out vec4 outColor;
 void main() {
   if (v_worldX < u_slabX.x || v_worldX > u_slabX.y) discard;
@@ -807,6 +809,13 @@ void main() {
     vec3 N = normalize(vec3(v_local.x, -v_local.y, sqrt(max(0.0, 1.0 - r * r))));
     float lit = 0.52 + 0.55 * max(dot(N, u_light), 0.0);
     outColor = vec4(mix(u_grainFill, u_grainDark, smoothstep(0.65, 1.0, r)) * lit, 1.0 - smoothstep(0.84, 1.0, r));
+    return;
+  }
+  if (v_part > 0.5 && (int(v_flags + 0.5) & ${SECOND_KIND}) != 0) {
+    // The second food of Two harvests, held in the jaws: a diamond
+    float d = abs(v_local.x) + abs(v_local.y) / 0.78;
+    if (d > 1.0) discard;
+    outColor = vec4(mix(u_seed2Fill, u_seed2Edge, smoothstep(0.55, 0.9, d)), 1.0);
     return;
   }
   if (v_part > 0.5) {
@@ -1018,7 +1027,9 @@ export function createFarm3DRenderer(canvas, { onReady, onLost, onRestored } = {
         "u_soil0", "u_soil1", "u_soil2", "u_pebble", "u_wallTint", "u_isDark"]),
       uGlass: uniforms(gl, glassProg, ["u_mvp", "u_rect", "u_glassZ", "u_yaw", "u_isDark"]),
       uAnt: uniforms(gl, antProg, ["u_mvp", "u_slabX", "u_shadow", "u_seedR", "u_jawMin", "u_light", "u_close", "u_hasSheet",
-        "u_colonyB", "u_tunnelBase", "u_tunnelSpot", "u_surfBase", "u_surfSpot", "u_grainFill", "u_grainDark", "u_seedFill", "u_seedEdge"]),
+        "u_colonyB", "u_tunnelBase", "u_tunnelSpot", "u_surfBase", "u_surfSpot",
+        "u_grainFill", "u_grainDark", "u_seedFill", "u_seedEdge",
+        "u_seed2Fill", "u_seed2Edge"]),
       uUi: uniforms(gl, uiProg, ["u_center", "u_size", "u_radius", "u_mode", "u_ring", "u_edge"]),
     };
   }
@@ -1155,7 +1166,7 @@ export function createFarm3DRenderer(canvas, { onReady, onLost, onRestored } = {
         const onTop = (flags & ON_HEAP) !== 0;
         if (id === nest.selectedId) { chosenSlot = k; chosenOnTop = onTop; }
         const cell = nest.ants[o + 2] * NEST_COLS + nest.ants[o + 1];
-        if (crowd[cell] >= most && id !== nest.selectedId) continue;
+        if (crowd[cell] >= most && id !== nest.selectedId && !nest.hurt?.has(id)) continue;
         crowd[cell]++;
         if (n >= MAX_ANTS_3D) break;
         const base = n * INST_FLOATS;
@@ -1177,6 +1188,8 @@ export function createFarm3DRenderer(canvas, { onReady, onLost, onRestored } = {
         gl.uniformMatrix4fv(res.uAnt.u_mvp, false, v.mvp);
         gl.uniform2f(res.uAnt.u_slabX, v.sx0, v.sx1);
         res.vec3s(res.uAnt, { u_light: LIGHT_DIR, u_seedFill: SEED_FILL_RGB, u_seedEdge: SEED_EDGE_RGB });
+        const second = SECOND_FOOD[colony.dark ? "dark" : "light"];
+        res.vec3s(res.uAnt, { u_seed2Fill: hexRgb(second.fill), u_seed2Edge: hexRgb(second.edge) });
         gl.uniform1f(res.uAnt.u_seedR, Math.max(0.25, 1.3 / ppc));
         gl.uniform1f(res.uAnt.u_jawMin, 1.8 / ppc);
         if (seedCount > 0) {

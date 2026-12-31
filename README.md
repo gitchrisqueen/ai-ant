@@ -1,9 +1,10 @@
 # AI_ANT
 
-**An ant colony you can poke, in your browser.** Ants find food, leave scent, and others follow it.
-Add a wall across a line of ants and see what they do.
+**An ant colony you can poke, in your browser.** Ants find food and leave scent, others follow it, and you
+change the world under them.
 
-**[Start the simulation](https://gitchrisqueen.github.io/ai-ant/simulation/)** · no sign-up
+**[Open AI_ANT](https://gitchrisqueen.github.io/ai-ant/)** or go straight to the
+**[simulation](https://gitchrisqueen.github.io/ai-ant/simulation/)**. No sign-up.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-light.webp">
@@ -11,25 +12,46 @@ Add a wall across a line of ants and see what they do.
 </picture>
 
 Prototype. The engine is written in [Blood](https://github.com/anomalyco/blood), a pre-alpha language, and runs as
-WebAssembly. [What is tested](#tests-and-checks) · [What it cannot do](#limits) · [Contribute](CONTRIBUTING.md) ·
-[Home page](https://gitchrisqueen.github.io/ai-ant/)
+WebAssembly. Read [what is tested](#tests-and-checks), [what it cannot do](#limits) and
+[how to contribute](CONTRIBUTING.md).
 
 [![ci](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml)
 
 ## What you can do
 
-- [Read what every setting does](docs/settings.md), with five to try first.
-- Watch one or two colonies look for food, with hand-written rules or a small neural network.
-- Add food and walls, erase them, remove ants and wipe scent.
-- Click an ant to see its genes. Follow the number of ants and the stored food over time.
-- Match two colony setups in the Arena and see which brings home more.
-  You can also [send your own setup to the Arena league](CONTRIBUTING.md#arena-entries).
+- Add food and walls, erase them, remove ants and wipe scent. Click an ant to see its genes.
+- Release a spider or a beetle.
+- Look inside a nest, flat or in 3D, and watch the tunnels the ants dig.
+- Turn on, in Settings, **A strong nest splits** (new nests, with a family tree), **Colonies at war** or
+  **Two harvests** (one of two foods makes the colony ill).
+- Match two colony setups in the Arena, or see the [league table](arena/league/STANDINGS.md).
+  You can also [send your own setup to the league](CONTRIBUTING.md#arena-entries).
 - Let a scripted strategist steer a colony, save the recording and replay it.
 
+[What every setting does](docs/settings.md) starts with five to try first. An AI agent in the browser can use a few
+[page tools](docs/webmcp.md); few agents can today.
+
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-close-light.webp">
-  <img src="docs/images/colony-close-dark.webp" alt="A close view of ants walking a scent trail to a heap of yellow seeds, some of them carrying one.">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/nest-light.webp">
+  <img src="docs/images/nest-dark.webp" alt="One nest shown twice. Left: a flat cut through the soil, with branching tunnels, ants in them and yellow seeds in the upper room. Right: the same nest in 3D, as a slab of soil in a frame.">
 </picture>
+
+One nest, flat and in 3D. The ants dug every tunnel beyond the shaft and the first room.
+
+## What is measured and what is chosen
+
+The rules and numbers of this model are choices, not measurements of real ants. What we measured, we measured on
+the model:
+
+- [Behaviour tests](#tests-and-checks) ask whether a colony does something, over several seeds.
+- [Hungry ants slow down](docs/research/hunger.md), [war and the beetle](docs/research/fights.md) and
+  [Two harvests](docs/research/two-harvests.md) each had pass lines written before the run. Each note says which
+  engine it ran on and what was not tested.
+- [How long a match lasts](docs/research/match-length.md) and [how long an ant lives and how fast it walks](docs/research/life-speed.md)
+  were compared over thousands of runs. In the second, another choice passed our lines and we
+  still kept the old values. The note says why.
+- The [settings guide](docs/settings.md) says what was not measured.
+- Where real ants are known, the [research notes](docs/research/ants.md) give sources.
 
 ## Where to start
 
@@ -40,7 +62,7 @@ WebAssembly. [What is tested](#tests-and-checks) · [What it cannot do](#limits)
 | A developer | [CONTRIBUTING.md](CONTRIBUTING.md), [the specification](docs/contract.md), [the engine](core/README.md) and [the Arena](arena/README.md) |
 | An AI agent | [AGENTS.md](AGENTS.md) |
 
-## Quick start
+## Run it yourself
 
 You need Bash, Docker and Node.js 22. The pinned Blood toolchain is a Linux x86-64 build that runs inside Docker.
 `./dev all` and `./play` [ran on an Intel Mac](https://github.com/gitchrisqueen/ai-ant/issues/3#issuecomment-8187699278)
@@ -59,6 +81,11 @@ cd ai-ant
 
 ## How it works
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-close-light.webp">
+  <img src="docs/images/colony-close-dark.webp" alt="A close view of a blue scent trail between nest B and a heap of yellow seeds. Ants walk along it, some of them carrying a seed home.">
+</picture>
+
 ```mermaid
 flowchart TB
   core["core/ (Blood)<br>engine and brains"] --> wasm["ant.wasm<br>no imports"]
@@ -70,11 +97,16 @@ flowchart TB
 ```
 
 - The engine holds the world, the ants, two scent fields and the life cycle. Each ant decides with hand-written rules or a small neural network.
-- Each colony has one queen. She lays every egg, and workers never breed.
+- Each nest has one queen. She lays every egg, and workers never breed.
 - The same seed and the same inputs give the same world.
 - The [Arena](arena/README.md) runs two setups against each other over many seeds and writes a results file that anyone can replay.
 - The [contract](docs/contract.md) is the specification for all the parts. The [research notes](docs/research/ants.md) give the sources for the numbers.
 - [The list of documents](docs/README.md) says which designs are built and which are ideas.
+
+## Take part
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md). You can also [write an Arena setup](arena/README.md) without writing code
+for the engine.
 
 ## Tests and checks
 
@@ -113,10 +145,11 @@ requests are handled.
 ## Limits
 
 - It is a prototype. Blood is a pre-alpha language.
-- One queen lays every egg and workers never breed. Genes do not change over generations inside a colony. New queens, new nests and males are not built.
+- In each nest one queen lays every egg, and workers never breed. With new nests on, new queens take over or start
+  nests. Nothing here shows that colonies change over generations. A queen founding alone is not built.
+- New nests, war and Two harvests are off until you turn them on. Scent and the nest view show nests 1 and 2.
 - In the nest view, the ants dig the tunnels, walk their food down them and put it in cells. The walk takes time and a cell holds only so much, so digging changes what the colony does. The rooms for brood and the queen are drawings made from the live counts.
-- Some modes in the page are marked as planned.
-- The phone layout was checked in browser emulation, not on a real phone.
+- The automatic checks test the phone layout in browser emulation, not on a real phone.
 - This grew from a Java program of 2009. The simulation does not repeat [what that program did](docs/2009-behaviour.md).
 
 ## Built with Blood

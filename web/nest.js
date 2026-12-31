@@ -8,6 +8,7 @@ import {
   createFarm3DState,
   createFarm3DRenderer,
   pickAnt3D,
+  projectPoint,
   unprojectToPlane,
   NOTE_3D,
   FALLBACK_NO_WEBGL,
@@ -19,7 +20,9 @@ import {
 import { isDead } from "./colony-end.js";
 import { CELL_LOADS, createFoodWatch, HAS_FOOD, NO_ROOM_TEXT, ROOM_CELLS } from "./nest-food.js";
 import { ANT_STRIDE } from "./engine.js";
+import { drawBeetle, nestTroubles } from "./fights.js";
 import { usage } from "./usage.js";
+import { SECOND_KIND } from "./harvest.js";
 
 export const MAX_MARKS = 40;
 export const REDRAW_INTERVAL_MS = 250; // at most 4 redraws per second
@@ -181,13 +184,15 @@ export function formatFarmSize(size, room = false) {
   return `Dug: ${dug} ${plural(dug, "cell", "cells")}. With ${start} the nest is ${size.wide} wide and ${size.deep} deep.`;
 }
 
+const troubleWords = ({ beetle, hurt }) => `${beetle ? " A beetle is at the entrance." : ""}${hurt ? ` ${hurt} injured.` : ""}`;
+
 export function formatNestSummary(label, colony) {
   const counts =
     `${colony.stored} stored food, ` +
     `${colony.eggs} ${plural(colony.eggs, "egg", "eggs")}, ` +
     `${colony.larvae} ${plural(colony.larvae, "larva", "larvae")}, ` +
     `${colony.pupae} ${plural(colony.pupae, "pupa", "pupae")}, ` +
-    `${colony.atHome} ${plural(colony.atHome, "ant", "ants")} in the nest.`;
+    `${colony.atHome} ${plural(colony.atHome, "ant", "ants")} in the nest.${troubleWords(colony)}`;
   if (colony.alive === 0) {
     const prefix = colony.eggs + colony.larvae + colony.pupae === 0 ? "empty (no adults or brood)" : "no living adults";
     return `${label} nest: ${prefix}; ${counts}`;
@@ -482,6 +487,17 @@ export function drawNestCrossSection(ctx, w, h, colonyIndex, colony, isDark) {
 
   drawRestingAnts(ctx, boxes.atHome, plan.atHome.shown, colColor, pal.ovalB, colonyIndex === 1);
   drawChamberCount(ctx, boxes.atHome, plan.atHome, pal);
+  const inn = innerBox(boxes.atHome, 5);
+  ctx.beginPath();
+  for (let i = 0; i < Math.min(colony.hurt ?? 0, plan.atHome.shown); i++) {
+    const x = inn.x + SLOTS.atHome[i].x * inn.w, y = inn.y + SLOTS.atHome[i].y * inn.h;
+    ctx.moveTo(x + 5.5, y);
+    ctx.arc(x, y, 5.5, 0, TAU);
+  }
+  ctx.strokeStyle = pal.ink;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  if (colony.beetle) drawBeetle(ctx, w * 0.5, h * 0.11 - 6, 0, 18, pal.ink, pal.surface, pal.chamberEdge);
 
   drawOvals(ctx, boxes.food, SLOTS.food, plan.food.shown, 2.6, 1.7, pal.foodFill, pal.foodEdge, 0.8);
   drawChamberCount(ctx, boxes.food, plan.food, pal);
@@ -854,7 +870,11 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
         syncModeUI();
         return null;
       }
-      return { ok: true, moving: easing || Boolean(res.moving) };
+      const at = (x, y, onTop) => {
+        const v3 = renderer3d.lastView;
+        return v3 && projectPoint(v3.mvp, x, -y, onTop ? v3.antSurfaceZ : v3.antTunnelZ);
+      };
+      return { ok: true, moving: easing || Boolean(res.moving), at };
     };
     if (typeof IntersectionObserver === "function") {
       try {
@@ -1027,7 +1047,9 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     return true;
   }
 
-  function drawFarmFrame({ now, world, stats0, stats1, antsBuf, antCount, isDark, reducedMotion, selectedId, selectedColony, version, maxDpr = 2, force }) {
+  function drawFarmFrame({ now, world, stats0, stats1, antsBuf, antCount, isDark,
+    reducedMotion, selectedId, selectedColony, version,
+    maxDpr = 2, force, secondLoads }) {
     const due = force || dirty || now - lastDrawMs >= REDRAW_INTERVAL_MS;
     if (due) {
       // Layout, counts and words: a few times a second is enough.
@@ -1037,7 +1059,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       size.height = Math.max(72, Math.round(rect.height));
       size.dpr = Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, maxDpr);
       countAntsAtHome(antsBuf, antCount, homeCounts);
-      Object.assign(shown, readColonyNest(selected ? stats1 : stats0, homeCounts[selected]));
+      Object.assign(shown, readColonyNest(selected ? stats1 : stats0, homeCounts[selected]), troubleCounts(lastFrame));
     }
     const reduced = Boolean(reducedMotion);
     lastReduced = reduced;
@@ -1073,6 +1095,15 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     seen.yaw = state3d.targetYaw;
     seen.pitch = state3d.targetPitch;
     nest.antCount = Math.min(NEST_ANTS_MAX, world.readNestAnts(selected, nest.ants));
+    // Two harvests: mark the ants whose load is the second food, for the pictures
+    if (secondLoads?.size) {
+      for (let o = 0; o < nest.antCount * NEST_ANT_STRIDE; o += NEST_ANT_STRIDE) {
+        if (secondLoads.has(nest.ants[o])) nest.ants[o + 4] |= SECOND_KIND;
+      }
+    }
+    const troubles = troublesOf(lastFrame);
+    nest.beetle = troubles.beetle;
+    nest.hurt = troubles.hurt;
     nest.now = now;
     nest.reducedMotion = reduced;
     nest.selectedId = chosen;
@@ -1088,6 +1119,21 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     }
     seen.moving = draw(canvas, size, shown) === true;
     return true;
+  }
+
+  const troublesOf = (state) => nestTroubles(state.fights, {
+    things: state.things, thingCount: state.thingCount, ants: state.antsBuf, antCount: state.antCount,
+  }, selected);
+
+  // For the counts in words: how many of this colony's ants in the nest are injured
+  function troubleCounts(state) {
+    const { beetle, hurt } = troublesOf(state);
+    let home = 0;
+    for (let i = 0; hurt.size && i < state.antCount; i++) {
+      const o = i * ANT_STRIDE;
+      if (state.antsBuf[o + 3] === 2 && hurt.has(state.antsBuf[o + 7])) home++;
+    }
+    return { beetle, hurt: home };
   }
 
   function drawFrame(state) {
@@ -1115,7 +1161,9 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     dirty = false;
 
     countAntsAtHome(antsBuf, antCount, homeCounts);
-    const colony = { index: selected, dark: isDark, ...readColonyNest(selected ? stats1 : stats0, homeCounts[selected]) };
+    const colony = {
+      index: selected, dark: isDark, ...readColonyNest(selected ? stats1 : stats0, homeCounts[selected]), ...troubleCounts(state),
+    };
     // The counts in words, for those who do not see the picture
     const summary = formatNestSummary(selected ? "Colony B" : "Colony A", colony);
     if (summary !== lastSummary) {
@@ -1129,7 +1177,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       height: Math.max(72, Math.round(rect.height)),
       dpr: Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, state.maxDpr ?? 2),
     };
-    const stateKey = [box.width, box.height, box.dpr, selected, isDark, colony.stored, colony.eggs, colony.larvae, colony.pupae, colony.atHome].join();
+    const stateKey = [box.width, box.height, box.dpr, selected, isDark, colony.stored, colony.eggs, colony.larvae, colony.pupae, colony.atHome, colony.beetle, colony.hurt].join();
     if (!mustDraw && stateKey === lastStateKey) return false;
     lastStateKey = stateKey;
     draw(canvas, box, colony);
