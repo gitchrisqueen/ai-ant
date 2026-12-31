@@ -1,0 +1,886 @@
+namespace antcore
+
+// Key 45: new colonies on the same map (docs/contract.md, "Founding"; docs/founding.md). With the key at 0
+// nothing here runs. A colony lives in a slot; its number is never used again.
+
+priv const SLOTS: u64 = 8
+priv const FAMILY_MAX: u32 = 256
+priv const FAMILY_FIELDS: u64 = 8
+// Breadcrumbs of a walking queen: one every 2 ticks, the last 128.
+priv const PATH_POINTS: u64 = 128
+priv const FOUND_OFF: u32 = 0
+priv const FOUND_WORKERS: u32 = 2
+
+priv const STATE_MOVE: u8 = 3
+
+priv const QUEEN_NONE: u8 = 0
+priv const QUEEN_LAYING: u8 = 1
+priv const QUEEN_WALKING: u8 = 2
+
+priv const WALK_ROAM: u8 = 0
+priv const WALK_TO_SPOT: u8 = 1
+priv const WALK_HOME: u8 = 2
+
+// A queen is raised with this many adults and this much stored food, this long after founding.
+priv const RAISE_ADULTS: u32 = 300
+priv const RAISE_STORE: f64 = 150.0
+priv const FIRST_ROUND: u32 = 7200
+priv const NEXT_ROUND: u32 = 5400
+priv const RAISE_TICKS: u32 = 1200
+priv const QUEEN_COST: f64 = 10.0
+priv const PARTY_MIN: u32 = 40
+// The queen's life: 10 to 15 minutes.
+priv const QUEEN_LIFE: u32 = 18000
+priv const QUEEN_LIFE_SPAN: u32 = 9000
+priv const HEIR_ADULTS: u32 = 100
+priv const HEIR_STORE: f64 = 50.0
+// The walk.
+priv const QUEEN_SPEED: f32 = 0.8
+priv const LOOK_EVERY: u32 = 60
+priv const WALK_TICKS: u32 = 1800
+priv const NEST_APART: f32 = 200.0
+priv const WALL_APART: f32 = 40.0
+priv const SPIDER_APART: f32 = 100.0
+priv const SCENT_LIMIT: f32 = 0.05
+priv const FOOD_NEAR: f32 = 150.0
+priv const GOOD_SPOTS: u32 = 3
+// Where an empty slot keeps its nest: far from every point of the field.
+priv const NOWHERE: f32 = -10_000.0
+
+priv struct Found {
+    mode: u32
+    // Colonies at ant_new.
+    start: u32
+    // Founding draws only from here.
+    rng: u32
+    next_number: u32
+    used: [bool; 8]
+    number: [u32; 8]
+    mother: [u32; 8]
+    brain: [u32; 8]
+    founded: [u32; 8]
+    // Tick from which the next queen may be raised, and ticks left of the one being raised.
+    round: [u32; 8]
+    raising: [u32; 8]
+    queen: [u8; 8]
+    queen_ends: [u32; 8]
+    // The walking queen.
+    qx: [f32; 8]
+    qy: [f32; 8]
+    qh: [f32; 8]
+    walk_start: [u32; 8]
+    walk_mode: [u8; 8]
+    spots: [u32; 8]
+    spot_x: [f32; 8]
+    spot_y: [f32; 8]
+    // Tick of digging in: stragglers that have not arrived 10 s later forage from where they are.
+    dug_in: [u32; 8]
+    // What the split that started this colony moved, as counted when it happened.
+    left: [u32; 8]
+    carried: [f32; 8]
+    mother_adults: [[u32; 2]; 8]
+    mother_food: [[f32; 2]; 8]
+    path: Vec<f32>
+    // Every colony ever, FAMILY_FIELDS numbers each.
+    family: Vec<f32>
+}
+
+priv fn found_new(seed: u32, colonies: u32, brain0: u32, brain1: u32) -> Found {
+    let brain: [u32; 8] = [brain1; 8]
+    brain[0] = brain0
+    Found {
+        mode: FOUND_OFF
+        start: colonies
+        rng: mix32(seed ^ 0xF0D1_5EEDu32)
+        next_number: 1u32
+        used: [false; 8]
+        number: [0u32; 8]
+        mother: [0u32; 8]
+        brain
+        founded: [0u32; 8]
+        round: [0u32; 8]
+        raising: [0u32; 8]
+        queen: [0u8; 8]
+        queen_ends: [0u32; 8]
+        qx: [0.0f32; 8]
+        qy: [0.0f32; 8]
+        qh: [0.0f32; 8]
+        walk_start: [0u32; 8]
+        walk_mode: [0u8; 8]
+        spots: [0u32; 8]
+        spot_x: [0.0f32; 8]
+        spot_y: [0.0f32; 8]
+        dug_in: [0u32; 8]
+        left: [0u32; 8]
+        carried: [0.0f32; 8]
+        mother_adults: [[0u32; 2]; 8]
+        mother_food: [[0.0f32; 2]; 8]
+        path: Vec.filled<f32>(0u64, 0.0f32)
+        family: Vec.filled<f32>(0u64, 0.0f32)
+    }
+}
+
+priv fn colony_brain(w: World, c: u32) -> u32 {
+    if w.found.mode == FOUND_OFF {
+        if c == 0u32 { w.brain0 } else { w.brain1 }
+    } else {
+        w.found.brain[c.to_u64()]
+    }
+}
+
+// An empty slot: nothing is read from it.
+priv fn found_empty(w: World, c: u32) -> bool {
+    w.found.mode != FOUND_OFF && c.to_u64() < SLOTS && !w.found.used[c.to_u64()]
+}
+
+priv fn may_lay(w: World, c: u64) -> bool {
+    w.found.mode == FOUND_OFF || w.found.queen[c] == QUEEN_LAYING
+}
+
+priv fn found_draw(mut w: World) -> u32 {
+    w.found.rng = world_rng_next(w.found.rng)
+    w.found.rng
+}
+
+priv fn queen_life(mut w: World) -> u32 {
+    w.tick + QUEEN_LIFE + found_draw(mut w) % QUEEN_LIFE_SPAN
+}
+
+priv fn family_set(mut w: World, number: u32, field: u64, value: f32) {
+    if number == 0u32 || number > FAMILY_MAX { return }
+    w.found.family[(number - 1u32).to_u64() * FAMILY_FIELDS + field] = value
+}
+
+// number, mother, mate's colony, founded tick, ended tick, way, queens, most adults
+priv fn family_begin(mut w: World, c: u64, mate: u32, way: u32) {
+    let number = w.found.number[c]
+    family_set(mut w, number, 0u64, number.to_f32())
+    family_set(mut w, number, 1u64, w.found.mother[c].to_f32())
+    family_set(mut w, number, 2u64, mate.to_f32())
+    family_set(mut w, number, 3u64, w.tick.to_f32())
+    family_set(mut w, number, 4u64, -1.0f32)
+    family_set(mut w, number, 5u64, way.to_f32())
+    family_set(mut w, number, 6u64, 1.0f32)
+}
+
+priv fn resized(old: Vec<f32>, len: u64) -> Vec<f32> {
+    let out = Vec.filled<f32>(len, 0.0f32)
+    let keep = if old.len() < len { old.len() } else { len }
+    for i in 0u64..keep {
+        out[i] = old[i]
+    }
+    out
+}
+
+// Key 45, only before the first step: 0 off, 2 a nest splits and a queen leaves with workers.
+priv fn found_set(mut w: World, value: f32) -> bool {
+    if w.tick != 0u32 || (value != 0.0f32 && value != 2.0f32) { return false }
+    let mode = value.to_u32()
+    if mode == w.found.mode { return true }
+    let slots = if mode == FOUND_OFF { w.found.start } else { SLOTS.to_u32() }
+    w.colonies = slots
+    w.found.mode = mode
+    let cells = slots.to_u64() * 2u64 * w.plane_len
+    w.field = Vec.filled<f32>(cells, 0.0f32)
+    w.field_tmp = Vec.filled<f32>(cells, 0.0f32)
+    let genes = resized(w.founder_genes, slots.to_u64() * GENES)
+    w.founder_genes = genes
+    let queens = resized(w.queen_genes, slots.to_u64() * QUEEN_FLOATS)
+    w.queen_genes = queens
+    let on = mode != FOUND_OFF
+    for c in w.found.start.to_u64()..SLOTS {
+        w.nest_x[c] = NOWHERE
+        w.nest_y[c] = NOWHERE
+        w.food_stored[c] = 0.0f64
+    }
+    // A world of one colony keeps its unused second nest as ant_new made it.
+    if !on && w.found.start == 1u32 {
+        w.nest_x[1] = w.w_f * 0.75f32
+        w.nest_y[1] = w.h_f * 0.5f32
+        w.food_stored[1] = 200.0f64
+    }
+    w.found.path = Vec.filled<f32>(if on { SLOTS * PATH_POINTS * 2u64 } else { 0u64 }, 0.0f32)
+    w.found.family = Vec.filled<f32>(if on { FAMILY_MAX.to_u64() * FAMILY_FIELDS } else { 0u64 }, 0.0f32)
+    w.found.used = [false; 8]
+    w.found.queen = [0u8; 8]
+    w.found.number = [0u32; 8]
+    w.found.next_number = 1u32
+    w.found.rng = mix32(w.seed ^ 0xF0D1_5EEDu32)
+    if on {
+        for c in 0u64..w.found.start.to_u64() {
+            w.found.used[c] = true
+            w.found.number[c] = w.found.next_number
+            w.found.next_number += 1u32
+            w.found.queen[c] = QUEEN_LAYING
+            w.found.queen_ends[c] = queen_life(mut w)
+            w.found.round[c] = FIRST_ROUND
+            family_begin(mut w, c, 0u32, 0u32)
+        }
+    }
+    // The nests under the ground are sized by the slots.
+    if w.dig.mode != DIG_OFF {
+        let dig = w.dig.mode
+        let walk = w.dig.walk
+        let room = w.dig.room
+        dig_start(mut w, dig)
+        w.dig.walk = walk
+        if room { dig_room(mut w) }
+    }
+    true
+}
+
+// ---- Scent ----
+
+// Each slot takes its turn every 4th tick: keep^4 and a spread of 0.108. Other planes stay as they are.
+priv fn found_fade(mut w: World) {
+    let k = 1.0f32 - 0.02f32 * w.scent_fade
+    let keep = k * k * k * k
+    for c in 0u64..SLOTS {
+        if !w.found.used[c] || (w.tick.to_u64() + c) % 4u64 != 0u64 { continue }
+        for channel in 0u64..2u64 {
+            let p = c * 2u64 + channel
+            spread_plane(mut w, p, keep, 0.108f32)
+            let off = p * w.plane_len
+            for i in 0u64..w.plane_len {
+                w.field[off + i] = w.field_tmp[off + i]
+            }
+        }
+    }
+}
+
+// The strongest food scent of any other colony at (x, y).
+priv fn found_foreign(w: World, own: u64, x: f32, y: f32) -> f32 {
+    let best = 0.0f32
+    for c in 0u64..SLOTS {
+        if c == own || !w.found.used[c] { continue }
+        let v = sample_scent(w, c * 2u64 * w.plane_len, x, y)
+        if v > best { best = v }
+    }
+    best
+}
+
+// ---- The column ----
+
+priv fn open_step(w: World, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
+    bx >= 4.0f32 && by >= 4.0f32 && bx <= w.w_f - 4.0f32 && by <= w.h_f - 4.0f32
+        && (w.wall_count == 0u32 || !path_blocked(w, ax, ay, bx, by))
+}
+
+// A step of `far` from (x, y) towards `heading`, turning aside from walls and edges. (heading, x, y),
+// with the place unchanged if every way is shut.
+priv fn found_step(w: World, x: f32, y: f32, heading: f32, far: f32) -> (f32, f32, f32) {
+    let turns: [f32; 9] = [0.0f32, 0.5f32, -0.5f32, 1.0f32, -1.0f32, 1.6f32, -1.6f32, 2.4f32, -2.4f32]
+    for t in 0u64..9u64 {
+        let h = wrap_tau(heading + turns[t])
+        let ti = trig_index(h)
+        let nx = x + w.cos_lut[ti] * far
+        let ny = y + w.sin_lut[ti] * far
+        if open_step(w, x, y, nx, ny) { return (h, nx, ny) }
+    }
+    (wrap_tau(heading + std.f32.PI), x, y)
+}
+
+// An ant on the move (state 3): behind the walking queen, on her breadcrumbs, or the last way into a nest.
+priv fn found_follow(mut w: World, i: u64, temp_rate: f32) {
+    let c = w.ant_colony[i].to_u64()
+    let x = w.ant_x[i]
+    let y = w.ant_y[i]
+    w.ant_act_scent[i] = 0.0f32
+    w.ant_near_food[i] = -1i16
+    w.ant_fresh[i] = 1.0f32
+    let walking = w.found.queen[c] == QUEEN_WALKING
+    let tx = w.nest_x[c]
+    let ty = w.nest_y[c]
+    if walking {
+        // How far behind the queen it walks, and how far to the side, come from its id.
+        let mix = mix32(w.ant_id[i])
+        let lag = 15u32 + mix % 120u32
+        let since = w.tick - w.found.walk_start[c]
+        let at = if since > lag { since - lag } else { 0u32 }
+        let point = c * PATH_POINTS * 2u64 + ((at / 2u32).to_u64() % PATH_POINTS) * 2u64
+        tx = w.found.path[point] + ((mix >> 8u32) % 9u32).to_f32() - 4.0f32
+        ty = w.found.path[point + 1u64] + ((mix >> 12u32) % 9u32).to_f32() - 4.0f32
+    }
+    let dx = tx - x
+    let dy = ty - y
+    let dist = (dx * dx + dy * dy).sqrt()
+    if !walking && (dist <= NEST_RADIUS * 0.75f32 || w.tick >= w.found.dug_in[c] + 300u32) {
+        w.ant_state[i] = if dist <= NEST_RADIUS { STATE_NEST } else { STATE_SEARCH }
+        return
+    }
+    if dist < 0.5f32 { return }
+    let speed = (0.55f32 + 1.75f32 * w.ant_genes[i * GENES]) * temp_rate
+    let far = if dist < speed { dist } else { speed }
+    let (h, nx, ny) = found_step(w, x, y, wrap_tau(dy.atan2(dx)), far)
+    let ti = trig_index(h)
+    w.ant_x[i] = nx
+    w.ant_y[i] = ny
+    w.ant_heading[i] = h
+    w.ant_dir_x[i] = w.cos_lut[ti]
+    w.ant_dir_y[i] = w.sin_lut[ti]
+}
+
+// ---- Nests under the ground ----
+
+// Puts `loads` loads into the room of slot `c`, where there is still space (key 32).
+priv fn found_dig_load(mut w: World, c: u64, loads: u32) {
+    if !w.dig.room { return }
+    let base = c * NEST_CELLS
+    let rest = loads
+    for y in 49u64..54u64 {
+        for x in 89u64..104u64 {
+            let i = base + y * NEST_COLS + x
+            while rest > 0u32 && w.dig.food[i] < FOOD_ROOM {
+                w.dig.food[i] += 1u8
+                rest -= 1u32
+            }
+        }
+    }
+}
+
+// A new nest in slot `c`: fresh soil, the starter shaft, and the food the party brought.
+priv fn found_dig_nest(mut w: World, c: u64, loads: u32) {
+    if w.dig.mode == DIG_OFF { return }
+    let base = c * NEST_CELLS
+    for i in 0u64..NEST_CELLS {
+        w.dig.cell[base + i] = if i < NEST_SURFACE * NEST_COLS { CELL_AIR } else { CELL_SOIL }
+        w.dig.way[base + i] = WAY_FAR
+        w.dig.dug_at[base + i] = 0u32
+        w.dig.occ[base + i] = 0u8
+        if w.dig.room { w.dig.food[base + i] = 0u8 }
+    }
+    for x in 0u64..NEST_COLS {
+        w.dig.pile[c * NEST_COLS + x] = 0u8
+    }
+    for y in 0u64..5u64 {
+        for x in NEST_ENTRANCE - 1u64..NEST_ENTRANCE + 2u64 {
+            let i = base + (NEST_SURFACE + y) * NEST_COLS + x
+            w.dig.cell[i] = CELL_OPEN
+            w.dig.way[i] = y.to_u16()
+        }
+    }
+    w.dig.rng[c] = mix32(w.seed ^ 0xD16D_16D1u32 ^ mix32(w.found.number[c]))
+    w.dig.dug[c] = 0u32
+    w.dig.gone[c] = 0u32
+    w.dig.walkers[c] = 0u32
+    if w.dig.room {
+        for y in 49u64..54u64 {
+            for x in 89u64..104u64 {
+                let i = base + y * NEST_COLS + x
+                let side = if x < NEST_ENTRANCE { NEST_ENTRANCE - x } else { x - NEST_ENTRANCE }
+                let down = y - 48u64
+                let far = if side > down + 1u64 { side - 1u64 } else { down }
+                w.dig.cell[i] = CELL_OPEN
+                w.dig.way[i] = 4u16 + far.to_u16()
+            }
+        }
+        found_dig_load(mut w, c, loads)
+    }
+}
+
+// ---- Queens ----
+
+// One egg cell of the queen in slot `c`, from her two sets.
+priv fn egg_cell(mut w: World, c: u64, mut cell: [f32; 72]) {
+    let a = c * QUEEN_FLOATS
+    let b = a + GENES
+    w.found.rng = inherit(
+        w.queen_genes.view_of()[a..a + GENES],
+        w.queen_genes.view_of()[b..b + GENES],
+        w.mutation_rate,
+        mut cell,
+        w.found.rng,
+    )
+}
+
+// A daughter of the queen in `mother` becomes queen of slot `c`: her A is an egg cell, her B the mother's
+// mate. Her mate is a male of another colony, drawn by adults, or a stranger. Returns his colony number.
+priv fn new_queen(mut w: World, mother: u64, c: u64, adults: [u32; 8]) -> u32 {
+    let cell: [f32; 72] = [0.0f32; 72]
+    egg_cell(mut w, mother, mut cell)
+    let from = mother * QUEEN_FLOATS + 2u64 * GENES
+    let theirs: [f32; 72] = [0.0f32; 72]
+    for k in 0u64..GENES {
+        theirs[k] = w.queen_genes[from + k]
+    }
+    let total = 0u32
+    for o in 0u64..SLOTS {
+        if o != mother && o != c && w.found.used[o] && w.found.queen[o] != QUEEN_NONE { total += adults[o] }
+    }
+    let male: [f32; 72] = [0.0f32; 72]
+    let mate = 0u32
+    if total > 0u32 {
+        let pick = found_draw(mut w) % total
+        for o in 0u64..SLOTS {
+            if o == mother || o == c || !w.found.used[o] || w.found.queen[o] == QUEEN_NONE { continue }
+            if pick < adults[o] {
+                egg_cell(mut w, o, mut male)
+                mate = w.found.number[o]
+                break
+            }
+            pick -= adults[o]
+        }
+    } else {
+        w.found.rng = founder(w.found.brain[mother], mut male, w.found.rng)
+    }
+    let base = c * QUEEN_FLOATS
+    for k in 0u64..GENES {
+        w.queen_genes[base + k] = cell[k]
+        w.queen_genes[base + GENES + k] = theirs[k]
+        w.queen_genes[base + 2u64 * GENES + k] = male[k]
+    }
+    mate
+}
+
+priv fn free_slot(w: World) -> u64 {
+    for c in 0u64..SLOTS {
+        if !w.found.used[c] { return c }
+    }
+    SLOTS
+}
+
+// How far ant `i` is from its nest, squared.
+priv fn from_home2(w: World, i: u64) -> f32 {
+    let c = w.ant_colony[i].to_u64()
+    let dx = w.ant_x[i] - w.nest_x[c]
+    let dy = w.ant_y[i] - w.nest_y[c]
+    dx * dx + dy * dy
+}
+
+priv fn may_follow(w: World, i: u64, mother: u64) -> bool {
+    w.ant_colony[i].to_u64() == mother && (w.ant_state[i] == STATE_NEST || w.ant_state[i] == STATE_SEARCH)
+}
+
+// The queen walks out. A fifth of the adults, at least 40, follow her with 1 food each: those in the nest
+// first, then the nearest rings. Returns the new slot, or SLOTS with no slot, too few ants or too little food.
+priv fn split(mut w: World, mother: u64, adults: [u32; 8]) -> u64 {
+    let c = free_slot(w)
+    if c >= SLOTS || w.found.next_number > FAMILY_MAX { return SLOTS }
+    let fifth = adults[mother] / 5u32
+    let want = if fifth > PARTY_MIN { fifth } else { PARTY_MIN }
+    let food = w.food_stored[mother]
+    if food < want.to_f64() { want = food.to_u32() }
+    let able = 0u32
+    for i in 0u64..w.alive.to_u64() {
+        if may_follow(w, i, mother) { able += 1u32 }
+    }
+    if able < want { want = able }
+    // The mother keeps at least as many as leave.
+    if want < PARTY_MIN || adults[mother] < 2u32 * want { return SLOTS }
+
+    w.found.used[c] = true
+    w.found.number[c] = w.found.next_number
+    w.found.next_number += 1u32
+    w.found.mother[c] = w.found.number[mother]
+    w.found.brain[c] = w.found.brain[mother]
+    let mate = new_queen(mut w, mother, c, adults)
+    w.found.founded[c] = w.tick
+    w.found.raising[c] = 0u32
+    w.found.queen[c] = QUEEN_WALKING
+    w.found.queen_ends[c] = queen_life(mut w)
+    w.outside_share[c] = w.outside_share[mother]
+    w.scent_strength[c] = w.scent_strength[mother]
+    w.brood_feed[c] = w.brood_feed[mother]
+    w.has_founder[c] = false
+    w.total_births[c] = 0u32
+    w.total_deaths[c] = 0u32
+    w.old_age_deaths[c] = 0u32
+    w.adult_ticks[c] = 0u64
+    w.highest_gen[c] = 0u32
+    w.total_delivered[c] = 0.0f64
+    w.lay_timer[c] = 0.0f64
+    w.waiting[c] = 0u32
+
+    let hx = w.nest_x[mother]
+    let hy = w.nest_y[mother]
+    w.found.qx[c] = hx
+    w.found.qy[c] = hy
+    w.found.qh[c] = rng_u01(found_draw(mut w)) * std.f32.TAU
+    w.found.walk_start[c] = w.tick + 1u32
+    w.found.walk_mode[c] = WALK_ROAM
+    w.found.spots[c] = 0u32
+    for p in 0u64..PATH_POINTS {
+        w.found.path[c * PATH_POINTS * 2u64 + p * 2u64] = hx
+        w.found.path[c * PATH_POINTS * 2u64 + p * 2u64 + 1u64] = hy
+    }
+    w.nest_x[c] = hx
+    w.nest_y[c] = hy
+
+    // Three rings, so that the ants at home go first.
+    let ring: [f32; 3] = [NEST_RADIUS * NEST_RADIUS, 150.0f32 * 150.0f32, 1.0e12f32]
+    let gone = 0u32
+    for r in 0u64..3u64 {
+        let limit = ring[r]
+        for i in 0u64..w.alive.to_u64() {
+            if gone >= want { break }
+            if !may_follow(w, i, mother) || from_home2(w, i) > limit { continue }
+            if w.dig.mode != DIG_OFF {
+                dig_leave(mut w.dig, i, mother)
+                w.dig.ant_flags[i] = 0u8
+            }
+            w.ant_colony[i] = c.to_u8()
+            w.ant_state[i] = STATE_MOVE
+            w.ant_wall_side[i] = 0i8
+            w.ant_wall_timer[i] = 0u8
+            gone += 1u32
+        }
+    }
+    let carried = gone.to_f64()
+    w.food_stored[mother] -= carried
+    w.food_stored[c] = carried
+    w.total_births[c] = gone
+    w.found.left[c] = gone
+    w.found.carried[c] = carried.to_f32()
+    let after = 0u32
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_colony[i].to_u64() == mother { after += 1u32 }
+    }
+    w.found.mother_adults[c] = [adults[mother], after]
+    w.found.mother_food[c] = [food.to_f32(), w.food_stored[mother].to_f32()]
+    family_begin(mut w, c, mate, FOUND_WORKERS)
+    c
+}
+
+// The slot is free again: its scent goes, and its store lies on the ground as a heap.
+priv fn end_colony(mut w: World, c: u64) {
+    family_set(mut w, w.found.number[c], 4u64, w.tick.to_f32())
+    let t = 0u64
+    while t < w.thing_count.to_u64() {
+        if w.thing_kind[t] == THING_NEST && w.thing_colony[t] == c.to_i8() {
+            remove_thing_at(mut w, t)
+            continue
+        }
+        t += 1u64
+    }
+    let store = w.food_stored[c]
+    let heap = store.to_u32().to_f32()
+    if heap >= 1.0f32 && add_thing(mut w, THING_FOOD, w.nest_x[c], w.nest_y[c], heap, -1i8) {
+        // The same food as before, not new food.
+        w.food_added -= heap.to_f64()
+        w.food_lost += store - heap.to_f64()
+    } else {
+        w.food_lost += store
+    }
+    w.food_stored[c] = 0.0f64
+    for i in c * 2u64 * w.plane_len..(c * 2u64 + 2u64) * w.plane_len {
+        w.field[i] = 0.0f32
+        w.field_tmp[i] = 0.0f32
+    }
+    for k in 0u64..QUEEN_FLOATS {
+        w.queen_genes[c * QUEEN_FLOATS + k] = 0.0f32
+    }
+    w.nest_x[c] = NOWHERE
+    w.nest_y[c] = NOWHERE
+    w.found.used[c] = false
+    w.found.queen[c] = QUEEN_NONE
+    w.found.raising[c] = 0u32
+}
+
+// ---- The walk ----
+
+// A nest may be dug where the queen of slot `c` stands: no nest, wall, edge, spider or scent near.
+priv fn good_ground(w: World, c: u64) -> bool {
+    let x = w.found.qx[c]
+    let y = w.found.qy[c]
+    if x < WALL_APART || y < WALL_APART || x > w.w_f - WALL_APART || y > w.h_f - WALL_APART { return false }
+    for o in 0u64..SLOTS {
+        if o == c || !w.found.used[o] || w.found.queen[o] == QUEEN_WALKING { continue }
+        let dx = x - w.nest_x[o]
+        let dy = y - w.nest_y[o]
+        if dx * dx + dy * dy < NEST_APART * NEST_APART { return false }
+    }
+    for wi in 0u64..w.wall_count.to_u64() {
+        let ti = w.wall_indices[wi].to_u64()
+        let dx = x - w.thing_x[ti]
+        let dy = y - w.thing_y[ti]
+        let r = w.thing_size[ti] + WALL_APART
+        if dx * dx + dy * dy < r * r { return false }
+    }
+    for s in 0u64..w.spider.count {
+        let dx = x - w.spider.x[s]
+        let dy = y - w.spider.y[s]
+        if dx * dx + dy * dy < SPIDER_APART * SPIDER_APART { return false }
+    }
+    for o in 0u64..SLOTS {
+        if !w.found.used[o] { continue }
+        for channel in 0u64..2u64 {
+            if sample_scent(w, (o * 2u64 + channel) * w.plane_len, x, y) > SCENT_LIMIT { return false }
+        }
+    }
+    true
+}
+
+priv fn food_close(w: World, x: f32, y: f32) -> bool {
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] != THING_FOOD || w.thing_size[t] < 1.0f32 { continue }
+        let dx = x - w.thing_x[t]
+        let dy = y - w.thing_y[t]
+        let r = FOOD_NEAR + w.thing_radius[t]
+        if dx * dx + dy * dy <= r * r { return true }
+    }
+    false
+}
+
+priv fn dig_in(mut w: World, c: u64, x: f32, y: f32) {
+    w.nest_x[c] = x
+    w.nest_y[c] = y
+    w.found.queen[c] = QUEEN_LAYING
+    w.found.dug_in[c] = w.tick
+    w.found.round[c] = w.tick + FIRST_ROUND
+    let _ = add_thing(mut w, THING_NEST, x, y, NEST_RADIUS, c.to_i8())
+    let loads = w.food_stored[c].to_u32()
+    found_dig_nest(mut w, c, loads)
+}
+
+// The group found no spot: it walks home and is part of its mother's colony again.
+priv fn rejoin(mut w: World, c: u64, mother: u64) {
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_colony[i].to_u64() == c {
+            w.ant_colony[i] = mother.to_u8()
+            w.total_births[c] -= 1u32
+        }
+    }
+    let food = w.food_stored[c]
+    w.food_stored[mother] += food
+    w.food_stored[c] = 0.0f64
+    found_dig_load(mut w, mother, food.to_u32())
+    w.found.dug_in[mother] = w.tick
+    end_colony(mut w, c)
+}
+
+priv fn mother_slot(w: World, c: u64) -> u64 {
+    for o in 0u64..SLOTS {
+        if o != c && w.found.used[o] && w.found.number[o] == w.found.mother[c] { return o }
+    }
+    SLOTS
+}
+
+priv fn walk_queen(mut w: World, c: u64, temp_rate: f32) {
+    if w.tick < w.found.walk_start[c] { return }
+    let since = w.tick - w.found.walk_start[c]
+    let x = w.found.qx[c]
+    let y = w.found.qy[c]
+    let h = w.found.qh[c]
+    let home = mother_slot(w, c)
+    if w.found.walk_mode[c] == WALK_HOME && home >= SLOTS {
+        // Nothing to go back to.
+        dig_in(mut w, c, x, y)
+        return
+    }
+    if w.found.walk_mode[c] == WALK_ROAM {
+        h = wrap_tau(h + (rng_u01(found_draw(mut w)) - 0.5f32) * 0.2f32)
+        // Away from the nests that are too near, and back from the edges.
+        let px = 0.0f32
+        let py = 0.0f32
+        for o in 0u64..SLOTS {
+            if o == c || !w.found.used[o] || w.found.queen[o] == QUEEN_WALKING { continue }
+            let dx = x - w.nest_x[o]
+            let dy = y - w.nest_y[o]
+            let d = (dx * dx + dy * dy).sqrt()
+            if d < NEST_APART + 20.0f32 && d > 1.0f32 {
+                px += dx / d
+                py += dy / d
+            }
+        }
+        if x < 60.0f32 { px += 2.0f32 }
+        if x > w.w_f - 60.0f32 { px -= 2.0f32 }
+        if y < 60.0f32 { py += 2.0f32 }
+        if y > w.h_f - 60.0f32 { py -= 2.0f32 }
+        if px != 0.0f32 || py != 0.0f32 {
+            let off = wrap_tau(py.atan2(px) - h)
+            if off > std.f32.PI { off -= std.f32.TAU }
+            h = wrap_tau(h + clamp_f32(off, -0.1f32, 0.1f32))
+        }
+    } else {
+        let tx = if w.found.walk_mode[c] == WALK_HOME { w.nest_x[home] } else { w.found.spot_x[c] }
+        let ty = if w.found.walk_mode[c] == WALK_HOME { w.nest_y[home] } else { w.found.spot_y[c] }
+        let dx = tx - x
+        let dy = ty - y
+        // Another 60 s is enough to get anywhere: after that she digs where she is.
+        if dx * dx + dy * dy <= 4.0f32 || since >= 2u32 * WALK_TICKS {
+            if w.found.walk_mode[c] == WALK_HOME && dx * dx + dy * dy <= NEST_RADIUS * NEST_RADIUS {
+                rejoin(mut w, c, home)
+            } else {
+                dig_in(mut w, c, x, y)
+            }
+            return
+        }
+        h = wrap_tau(dy.atan2(dx))
+    }
+    let (nh, nx, ny) = found_step(w, x, y, h, QUEEN_SPEED * temp_rate)
+    w.found.qh[c] = nh
+    w.found.qx[c] = nx
+    w.found.qy[c] = ny
+    w.nest_x[c] = nx
+    w.nest_y[c] = ny
+    if since % 2u32 == 0u32 {
+        let point = c * PATH_POINTS * 2u64 + ((since / 2u32).to_u64() % PATH_POINTS) * 2u64
+        w.found.path[point] = nx
+        w.found.path[point + 1u64] = ny
+    }
+    if w.found.walk_mode[c] != WALK_ROAM || since == 0u32 { return }
+    if since % LOOK_EVERY == 0u32 && good_ground(w, c) {
+        w.found.spots[c] += 1u32
+        w.found.spot_x[c] = nx
+        w.found.spot_y[c] = ny
+        if w.found.spots[c] >= GOOD_SPOTS || food_close(w, nx, ny) {
+            dig_in(mut w, c, nx, ny)
+            return
+        }
+    }
+    if since >= WALK_TICKS {
+        w.found.walk_mode[c] = if w.found.spots[c] > 0u32 { WALK_TO_SPOT } else { WALK_HOME }
+    }
+}
+
+// ---- One tick ----
+
+// The end of a tick: nests that died, queens that died or are raised, and queens on the walk.
+priv fn found_tick(mut w: World, temp_rate: f32) {
+    if w.found.mode == FOUND_OFF { return }
+    let adults: [u32; 8] = [0u32; 8]
+    let brood: [u32; 8] = [0u32; 8]
+    for i in 0u64..w.alive.to_u64() {
+        adults[w.ant_colony[i].to_u64()] += 1u32
+    }
+    for b in 0u64..w.brood_count.to_u64() {
+        brood[w.brood_colony[b].to_u64()] += 1u32
+    }
+    for c in 0u64..SLOTS {
+        if !w.found.used[c] { continue }
+        if adults[c] == 0u32 && brood[c] == 0u32 {
+            end_colony(mut w, c)
+            continue
+        }
+        let number = w.found.number[c]
+        if number <= FAMILY_MAX {
+            let at = (number - 1u32).to_u64() * FAMILY_FIELDS + 7u64
+            if adults[c].to_f32() > w.found.family[at] { w.found.family[at] = adults[c].to_f32() }
+        }
+        if w.found.queen[c] == QUEEN_WALKING {
+            walk_queen(mut w, c, temp_rate)
+            continue
+        }
+        if w.found.queen[c] != QUEEN_LAYING { continue }
+        if w.tick >= w.found.queen_ends[c] {
+            w.found.raising[c] = 0u32
+            if adults[c] >= HEIR_ADULTS && w.food_stored[c] >= HEIR_STORE {
+                // A strong colony raises a daughter, who takes over.
+                w.food_stored[c] -= QUEEN_COST
+                w.food_eaten += QUEEN_COST
+                let _ = new_queen(mut w, c, c, adults)
+                w.found.queen_ends[c] = queen_life(mut w)
+                if number <= FAMILY_MAX {
+                    w.found.family[(number - 1u32).to_u64() * FAMILY_FIELDS + 6u64] += 1.0f32
+                }
+            } else {
+                w.found.queen[c] = QUEEN_NONE
+            }
+            continue
+        }
+        if w.found.raising[c] > 0u32 {
+            w.found.raising[c] -= 1u32
+            if w.found.raising[c] == 0u32 {
+                let daughter = split(mut w, c, adults)
+                if daughter < SLOTS {
+                    w.found.round[c] = w.tick + NEXT_ROUND
+                    // Counted again, for the slots that come after.
+                    adults[c] = w.found.mother_adults[daughter][1]
+                    adults[daughter] = w.found.left[daughter]
+                    brood[daughter] = 0u32
+                } else {
+                    // She waits, and they try again a second later.
+                    w.found.raising[c] = 30u32
+                }
+            }
+        } else if w.tick >= w.found.round[c] && adults[c] >= RAISE_ADULTS && w.food_stored[c] >= RAISE_STORE
+            && free_slot(w) < SLOTS && w.found.next_number <= FAMILY_MAX
+        {
+            w.food_stored[c] -= QUEEN_COST
+            w.food_eaten += QUEEN_COST
+            w.found.raising[c] = RAISE_TICKS
+        }
+    }
+}
+
+// ---- Reads and hash ----
+
+priv const NEST_RECORD_FLOATS: u64 = 16
+
+// Per used slot: slot, number, mother, x, y, queen stage, queen x, queen y, founded tick, ticks left of the
+// queen being raised, then what its split moved: ants, food, mother's adults before and after, mother's food
+// before and after.
+priv fn read_nests_into(w: World, mut out: [f32]) -> u32 {
+    if w.found.mode == FOUND_OFF { return 0u32 }
+    let n = 0u64
+    for c in 0u64..SLOTS {
+        if !w.found.used[c] || (n + 1u64) * NEST_RECORD_FLOATS > out.len() { continue }
+        let at = n * NEST_RECORD_FLOATS
+        let walking = w.found.queen[c] == QUEEN_WALKING
+        out[at] = c.to_f32()
+        out[at + 1u64] = w.found.number[c].to_f32()
+        out[at + 2u64] = w.found.mother[c].to_f32()
+        out[at + 3u64] = w.nest_x[c]
+        out[at + 4u64] = w.nest_y[c]
+        out[at + 5u64] = w.found.queen[c].to_f32()
+        out[at + 6u64] = if walking { w.found.qx[c] } else { w.nest_x[c] }
+        out[at + 7u64] = if walking { w.found.qy[c] } else { w.nest_y[c] }
+        out[at + 8u64] = w.found.founded[c].to_f32()
+        out[at + 9u64] = w.found.raising[c].to_f32()
+        out[at + 10u64] = w.found.left[c].to_f32()
+        out[at + 11u64] = w.found.carried[c]
+        out[at + 12u64] = w.found.mother_adults[c][0].to_f32()
+        out[at + 13u64] = w.found.mother_adults[c][1].to_f32()
+        out[at + 14u64] = w.found.mother_food[c][0]
+        out[at + 15u64] = w.found.mother_food[c][1]
+        n += 1u64
+    }
+    n.to_u32()
+}
+
+priv fn read_family_into(w: World, mut out: [f32]) -> u32 {
+    if w.found.mode == FOUND_OFF { return 0u32 }
+    let have = (w.found.next_number - 1u32).to_u64()
+    let cap = out.len() / FAMILY_FIELDS
+    let n = if have < cap { have } else { cap }
+    for i in 0u64..n * FAMILY_FIELDS {
+        out[i] = w.found.family[i]
+    }
+    n.to_u32()
+}
+
+priv fn found_hash(w: World, seed: u64) -> u64 {
+    let h = hash_u64(seed, 45u64)
+    h = hash_u64(h, w.found.mode.to_u64())
+    h = hash_u64(h, w.found.rng.to_u64())
+    h = hash_u64(h, w.found.next_number.to_u64())
+    for c in 0u64..SLOTS {
+        h = hash_u64(h, if w.found.used[c] { 1u64 } else { 0u64 })
+        h = hash_u64(h, w.found.number[c].to_u64())
+        h = hash_u64(h, w.found.mother[c].to_u64())
+        h = hash_u64(h, w.found.brain[c].to_u64())
+        h = hash_u64(h, w.found.founded[c].to_u64())
+        h = hash_u64(h, w.found.round[c].to_u64())
+        h = hash_u64(h, w.found.raising[c].to_u64())
+        h = hash_u64(h, w.found.queen[c].to_u64())
+        h = hash_u64(h, w.found.queen_ends[c].to_u64())
+        h = hash_f32(h, w.nest_x[c])
+        h = hash_f32(h, w.nest_y[c])
+        h = hash_f32(h, w.found.qx[c])
+        h = hash_f32(h, w.found.qy[c])
+        h = hash_f32(h, w.found.qh[c])
+        h = hash_u64(h, w.found.walk_start[c].to_u64())
+        h = hash_u64(h, w.found.walk_mode[c].to_u64())
+        h = hash_u64(h, w.found.spots[c].to_u64())
+        h = hash_f32(h, w.found.spot_x[c])
+        h = hash_f32(h, w.found.spot_y[c])
+        h = hash_u64(h, w.found.dug_in[c].to_u64())
+    }
+    for i in 0u64..w.found.path.len() {
+        h = hash_f32(h, w.found.path[i])
+    }
+    for i in 0u64..w.found.family.len() {
+        h = hash_f32(h, w.found.family[i])
+    }
+    h
+}

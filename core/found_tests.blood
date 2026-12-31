@@ -1,0 +1,100 @@
+namespace antcore
+
+// Key 45: new colonies (docs/contract.md, "Founding").
+
+// A colony of 400 with 500 food, ready to raise a queen on the first tick.
+priv fn ready_world() -> Option<World> {
+    let .Some(w) = world_new(7u32, 1024u32, 640u32, 2000u32, 1u32, 0u32, 0u32) else { return .None }
+    let ok = apply_set(mut w, 0u32, 45u32, 2.0f32) && apply_set(mut w, 0u32, 8u32, 400.0f32)
+    if !ok { return .None }
+    w.food_stored[0] = 500.0f64
+    w.food_added += 300.0f64
+    w.found.round[0] = 0u32
+    .Some(move w)
+}
+
+// Food on the ground, in jaws and in the stores, less what came in and was not eaten or lost.
+priv fn food_gap(w: World) -> f64 {
+    let held = 0.0f64
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] == THING_FOOD { held += w.thing_size[t].to_f64() }
+    }
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_state[i] == STATE_CARRY { held += 1.0f64 }
+    }
+    for c in 0u64..w.colonies.to_u64() {
+        held += w.food_stored[c]
+    }
+    let gap = held - (w.food_added - w.food_eaten - w.food_lost)
+    if gap < 0.0f64 { -gap } else { gap }
+}
+
+priv fn count_of(w: World, c: u64) -> u32 {
+    let n = 0u32
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_colony[i].to_u64() == c { n += 1u32 }
+    }
+    n
+}
+
+test "found: only 0 and 2, only before the first step, and off again keeps the hash" {
+    let a = ant_new(5u32, 1024u32, 640u32, 400u32, 1u32, 0u32, 0u32)
+    let off = ant_hash(a)
+    assert !ant_set(a, 0u32, 45u32, 1.0f32) && !ant_set(a, 0u32, 45u32, 3.0f32)
+    assert ant_set(a, 0u32, 45u32, 0.0f32) && ant_hash(a) == off
+    assert ant_set(a, 0u32, 45u32, 2.0f32) && ant_hash(a) != off
+    assert !ant_set(a, 1u32, 8u32, 50.0f32)
+    assert ant_set(a, 0u32, 45u32, 0.0f32) && ant_hash(a) == off
+    assert ant_step(a, 1u32) == 1u32
+    assert !ant_set(a, 0u32, 45u32, 2.0f32)
+    assert ant_free(a)
+}
+
+test "found: the party leaves with exactly its ants and food" {
+    let .Some(w) = ready_world() else {
+        assert false
+        return
+    }
+    step_one_tick(mut w)
+    assert w.found.raising[0] == 1200u32
+    w.found.raising[0] = 1u32
+    step_one_tick(mut w)
+    assert w.found.used[1] && w.found.queen[1] == QUEEN_WALKING
+    let left = w.found.left[1]
+    assert left >= 40u32 && count_of(w, 1u64) == left
+    assert w.found.mother_adults[1][0] - w.found.mother_adults[1][1] == left
+    assert w.found.carried[1] == left.to_f32()
+    assert food_gap(w) < 0.001f64
+}
+
+test "found: a walking group digs in, and food still adds up" {
+    let .Some(w) = ready_world() else {
+        assert false
+        return
+    }
+    step_one_tick(mut w)
+    w.found.raising[0] = 1u32
+    for _ in 0u32..4000u32 {
+        step_one_tick(mut w)
+        if w.found.used[1] && w.found.queen[1] == QUEEN_LAYING { break }
+    }
+    assert w.found.used[1] && w.found.queen[1] == QUEEN_LAYING
+    assert food_gap(w) < 0.01f64
+}
+
+test "found: a nest with nobody left ends, its store lies there, and the slot is free" {
+    let .Some(w) = ready_world() else {
+        assert false
+        return
+    }
+    step_one_tick(mut w)
+    let i = 0u64
+    while i < w.alive.to_u64() {
+        kill_ant_at(mut w, i)
+    }
+    w.brood_count = 0u32
+    step_one_tick(mut w)
+    assert !w.found.used[0] && w.found.number[0] == 1u32 && w.found.next_number == 2u32
+    assert w.food_stored[0] == 0.0f64
+    assert food_gap(w) < 0.01f64
+}

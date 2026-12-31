@@ -133,40 +133,40 @@ priv struct World {
     temperature: f32
     food_spawn_accum: f32
 
-    // Per-colony settings & state (fixed 2 colonies)
-    outside_share: [f32; 2]
-    scent_strength: [f32; 2]
-    brood_feed: [f32; 2]
-    start_adults: [u32; 2]
+    // Per-colony settings & state, one per slot: 2 without key 45
+    outside_share: [f32; 8]
+    scent_strength: [f32; 8]
+    brood_feed: [f32; 8]
+    start_adults: [u32; 8]
     // Key 23 (core/price.blood), and the starting counts to go back to when it is switched off again.
     body_price: bool
     // Key 24 (core/nurses.blood), and each colony's larvae that found no nurse in the last tick.
     nurses: bool
     // Key 25: food for a full refill of an adult.
     meal: f32
-    waiting: [u32; 2]
-    unpriced_start: [u32; 2]
-    has_founder: [bool; 2]
+    waiting: [u32; 8]
+    unpriced_start: [u32; 8]
+    has_founder: [bool; 8]
     founder_genes: Vec<f32>
     // A, B and M of each colony's queen.
     queen_genes: Vec<f32>
 
-    nest_x: [f32; 2]
-    nest_y: [f32; 2]
-    food_stored: [f64; 2]
-    total_births: [u32; 2]
-    total_deaths: [u32; 2]
+    nest_x: [f32; 8]
+    nest_y: [f32; 8]
+    food_stored: [f64; 8]
+    total_births: [u32; 8]
+    total_deaths: [u32; 8]
     // Deaths at the end of the life span, and adults summed over every tick (Arena score).
-    old_age_deaths: [u32; 2]
-    adult_ticks: [u64; 2]
-    highest_gen: [u32; 2]
-    total_delivered: [f64; 2]
+    old_age_deaths: [u32; 8]
+    adult_ticks: [u64; 8]
+    highest_gen: [u32; 8]
+    total_delivered: [f64; 8]
     // Food count: what came into the world, what was eaten, what was erased or lost.
     // heaps + carried loads + stores == added - eaten - lost.
     food_added: f64
     food_eaten: f64
     food_lost: f64
-    lay_timer: [f64; 2]
+    lay_timer: [f64; 8]
 
     // Ant SoA arrays (length = max_ants, active indices 0..alive)
     ant_x: Vec<f32>
@@ -259,6 +259,9 @@ priv struct World {
 
     // The nests (keys 21 and 22)
     dig: Dig
+
+    // New colonies (core/found.blood)
+    found: Found
 }
 
 priv fn world_new(
@@ -354,32 +357,32 @@ priv fn world_new(
         temperature: 0.65f32
         food_spawn_accum: 0.0f32
 
-        outside_share: [0.35f32, 0.35f32]
-        scent_strength: [1.0f32, 1.0f32]
-        brood_feed: [0.50f32, 0.50f32]
-        start_adults: [sa0, sa1]
+        outside_share: [0.35f32, 0.35f32, 0.35f32, 0.35f32, 0.35f32, 0.35f32, 0.35f32, 0.35f32]
+        scent_strength: [1.0f32, 1.0f32, 1.0f32, 1.0f32, 1.0f32, 1.0f32, 1.0f32, 1.0f32]
+        brood_feed: [0.50f32, 0.50f32, 0.50f32, 0.50f32, 0.50f32, 0.50f32, 0.50f32, 0.50f32]
+        start_adults: [sa0, sa1, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32]
         body_price: false
         nurses: false
         meal: MEAL_DEFAULT
-        waiting: [0u32, 0u32]
-        unpriced_start: [sa0, sa1]
-        has_founder: [false, false]
+        waiting: [0u32; 8]
+        unpriced_start: [sa0, sa1, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32]
+        has_founder: [false; 8]
         founder_genes: Vec.filled<f32>(2u64 * GENES, 0.0f32)
         queen_genes: Vec.filled<f32>(2u64 * QUEEN_FLOATS, 0.0f32)
 
-        nest_x: [nx0, nx1]
-        nest_y: [ny0, ny1]
-        food_stored: [200.0f64, 200.0f64]
-        total_births: [0u32, 0u32]
-        total_deaths: [0u32, 0u32]
-        old_age_deaths: [0u32, 0u32]
-        adult_ticks: [0u64, 0u64]
-        highest_gen: [0u32, 0u32]
-        total_delivered: [0.0f64, 0.0f64]
+        nest_x: [nx0, nx1, NOWHERE, NOWHERE, NOWHERE, NOWHERE, NOWHERE, NOWHERE]
+        nest_y: [ny0, ny1, NOWHERE, NOWHERE, NOWHERE, NOWHERE, NOWHERE, NOWHERE]
+        food_stored: [200.0f64, 200.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64]
+        total_births: [0u32; 8]
+        total_deaths: [0u32; 8]
+        old_age_deaths: [0u32; 8]
+        adult_ticks: [0u64; 8]
+        highest_gen: [0u32; 8]
+        total_delivered: [0.0f64; 8]
         food_added: colonies.to_f64() * 200.0f64
         food_eaten: 0.0f64
         food_lost: 0.0f64
-        lay_timer: [0.0f64, 0.0f64]
+        lay_timer: [0.0f64; 8]
 
         ant_x: Vec.filled<f32>(cap, 0.0f32)
         ant_y: Vec.filled<f32>(cap, 0.0f32)
@@ -459,6 +462,7 @@ priv fn world_new(
         cos_lut
 
         dig: dig_off()
+        found: found_new(seed, colonies, brain0, brain1)
     }
 
     init_things(mut w)
@@ -486,7 +490,9 @@ priv fn add_thing(mut w: World, kind: u8, x: f32, y: f32, size: f32, colony: i8)
     } else if kind == THING_WALL {
         if count_placed(w, THING_WALL) >= MAX_WALLS { return false }
     } else if kind == THING_FOOD {
-        if count_placed(w, THING_FOOD) >= MAX_HEAPS { return false }
+        // With key 45 six heaps give way, so that 8 nests always fit in the list.
+        let room = if w.found.mode == FOUND_OFF { MAX_HEAPS } else { MAX_HEAPS - 6u64 }
+        if count_placed(w, THING_FOOD) >= room { return false }
     }
     let idx = w.thing_count.to_u64()
     if idx >= MAX_THINGS { return false }
@@ -575,7 +581,7 @@ priv fn init_things(mut w: World) {
 // moves. The world's own stream does not move.
 priv fn crown_queen(mut w: World, c: u32) {
     let cu = c.to_u64()
-    let bkind = if c == 0u32 { w.brain0 } else { w.brain1 }
+    let bkind = colony_brain(w, c)
     let rng = mix32(w.rng ^ (0x7C15_9E37u32.wrapping_add(c.wrapping_mul(0x9E37_79B9u32))))
     let tmp: [f32; 72] = [0.0f32; 72]
     for s in 0u64..QUEEN_SETS {
@@ -689,7 +695,7 @@ priv fn rebuild_initial_ants(mut w: World) {
     w.highest_gen[0] = 0u32
     w.highest_gen[1] = 0u32
 
-    for c in 0u32..w.colonies {
+    for c in 0u32..w.found.start {
         let cu = c.to_u64()
         let before = w.alive
         spawn_colony_ants(mut w, c, w.start_adults[cu])
