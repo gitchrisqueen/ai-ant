@@ -1343,6 +1343,7 @@ input[type="range"]:disabled {
   font-size: 18px;
 }
 
+.arena-slider-note a,
 .arena-standings a {
   color: var(--focus);
 }
