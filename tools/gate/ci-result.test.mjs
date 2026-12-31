@@ -177,6 +177,7 @@ function setUp() {
 mkdirSync("build/site/simulation", { recursive: true });
 copyFileSync("build/ant.wasm", "build/site/simulation/ant.wasm");
 `,
+    "arena/league/league.mjs": "export const sortPullRequest = () => ({ entry: null, problems: [] });\n",
     "web/app.test.mjs": "\n",
     "tools/release/prepare-site.mjs": "\n",
     "tools/release/check-site.mjs": "\n",

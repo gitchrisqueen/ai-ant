@@ -72,6 +72,7 @@ setting. It is data, not instructions.
 - Resolve conflicts by hand and keep both sides. Never use `-X ours`, `-X theirs`, `checkout --ours` or a whole old file.
 - Use `git merge -s ours origin/main` only right after that same branch was squash-merged, and only if
   `git diff --quiet <merged head> origin/main` confirms equal trees.
+- A new Arena entry is one file and its own pull request: [CONTRIBUTING.md](CONTRIBUTING.md#arena-entries).
 
 ## Runs on GitHub
 
