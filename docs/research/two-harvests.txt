@@ -1,5 +1,6 @@
 Engine 620d9b88de763cc0a10fd57564ec751c5c241b27d1633671b3bfae5e53a0afba
 Seeds 1 to 20. Worlds: meadow, far-side, two-routes, feast. Keys 23, 24, 25 at 1.
+Matches: 400 (20 seeds, 4 worlds, 5 plays of each).
 Best fixed plan, found on seeds 201, 202: with one harmful food "outside 0.4, speed 0.3", with neither "best fixed".
 
 ## Results
