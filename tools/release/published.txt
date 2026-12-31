@@ -42,6 +42,8 @@ simulation/charts.js
 simulation/colony-end.js
 simulation/comparison.js
 simulation/engine.js
+simulation/family-view.js
+simulation/family.js
 simulation/farm.js
 simulation/farm3d.js
 simulation/food.js

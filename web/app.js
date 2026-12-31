@@ -37,6 +37,7 @@ import { createSpiderWatch, NO_STANDIN } from "./spider.js";
 import { createVisitControls, LIVING_VISITS, pickVisitKeys, visitKeys, visitsOf } from "./visits.js";
 import { COLONY_COLORS, createColonyList, foundingKeys, foundingOf, readColonies } from "./founding.js";
 import { createNestNames } from "./nest-names.js";
+import { createFamilyPanel } from "./family-view.js";
 import { mountAiSetup } from "./ai-setup.js";
 import { mountRounds } from "./arena-rounds.js";
 import { GENE_LABELS, drawPopulationChart, createKinds, drawRecoveryChart } from "./charts.js";
@@ -262,6 +263,8 @@ async function boot() {
 
   // A new colony digs (keys 21, 31 and 32) from before its first step, whatever the last one did. The stand-in cannot.
   // "Restart without digging" and a replay say otherwise, and an Arena match never digs.
+  const familyPanel = createFamilyPanel(document, maxAntsCap);
+
   function createFreshWorld(customStartAdults, dig = !loaded.isStandin) {
     // A recording's own start keys, or nothing for a new colony
     const saved = typeof dig === "object" ? dig : null;
@@ -376,6 +379,7 @@ async function boot() {
     }
     spiders.sync(w, state.worldTick);
     state.colonyRows = readColonies(w);
+    familyPanel.sample(w, state.worldTick, state.colonyRows);
     // An empty slot writes nothing, so what an earlier colony left there goes, and the clock stays right
     if (state.colonyRows) {
       stats0.fill(0);
@@ -452,6 +456,7 @@ async function boot() {
     updateColonyLines();
     colonyList.update(state.colonyRows, theme, state.run?.start.keys[37] === 1 ? state.world : null);
     nestNames.update(state.colonyRows);
+    familyPanel.update(state.colonyRows, [state.brain0, state.brain1], theme);
     document.getElementById("colony-strip").hidden = Boolean(state.colonyRows);
     fedLines.update(state.world, state.run?.start.keys[37] === 1);
     const tick = Math.round(stats0[0]);
@@ -507,6 +512,7 @@ async function boot() {
   const wideScreen = window.matchMedia("(min-width: 1025px)");
   function openCharts() {
     chartsSection.open = wideScreen.matches;
+    document.getElementById("section-family").open = wideScreen.matches;
     updateCharts();
     if (state.world) updateKinds(true);
   }
