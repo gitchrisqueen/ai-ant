@@ -49,6 +49,7 @@ simulation/gl.js
 simulation/glossary.js
 simulation/ground.js
 simulation/host.mjs
+simulation/hunger.js
 simulation/index.html
 simulation/labels.js
 simulation/link-notice.js
