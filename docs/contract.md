@@ -258,7 +258,7 @@ These are prototype numbers, not biology. Research will replace them. The engine
 | One load | 1 food |
 | Adult | Full energy lasts 60 s outside the nest and 120 s inside it. Refills in the nest for 0.25 food, or what key 25 says (under key 31, only inside; with key 37 only up to the colony's share). With key 37 a hungry ant walks and digs more slowly. Dies at 0 energy, or of age at 90 to 150 s |
 | Queen | Lays `store / 100` eggs per second while the store holds 10 or more, there is room, and an adult is alive. There is no other limit, so the colony grows and shrinks with the food it brings home. Keys 4 and 7 never change laying: they change how fast brood is fed and develops. At exactly 10 the first egg comes after 10 seconds |
-| Egg, larva, pupa | 10 s, 18 s, 12 s. A larva needs 1 food in total, and the store pays exactly that much. Once fed, it keeps developing without more food. A larva that is not yet fed and gets no food for 60 s dies |
+| Egg, larva, pupa | 10 s, 18 s, 12 s. A larva needs 1 food in total, and the store pays exactly that much. Once fed, it keeps developing without more food. A larva that is not yet fed and gets no food for 60 s dies. With key 37 a larva eats and grows at the colony's share of this speed |
 
 **Dropped loads:** an ant that dies while carrying (under key 31 without key 32, outside the nest), from any cause including the remove-ants tool, drops its 1 food exactly where it died. It joins the heap that covers that point, or becomes a new heap of 1 that reads with colony -2. Ants pick it up like any food. Such heaps do not count against the limit of 256 heaps or the 16 at which new food stops appearing, and nothing else takes their place. At most 64 exist at a time.
 
