@@ -13,17 +13,51 @@ written before the first match.
 **Step 1, tuning seeds only.** Seeds 203 to 210, engine `620d9b88de76`. The harm was sized on tuning seeds. The test
 seeds 1 to 20 are not played yet, so this is not a result.
 
-**Tuning seeds only:** 203 to 210, engine `620d9b88de76`. The test seeds 1 to 20 are not in this table.
+**Result: both pass lines were met.** Test seeds 1 to 20, 400 matches, engine `620d9b88de76` (commit `70cf6cb`).
+All numbers: [two-harvests.txt](two-harvests.txt).
 
-| Line | Tuning seeds |
-|---|---|
-| The best fixed plan scores at least 20% lower with one harmful food | 25.3% lower (789 against 1056) |
-| The default colony is alive at the end in at least 19 of 20 | alive in 8 of 8 |
+| Line | Test seeds 1 to 20 | |
+|---|---|---|
+| The best fixed plan scores at least 20% lower with one harmful food | 24.2% lower (800 against 1056) | pass |
+| The default colony is alive at the end in at least 19 of 20 | alive in 20 of 20 | pass |
+
+Run it again from the repository root, in one part or many:
+
+```bash
+./dev wasm
+node docs/research/two-harvests-run.mjs --seeds 1-20 --shard 1/1 --out part1.jsonl
+node docs/research/two-harvests-run.mjs --report part*.jsonl --seeds 1-20 --write
+```
+
+Tuning used seeds 201 to 210. There the loss was 25.3% (789 against 1056) on seeds 203 to 210.
+
+## Learning from meals was tried and did not pay
+
+The plan also had ants that learn from their own meals, with their own pass lines. It missed them. A second and
+last round added a lesson passed on in the nest: each colony kept a liking for each food that meals moved and ants
+took on, and that slowly went back. No try scored above the colony without learning, so learning is not part of
+the product. Its pass lines were not moved, and the test seeds were never played with learning.
+
+Six tries of the second round, on **seed 203 only**, four worlds. Learning off scored 555 there and the best fixed
+plan 648.
+
+| Passed on | Forgotten a tick | Look-away ticks | Score with learning |
+|---|---|---|---|
+| 0.1 | 0.001 | 600 | 542 |
+| 0.5 | 0.001 | 600 | 482 |
+| 0.25 | 0.0002 | 600 | 503 |
+| 0.5 | 0.0002 | 600 | 478 |
+| 0.25 | 0.0002 | 90 | 536 |
+| 0.5 | 0.001 | 90 | 511 |
+
+One seed is a small basis. We did not test why the score fell.
+
+The idea of the passed-on lesson follows a report on leaf-cutting ants: Herz, Hölldobler and Roces (2008),
+*Behavioral Ecology* 19: 575–582, [doi:10.1093/beheco/arn016](https://doi.org/10.1093/beheco/arn016). We did not
+read the paper or its abstract; we know it through later work that cites it.
 
 **Limits.**
 
 - The best fixed plan was searched among 19 plans on seeds 201 and 202. Another plan could lose less.
 - With a harmful food, a death of old age counts only if the ant lived 9 tenths of its span. That rule moves the score.
 - No setting lets a plan choose which food its ants pick up. The harmful food is a hazard that a plan cannot avoid.
-- Ants that learn from their meals were tried, with and without a lesson passed on in the nest. On the tuning
-  seeds the learning colony never scored above the colony without learning. So learning is not part of the product.

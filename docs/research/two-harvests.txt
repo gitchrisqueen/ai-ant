@@ -1,0 +1,33 @@
+Engine 620d9b88de763cc0a10fd57564ec751c5c241b27d1633671b3bfae5e53a0afba
+Seeds 1 to 20. Worlds: meadow, far-side, two-routes, feast. Keys 23, 24, 25 at 1.
+Best fixed plan, found on seeds 201, 202: with one harmful food "outside 0.4, speed 0.3", with neither "best fixed".
+
+## Results
+
+Line 1, the best fixed plan loses at least 20%: 24.2% (800 against 1056). PASS
+The same plan ("outside 0.4, speed 0.3") in both worlds: 24.2% lower with harm.
+Line 2, the default colony is alive at the end in at least 19 of 20 seeds (all four worlds): 20/20. PASS
+
+| seed | best plan, one harms | best plan, neither | default alive, of 4 worlds |
+|---|---|---|---|
+| 1 | 708 | 936 | 4 |
+| 2 | 924 | 1132 | 4 |
+| 3 | 953 | 1202 | 4 |
+| 4 | 737 | 909 | 4 |
+| 5 | 872 | 1173 | 4 |
+| 6 | 939 | 1162 | 4 |
+| 7 | 681 | 918 | 4 |
+| 8 | 644 | 886 | 4 |
+| 9 | 931 | 1161 | 4 |
+| 10 | 813 | 1130 | 4 |
+| 11 | 838 | 1119 | 4 |
+| 12 | 868 | 1132 | 4 |
+| 13 | 675 | 920 | 4 |
+| 14 | 863 | 1151 | 4 |
+| 15 | 810 | 1176 | 4 |
+| 16 | 773 | 1154 | 4 |
+| 17 | 680 | 896 | 4 |
+| 18 | 723 | 932 | 4 |
+| 19 | 679 | 886 | 4 |
+| 20 | 891 | 1141 | 4 |
+
