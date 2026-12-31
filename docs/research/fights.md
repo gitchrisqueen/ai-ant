@@ -20,8 +20,13 @@ Command: `./dev wasm && node docs/research/fights-run.mjs --seeds 1-20`
 | Beetle: at most 5 brood lost fighting, at least 20 not | 16 or more | 20 | pass |
 | Alive 10 minutes after the beetle | 19 or more | 20 | pass |
 
-The joined engine was not run on these seeds. With keys 37 and 45 at 0 it gave the same hash as the engine above in
-36 of 36 runs, with war off and on, with and without a beetle. Those runs are a sample, not these seeds.
+The first five lines were run again on the joined engine
+(`e27e4b8bc33d085cc7abef5c93e40e814fd4557d37d5e016bdaa3f082b938c9f`), on the same seeds: all 40 rows are equal to
+those above. Command: `./dev wasm && node docs/research/fights-run.mjs numbers --seeds 1-20`, then `war` in place of
+`numbers`.
+
+The two beetle lines were not run on the joined engine. With keys 37 and 45 at 0 it gave the same hash as the earlier
+engine in 36 of 36 runs, with and without a beetle. Those runs are a sample, not these seeds.
 
 ## Tick time in one large battle
 

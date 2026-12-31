@@ -372,7 +372,7 @@ At 1, ants of the two colonies that meet fight or run, by how bold they are. Two
 - **Costs:** Not measured.
 - **Watch for:** Look at the ants of the two colonies meet, and count the ants under each colony.
 - **Works together with:** Share outside nest
-- **How we know:** Not measured.
+- **How we know:** Not measured: the measured runs have one colony, and war needs two.
 
 ### A strong nest starts a new nest
 

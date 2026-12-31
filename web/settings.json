@@ -1179,7 +1179,7 @@
    "worksWith": [
     "Share outside nest"
    ],
-   "howWeKnow": "Not measured.",
+   "howWeKnow": "Not measured: the measured runs have one colony, and war needs two.",
    "lowAgainstHigh": null,
    "measured": null
   },
