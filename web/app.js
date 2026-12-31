@@ -37,6 +37,7 @@ import { mountAiSetup } from "./ai-setup.js";
 import { mountRounds } from "./arena-rounds.js";
 import { GENE_LABELS, drawPopulationChart, createKinds, drawRecoveryChart } from "./charts.js";
 import { createNestView } from "./nest.js";
+import { usage } from "./usage.js";
 
 const TICK_MS = 1000 / 30;
 const MAX_FRAME_SIM_MS = 22;
@@ -1233,6 +1234,7 @@ async function boot() {
     // Removing counts only when there were ants to remove
     const missed = ok && removes && state.world.readAnts(antsBuf) >= ants;
     if (ok && !missed) toolUsed(state.tool);
+    if (ok && !missed) usage.tool(state.tool);
     return missed ? "missed" : ok;
   }
 
@@ -2214,6 +2216,7 @@ async function boot() {
       arenaControls.classList.add("hidden");
       arenaSetupPromise ??= (async () => {
         const presets = await loadArenaPresets(mod);
+        usage.shipped(presets);
         for (const [sel, ta, defIdx] of [
           [arenaSelA, arenaJsonA, 0],
           [arenaSelB, arenaJsonB, Math.min(1, presets.length - 1)],
@@ -2296,6 +2299,8 @@ async function boot() {
           };
 
           btnArenaRun.disabled = btnArenaWatch.disabled = true;
+          const counted = usage.match([entryA, entryB]);
+          let ended = false;
           arenaRounds.wait(true);
           btnArenaCancel.classList.remove("hidden");
           arenaOutput.classList.remove("hidden");
@@ -2342,6 +2347,7 @@ async function boot() {
               arenaProgress.textContent = `${ticks} / ${ticks} ticks (100%)`;
             }
 
+            ended = true;
             arenaOutput.textContent = JSON.stringify(
               result,
               (_k, v) => (typeof v === "bigint" ? `0x${v.toString(16)}` : v),
@@ -2354,6 +2360,7 @@ async function boot() {
             arenaProgress.textContent = "Match failed.";
             arenaOutput.textContent = `Match failed: ${err && err.message ? err.message : String(err)}`;
           } finally {
+            counted(ended);
             activeArenaCancel = null;
             btnArenaRun.disabled = btnArenaWatch.disabled = loaded.isStandin;
             arenaRounds.wait(false);
@@ -2423,6 +2430,7 @@ async function boot() {
   }
 
   function switchMode(mode) {
+    if (mode === "arena") usage.opened("arena");
     // An Arena match keeps running behind the glossary
     if (mode !== "arena" && mode !== "glossary") {
       if (typeof activeArenaCancel === "function") activeArenaCancel();
@@ -2613,6 +2621,7 @@ async function boot() {
   // A fault leaves the engine's memory half changed, so nothing is read or run after one.
   let engineFault = false;
   function stopOnFault(err) {
+    usage.error(err);
     engineFault = true;
     comparison.stop(); // frees the copy, if the fault left one
     engineBadge.textContent = "Engine stopped. Reload the page.";
@@ -2722,6 +2731,7 @@ async function boot() {
     });
     const renderElapsed = performance.now() - renderStart;
     updateNest(colonyEnd.stopped, now);
+    usage.frame(now, !state.paused && !state.frozen && !colonyEnd.stopped, drawingQuality, nestView.is3d());
     const totalElapsed = performance.now() - frameStart;
 
     perf.frameTimes.push(totalElapsed);
@@ -2994,7 +3004,9 @@ async function boot() {
   colonyEnd.start();
 }
 
+usage.opened("simulation");
 boot().catch((err) => {
+  usage.error(err);
   const badge = document.getElementById("engine-badge");
   if (badge) badge.textContent = `Init error: ${err.message}`;
   console.error(err);

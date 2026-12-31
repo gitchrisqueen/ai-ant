@@ -76,6 +76,7 @@ simulation/strategist/scripted.js
 simulation/strategy-rules.txt
 simulation/stroke.js
 simulation/styles.css
+simulation/usage.js
 simulation/version.json
 share.jpg
 THIRD-PARTY-NOTICES.txt
