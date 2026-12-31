@@ -1,0 +1,163 @@
+engine 39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886, 1872 matches, 1.53 CPU hours
+targets: find 1, haul 920, gather 1100, grow 210, new way 170, lean times 690, second feast 440
+
+measure                    strong apart  random apart  rank corr. with A  maximum behind default  first of all
+A end score                68.1%         83.7%         1.00               8 of 8                  best-rules
+A food only                64.8%         90.8%         0.39               8 of 8                  haiku-2
+B time to goals            17.6%         76.6%         0.75               8 of 8                  trail-layers
+C change only              29.7%         72.9%         0.15               8 of 8                  random-19
+D right choice             26.4%         21.1%         0.07               0 of 8                  random-15
+back at the earlier rate   63.7%         46.7%         -0.12              8 of 8                  random-7
+goal: find                 60.4%         83.2%         0.14               0 of 8                  fastest
+goal: haul                 69.2%         86.7%         -0.08              1 of 8                  everyone-outside
+goal: gather               52.7%         80.7%         -0.01              8 of 8                  random-19
+goal: grow                 90.1%         64.1%         0.32               8 of 8                  most-ants
+goal: new way              46.2%         49.9%         0.05               8 of 8                  random-21
+goal: lean times           39.6%         72.4%         0.25               8 of 8                  fast-scouts
+goal: second feast         3.3%          60.7%         0.38               8 of 8                  random-19
+
+goal          reached, strong group  reached, all  middle time of the strong group
+find          100.0%                 98.3%         4 s
+haul          62.5%                  58.4%         95 s
+gather        100.0%                 88.8%         148.5 s
+grow          100.0%                 61.4%         132 s
+new way       79.5%                  40.5%         103 s
+lean times    100.0%                 82.3%         119 s
+second feast  100.0%                 79.7%         98 s
+
+rank correlation between goals, all setups
+find / haul                0.57
+find / gather              0.47
+haul / gather              0.62
+find / grow                -0.45
+haul / grow                -0.59
+gather / grow              -0.22
+find / new way             0.38
+haul / new way             0.09
+gather / new way           0.45
+grow / new way             0.02
+find / lean times          0.39
+haul / lean times          0.76
+gather / lean times        0.74
+grow / lean times          -0.30
+new way / lean times       0.35
+
+B time to goals: strong pairs that A clearly puts the other way round (better here, better in A)
+
+C change only: strong pairs that A clearly puts the other way round (better here, better in A)
+  opus-1, best-fixed
+  opus-2, best-fixed
+  haiku-1, best-rules
+  haiku-2, best-rules
+  haiku-3, best-rules
+  opus-1, best-rules
+  opus-2, best-rules
+  opus-3, best-rules
+  sonnet-1, best-rules
+  default-rules, sonnet-3
+  default-rules, best-rules
+
+D right choice: strong pairs that A clearly puts the other way round (better here, better in A)
+  opus-1, haiku-3
+  opus-2, haiku-1
+  opus-2, haiku-3
+  opus-3, haiku-3
+  opus-3, sonnet-4
+  cautious-keepers, haiku-2
+  cautious-keepers, haiku-3
+  cautious-keepers, sonnet-3
+  cautious-keepers, sonnet-4
+
+setup                   group       A      B      find        haul        gather      grow        new way     lean times  
+trail-layers            example     1111   628    9           153         150         84          107         124         
+best-fixed              strong      1081   633    10          136         142         94          125         127         
+haiku-3                 strong      1078   634    9           141         154         117         86          126         
+haiku-1                 strong      1069   637    8           142         152         133         85          117         
+sonnet-4                strong      1068   641    10          147         153         96          105         131         
+haiku-2                 strong      1056   642    8           139         143         144         91          117         
+no-sight                one number  1046   649    10          134         140         82          141         142         
+opus-2                  strong      1039   653    10          135         146         150         102         111         
+opus-1                  strong      1042   656    11          135         144         148         109         110         
+opus-3                  strong      1038   657    11          136         142         145         112         112         
+sonnet-3                strong      1038   665    11          147         145         85          129         148         
+sonnet-1                strong      1027   667    8           145         149         132         90          142         
+best-rules              strong      1122   671    11          160         151         66          139         145         
+cautious-keepers        strong      1009   674    11          135         145         130         127         125         
+default-rules           strong      994    688    8           139         148         143         95          154         
+sonnet-2                strong      992    692    11          148         157         104         113         159         
+random-14               random      965    694    16          146         161         53          141         176         
+hide-from-danger        example     1063   703    11          167         154         65          141         164         
+nurses-first            example     1067   703    11          168         154         65          141         164         
+random-19               random      794    708    8           125         125         240         99          110         
+most-scent              one number  933    722    10          144         154         153         95          167         
+random-20               random      784    731    6           130         138         240         100         117         
+default-network         shipped     910    732    10          137         157         149         114         165         
+random-2                random      778    735    6           130         141         240         90          128         
+random-12               random      810    737    8           126         130         240         118         116         
+most-ants               one number  896    741    18          153         171         48          141         211         
+random-4                random      625    742    7           120         128         240         141         106         
+fast-scouts             shipped     547    744    7           117         133         240         141         106         
+random-27               random      872    751    9           128         141         240         114         120         
+widest-sight            one number  903    752    10          137         153         152         140         161         
+random-6                random      841    754    7           135         145         240         92          135         
+random-16               random      712    754    6           131         146         240         99          132         
+random-22               random      593    759    8           121         141         240         141         109         
+random-13               random      790    761    7           138         134         231         91          160         
+random-18               random      671    764    11          123         141         240         141         108         
+random-17               random      884    768    10          141         161         134         141         182         
+random-11               random      858    770    7           140         149         199         109         166         
+random-25               random      671    772    8           118         155         240         141         110         
+random-24               random      746    791    14          128         142         240         141         126         
+random-8                random      729    794    6           142         148         190         141         168         
+fastest                 one number  820    798    6           136         148         216         140         153         
+trail-harvesters        shipped     606    800    9           128         157         240         141         126         
+random-1                random      451    803    7           118         189         240         141         108         
+random-21               random      829    804    7           166         150         188         82          211         
+everyone-outside        one number  563    807    9           117         161         240         141         139         
+random-23               random      831    810    7           126         150         217         141         170         
+random-3                random      782    820    18          170         188         63          141         240         
+random-28               random      783    832    7           158         171         124         141         231         
+random-26               random      765    855    16          159         187         138         141         215         
+random-29               random      656    894    20          185         217         91          141         240         
+random-30               random      670    895    15          140         171         240         141         188         
+random-10               random      622    946    11          204         230         120         141         240         
+random-9                random      581    968    9           185         231         163         141         240         
+everything-at-maximum   shipped     289    996    6           129         240         240         141         240         
+random-15               random      359    1024   24          240         240         139         141         240         
+random-7                random      338    1115   14          240         240         240         141         240         
+random-5                random      524    1123   24          238         240         240         141         240         
+nobody-outside          one number  0      1341   240         240         240         240         141         240         
+
+---- After the lines of criteria.md were judged: why, and the five clocks ----
+
+clock       told apart by time  told apart by the count at the end
+haul        49.5%               30.8%
+gather      52.7%               53.8%
+grow        90.1%               95.6%
+new way     48.4%               62.6%
+lean times  39.6%               45.1%
+rank correlation of the grow clock with: haul -0.61, gather -0.34, new way -0.38, lean times -0.71
+colony size alone tells 89.0% apart, the five clocks as one number (ratios) 30.8%
+
+five clocks, seeds 985005 to 985012. Place among the strong setups, and seconds
+best-rules        1122  haul 7 (68)           gather 10 (151)       grow 1 (66)           new way 14 (135)      lean times 11 (145)   
+best-fixed        1081  haul 8 (74)           gather 2 (142)        grow 3 (94)           new way 13 (106)      lean times 8 (127)    
+haiku-3           1078  haul 6 (67)           gather 13 (154)       grow 6 (117)          new way 1 (63)        lean times 7 (126)    
+haiku-1           1069  haul 4.5 (66)         gather 11 (152)       grow 9 (133)          new way 3 (68)        lean times 5 (117)    
+sonnet-4          1068  haul 10 (76)          gather 12 (153)       grow 4 (96)           new way 6 (80)        lean times 9 (131)    
+haiku-2           1056  haul 3 (65)           gather 3 (143)        grow 11 (144)         new way 4 (74)        lean times 4 (117)    
+opus-1            1042  haul 1 (63)           gather 4 (144)        grow 13 (148)         new way 10 (90)       lean times 1 (110)    
+opus-2            1039  haul 2 (64)           gather 7 (146)        grow 14 (150)         new way 7 (85)        lean times 2 (111)    
+sonnet-3          1038  haul 12 (79)          gather 5 (145)        grow 2 (85)           new way 11 (101)      lean times 12 (148)   
+opus-3            1038  haul 4.5 (66)         gather 1 (142)        grow 12 (145)         new way 9 (89)        lean times 3 (112)    
+sonnet-1          1027  haul 9 (76)           gather 9 (149)        grow 8 (132)          new way 2 (67)        lean times 10 (142)   
+cautious-keepers  1009  haul 11 (78)          gather 6 (145)        grow 7 (130)          new way 12 (102)      lean times 6 (125)    
+default-rules     994   haul 13 (81)          gather 8 (148)        grow 10 (143)         new way 5 (76)        lean times 13 (154)   
+sonnet-2          992   haul 14 (85)          gather 14 (157)       grow 5 (104)          new way 8 (85)        lean times 14 (159)   
+everything-at-maximum   haul (105)            gather (240)          grow (240)            new way (141)         lean times (240)      
+line 1 pass: fast growers need more time: haul 25.8% (5.9 to 45.7), lean times 18.0% (7.7 to 28.4)
+line 2 pass: most first places of one setup: 2 of 5
+line 3 pass: best-rules has the best end score and is in the slower half in: gather, new way, lean times
+line 4 pass: everything at maximum is slower than the default in haul, gather, grow, new way, lean times; lower score in 8 of 8
+line 5 pass: the end score tells 68.1% of the strong pairs apart
+line 6 pass: goals reached: haul 100.0%, gather 100.0%, grow 100.0%, new way 89.3%, lean times 100.0%

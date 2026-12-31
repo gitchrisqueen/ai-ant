@@ -1,0 +1,147 @@
+# What the Arena should claim
+
+2026-12-31 (UTC). A proposal, measured on tuning seeds. The test on the reserved seeds has not been played.
+
+> **The thesis.** No setup is best at everything. A colony that grows fast needs longer to bring food home. So the best
+> setup is the best compromise, and five clocks show what it gives up.
+
+**The owner's question** was whether to rank colonies by the time they need to reach goals, and not by the end result.
+**The answer: show the times, but do not rank by them.** Added up, they tell strong setups apart much worse than
+today's end score. One by one, they show something that the end score hides: the setup with the best end score is the
+slowest of 14 at finding a new way.
+
+A **setup** is the file that a person or an AI writes before the match. The **end score** is
+[today's formula](../arena-scoring.md#2-the-formula): food, colony size and long lives. We do not use the word
+intelligence. We say how fast a colony reaches a goal, because that can be measured.
+
+## How ant researchers measure a colony
+
+| Work | What is timed or counted | What it means for us |
+|---|---|---|
+| Moving house, [Stroeymeyt 2010](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0013059) | Time to discovery, to the first carrying, and to the end of the move. Apart from that: how much of the colony is in the better nest | Several clocks, and quality is counted on its own |
+| Speed against accuracy, [Franks 2003](https://doi.org/10.1098/rspb.2003.2527) (abstract) | Under harsh conditions colonies choose faster and choose worse | Fast alone is not good |
+| Better food source, [Grüter 2012](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0044501) | Ants at each feeder every 2 minutes. Most ants had moved to the better one within 10 minutes on average, if the first was crowded | The time to switch can be measured. Our "new way" is close to it |
+| Changed maze, [Reid 2011](https://doi.org/10.1242/jeb.048173) (abstract) | Whether colonies still solve a maze after paths are closed and opened | A change in the world is a fair task |
+| Foragers taken away, [Gordon 2013](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0063363) | Ants that come back per second, before and after 3 minutes of removal. No recovery time is given | The rate is the basic number, and a recovery time is not standard |
+| Success of colonies, [Gordon 2013](https://doi.org/10.1038/nature12137) (abstract) | Daughter colonies. The successful ones forage less on dry days | More work is not always better |
+
+Outside biology, [a benchmark for search programs](https://numbbo.github.io/coco-doc/perf-assessment/) prefers the time to a
+target over the result at a fixed time, because "twice as fast" is easy to understand. It counts the time of failed runs too.
+
+**Not opened:** the double-bridge paper (Goss 1989) and a study of removed foragers (Pinter-Wollman 2013). Both came as files
+that we could not read, so nothing here rests on them. The three abstracts were read as abstracts only.
+
+## What was measured
+
+The candidates and six lines were [committed before the first match](thesis/criteria.md). Then 58 setups each played alone:
+14 strong ones, 30 random ones and 14 others, in the four worlds of the Arena on 8 seeds. "Told apart" means
+that the difference of two setups is larger than the noise between seeds (95% range).
+
+| Candidate | Strong pairs told apart | Random pairs | Rank correlation with the end score | Everything at maximum is behind |
+|---|---|---|---|---|
+| **A. End score (today)** | **68.1%** | 83.7% | 1 | 8 of 8 seeds |
+| B. Time to six goals, added up (the owner's idea) | 17.6% | 76.6% | 0.75 | 8 of 8 |
+| C. Time after a change only | 29.7% | 72.9% | 0.15 | 8 of 8 |
+| D. Share of ants on the better way | 26.4% | 21.1% | 0.07 | 0 of 8 |
+
+**B, C and D fail line 1.** They had to tell 10 points more pairs apart than A. No candidate passed, so A stays as the ranking.
+B also failed two other lines. Two goals were reached in only 62.5% and 79.5% of the strong setups' matches (80% needed),
+and no pair was clearly in the opposite order. "Back at the earlier rate" is a trap: a random setup that scores 338 came first.
+
+## Why the sum fails, and what it hides
+
+This part was found **after** the lines were judged. That is why it needs a test on new seeds.
+
+- **The goals pull in opposite directions.** In the strong group, the rank correlation between growing fast and
+  hauling fast is -0.61, and with lean times -0.71. In a sum they cancel out.
+- **Fast growth has a price.** The five fastest growers need 25.8% (5.9 to 45.7) more time to haul food than the five
+  slowest, and 18.0% (7.7 to 28.4) more in lean times.
+- **The end score is mostly about size.** Colony size alone tells 89.0% of strong pairs apart, food alone 64.8%.
+- **Time is not sharper in general.** For hauling it tells more pairs apart than the count at the end (49.5% against
+  30.8%). For the new way it is worse (48.4% against 62.6%). For the other three it is level or a little worse.
+- **Another way to add up does not help.** The five clocks as one number of ratios tell 30.8% apart.
+
+| Setup | End score | Haul | Gather | Grow | New way | Lean times |
+|---|---|---|---|---|---|---|
+| `best-rules` | 1,122 (1st) | 68 s (7th) | 151 s (10th) | **66 s (1st)** | 135 s (**14th**) | 145 s (11th) |
+| `haiku-3` | 1,078 (3rd) | 67 s (6th) | 154 s (13th) | 117 s (6th) | **63 s (1st)** | 126 s (7th) |
+| `opus-1` | 1,042 (7th) | **63 s (1st)** | 144 s (4th) | 148 s (13th) | 90 s (10th) | **110 s (1st)** |
+| `everything-at-maximum` | 289 | 105 s | never | never | 141 s | never |
+
+Places are among the 14 strong setups. The likely reason is in the rules: larvae need nurses, so an ant that stays home to
+nurse does not carry food. We built that rule. So this is a finding about our simulation, not about real ants.
+
+## What changes
+
+**Five tasks in the four worlds.** No world, no rule and no engine code changes.
+
+| Task | World | The clock runs from | Until | A visitor sees |
+|---|---|---|---|---|
+| Haul | Far side | the start | 300 loads are home | A trail to big heaps at one edge |
+| Gather | Meadow | the start | 1,100 loads are home | Many small heaps, found one by one |
+| Grow | Meadow | the start | 210 ants are alive | The colony fills up |
+| New way | Two routes | the near gap closes | 100 loads came home through the far gap | The trail breaks and a new one forms |
+| Lean times | Feast and famine | the start | 690 loads are home | A rush, then crumbs |
+
+- **Not reached.** The clock stops at the end of the match, and that time counts. The page says "not in time". The same
+  holds for a colony that died out.
+- **The ranking stays.** The winner of a world is decided by food, size and long lives. More worlds won wins the match.
+- **The clocks stand beside it.** Each setup plays the four worlds alone on 10 fixed seeds, and the table gets five times.
+  The fastest gets a title, such as "fastest grower". If the noise is larger than the lead, the title is shared.
+  The times are never added up.
+- **Entries stay as they are.** Both formats, the same checker, no new field.
+- **The league** opens on 13 January 2027 with today's rules (number 3). The clocks can come later, because they change no
+  result. They cost about 2 processor minutes for each entry (40 matches of 2.9 s).
+- **The benchmark.** [Issue 104](https://github.com/gitchrisqueen/ai-ant/issues/104): the pilot stays as planned, with its
+  10% line on the end score. The runner also saves the loads and ants of each second, so that the clocks can be read.
+  [Issue 105](https://github.com/gitchrisqueen/ai-ant/issues/105): the three claims stay. The clocks are "also seen", and
+  no model is called faster than another.
+
+**This replaces:** "who writes the best setup in advance" as the main claim (it is now how one takes part, not what we claim),
+the hope that each world needs its own plan ([it failed](strategies.md#what-follows)), and a recovery time as a score.
+**This stays:** the formula, the four worlds, rules 2, 7,200 ticks, both entry formats, and the benchmark's claims.
+
+## The test
+
+Written before anyone plays seeds 991001 to 991020. **The owner reads these lines first.** The 14 strong setups and "everything
+at maximum" play alone in the four worlds. That is 1,200 matches, about 1 processor hour.
+
+1. The five setups that grew fastest here need, on average, at least 5% more time than the five slowest to haul and in lean
+   times, and both 95% ranges are above zero. The ten names are fixed in the script.
+2. No strong setup is the fastest at more than two of the five tasks.
+3. The setup with the best end score is in the slower half in at least two of the five tasks.
+4. Everything at maximum is slower than the default colony in at least four of the five tasks, and has the lower end score in
+   at least 18 of 20 seeds.
+5. The end score tells at least 60% of the strong pairs apart.
+6. The strong setups reach each goal in at least 85% of their matches.
+
+**What then.** Lines 1 to 3 are the thesis. If one of them fails, the thesis is dropped, and the Arena claims only that it ranks
+setups by the end score. If line 4 fails, high numbers win too much, and the worlds need another look. If line 5 fails, the
+ranking is too weak. If line 6 fails, that clock is not shown. Nothing is tuned afterwards. The same six lines pass on the
+tuning seeds, which they were written from, so that is no evidence.
+
+```bash
+./dev wasm
+node docs/research/thesis.mjs --final --out build/thesis/final.jsonl           # goes on after a stop
+node docs/research/thesis.mjs --final --report build/thesis/final.jsonl
+```
+
+## Limits
+
+- **The thesis came from looking at the data.** Only the end-score comparison was planned. The clocks' targets for haul and
+  new way were lowered after the first report, because too few colonies reached them.
+- **8 seeds.** Line 1 is close for hauling: the range begins at 5.9%.
+- **Colonies alone.** The league plays two colonies on one field. Its order is different, and no clock was measured there.
+- **The strong group is narrow:** 10 answers of one maker's models, two searched setups and two shipped ones. The two searched
+  ones were chosen for the end score, which can help the end score here.
+- **Reached is not solved.** A clock says when, not how. Nothing here shows that colonies learn, adapt or evolve.
+- **Not tested:** choosing between a good and a poor food source, and moving a nest. The Arena's worlds have neither.
+
+## Do it again
+
+The engine has the SHA-256 `39acf501…e0e886`. The 1,872 matches took 1.53 processor hours and are in
+[matches.jsonl.gz](thesis/matches.jsonl.gz). Every number above is in [report.txt](thesis/report.txt), and this makes it again in seconds:
+
+```bash
+node docs/research/thesis.mjs --report docs/research/thesis/matches.jsonl.gz
+```
