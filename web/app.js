@@ -1036,12 +1036,18 @@ async function boot() {
     visitInputs,
     { first: byId("val-key-35"), every: byId("val-key-36"), range: byId("val-key-34") },
     (choice) => {
-      state.visits = choice;
-      createFreshWorld();
+      state.visits = choice; // for the next colony: the engine takes these keys only before the first step
     },
   );
+  const visitsRestart = byId("btn-visits-restart");
+  visitsRestart.addEventListener("click", () => {
+    if (!takeSeed()) return;
+    createFreshWorld();
+    sheetStatus.textContent = "";
+    requestAnimationFrame(() => (sheetStatus.textContent = "The colony restarted with these spiders."));
+  });
   if (loaded.isStandin) {
-    for (const input of Object.values(visitInputs)) input.disabled = true;
+    for (const control of [...Object.values(visitInputs), visitsRestart]) control.disabled = true;
     for (const b of toolBtns) if (b.dataset.tool === "spider") b.disabled = true;
     document.getElementById("spider-off").textContent = NO_STANDIN;
   }

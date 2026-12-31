@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, readRecording, startKeys } from "./recording.js";
 import { CAME, createSpiderWatch } from "./spider.js";
-import { LIVING_VISITS, pickVisitKeys, visitKeys, visitsOf } from "./visits.js";
+import { createVisitControls, LIVING_VISITS, pickVisitKeys, visitKeys, visitsOf } from "./visits.js";
 
 const wasm = fileURLToPath(new URL("../build/ant.wasm", import.meta.url));
 const skip = existsSync(wasm) ? false : "needs ./dev wasm";
@@ -33,6 +33,29 @@ test("a recording's keys are taken as they are and shown as they are", () => {
   assert.deepEqual(visitsOf({}), { ...LIVING_VISITS, on: false });
   assert.deepEqual(visitsOf(visitKeys(soon)), soon);
   assert.equal(visitsOf({ 35: 10 }).every, 0);
+});
+
+test("the controls keep every change, and a screen reader hears the words on screen", () => {
+  const input = () => Object.assign(new EventTarget(), {
+    value: "", checked: false, spoken: "",
+    setAttribute(name, text) { if (name === "aria-valuetext") this.spoken = text; },
+  });
+  const controls = { on: input(), first: input(), every: input(), range: input() };
+  const outputs = { first: element(), every: element(), range: element() };
+  const choices = [];
+  const panel = createVisitControls(controls, outputs, (choice) => choices.push(choice));
+  panel.show(LIVING_VISITS);
+  assert.deepEqual([controls.first.spoken, controls.every.spoken, controls.range.spoken], ["3 min", "4 min", "70"]);
+
+  controls.every.value = "0";
+  controls.every.dispatchEvent(new Event("input"));
+  controls.range.value = "120";
+  controls.range.dispatchEvent(new Event("input"));
+  controls.on.checked = false;
+  controls.on.dispatchEvent(new Event("change"));
+  assert.equal(controls.every.spoken, "once");
+  assert.equal(outputs.every.textContent, "once");
+  assert.deepEqual(choices.at(-1), { on: false, first: 180, every: 0, range: 120 });
 });
 
 test("a recording and a colony link with visits replay to the same hash", { skip }, () => {

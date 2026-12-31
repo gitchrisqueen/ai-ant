@@ -281,7 +281,7 @@ function drawRange(ctx, x, y, range, ink, halo, pixel) {
   ctx.setLineDash([6 * pixel, 6 * pixel]);
   [ctx.globalAlpha, ctx.strokeStyle, ctx.lineWidth] = [0.7, halo, 3 * pixel];
   ctx.stroke();
-  [ctx.globalAlpha, ctx.strokeStyle, ctx.lineWidth] = [0.5, ink, 1.25 * pixel];
+  [ctx.globalAlpha, ctx.strokeStyle, ctx.lineWidth] = [0.7, ink, 1.25 * pixel];
   ctx.stroke();
   ctx.globalAlpha = 1;
   ctx.setLineDash([]);

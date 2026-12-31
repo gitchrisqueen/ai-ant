@@ -40,17 +40,24 @@ const SHOWN = { first: minutes, every: (s) => (s ? minutes(s) : "once"), range: 
 
 /**
  * `controls` is { on, first, every, range }: the switch and three sliders. `outputs` has the three value texts.
- * `changed(choice)` gets the whole choice after the visitor changes one part of it.
+ * `changed(choice)` gets the whole choice after the visitor changes one part of it. Nothing restarts here: the
+ * choice is for the next colony.
  */
 export function createVisitControls(controls, outputs, changed) {
   let shown = { ...LIVING_VISITS };
-  const print = (name, value) => (outputs[name].textContent = SHOWN[name](value));
+  // A screen reader hears the same words as on screen, not the slider's bare number
+  const print = (name, value) => {
+    outputs[name].textContent = SHOWN[name](value);
+    controls[name].setAttribute("aria-valuetext", SHOWN[name](value));
+  };
+  const change = (part) => changed((shown = { ...shown, ...part }));
 
-  controls.on.addEventListener("change", () => changed({ ...shown, on: controls.on.checked }));
+  controls.on.addEventListener("change", () => change({ on: controls.on.checked }));
   for (const name of Object.keys(SHOWN)) {
-    // The number follows the slider. The colony restarts only when the slider is let go.
-    controls[name].addEventListener("input", () => print(name, Number(controls[name].value)));
-    controls[name].addEventListener("change", () => changed({ ...shown, [name]: Number(controls[name].value) }));
+    controls[name].addEventListener("input", () => {
+      print(name, Number(controls[name].value));
+      change({ [name]: Number(controls[name].value) });
+    });
   }
 
   return {
