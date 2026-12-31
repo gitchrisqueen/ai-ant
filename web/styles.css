@@ -2248,7 +2248,6 @@ details.licence-link pre {
   }
 }
 
-/* A label that opens the glossary. It is 24px high to press, and takes the room of the text alone. */
 /* A button inside a sentence, shaped as a link. The padding makes it easy to press and moves no line. */
 button.inline-go {
   display: inline-block;
@@ -2274,6 +2273,7 @@ button.inline-go:hover:not(:disabled) {
   background: none;
 }
 
+/* A label that opens the glossary. It is 24px high to press, and takes the room of the text alone. */
 button.term-link {
   display: block;
   width: max-content;

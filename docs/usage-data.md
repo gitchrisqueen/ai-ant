@@ -16,7 +16,7 @@ browser for this. The code is [`web/usage.js`](../web/usage.js). No analytics li
 | match run | shipped or pasted setups, and whether it ended | `setups`, `ended` |
 | standings opened | nothing more | nothing more |
 | entry guide opened | nothing more | nothing more |
-| frame rate | the middle frame rate over 30 seconds (an iPhone in Low Power Mode stops at 30 frames a second), and phone, tablet or desktop | `fps`, `device`, `quality`, `three_d` |
+| frame rate | the middle frame rate over 30 seconds, and phone, tablet or desktop | `fps`, `device`, `quality`, `three_d` |
 | page error | the kind of error, the file and the line | `kind`, `file`, `line`, `message` |
 
 - "Pasted" setups are those that differ from the ones that come with the page: pasted, typed or changed.
