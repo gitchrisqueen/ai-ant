@@ -30,6 +30,7 @@ import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed,
 import { createRenderer, DRAWING_QUALITY, readDrawingQuality, writeDrawingQuality } from "./renderer.js";
 import { wipeNote } from "./settings-guide.js";
 import { mountArenaViewer } from "./arena-view.js";
+import { showStandings } from "./standings.js";
 import { createColonyEnd } from "./colony-end.js";
 import { createSpiderWatch, NO_STANDIN } from "./spider.js";
 import { createVisitControls, LIVING_VISITS, pickVisitKeys, visitKeys, visitsOf } from "./visits.js";
@@ -2202,6 +2203,7 @@ async function boot() {
   }
 
   async function openArenaView() {
+    showStandings(document.getElementById("arena-standings"));
     if (activeArenaCancel || arenaRounds?.isRunning()) return; // a match is running: leave its controls as they are
     const mod = await tryLoadArenaModule();
     if (!mod) {
@@ -2993,6 +2995,13 @@ async function boot() {
     turn: () => turn,
   });
   followColonyLinks();
+  // Optional tools for an AI agent (docs/webmcp.md), loaded after the first picture. A renamed interface changes here.
+  const modelContext = document.modelContext;
+  if (modelContext && location.protocol !== "file:") {
+    const url = "./agent-tools.js";
+    const page = { state, command, setPaused, setSpeed, endFastStart, ended: () => colonyEnd.stopped };
+    requestAnimationFrame(() => setTimeout(() => import(url).then((m) => m.mountAgentTools(modelContext, page))));
+  }
   // Opened for this one action: its button is the only filled one, and the tips stay away
   btnBreak.classList.toggle("primary-btn", breakMode);
   if (breakMode) {

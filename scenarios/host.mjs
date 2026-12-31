@@ -16,7 +16,14 @@ export const NEST_ANT_STRIDE = 5;
 // One predator: kind, x, y, heading, health 0 to 1, state, holders, eaten.
 export const CREATURE_STRIDE = 8;
 export const SPAWN_SPIDER = 6;
+// 7, 8 and 9 are kept for the food kinds of the two harvests (key 38).
+export const SPAWN_BEETLE = 10;
 export const STATS_LEN = 20;
+// Key 45, founding: floats per used slot and per colony ever, and the slots.
+export const NEST_RECORD_LEN = 16;
+export const FAMILY_RECORD_LEN = 8;
+export const COLONY_SLOTS = 8;
+
 // docs/contract.md, "Extra stats": 20 floats, or 23 when there is room.
 const STATS_LEN_EXTRA = 23;
 export const FIELD_CELL = 4;
@@ -33,6 +40,7 @@ export const ANT_STATE = Object.freeze({
   SEARCHING: 0,
   CARRYING: 1,
   NEST: 2,
+  MOVING: 3,
 });
 
 export const THING_KIND = Object.freeze({
@@ -304,6 +312,18 @@ function openInstance(mod) {
   function worldFor(handle, shape) {
     let freed = false;
 
+    function readRecords(name, f32, stride) {
+      if (!(f32 instanceof Float32Array)) {
+        throw new TypeError(`${name} expects a Float32Array`);
+      }
+      if (freed || typeof e[name] !== "function") return 0;
+      const ptr = ensureScratch(f32.byteLength);
+      const count = e[name](handle, ptr, f32.length) >>> 0;
+      const floats = Math.min(count * stride, f32.length);
+      if (floats > 0) f32.set(new Float32Array(e.memory.buffer, ptr, floats));
+      return count;
+    }
+
     return {
       ...shape,
 
@@ -422,7 +442,7 @@ function openInstance(mod) {
         return count;
       },
 
-      // Key 38: one colony's harvest, 9 floats (docs/contract.md). 0 from an engine without it.
+      // Key 38: one colony's harvest, 9 floats. 0 from an engine without it.
       readHarvest(colony, f32) {
         if (freed || typeof e.ant_read_harvest !== "function") return 0;
         const ptr = ensureScratch(f32.byteLength);
@@ -498,6 +518,15 @@ function openInstance(mod) {
         return new Float32Array(e.memory.buffer, ptr, 24)[23];
       },
 
+      // Stat 26, key 40: ants of the colony that rivals have killed. 0 at peace.
+      readFightDeaths(colony) {
+        if (freed) return 0;
+        const ptr = ensureScratch(27 * 4);
+        new Float32Array(e.memory.buffer, ptr, 27)[26] = 0;
+        const count = e.ant_read_stats(handle, colony >>> 0, ptr, 27) >>> 0;
+        return count > 0 ? new Float32Array(e.memory.buffer, ptr, 27)[26] : 0;
+      },
+
       // One byte per ant, in the order of readAnts.
       readMoods(u8) {
         if (!(u8 instanceof Uint8Array)) {
@@ -525,6 +554,16 @@ function openInstance(mod) {
           f32.set(new Float32Array(e.memory.buffer, ptr, floats));
         }
         return count;
+      },
+
+      // Key 45: the used slots. 0 with the key off, and from an engine without it.
+      readNests(f32) {
+        return readRecords("ant_read_nests", f32, NEST_RECORD_LEN);
+      },
+
+      // Key 45: every colony ever, oldest first.
+      readFamily(f32) {
+        return readRecords("ant_read_family", f32, FAMILY_RECORD_LEN);
       },
 
       readQueen(colony, f32) {
