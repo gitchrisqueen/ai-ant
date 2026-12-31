@@ -2375,12 +2375,14 @@ button.term-link:hover:not(:disabled) {
   outline-offset: 2px;
 }
 
-.nest-dig {
+.nest-dig,
+.nest-retry {
   align-self: flex-start;
   font-weight: 600;
 }
 
-.nest-dig[hidden] {
+.nest-dig[hidden],
+.nest-retry[hidden] {
   display: none;
 }
 
@@ -2556,6 +2558,28 @@ button.term-link:hover:not(:disabled) {
   }
 }
 
+/* Narrow screens: the zoom buttons stand under the nest picture and cover none of it. */
+@media (max-width: 1024px) {
+  .nest-frame.is-farm {
+    margin-bottom: 52px;
+    overflow: visible;
+  }
+
+  /* !important: farm.js places the buttons over the soil with inline styles. */
+  .nest-frame.is-farm .nest-zoom {
+    top: calc(100% + 6px);
+    right: 0 !important;
+    max-width: none !important;
+  }
+}
+
+/* A phone held upright: a tall frame, so that the rooms go under the soil and the soil takes the full width. */
+@media (max-width: 640px) {
+  .nest-frame.is-farm {
+    height: clamp(300px, 112vw, 460px);
+  }
+}
+
 @media (pointer: coarse) and (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
   .nest-toggle {
     position: relative;
@@ -2571,7 +2595,8 @@ button.term-link:hover:not(:disabled) {
   .nest-switch button,
   .nest-mode-switch button,
   .nest-close,
-  .nest-dig {
+  .nest-dig,
+  .nest-retry {
     min-height: 44px;
   }
 
