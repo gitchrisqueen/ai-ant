@@ -462,7 +462,8 @@ async function boot() {
   const nestNames = createNestNames(document.body, "#view-arena");
   function updateStatsUI() {
     updateColonyLines();
-    colonyList.update(state.colonyRows, theme, state.run?.start.keys[37] === 1 ? state.world : null);
+    const fedWorld = state.run?.start.keys[37] === 1 ? state.world : null;
+    colonyList.update(state.colonyRows, theme, fedWorld, fights.war(state.world) ? state.world : null);
     nestNames.update(state.colonyRows);
     document.getElementById("colony-strip").hidden = Boolean(state.colonyRows);
     fedLines.update(state.world, state.run?.start.keys[37] === 1);
