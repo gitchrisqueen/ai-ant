@@ -54,8 +54,9 @@ Both pages were read on 2026-12-31.
 
 `web/agent-tools.test.mjs` runs the same actions at the same ticks on five seeds, once by tool and once as a
 button records them, and compares the world hashes. It also gives each tool bad input, and checks that
-nothing is loaded in a browser without the interface. It uses a stand-in for the browser's interface, so it
-does not show that any agent works with the page.
+nothing is loaded in a browser without the interface. It uses a stand-in for the browser's interface. On
+2026-12-31 (UTC) the page was also opened in Chrome 159 with the setting on: the five tools were listed, and four
+of them answered a call from a script. No AI agent has been tried with the page yet.
 
 ## How to switch it off
 
