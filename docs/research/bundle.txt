@@ -1,0 +1,155 @@
+# First reading: the plan as published. It decides.
+
+Engine 39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886
+Test seeds 970001 to 970020, plans chosen on 960001, 960002, 960003, 960004, 960005, 960006, 960007, 960008. 4320 matches, 11.5 CPU hours. Plan and pass lines: bundle-plan.md.
+Gap: how far the best simple plan is behind the best balanced plan, in %. Below 0 it is ahead.
+In brackets: the 95% range over the seeds. It decides nothing.
+
+Line 1, with all on the best simple plan is at least 20% behind: 0 of 20 worlds. MISS
+Line 2, with all on the default colony is alive at the end in all four places: 20 of 20. PASS
+Line 3, all together are 10 points above the strongest feature alone ("only prices"): 3.7 points. MISS
+
+| Line 4, taken out | The gap falls by, points | It |
+|---|---|---|
+| prices | 22.3 (18.5 to 26.0) | stays |
+| digging | 1.3 (-3.1 to 5.8) | goes |
+| harmful food | -0.4 (-2.3 to 1.5) | goes |
+| hunger | -2.9 (-4.2 to -1.6) | goes |
+| spiders | 1.7 (0.0 to 3.5) | goes |
+| war | -0.6 (-3.1 to 1.8) | goes |
+| beetle | -0.3 (-1.2 to 0.5) | goes |
+
+| Line 5, with hunger | Adds to the gap without hunger | With hunger | Difference | It costs |
+|---|---|---|---|---|
+| prices | 21.3 | 23.6 | 2.3 (1.2 to 3.4) | the same |
+| digging | 6.3 | 1.3 | -4.9 (-7.1 to -2.8) | the same |
+| harmful food | 0.3 | 0.3 | -0.0 (-2.5 to 2.4) | the same |
+| spiders | -2.9 | -2.1 | 0.8 (-0.6 to 2.2) | the same |
+| war | 8.5 | 2.9 | -5.6 (-8.4 to -2.8) | less with hunger |
+| beetle | 0.4 | 0.7 | 0.3 (-0.8 to 1.5) | the same |
+
+| World | Gap | Best simple plan | Best balanced plan |
+|---|---|---|---|
+| all | 3.7 (1.5 to 5.8) | no brood | outside 0.4, speed 0.3 |
+| all but prices | -18.6 (-21.7 to -15.6) | all at maximum | outside 0.7, speed 0.6 |
+| all but digging | 2.3 (-0.6 to 5.3) | no brood | rules removed |
+| all but harmful food | 4.0 (3.4 to 4.7) | no brood | outside 0.4, speed 0.3 |
+| all but hunger | 6.5 (4.8 to 8.3) | no brood | outside 0.4, speed 0.3 |
+| all but spiders | 1.9 (-0.0 to 3.8) | no brood | outside 0.4, speed 0.3 |
+| all but war | 4.3 (2.3 to 6.3) | no brood | outside 0.4, speed 0.3 |
+| all but beetle | 4.0 (1.9 to 6.1) | no brood | outside 0.4, speed 0.3 |
+| none | -21.3 (-23.6 to -19.1) | all at maximum | outside 0.7, speed 0.6 |
+| only prices | 0.0 (0.0 to 0.0) | no brood | best fixed |
+| only digging | -15.1 (-17.1 to -13.0) | all at maximum | outside 0.7, speed 0.6 |
+| only harmful food | -21.0 (-24.8 to -17.2) | all at maximum | outside 0.7, speed 0.6 |
+| only hunger | -23.6 (-26.0 to -21.2) | all at maximum | outside 0.7, speed 0.6 |
+| only spiders | -24.2 (-26.7 to -21.8) | all at maximum | outside 0.7, speed 0.6 |
+| only war | -12.9 (-15.7 to -10.0) | all at maximum | outside 0.7, speed 0.6 |
+| only beetle | -20.9 (-23.2 to -18.7) | all at maximum | outside 0.7, speed 0.6 |
+| hunger and prices | 0.0 (0.0 to 0.0) | no brood | best fixed |
+| hunger and digging | -22.3 (-24.7 to -19.9) | all at maximum | outside 0.7, speed 0.6 |
+| hunger and harmful food | -23.3 (-27.8 to -18.9) | all at maximum | outside 0.7, speed 0.6 |
+| hunger and spiders | -25.7 (-28.0 to -23.5) | all at maximum | outside 0.7, speed 0.6 |
+| hunger and war | -20.7 (-23.9 to -17.5) | all at maximum | outside 0.7, speed 0.6 |
+| hunger and beetle | -22.9 (-25.2 to -20.6) | all at maximum | outside 0.7, speed 0.6 |
+
+| Seed | all | all but prices | all but digging | all but harmful food | all but hunger | all but spiders | all but war | all but beetle | none | only prices | only digging | only harmful food | only hunger | only spiders | only war | only beetle | hunger and prices | hunger and digging | hunger and harmful food | hunger and spiders | hunger and war | hunger and beetle |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 970001 | 4.1 | -17.2 | -3.5 | 3.7 | 4.4 | -5.3 | -5.0 | 3.0 | -21.2 | 0.0 | -15.5 | -26.7 | -21.1 | -19.2 | -7.2 | -21.2 | 0.0 | -24.8 | -23.8 | -23.6 | -22.3 | -21.2 |
+| 970002 | 5.4 | -18.2 | 13.7 | 5.8 | 3.7 | 4.4 | 4.7 | 4.1 | -16.3 | 0.0 | -11.0 | -18.1 | -19.8 | -22.4 | -5.4 | -17.9 | 0.0 | -15.5 | -19.7 | -22.6 | -15.3 | -20.9 |
+| 970003 | 5.5 | -8.3 | 10.5 | 5.3 | 11.0 | 3.2 | 12.3 | 3.0 | -22.0 | 0.0 | -14.9 | -13.8 | -23.5 | -24.1 | -9.7 | -22.5 | 0.0 | -26.2 | -17.7 | -24.8 | -19.3 | -25.1 |
+| 970004 | 2.8 | -26.8 | 6.0 | 3.3 | 6.4 | -1.2 | 6.5 | 2.0 | -22.8 | 0.0 | -18.8 | -29.4 | -24.2 | -27.3 | -14.9 | -21.7 | 0.0 | -27.5 | -37.4 | -27.8 | -22.2 | -24.8 |
+| 970005 | -4.1 | -11.6 | 1.0 | 4.2 | 2.7 | 1.6 | 3.0 | -0.2 | -21.5 | 0.0 | -15.0 | -12.9 | -23.3 | -23.4 | -7.8 | -21.0 | 0.0 | -19.8 | -11.8 | -25.7 | -21.7 | -23.9 |
+| 970006 | 3.0 | -25.3 | 2.0 | 6.3 | 4.9 | 1.6 | 3.5 | 2.9 | -28.8 | 0.0 | -17.6 | -34.2 | -32.1 | -32.8 | -22.5 | -29.9 | 0.0 | -24.0 | -41.3 | -33.9 | -28.6 | -28.7 |
+| 970007 | 4.8 | -27.6 | 0.3 | 2.6 | 5.8 | 6.0 | 2.7 | 7.4 | -15.0 | 0.0 | -18.1 | -28.6 | -19.6 | -18.1 | -4.2 | -13.7 | 0.0 | -21.7 | -27.3 | -23.6 | -14.3 | -18.9 |
+| 970008 | -0.0 | -18.5 | 5.6 | 3.4 | 9.1 | -2.0 | 4.0 | 1.9 | -24.7 | 0.0 | -19.1 | -18.7 | -30.5 | -27.7 | -19.5 | -25.4 | 0.0 | -28.3 | -17.8 | -32.8 | -24.7 | -29.1 |
+| 970009 | 3.3 | -23.8 | 1.4 | 2.8 | 3.8 | -2.1 | -1.0 | 3.6 | -28.2 | 0.0 | -18.7 | -26.5 | -27.3 | -28.3 | -21.7 | -28.2 | 0.0 | -29.4 | -35.3 | -31.4 | -31.7 | -27.9 |
+| 970010 | 6.5 | -19.4 | -4.6 | 3.8 | 10.9 | 4.1 | 5.1 | 6.2 | -21.7 | 0.0 | -11.9 | -22.8 | -21.7 | -22.4 | -17.9 | -17.7 | 0.0 | -21.4 | -29.7 | -24.4 | -20.1 | -21.3 |
+| 970011 | 1.8 | -28.1 | 8.2 | 4.8 | 5.3 | 0.7 | 2.7 | 0.4 | -27.0 | 0.0 | -23.1 | -31.3 | -31.7 | -30.8 | -25.9 | -25.4 | 0.0 | -28.5 | -34.8 | -32.1 | -35.8 | -32.1 |
+| 970012 | 3.7 | -26.6 | 0.3 | 2.3 | 6.0 | -2.4 | 1.1 | 4.9 | -17.4 | 0.0 | -16.2 | -5.5 | -24.3 | -19.2 | -12.0 | -19.1 | 0.0 | -22.8 | -12.1 | -24.9 | -15.8 | -20.1 |
+| 970013 | 11.8 | -19.3 | -2.3 | 4.9 | 12.9 | 5.3 | 11.2 | 9.3 | -14.1 | 0.0 | -8.3 | -21.3 | -16.1 | -19.9 | -13.9 | -14.7 | 0.0 | -15.7 | -25.5 | -19.3 | -18.0 | -14.4 |
+| 970014 | -2.5 | -20.3 | 4.7 | 1.7 | 2.7 | -2.2 | 4.0 | -4.6 | -20.6 | 0.0 | -15.1 | -27.3 | -22.6 | -24.0 | -8.3 | -19.8 | 0.0 | -22.6 | -26.2 | -21.7 | -25.4 | -24.3 |
+| 970015 | 12.8 | -20.7 | -11.2 | 5.7 | 10.5 | 10.5 | 4.4 | 14.0 | -20.9 | 0.0 | -16.6 | -23.0 | -24.9 | -24.4 | -9.9 | -21.0 | 0.0 | -26.1 | -15.7 | -21.9 | -13.6 | -22.5 |
+| 970016 | -5.6 | -13.6 | 7.3 | 2.0 | -1.8 | -2.7 | 3.2 | -4.3 | -26.6 | 0.0 | -19.6 | -13.2 | -30.8 | -32.1 | -16.0 | -25.5 | 0.0 | -26.9 | -21.7 | -31.5 | -20.3 | -27.6 |
+| 970017 | 5.1 | -12.8 | -6.3 | 2.7 | 11.1 | 1.6 | 10.5 | 6.0 | -18.7 | 0.0 | -5.7 | -20.6 | -17.8 | -22.7 | -12.3 | -18.1 | 0.0 | -14.4 | -22.4 | -23.8 | -11.4 | -17.9 |
+| 970018 | 5.1 | -12.5 | 10.4 | 5.2 | 6.7 | 3.6 | 10.5 | 7.2 | -24.2 | 0.0 | -15.1 | -18.9 | -25.9 | -24.3 | -11.9 | -23.2 | 0.0 | -18.3 | -18.2 | -28.0 | -27.9 | -23.1 |
+| 970019 | 1.2 | -16.0 | 6.4 | 4.4 | 4.9 | 5.5 | 0.2 | 4.1 | -23.7 | 0.0 | -8.1 | -23.4 | -21.7 | -29.5 | -7.2 | -22.1 | 0.0 | -19.4 | -25.3 | -24.8 | -17.1 | -21.1 |
+| 970020 | 8.6 | -5.9 | -3.0 | 5.5 | 9.7 | 8.0 | 2.3 | 9.1 | -11.4 | 0.0 | -13.3 | -3.9 | -13.4 | -12.3 | -8.8 | -10.6 | 0.0 | -12.3 | -2.7 | -16.0 | -9.2 | -12.4 |
+
+# Second reading: without the simple plan that is the best fixed setup. It explains and decides nothing.
+
+Engine 39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886
+Test seeds 970001 to 970020, plans chosen on 960001, 960002, 960003, 960004, 960005, 960006, 960007, 960008. 4320 matches, 11.5 CPU hours. Plan and pass lines: bundle-plan.md.
+Gap: how far the best simple plan is behind the best balanced plan, in %. Below 0 it is ahead.
+In brackets: the 95% range over the seeds. It decides nothing.
+
+Line 1, with all on the best simple plan is at least 20% behind: 3 of 20 worlds. MISS
+Line 2, with all on the default colony is alive at the end in all four places: 20 of 20. PASS
+Line 3, all together are 10 points above the strongest feature alone ("only prices"): 0.7 points. MISS
+
+| Line 4, taken out | The gap falls by, points | It |
+|---|---|---|
+| prices | 32.3 (27.8 to 36.7) | stays |
+| digging | 0.5 (-2.7 to 3.7) | goes |
+| harmful food | 3.6 (1.6 to 5.6) | goes |
+| hunger | 3.6 (1.6 to 5.7) | goes |
+| spiders | 0.2 (-2.9 to 3.3) | goes |
+| war | -0.0 (-3.3 to 3.2) | goes |
+| beetle | 0.5 (-0.6 to 1.5) | goes |
+
+| Line 5, with hunger | Adds to the gap without hunger | With hunger | Difference | It costs |
+|---|---|---|---|---|
+| prices | 34.2 | 36.2 | 1.9 (0.5 to 3.3) | the same |
+| digging | 6.3 | 1.3 | -4.9 (-7.1 to -2.8) | the same |
+| harmful food | 0.3 | 0.3 | -0.0 (-2.5 to 2.4) | the same |
+| spiders | -2.9 | -2.1 | 0.8 (-0.6 to 2.2) | the same |
+| war | 8.5 | 2.9 | -5.6 (-8.4 to -2.8) | less with hunger |
+| beetle | 0.4 | 0.7 | 0.3 (-0.8 to 1.5) | the same |
+
+| World | Gap | Best simple plan | Best balanced plan |
+|---|---|---|---|
+| all | 13.7 (11.4 to 15.9) | most ants | outside 0.4, speed 0.3 |
+| all but prices | -18.6 (-21.7 to -15.6) | all at maximum | outside 0.7, speed 0.6 |
+| all but digging | 13.2 (9.5 to 16.8) | most ants | rules removed |
+| all but harmful food | 10.1 (8.7 to 11.5) | most ants | outside 0.4, speed 0.3 |
+| all but hunger | 10.0 (8.2 to 11.8) | most ants | outside 0.4, speed 0.3 |
+| all but spiders | 13.4 (11.3 to 15.6) | widest sight | outside 0.4, speed 0.3 |
+| all but war | 13.7 (11.3 to 16.1) | widest sight | outside 0.4, speed 0.3 |
+| all but beetle | 13.2 (11.3 to 15.1) | most ants | outside 0.4, speed 0.3 |
+| none | -21.3 (-23.6 to -19.1) | all at maximum | outside 0.7, speed 0.6 |
+| only prices | 12.9 (11.9 to 13.9) | widest sight | best fixed |
+| only digging | -15.1 (-17.1 to -13.0) | all at maximum | outside 0.7, speed 0.6 |
+| only harmful food | -21.0 (-24.8 to -17.2) | all at maximum | outside 0.7, speed 0.6 |
+| only hunger | -23.6 (-26.0 to -21.2) | all at maximum | outside 0.7, speed 0.6 |
+| only spiders | -24.2 (-26.7 to -21.8) | all at maximum | outside 0.7, speed 0.6 |
+| only war | -12.9 (-15.7 to -10.0) | all at maximum | outside 0.7, speed 0.6 |
+| only beetle | -20.9 (-23.2 to -18.7) | all at maximum | outside 0.7, speed 0.6 |
+| hunger and prices | 12.5 (11.3 to 13.8) | widest sight | best fixed |
+| hunger and digging | -22.3 (-24.7 to -19.9) | all at maximum | outside 0.7, speed 0.6 |
+| hunger and harmful food | -23.3 (-27.8 to -18.9) | all at maximum | outside 0.7, speed 0.6 |
+| hunger and spiders | -25.7 (-28.0 to -23.5) | all at maximum | outside 0.7, speed 0.6 |
+| hunger and war | -20.7 (-23.9 to -17.5) | all at maximum | outside 0.7, speed 0.6 |
+| hunger and beetle | -22.9 (-25.2 to -20.6) | all at maximum | outside 0.7, speed 0.6 |
+
+| Seed | all | all but prices | all but digging | all but harmful food | all but hunger | all but spiders | all but war | all but beetle | none | only prices | only digging | only harmful food | only hunger | only spiders | only war | only beetle | hunger and prices | hunger and digging | hunger and harmful food | hunger and spiders | hunger and war | hunger and beetle |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 970001 | 14.5 | -17.2 | 10.8 | 13.0 | 6.8 | 5.2 | 8.0 | 13.8 | -21.2 | 15.1 | -15.5 | -26.7 | -21.1 | -19.2 | -7.2 | -21.2 | 13.4 | -24.8 | -23.8 | -23.6 | -22.3 | -21.2 |
+| 970002 | 14.9 | -18.2 | 12.1 | 8.3 | 10.7 | 16.0 | 11.6 | 13.1 | -16.3 | 12.7 | -11.0 | -18.1 | -19.8 | -22.4 | -5.4 | -17.9 | 14.5 | -15.5 | -19.7 | -22.6 | -15.3 | -20.9 |
+| 970003 | 20.3 | -8.3 | 21.2 | 14.9 | 11.5 | 20.6 | 24.2 | 15.5 | -22.0 | 14.3 | -14.9 | -13.8 | -23.5 | -24.1 | -9.7 | -22.5 | 14.5 | -26.2 | -17.7 | -24.8 | -19.3 | -25.1 |
+| 970004 | 22.2 | -26.8 | 19.1 | 17.1 | 19.3 | 11.5 | 8.2 | 21.6 | -22.8 | 10.9 | -18.8 | -29.4 | -24.2 | -27.3 | -14.9 | -21.7 | 10.6 | -27.5 | -37.4 | -27.8 | -22.2 | -24.8 |
+| 970005 | 13.3 | -11.6 | 16.7 | 7.5 | 9.0 | 15.9 | 22.1 | 7.9 | -21.5 | 11.1 | -15.0 | -12.9 | -23.3 | -23.4 | -7.8 | -21.0 | 11.7 | -19.8 | -11.8 | -25.7 | -21.7 | -23.9 |
+| 970006 | 11.5 | -25.3 | 18.2 | 11.6 | 13.4 | 11.7 | 10.7 | 10.3 | -28.8 | 10.6 | -17.6 | -34.2 | -32.1 | -32.8 | -22.5 | -29.9 | 9.2 | -24.0 | -41.3 | -33.9 | -28.6 | -28.7 |
+| 970007 | 13.2 | -27.6 | 21.2 | 9.9 | 10.8 | 19.4 | 14.0 | 15.2 | -15.0 | 9.6 | -18.1 | -28.6 | -19.6 | -18.1 | -4.2 | -13.7 | 10.2 | -21.7 | -27.3 | -23.6 | -14.3 | -18.9 |
+| 970008 | 14.0 | -18.5 | 17.9 | 10.4 | 17.4 | 9.6 | 18.7 | 14.8 | -24.7 | 13.3 | -19.1 | -18.7 | -30.5 | -27.7 | -19.5 | -25.4 | 11.5 | -28.3 | -17.8 | -32.8 | -24.7 | -29.1 |
+| 970009 | 18.7 | -23.8 | 14.0 | 7.4 | 14.7 | 13.3 | 12.1 | 16.0 | -28.2 | 14.8 | -18.7 | -26.5 | -27.3 | -28.3 | -21.7 | -28.2 | 15.3 | -29.4 | -35.3 | -31.4 | -31.7 | -27.9 |
+| 970010 | 15.0 | -19.4 | 7.7 | 7.1 | 7.2 | 11.4 | 13.9 | 12.4 | -21.7 | 17.1 | -11.9 | -22.8 | -21.7 | -22.4 | -17.9 | -17.7 | 13.6 | -21.4 | -29.7 | -24.4 | -20.1 | -21.3 |
+| 970011 | 14.2 | -28.1 | 16.3 | 14.1 | 6.7 | 11.0 | 10.0 | 14.8 | -27.0 | 13.0 | -23.1 | -31.3 | -31.7 | -30.8 | -25.9 | -25.4 | 5.2 | -28.5 | -34.8 | -32.1 | -35.8 | -32.1 |
+| 970012 | 12.8 | -26.6 | 7.3 | 11.0 | 8.0 | 6.6 | 6.7 | 15.3 | -17.4 | 14.6 | -16.2 | -5.5 | -24.3 | -19.2 | -12.0 | -19.1 | 14.8 | -22.8 | -12.1 | -24.9 | -15.8 | -20.1 |
+| 970013 | 11.0 | -19.3 | 3.0 | 5.5 | 13.0 | 19.2 | 16.1 | 10.4 | -14.1 | 13.7 | -8.3 | -21.3 | -16.1 | -19.9 | -13.9 | -14.7 | 11.3 | -15.7 | -25.5 | -19.3 | -18.0 | -14.4 |
+| 970014 | 16.6 | -20.3 | 25.8 | 10.2 | 8.4 | 6.4 | 11.2 | 16.0 | -20.6 | 14.7 | -15.1 | -27.3 | -22.6 | -24.0 | -8.3 | -19.8 | 14.0 | -22.6 | -26.2 | -21.7 | -25.4 | -24.3 |
+| 970015 | 23.0 | -20.7 | 14.3 | 10.3 | 9.9 | 18.3 | 14.9 | 21.4 | -20.9 | 13.9 | -16.6 | -23.0 | -24.9 | -24.4 | -9.9 | -21.0 | 16.0 | -26.1 | -15.7 | -21.9 | -13.6 | -22.5 |
+| 970016 | 7.1 | -13.6 | 17.0 | 11.0 | 8.4 | 11.9 | 12.7 | 9.7 | -26.6 | 9.8 | -19.6 | -13.2 | -30.8 | -32.1 | -16.0 | -25.5 | 9.2 | -26.9 | -21.7 | -31.5 | -20.3 | -27.6 |
+| 970017 | 8.4 | -12.8 | -4.8 | 6.9 | 5.4 | 17.3 | 21.1 | 8.3 | -18.7 | 12.9 | -5.7 | -20.6 | -17.8 | -22.7 | -12.3 | -18.1 | 13.5 | -14.4 | -22.4 | -23.8 | -11.4 | -17.9 |
+| 970018 | 9.0 | -12.5 | 15.4 | 10.0 | 7.6 | 14.2 | 17.6 | 10.6 | -24.2 | 13.2 | -15.1 | -18.9 | -25.9 | -24.3 | -11.9 | -23.2 | 14.2 | -18.3 | -18.2 | -28.0 | -27.9 | -23.1 |
+| 970019 | 7.0 | -16.0 | 11.1 | 7.8 | 7.2 | 11.4 | 5.3 | 8.6 | -23.7 | 13.5 | -8.1 | -23.4 | -21.7 | -29.5 | -7.2 | -22.1 | 15.6 | -19.4 | -25.3 | -24.8 | -17.1 | -21.1 |
+| 970020 | 6.3 | -5.9 | -1.3 | 7.2 | 4.8 | 18.0 | 14.8 | 8.0 | -11.4 | 9.5 | -13.3 | -3.9 | -13.4 | -12.3 | -8.8 | -10.6 | 12.7 | -12.3 | -2.7 | -16.0 | -9.2 | -12.4 |

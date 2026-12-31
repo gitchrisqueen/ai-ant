@@ -1,0 +1,517 @@
+{
+ "engine": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886",
+ "seeds": [
+  960001,
+  960002,
+  960003,
+  960004,
+  960005,
+  960006,
+  960007,
+  960008
+ ],
+ "reference": {
+  "meadow": {
+   "food": 1366.5,
+   "size": 340.5614409722222
+  },
+  "far-side": {
+   "food": 2872.75,
+   "size": 459.73309027777776
+  },
+  "two-routes": {
+   "food": 1365.125,
+   "size": 275.5692361111111
+  },
+  "feast": {
+   "food": 1289.75,
+   "size": 287.9303298611111
+  }
+ },
+ "arms": {
+  "all": {
+   "simple": "no brood",
+   "balanced": "outside 0.4, speed 0.3",
+   "scores": {
+    "everyone outside": 205.4,
+    "fastest ants": 267.1,
+    "widest sight": 345.2,
+    "most scent": 331.1,
+    "most ants": 360.8,
+    "no brood": 395.6,
+    "all at maximum": 100.4,
+    "default colony": 353.7,
+    "best fixed": 395.6,
+    "rules removed": 409.4,
+    "outside 0.15, speed 0.3": 230.1,
+    "outside 0.15, speed 0.6": 200.2,
+    "outside 0.4, speed 0.3": 418.2,
+    "outside 0.4, speed 0.6": 365.5,
+    "outside 0.7, speed 0.3": 320.8,
+    "outside 0.7, speed 0.6": 275.8
+   }
+  },
+  "all but prices": {
+   "simple": "all at maximum",
+   "balanced": "outside 0.7, speed 0.6",
+   "scores": {
+    "everyone outside": 573.4,
+    "fastest ants": 590.2,
+    "widest sight": 539.7,
+    "most scent": 516.2,
+    "most ants": 372.3,
+    "no brood": 157,
+    "all at maximum": 747.7,
+    "default colony": 533.3,
+    "best fixed": 516,
+    "rules removed": 518.1,
+    "outside 0.15, speed 0.3": 307.5,
+    "outside 0.15, speed 0.6": 348.2,
+    "outside 0.4, speed 0.3": 472.6,
+    "outside 0.4, speed 0.6": 545,
+    "outside 0.7, speed 0.3": 525.7,
+    "outside 0.7, speed 0.6": 606.4
+   }
+  },
+  "all but digging": {
+   "simple": "no brood",
+   "balanced": "rules removed",
+   "scores": {
+    "everyone outside": 228.2,
+    "fastest ants": 342.8,
+    "widest sight": 388.5,
+    "most scent": 375.7,
+    "most ants": 410.3,
+    "no brood": 440.7,
+    "all at maximum": 102.9,
+    "default colony": 399.6,
+    "best fixed": 440.7,
+    "rules removed": 467,
+    "outside 0.15, speed 0.3": 294.5,
+    "outside 0.15, speed 0.6": 284.8,
+    "outside 0.4, speed 0.3": 465.9,
+    "outside 0.4, speed 0.6": 440.8,
+    "outside 0.7, speed 0.3": 367.9,
+    "outside 0.7, speed 0.6": 322.9
+   }
+  },
+  "all but harmful food": {
+   "simple": "no brood",
+   "balanced": "outside 0.4, speed 0.3",
+   "scores": {
+    "everyone outside": 263.9,
+    "fastest ants": 387.9,
+    "widest sight": 501.8,
+    "most scent": 474.7,
+    "most ants": 531.2,
+    "no brood": 570.6,
+    "all at maximum": 146.5,
+    "default colony": 509.9,
+    "best fixed": 570.6,
+    "rules removed": 574.6,
+    "outside 0.15, speed 0.3": 399.2,
+    "outside 0.15, speed 0.6": 356.2,
+    "outside 0.4, speed 0.3": 593.4,
+    "outside 0.4, speed 0.6": 521.3,
+    "outside 0.7, speed 0.3": 434,
+    "outside 0.7, speed 0.6": 364.4
+   }
+  },
+  "all but hunger": {
+   "simple": "no brood",
+   "balanced": "outside 0.4, speed 0.3",
+   "scores": {
+    "everyone outside": 224.5,
+    "fastest ants": 298.9,
+    "widest sight": 396,
+    "most scent": 369.4,
+    "most ants": 442.9,
+    "no brood": 461.3,
+    "all at maximum": 106.9,
+    "default colony": 399.3,
+    "best fixed": 461.3,
+    "rules removed": 473.8,
+    "outside 0.15, speed 0.3": 323.1,
+    "outside 0.15, speed 0.6": 282.5,
+    "outside 0.4, speed 0.3": 484.6,
+    "outside 0.4, speed 0.6": 416.5,
+    "outside 0.7, speed 0.3": 354.3,
+    "outside 0.7, speed 0.6": 288.8
+   }
+  },
+  "all but spiders": {
+   "simple": "no brood",
+   "balanced": "outside 0.4, speed 0.3",
+   "scores": {
+    "everyone outside": 217.6,
+    "fastest ants": 306.6,
+    "widest sight": 369.9,
+    "most scent": 353.1,
+    "most ants": 369.8,
+    "no brood": 414.3,
+    "all at maximum": 117.9,
+    "default colony": 363,
+    "best fixed": 414.3,
+    "rules removed": 426.4,
+    "outside 0.15, speed 0.3": 254.1,
+    "outside 0.15, speed 0.6": 233.4,
+    "outside 0.4, speed 0.3": 431.8,
+    "outside 0.4, speed 0.6": 396.7,
+    "outside 0.7, speed 0.3": 349.8,
+    "outside 0.7, speed 0.6": 317
+   }
+  },
+  "all but war": {
+   "simple": "no brood",
+   "balanced": "outside 0.4, speed 0.3",
+   "scores": {
+    "everyone outside": 203.4,
+    "fastest ants": 276.3,
+    "widest sight": 339.8,
+    "most scent": 328.8,
+    "most ants": 338.4,
+    "no brood": 379.4,
+    "all at maximum": 105.2,
+    "default colony": 346.7,
+    "best fixed": 379.4,
+    "rules removed": 394.6,
+    "outside 0.15, speed 0.3": 222.5,
+    "outside 0.15, speed 0.6": 214,
+    "outside 0.4, speed 0.3": 406.1,
+    "outside 0.4, speed 0.6": 365.4,
+    "outside 0.7, speed 0.3": 321.1,
+    "outside 0.7, speed 0.6": 269.5
+   }
+  },
+  "all but beetle": {
+   "simple": "no brood",
+   "balanced": "outside 0.4, speed 0.3",
+   "scores": {
+    "everyone outside": 205.4,
+    "fastest ants": 267.8,
+    "widest sight": 350.2,
+    "most scent": 328.7,
+    "most ants": 363.6,
+    "no brood": 395.3,
+    "all at maximum": 100.2,
+    "default colony": 355.5,
+    "best fixed": 395.3,
+    "rules removed": 412.4,
+    "outside 0.15, speed 0.3": 245.6,
+    "outside 0.15, speed 0.6": 216.2,
+    "outside 0.4, speed 0.3": 421,
+    "outside 0.4, speed 0.6": 367.5,
+    "outside 0.7, speed 0.3": 318.7,
+    "outside 0.7, speed 0.6": 275.5
+   }
+  },
+  "none": {
+   "simple": "all at maximum",
+   "balanced": "outside 0.7, speed 0.6",
+   "scores": {
+    "everyone outside": 1260,
+    "fastest ants": 1160.5,
+    "widest sight": 918.6,
+    "most scent": 916.3,
+    "most ants": 545.8,
+    "no brood": 263.7,
+    "all at maximum": 1540.2,
+    "default colony": 973.9,
+    "best fixed": 878.2,
+    "rules removed": 845,
+    "outside 0.15, speed 0.3": 503.6,
+    "outside 0.15, speed 0.6": 616.9,
+    "outside 0.4, speed 0.3": 752.9,
+    "outside 0.4, speed 0.6": 973.1,
+    "outside 0.7, speed 0.3": 927.1,
+    "outside 0.7, speed 0.6": 1238.5
+   }
+  },
+  "only prices": {
+   "simple": "no brood",
+   "balanced": "best fixed",
+   "scores": {
+    "everyone outside": 396.8,
+    "fastest ants": 575.3,
+    "widest sight": 658.8,
+    "most scent": 653.2,
+    "most ants": 629.6,
+    "no brood": 760.4,
+    "all at maximum": 213.6,
+    "default colony": 712.5,
+    "best fixed": 760.4,
+    "rules removed": 741.7,
+    "outside 0.15, speed 0.3": 533.1,
+    "outside 0.15, speed 0.6": 544.2,
+    "outside 0.4, speed 0.3": 756.3,
+    "outside 0.4, speed 0.6": 721.1,
+    "outside 0.7, speed 0.3": 598.9,
+    "outside 0.7, speed 0.6": 548.6
+   }
+  },
+  "only digging": {
+   "simple": "all at maximum",
+   "balanced": "outside 0.7, speed 0.6",
+   "scores": {
+    "everyone outside": 954.2,
+    "fastest ants": 836.9,
+    "widest sight": 760.3,
+    "most scent": 756.5,
+    "most ants": 482.3,
+    "no brood": 224.6,
+    "all at maximum": 1107.9,
+    "default colony": 768.4,
+    "best fixed": 712.7,
+    "rules removed": 700.1,
+    "outside 0.15, speed 0.3": 419.5,
+    "outside 0.15, speed 0.6": 483.2,
+    "outside 0.4, speed 0.3": 648.8,
+    "outside 0.4, speed 0.6": 757.2,
+    "outside 0.7, speed 0.3": 774.7,
+    "outside 0.7, speed 0.6": 934.4
+   }
+  },
+  "only harmful food": {
+   "simple": "all at maximum",
+   "balanced": "outside 0.7, speed 0.6",
+   "scores": {
+    "everyone outside": 922.6,
+    "fastest ants": 924.7,
+    "widest sight": 717,
+    "most scent": 694.8,
+    "most ants": 430.4,
+    "no brood": 204.9,
+    "all at maximum": 1197.9,
+    "default colony": 748.7,
+    "best fixed": 693.5,
+    "rules removed": 673.1,
+    "outside 0.15, speed 0.3": 389.7,
+    "outside 0.15, speed 0.6": 481.5,
+    "outside 0.4, speed 0.3": 607.8,
+    "outside 0.4, speed 0.6": 764.6,
+    "outside 0.7, speed 0.3": 742.8,
+    "outside 0.7, speed 0.6": 990.3
+   }
+  },
+  "only hunger": {
+   "simple": "all at maximum",
+   "balanced": "outside 0.7, speed 0.6",
+   "scores": {
+    "everyone outside": 1051.3,
+    "fastest ants": 1134.2,
+    "widest sight": 858.4,
+    "most scent": 855.4,
+    "most ants": 508.8,
+    "no brood": 250.8,
+    "all at maximum": 1391.2,
+    "default colony": 924.9,
+    "best fixed": 815.9,
+    "rules removed": 772.5,
+    "outside 0.15, speed 0.3": 478.6,
+    "outside 0.15, speed 0.6": 596.2,
+    "outside 0.4, speed 0.3": 707.4,
+    "outside 0.4, speed 0.6": 903.5,
+    "outside 0.7, speed 0.3": 785.6,
+    "outside 0.7, speed 0.6": 1065.1
+   }
+  },
+  "only spiders": {
+   "simple": "all at maximum",
+   "balanced": "outside 0.7, speed 0.6",
+   "scores": {
+    "everyone outside": 1222.5,
+    "fastest ants": 1123,
+    "widest sight": 883.4,
+    "most scent": 872.2,
+    "most ants": 523.5,
+    "no brood": 239.8,
+    "all at maximum": 1533.2,
+    "default colony": 922.6,
+    "best fixed": 829.9,
+    "rules removed": 812.8,
+    "outside 0.15, speed 0.3": 476.9,
+    "outside 0.15, speed 0.6": 583.7,
+    "outside 0.4, speed 0.3": 738.9,
+    "outside 0.4, speed 0.6": 917.2,
+    "outside 0.7, speed 0.3": 884.7,
+    "outside 0.7, speed 0.6": 1182.1
+   }
+  },
+  "only war": {
+   "simple": "all at maximum",
+   "balanced": "outside 0.7, speed 0.6",
+   "scores": {
+    "everyone outside": 1117,
+    "fastest ants": 1081.7,
+    "widest sight": 889.5,
+    "most scent": 917.9,
+    "most ants": 613.7,
+    "no brood": 264.7,
+    "all at maximum": 1277.6,
+    "default colony": 936.2,
+    "best fixed": 863.8,
+    "rules removed": 876.1,
+    "outside 0.15, speed 0.3": 519.4,
+    "outside 0.15, speed 0.6": 614.9,
+    "outside 0.4, speed 0.3": 804.9,
+    "outside 0.4, speed 0.6": 942.3,
+    "outside 0.7, speed 0.3": 942,
+    "outside 0.7, speed 0.6": 1102.8
+   }
+  },
+  "only beetle": {
+   "simple": "all at maximum",
+   "balanced": "outside 0.7, speed 0.6",
+   "scores": {
+    "everyone outside": 1260.9,
+    "fastest ants": 1162,
+    "widest sight": 916.7,
+    "most scent": 910.9,
+    "most ants": 541.6,
+    "no brood": 263.6,
+    "all at maximum": 1555.3,
+    "default colony": 972.2,
+    "best fixed": 875.3,
+    "rules removed": 840.8,
+    "outside 0.15, speed 0.3": 497.3,
+    "outside 0.15, speed 0.6": 615,
+    "outside 0.4, speed 0.3": 750.7,
+    "outside 0.4, speed 0.6": 967.7,
+    "outside 0.7, speed 0.3": 930.7,
+    "outside 0.7, speed 0.6": 1246.1
+   }
+  },
+  "hunger and prices": {
+   "simple": "no brood",
+   "balanced": "best fixed",
+   "scores": {
+    "everyone outside": 348,
+    "fastest ants": 542.6,
+    "widest sight": 592.7,
+    "most scent": 574.7,
+    "most ants": 559.9,
+    "no brood": 679.3,
+    "all at maximum": 207.4,
+    "default colony": 627.2,
+    "best fixed": 679.3,
+    "rules removed": 660.3,
+    "outside 0.15, speed 0.3": 502.8,
+    "outside 0.15, speed 0.6": 506.9,
+    "outside 0.4, speed 0.3": 666.2,
+    "outside 0.4, speed 0.6": 660.2,
+    "outside 0.7, speed 0.3": 521,
+    "outside 0.7, speed 0.6": 510
+   }
+  },
+  "hunger and digging": {
+   "simple": "all at maximum",
+   "balanced": "outside 0.7, speed 0.6",
+   "scores": {
+    "everyone outside": 800.5,
+    "fastest ants": 793.6,
+    "widest sight": 704.2,
+    "most scent": 691.9,
+    "most ants": 445.4,
+    "no brood": 209.6,
+    "all at maximum": 1067.4,
+    "default colony": 719,
+    "best fixed": 657.1,
+    "rules removed": 641.5,
+    "outside 0.15, speed 0.3": 399.5,
+    "outside 0.15, speed 0.6": 460.7,
+    "outside 0.4, speed 0.3": 592.6,
+    "outside 0.4, speed 0.6": 713,
+    "outside 0.7, speed 0.3": 656.5,
+    "outside 0.7, speed 0.6": 826.7
+   }
+  },
+  "hunger and harmful food": {
+   "simple": "all at maximum",
+   "balanced": "outside 0.7, speed 0.6",
+   "scores": {
+    "everyone outside": 772.4,
+    "fastest ants": 888,
+    "widest sight": 671.7,
+    "most scent": 647.8,
+    "most ants": 395.4,
+    "no brood": 195.1,
+    "all at maximum": 1075.4,
+    "default colony": 723,
+    "best fixed": 653.6,
+    "rules removed": 619.3,
+    "outside 0.15, speed 0.3": 380.8,
+    "outside 0.15, speed 0.6": 468.6,
+    "outside 0.4, speed 0.3": 559.8,
+    "outside 0.4, speed 0.6": 711.8,
+    "outside 0.7, speed 0.3": 641,
+    "outside 0.7, speed 0.6": 857.7
+   }
+  },
+  "hunger and spiders": {
+   "simple": "all at maximum",
+   "balanced": "outside 0.7, speed 0.6",
+   "scores": {
+    "everyone outside": 1034.6,
+    "fastest ants": 1083,
+    "widest sight": 822.2,
+    "most scent": 812.5,
+    "most ants": 489.3,
+    "no brood": 233.9,
+    "all at maximum": 1387.3,
+    "default colony": 876.3,
+    "best fixed": 777.2,
+    "rules removed": 744.1,
+    "outside 0.15, speed 0.3": 451.8,
+    "outside 0.15, speed 0.6": 554.3,
+    "outside 0.4, speed 0.3": 681.4,
+    "outside 0.4, speed 0.6": 860.8,
+    "outside 0.7, speed 0.3": 747.4,
+    "outside 0.7, speed 0.6": 1041.1
+   }
+  },
+  "hunger and war": {
+   "simple": "all at maximum",
+   "balanced": "outside 0.7, speed 0.6",
+   "scores": {
+    "everyone outside": 969.8,
+    "fastest ants": 1080.8,
+    "widest sight": 860.6,
+    "most scent": 868.3,
+    "most ants": 575.2,
+    "no brood": 258.4,
+    "all at maximum": 1257.2,
+    "default colony": 906.3,
+    "best fixed": 835,
+    "rules removed": 812.6,
+    "outside 0.15, speed 0.3": 499.4,
+    "outside 0.15, speed 0.6": 610.5,
+    "outside 0.4, speed 0.3": 749.8,
+    "outside 0.4, speed 0.6": 909.8,
+    "outside 0.7, speed 0.3": 823.5,
+    "outside 0.7, speed 0.6": 1046.2
+   }
+  },
+  "hunger and beetle": {
+   "simple": "all at maximum",
+   "balanced": "outside 0.7, speed 0.6",
+   "scores": {
+    "everyone outside": 1064.5,
+    "fastest ants": 1128.4,
+    "widest sight": 857.4,
+    "most scent": 854.2,
+    "most ants": 493.9,
+    "no brood": 250.6,
+    "all at maximum": 1394.5,
+    "default colony": 925,
+    "best fixed": 811,
+    "rules removed": 767.2,
+    "outside 0.15, speed 0.3": 468.8,
+    "outside 0.15, speed 0.6": 591.1,
+    "outside 0.4, speed 0.3": 695.2,
+    "outside 0.4, speed 0.6": 895.3,
+    "outside 0.7, speed 0.3": 781,
+    "outside 0.7, speed 0.6": 1081.9
+   }
+  }
+ }
+}
