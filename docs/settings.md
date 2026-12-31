@@ -298,6 +298,54 @@ At 1, a bold ant that senses a spider bites it. At 0, every ant that senses a sp
 - **Works together with:** Spider
 - **How we know:** Not measured.
 
+### How far a spider senses
+
+How far away a spider senses an ant and goes for it, in field units. The field is 1024 by 640. An ant senses a spider from 24 units away. This setting does not change that.
+
+- **Id:** `spider-sense`, key 34
+- **Range:** 10 to 300. It starts at 70.
+- **Outside the range:** A value outside is refused.
+- **Applies to:** The whole world. Only before the first step.
+- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
+- **Turn it up:** Not measured.
+- **Turn it down:** Not measured.
+- **Costs:** Not measured.
+- **Watch for:** Look at how soon a spider turns towards the ants.
+- **Works together with:** Spider, First spider on its own
+- **How we know:** Not measured.
+
+### First spider on its own
+
+The number of seconds before a spider comes on its own, at the edge of the field. It is a whole number. At 0, none comes.
+
+- **Id:** `spider-first`, key 35
+- **Range:** 0 to 3600. It starts at 0.
+- **Outside the range:** A value outside is refused.
+- **Applies to:** The whole world. Only before the first step.
+- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
+- **Turn it up:** Not measured.
+- **Turn it down:** Not measured.
+- **Costs:** Not measured.
+- **Watch for:** Read the text on the field when the time is up.
+- **Works together with:** Spider, Time to the next spider
+- **How we know:** Not measured.
+
+### Time to the next spider
+
+The number of seconds from one spider that comes on its own to the next. It is a whole number. At 0, only the first comes.
+
+- **Id:** `spider-every`, key 36
+- **Range:** 0 to 3600. It starts at 0.
+- **Outside the range:** A value outside is refused.
+- **Applies to:** The whole world. Only before the first step.
+- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
+- **Turn it up:** Not measured.
+- **Turn it down:** Not measured.
+- **Costs:** Not measured.
+- **Watch for:** Count how often a spider comes.
+- **Works together with:** First spider on its own, Spider
+- **How we know:** Not measured.
+
 ## Colony settings
 
 ### Share outside nest
@@ -924,7 +972,7 @@ Simulation file (SHA-256): `84b44c405bf09e45fc29bd1ac090597c14e615351f2970b10c7e
 - Pairs of settings.
 - Values between the tested ones.
 - Two colonies, other field sizes and longer runs.
-- These entries: Who breeds, Ants may fight, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
+- These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
 
 ## Pass test with AI assistants
 

@@ -1,0 +1,112 @@
+namespace antcore
+
+// Keys 34 to 36: the spider's sensing range and the spiders that come by themselves (docs/contract.md).
+
+test "spider visits: keys 34 to 36 take their ranges before the first step only, and defaults keep the hash" {
+    let a = ant_new(5u32, 512u32, 320u32, 200u32, 1u32, 0u32, 0u32)
+    let start = ant_hash(a)
+    assert !ant_set(a, 0u32, 34u32, 9.0f32) && !ant_set(a, 0u32, 34u32, 301.0f32)
+    assert !ant_set(a, 0u32, 35u32, 0.0f32 - 1.0f32) && !ant_set(a, 0u32, 35u32, 3601.0f32)
+    assert !ant_set(a, 0u32, 35u32, 1.5f32) && !ant_set(a, 0u32, 36u32, 1.5f32)
+    assert !ant_set(a, 0u32, 36u32, 0.0f32 - 1.0f32) && !ant_set(a, 0u32, 36u32, 3601.0f32)
+    assert ant_hash(a) == start
+    assert ant_set(a, 0u32, 34u32, 120.0f32) && ant_set(a, 0u32, 35u32, 60.0f32) && ant_set(a, 0u32, 36u32, 30.0f32)
+    assert ant_hash(a) != start
+    assert ant_set(a, 0u32, 34u32, 70.0f32) && ant_set(a, 0u32, 35u32, 0.0f32) && ant_set(a, 0u32, 36u32, 0.0f32)
+    assert ant_hash(a) == start
+    assert ant_step(a, 1u32) == 1u32
+    let stepped = ant_hash(a)
+    assert !ant_set(a, 0u32, 34u32, 120.0f32) && !ant_set(a, 0u32, 35u32, 60.0f32)
+    assert !ant_set(a, 0u32, 36u32, 30.0f32)
+    assert ant_hash(a) == stepped
+    assert ant_free(a)
+}
+
+test "spider visits: the first comes at its time, at the edge, then one each interval, and at most 8" {
+    let out = Vec.filled<f32>(64u64, 0.0f32)
+    let h = ant_new(5u32, 512u32, 320u32, 200u32, 1u32, 0u32, 0u32)
+    // No ants out: nothing to eat, so every spider stays for its 90 s.
+    assert ant_set(h, 0u32, 5u32, 0.0f32)
+    assert ant_input(h, 4u32, 256.0f32, 160.0f32, 1000.0f32)
+    assert ant_set(h, 0u32, 35u32, 10.0f32) && ant_set(h, 0u32, 36u32, 5.0f32)
+    assert ant_step(h, 300u32) == 300u32
+    assert ant_read_creatures(h, mut out) == 0u32
+    assert ant_step(h, 1u32) == 301u32
+    assert ant_read_creatures(h, mut out) == 1u32
+    // It has taken at most one step of 1 unit from 2 units inside the edge.
+    assert out[1] <= 3.5f32 || out[1] >= 508.5f32 || out[2] <= 3.5f32 || out[2] >= 316.5f32
+    assert ant_step(h, 149u32) == 450u32
+    assert ant_read_creatures(h, mut out) == 1u32
+    assert ant_step(h, 1u32) == 451u32
+    assert ant_read_creatures(h, mut out) == 2u32
+    // Eight at once from 40 s on; the ninth visit is skipped.
+    assert ant_step(h, 1200u32) == 1651u32
+    assert ant_read_creatures(h, mut out) == 8u32
+    assert ant_free(h)
+}
+
+test "spider visits: with no interval only one comes" {
+    let out = Vec.filled<f32>(64u64, 0.0f32)
+    let h = ant_new(5u32, 512u32, 320u32, 200u32, 1u32, 0u32, 0u32)
+    assert ant_set(h, 0u32, 35u32, 1.0f32)
+    assert ant_step(h, 31u32) == 31u32
+    assert ant_read_creatures(h, mut out) == 1u32
+    // It leaves within 90 s, and no other follows.
+    assert ant_step(h, 2700u32) == 2731u32
+    assert ant_read_creatures(h, mut out) == 0u32
+    assert ant_step(h, 900u32) == 3631u32
+    assert ant_read_creatures(h, mut out) == 0u32
+    assert ant_free(h)
+}
+
+test "spider visits: never inside a wall" {
+    let out = Vec.filled<f32>(64u64, 0.0f32)
+    let h = ant_new(5u32, 512u32, 320u32, 200u32, 1u32, 0u32, 0u32)
+    assert ant_set(h, 0u32, 35u32, 1.0f32)
+    // Walls of radius 20, every 24 units, cover all four edges.
+    for n in 0u32..22u32 {
+        let x = (n * 24u32).to_f32()
+        assert ant_input(h, 2u32, x, 0.0f32, 20.0f32) && ant_input(h, 2u32, x, 320.0f32, 20.0f32)
+    }
+    for n in 0u32..14u32 {
+        let y = (n * 24u32).to_f32()
+        assert ant_input(h, 2u32, 0.0f32, y, 20.0f32) && ant_input(h, 2u32, 512.0f32, y, 20.0f32)
+    }
+    assert ant_step(h, 31u32) == 31u32
+    assert ant_read_creatures(h, mut out) == 0u32
+    assert ant_free(h)
+}
+
+test "spider visits: same seed, same visits, and batched steps equal single steps" {
+    let a = ant_new(7u32, 512u32, 320u32, 200u32, 1u32, 0u32, 0u32)
+    let b = ant_new(7u32, 512u32, 320u32, 200u32, 1u32, 0u32, 0u32)
+    for h in [a, b] {
+        assert ant_set(h, 0u32, 35u32, 5u32.to_f32()) && ant_set(h, 0u32, 36u32, 20.0f32)
+    }
+    assert ant_step(a, 1500u32) == 1500u32
+    for _ in 0u32..1500u32 { let _ = ant_step(b, 1u32) }
+    assert ant_hash(a) == ant_hash(b)
+    assert ant_free(a) && ant_free(b)
+}
+
+test "spider visits: a wider range starts a hunt that the default does not" {
+    let out = Vec.filled<f32>(64u64, 0.0f32)
+    let ants = Vec.filled<f32>(8u64, 0.0f32)
+    let states = [0.0f32, 0.0f32]
+    for i in 0u64..2u64 {
+        let h = ant_new(5u32, 512u32, 320u32, 1u32, 1u32, 0u32, 0u32)
+        assert ant_set(h, 0u32, 5u32, 1.0f32) && ant_set(h, 0u32, 8u32, 1.0f32)
+        if i == 1u64 { assert ant_set(h, 0u32, 34u32, 300.0f32) }
+        // The one ant leaves the nest, then a spider is put 100 units from it.
+        assert ant_step(h, 30u32) == 30u32
+        assert ant_read_ants(h, mut ants) == 1u32
+        let x = if ants[0] > 256.0f32 { ants[0] - 100.0f32 } else { ants[0] + 100.0f32 }
+        assert ant_input(h, 6u32, x, ants[1], 1.0f32)
+        assert ant_step(h, 1u32) == 31u32
+        assert ant_read_creatures(h, mut out) == 1u32
+        states[i] = out[5]
+        assert ant_free(h)
+    }
+    assert states[0] == 0.0f32
+    assert states[1] == 1.0f32
+}
