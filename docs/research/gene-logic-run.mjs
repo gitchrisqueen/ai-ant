@@ -6,6 +6,8 @@
 // Stages, in order, each needs all shards of the one before: screen and luck; then for each --arm: single, first, second,
 // finalists, proof. Exit 3: time is up (--minutes), run the same command again. The plan is in gene-logic-plan.md.
 // The arm "home" needs an engine with gene 71 (AI_ANT_WASM): see "Not merged" in gene-logic.md.
+// The second study, Far side as two worlds, is `--arm edges` with the stages first, second, finalists and proof, and
+// `--arm edges --report`. It has its own folder, build/gene-logic-edges, and its own output, gene-logic-edges.txt.
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -38,6 +40,14 @@ const IDS = WORLDS.map((w) => w.id);
 const SEEDS = { screen: 930001, repeat: 930002, single: [930003, 930004], search: 930005, dice: "930005/930009", finalists: [930006, 930007],
   proof: [930011, 930012, 930013, 930014, 930015, 930016, 930017, 930018] };
 const HALF = 0.2; // the near box: this far around the centre
+// Far side split by the edge that the seed picks. The rule for the seeds: count up from 930101. A seed whose food lies in
+// the left half, near the colony, goes to "near", any other to "far". Each edge takes its first 13 seeds: 2 to search on,
+// 3 for the finalists, 8 for the proof. The rule reads the map only, never a match.
+const EDGE_ENGINE = "e73359358ee9"; // today's engine, the one of the first study
+const edgeOf = (seed) => (WORLDS.find((w) => w.id === "far-side").events(seed).find((e) => e.kind === "food").x < WORLD_WIDTH / 2 ? "near" : "far");
+const EDGES = { near: [], far: [] };
+for (let seed = 930101; EDGES.near.length < 13 || EDGES.far.length < 13; seed++) if (EDGES[edgeOf(seed)].length < 13) EDGES[edgeOf(seed)].push(seed);
+for (const [edge, s] of Object.entries(EDGES)) EDGES[edge] = { search: s.slice(0, 2), finalists: s.slice(2, 5), proof: s.slice(5) };
 const round = (x) => Math.round(x * 1000) / 1000;
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const variance = (xs) => { const m = mean(xs); return xs.reduce((s, x) => s + (x - m) ** 2, 0) / (xs.length - 1); };
@@ -133,6 +143,38 @@ function jobs(stage, arm, played) {
   if (stage === "finalists") return of(finalists(arm, played), SEEDS.finalists);
   if (stage === "proof") return of(Object.values(winners(arm, played)), SEEDS.proof);
   throw new Error(`unknown stage ${stage}`);
+}
+
+// ---- Far side as two worlds ----
+const EDGE_BOXES = near("today").map((box, i) => (NUMBERS[i].name === "outside" ? [0.05, 0.85] : box)); // wide, or the box would decide
+const EDGE_FIRST = spread(random(930103), 96, EDGE_BOXES); // the same 96 for both edges
+const FAR = ["far-side"];
+/** 4 changed copies of each of the best 16 at this edge. */
+function edgeSecond(edge, played) {
+  const rand = random(edge === "near" ? 930104 : 930105), normal = () => Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
+  return best(EDGE_FIRST, (x) => played.value("today", x, EDGES[edge].search, FAR), 16)
+    .flatMap((p) => [0, 1, 2, 3].map(() => p.map((v) => (rand() < 0.5 ? v : round(Math.min(1, Math.max(0, v + 0.12 * normal())))))));
+}
+const edgeFinalists = (edge, played) => best(unique([START("today"), ...EDGE_FIRST, ...edgeSecond(edge, played)]), (x) => played.value("today", x, EDGES[edge].search, FAR), 16);
+const edgeWinner = (edge, played) => best(edgeFinalists(edge, played), (x) => played.value("today", x, [...EDGES[edge].search, ...EDGES[edge].finalists], FAR))[0];
+function edgeJobs(stage, played) {
+  const of = (list, seeds) => unique([START("today"), ...list]).flatMap((x) => seeds.map((seed) => ({ arm: "today", x, world: "far-side", seed })));
+  const each = (f) => Object.keys(EDGES).flatMap(f);
+  if (stage === "first") return each((e) => of(EDGE_FIRST, EDGES[e].search));
+  if (stage === "second") return each((e) => of(edgeSecond(e, played), EDGES[e].search));
+  if (stage === "finalists") return each((e) => of(edgeFinalists(e, played), EDGES[e].finalists));
+  if (stage === "proof") { const w = each((e) => [edgeWinner(e, played)]); return each((e) => of(w, EDGES[e].proof)); }
+  throw new Error(`unknown stage ${stage}`);
+}
+function edgeText(played) {
+  const w = { near: edgeWinner("near", played), far: edgeWinner("far", played) }, raw = (x, s) => played.raw("today", x, "far-side", s);
+  const loss = (from, to) => EDGES[to].proof.map((s) => 1 - raw(w[from], s) / raw(w[to], s)), pass = (q) => q.mean >= 0.1 && q.low > 0;
+  const [there, back] = [loss("near", "far"), loss("far", "near")], [a, b] = [range(there), range(back)], each = (xs) => xs.map(pc).join(", ");
+  return ["## Far side as two worlds", "", `The near edge's best setup loses ${text(a)} at the far edge: ${pass(a) ? "PASS" : "MISS"} (line 10%). By seed: ${each(there)}.`,
+    `The far edge's best setup loses ${text(b)} at the near edge: ${pass(b) ? "PASS" : "MISS"} (line 10%). By seed: ${each(back)}.`,
+    `Both ways: ${pass(a) && pass(b) ? "PASS" : "MISS"}.`, "",
+    ...Object.entries(w).map(([e, x]) => `- Best of the ${e} edge: ${show("today", x)}. Score ${Object.keys(EDGES).map((t) => `${Math.round(played.value("today", x, EDGES[t].proof, FAR))} at the ${t} edge`).join(", ")}`),
+    ...Object.entries(EDGES).map(([e, q]) => `- Seeds of the ${e} edge: search ${q.search.join(", ")}; finalists ${q.finalists.join(", ")}; proof ${q.proof.join(", ")}`), ""];
 }
 
 // ---- where the variance comes from ----
@@ -269,14 +311,20 @@ function singleText(played, arm) {
 
 // ---- run ----
 const { values: args } = parseArgs({ options: { stage: { type: "string" }, arm: { type: "string", default: "today" }, shard: { type: "string", default: "0/1" },
-  out: { type: "string" }, dir: { type: "string", default: "build/gene-logic" }, minutes: { type: "string", default: "9" }, report: { type: "boolean" } } });
+  out: { type: "string" }, dir: { type: "string" }, minutes: { type: "string", default: "9" }, report: { type: "boolean" } } });
+const edges = args.arm === "edges", dir = args.dir ?? (edges ? "build/gene-logic-edges" : "build/gene-logic");
 const wasm = readFileSync(process.env.AI_ANT_WASM || here("../../build/ant.wasm")), sha = createHash("sha256").update(wasm).digest("hex");
+if (edges && !sha.startsWith(EDGE_ENGINE)) throw new Error(`--arm edges needs the engine ${EDGE_ENGINE}, not ${sha.slice(0, 12)}: set AI_ANT_WASM`);
 const played = new Played();
-if (existsSync(args.dir)) for (const file of readdirSync(args.dir).filter((f) => f.endsWith(".jsonl"))) {
-  for (const line of readFileSync(join(args.dir, file), "utf8").split("\n")) { try { played.add(JSON.parse(line)); } catch { /* an empty or half-written line */ } }
+if (existsSync(dir)) for (const file of readdirSync(dir).filter((f) => f.endsWith(".jsonl"))) {
+  for (const line of readFileSync(join(dir, file), "utf8").split("\n")) { try { played.add(JSON.parse(line)); } catch { /* an empty or half-written line */ } }
 }
 const spent = () => `${played.map.size} matches, ${([...played.map.values()].reduce((s, r) => s + r.cpu, 0) / 3600).toFixed(2)} CPU hours`;
-if (args.report) {
+if (args.report && edges) {
+  const out = [`Engine ${[...new Set([...played.map.values()].map((r) => r.engine))].join(", ")}. ${spent()}.`, "", ...edgeText(played)].join("\n");
+  writeFileSync(here("gene-logic-edges.txt"), out);
+  console.log(out);
+} else if (args.report) {
   const arms = Object.keys(ARMS), out = [`Engines ${[...new Set([...played.map.values()].map((r) => r.engine))].join(", ")}. ${spent()}.`, ""];
   const part = (f) => { try { out.push(...f()); } catch (e) { out.push(`(${e.message})`, ""); } };
   part(() => varianceText(played, "Whole legal range, raw result", WIDE, wide("today"), SEEDS.screen, 48, null, 3, (x, w, s) => played.raw("today", x, w, s)));
@@ -289,7 +337,7 @@ if (args.report) {
   console.log(out.join("\n"));
 } else {
   const [shard, shards] = args.shard.split("/").map(Number), stop = Date.now() + Number(args.minutes) * 60_000;
-  const all = jobs(args.stage, args.arm, played).map((j) => ({ ...j, key: played.key(j.arm, j.x, j.world, j.seed) }));
+  const all = (edges ? edgeJobs(args.stage, played) : jobs(args.stage, args.arm, played)).map((j) => ({ ...j, key: played.key(j.arm, j.x, j.world, j.seed) }));
   const mine = [...new Map(all.map((j) => [j.key, j])).values()].filter((_, i) => i % shards === shard).filter((j) => !played.map.has(j.key));
   const engine = await loadEngine(wasm);
   mkdirSync(dirname(args.out), { recursive: true });

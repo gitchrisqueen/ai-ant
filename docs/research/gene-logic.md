@@ -5,9 +5,10 @@ strong numbers win alone? **Answer:**
 
 1. **One number decides most: the share of ants outside.** It is not "bigger wins": about 0.35 to 0.45 is best in most maps, more only when the food is far.
 2. **The numbers hardly need each other.** Pairs of numbers make 1.8% of all variance near the best setup.
-3. **The world does change the best share of ants outside, most clearly by how far the food is.** But the main line for it was missed.
+3. **The world does change the best share of ants outside, most clearly by how far the food is.** The main line for it was missed. Then
+   distance alone was tested, and it passed.
 4. **One inherited "if" was tried, and it missed its lines.** It helped by 4.9%, and 5% was needed. It is not merged.
-5. **Next, try distance as a world of its own.** It needs no new rule.
+5. **Near food and far food need different setups.** Each edge's best loses 39% and 25% at the other. It needs no new rule, but a fair duel cannot copy it (section 5).
 
 ## 1. What makes a score today (measured)
 
@@ -94,15 +95,12 @@ So yes, on this reading the rules are too separate. The study measured the numbe
 
 Designs only. Costs are calculated from this study's matches. One at a time, and after the three features now being built.
 
-**1. Distance as a world of its own. No engine change.** *Far side becomes two worlds, "near edge" and "far edge".* Why: the best share outside turned round between
-them, and that share is the number that counts. **Passes when**, on 8 new seeds, the best setup of each edge loses at least 10% at the other edge, both ways, 95%
-range above 0. About 0.8 CPU hours. *Already given?* No. Two harvests changes which food is good, hunger and fights change what a mistake costs. None fixes the
-distance.
+**1. Distance as a world of its own. Tested, and it passed:** section 5.
 
 **2. A patch that regrows more slowly the harder it is used.** *Each second a heap grows by a share of what is left, up to its first size.* Why: today one more ant
 outside never spoils the food for the rest. Then the best share outside would depend on how rich the world is, and on speed and scent, which decide how fast a patch
-is emptied. **Passes when** Main 1 and Main 2 both reach 10%. First a check of 80 matches: stop if the best share outside moves by less than 0.15 between a rich and
-a poor world. 0.1 CPU hours, then about 2.1. *Already given?* No. In Two harvests a food harms, but using it does not change it. Hunger makes the damage worse, so
+is emptied. **Passes when** Main 1 and Main 2 both reach 10%. **Stopped by its first check:** the best share outside was 0.20 in a rich and in
+a poor world, with the rule and without ([result](patch-regrowth.md)). *Already given?* No. In Two harvests a food harms, but using it does not change it. Hunger makes the damage worse, so
 test it with hunger on.
 
 **3. Walking costs energy by speed.** *An ant outside uses more energy the faster it walks.* Why: speed with share outside is the largest pair today, and still only
@@ -119,3 +117,31 @@ all of it is one colony alone: a rival may make the numbers need each other with
 
 **Limits.** Eight proof seeds. A search of 161 setups does not find the best possible one; with the gene it had one number more to search. The gene was not switched
 off inside its own best setup, so the 4.9% is the gain of the whole setup.
+
+## 5. Idea 1 tested: near food and far food (measured)
+
+790 matches, 1.6 CPU hours where 0.8 were planned ([plan](gene-logic-plan.md), [tables](gene-logic-edges.txt)). 8 new maps of each edge. Line: 10%, both ways.
+
+| Setup | Its speed, share outside | Loses at the near edge | Loses at the far edge | |
+|---|---|---|---|---|
+| Near edge's best | 0.32, 0.30 | | **39.2%** (37.2 to 41.2) | **PASS** |
+| Far edge's best | 0.58, 0.56 | **24.9%** (22.1 to 27.6) | | **PASS** |
+| Default colony | 0.60, 0.35 | 14.9% (13.2 to 16.7) | 31.0% (29.9 to 32.2) | |
+
+**The best single setup for both edges was not measured on the proof maps.** A hint from the search: of 97 setups, the most even one lost 13.8% near and 13.0% far,
+but it was picked and scored on the same 2 maps of each edge.
+
+**It does not show** which number does it (speed and share outside both differ), that a visitor sees it, that it holds against a rival, or that one plan with if-then
+rules would not fit both.
+
+### Proposal for the Arena (text only, for the bundle test of [issue 170](https://github.com/gitchrisqueen/ai-ant/issues/170))
+
+**Splitting Far side by its edge would not help the league.** A match counts only the two rounds with both colonies, with sides changed. The food is then near one and
+far from the other, whichever edge it is. Two such worlds would be the same duel twice. The result above is about a colony alone.
+
+**So make two mirrored worlds in its place:** **"Close to home"**, big heaps behind each nest, and **"Far from home"**, big heaps far from both. With today's nests a
+heap equally far from both is at most 256 units away (calculated), not the 417 to 438 tested. So these are **new worlds**: play the test above on them first.
+
+**What changes:** `docs/contract.md` first. Then `web/arena-worlds.js` (new ids; `far-side` stays readable for old links), the texts in `web/arena-rounds.js`,
+`web/strategy-rules.txt`, `web/settings.mjs`, `arena/README.md` and `docs/arena-league.md`, and the tests that pin the worlds. `LEAGUE_RULES` in `arena/league/league.mjs`
+goes from 3 to 4, and all standings are played again once. Five worlds instead of four make a league run about a quarter longer (calculated).
