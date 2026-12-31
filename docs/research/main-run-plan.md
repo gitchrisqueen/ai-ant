@@ -17,7 +17,7 @@ If this plan changes after a score was seen, the run starts again with new keys 
 | Decision | Each claim for each model: 12 verdicts that share one 5% risk |
 | Cost | About 2 to 6 dollars. It stops at 7. The scoring takes about 37 processor hours |
 | Script | [`main-run.mjs`](main-run.mjs), tested before the run |
-| Start | When the owner has released the money and [the missing tools](#what-the-tools-still-lack) are built |
+| Start | When the owner has released the money. [The tools](#the-tools) are built |
 
 ## The models
 
@@ -56,7 +56,7 @@ No Claude model is among the four. That is a second, good effect of the rule, an
 ## The worlds
 
 Two new secret keys are made with [`worlds.mjs`](../../arena/bench/worlds.mjs) `new-key`.
-The pilot's key is public now, so it is not used again.
+The pilot's world key is public now, so it is not used again.
 
 | Key | Worlds | Who sees the scores |
 |---|---|---|
@@ -64,9 +64,9 @@ The pilot's key is public now, so it is not used again.
 | Practice key | The first 6 seeds for each of the four worlds | The model, after each of its answers |
 
 Both fingerprints go on issue 105 before the first call. So do the SHA-256 of the text and of the engine.
-Until the last score, both keys are only in the maintainer's password store. If the test key gets out before, the run
-starts again with new keys and new answers. The key that pays for the calls is the pilot's. It was made for this
-benchmark only, has its own limit, and is deleted after the run.
+Until the last score, both keys are in the maintainer's password store, and in a file only while a command needs them.
+If the test key gets out before, the run starts again with new keys and new answers. The API key that pays for the
+calls is the pilot's. It was made for this benchmark only, has its own limit, and is deleted after the run.
 
 No seed may be in both sets. If one is, a new practice key is made before the first call.
 
@@ -246,7 +246,7 @@ answer with its message. The 500 is an estimate. The output is the open question
 | 5,000 tokens | $0.74 | $1.53 | $1.65 | $2.10 | **$6.02** |
 | 16,000 tokens, the limit | $2.12 | $4.43 | $4.95 | $6.06 | $17.57 |
 
-- **The stop line is 7 dollars** for all calls of this run together. The pilot's key pays for them. Its limit
+- **The stop line is 7 dollars** for all calls of this run together. The pilot's API key pays for them. Its limit
   is 8 dollars, and the pilot used 0.56 of it. That is the sum of `usage.cost` in its [31 saved replies](pilot/).
 - **A check after two blind answers of each model:** their mean cost gives the cost of the whole run. If that is above 7
   dollars, every model gets 10 blind answers and 30 tries, not 15 and 45. No score is looked at for this.
@@ -307,21 +307,18 @@ The tests hold clear passes, clear fails, and cases just at each line. The file 
 The [example](main-run/example.txt) is **not a result**. The pilot had no tries, so claim 3 is not measured there. Claim 2
 has five answers of each model on 8 worlds.
 
-## What the tools still lack
+## The tools
 
-[`ask.mjs`](../../arena/bench/ask.mjs) does the blind answers and their scores today. These parts are missing:
+The commands of the run, in order, are in [the guide of the benchmark](../../arena/bench/README.md#the-main-run).
+[`ask.mjs`](../../arena/bench/ask.mjs) asks and scores the blind answers. [`tries.mjs`](../../arena/bench/tries.mjs) does the
+tries, the check of the cost, the file for `verdict`, and the copy for the repository. Three details:
 
-| Wanted | Detail |
-|---|---|
-| 36 seeds from one key | [`worlds.mjs`](../../arena/bench/worlds.mjs) always makes 12, and `--per-world` allows no more. `seedsFromKey` needs a number of seeds, 12 if not given. It must make the first 12 of all four worlds first, and then the rest. So the first 12 stay the same for every key, also if two seeds collide. A trial of this rule kept them for the practice key and the pilot's key |
-| `tries` command | Sends the text, the earlier replies and the message above. One file for each try, `<name>-001-try2.json` to `-try4.json`, with the same fields and the practice score that was shown |
-| Practice scores between calls | `score` with the practice key and `--per-world 6`, for one answer at a time. It must never read the test key |
-| Cost of a longer talk | The highest input is worked out from the text alone today. It must count the whole conversation |
-| One purse | `--max-usd` sees one folder. Blind answers and tries must count together |
-| `score --without-rules` | The same answers with `"nest": []` |
-| `score --meal 0.5` | Key 25 is fixed at 1 in `ask.mjs`. [`strategies-pass.mjs`](../../arena/strategies-pass.mjs) takes only 0.25 and 1, and with `--only fixed` it does not save the winner |
-| `join` command | Writes the one file that `main-run.mjs verdict` reads |
-| `publish` command | Copies the replies and replaces `reasoning_details[].data` and `.signature` by a note with length and SHA-256. In the pilot this was done by hand |
+- **A failed blind call** is replaced only with `--replace-failed`.
+- **A try that fails three times** adds nothing to the conversation. The next try sends the same message again.
+- **A model that is no longer offered**, or a service that would keep the text, is not noticed by the tools. The maintainer
+  takes the model out by hand, and names the reserve on issue 105.
+
+There is no command yet for the numbers under [Also seen](#also-seen), apart from `compare.mjs`. They decide nothing.
 
 The file for `verdict`, shortened:
 
