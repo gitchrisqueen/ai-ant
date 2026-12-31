@@ -18,7 +18,7 @@ HOW THE COLONY LIVES
 - One queen lays all eggs. More stored food means more eggs.
 - She does not choose what an egg becomes. Every ant gets the body you set.
 - An egg becomes an adult after about 40 seconds. An adult lives 90 to 150 seconds.
-- A round lasts 4 minutes. A watched match usually lasts 2 minutes.
+- A round lasts 4 minutes. A watched match usually lasts 4 minutes too.
 - Ants outside search for food and carry it home. Ants at home nurse the larvae.
 - A larva without a nurse waits. It dies if it waits too long.
 - An ant eats only in the nest. An ant outside gets hungry twice as fast as one at home.

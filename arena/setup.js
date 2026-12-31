@@ -23,7 +23,7 @@ WIN
 Two colonies share one field and its food. If only one colony is alive at the end, it wins. If both are alive, more food brought home wins; if both brought home the same food, it is a draw. If both have died out, it is a draw.
 
 WORLD
-- The field is 1024 by 640 units, with two nests 512 units apart. There are 30 ticks a second. A match usually lasts 2 to 3 simulated minutes.
+- The field is 1024 by 640 units, with two nests 512 units apart. There are 30 ticks a second. A match usually lasts 4 simulated minutes.
 - Each colony starts with 100 adult ants and 200 food in its nest.
 - Food lies in heaps, and new heaps appear. An ant carries 1 food.
 - Ants that find food carry it home and lay a scent trail. Searching ants follow their own colony's trail to food.

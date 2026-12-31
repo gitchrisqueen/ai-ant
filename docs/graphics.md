@@ -209,7 +209,8 @@ Food grains (the food part of step 3), the A and B nest labels, the manual Drawi
 
 `node bench/capture.mjs` takes the launch pictures. It needs Node 22 and Google Chrome, and refuses to run without a graphics card.
 
-Not built yet: nest roof and cutaway on the field, queen and brood on the field, dead ant bodies, and the remaining parts of step 6 (predator art, fights, injury, alarm, carcasses). Automatic level switching and a Canvas 2D rewrite were deliberately left out (see section 4).
+Not built yet: nest roof and cutaway on the field, queen and brood on the field, dead ant bodies, and the remaining parts of step 6 (predator art, alarm, carcasses). Fights, injured ants and the beetle are
+drawn simply, over the field (`web/fights.js`), not with the sprite art designed here. Automatic level switching and a Canvas 2D rewrite were deliberately left out (see section 4).
 
 ## Measured: steps 1 and 2
 
