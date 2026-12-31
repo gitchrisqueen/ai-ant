@@ -1,0 +1,31 @@
+Engine 041e83c8b7a2aae4f3ccb8efac254ff008220263bf96d127d76cd21e58f3d36e {}. Seeds 1, 2, 3, 4, 5, 6, 7, 8.
+
+| Ticks | Agrees with the long match | ... only matches where nobody died out | Single games by food agree | Draws | No-brood plan: points | More than in the long match | Left wins, equal entries (95%) | Largest move between halves | Games with a colony died out | CPU s a match | Fails |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 900 | 59.4% | - | 25.7% | 10% | 88% | 76.4 | 52.5% ± 12.3 | 2 | 0% | 8.0 | agreement, no brood, order |
+| 1800 | 31.6% | - | 22.2% | 36% | 39% | 27.8 | 53.1% ± 4.6 | 3 | 0% | 16.1 | agreement, no brood, order |
+| 2700 | 59.7% | - | 23.8% | 6% | 98% | 86.8 | 52.3% ± 10.9 | 1 | 0% | 24.3 | agreement, no brood |
+| 3600 | 81.6% | - | 31.2% | 6% | 53% | 42.4 | 50.0% ± 15.2 | 1 | 0% | 32.7 | agreement, no brood |
+| 4500 | 88.3% | - | 37.5% | 6% | 31% | 20.1 | 48.1% ± 14.9 | 1 | 0% | 41.2 | agreement, no brood |
+| 5400 | 95.5% | - | 47.6% | 9% | 13% | 2.1 | 49.7% ± 14.6 | 2 | 0% | 49.8 | order |
+| 6300 | 97.5% | - | 70.2% | 7% | 11% | 0.0 | 48.1% ± 14.3 | 2 | 8% | 58.4 | order |
+| 7200 | 98.7% | - | 83.0% | 9% | 11% | 0.0 | 49.1% ± 14.4 | 1 | 36% | 66.8 | passes |
+| 8100 | 99.4% | - | 84.4% | 9% | 11% | 0.0 | 50.2% ± 14.0 | 2 | 36% | 75.1 | order |
+| 9000 | 99.4% | - | 85.6% | 8% | 11% | 0.0 | 49.2% ± 13.2 | 1 | 36% | 83.4 | passes |
+| 9900 | 99.1% | - | 86.2% | 7% | 11% | 0.0 | 48.6% ± 13.0 | 0 | 36% | 91.5 | passes |
+| 10800 | 98.8% | - | 88.0% | 8% | 11% | 0.0 | 49.4% ± 12.5 | 0 | 40% | 99.6 | passes |
+| 11700 | 98.8% | - | 91.6% | 8% | 11% | 0.0 | 50.3% ± 12.2 | 0 | 47% | 107.6 | passes |
+| 12600 | 99.4% | - | 93.9% | 9% | 11% | 0.0 | 50.5% ± 12.3 | 0 | 55% | 115.4 | passes |
+| 13500 | 99.7% | - | 94.4% | 8% | 11% | 0.0 | 49.8% ± 12.0 | 1 | 58% | 123.1 | passes |
+| 14400 | 99.7% | - | 94.9% | 8% | 11% | 0.0 | 49.7% ± 12.1 | 1 | 61% | 130.7 | passes |
+| 15300 | 99.7% | - | 95.5% | 7% | 11% | 0.0 | 49.2% ± 12.2 | 0 | 63% | 138.2 | passes |
+| 16200 | 100.0% | - | 96.0% | 7% | 11% | 0.0 | 49.7% ± 12.0 | 0 | 64% | 145.8 | passes |
+| 17100 | 100.0% | - | 98.1% | 6% | 11% | 0.0 | 49.2% ± 12.2 | 1 | 68% | 153.3 | passes |
+| 18000 | 100.0% | - | 100.0% | 7% | 11% | 0.0 | 49.1% ± 12.3 | 0 | 73% | 160.9 | passes |
+
+Shortest length that passes every line: 7200 ticks.
+Order in the long match: trail-layers, cautious-keepers, default-rules, hide-from-danger, nurses-first, default-network, trail-harvesters, fast-scouts, no-brood, everything-at-maximum.
+A colony died out in 2321 of 3200 games (both in 988). That touches 360 of 360 league matches.
+By world: far-side 787, feast 503, meadow 484, two-routes 547. By entry: cautious-keepers 108, default-network 179, default-rules 132, everything-at-maximum 640, fast-scouts 640, hide-from-danger 145, no-brood 640, nurses-first 181, trail-harvesters 516, trail-layers 128.
+The game goes on after that: the dead side's food and size stand still and the other side's go on rising.
+Ants born to the no-brood plan after the first 900 ticks, per game: 0.0.
