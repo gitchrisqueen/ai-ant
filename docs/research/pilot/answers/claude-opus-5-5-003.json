@@ -1,0 +1,44 @@
+{
+  "name": "claude-opus-5-5",
+  "answer": 3,
+  "status": "reply",
+  "modelAsked": "anthropic/claude-opus-5.5",
+  "modelReported": "anthropic/claude-opus-5.5",
+  "modelMismatch": false,
+  "dateUtc": "2026-12-31T20:50:46.644Z",
+  "request": {
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "maxOutput": 16000,
+    "limitField": "max_tokens",
+    "stream": false,
+    "timeoutSeconds": 600
+  },
+  "textFile": "web/strategy-rules.txt",
+  "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+  "tokensIn": 1761,
+  "tokensOut": 908,
+  "price": {
+    "inPerMillion": 4,
+    "outPerMillion": 20
+  },
+  "costUsd": 0.025204,
+  "costIsUpperBound": false,
+  "durationMs": 9695,
+  "finishReason": "stop",
+  "accepted": true,
+  "checkerMessage": "accepted",
+  "fenced": false,
+  "keyRemoved": false,
+  "rawReply": "\n         \n\n         \n\n         \n\n         \n{\"id\":\"gen-1798750246-Tp4MaG1MTPjzdMo0GhRh\",\"object\":\"chat.completion\",\"created\":1798750246,\"model\":\"anthropic/claude-opus-5.5\",\"provider\":\"Amazon Bedrock\",\"system_fingerprint\":null,\"service_tier\":\"default\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"end_turn\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-scent-foragers\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.6, \\\"scent\\\": 1.1, \\\"sense_distance\\\": 0.8 },\\n  \\\"start\\\": { \\\"outside\\\": 0.6 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"losses > 3\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 15, \\\"why\\\": \\\"Ants are dying young, likely from hunger far from home, so keep more of them near the food store.\\\" },\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.4\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 10, \\\"why\\\": \\\"Many larvae wait for a nurse, so keep more ants home before the brood dies.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.4\\\", \\\"income_per_ant < 0.6\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 10, \\\"why\\\": \\\"In famine, food is low and little comes in, so fewer ants go out and burn food faster.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant > 2.5\\\", \\\"hungry_larvae > 0.2\\\"], \\\"do\\\": { \\\"outside\\\": 0.5 }, \\\"for\\\": 10, \\\"why\\\": \\\"With a rich store the queen lays more eggs, so add nurses to turn food into adults.\\\" }\\n  ],\\n  \\\"why\\\": \\\"Fairly fast ants with good sensing and solid scent can find and reuse big heaps, while staying cheap enough to start in good numbers. Rules pull ants home when they die young, when larvae go unnursed or in famine, and otherwise keep most ants foraging.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"I'm sketching a reasonable strategy and keeping it brief. Higher speed helps the trips, and scent matters most for the large heaps on the far side and the two routes. Sense distance is cheap, so I'll set it high. Cheaper ants mean more adults, and the average adult count is what counts. Since the default body values are unknown, I'm settling on speed 0.6, scent 1.0, and sense 0.8, and adding a rule that triggers when hungry larvae exceed 0.4.\\n\\nI'm now settling the rules: if hungry larvae pass 0.4, I'll push outside work to 0.35 for 10 steps to get more nurses. When store and income are both low, I'll pull outside work back to 0.35 to spare hunger, and if losses climb past 3, I'll raise it to 0.4 for 15 steps. A high store suggests more nurses for brood, so I'm starting at 0.6.\\n\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I'm sketching a reasonable strategy and keeping it brief. Higher speed helps the trips, and scent matters most for the large heaps on the far side and the two routes. Sense distance is cheap, so I'll set it high. Cheaper ants mean more adults, and the average adult count is what counts. Since the default body values are unknown, I'm settling on speed 0.6, scent 1.0, and sense 0.8, and adding a rule that triggers when hungry larvae exceed 0.4.\\n\\nI'm now settling the rules: if hungry larvae pass 0.4, I'll push outside work to 0.35 for 10 steps to get more nurses. When store and income are both low, I'll pull outside work back to 0.35 to spare hunger, and if losses climb past 3, I'll raise it to 0.4 for 15 steps. A high store suggests more nurses for brood, so I'm starting at 0.6.\\n\\n\",\"format\":\"anthropic-claude-v1\",\"index\":0,\"signature\":\"[cut: 2081 characters, SHA-256 62533a495632cbb963e1aacd07e54f0c6219cb3670d4be64e33d8bb0f5199a88]\"}]}}],\"usage\":{\"prompt_tokens\":1761,\"completion_tokens\":908,\"total_tokens\":2669,\"cost\":0.025204,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.025204,\"upstream_inference_prompt_cost\":0.007044,\"upstream_inference_completions_cost\":0.01816},\"completion_tokens_details\":{\"reasoning_tokens\":401,\"image_tokens\":0,\"audio_tokens\":0}}}",
+  "attempts": [
+    {
+      "try": 1,
+      "dateUtc": "2026-12-31T20:50:46.644Z",
+      "costUsd": 0.025204,
+      "durationMs": 9695,
+      "status": "reply",
+      "http": 200,
+      "keyRemoved": false
+    }
+  ]
+}

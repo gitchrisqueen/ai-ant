@@ -1,0 +1,44 @@
+{
+  "name": "gpt-6-1-sol",
+  "answer": 1,
+  "status": "reply",
+  "modelAsked": "openai/gpt-6.1-sol",
+  "modelReported": "openai/gpt-6.1-sol",
+  "modelMismatch": false,
+  "dateUtc": "2026-12-31T20:40:48.019Z",
+  "request": {
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "maxOutput": 16000,
+    "limitField": "max_tokens",
+    "stream": false,
+    "timeoutSeconds": 600
+  },
+  "textFile": "web/strategy-rules.txt",
+  "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+  "tokensIn": 1249,
+  "tokensOut": 730,
+  "price": {
+    "inPerMillion": 2,
+    "outPerMillion": 10
+  },
+  "costUsd": 0.009798,
+  "costIsUpperBound": false,
+  "durationMs": 15994,
+  "finishReason": "stop",
+  "accepted": true,
+  "checkerMessage": "accepted",
+  "fenced": false,
+  "keyRemoved": false,
+  "rawReply": "\n         \n\n         \n\n         \n\n         \n\n         \n\n         \n{\"id\":\"gen-1798749648-VLuumAB4cDX9Abw5twa7\",\"object\":\"chat.completion\",\"created\":1798749648,\"model\":\"openai/gpt-6.1-sol\",\"provider\":\"Azure\",\"system_fingerprint\":null,\"service_tier\":\"default\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"completed\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"Steady Harvest\\\",\\n  \\\"body\\\": {\\n    \\\"speed\\\": 0.7,\\n    \\\"scent\\\": 0.7,\\n    \\\"sense_distance\\\": 0.85\\n  },\\n  \\\"start\\\": {\\n    \\\"outside\\\": 0.64\\n  },\\n  \\\"nest\\\": [\\n    {\\n      \\\"if\\\": [\\\"losses > 1.5\\\", \\\"store_per_ant < 1\\\"],\\n      \\\"do\\\": {\\n        \\\"outside\\\": 0.28\\n      },\\n      \\\"for\\\": 15,\\n      \\\"why\\\": \\\"Reduce exposure and food demand when low reserves accompany premature deaths.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"hungry_larvae > 0.18\\\"],\\n      \\\"do\\\": {\\n        \\\"outside\\\": 0.42\\n      },\\n      \\\"for\\\": 10,\\n      \\\"why\\\": \\\"Keep more returning adults home to nurse the next generation.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"store_per_ant < 0.9\\\", \\\"income_per_ant < 0.7\\\"],\\n      \\\"do\\\": {\\n        \\\"outside\\\": 0.36\\n      },\\n      \\\"for\\\": 10,\\n      \\\"why\\\": \\\"Conserve food during poor harvests while retaining a substantial search force.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"store_per_ant < 1.6\\\", \\\"income_per_ant > 1.4\\\"],\\n      \\\"do\\\": {\\n        \\\"outside\\\": 0.78\\n      },\\n      \\\"for\\\": 5,\\n      \\\"why\\\": \\\"Exploit productive trails quickly when the colony needs reserves.\\\"\\n    }\\n  ],\\n  \\\"why\\\": \\\"Fast ants with broad detection and moderate trails balance harvesting ability against population cost. Most adults forage normally, but nursing shortages and unproductive lean periods bring more ants home.\\\"\\n}\",\"refusal\":null,\"reasoning\":null,\"reasoning_details\":[{\"type\":\"reasoning.encrypted\",\"data\":\"[cut: 5868 characters, SHA-256 fce4952d7601c2ba89018fde866ae20a5ed1f74d4fee81cb9cdada406ca3bf91]\",\"format\":\"azure-openai-responses-v1\",\"id\":\"rs_0fb16dc8c6e21ea5016b36bdd22a6087d1b428b62580a1a6ca\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1249,\"completion_tokens\":730,\"total_tokens\":1979,\"cost\":0.010421,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":1246,\"audio_tokens\":0,\"video_tokens\":0,\"cache_write_tokens_details\":{\"ttl_12h_tokens\":0,\"ttl_30m_tokens\":1246}},\"cost_details\":{\"upstream_inference_cost\":0.010421,\"upstream_inference_prompt_cost\":0.003121,\"upstream_inference_completions_cost\":0.0073},\"completion_tokens_details\":{\"reasoning_tokens\":348,\"image_tokens\":0,\"audio_tokens\":0}}}",
+  "attempts": [
+    {
+      "try": 1,
+      "dateUtc": "2026-12-31T20:40:48.019Z",
+      "costUsd": 0.009798,
+      "durationMs": 15994,
+      "status": "reply",
+      "http": 200,
+      "keyRemoved": false
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "name": "claude-sonnet-5-6",
+  "answer": 2,
+  "status": "reply",
+  "modelAsked": "anthropic/claude-sonnet-5.6",
+  "modelReported": "anthropic/claude-sonnet-5.6",
+  "modelMismatch": false,
+  "dateUtc": "2026-12-31T17:23:00.558Z",
+  "request": {
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "maxOutput": 16000,
+    "limitField": "max_tokens",
+    "stream": false,
+    "timeoutSeconds": 600
+  },
+  "textFile": "web/strategy-rules.txt",
+  "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+  "tokensIn": 1761,
+  "tokensOut": 891,
+  "price": {
+    "inPerMillion": 2,
+    "outPerMillion": 10
+  },
+  "costUsd": 0.012432,
+  "costIsUpperBound": false,
+  "durationMs": 8402,
+  "finishReason": "stop",
+  "accepted": true,
+  "checkerMessage": "accepted",
+  "fenced": false,
+  "keyRemoved": false,
+  "rawReply": "\n         \n\n         \n\n         \n{\"id\":\"gen-1798737780-J6IyPl9Botk1PmONTjTK\",\"object\":\"chat.completion\",\"created\":1798737780,\"model\":\"anthropic/claude-sonnet-5.6\",\"provider\":\"Amazon Bedrock\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"end_turn\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"steady-forager\\\",\\\"body\\\":{\\\"speed\\\":0.45,\\\"scent\\\":0.9,\\\"sense_distance\\\":0.4},\\\"start\\\":{\\\"outside\\\":0.55},\\\"nest\\\":[{\\\"if\\\":[\\\"hungry_larvae > 0.3\\\",\\\"store_per_ant > 0.5\\\"],\\\"do\\\":{\\\"outside\\\":0.4},\\\"for\\\":5,\\\"why\\\":\\\"There is food in store but larvae wait, so more ants should nurse.\\\"},{\\\"if\\\":[\\\"income_per_ant < 0.45\\\",\\\"store_per_ant < 1.4\\\"],\\\"do\\\":{\\\"outside\\\":0.32},\\\"for\\\":10,\\\"why\\\":\\\"Food is scarce, so fewer ants go out and get hungry, while some keep scouting.\\\"},{\\\"if\\\":[\\\"income_per_ant > 1.3\\\"],\\\"do\\\":{\\\"outside\\\":0.72},\\\"for\\\":15,\\\"why\\\":\\\"Food is flowing, so send many ants to collect it before the rival does.\\\"},{\\\"if\\\":[\\\"store_per_ant < 0.5\\\"],\\\"do\\\":{\\\"outside\\\":0.62},\\\"for\\\":5,\\\"why\\\":\\\"The store is low but some food is coming in, so gather more.\\\"}],\\\"why\\\":\\\"Moderately cheap ants with a good trail give numbers and recruitment. The colony pushes out when food flows, saves ants in famine and keeps enough nurses.\\\"}\",\"refusal\":null,\"reasoning\":\"I need to put together the JSON and settle on a strategy first. The body parameters are moderate across speed, scent, and sense, and cheaper ants get started in larger numbers. I'm weighing whether to send more ants outside when the store runs low, since hungry foragers outside would eat, and whether to pull them back during a famine when they starve twice as fast.\\n\\nI'm settling the outside-forager rules now: more ants out when income is high or the store is low, fewer when larvae are hungry or during famine, with the order checked so the start-of-run case doesn't trigger the famine rule.\\n\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I need to put together the JSON and settle on a strategy first. The body parameters are moderate across speed, scent, and sense, and cheaper ants get started in larger numbers. I'm weighing whether to send more ants outside when the store runs low, since hungry foragers outside would eat, and whether to pull them back during a famine when they starve twice as fast.\\n\\nI'm settling the outside-forager rules now: more ants out when income is high or the store is low, fewer when larvae are hungry or during famine, with the order checked so the start-of-run case doesn't trigger the famine rule.\\n\\n\",\"format\":\"anthropic-claude-v1\",\"index\":0,\"signature\":\"[cut: 2464 characters, SHA-256 58032a6a2bea760094dfa5c0b8cf9b716fe64671bb78a0bc6e93ddb4e89e958e]\"}]}}],\"usage\":{\"prompt_tokens\":1761,\"completion_tokens\":891,\"total_tokens\":2652,\"cost\":0.012432,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.012432,\"upstream_inference_prompt_cost\":0.003522,\"upstream_inference_completions_cost\":0.00891},\"completion_tokens_details\":{\"reasoning_tokens\":493,\"image_tokens\":0,\"audio_tokens\":0}}}",
+  "attempts": [
+    {
+      "try": 1,
+      "dateUtc": "2026-12-31T17:23:00.558Z",
+      "costUsd": 0.012432,
+      "durationMs": 8402,
+      "status": "reply",
+      "http": 200,
+      "keyRemoved": false
+    }
+  ]
+}
