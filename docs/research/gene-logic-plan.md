@@ -69,3 +69,35 @@ alone, rules version 2, 7,200 ticks. About 790 matches, 0.8 CPU hours.
 
 **What it can't show.** That a visitor sees the difference, that it holds against a rival, or that one setup between the two would do badly at both.
 Nor that a plan with if-then rules would not fit both edges.
+
+## Plan for duels: "Close to home" and "Far from home"
+
+Written on 2026-12-31, before its first scored match. Does the best share of ants outside differ between near and far food when two colonies compete?
+[Script](duel-distance-run.mjs).
+
+**The two worlds.** Each has two heaps of 30,000 food, more than a colony can carry home, so only the places differ.
+
+- **Close to home:** one heap beside each nest, 90 to 110 units away at any angle, the right one the mirror image of the left one. Nearer was tried on practice
+  map 949999: at 60 to 80 units the heap touches the nest or nearly does, and even 32,000 food was gone before the end.
+- **Far from home:** two heaps on the middle line, at the top and at the bottom, each 233 to 248 units from both nests (256 is the most that is possible there).
+
+**The matches.** Today's engine (`e73359358ee9`), rules version 2, 7,200 ticks. Both sides are the default colony, and only the share outside differs. A round is one
+run. A duel is two rounds with changed sides, judged by the Arena's own rule: the higher score wins, within 2% is a draw, and a draw is half a win.
+
+| Stage | Maps | Shares outside | Rounds |
+|---|---|---|---|
+| Check | 940001, 940002 | 0.10, 0.25, 0.40, 0.55, 0.70, each against each | 80 |
+| Tune | 940101 to 940106 | 0.05 to 0.75 in steps of 0.10, each against each | 672 |
+| Sides | 941001 to 941400 | 0.35 against 0.35 | 800 |
+| Proof | 942001 to 942100 | the best of one world against the best of the other | 400 |
+
+The best share is the one that wins most duels; a tie goes to the larger mean lead.
+
+**The lines.** Stop after the check if the best shares differ by less than 0.10. Then:
+
+1. With equal entries the left side wins 45% to 55% of the rounds, in each world. A fair world misses this by luck in about 1 of 20 cases (calculated).
+2. On the tuning maps the best shares differ by at least 0.20, which is two steps here. **And** in each world its own best share beats the other world's best
+   in at least 60% of the duels on the proof maps. If the first half fails, the proof is not played.
+
+**What it can't show.** Two things differ between the worlds: the way to the food, and that both colonies share the far heaps. A shift would not say which of
+them does it. Only one body is played, and no plan with if-then rules.
