@@ -1917,6 +1917,11 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
   pointer-events: none;
 }
 
+/* The line under Settings that says what is counted */
+.usage-note a {
+  color: inherit;
+}
+
 .licence-link {
   font-size: 12px;
   color: var(--muted);
@@ -2256,17 +2261,46 @@ button.term-link:hover:not(:disabled) {
 
 .nest-head {
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nest-head-top,
+.nest-head-controls {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
 }
 
+.nest-head-top {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+
 .nest-title {
-  margin: 0 auto 0 0;
+  margin: 0;
   font: 600 16px var(--font-serif);
 }
 
 .nest-switch button[hidden] {
+  display: none;
+}
+
+.nest-mode-switch button {
+  padding: 4px 8px;
+}
+
+.nest-3d-note,
+.nest-mode-status {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.nest-3d-note[hidden],
+.nest-mode-status:empty {
   display: none;
 }
 
@@ -2314,8 +2348,29 @@ button.term-link:hover:not(:disabled) {
   height: 100%;
 }
 
+.nest-canvas-3d {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.nest-canvas-3d[hidden] {
+  display: none;
+}
+
 .nest-frame.is-farm {
   overflow: hidden;
+}
+
+.nest-canvas:focus-visible {
+  outline-offset: -3px;
+}
+
+.nest-frame:has(.nest-canvas:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .nest-dig {
@@ -2338,14 +2393,42 @@ button.term-link:hover:not(:disabled) {
   display: none;
 }
 
-/* Settings takes width from the stage: tighten, so that the nest's heading and "Nest view" keep their rows. */
+/* Desktop: compact header rows so the nest keeps vertical space. */
 @media (min-width: 1025px) {
-  .workspace.has-settings .nest-head {
-    column-gap: 4px;
+  .nest-head {
+    gap: 4px;
   }
 
-  .workspace.has-settings .nest-switch button {
-    padding-inline: 6px;
+  .nest-head-top,
+  .nest-head-controls {
+    gap: 4px 6px;
+  }
+
+  .nest-title {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+
+  .nest-switch button,
+  .nest-mode-switch button {
+    padding: 3px 7px;
+    font-size: 12px;
+    min-height: 28px;
+  }
+
+  .nest-close {
+    padding: 2px 7px;
+    font-size: 12px;
+    min-height: 28px;
+  }
+
+  .workspace.has-settings .nest-head-controls {
+    column-gap: 5px;
+  }
+
+  .workspace.has-settings .nest-switch button,
+  .workspace.has-settings .nest-mode-switch button {
+    padding-inline: 5px;
   }
 
   .workspace.has-settings .field-tools {
@@ -2366,12 +2449,22 @@ button.term-link:hover:not(:disabled) {
   position: absolute;
   right: 6px;
   top: 6px;
+  z-index: 2;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 4px;
 }
 
 .nest-zoom button {
   white-space: nowrap;
+}
+
+/* These buttons lie on the picture. A see-through one would show the slab through its label. */
+.nest-zoom button:disabled {
+  opacity: 1;
+  color: var(--border-input);
+  border-color: var(--border);
 }
 
 /* "Ant N died": on the field, clear of the small map at the foot, readable on any ground. */
@@ -2405,7 +2498,7 @@ button.term-link:hover:not(:disabled) {
   display: none;
 }
 
-/* Four buttons must fit over the soil beside the rooms on a phone. */
+/* The buttons must fit over the soil beside the rooms on a phone. */
 @media (max-width: 480px) {
   .nest-zoom {
     gap: 2px;
@@ -2417,6 +2510,7 @@ button.term-link:hover:not(:disabled) {
 }
 
 .nest-zoom[hidden],
+.nest-zoom button[hidden],
 .nest-zoom button.hidden {
   display: none;
 }
@@ -2472,8 +2566,16 @@ button.term-link:hover:not(:disabled) {
     inset: -3px 0 -10px;
   }
 
+  .nest-switch button,
+  .nest-mode-switch button,
   .nest-close,
   .nest-dig {
+    min-height: 44px;
+  }
+
+  .nest-mode-switch button,
+  .nest-zoom button {
+    min-width: 44px;
     min-height: 44px;
   }
 }
@@ -2526,7 +2628,9 @@ button.term-link:hover:not(:disabled) {
   .first-steps p,
   .first-steps strong,
   .nest-hint,
-  .nest-note {
+  .nest-note,
+  .nest-3d-note,
+  .nest-mode-status {
     font-size: 16px;
   }
 
@@ -2547,7 +2651,9 @@ button.term-link:hover:not(:disabled) {
 #inheritance-note,
 .inst-section p,
 .nest-note,
-.nest-hint {
+.nest-hint,
+.nest-3d-note,
+.nest-mode-status {
   max-width: 60ch;
 }
 

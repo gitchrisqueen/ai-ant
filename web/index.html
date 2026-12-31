@@ -159,7 +159,7 @@
       </div>
       <div class="field-notes">
       <p id="touch-help" class="status-line touch-help">Tap to use the tool. Pinch to zoom, two fingers to move.</p>
-      <p id="field-help" class="status-line field-help">The field shows both nests, their ants, food, walls and scent trails. <span class="edits-run">Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 8 choose the tool.</span><span class="watch-only">Click an ant to inspect it. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Key 1 chooses Inspect and key 7 Move.</span> Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool. Zoomed in, the view follows an inspected ant until you move it. In the nest picture, while the ants dig: focus it, move the pointer with the arrow keys (Shift for bigger steps) and press Enter to inspect an ant there. + and - zoom it, and 0 shows the whole nest.</p>
+      <p id="field-help" class="status-line field-help">The field shows both nests, their ants, food, walls and scent trails. <span class="edits-run">Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 8 choose the tool.</span><span class="watch-only">Click an ant to inspect it. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Key 1 chooses Inspect and key 7 Move.</span> Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool. Zoomed in, the view follows an inspected ant until you move it. In the nest picture, while the ants dig: focus it, move the pointer with the arrow keys (Shift for bigger steps) and press Enter to inspect an ant there. + and - zoom it, and 0 shows the whole nest. In 3D, drag or use W, A, S and D to turn and tilt, and Home to reset.</p>
       <p id="field-status" class="visually-hidden" role="status"></p>
       <p id="field-full" class="status-line"></p>
       <p id="spider-off" class="status-line edits-run"></p>
@@ -317,6 +317,42 @@
         </div>
       </details>
 
+      <!-- Spiders that come by themselves (keys 34 to 36, web/visits.js) -->
+      <details class="inst-section edits-run" id="section-spiders">
+        <summary>Spiders</summary>
+        <div class="inst-body">
+          <label class="setting-choice">
+            <input type="checkbox" id="check-visits" aria-describedby="visits-when" checked>
+            <span>Spiders come by themselves</span>
+          </label>
+          <p class="status-line" id="visits-when">A change here starts with the next colony.</p>
+          <div class="slider-row">
+            <span class="slider-head"><button type="button" class="term-link" data-term="spider-first"
+                aria-describedby="term-hint">First spider on its own</button>
+              <span class="slider-val" id="val-key-35">3 min</span></span>
+            <input type="range" id="slider-key-35" aria-describedby="visits-when" aria-label="First spider on its own"
+              min="30" max="1800" step="30" value="180">
+          </div>
+          <div class="slider-row">
+            <span class="slider-head"><button type="button" class="term-link" data-term="spider-every"
+                aria-describedby="term-hint">Time to the next spider</button>
+              <span class="slider-val" id="val-key-36">4 min</span></span>
+            <input type="range" id="slider-key-36" aria-describedby="visits-when" aria-label="Time to the next spider"
+              min="0" max="1800" step="30" value="240">
+          </div>
+          <div class="slider-row">
+            <span class="slider-head"><button type="button" class="term-link" data-term="spider-sense"
+                aria-describedby="term-hint">How far a spider senses</button>
+              <span class="slider-val" id="val-key-34">70</span></span>
+            <input type="range" id="slider-key-34" aria-describedby="visits-when" aria-label="How far a spider senses"
+              min="10" max="300" step="5" value="70">
+          </div>
+          <div class="btn-row"><button type="button" id="btn-visits-restart">Restart with these spiders</button></div>
+          <p class="status-line">Times are in simulated time.
+            The dashed circle around a spider is how far it senses ants.</p>
+        </div>
+      </details>
+
       <!-- Ant Inspector -->
       <details class="inst-section" id="section-inspector">
         <summary>Ant Inspector</summary>
@@ -401,6 +437,9 @@
       </details>
 
       <div class="settings-foot">
+        <p class="status-line usage-note">On the published page, a few actions and errors are counted with PostHog. No cookies,
+          recordings or visitor IDs.
+          <a href="https://github.com/gitchrisqueen/ai-ant/blob/main/docs/usage-data.md">What is counted</a></p>
         <span id="about" class="about">
           <span id="app-version" class="engine-badge" hidden>dev</span>
           <a id="licence-link" class="licence-link" href="./LICENSE.txt">MIT licence</a>

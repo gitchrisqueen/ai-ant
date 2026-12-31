@@ -10,7 +10,13 @@ priv const SPIDER_THREAT: f32 = 0.9
 // An ant senses a spider within 24 units; it holds on, and the spider reaches it, within 6.
 priv const SPIDER_SENSE: f32 = 24.0
 priv const SPIDER_REACH: f32 = 6.0
+// How far a spider senses ants, unless key 34 says otherwise.
 priv const SPIDER_SEEK: f32 = 70.0
+priv const SEEK_LOW: f32 = 10.0
+priv const SEEK_HIGH: f32 = 300.0
+// The most seconds keys 35 and 36 take.
+priv const VISIT_SECONDS: f32 = 3600.0
+priv const VISIT_TRIES: u32 = 8u32
 priv const FRIGHT_TICKS: u8 = 150
 
 priv const MOOD_CALM: u8 = 0
@@ -33,6 +39,11 @@ priv struct Spiders {
     killed: u32
     // The spiders' own random stream. The world's stream is never drawn from here.
     rng: u32
+    // Key 34: how far a spider senses ants.
+    seek: f32
+    // Keys 35 and 36, in seconds: when the first spider comes by itself (0 never), and how often after (0 no more).
+    first: u32
+    every: u32
     x: [f32; 8]
     y: [f32; 8]
     heading: [f32; 8]
@@ -59,6 +70,9 @@ priv fn spiders_new(seed: u32, max_ants: u64, cells: u64) -> Spiders {
         frightened: false
         killed: 0u32
         rng: mix32(seed ^ 0x5B1D_E12Fu32)
+        seek: SPIDER_SEEK
+        first: 0u32
+        every: 0u32
         x: [0.0f32; 8]
         y: [0.0f32; 8]
         heading: [0.0f32; 8]
@@ -80,6 +94,61 @@ priv fn spider_set_fight(mut w: World, value: f32) -> bool {
     let may = value == 1.0f32
     w.spider.may_fight = may
     true
+}
+
+priv fn spider_set_seek(mut w: World, value: f32) -> bool {
+    if w.tick != 0u32 || value < SEEK_LOW || value > SEEK_HIGH { return false }
+    w.spider.seek = value
+    true
+}
+
+// Whole seconds from 0 to VISIT_SECONDS, only before the first step.
+priv fn visit_seconds_ok(w: World, value: f32) -> bool {
+    w.tick == 0u32 && value >= 0.0f32 && value <= VISIT_SECONDS && value == value.to_u32().to_f32()
+}
+
+priv fn spider_set_first(mut w: World, value: f32) -> bool {
+    if !visit_seconds_ok(w, value) { return false }
+    w.spider.first = value.to_u32()
+    true
+}
+
+priv fn spider_set_every(mut w: World, value: f32) -> bool {
+    if !visit_seconds_ok(w, value) { return false }
+    w.spider.every = value.to_u32()
+    true
+}
+
+// A spider comes by itself at the edge of the field. The times follow from the tick alone. With 8 out, or
+// no free place in VISIT_TRIES draws, this visit is skipped.
+priv fn spider_visit(mut w: World) {
+    if w.spider.first == 0u32 { return }
+    let due = w.spider.first * 30u32
+    if w.tick < due { return }
+    let since = w.tick - due
+    if since != 0u32 && (w.spider.every == 0u32 || since % (w.spider.every * 30u32) != 0u32) { return }
+    if w.spider.count >= SPIDERS { return }
+    // The four sides of a rectangle 2 units inside the field, as one line.
+    let wide = w.w_f - 4.0f32
+    let high = w.h_f - 4.0f32
+    for _ in 0u32..VISIT_TRIES {
+        w.spider.rng = world_rng_next(w.spider.rng)
+        let u = rng_u01(w.spider.rng) * 2.0f32 * (wide + high)
+        let (x, y) = if u < wide {
+            (2.0f32 + u, 2.0f32)
+        } else if u < wide + high {
+            (2.0f32 + wide, 2.0f32 + (u - wide))
+        } else if u < 2.0f32 * wide + high {
+            (2.0f32 + wide - (u - wide - high), 2.0f32 + high)
+        } else {
+            (2.0f32, 2.0f32 + high - (u - 2.0f32 * wide - high))
+        }
+        if spider_release(mut w, x, y) {
+            // It comes in facing the middle of the field.
+            w.spider.heading[w.spider.count - 1u64] = wrap_tau((0.5f32 * w.h_f - y).atan2(0.5f32 * w.w_f - x))
+            return
+        }
+    }
 }
 
 priv fn spider_release(mut w: World, x: f32, y: f32) -> bool {
@@ -278,7 +347,7 @@ priv fn spider_live(mut w: World, s: u64) -> bool {
     } else {
         // Not held: it goes for the nearest ant outside, and eats one it reaches every 2 s.
         let best = w.alive.to_u64()
-        let best_d2 = SPIDER_SEEK * SPIDER_SEEK
+        let best_d2 = w.spider.seek * w.spider.seek
         for i in 0u64..w.alive.to_u64() {
             if spider_spares(w, i) { continue }
             let d2 = spider_dist2(w, s, i)
@@ -326,6 +395,7 @@ priv fn spider_active(w: World) -> bool {
 
 // The spiders move first, so the ants sense where they are now.
 priv fn spider_tick(mut w: World) {
+    spider_visit(mut w)
     // The tick in which the last fright ends still clears the moods; after it there is nothing to do.
     if !spider_active(w) { return }
     w.spider.frightened = false
@@ -423,6 +493,16 @@ priv fn spider_hash(w: World, seed: u64) -> u64 {
         h = hash_u64(h, w.spider.mood[i].to_u64())
     }
     h
+}
+
+// Keys 34 to 36. The stream is hashed too: a visit with no free place draws from it and releases nothing.
+priv fn visit_hash(w: World, seed: u64) -> u64 {
+    if w.spider.seek == SPIDER_SEEK && w.spider.first == 0u32 && w.spider.every == 0u32 { return seed }
+    let h = hash_u64(seed, 34u64)
+    h = hash_f32(h, w.spider.seek)
+    h = hash_u64(h, w.spider.first.to_u64())
+    h = hash_u64(h, w.spider.every.to_u64())
+    hash_u64(h, w.spider.rng.to_u64())
 }
 
 priv fn read_creatures_into(w: World, mut out: [f32]) -> u32 {

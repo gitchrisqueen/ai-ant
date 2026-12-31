@@ -4,10 +4,22 @@
 // and ants at home.
 
 import { drawFarm, attachFarmControls, farmOf, measureNest, NEST_CELLS, NEST_ANTS_MAX, NEST_ANT_STRIDE, STARTER_CELLS } from "./farm.js";
+import {
+  createFarm3DState,
+  createFarm3DRenderer,
+  pickAnt3D,
+  unprojectToPlane,
+  NOTE_3D,
+  FALLBACK_NO_WEBGL,
+  FALLBACK_LOST,
+  FALLBACK_STANDIN,
+  FALLBACK_NO_DIG,
+} from "./farm3d.js";
 
 import { isDead } from "./colony-end.js";
 import { CELL_LOADS, createFoodWatch, HAS_FOOD, NO_ROOM_TEXT, ROOM_CELLS } from "./nest-food.js";
 import { ANT_STRIDE } from "./engine.js";
+import { usage } from "./usage.js";
 
 export const MAX_MARKS = 40;
 export const REDRAW_INTERVAL_MS = 250; // at most 4 redraws per second
@@ -530,9 +542,21 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   let open = readSavedOpen(store);
   let broken = false;
   let canvas = null;
+  let canvas3d = null;
   let frame = null;
   let picks = null;
+  let modeBtns = null;
   let selected = 0;
+  let mode = "flat"; // Flat stays the default
+  let state3d = createFarm3DState();
+  let renderer3d = null;
+  let webglFailed = false;
+  let contextLost = false;
+  let lastStandin = false;
+  let lastReduced = false;
+  let inViewport = true;
+  let modeStatus = null;
+  let note3d = null;
   let lastDrawMs = -Infinity;
   let dirty = true;
   let lastHasColony1 = null;
@@ -565,14 +589,110 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   let lastFrame = null;
   let halted = false; // the engine faulted: nothing more is read
   // What the last farm picture was drawn from, to leave a colony that stands still alone.
-  const seen = { version: undefined, soil: -1, selected: -1, dark: false, reduced: false, moving: false, changedMs: -Infinity };
+  const seen = { version: undefined, soil: -1, selected: -1, dark: false, reduced: false, mode: "flat", yaw: 0, pitch: 0, moving: false, changedMs: -Infinity };
   const size = { width: 0, height: 0, dpr: 1 };
   const shown = { index: 0, dark: false, alive: 0, eggs: 0, larvae: 0, pupae: 0, stored: 0, atHome: 0, nest: null };
+
+  function setModeStatus(text) {
+    if (modeStatus && modeStatus.textContent !== text) modeStatus.textContent = text;
+  }
+
+  function syncModeUI() {
+    const active3d = mode === "3d" && farm && !halted && Boolean(renderer3d) && !contextLost;
+    if (modeBtns) {
+      modeBtns[0].setAttribute("aria-pressed", String(!active3d));
+      modeBtns[1].setAttribute("aria-pressed", String(active3d));
+    }
+    if (canvas3d) canvas3d.hidden = !active3d;
+    if (note3d) note3d.hidden = !active3d;
+    if (canvas && farm) {
+      canvas.setAttribute(
+        "aria-description",
+        active3d
+          ? "A 3D cut through the soil. Drag or use W, A, S and D to turn and tilt, and Home to reset. Arrow keys move a pointer and Enter inspects the ant under it. Plus and minus zoom, 0 shows the whole nest."
+          : "A cut through the soil. Arrow keys move a pointer and Enter inspects the ant under it. Plus and minus zoom, 0 shows the whole nest.",
+      );
+    }
+    controls?.sync?.();
+  }
+
+  function redrawNow() {
+    dirty = true;
+    if (lastFrame && open && !halted) update({ ...lastFrame, now: performance.now(), force: true });
+  }
+
+  function selectMode(next) {
+    if (halted) return;
+    if (next === "flat") {
+      mode = "flat";
+      setModeStatus("");
+      syncModeUI();
+      redrawNow();
+      return;
+    }
+    if (lastStandin) {
+      mode = "flat";
+      setModeStatus(FALLBACK_STANDIN);
+      syncModeUI();
+      return;
+    }
+    if (!farm) {
+      mode = "flat";
+      setModeStatus(FALLBACK_NO_DIG);
+      syncModeUI();
+      return;
+    }
+    if (contextLost) {
+      mode = "flat";
+      setModeStatus(FALLBACK_LOST);
+      syncModeUI();
+      return;
+    }
+    if (!renderer3d && !webglFailed) {
+      if (!canvas3d) {
+        canvas3d = el(doc, "canvas", "nest-canvas-3d");
+        canvas3d.setAttribute("aria-hidden", "true");
+        canvas3d.hidden = true;
+        frame.append(canvas3d);
+      }
+      renderer3d = createFarm3DRenderer(canvas3d, {
+        onReady: () => {
+          dirty = true;
+          if (lastFrame && open && !halted && mode === "3d") update({ ...lastFrame, now: performance.now(), force: true });
+        },
+        onLost: () => {
+          contextLost = true;
+          mode = "flat";
+          setModeStatus(FALLBACK_LOST);
+          syncModeUI();
+          redrawNow();
+        },
+        onRestored: () => {
+          contextLost = false;
+          setModeStatus("");
+          syncModeUI();
+          redrawNow();
+        },
+      });
+      if (!renderer3d) webglFailed = true;
+    }
+    if (!renderer3d) {
+      mode = "flat";
+      setModeStatus(FALLBACK_NO_WEBGL);
+      syncModeUI();
+      return;
+    }
+    mode = "3d";
+    usage.nest("3d");
+    setModeStatus("");
+    syncModeUI();
+    redrawNow();
+  }
 
   function pick(index) {
     selected = index;
     picks.forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
-    frame.className = `nest-frame ${index === 0 ? "col-a" : "col-b"}`;
+    frame.className = `nest-frame ${index === 0 ? "col-a" : "col-b"}${farm ? " is-farm" : ""}`;
     dirty = true;
   }
 
@@ -589,6 +709,17 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       return button;
     });
     group.append(...picks);
+    const modeGroup = el(doc, "div", "speed-group nest-mode-switch");
+    modeGroup.setAttribute("role", "group");
+    modeGroup.setAttribute("aria-label", "Nest view style");
+    modeBtns = [["Flat", "flat"], ["3D", "3d"]].map(([label, val]) => {
+      const button = el(doc, "button", "nest-mode-btn", label);
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(val === "flat"));
+      button.addEventListener("click", () => selectMode(val));
+      return button;
+    });
+    modeGroup.append(...modeBtns);
     const closeBtn = el(doc, "button", "nest-close", "Close");
     closeBtn.type = "button";
     closeBtn.setAttribute("aria-label", "Close nest view");
@@ -596,7 +727,11 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       setOpen(false);
       toggleBtn?.focus?.();
     });
-    header.append(el(doc, "h2", "nest-title", "Inside the nest"), group, closeBtn);
+    const topRow = el(doc, "div", "nest-head-top");
+    topRow.append(el(doc, "h2", "nest-title", "Inside the nest"), closeBtn);
+    const ctrlRow = el(doc, "div", "nest-head-controls");
+    ctrlRow.append(group, modeGroup);
+    header.append(topRow, ctrlRow);
 
     frame = el(doc, "div", "nest-frame");
     canvas = el(doc, "canvas", "nest-canvas");
@@ -604,6 +739,10 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     canvas.setAttribute("aria-label", "Colony A nest illustration");
     frame.append(canvas);
     note = el(doc, "p", "nest-note", NOTE);
+    note3d = el(doc, "p", "nest-3d-note", NOTE_3D);
+    note3d.hidden = true;
+    modeStatus = el(doc, "p", "nest-mode-status", "");
+    modeStatus.setAttribute("role", "status");
     digButton = el(doc, "button", "nest-dig", DIG_ON);
     digButton.type = "button";
     digButton.hidden = true;
@@ -614,14 +753,68 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       dirty = true;
       if (lastFrame) update({ ...lastFrame, now: performance.now() });
     });
-    farmOf(canvas).onPick = (id) => onPick?.(id);
-    if (follow) farmOf(canvas).follow = follow;
+    const fObj = farmOf(canvas);
+    fObj.onPick = (id) => onPick?.(id);
+    if (follow) fObj.follow = follow;
+    fObj.is3d = () => mode === "3d" && farm && !halted && Boolean(renderer3d) && !contextLost;
+    fObj.is3dAtStart = () => state3d.isAtStart();
+    fObj.turn3d = (dyaw, dpitch) => {
+      state3d.turn(dyaw, dpitch, lastReduced);
+    };
+    fObj.reset3d = () => {
+      state3d.reset(lastReduced);
+    };
+    fObj.pick3d = (fx, fy) => {
+      const v3 = renderer3d?.lastView;
+      if (!v3 || !fObj.slab) return -1;
+      return pickAnt3D(fObj, v3, fObj.slab.w, fObj.slab.h, fx, fy, 16);
+    };
+    fObj.unproject3d = (fx, fy) => {
+      const v3 = renderer3d?.lastView;
+      if (!v3) return { fx, fy };
+      const hit = unprojectToPlane(v3, fx, fy, v3.halfD);
+      if (!hit) return { fx, fy };
+      const u = (hit.x - fObj.view.x) / Math.max(1e-4, fObj.view.w);
+      const v = (-hit.y - fObj.view.y) / Math.max(1e-4, fObj.view.h);
+      return { fx: Math.max(0, Math.min(1, u)), fy: Math.max(0, Math.min(1, v)) };
+    };
+    fObj.render3d = (f, col, slab, dpr, dt) => {
+      if (!fObj.is3d()) return null;
+      if (canvas3d.style) {
+        canvas3d.style.width = `${slab.w}px`;
+        canvas3d.style.height = `${slab.h}px`;
+      }
+      const easing = state3d.step(dt, Boolean(col.nest.reducedMotion));
+      const res = renderer3d.render(f, col, slab.w, slab.h, dpr, state3d);
+      if (!res || !res.ok) {
+        contextLost = true;
+        mode = "flat";
+        setModeStatus(FALLBACK_LOST);
+        syncModeUI();
+        return null;
+      }
+      return { ok: true, moving: easing || Boolean(res.moving) };
+    };
+    if (typeof IntersectionObserver === "function") {
+      try {
+        const obs = new IntersectionObserver((entries) => {
+          const hit = entries[entries.length - 1];
+          const nextVis = Boolean(hit?.isIntersecting);
+          if (nextVis !== inViewport) {
+            inViewport = nextVis;
+            if (inViewport) redrawNow();
+          }
+        });
+        obs.observe(frame);
+      } catch {}
+    }
     digHint = el(doc, "p", "nest-hint", DIG_HINT);
     digHint.hidden = true;
     hungry = el(doc, "p", "nest-hungry", "");
     hungry.setAttribute("role", "status"); // empty until there is something to say
-    panel.append(hungry, ...controls.lines, digButton, digHint, note);
+    panel.append(hungry, ...controls.lines, modeStatus, note3d, digButton, digHint, note);
     pick(selected);
+    syncModeUI();
   }
 
   function syncOpenUI() {
@@ -643,6 +836,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     syncOpenUI();
     if (focusInside) toggleBtn?.focus?.();
     if (open) dirty = true;
+    if (open) usage.nest(mode);
     onToggle?.(open);
   }
 
@@ -652,6 +846,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     broken = true;
     open = false;
     console.error("Nest view stopped after an error:", err);
+    usage.error(err);
     syncOpenUI();
     if (toggleBtn) {
       toggleBtn.disabled = true;
@@ -705,12 +900,19 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     if (next === farm) return;
     farm = next;
     if (!next) showHungry(false);
+    if (!next && mode === "3d") {
+      mode = "flat";
+      setModeStatus(lastStandin ? FALLBACK_STANDIN : FALLBACK_NO_DIG);
+    } else if (next && modeStatus?.textContent === FALLBACK_NO_DIG) {
+      setModeStatus("");
+    }
     showNote();
     frame.classList?.toggle("is-farm", next);
     canvas.setAttribute("role", next ? "application" : "img");
     canvas.setAttribute("tabindex", next ? "0" : "-1");
     canvas.setAttribute("aria-description", next ? "A cut through the soil. Arrow keys move a pointer and Enter inspects the ant under it. Plus and minus zoom, 0 shows the whole nest." : "");
     controls.set(next);
+    syncModeUI();
     lastSummary = lastStateKey = "";
     spokenMs = -Infinity;
     dirty = true;
@@ -735,7 +937,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     const hasFood = world.readNestFood?.(selected, foodRead) === NEST_CELLS;
     let changed = other || nest === null;
     for (let i = 0; i < NEST_CELLS && !changed; i++) changed = soil[i] !== soilRead[i];
-    nest ??= { key: 0, soil, soilVersion: 0, ants: new Float32Array(NEST_ANTS_MAX * NEST_ANT_STRIDE), antCount: 0, now: 0, reducedMotion: false, selectedId: -1 };
+    nest ??= { key: 0, soil, soilVersion: 0, digVersion: 0, ants: new Float32Array(NEST_ANTS_MAX * NEST_ANT_STRIDE), antCount: 0, now: 0, reducedMotion: false, selectedId: -1 };
     let fed = hasFood !== Boolean(nest.food);
     for (let i = 0; hasFood && i < NEST_CELLS && !fed; i++) fed = nest.food[i] !== foodRead[i];
     if (fed) {
@@ -754,6 +956,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     if (changed) {
       soil.set(soilRead);
       nest.soilVersion++;
+      nest.digVersion++;
       dug = measureNest(soil).cells - STARTER_CELLS - (hasFood ? ROOM_CELLS : 0);
       if (farm) showNote();
     }
@@ -773,12 +976,14 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       Object.assign(shown, readColonyNest(selected ? stats1 : stats0, homeCounts[selected]));
     }
     const reduced = Boolean(reducedMotion);
+    lastReduced = reduced;
     const chosen = selectedId > 0 ? selectedId : -1;
     // `version` counts the page's copies of the world. A caller without one is drawn every time.
     nest.selectedHere = chosen > 0 && selectedColony === selected; // it is alive and of this colony
     const wanted = follow ? follow.wanted : true;
     const changed = force || dirty || wanted !== seen.wanted || version === undefined || version !== seen.version || nest.soilVersion !== seen.soil
-      || chosen !== seen.selected || isDark !== seen.dark || reduced !== seen.reduced;
+      || chosen !== seen.selected || isDark !== seen.dark || reduced !== seen.reduced
+      || mode !== seen.mode || state3d.targetYaw !== seen.yaw || state3d.targetPitch !== seen.pitch;
     dirty = false;
     if (changed) seen.changedMs = now;
     shown.index = selected;
@@ -800,6 +1005,9 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     seen.selected = chosen;
     seen.dark = isDark;
     seen.reduced = reduced;
+    seen.mode = mode;
+    seen.yaw = state3d.targetYaw;
+    seen.pitch = state3d.targetPitch;
     nest.antCount = Math.min(NEST_ANTS_MAX, world.readNestAnts(selected, nest.ants));
     nest.now = now;
     nest.reducedMotion = reduced;
@@ -823,6 +1031,8 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     lastFrame = state;
     const stats = selected ? stats1 : stats0;
     gone = stats[0] > 0 && isDead(stats); // at tick 0 the first ants may still be to come
+    lastStandin = Boolean(state.isStandin);
+    lastReduced = Boolean(state.reducedMotion);
     showDig(state.canDig, state.digging);
     if (hasColony1 !== lastHasColony1) {
       lastHasColony1 = hasColony1;
@@ -862,7 +1072,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     return true;
   }
   function update(state) {
-    if (!open || halted) return false;
+    if (!open || halted || !inViewport || doc.hidden) return false;
     try {
       return drawFrame(state);
     } catch (err) {
@@ -873,6 +1083,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
 
   return {
     isOpen: () => open,
+    is3d: () => open && mode === "3d",
     toggle: () => setOpen(!open),
     /** Open the panel on one colony, as a click on its nest does. */
     show(index) {
@@ -895,7 +1106,10 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     halt() {
       halted = true;
       lastFrame = null;
+      mode = "flat";
       controls?.set(false);
+      syncModeUI();
+      if (modeBtns) modeBtns.forEach((b) => { b.disabled = true; });
       if (digButton) digButton.disabled = true;
     },
     update,

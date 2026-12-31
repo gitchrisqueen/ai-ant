@@ -1,6 +1,7 @@
 // The ant farm: a cut through the soil of one nest, as the engine holds it. It draws the sky, the heaps of
 // loose soil, the tunnels the ants dug and the ants in them, and it owns the close view of that picture.
 // The soil is painted into an offscreen canvas and painted again only when it or the view changes.
+// A browser may empty a canvas that is not on screen, and tells nobody (`keepSheets`).
 
 import { createCamera, createFollow, followView, isTwoFingerDrag } from "./camera.js";
 import { SHEETS } from "./sheets.js";
@@ -27,6 +28,7 @@ const PER_CELL = 1;
 const PER_CELL_CLOSE = 2;
 const SOIL_PX = 8; // pixels per cell of the baked soil texture
 const CACHE_MARGIN = 0.12;
+const CHECK_MS = 1000; // between two looks at the pictures kept off screen
 const TAU = Math.PI * 2;
 const SLOTS = 65536;
 
@@ -145,7 +147,7 @@ function soilSheet(doc, theme) {
 }
 
 // --- The soil picture of one view, in cell units ---
-const smoothTop = (heights, x) => ((heights[x - 1] ?? 0) + 2 * heights[x] + (heights[x + 1] ?? 0)) / 4;
+export const smoothTop = (heights, x) => ((heights[x - 1] ?? 0) + 2 * heights[x] + (heights[x + 1] ?? 0)) / 4;
 
 function drawSky(ctx, T, x, y, w, h) {
   if (y >= SURFACE) return;
@@ -158,12 +160,12 @@ function drawSky(ctx, T, x, y, w, h) {
 
 function drawGround(ctx, T, sheet, x, y, w, h) {
   if (y + h <= SURFACE) return;
+  // Always the plain soil first: if the sheet is empty, the last picture must not show through.
+  ctx.fillStyle = `rgb(${T.soil[1]})`;
+  ctx.fillRect(x, SURFACE, w, NEST_ROWS - SURFACE);
   if (sheet) {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(sheet, 0, 0, NEST_COLS * SOIL_PX, (NEST_ROWS - SURFACE) * SOIL_PX, 0, SURFACE, NEST_COLS, NEST_ROWS - SURFACE);
-  } else {
-    ctx.fillStyle = `rgb(${T.soil[1]})`;
-    ctx.fillRect(x, SURFACE, w, NEST_ROWS - SURFACE);
   }
   // Pebbles, drawn as shapes so that they stay sharp close up.
   for (let i = 0; i < 420; i++) {
@@ -241,8 +243,8 @@ function drawHeaps(ctx, T, heights) {
 }
 
 // Where the middle of an open cell is drawn: a little off the grid, so that walls are not ruled lines.
-const holeX = (x, y) => x + 0.5 + (noise(x, y) - 0.5) * 0.34;
-const holeY = (x, y) => y + 0.5 + (noise(y + 77, x) - 0.5) * 0.34;
+export const holeX = (x, y) => x + 0.5 + (noise(x, y) - 0.5) * 0.34;
+export const holeY = (x, y) => y + 0.5 + (noise(y + 77, x) - 0.5) * 0.34;
 
 function link(ctx, ax, ay, bx, by) {
   ctx.moveTo(holeX(ax, ay), holeY(ax, ay));
@@ -373,6 +375,37 @@ function antSheet(doc, colour, mark, spotted) {
   made = { big, small };
   antSheets.set(key, made);
   return made;
+}
+
+// A browser may empty canvases that are not on screen and tells nobody. That is the likely cause of a nest seen on an
+// iPad without soil and ants (issue 155). One pixel of each picture, solid when it was made, tells. An empty one is
+// forgotten and made again on its next use. Returns whether any was empty.
+let probe = null;
+let checkedMs = -Infinity;
+function keepSheets(doc, now) {
+  if (Math.abs(now - checkedMs) < CHECK_MS) return false;
+  checkedMs = now;
+  const kept = [];
+  for (const [key, sheet] of soilSheets) if (sheet) kept.push([soilSheets, key, sheet, 0, 0]);
+  for (const [key, { big, small }] of antSheets) {
+    kept.push([antSheets, key, big, SPRITE / 2, SPRITE / 2], [antSheets, key, small, SPRITE_SMALL / 2, SPRITE_SMALL / 2]);
+  }
+  if (!kept.length) return false;
+  // Read through a small canvas of its own: reading the pictures themselves would make them slow to draw.
+  probe ??= doc.createElement("canvas");
+  probe.width = kept.length; // this clears it too
+  probe.height = 1;
+  const ctx = probe.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return false;
+  kept.forEach(([, , sheet, x, y], i) => ctx.drawImage(sheet, x, y, 1, 1, i, 0, 1, 1));
+  const px = ctx.getImageData(0, 0, kept.length, 1).data;
+  let empty = false;
+  kept.forEach(([map, key], i) => {
+    if (px[i * 4 + 3] > 0) return;
+    map.delete(key);
+    empty = true;
+  });
+  return empty;
 }
 
 // Until the sprites are there: three body parts and six legs, as lines.
@@ -750,6 +783,17 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
   view.w = camera.view.w * base.w;
   view.h = camera.view.h * base.h;
   const ppc = sw / view.w;
+  // Before the 3D view too: the queen's room beside it shows an ant. The soil picture of this view is kept off
+  // screen like the others, so it may have gone with them.
+  if (keepSheets(doc, nest.now)) cached.theme = "";
+  const rendered3d = farm.render3d ? farm.render3d(farm, colony, layout.slab, dpr, dt) : null;
+  if (rendered3d && rendered3d.ok) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, sw, sh);
+    drawRooms(ctx, doc, colony, layout.rooms, theme, dpr);
+    const growing = camera.zoom === 1 && !nest.reducedMotion && Math.abs(farm.target.w - base.w) + Math.abs(farm.target.y - base.y) > 0.05;
+    return growing || gliding || Boolean(rendered3d.moving);
+  }
   if (stale(farm, theme, ppc, nest.now) && !paintCache(farm, doc, nest, theme, sw, nest.now)) return;
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -844,6 +888,21 @@ function drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr) {
 }
 
 /**
+ * Choose what a single-pointer drag on the nest picture does:
+ * "pan" (move zoomed view), "orbit" (turn and tilt in 3D), "scroll" (leave a vertical touch swipe at zoom 1
+ * to scroll the page), or "wait" (touch at zoom 1 in 3D has not moved far enough to tell direction yet).
+ */
+export function decideFarmDrag({ in3d, zoom, pointerType = "mouse", button = 0, shiftKey = false, dx = 0, dy = 0 }) {
+  if (!in3d) return "pan";
+  if (pointerType === "touch") {
+    if (zoom > 1) return "pan";
+    if (Math.hypot(dx, dy) < 6) return "wait";
+    return Math.abs(dx) >= Math.abs(dy) ? "orbit" : "scroll";
+  }
+  return button === 2 || shiftKey || zoom === 1 ? "orbit" : "pan";
+}
+
+/**
  * The close view, as on the field: buttons, wheel, pinch, drag and keys. `changed` runs when the view moved.
  * Returns { set(on) } to show and arm it only while the farm is drawn.
  */
@@ -870,6 +929,11 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   const out = button("−", "Zoom out of the nest", () => camera.zoomAt(0.5, 0.5, 1 / 1.5));
   const closer = button("+", "Zoom into the nest", () => camera.zoomAt(0.5, 0.5, 1.5));
   const whole = button("Fit", "Fit whole nest", () => camera.reset());
+  const reset3d = button("Reset", "Reset the 3D view to the start", () => {
+    camera.reset();
+    farm.reset3d?.();
+  });
+  reset3d.hidden = true;
   group.hidden = true;
   frame.append(group);
   // One line under the picture: the inspected ant is not in the part of the nest that is shown.
@@ -904,6 +968,11 @@ export function attachFarmControls(doc, canvas, frame, changed) {
     if (!farm.nest || !farm.slab) return;
     const p = at(clientX, clientY);
     if (p.fy >= 1 || p.fx >= 1) return; // the rooms
+    if (farm.is3d?.()) {
+      const found3d = farm.pick3d?.(p.fx, p.fy) ?? -1;
+      if (found3d > 0) farm.onPick?.(found3d);
+      return;
+    }
     const found = pickCell(farm.view.x + p.fx * farm.view.w, farm.view.y + p.fy * farm.view.h, 14);
     if (found > 0) farm.onPick?.(found);
   }
@@ -926,10 +995,14 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   }
 
   function show() {
+    const in3d = Boolean(farm.is3d?.());
     out.disabled = whole.disabled = camera.zoom === 1;
     closer.disabled = camera.zoom >= MAX_ZOOM;
-    // One finger scrolls the page until the view is close; then it moves the view.
-    if (canvas.style) canvas.style.touchAction = !on ? "" : camera.zoom === 1 ? "pan-y" : "none";
+    whole.hidden = in3d;
+    reset3d.hidden = !in3d;
+    reset3d.disabled = camera.zoom === 1 && Boolean(farm.is3dAtStart?.());
+    // One finger scrolls the page at zoom 1 (in 3D, a sideways drag turns the slab); above zoom 1 it moves the view.
+    if (canvas.style) canvas.style.touchAction = !on ? "" : camera.zoom > 1 ? "none" : "pan-y";
   }
 
   farm.onReset = show;
@@ -948,20 +1021,32 @@ export function attachFarmControls(doc, canvas, frame, changed) {
     const r = slabSize();
     return { fx: clamp((clientX - r.left) / r.width, 0, 1), fy: clamp((clientY - r.top) / r.height, 0, 1) };
   };
-  // The buttons stay over the soil.
+  // The buttons stay over the soil and wrap cleanly if the slab is narrow.
   farm.onLayout = (layout) => {
-    if (group.style) group.style.right = `${(layout.rooms.upright ? layout.rooms.w : 0) + 6}px`;
+    if (group.style) {
+      group.style.right = `${(layout.rooms.upright ? layout.rooms.w : 0) + 6}px`;
+      group.style.maxWidth = `${Math.max(80, layout.slab.w - 12)}px`;
+    }
   };
 
   canvas.addEventListener("keydown", (ev) => {
     if (!on || ev.altKey || ev.ctrlKey || ev.metaKey) return;
     const arrow = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[ev.key];
+    const in3d = Boolean(farm.is3d?.());
+    const keyLower = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
     if (arrow && farm.slab) {
       const step = (farm.view.w / 24) * (ev.shiftKey ? 4 : 1);
       pointTo(-arrow[0] * step, -arrow[1] * step);
     } else if (ev.key === "Enter" && farm.nest && farm.slab) {
       pointTo(0, 0);
       farm.onPick?.(pickCell(cursor.x, cursor.y, 18));
+    } else if (in3d && (keyLower === "a" || keyLower === "j")) farm.turn3d?.(-0.12, 0);
+    else if (in3d && (keyLower === "d" || keyLower === "l")) farm.turn3d?.(0.12, 0);
+    else if (in3d && (keyLower === "w" || keyLower === "i")) farm.turn3d?.(0, 0.1);
+    else if (in3d && (keyLower === "s" || keyLower === "k")) farm.turn3d?.(0, -0.1);
+    else if (in3d && ev.key === "Home") {
+      camera.reset();
+      farm.reset3d?.();
     }
     else if (ev.key === "+" || ev.key === "=") camera.zoomAt(0.5, 0.5, 1.5);
     else if (ev.key === "-" || ev.key === "_") camera.zoomAt(0.5, 0.5, 1 / 1.5);
@@ -983,7 +1068,8 @@ export function attachFarmControls(doc, canvas, frame, changed) {
     }
     ev.preventDefault();
     const pixels = ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 400 : 1);
-    const p = at(ev.clientX, ev.clientY);
+    let p = at(ev.clientX, ev.clientY);
+    if (farm.is3d?.()) p = farm.unproject3d?.(p.fx, p.fy) ?? p;
     camera.zoomAt(p.fx, p.fy, Math.exp(-clamp(pixels, -120, 120) * (modified ? 0.01 : 0.002)));
     moved();
   }, { passive: false });
@@ -997,17 +1083,27 @@ export function attachFarmControls(doc, canvas, frame, changed) {
   const pointers = new Map();
   let press = null; // where one finger or button went down, until it has moved
   let dragFrom = null; // where two fingers began
+  let dragMode = "pan"; // "pan" or "orbit" (in 3D)
   const spread = () => {
     const [a, b] = [...pointers.values()];
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.hypot(a.x - b.x, a.y - b.y) };
   };
+  canvas.addEventListener("contextmenu", (ev) => {
+    if (on && farm.is3d?.()) ev.preventDefault();
+  });
   canvas.addEventListener("pointerdown", (ev) => {
-    if (!on || (ev.pointerType === "mouse" && ev.button !== 0 && ev.button !== 1)) return;
+    const in3d = Boolean(farm.is3d?.());
+    if (!on || (ev.pointerType === "mouse" && ev.button !== 0 && ev.button !== 1 && !(in3d && ev.button === 2))) return;
     cursor.shown = false;
-    canvas.setPointerCapture?.(ev.pointerId);
     pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-    press = pointers.size === 1 ? { id: ev.pointerId, x: ev.clientX, y: ev.clientY, travel: 0 } : null;
-    if (pointers.size === 2) dragFrom = spread();
+    dragMode = decideFarmDrag({ in3d, zoom: camera.zoom, pointerType: ev.pointerType, button: ev.button, shiftKey: ev.shiftKey });
+    if (dragMode !== "wait") canvas.setPointerCapture?.(ev.pointerId);
+    press = pointers.size === 1 && ev.button !== 2 ? { id: ev.pointerId, x: ev.clientX, y: ev.clientY, travel: 0 } : null;
+    if (pointers.size === 2) {
+      dragFrom = spread();
+      dragMode = "pan";
+      canvas.setPointerCapture?.(ev.pointerId);
+    }
   });
   canvas.addEventListener("pointermove", (ev) => {
     const last = pointers.get(ev.pointerId);
@@ -1019,15 +1115,28 @@ export function attachFarmControls(doc, canvas, frame, changed) {
       const after = spread();
       if (dragFrom && isTwoFingerDrag(dragFrom, after)) letGo(); // a pinch in place only zooms
       camera.pan((after.x - before.x) / rect.width, (after.y - before.y) / rect.height);
-      const p = at(after.x, after.y);
+      let p = at(after.x, after.y);
+      if (farm.is3d?.()) p = farm.unproject3d?.(p.fx, p.fy) ?? p;
       if (before.gap > 0) camera.zoomAt(p.fx, p.fy, after.gap / before.gap);
     } else {
+      if (dragMode === "wait" && press && press.id === ev.pointerId) {
+        dragMode = decideFarmDrag({
+          in3d: Boolean(farm.is3d?.()), zoom: camera.zoom, pointerType: ev.pointerType,
+          dx: ev.clientX - press.x, dy: ev.clientY - press.y,
+        });
+        if (dragMode === "orbit") canvas.setPointerCapture?.(ev.pointerId);
+      }
       pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       if (press && press.id === ev.pointerId) {
         press.travel = Math.max(press.travel, Math.hypot(ev.clientX - press.x, ev.clientY - press.y));
-        if (press.travel > 6) letGo();
+        if (dragMode === "pan" && press.travel > 6) letGo();
       }
-      camera.pan((ev.clientX - last.x) / rect.width, (ev.clientY - last.y) / rect.height);
+      if (dragMode === "wait" || dragMode === "scroll") return;
+      if (dragMode === "orbit" && farm.is3d?.()) {
+        farm.turn3d?.(-((ev.clientX - last.x) / Math.max(1, rect.width)) * 2.2, ((ev.clientY - last.y) / Math.max(1, rect.height)) * 1.8);
+      } else {
+        camera.pan((ev.clientX - last.x) / rect.width, (ev.clientY - last.y) / rect.height);
+      }
     }
     moved();
   });
@@ -1035,16 +1144,24 @@ export function attachFarmControls(doc, canvas, frame, changed) {
     if (on && press && press.id === ev.pointerId && press.travel <= 6) pickAt(ev.clientX, ev.clientY);
     press = null;
   });
-  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(type, (ev) => pointers.delete(ev.pointerId));
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    canvas.addEventListener(type, (ev) => {
+      pointers.delete(ev.pointerId);
+      if (pointers.size === 0) dragMode = "pan";
+    });
+  }
   for (const type of ["touchstart", "touchmove"]) {
     canvas.addEventListener(type, (ev) => {
-      if (on && ev.touches.length > 1 && ev.cancelable) ev.preventDefault();
+      if (on && (ev.touches.length > 1 || (type === "touchmove" && dragMode === "orbit" && ev.touches.length === 1)) && ev.cancelable) {
+        ev.preventDefault();
+      }
     }, { passive: false });
   }
 
   return {
     group,
     lines: [line],
+    sync: show,
     set(next) {
       on = next;
       group.hidden = !next;
