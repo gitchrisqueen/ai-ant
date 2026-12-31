@@ -2,7 +2,7 @@
 
 Made by `node arena/league/league.mjs standings`. Do not edit by hand.
 
-Made on 2026-12-31 (UTC). League rules 3 (every match with rules 2), engine defaults 4, module `e73359358ee99f1076ac52558a74928b4ce10b39aab15941b4890e9199a33a11`.
+Made on 2026-12-31 (UTC). League rules 3 (every match with rules 2), engine defaults 4, module `39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886`.
 Every setup played every other: 150 matches, seeds 101, 202, 303, 404, 505, 606, 707, 808, 909, 1010. A match is 4 worlds, each on both sides. More worlds won wins it.
 
 | Rank | Range (95%) | Entry | Rating (95% interval) | Won-drawn-lost | Mean food | Made with (self-reported) |
