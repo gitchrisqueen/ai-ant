@@ -141,7 +141,7 @@ Model: <which model wrote it>. Web access while writing: <yes or no>.
 - A pull request from a fork is never merged directly. A maintainer makes it again on a branch of this
   repository, with your commit, and names you in it. Your login stays the folder name.
 - The standings are made by hand after entries are merged, so your place does not appear at once.
-  The file is `arena/league/STANDINGS.md`, once the first one is made.
+  They are in [arena/league/STANDINGS.md](arena/league/STANDINGS.md) and in the Arena on the page.
 - Changing or removing your entry is an ordinary pull request: all the checks run and no matches are played.
 
 ### Limits
