@@ -1,6 +1,6 @@
 # A patch that regrows more slowly the harder it is used
 
-A plan, 2026-12-31. The rule is not built. It is idea 2 of [gene-logic.md](gene-logic.md).
+A plan, 2026-12-31. **Stopped by its first check, the same day: the best share of ants outside did not move.** The rule is not built. It is idea 2 of [gene-logic.md](gene-logic.md).
 
 **The rule.** *Every second each heap grows by a share of what is left in it, up to its first size.*
 
@@ -32,7 +32,24 @@ as many steps or more. One practice match of each kind on map 930299 gave the ti
 
 One step of the shares is 0.15, so luck can pass this check. It can only stop the idea, never prove it.
 
-## Then the main test, with hunger on
+### Result (measured): stop
+
+80 matches, 0.06 CPU hours ([tables](patch-regrowth-check.txt)). 100 is the mean of the five shares on the same map.
+
+| Share outside | 0.20 | 0.35 | 0.50 | 0.65 | 0.80 |
+|---|---|---|---|---|---|
+| Rich, growth | **130.8** | 118.3 | 100.2 | 84.4 | 66.4 |
+| Poor, growth | **135.9** | 113.5 | 98.8 | 83.2 | 68.6 |
+| Rich, no growth | **136.0** | 114.7 | 95.8 | 81.8 | 71.7 |
+| Poor, no growth | **123.3** | 113.8 | 102.3 | 87.4 | 73.3 |
+
+0.20 was best on all 4 maps in all four rows, so the best share moved by 0.00. The rule itself did work: in the poor world 156 food grew back with 0.20 outside and 26
+with 0.80. But fewer ants outside already won without it, so it rewards what wins anyway.
+
+**What it can't say.** 0.20 is the lowest share tried. The best may lie below it and move there. One distance (110 units), one body and one growth speed were
+played. By our rule we do not look for a setting that passes.
+
+## The main test, not run: the check stopped it
 
 It waits until hunger ([issue 156](https://github.com/gitchrisqueen/ai-ant/issues/156), key 37) has passed its own test and is on `main`. Key 37 is 1 in every match below.
 
