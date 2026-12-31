@@ -459,6 +459,15 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
     if key == 13u32 {
         return spider_set_fight(mut w, value)
     }
+    if key == 34u32 {
+        return spider_set_seek(mut w, value)
+    }
+    if key == 35u32 {
+        return spider_set_first(mut w, value)
+    }
+    if key == 36u32 {
+        return spider_set_every(mut w, value)
+    }
     if key == 23u32 {
         return price_set(mut w, value)
     }
@@ -601,6 +610,8 @@ priv fn compute_hash(w: World) -> u64 {
     if w.dig.mode != DIG_OFF || w.dig.held { h = dig_hash(w, h) }
     // With no spider ever and key 13 at 1, the hash is that of an engine without predators.
     if w.spider.used || !w.spider.may_fight { h = spider_hash(w, h) }
+    // Likewise keys 34 to 36 at their defaults.
+    h = visit_hash(w, h)
     // With key 23 off, the hash is that of an engine without body prices.
     if w.body_price { h = hash_u64(h, 23u64) }
     // Likewise key 24.
