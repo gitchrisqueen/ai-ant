@@ -1,0 +1,84 @@
+namespace antcore
+
+// Key 37: hungry ants slow down, and a short store shrinks every meal (docs/contract.md, issue 156).
+
+test "hunger: off by default, only 0 or 1 before the first step, and in the hash only when on" {
+    let a = ant_new(5u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32)
+    let start = ant_hash(a)
+    assert ant_set(a, 0u32, 37u32, 0.0f32) && ant_hash(a) == start
+    assert !ant_set(a, 0u32, 37u32, 0.5f32) && ant_hash(a) == start
+    assert ant_set(a, 0u32, 37u32, 1.0f32) && ant_hash(a) != start
+    assert ant_set(a, 0u32, 37u32, 0.0f32) && ant_hash(a) == start
+    assert ant_step(a, 1u32) == 1u32
+    assert !ant_set(a, 0u32, 37u32, 1.0f32)
+    assert ant_free(a)
+}
+
+test "hunger: share, work speed and the two limits" {
+    // 100 grown ants at meal price 1 need a store of 100 to be filled in full.
+    assert hunger_share(100.0f64, 100u32, 1.0f32) == 1.0f32
+    assert hunger_share(50.0f64, 100u32, 1.0f32) == 0.5f32
+    assert hunger_share(0.0f64, 100u32, 1.0f32) == 0.0f32
+    assert hunger_share(0.0f64, 0u32, 1.0f32) == 1.0f32
+    assert hunger_work(1.0f32) == 1.0f32 && hunger_work(0.7f32) == 1.0f32
+    assert hunger_work(0.0f32) == 0.1f32
+    assert hunger_work(0.35f32) > 0.54f32 && hunger_work(0.35f32) < 0.56f32
+    assert hunger_leave(1.0f32) == 0.75f32
+    assert hunger_leave(0.5f32) == 0.45f32
+    assert hunger_leave(0.16f32) == 0.15f32
+    // An ant filled as far as the store allows may always go out.
+    assert hunger_leave(0.05f32) == 0.05f32 && hunger_leave(0.0f32) == 0.0f32
+    assert hunger_home(0.35f32, 0.75f32) == 0.35f32
+    assert hunger_home(0.7f32, 0.45f32) < 0.45f32
+}
+
+// One hungry ant in the nest of a one-colony world eats once. Returns (left the store, energy, share).
+priv fn short_meal(hunger: f32, store: f64) -> (f64, f32, f32) {
+    let .Some(w) = world_new(7u32, 256u32, 160u32, 400u32, 1u32, 0u32, 0u32) else { return (0.0f64, 0.0f32, 0.0f32) }
+    let _ = apply_set(mut w, 0u32, 25u32, 1.0f32)
+    let _ = apply_set(mut w, 0u32, 37u32, hunger)
+    let _ = apply_set(mut w, 0u32, 2u32, 0.0f32)
+    w.ant_state[0] = STATE_NEST
+    w.ant_energy[0] = 0.2f32
+    for i in 1u64..w.alive.to_u64() { w.ant_energy[i] = 1.0f32 }
+    w.food_stored[0] = store
+    step_one_tick(mut w)
+    (store - w.food_stored[0], w.ant_energy[0], w.share[0])
+}
+
+test "hunger: a short store fills a meal only to the colony's share" {
+    let (paid_off, full, share_off) = short_meal(0.0f32, 50.0f64)
+    assert full == 1.0f32 && share_off == 1.0f32
+    // 100 ants and a store of 50: half a meal each.
+    let (paid, part, share) = short_meal(1.0f32, 50.0f64)
+    assert share == 0.5f32 && part == 0.5f32
+    assert paid < paid_off && paid > 0.29f64 && paid < 0.31f64
+}
+
+test "hunger: the food books balance in a long run with a short store" {
+    let .Some(w) = world_new(11u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32) else {
+        assert false
+        return
+    }
+    let _ = apply_set(mut w, 0u32, 25u32, 1.0f32)
+    let _ = apply_set(mut w, 0u32, 37u32, 1.0f32)
+    let _ = apply_set(mut w, 0u32, 2u32, 0.0f32)
+    w.food_stored[0] = 20.0f64
+    w.food_stored[1] = 20.0f64
+    w.food_added -= 360.0f64
+    let low: f32 = 1.0f32
+    for _ in 0u32..900u32 {
+        step_one_tick(mut w)
+        if w.share[0] < low { low = w.share[0] }
+    }
+    assert low < 1.0f32
+    let held: f64 = w.food_stored[0] + w.food_stored[1]
+    for i in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[i] == THING_FOOD { held += w.thing_size[i].to_f64() }
+    }
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_state[i] == STATE_CARRY { held += 1.0f64 }
+    }
+    let gap = held - (w.food_added - w.food_eaten - w.food_lost)
+    assert gap < 0.001f64 && gap > -0.001f64
+}

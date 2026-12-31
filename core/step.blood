@@ -193,8 +193,9 @@ priv fn step_one_tick(mut w: World) {
                 w.rng = world_rng_next(w.rng)
                 let ang = rng_u01(w.rng) * std.f32.TAU
                 let ti = trig_index(ang)
-                let tx = w.ant_x[i] + w.cos_lut[ti] * 0.5f32 * temp_rate
-                let ty = w.ant_y[i] + w.sin_lut[ti] * 0.5f32 * temp_rate
+                let pace = if w.hunger { hunger_work(w.ant_energy[i]) } else { 1.0f32 }
+                let tx = w.ant_x[i] + w.cos_lut[ti] * 0.5f32 * temp_rate * pace
+                let ty = w.ant_y[i] + w.sin_lut[ti] * 0.5f32 * temp_rate * pace
                 let dx = tx - nx_nest
                 let dy = ty - ny_nest
                 let rlim = NEST_RADIUS * 0.75f32
@@ -395,6 +396,7 @@ priv fn step_one_tick(mut w: World) {
         let new_head = wrap_tau(head + a_turn * max_turn + wander)
         let step_d = (0.35f32 + 0.65f32 * a_speed) * top_speed * temp_rate
         if spider_step >= 0.0f32 { step_d = spider_step }
+        if w.hunger { step_d = step_d * hunger_work(w.ant_energy[i]) }
         let nh_idx = trig_index(new_head)
         let nhx = w.cos_lut[nh_idx]
         let nhy = w.sin_lut[nh_idx]
@@ -647,6 +649,15 @@ priv fn step_lifecycle(
     let drain_out = temp_rate * (1.0f32 / 1800.0f32)
     let drain_in = temp_rate * (1.0f32 / NEST_ENERGY_TICKS)
 
+    // Key 37: what each colony can give, taken before anyone eats, and the limits that follow from it.
+    if w.hunger {
+        for c in 0u64..w.colonies.to_u64() {
+            w.share[c] = hunger_share(w.food_stored[c], col_alive[c], w.meal)
+        }
+    }
+    let leave: [f32; 8] = [0.0f32; 8]
+    for c in 0u64..8u64 { leave[c] = hunger_leave(w.share[c]) }
+
     // 5a. Adult eating, nest transitions, ageing, death.
     // Key 22 holds the crew: ants only go in and out.
     let held = w.dig.held
@@ -667,13 +678,15 @@ priv fn step_lifecycle(
         let in_nest = st == STATE_MOVE || (if w.dig.walk { inside } else { st == STATE_NEST || at_nest })
 
         // Refill energy in nest: a full tank costs 0.25 food, or what key 25 says.
-        if !held && in_nest && e < 0.7f32 && w.food_stored[cu] > 0.0f64 {
-            let need = 1.0f32 - (if e < 0.0f32 { 0.0f32 } else { e })
+        // With key 37 a meal fills only up to the colony's share.
+        let fill = w.share[cu]
+        if !held && in_nest && e < 0.7f32 && e < fill && w.food_stored[cu] > 0.0f64 {
+            let need = fill - (if e < 0.0f32 { 0.0f32 } else { e })
             let cost = need.to_f64() * w.meal.to_f64()
             if w.food_stored[cu] >= cost {
                 w.food_stored[cu] -= cost
                 w.food_eaten += cost
-                e = 1.0f32
+                e = fill
             } else {
                 let rest = w.food_stored[cu]
                 e = clamp_f32((if e < 0.0f32 { 0.0f32 } else { e }) + rest.to_f32() / w.meal, 0.0f32, 1.0f32)
@@ -701,7 +714,7 @@ priv fn step_lifecycle(
         if st == STATE_NEST {
             // Key 31: only an ant inside, without a grain and not on the heap, can be sent out.
             let ready = !w.dig.walk || (inside && w.dig.ant_flags[i] & (NEST_GRAIN | NEST_ON_SURFACE) == 0u8)
-            if ready && e >= 0.75f32 && col_outside[cu] < target_out[cu] {
+            if ready && e >= leave[cu] && col_outside[cu] < target_out[cu] {
                 w.rng = world_rng_next(w.rng)
                 let head = rng_u01(w.rng) * std.f32.TAU
                 let hi = trig_index(head)
@@ -714,7 +727,7 @@ priv fn step_lifecycle(
             }
         } else if st == STATE_SEARCH && (if w.dig.walk { at_nest && !inside } else { in_nest }) {
             // Key 31: a searcher cannot eat on the field, so it goes home sooner.
-            let hungry = if w.dig.walk { 0.7f32 } else { 0.35f32 }
+            let hungry = hunger_home(if w.dig.walk { 0.7f32 } else { 0.35f32 }, leave[cu])
             if e < hungry || col_outside[cu] > target_out[cu] {
                 w.ant_state[i] = STATE_NEST
                 // The first crew, sent home on the first tick, appears in the shaft.
@@ -805,11 +818,13 @@ priv fn step_lifecycle(
             }
             if w.brood_food[b] >= need {
                 // Once fed, keep developing without needing more food.
-                w.brood_timer[b] += brood_temp_rate
+                w.brood_timer[b] += brood_temp_rate * w.share[cu]
             } else if feed_scale > 0.0f32 && w.food_stored[cu] > 0.0f64 {
                 w.brood_hunger[b] = 0u16
                 // The store pays exactly what the larva gets, `need` in total.
-                let want = ((1.0f32 / 540.0f32) * brood_temp_rate * feed_scale).to_f64() * need
+                // Key 37: a larva eats and grows at the colony's share of its speed.
+                let pace = brood_temp_rate * w.share[cu]
+                let want = ((1.0f32 / 540.0f32) * pace * feed_scale).to_f64() * need
                 let rem_food = need - w.brood_food[b]
                 // The last bite takes the rounding remainder, so 540 bites make a whole larva.
                 let ask = if want + 0.000001f64 < rem_food { want } else { rem_food }
@@ -818,7 +833,7 @@ priv fn step_lifecycle(
                 w.brood_food[b] += eaten
                 w.food_eaten += eaten
                 let frac = if eaten >= ask { 1.0f32 } else { clamp_f32((eaten / want).to_f32(), 0.0f32, 1.0f32) }
-                w.brood_timer[b] += brood_temp_rate * frac
+                w.brood_timer[b] += pace * frac
             } else {
                 w.brood_hunger[b] += 1u16
                 if w.brood_hunger[b] >= HUNGER_LIMIT {

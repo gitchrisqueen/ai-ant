@@ -26,7 +26,8 @@ import {
   howFar, keepFocus, leaveLink, sayCopied, clockTime, tabStops, linkReplay, moduleBuild, openShared, dropColonyLink,
   LINK_CHECKING, LINK_STOPPED, NO_ENGINE,
 } from "./link-notice.js";
-import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withNest, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
+import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withLiving, withNest, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
+import { createFedLines } from "./hunger.js";
 import { createRenderer, DRAWING_QUALITY, readDrawingQuality, writeDrawingQuality } from "./renderer.js";
 import { wipeNote } from "./settings-guide.js";
 import { mountArenaViewer } from "./arena-view.js";
@@ -35,6 +36,7 @@ import { createColonyEnd } from "./colony-end.js";
 import { createSpiderWatch, NO_STANDIN } from "./spider.js";
 import { createVisitControls, LIVING_VISITS, pickVisitKeys, visitKeys, visitsOf } from "./visits.js";
 import { COLONY_COLORS, createColonyList, foundingKeys, foundingOf, readColonies } from "./founding.js";
+import { createNestNames } from "./nest-names.js";
 import { mountAiSetup } from "./ai-setup.js";
 import { mountRounds } from "./arena-rounds.js";
 import { GENE_LABELS, drawPopulationChart, createKinds, drawRecoveryChart } from "./charts.js";
@@ -261,6 +263,8 @@ async function boot() {
   // A new colony digs (keys 21, 31 and 32) from before its first step, whatever the last one did. The stand-in cannot.
   // "Restart without digging" and a replay say otherwise, and an Arena match never digs.
   function createFreshWorld(customStartAdults, dig = !loaded.isStandin) {
+    // A recording's own start keys, or nothing for a new colony
+    const saved = typeof dig === "object" ? dig : null;
     const fromFile = state.fileVisits; // for this one world
     state.fileVisits = null;
     endFastStart();
@@ -280,9 +284,9 @@ async function boot() {
       brain0: state.brain0,
       brain1: state.brain1,
       adults: customStartAdults ?? state.startAdults,
-      // The stand-in has no spider
+      // The stand-in engine knows neither the spider nor the hunger keys
       keys: {
-        ...withNest(state.keys, dig),
+        ...(loaded.isStandin && !saved ? withNest(state.keys, dig) : withLiving(withNest(state.keys, dig), saved)),
         ...(loaded.isStandin ? {} : { ...(fromFile ?? visitKeys(state.visits)), ...foundingKeys(state.founding) }),
       },
     };
@@ -290,7 +294,7 @@ async function boot() {
     if (!w) {
       throw new Error("Engine failed to create world.");
     }
-    state.dig = Boolean(dig);
+    state.dig = start.keys[21] === 1; // a file without the key was made without digging
     const visits = fromFile ? visitsOf(fromFile) : state.visits;
     visitControls.show(visits);
     checkFounding.checked = state.founding;
@@ -407,6 +411,7 @@ async function boot() {
   }
 
   // --- UI bindings ---
+  const fedLines = createFedLines(document);
   const elC0 = {
     alive: document.getElementById("c0-alive"),
     carrying: document.getElementById("c0-carrying"),
@@ -442,10 +447,13 @@ async function boot() {
   }
 
   const colonyList = createColonyList(document.getElementById("founding-list"));
+  const nestNames = createNestNames(document.body, "#view-arena");
   function updateStatsUI() {
     updateColonyLines();
-    colonyList.update(state.colonyRows, theme);
+    colonyList.update(state.colonyRows, theme, state.run?.start.keys[37] === 1 ? state.world : null);
+    nestNames.update(state.colonyRows);
     document.getElementById("colony-strip").hidden = Boolean(state.colonyRows);
+    fedLines.update(state.world, state.run?.start.keys[37] === 1);
     const tick = Math.round(stats0[0]);
     metricTime.textContent = `${clockTime(tick)} (tick ${tick})`;
     const totalAnts = state.colonyRows
@@ -1633,17 +1641,16 @@ async function boot() {
   function startReplay(saved, fromLink = false, note = "", keepAddress = fromLink) {
     for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
     showStart(saved.start);
-    const dig = saved.start.keys[21] === 1; // a file without the key was made without digging
     const address = location.href;
     state.fileVisits = pickVisitKeys(saved.start.keys);
     state.founding = foundingOf(saved.start.keys);
-    createFreshWorld(saved.start.adults, dig && saved.start.keys); // the keys the file holds, no others
+    createFreshWorld(saved.start.adults, saved.start.keys); // the keys the file holds, no others
     if (keepAddress) history.replaceState(null, "", address); // it still names this colony
     state.run.strategists = saved.strategists;
     state.replay = Object.assign(createReplay(saved.commands, saved.endTick), { hash: saved.hash, saved });
     // Before the first advance: a replay of no ticks is over at once
     if (fromLink) state.replay.notice = linkReplay(saved.endTick, linkStatus, note);
-    runStatus.textContent = `Replaying ${saved.commands.length} commands up to tick ${saved.endTick}.${dig ? "" : " It was made without digging."}`;
+    runStatus.textContent = `Replaying ${saved.commands.length} commands up to tick ${saved.endTick}.${saved.start.keys[21] === 1 ? "" : " It was made without digging."}`;
     showTips();
     setPaused(false);
     advanceReplay();

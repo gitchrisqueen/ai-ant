@@ -1,5 +1,6 @@
 // Reading a saved recording, and the one way the page builds a world from start settings.
 
+import { LIVING_KEYS } from "./hunger.js";
 import { createReplay, runCommand } from "./runlog.js";
 
 export const MAX_SEED = 4294967295;
@@ -22,6 +23,9 @@ export const SETTINGS = {
   21: { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true },
   31: { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true },
   32: { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true },
+  // Hunger (web/hunger.js): the meal price and the rule that slows hungry ants.
+  25: { lo: 0.25, hi: 1, first: true, missing: 0.25, startOnly: true },
+  37: { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true },
   // The spiders: sensing range, then the seconds to the first visit and between visits (visits.js).
   34: { lo: 10, hi: 300, first: true, missing: 70, startOnly: true },
   35: { lo: 0, hi: 3600, whole: true, first: true, missing: 0, startOnly: true },
@@ -48,6 +52,16 @@ export const withDigging = (keys, dig) => (dig ? { ...keys, 21: 1 } : { ...keys 
 export function withNest(keys, dig) {
   const out = { ...keys };
   for (const key of NEST_KEYS) if (dig === true || dig?.[key] === 1) out[key] = 1;
+  return out;
+}
+
+/** A new colony's hunger settings. A recording, `saved`, gives only the ones it holds. */
+export function withLiving(keys, saved) {
+  const out = { ...keys };
+  for (const key in LIVING_KEYS) {
+    const value = saved ? saved[key] : LIVING_KEYS[key];
+    if (value !== undefined) out[key] = value;
+  }
   return out;
 }
 

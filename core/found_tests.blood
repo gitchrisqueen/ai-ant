@@ -98,3 +98,39 @@ test "found: a nest with nobody left ends, its store lies there, and the slot is
     assert w.food_stored[0] == 0.0f64
     assert food_gap(w) < 0.01f64
 }
+
+test "found: with hunger on, a party follows the hunger rule, leaves, and digs in" {
+    let .Some(w) = ready_world() else {
+        assert false
+        return
+    }
+    assert apply_set(mut w, 0u32, 37u32, 1.0f32)
+    step_one_tick(mut w)
+    w.found.raising[0] = 1u32
+    step_one_tick(mut w)
+    assert w.found.used[1] && w.found.queen[1] == QUEEN_WALKING
+    for _ in 0u32..4000u32 {
+        step_one_tick(mut w)
+        if w.found.queen[1] == QUEEN_LAYING { break }
+    }
+    assert w.found.used[1] && w.found.queen[1] == QUEEN_LAYING
+    assert w.share[1] > 0.0f32 && w.share[1] <= 1.0f32
+    assert food_gap(w) < 0.01f64
+}
+
+// A starved party has a share under 1, and so has a colony in any slot after the second.
+test "found: with hunger on, the share is counted in every slot" {
+    let .Some(w) = ready_world() else {
+        assert false
+        return
+    }
+    assert apply_set(mut w, 0u32, 37u32, 1.0f32)
+    step_one_tick(mut w)
+    w.found.raising[0] = 1u32
+    step_one_tick(mut w)
+    assert w.found.used[1]
+    w.food_lost += w.food_stored[1]
+    w.food_stored[1] = 0.0f64
+    step_one_tick(mut w)
+    assert w.share[1] == 0.0f32
+}

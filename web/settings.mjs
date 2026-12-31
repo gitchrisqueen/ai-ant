@@ -101,9 +101,17 @@ export const SETTINGS = Object.freeze([
     id: "meal-price", term: "meal-price", name: "Price on energy", kind: "world", key: 25,
     range: [0.25, 1], start: 0.25, step: 0.01, outside: "refused", scope: WORLD, when: START, low: 0.25, high: 1,
     set: ONLY_PROGRAM,
-    means: "How much stored food an adult ant eats to go from no energy to 100%. It starts at 0.25. At 1, the same energy costs four times as much food.",
+    means: "How much stored food an adult ant eats to go from no energy to 100%. It starts at 0.25. At 1, the same energy costs four times as much food. The page starts new colonies at 1.",
     watch: "Look at the stored food and the number of ants.",
     works: ["outside", "new-food"],
+  },
+  {
+    id: "hunger", term: "hunger", name: "Slow with little energy", kind: "world", key: 37,
+    range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
+    set: ONLY_PROGRAM,
+    means: "At 1, when there is little stored food, each ant eats less. An ant with little energy is less fast at walking and digging. It is off at 0. The page starts new colonies with it on.",
+    watch: "Look at what the page shows about how fed each colony is. There are four in all.",
+    works: ["meal-price", "new-food"],
   },
   {
     id: "walking", term: "walking", name: "Walking in and out", kind: "world", key: 31,

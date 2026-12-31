@@ -3,6 +3,7 @@
 // walking queen and line carries its colony number.
 
 import { NEST_RECORD_LEN, COLONY_SLOTS, STATS_LEN } from "./engine.js";
+import { FED_WORDS, fedState } from "./hunger.js";
 
 const FOUNDING_KEY = 45;
 const WITH_WORKERS = 2;
@@ -55,9 +56,13 @@ export function colonyNote({ walking, queenless, raising, mother }) {
   return raising ? "raising a queen" : "";
 }
 
-/** The list under the field: one line for each colony that exists. */
+/**
+ * The list under the field: one line for each colony that exists. With hunger on, `world` is given, and each line
+ * also says how fed its colony is.
+ */
 export function createColonyList(list) {
   let shown = "";
+  const fed = new Map(); // by colony number, so that a new nest in an old place starts afresh
   const part = (document, value, words) => {
     const span = document.createElement("span");
     const bold = document.createElement("b");
@@ -66,14 +71,19 @@ export function createColonyList(list) {
     return span;
   };
   return {
-    update(colonies, theme) {
+    update(colonies, theme, world = null) {
       const rows = colonies ? [...colonies].sort((a, b) => a.number - b.number) : [];
-      const key = `${theme} ${JSON.stringify(rows.map((c) => [c.number, c.slot, Math.round(c.ants), Math.round(c.delivered), Math.round(c.stored), colonyNote(c)]))}`;
+      const fedWords = rows.map(({ number, slot }) => {
+        if (!world?.readShare) return "";
+        fed.set(number, fedState(world.readShare(slot), fed.get(number)));
+        return FED_WORDS[fed.get(number)];
+      });
+      const key = `${theme} ${fedWords} ${JSON.stringify(rows.map((c) => [c.number, c.slot, Math.round(c.ants), Math.round(c.delivered), Math.round(c.stored), colonyNote(c)]))}`;
       if (key === shown) return;
       shown = key;
       list.hidden = !rows.length;
       const document = list.ownerDocument;
-      list.replaceChildren(...rows.map((colony) => {
+      list.replaceChildren(...rows.map((colony, i) => {
         const item = document.createElement("li");
         item.className = "colony-line";
         const color = COLONY_COLORS[theme === "dark" ? "dark" : "light"][colony.slot];
@@ -82,7 +92,7 @@ export function createColonyList(list) {
         name.className = "colony-name";
         name.textContent = `Nest ${colony.number}`;
         const note = document.createElement("span");
-        note.textContent = colonyNote(colony);
+        note.textContent = [fedWords[i], colonyNote(colony)].filter(Boolean).join(", ");
         item.append(name, part(document, colony.ants, "ants"), part(document, colony.delivered, "food brought home"),
           part(document, colony.stored, "stored"), note);
         return item;

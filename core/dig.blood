@@ -574,6 +574,12 @@ priv fn dig_step(mut w: World) {
     for i in 0u64..alive {
         if (w.ant_id[i] & 1u32) != turn || w.dig.ant_flags[i] & NEST_IN_GRID == 0u8 { continue }
         let c = w.ant_colony[i].to_u64()
+        // Key 37: a hungry ant misses some of its moves, so it walks and digs more slowly.
+        if w.hunger && w.ant_energy[i] < HUNGER_TIRED
+            && (dig_rand(mut w.dig, c) >> 22u32).to_f32() >= hunger_work(w.ant_energy[i]) * 1024.0f32
+        {
+            continue
+        }
         let did = dig_ant(mut w.dig, i, c, now, w.ant_state[i])
         if did == MOVE_UNLOADS {
             w.food_stored[c] += 1.0f64

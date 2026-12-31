@@ -170,6 +170,7 @@ The JavaScript stand-in does not follow this rule: its ants still turn in one ti
 | 34 | How far a spider senses ants, in units, whole world, only before the first step, default 70 (The spider, below) | 10 to 300 |
 | 35 | Seconds until the first spider comes by itself, whole world, only before the first step, default 0: never | 0 to 3600, whole |
 | 36 | Seconds between later spiders that come by themselves, whole world, only before the first step, default 0: no more after the first | 0 to 3600, whole |
+| 37 | Hungry ants slow down and a short store shrinks every meal, whole world, only before the first step, default 0 (Hunger, below) | 0, 1 |
 | 45 | New colonies (Founding, below), whole world, only before the first step, default 0: off; 2: a nest splits and a queen leaves with workers | 0, 2 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
@@ -257,9 +258,9 @@ These are prototype numbers, not biology. Research will replace them. The engine
 | Food at the start | Two heaps of 200, 150 to 250 units from each nest, no wall between |
 | Store at the start | 200 per colony |
 | One load | 1 food |
-| Adult | Full energy lasts 60 s outside the nest and 120 s inside it. Refills in the nest for 0.25 food, or what key 25 says (under key 31, only inside). Dies at 0 energy, or of age at 90 to 150 s |
+| Adult | Full energy lasts 60 s outside the nest and 120 s inside it. Refills in the nest for 0.25 food, or what key 25 says (under key 31, only inside; with key 37 only up to the colony's share). With key 37 a hungry ant walks and digs more slowly. Dies at 0 energy, or of age at 90 to 150 s |
 | Queen | Lays `store / 100` eggs per second while the store holds 10 or more, there is room, and an adult is alive. There is no other limit, so the colony grows and shrinks with the food it brings home. Keys 4 and 7 never change laying: they change how fast brood is fed and develops. At exactly 10 the first egg comes after 10 seconds |
-| Egg, larva, pupa | 10 s, 18 s, 12 s. A larva needs 1 food in total, and the store pays exactly that much. Once fed, it keeps developing without more food. A larva that is not yet fed and gets no food for 60 s dies |
+| Egg, larva, pupa | 10 s, 18 s, 12 s. A larva needs 1 food in total, and the store pays exactly that much. Once fed, it keeps developing without more food. A larva that is not yet fed and gets no food for 60 s dies. With key 37 a larva eats and grows at the colony's share of this speed |
 
 **Dropped loads:** an ant that dies while carrying (under key 31 without key 32, outside the nest), from any cause including the remove-ants tool, drops its 1 food exactly where it died. It joins the heap that covers that point, or becomes a new heap of 1 that reads with colony -2. Ants pick it up like any food. Such heaps do not count against the limit of 256 heaps or the 16 at which new food stops appearing, and nothing else takes their place. At most 64 exist at a time.
 
@@ -318,6 +319,19 @@ Key 25, whole world, only before the first step: the food for a full refill of a
 - With less than that in the store, it takes all of it and gains that food divided by key 25.
 - At 0.25 nothing differs from an engine without the key, and the hash does not cover it. At any other value `ant_hash` also covers the key and the value.
 
+## Hunger (key 37)
+
+Key 37, whole world, 0 or 1, default 0, only before the first step. At 0 nothing differs from an engine without it, and the hash does not cover it. The rule is ours and simplified. At 1:
+
+- Each tick, before anyone eats, each colony has a share: its store divided by `adults × key 25`, at most 1. A colony without adults has share 1.
+- An adult in the nest eats if its energy is under 0.7 and under the share, and a meal fills it only up to the share. A short store gives what it has, as under key 25.
+- A larva eats and grows at the share times its speed.
+- The work speed of an adult is 1 at energy 0.7 or more and falls in a straight line to 0.1 at energy 0. It scales each step on the field. In the nest it is the chance that the ant makes its move, which covers walking and digging. Turning, scent and life span do not change.
+- The energy an ant needs to leave the nest is `0.9 × share`, at least 0.15, at most 0.75, and never above the share. At share 1 it is 0.75.
+- A searcher goes home under 0.35, or 0.7 with key 31, times the leaving limit divided by 0.75.
+- `ant_hash` also covers the key and the shares of the first two slots, and with key 45 on those of the other six.
+- Stat 25 (`ant_read_stats` with room for 26) is the colony's share in the last tick: 1 with key 37 off.
+
 ## Founding (key 45)
 
 The design is [`founding.md`](founding.md). This is what is built: founding with workers. Lone queens, flights, the family-tree picture, fights and the odour gap are not. With key 45 at 0, the default, nothing here runs and `ant_hash` is that of an engine without the key. The Arena keeps it at 0. The numbers are choices, not biology.
@@ -325,7 +339,7 @@ The design is [`founding.md`](founding.md). This is what is built: founding with
 - **Slots.** The world has 8 colony slots. `ant_new` still starts 1 or 2 colonies. A new colony takes the lowest free slot and the next colony number. A number is never used again, and after number 256 no nest splits. Keys 5, 6 and 7 of a new colony start as its mother's. Key 8 and `ant_set_founder` work only for the colonies of `ant_new`.
 - **Raising a queen.** A colony with 300 adults and 150 stored food, at least 4 minutes after it dug in (or the start), pays 10 food and raises a queen for 40 s. It needs a free slot. The next round is at least 3 minutes after she leaves.
 - **Leaving.** A fifth of the adults, at least 40, follow her with 1 food each: those in the nest first, then those within 150 units, then others. Ants with a load stay. They are at most the store, and at most half the colony; with fewer than 40 she waits. The mother's store falls by the number that left, and that food is the new colony's store. It gets their count as its births.
-- **Ant state 3:** on the move. It follows the queen's path, lays no scent, does not fight or flee a spider, and eats from the food the party carries. A new colony lays no egg until it has dug in.
+- **Ant state 3:** on the move. It follows the queen's path, lays no scent, does not fight or flee a spider, and eats from the food the party carries. With key 37 on, a party is under the same hunger rule as any colony: its share comes from the food it carries, and a hungry ant in it walks more slowly. A new colony lays no egg until it has dug in.
 - **Her queen's genes.** Her A is an egg cell of the mother queen and her B is the mother's M. Her M is an egg cell of the queen of another colony, drawn by number of adults, or a founder draw if there is none.
 - **The walk.** She moves at 0.8 units a tick times the temperature rate. Every 2 s she looks: no nest within 200, no wall or edge within 40, no spider within 100, and no scent above 0.05 at her place. A good place with food within 150, or the third good place, is where she digs. After 60 s she goes back to her last good place. With none, the group walks home and joins its mother, food and all. If the mother's nest is gone, she digs where she is.
 - **Digging in.** The nest thing appears. With key 21 on, it starts with the starter shaft, and with key 32 the food lies in the room. Ants within reach of the nest become nest ants and follow key 5 as any ant does. An ant that has not arrived 10 s later searches from where it is.
@@ -383,6 +397,8 @@ Step 1 of [defence.md](defence.md), made smaller. It lives in `core/spider.blood
 - **Colony link:** Copy link puts the start settings and accepted commands after `#colony=`, in at most 8,000 characters and one simulated hour. A longer run is shared as a file. Opening it replays the run out of sight, and starts the replay only if it ends on the same hash. The link also names the engine module by a short digest. What decides is that the replay ends on the same world: only then is it shown. A link from another module that does not end there, or that this page cannot read, says it was made with another version of the simulation; one that does end there says so too. A change by the visitor, a match, another link or a Stop button ends a check under way. The link's answer and its Stop button are shown over every view and Settings, and a screen reader hears each answer once. While it checks, it says that the shared colony is being rebuilt out of sight and that stopping keeps what is on screen, and it shows the share of the run checked and about how long is left. When its Stop or Close button goes away, keyboard focus moves to a control that is still there. It says when the link's replay is over, or was stopped by a change. The message goes when the address leaves the link. A new colony that the visitor starts, by restart, new seed or changed settings, or a loaded recording, takes the link out of the address, so that a reload does not open it again. A link to a colony that died is replayed like any other: the page says that it died out when the replay ends.
 - `./dev site` builds `build/site/` and one self-contained file, `build/ai-ant.html`, with the module inside it. `./play` opens it.
 - Where WebAssembly does not run, the page uses a JavaScript stand-in with these same exports. It has no queen: its workers breed, key 9 also takes 0 and 1 there, and `readQueen` returns 0. The page says so.
+
+**Hunger:** a new colony on the page has key 37 on and key 25 at 1. A recording or a colony link keeps its own. With each colony's numbers, under the field and in Settings, the page says how fed the colony is, by its share: "Well fed" (0.95 or more), "Meals are a little smaller" (0.75 to 0.95), "Short of food: ants are slowing down" (0.3 to 0.75) or "Starving" (under 0.3). A colony changes to a better state only 0.05 past the limit. A screen reader hears each change once. Arena matches do not change.
 
 ## One JavaScript loader
 

@@ -309,7 +309,9 @@ priv fn found_follow(mut w: World, i: u64, temp_rate: f32) {
         return
     }
     if dist < 0.5f32 { return }
-    let speed = (0.55f32 + 1.75f32 * w.ant_genes[i * GENES]) * temp_rate
+    // Key 37: a hungry ant in a party walks more slowly, as any other ant does.
+    let pace = if w.hunger { hunger_work(w.ant_energy[i]) } else { 1.0f32 }
+    let speed = (0.55f32 + 1.75f32 * w.ant_genes[i * GENES]) * temp_rate * pace
     let far = if dist < speed { dist } else { speed }
     let (h, nx, ny) = found_step(w, x, y, wrap_tau(dy.atan2(dx)), far)
     let ti = trig_index(h)
