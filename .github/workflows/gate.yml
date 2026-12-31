@@ -15,6 +15,8 @@ permissions:
   contents: read
   pull-requests: read
   issues: read # the "stop" label
+  # No actions: read. hosted-runs.test.mjs holds this block to the three rights above. ci-result.mjs reads CI's runs, jobs
+  # and artifacts without it while the repository is public (run 52909985349). If that ends, the run shows a warning.
 
 # One run per pull request, the newest wins. Different pull requests run side by side.
 concurrency:
@@ -25,7 +27,7 @@ jobs:
   gate:
     name: gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       # A run started from another ref uses that ref's copy of this file, so it does not count.
       - name: Check the ref and the input
