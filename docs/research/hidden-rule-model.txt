@@ -1,0 +1,7 @@
+EXPLORATORY
+Engine, Meadow, prices off: 605 whole lives. Meals: middle 3, mean 3.1. Loads picked up: middle 2, mean 3.7
+Engine, Meadow, prices on (23, 24, 25 at 1): 330 whole lives. Meals: middle 3, mean 3.3. Loads picked up: middle 0, mean 4.9
+Toy, memory step 0: useful 0/20 (net 0, best fixed 0); turns 0/20 (middle Infinity s); wipe felt 0/20 (middle drop 0 points); good share before 120 s 49%
+Toy, memory step 0.25: useful 20/20 (net 227, best fixed 0); turns 0/20 (middle Infinity s); wipe felt 2/20 (middle drop 7 points); good share before 120 s 58%
+Toy, memory step 0.5: useful 20/20 (net 403, best fixed 0); turns 3/20 (middle 76 s); wipe felt 15/20 (middle drop 13 points); good share before 120 s 62%
+Toy, memory step 1: useful 20/20 (net 606, best fixed 0); turns 20/20 (middle 38 s); wipe felt 16/20 (middle drop 16 points); good share before 120 s 70%

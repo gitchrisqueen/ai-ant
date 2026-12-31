@@ -63,6 +63,8 @@ body {
   line-height: 1.45;
   min-height: 100%;
   overflow-x: clip;
+  /* A pull down at the top would reload the page and lose the colony */
+  overscroll-behavior-y: contain;
 }
 
 :focus-visible {
@@ -1293,6 +1295,92 @@ input[type="range"]:disabled {
 
 .hidden {
   display: none !important;
+}
+
+/* League standings under the Arena */
+.arena-standings:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.arena-standings h3,
+.arena-standings p {
+  margin: 0;
+}
+
+.arena-standings p {
+  max-width: 62ch;
+}
+
+.arena-standings h3 {
+  font-family: var(--font-serif);
+  font-size: 18px;
+}
+
+.arena-standings a {
+  color: var(--focus);
+}
+
+.arena-standings table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--panel);
+  font-size: 13px;
+}
+
+.arena-standings th,
+.arena-standings td {
+  border: 1px solid var(--border);
+  padding: 6px 8px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* Narrow screens: each setup is a block of named values, so nothing scrolls sideways */
+@media (max-width: 640px) {
+  .arena-standings table,
+  .arena-standings tbody,
+  .arena-standings tr {
+    display: block;
+  }
+
+  .arena-standings thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .arena-standings tr {
+    border: 1px solid var(--border);
+    padding: 4px 0;
+    margin-bottom: 8px;
+  }
+
+  .arena-standings table {
+    font-size: 14px;
+  }
+
+  /* The place and the setup are the head of the card */
+  .arena-standings td:nth-child(-n + 2) {
+    font-weight: 600;
+  }
+
+  .arena-standings td {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 8px;
+    border: 0;
+    padding: 2px 8px;
+  }
+
+  .arena-standings td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-weight: 400;
+  }
 }
 
 /* A watched Arena match: its bar above the field, and nothing that would change the run */

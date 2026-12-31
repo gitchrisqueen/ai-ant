@@ -22,6 +22,7 @@ media/hero-dark.webp
 media/hero-light-860.webp
 media/hero-light.webp
 simulation/LICENSE.txt
+simulation/agent-tools.js
 simulation/ai-setup.js
 simulation/ant.wasm
 simulation/ants.js
@@ -67,6 +68,7 @@ simulation/sheets.js
 simulation/spider.js
 simulation/visits.js
 simulation/standin.js
+simulation/standings.js
 simulation/strategist-apply.js
 simulation/strategist/index.js
 simulation/strategist/prompt.js
