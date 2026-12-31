@@ -147,5 +147,227 @@
       "meanFood": 707.2,
       "madeWith": "not said"
     }
+  ],
+  "tasks": [
+    {
+      "id": "haul",
+      "name": "Haul",
+      "world": "far-side",
+      "goal": 300,
+      "rows": [
+        {
+          "entry": "house/fast-scouts",
+          "place": 1,
+          "seconds": 39.9,
+          "reached": 10
+        },
+        {
+          "entry": "house/trail-harvesters",
+          "place": 2,
+          "seconds": 59.5,
+          "reached": 10
+        },
+        {
+          "entry": "house/cautious-keepers",
+          "place": 3,
+          "seconds": 74.1,
+          "reached": 10
+        },
+        {
+          "entry": "house/default-rules",
+          "place": 3,
+          "seconds": 76.2,
+          "reached": 10
+        },
+        {
+          "entry": "house/everything-at-maximum",
+          "place": 3,
+          "seconds": 91.1,
+          "reached": 7
+        },
+        {
+          "entry": "house/default-network",
+          "place": 3,
+          "seconds": 97.9,
+          "reached": 7
+        }
+      ]
+    },
+    {
+      "id": "gather",
+      "name": "Gather",
+      "world": "meadow",
+      "goal": 1100,
+      "rows": [
+        {
+          "entry": "house/fast-scouts",
+          "place": 1,
+          "seconds": 125,
+          "reached": 10
+        },
+        {
+          "entry": "house/cautious-keepers",
+          "place": 2,
+          "seconds": 144,
+          "reached": 10
+        },
+        {
+          "entry": "house/default-rules",
+          "place": 2,
+          "seconds": 145.3,
+          "reached": 10
+        },
+        {
+          "entry": "house/trail-harvesters",
+          "place": 2,
+          "seconds": 146.1,
+          "reached": 10
+        },
+        {
+          "entry": "house/default-network",
+          "place": 5,
+          "seconds": 156.3,
+          "reached": 10
+        },
+        {
+          "entry": "house/everything-at-maximum",
+          "place": 6,
+          "seconds": 240,
+          "reached": 0
+        }
+      ]
+    },
+    {
+      "id": "grow",
+      "name": "Grow",
+      "world": "meadow",
+      "goal": 210,
+      "rows": [
+        {
+          "entry": "house/cautious-keepers",
+          "place": 1,
+          "seconds": 137.6,
+          "reached": 10
+        },
+        {
+          "entry": "house/default-rules",
+          "place": 2,
+          "seconds": 145.4,
+          "reached": 10
+        },
+        {
+          "entry": "house/default-network",
+          "place": 3,
+          "seconds": 150,
+          "reached": 10
+        },
+        {
+          "entry": "house/everything-at-maximum",
+          "place": 4,
+          "seconds": 240,
+          "reached": 0
+        },
+        {
+          "entry": "house/fast-scouts",
+          "place": 4,
+          "seconds": 240,
+          "reached": 0
+        },
+        {
+          "entry": "house/trail-harvesters",
+          "place": 4,
+          "seconds": 240,
+          "reached": 0
+        }
+      ]
+    },
+    {
+      "id": "new-way",
+      "name": "New way",
+      "world": "two-routes",
+      "goal": 100,
+      "rows": [
+        {
+          "entry": "house/default-rules",
+          "place": 1,
+          "seconds": 78.6,
+          "reached": 10
+        },
+        {
+          "entry": "house/default-network",
+          "place": 1,
+          "seconds": 91,
+          "reached": 9
+        },
+        {
+          "entry": "house/trail-harvesters",
+          "place": 3,
+          "seconds": 100.3,
+          "reached": 9
+        },
+        {
+          "entry": "house/cautious-keepers",
+          "place": 3,
+          "seconds": 102.5,
+          "reached": 10
+        },
+        {
+          "entry": "house/everything-at-maximum",
+          "place": 5,
+          "seconds": 135.6,
+          "reached": 0
+        },
+        {
+          "entry": "house/fast-scouts",
+          "place": 5,
+          "seconds": 135.6,
+          "reached": 0
+        }
+      ]
+    },
+    {
+      "id": "lean-times",
+      "name": "Lean times",
+      "world": "feast",
+      "goal": 690,
+      "rows": [
+        {
+          "entry": "house/fast-scouts",
+          "place": 1,
+          "seconds": 108.2,
+          "reached": 10
+        },
+        {
+          "entry": "house/trail-harvesters",
+          "place": 2,
+          "seconds": 138.6,
+          "reached": 10
+        },
+        {
+          "entry": "house/cautious-keepers",
+          "place": 2,
+          "seconds": 139.1,
+          "reached": 10
+        },
+        {
+          "entry": "house/default-rules",
+          "place": 2,
+          "seconds": 150.3,
+          "reached": 10
+        },
+        {
+          "entry": "house/default-network",
+          "place": 5,
+          "seconds": 176.8,
+          "reached": 10
+        },
+        {
+          "entry": "house/everything-at-maximum",
+          "place": 6,
+          "seconds": 240,
+          "reached": 0
+        }
+      ]
+    }
   ]
 }

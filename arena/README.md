@@ -4,7 +4,7 @@ Compare ant colony setups head-to-head across many seeds, rate them with uncerta
 
 `arena/index.js` is plain JavaScript with no dependencies and runs in both Node.js and browsers (using the engine object returned by `loadEngine` from `scenarios/host.mjs`).
 
-A shared ranking of entries made by other people is in [`league/`](league/README.md).
+A shared ranking of entries made by other people is in [`league/`](league/README.md). It also times five tasks.
 
 ## Quick start
 
