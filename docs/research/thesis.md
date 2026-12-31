@@ -109,7 +109,8 @@ were equal and the tasks had nothing to do with each other, the chances would be
 test, on the same matches. For each setup and task, the fastest rival was picked on one half of the seeds, and the two were
 compared on the other half. **Each of the 14 setups is clearly slower than a rival in at least one task, in both halves.**
 
-Only growing has a clear winner. In the other four tasks the first place is shared:
+Only growing has a clear winner. In the other four tasks the first place is shared. The first and the second were picked on
+the same 20 seeds, so the leads are a little too large:
 
 | Task | Lowest mean | Lead over the next (95% range) | Not told apart from the first |
 |---|---|---|---|
@@ -174,8 +175,10 @@ git diff da09fbaaec64c5cb53850839b0e295c89d93e271 HEAD -- docs/research/thesis.m
 
 1. The five setups that grew fastest here need, on average, at least 5% more time than the five slowest to haul and in lean
    times, and both 95% ranges are above zero. The ten names are fixed in the script.
-2. No strong setup is the fastest at more than two of the five tasks.
-3. The setup with the best end score is in the slower half in at least two of the five tasks.
+2. No strong setup is the fastest at more than two of the five tasks. *(Added after the test: by chance this passes 95.4% of
+   the time.)*
+3. The setup with the best end score is in the slower half in at least two of the five tasks. *(Added after the test: by
+   chance this passes 81.3% of the time.)*
 4. Everything at maximum is slower than the default colony in at least four of the five tasks, and has the lower end score in
    at least 18 of 20 seeds.
 5. The end score tells at least 60% of the strong pairs apart.
@@ -183,10 +186,14 @@ git diff da09fbaaec64c5cb53850839b0e295c89d93e271 HEAD -- docs/research/thesis.m
 7. Each clock ranks steadily: two halves of the seeds give the 14 strong setups nearly the same order, with a rank
    correlation of at least 0.7 for every clock.
 
-**What then.** Lines 1 to 3 are the thesis. If one of them fails, the thesis is dropped, and the Arena claims only that it ranks
-setups by the end score. If line 4 fails, high numbers win too much, and the worlds need another look. If line 5 fails, the
-end score is too weak. If line 6 or 7 fails for a clock, that task gets no ranking. Nothing is tuned afterwards. The same
-seven lines pass on the tuning seeds, which they were written from, so that is no evidence.
+**What then.** The thesis rests on line 1 together with line 2. If one of them fails, the thesis is dropped, and the Arena
+claims only that it ranks setups by the end score. If line 4 fails, high numbers win too much, and the worlds need another
+look. If line 5 fails, the end score is too weak. If line 6 or 7 fails for a clock, that task gets no ranking. Nothing is
+tuned afterwards. The same seven lines pass on the tuning seeds, which they were written from, so that is no evidence.
+
+**Corrected after the test.** The frozen text also let line 3 drop the thesis. Line 3 is now only reported, because it passes so
+often by chance that it is no independent evidence. The correction changes no result: all three lines passed. Line 2 is weak
+evidence too, so line 1 carries the weight.
 
 ```bash
 ./dev wasm
@@ -197,8 +204,13 @@ node docs/research/thesis.mjs --final --report build/thesis/final.jsonl
 ## Changes after the first report
 
 [criteria.md](thesis/criteria.md) sets each target by a rule: what the default colony has after 60% of the time. The table of
-candidates above uses those targets. After that report, the thesis changed three things. They are first in commit
-[876820e7](https://github.com/gitchrisqueen/ai-ant/commit/876820e7539681a113e99e7872fb22ee440df486), before the test.
+candidates above uses those targets, also for the 62.5% (haul, 920 loads) and the 79.5% (new way, 170 loads). After that
+report, the thesis changed three things. The report and the changes are both first in commit
+[876820e7](https://github.com/gitchrisqueen/ai-ant/commit/876820e7539681a113e99e7872fb22ee440df486) of 2026-12-31, 18:05
+UTC, before the test.
+
+**Two of the five targets are set by hand from the tuning data, not by the 60% rule:** haul (300) and new way (100). Gather,
+grow and lean times follow the rule. The section on why the sum fails and the test use the five clocks.
 
 | Goal | By the rule | In the five clocks | Why |
 |---|---|---|---|
@@ -212,7 +224,8 @@ candidates above uses those targets. After that report, the thesis changed three
 ## Limits
 
 - **The thesis came from looking at the tuning data.** The new seeds tested it once. Only the comparison
-  with the end score was planned. Two targets were lowered by hand after the first report, as the table above says.
+  with the end score was planned. The targets for haul and new way were lowered by hand after the first report (commit
+  876820e7, 2026-12-31), as the table above says.
 - **8 tuning seeds.** The tables above the result rest on them. The result rests on 20 new ones.
 - **Colonies alone.** The league plays two colonies on one field. Its order is different, and no clock was measured there.
 - **The strong group is narrow:** 10 answers of one maker's models, two searched setups and two shipped ones. The two searched
