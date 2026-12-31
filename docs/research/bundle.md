@@ -2,7 +2,7 @@
 
 2026-12-31 (UTC), for [issue 170](https://github.com/gitchrisqueen/ai-ant/issues/170). The plan and its pass lines were
 [written before the first match](bundle-plan.md). Numbers: [bundle.txt](bundle.txt). Every match:
-[search](bundle-search.jsonl.gz) and [test](bundle-test.jsonl.gz). Script: [bundle-run.mjs](bundle-run.mjs).
+[search](bundle/search.jsonl.gz) and [test](bundle/test.jsonl.gz). Script: [bundle-run.mjs](bundle-run.mjs).
 
 **The question.** With all features of the world on, is it hard to win with high numbers alone?
 
@@ -76,7 +76,7 @@ about real ants.
 ## Run it again
 
 ```bash
-mkdir -p build/bundle && gunzip -c docs/research/bundle-test.jsonl.gz > build/bundle/saved.jsonl
+mkdir -p build/bundle && gunzip -c docs/research/bundle/test.jsonl.gz > build/bundle/saved.jsonl
 node docs/research/bundle-run.mjs --report build/bundle/saved.jsonl
 ```
 
