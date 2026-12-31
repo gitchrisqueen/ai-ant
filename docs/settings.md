@@ -218,7 +218,7 @@ At 1, young ants need resting ants to care for them. Five resting ants can care 
 
 ### Price on energy
 
-How much stored food an adult ant eats to go from no energy to 100%. It starts at 0.25. At 1, the same energy costs four times as much food.
+How much stored food an adult ant eats to go from no energy to 100%. It starts at 0.25. At 1, the same energy costs four times as much food. The page starts new colonies at 1.
 
 - **Id:** `meal-price`, key 25
 - **Range:** 0.25 to 1. It starts at 0.25.
@@ -343,9 +343,9 @@ The number of seconds from one spider that comes on its own to the next. It is a
 - **Works together with:** First spider on its own, Spider
 - **How we know:** Not measured.
 
-### Hunger
+### Slow with little energy
 
-At 1, hungry ants walk and dig more slowly, and a short store makes every meal smaller.
+At 1, when there is little stored food, each ant eats less. An ant with little energy is less fast at walking and digging. It is off at 0. The page starts new colonies with it on.
 
 - **Id:** `hunger`, key 37
 - **Range:** 0 to 1. It starts at 0.
@@ -355,8 +355,8 @@ At 1, hungry ants walk and dig more slowly, and a short store makes every meal s
 - **Turn it up:** Not measured.
 - **Turn it down:** Not measured.
 - **Costs:** Not measured.
-- **Watch for:** Look at how fast the ants walk when the store is nearly empty.
-- **Works together with:** Price on energy
+- **Watch for:** Look at what the page shows about how fed each colony is. There are four in all.
+- **Works together with:** Price on energy, New food appearing
 - **How we know:** Not measured.
 
 ### Two harvests
@@ -1034,7 +1034,7 @@ Simulation file (SHA-256): `84b44c405bf09e45fc29bd1ac090597c14e615351f2970b10c7e
 - Pairs of settings.
 - Values between the tested ones.
 - Two colonies, other field sizes and longer runs.
-- These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Hunger, Two harvests, Learning from meals, How fast an ant changes its mind, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
+- These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Slow with little energy, Two harvests, Learning from meals, How fast an ant changes its mind, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
 
 ## Pass test with AI assistants
 

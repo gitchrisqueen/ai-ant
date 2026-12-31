@@ -48,6 +48,7 @@ Some of these have had a part built since they were written. The [specification]
 | [`research/two-harvests.md`](research/two-harvests.md) | A food that harms, and ants that learn from their own meals |
 | [`research/strategies.md`](research/strategies.md) | Do if-then rules earn more than one fixed setup? Alone, a little; side by side, not clearly |
 | [`research/benchmark-plan.md`](research/benchmark-plan.md) | The plan for a benchmark: can a model write the rules for a colony in advance? With the first plan, which failed its own test |
+| [`research/hunger.md`](research/hunger.md) | Hungry ants slow down (key 37): the rule, the famine test and its limits |
 
 Other notes on learning, benchmarks and AI in the browser are in [`research/`](research/). Pictures for the root
 README are in `images/`.
