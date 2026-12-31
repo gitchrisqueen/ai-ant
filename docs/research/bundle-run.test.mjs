@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 import {
   ARMS, BALANCED, DEFAULT, FEATURES, PLACES, SIMPLE, TEST, TUNING, beetles, choose, complete, events, gap, join, judge,
-  keyOf, pair, report, searchJobs, shardOf, stays, testJobs,
+  keyOf, pair, report, searchJobs, second, shardOf, stays, testJobs,
 } from "./bundle-run.mjs";
 
 const SHA = "abc";
@@ -121,6 +121,20 @@ test("taking out, pairs and line 3 use the right arms", () => {
   near(spiders.without, 0.05);
   near(spiders.extra, 0.15);
   assert.equal(j.pairs.length, FEATURES.length - 1);
+});
+
+test("the second reading changes only the arms where prices make 'no brood' the best fixed setup", () => {
+  const scores = { ...Object.fromEntries(Object.keys(SIMPLE).map((p) => [p, 1])), "no brood": 9, "most ants": 5 };
+  const both = { ...lock, arms: Object.fromEntries(Object.keys(ARMS).map((a) =>
+    [a, { simple: "no brood", balanced: "best fixed", scores }])) };
+  const arms = second(both).arms;
+  for (const arm of Object.keys(ARMS)) {
+    assert.equal(arms[arm].simple, ARMS[arm].includes("prices") ? "most ants" : "no brood", arm);
+    assert.equal(arms[arm].balanced, "best fixed");
+  }
+  assert.deepEqual(second(second(both)), second(both));
+  const jobs = new Set(testJobs(both).map(keyOf));
+  assert.ok(testJobs(second(both)).every((j) => jobs.has(keyOf(j))));
 });
 
 test("the report says when seeds are missing from it, and refuses missing matches", () => {

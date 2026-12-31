@@ -46,6 +46,23 @@ default colony with no feature on, on the tuning seeds, for all arms **(c)**.
 **The gap** is how far the best simple plan is behind the best balanced plan, in percent of the better one. If the
 simple plan is ahead, the gap is below 0 **(c)**. The main result of an arm is its mean gap over the 20 test seeds.
 
+## Found after the search
+
+Written on 2026-12-31 (UTC), after the 11,264 matches on the tuning seeds and before the first match on a test seed.
+
+**A mistake in the plan.** "No brood" is meant as the best fixed setup with one number at its end. With prices on, the
+engine feeds every larva that has care and ignores that number ([contract](../contract.md)). So in the nine arms with
+prices, "no brood" and "best fixed" are the same colony: all 288 pairs of tuning matches gave the same food, size and
+survival. "No brood" is also the best simple plan in those arms. There the test compares two balanced plans, and the gap
+will be small.
+
+**What we do.** No plan and no pass line changes: the plan as published decides. The report also prints a **second
+reading**, where the next best simple plan takes the place of "no brood" in the nine arms. It explains and decides
+nothing. It adds 720 test matches.
+
+**What the tuning seeds let us expect**, with all on: a gap near 5% in the first reading (395.6 against 418.2) and near
+14% in the second (360.8 against 418.2). Both are under the 20% of line 1.
+
 ## The pass lines
 
 1. **Hard for high numbers.** With all on, in at least 16 of 20 worlds the best simple plan is at least 20% behind
@@ -89,7 +106,7 @@ The result is published either way.
 ## Cost and commands
 
 60 full matches on tuning seed 960001, spread over all arms, took 3.27 CPU seconds each on average (2.58 to 4.87) on
-a shared Linux server. The search has 11,264 matches and the test 3,600 at most: about **13.5 CPU hours**
+a shared Linux server. The search has 11,264 matches and the test 4,320 at most: about **14.2 CPU hours**
 (calculated).
 
 ```bash

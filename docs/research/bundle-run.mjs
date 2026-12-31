@@ -141,10 +141,20 @@ const everywhere = (seeds, list) => seeds.flatMap((seed) => list.flatMap((j) =>
   PLACES.map((place) => ({ ...j, place, seed }))));
 export const searchJobs = (seeds = TUNING) => everywhere(seeds,
   Object.keys(ARMS).flatMap((arm) => Object.keys(PLANS).map((plan) => ({ arm, plan }))));
-// The two chosen plans of every arm, and the default colony with all on, for line 2
+/**
+ * The second reading (bundle-plan.md, "Found after the search"). With prices on, the engine ignores the share of food
+ * for the brood, so "no brood" is the same colony as "best fixed". There the next best simple plan takes its place.
+ */
+export function second(lock) {
+  const next = ({ simple, scores }) => Object.keys(SIMPLE).filter((p) => p !== simple)
+    .reduce((a, b) => (scores[b] > scores[a] ? b : a));
+  return { ...lock, arms: Object.fromEntries(Object.entries(lock.arms).map(([arm, a]) =>
+    [arm, a.simple === "no brood" && ARMS[arm].includes("prices") ? { ...a, simple: next(a) } : a])) };
+}
+// The two chosen plans of every arm, in both readings, and the default colony with all on, for line 2
 export function testJobs(lock, seeds = TEST) {
-  const list = Object.keys(ARMS).flatMap((arm) => [lock.arms[arm].simple, lock.arms[arm].balanced]
-    .map((plan) => ({ arm, plan })));
+  const list = [lock, second(lock)].flatMap(({ arms }) => Object.keys(ARMS).flatMap((arm) =>
+    [arms[arm].simple, arms[arm].balanced].map((plan) => ({ arm, plan }))));
   list.push({ arm: "all", plan: DEFAULT });
   return everywhere(seeds, [...new Map(list.map((j) => [`${j.arm}|${j.plan}`, j])).values()]);
 }
@@ -259,7 +269,11 @@ function spread(xs) {
   const half = 2.093 * Math.sqrt(xs.reduce((s, x) => s + (x - m) ** 2, 0) / 19 / 20);
   return `${pc(m)} (${pc(m - half)} to ${pc(m + half)})`;
 }
-export function report(done, lock, sha, seeds = TEST) {
+export const report = (done, lock, sha, seeds = TEST) => [
+  "# First reading: the plan as published. It decides.", "", reading(done, lock, sha, seeds),
+  "# Second reading: without the simple plan that is the best fixed setup. It explains and decides nothing.", "",
+  reading(done, second(lock), sha, seeds)].join("\n");
+function reading(done, lock, sha, seeds) {
   const j = judge(done, lock, seeds), n = seeds.length, verdict = (l) => (l.pass ? "PASS" : "MISS");
   const cpu = [...done.values()].reduce((s, r) => s + (r.cpu ?? 0), 0) / 3600;
   return [`Engine ${sha}`,
