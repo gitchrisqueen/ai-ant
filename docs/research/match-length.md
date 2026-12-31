@@ -51,6 +51,7 @@ A match here is the league's: four worlds, both sides, rules 2. Draws at either 
   In the league's worlds, single games by food agree in only 83.0% at 7,200 and pass 90% from 11,700 on. One such game is weak evidence at 7,200 ticks.
 - **Engine.** Module `041e83c8b7a2`: main at #181 plus two test keys at 1, with the same position hashes as main on 10 seeds. It has no hunger,
   founding, war or second harvest. The check has to be repeated once on the engine that has them.
+- **Life and speed.** They were measured on the same engine and [stay as they are](life-speed.md).
 - **Longer worlds.** The league's worlds were carried on past 7,200 ticks. Far side gets no new food, and the crumbs of Feast and famine lie elsewhere
   than in the shorter world of the same seed.
 
