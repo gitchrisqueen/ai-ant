@@ -1111,12 +1111,15 @@ async function boot() {
   const checkFounding = byId("check-founding");
   const foundingRestart = byId("btn-founding-restart");
   checkFounding.addEventListener("change", () => (state.founding = checkFounding.checked));
-  foundingRestart.addEventListener("click", () => {
-    if (!takeSeed()) return;
-    createFreshWorld();
-    sheetStatus.textContent = "";
-    requestAnimationFrame(() => (sheetStatus.textContent = "The colony restarted."));
-  });
+  const warRestart = byId("btn-war-restart");
+  for (const button of [foundingRestart, warRestart]) {
+    button.addEventListener("click", () => {
+      if (!takeSeed()) return;
+      createFreshWorld();
+      sheetStatus.textContent = "";
+      requestAnimationFrame(() => (sheetStatus.textContent = "The colony restarted."));
+    });
+  }
   if (loaded.isStandin) checkFounding.disabled = foundingRestart.disabled = true;
   const visitsRestart = byId("btn-visits-restart");
   visitsRestart.addEventListener("click", () => {
@@ -1126,7 +1129,7 @@ async function boot() {
     requestAnimationFrame(() => (sheetStatus.textContent = "The colony restarted with these spiders."));
   });
   if (loaded.isStandin) {
-    for (const control of [...Object.values(visitInputs), visitsRestart, warBox]) control.disabled = true;
+    for (const control of [...Object.values(visitInputs), visitsRestart, warBox, warRestart]) control.disabled = true;
     for (const b of toolBtns) if (b.dataset.tool === "beetle" || b.dataset.tool === "spider") b.disabled = true;
     document.getElementById("spider-off").textContent = NO_STANDIN;
   }

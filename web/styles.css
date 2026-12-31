@@ -452,6 +452,7 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   padding: 0;
 }
 
+#section-war .setting-choice,
 #section-founding .setting-choice {
   min-height: 44px;
   align-items: center;

@@ -170,10 +170,10 @@ export const SETTINGS = Object.freeze([
     id: "war", term: "war", name: "Colonies at war", kind: "world", key: 40,
     range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
     controls: ["check-war"],
-    means: "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. "
-      + "With only one of the two, it cannot fight or carry, and it goes home slowly. An ant searching inside the other "
-      + "nest can carry food away from it. With one colony this does nothing.",
-    watch: "Look at the ants of the two colonies meet, and count the ants under each colony.",
+    means: "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an "
+      + "ant. After only one, the ant leaves its load, goes home slowly and rests there to get well again. "
+      + "An ant searching inside the other nest can carry food away from it. With one colony this does nothing.",
+    watch: "Look at ants of the two colonies when they meet. See the count of fight deaths for each colony.",
     works: ["outside"],
     known: "Not measured: the measured runs have one colony, and war needs two.",
   },

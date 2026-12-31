@@ -30,7 +30,7 @@
   "How far a spider senses": "How far away a spider senses an ant and goes for it, in field units. The field is 1024 by 640. An ant senses a spider from 24 units away. This setting does not change that.",
   "First spider on its own": "The number of seconds before a spider comes on its own, at the edge of the field. It is a whole number. At 0, none comes. Living Colony starts with 180.",
   "Time to the next spider": "The number of seconds from one spider that comes on its own to the next. It is a whole number. At 0, only the first comes. Living Colony starts with 240.",
-  "Colonies at war": "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. With only one of the two, it cannot fight or carry, and it goes home slowly. An ant searching inside the other nest can carry food away from it. With one colony this does nothing.",
+  "Colonies at war": "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After only one, the ant leaves its load, goes home slowly and rests there to get well again. An ant searching inside the other nest can carry food away from it. With one colony this does nothing.",
   "Beetle": "It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it: each one slows it, and with 8 of them on it, it cannot eat. It bites the ants that hold it. Its numbers are choices of the model.",
   "A strong nest starts a new nest": "At 2, a nest with 300 adults and 150 food can get a new queen. She goes out with one of every five ants and starts a new nest. There can be 8 nests. At 0, no new nest starts.",
   "tick": "One step of the simulation. 30 ticks are one simulated second. The clock beside it shows minutes and seconds.",
@@ -1160,7 +1160,7 @@
    "kind": "world",
    "engine": "key 40",
    "linkValues": [],
-   "means": "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. With only one of the two, it cannot fight or carry, and it goes home slowly. An ant searching inside the other nest can carry food away from it. With one colony this does nothing.",
+   "means": "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After only one, the ant leaves its load, goes home slowly and rests there to get well again. An ant searching inside the other nest can carry food away from it. With one colony this does nothing.",
    "range": [
     0,
     1
@@ -1176,7 +1176,7 @@
    "down": "Not measured.",
    "compared": null,
    "costs": "Not measured.",
-   "watch": "Look at the ants of the two colonies meet, and count the ants under each colony.",
+   "watch": "Look at ants of the two colonies when they meet. See the count of fight deaths for each colony.",
    "worksWith": [
     "Share outside nest"
    ],
@@ -2548,8 +2548,8 @@
    "means": "A hunter of ants. An ant that senses one runs, or fights if it is bold enough. Ants are bolder with others of their colony near, and near home. Enough ants kill it. Its numbers are choices of the model.",
    "range": null,
    "start": null,
-   "rangeText": "Any number above 0.",
-   "outside": "Any size above 0 works. A size of 0 or less is refused.",
+   "rangeText": "No number to set. Each click puts one on the field.",
+   "outside": null,
    "howToSet": null,
    "needs": null,
    "appliesTo": "The whole world",
@@ -2577,8 +2577,8 @@
    "means": "It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it: each one slows it, and with 8 of them on it, it cannot eat. It bites the ants that hold it. Its numbers are choices of the model.",
    "range": null,
    "start": null,
-   "rangeText": "Any number above 0.",
-   "outside": "Any size above 0 works. A size of 0 or less is refused.",
+   "rangeText": "No number to set. Each click puts one on the field.",
+   "outside": null,
    "howToSet": null,
    "needs": null,
    "appliesTo": "The whole world",
