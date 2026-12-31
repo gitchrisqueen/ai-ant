@@ -20,6 +20,7 @@ import { isDead } from "./colony-end.js";
 import { CELL_LOADS, createFoodWatch, HAS_FOOD, NO_ROOM_TEXT, ROOM_CELLS } from "./nest-food.js";
 import { ANT_STRIDE } from "./engine.js";
 import { usage } from "./usage.js";
+import { SECOND_KIND } from "./harvest.js";
 
 export const MAX_MARKS = 40;
 export const REDRAW_INTERVAL_MS = 250; // at most 4 redraws per second
@@ -963,7 +964,9 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     return true;
   }
 
-  function drawFarmFrame({ now, world, stats0, stats1, antsBuf, antCount, isDark, reducedMotion, selectedId, selectedColony, version, maxDpr = 2, force }) {
+  function drawFarmFrame({ now, world, stats0, stats1, antsBuf, antCount, isDark,
+    reducedMotion, selectedId, selectedColony, version,
+    maxDpr = 2, force, secondLoads }) {
     const due = force || dirty || now - lastDrawMs >= REDRAW_INTERVAL_MS;
     if (due) {
       // Layout, counts and words: a few times a second is enough.
@@ -1009,6 +1012,12 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     seen.yaw = state3d.targetYaw;
     seen.pitch = state3d.targetPitch;
     nest.antCount = Math.min(NEST_ANTS_MAX, world.readNestAnts(selected, nest.ants));
+    // Two harvests: mark the ants whose load is the second food, for the pictures
+    if (secondLoads?.size) {
+      for (let o = 0; o < nest.antCount * NEST_ANT_STRIDE; o += NEST_ANT_STRIDE) {
+        if (secondLoads.has(nest.ants[o])) nest.ants[o + 4] |= SECOND_KIND;
+      }
+    }
     nest.now = now;
     nest.reducedMotion = reduced;
     nest.selectedId = chosen;

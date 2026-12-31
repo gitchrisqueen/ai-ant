@@ -26,6 +26,9 @@ export const SETTINGS = {
   34: { lo: 10, hi: 300, first: true, missing: 70, startOnly: true },
   35: { lo: 0, hi: 3600, whole: true, first: true, missing: 0, startOnly: true },
   36: { lo: 0, hi: 3600, whole: true, first: true, missing: 0, startOnly: true },
+  // Two harvests (harvest.js). A command may swap the food that harms; learning is set for the whole run.
+  38: { lo: 0, hi: 3, whole: true, missing: 0 },
+  39: { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true },
 };
 
 /** The settings a new world starts with. Digging is not among them: it is the visitor's choice, added below. */
@@ -117,7 +120,7 @@ function commandError(c, start, size) {
     const value = c.kind === 6
       ? typeof c.value === "number" && Math.fround(c.value) > 0 && Number.isFinite(Math.fround(c.value))
       : within(c.value, 0, 1000);
-    const ok = whole(c.kind, 1, 6) && within(c.x, 0, size.width) && within(c.y, 0, size.height) && value;
+    const ok = whole(c.kind, 1, 8) && within(c.x, 0, size.width) && within(c.y, 0, size.height) && value;
     return ok ? null : "has a value out of range";
   }
   return "is of an unknown kind";

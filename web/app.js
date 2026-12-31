@@ -38,6 +38,7 @@ import { mountAiSetup } from "./ai-setup.js";
 import { mountRounds } from "./arena-rounds.js";
 import { GENE_LABELS, drawPopulationChart, createKinds, drawRecoveryChart } from "./charts.js";
 import { createNestView } from "./nest.js";
+import { createHarvest, pickHarvestKeys, SECOND_FOOD } from "./harvest.js";
 import { usage } from "./usage.js";
 
 const TICK_MS = 1000 / 30;
@@ -181,7 +182,7 @@ async function boot() {
     // other number here would start the two colonies unequal.
     keys: startKeys(),
     visits: { ...LIVING_VISITS }, // the visitor's choice for a new colony: keys 34 to 36
-    fileVisits: null, // a recording's own keys 34 to 36, for the world it is about to make
+    fileVisits: null, // a recording's own keys 34 to 36, 38 and 39, for the world it is about to make
     // Colony B's scent strength. Only a loaded recording can change it.
     scentB: 1.0,
     dig: true, // what the world on screen does, for the nest panel's button
@@ -278,7 +279,10 @@ async function boot() {
       brain1: state.brain1,
       adults: customStartAdults ?? state.startAdults,
       // The stand-in has no spider
-      keys: { ...withNest(state.keys, dig), ...(loaded.isStandin ? {} : fromFile ?? visitKeys(state.visits)) },
+      keys: {
+        ...withNest(state.keys, dig),
+        ...(loaded.isStandin ? {} : fromFile ?? { ...visitKeys(state.visits), ...harvest.keys(state.seed) }),
+      },
     };
     const w = buildWorld(engine, start, worldSize());
     if (!w) {
@@ -369,6 +373,10 @@ async function boot() {
       w.readStats(1, stats1);
     }
     colonyEnd.check(w, state.colonies, !state.watch && !state.replay);
+    state.kinds = harvest.look(w, {
+      colonies: state.colonies, alive: [stats0[1], stats1[1]], tick: state.worldTick, worldEpoch: state.worldEpoch,
+      thingsBuf, thingCount: state.lastThingCount, antsBuf, antCount: state.lastAntCount,
+    });
     state.stale = false;
     state.version++;
   }
@@ -541,6 +549,7 @@ async function boot() {
       stats1,
       antsBuf,
       antCount: state.lastAntCount,
+      secondLoads: state.kinds?.secondLoads,
       maxDpr: DRAWING_QUALITY[drawingQuality].maxDpr,
       hasColony1: state.colonies === 2,
       isDark: theme === "dark",
@@ -1041,6 +1050,19 @@ async function boot() {
       state.visits = choice; // for the next colony: the engine takes these keys only before the first step
     },
   );
+  const harvest = createHarvest(document, {
+    swap: (mode) => {
+      command({ type: "set", colony: 0, key: 38, value: mode });
+      readAllBuffers();
+    },
+    restart: () => {
+      if (!takeSeed()) return;
+      createFreshWorld();
+      sheetStatus.textContent = "";
+      requestAnimationFrame(() => (sheetStatus.textContent = "The colony restarted with this choice."));
+    },
+  });
+  if (loaded.isStandin) harvest.disable();
   const visitsRestart = byId("btn-visits-restart");
   visitsRestart.addEventListener("click", () => {
     if (!takeSeed()) return;
@@ -1097,7 +1119,14 @@ async function boot() {
       const radius = kind === 1 ? clamp(2 * Math.sqrt(thingsBuf[o + 3]), 4, 40) : thingsBuf[o + 3];
       ctx.fillStyle = kind === 1 ? colour("--accent-food") : kind === 2 ? colour("--muted") : colour(thingsBuf[o + 4] < 0.5 ? "--accent-a" : "--accent-b");
       ctx.beginPath();
-      ctx.arc(thingsBuf[o + 1] * k, thingsBuf[o + 2] * k, Math.max(1.5, radius * k), 0, Math.PI * 2);
+      const x = thingsBuf[o + 1] * k, y = thingsBuf[o + 2] * k, r = Math.max(1.5, radius * k);
+      if (state.kinds?.things[i] === 2) {
+        ctx.fillStyle = SECOND_FOOD[theme === "dark" ? "dark" : "light"].fill;
+        ctx.moveTo(x - r * 1.3, y);
+        ctx.lineTo(x, y - r);
+        ctx.lineTo(x + r * 1.3, y);
+        ctx.lineTo(x, y + r);
+      } else ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
     }
     const colonies = [colour("--accent-a"), colour("--accent-b")];
@@ -1223,11 +1252,12 @@ async function boot() {
       }
       return;
     }
-    const kind = TOOL_TO_KIND[state.tool];
+    let kind = TOOL_TO_KIND[state.tool];
     if (!kind) return;
     // For food, value is amount; for others, value is radius
     const val = kind === 1 ? state.brushValue * 4 : state.brushValue;
     const removes = state.tool === "remove-ants";
+    if (state.tool === "food") kind = harvest.foodKind(kind);
     const ants = removes ? state.world.readAnts(antsBuf) : 0;
     const ok = command({ type: "input", kind, x: wx, y: wy, value: val });
     // A drag calls this many times. The same text again changes nothing on the screen.
@@ -1602,7 +1632,7 @@ async function boot() {
     showStart(saved.start);
     const dig = saved.start.keys[21] === 1; // a file without the key was made without digging
     const address = location.href;
-    state.fileVisits = pickVisitKeys(saved.start.keys);
+    state.fileVisits = { ...pickVisitKeys(saved.start.keys), ...pickHarvestKeys(saved.start.keys) };
     createFreshWorld(saved.start.adults, dig && saved.start.keys); // the keys the file holds, no others
     if (keepAddress) history.replaceState(null, "", address); // it still names this colony
     state.run.strategists = saved.strategists;
@@ -2730,6 +2760,8 @@ async function boot() {
       timeSec: state.frozen ? state.worldTick / 30 : now * 0.001,
       quality: DRAWING_QUALITY[drawingQuality],
       spiders: spiders.view(state.world),
+      thingKinds: state.kinds?.things,
+      antKinds: state.kinds?.ants,
     });
     const renderElapsed = performance.now() - renderStart;
     updateNest(colonyEnd.stopped, now);

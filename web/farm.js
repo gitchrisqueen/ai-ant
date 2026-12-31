@@ -6,6 +6,7 @@
 import { createCamera, createFollow, followView, isTwoFingerDrag } from "./camera.js";
 import { SHEETS } from "./sheets.js";
 import { drawFood, drawSeed, HAS_FOOD, ON_HEAP, ROOM_CELLS } from "./nest-food.js";
+import { SECOND_FOOD, SECOND_KIND } from "./harvest.js";
 
 // docs/contract.md, "Digging": 192 by 128 cells, rows from the top, the soil starts at row 44.
 export const NEST_COLS = 192;
@@ -849,7 +850,8 @@ function drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr) {
       plainAnt(ctx, (onTop ? T.surfaceAnt : T.tunnelAnt)[b][0], unit);
     }
     // A load of food, held in the jaws.
-    if (flags & HAS_FOOD) drawSeed(ctx, 6.6 * unit, 0, Math.max(1.8 * dpr, 2.3 * unit), 0.5);
+    const second = flags & SECOND_KIND ? SECOND_FOOD[theme] : null;
+    if (flags & HAS_FOOD) drawSeed(ctx, 6.6 * unit, 0, Math.max(1.8 * dpr, 2.3 * unit), 0.5, second);
     if (flags & 1) {
       ctx.fillStyle = T.grain;
       ctx.strokeStyle = T.grainDark;

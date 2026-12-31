@@ -137,6 +137,21 @@
         </div>
         <p class="status-line break-note"><a href="https://github.com/gitchrisqueen/ai-ant/blob/main/docs/research/break-the-colony.md" target="_blank" rel="noopener">How much can one run prove? We tried 10 different worlds (opens in a new tab)</a></p>
       </section>
+      <section id="harvest-panel" class="harvest-bar hidden" aria-label="Two harvests">
+        <p id="harvest-line-0"></p>
+        <p id="harvest-line-1" class="hidden"></p>
+        <fieldset class="harvest-kinds edits-run">
+          <legend>Add food puts down</legend>
+          <label><input type="radio" name="harvest-kind" checked> <span aria-hidden="true">●</span> Gold grains</label>
+          <label><input type="radio" name="harvest-kind" id="harvest-food-second">
+            <span aria-hidden="true">◆</span> Purple diamonds</label>
+        </fieldset>
+        <div class="btn-row">
+          <button type="button" id="btn-harvest-swap" class="edits-run">Swap which food harms</button>
+          <button type="button" id="btn-harvest-answer">Show the answer</button>
+        </div>
+        <p id="harvest-answer" role="status"></p>
+      </section>
       <div id="quickbar" class="quickbar" role="group" aria-label="Field tools">
         <button type="button" data-tool="inspect" aria-pressed="true">Inspect</button>
         <button type="button" class="edits-run" data-tool="food" aria-pressed="false">Food</button>
@@ -350,6 +365,23 @@
           <div class="btn-row"><button type="button" id="btn-visits-restart">Restart with these spiders</button></div>
           <p class="status-line">Times are in simulated time.
             The dashed circle around a spider is how far it senses ants.</p>
+        </div>
+      </details>
+
+      <!-- Two harvests (keys 38 and 39, web/harvest.js) -->
+      <details class="inst-section edits-run">
+        <summary>Two harvests</summary>
+        <div class="inst-body">
+          <label class="setting-choice">
+            <input type="checkbox" id="check-harvest" aria-describedby="harvest-when">
+            <span>Two harvests: one food makes the colony ill</span>
+          </label>
+          <label class="setting-choice">
+            <input type="checkbox" id="check-learning" aria-describedby="harvest-when">
+            <span>Ants learn from their own meals</span>
+          </label>
+          <p class="status-line" id="harvest-when">A change here starts with the next colony.</p>
+          <div class="btn-row"><button type="button" id="btn-harvest-restart">Restart with this choice</button></div>
         </div>
       </details>
 

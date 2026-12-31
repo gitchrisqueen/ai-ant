@@ -2871,6 +2871,32 @@ body:has(#link-status:not(:empty)) {
   cursor: default;
 }
 
+/* Two harvests (web/harvest.js) */
+.harvest-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.harvest-bar p {
+  margin: 0;
+  font-size: 15px;
+}
+
+.harvest-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+}
+
+.harvest-bar.hidden,
+.harvest-bar p.hidden {
+  display: none;
+}
+
 /* Under the nest picture, while the colony has no cell left for its food. */
 .nest-hungry {
   margin: 0;

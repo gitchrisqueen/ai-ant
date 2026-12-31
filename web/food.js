@@ -4,6 +4,7 @@
 
 import { THING_STRIDE } from "./engine.js";
 import { createProgram, uniforms } from "./gl.js";
+import { kindKey } from "./harvest.js";
 
 export const MAX_GRAINS = 400; // per heap
 export const GRAIN_FLOATS = 5; // x, y, size, angle, tone
@@ -26,7 +27,8 @@ export function heapRadius(amount) {
  * The instances for every heap, in draw order: a shadow, a gap disc, then grains from the outside
  * in. A disc has a negative size (its radius), and angle 1 for the shadow, 0 for the gap.
  */
-export function layHeaps(things, thingCount) {
+// A grain of the second food (Two harvests) has its tone below zero: the shader draws it as a diamond.
+export function layHeaps(things, thingCount, kinds) {
   const out = [];
   for (let t = 0; t < thingCount; t++) {
     const o = t * THING_STRIDE;
@@ -36,6 +38,7 @@ export function layHeaps(things, thingCount) {
     const y = things[o + 2];
     const radius = heapRadius(amount);
     const grains = Math.min(MAX_GRAINS, Math.floor(amount));
+    const side = kinds?.[t] === 2 ? -1 : 1;
     out.push(x + 1.2, y + 1.8, -(radius + 0.6), 1, 1);
     out.push(x, y, -(radius + GAP), 0, 1);
     for (let i = grains - 1; i >= 0; i--) {
@@ -43,7 +46,7 @@ export function layHeaps(things, thingCount) {
       const a = i * GOLDEN + x;
       // Lighter towards the middle, so a heap reads as a mound
       const tone = 0.86 + 0.22 * (1 - Math.sqrt(i / grains)) + 0.12 * (scatter(i, y, x) - 0.5);
-      out.push(x + r * Math.cos(a), y + r * Math.sin(a), GRAIN_SIZE, scatter(i, x, y) * Math.PI * 2, tone);
+      out.push(x + r * Math.cos(a), y + r * Math.sin(a), GRAIN_SIZE, scatter(i, x, y) * Math.PI * 2, side * tone);
     }
   }
   return Float32Array.from(out);
@@ -107,6 +110,8 @@ uniform vec3 u_ground;
 uniform float u_edgeMix; // how strong the dark edge is: less when a grain is a few pixels
 uniform float u_shine;
 uniform float u_shadow;
+uniform vec3 u_fill2;
+uniform vec3 u_edge2;
 out vec4 outColor;
 
 void main() {
@@ -116,6 +121,15 @@ void main() {
     float soft = v_kind > 1.5 ? 2.5 : 1.4;
     float a = 1.0 - smoothstep(radius - soft, radius + 0.5, length(v_disc));
     outColor = v_kind > 1.5 ? vec4(0.0, 0.0, 0.0, 0.16 * a) : vec4(u_ground, 1.0) * (0.72 * a);
+    return;
+  }
+  if (v_tone < 0.0) {
+    vec2 p = v_uv - 0.5;
+    float d = abs(p.x) / 0.40 + abs(p.y) / 0.31;
+    float shape = 1.0 - smoothstep(0.9, 1.0, d);
+    if (shape < 0.004) discard;
+    vec3 face = u_fill2 * -v_tone * (p.x + p.y < 0.0 ? 1.15 : 0.9);
+    outColor = vec4(mix(face, u_edge2, u_edgeMix * smoothstep(0.55, 0.85, d)), 1.0) * shape;
     return;
   }
   // Cell 3 of the small sheet, the seed
@@ -139,7 +153,8 @@ void main() {
 /** `seedSheet()` gives the small sheet's texture, or nothing while it loads. */
 export function createFoodPass(gl, seedSheet) {
   const prog = createProgram(gl, VS, FS);
-  const u = uniforms(gl, prog, ["u_view", "u_small", "u_fill", "u_edge", "u_ground", "u_edgeMix", "u_shine", "u_shadow"]);
+  const u = uniforms(gl, prog, ["u_view", "u_small", "u_fill", "u_edge", "u_ground", "u_edgeMix", "u_shine", "u_shadow",
+    "u_fill2", "u_edge2"]);
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
   const buffer = gl.createBuffer();
@@ -157,17 +172,18 @@ export function createFoodPass(gl, seedSheet) {
 
   return {
     draw(frame, pal, pxPerUnit) {
-      const { things, thingCount, view } = frame;
+      const { things, thingCount, view, thingKinds } = frame;
       if (frame.version !== version) {
         version = frame.version;
         let key = "";
         for (let o = 0; o < thingCount * THING_STRIDE; o += THING_STRIDE) {
           if (things[o] === 1) key += `${things[o + 1]},${things[o + 2]},${Math.floor(things[o + 3])};`;
         }
+        key += kindKey(thingKinds, thingCount, things);
         // Heaps change far less often than ticks pass
         if (key !== laid) {
           laid = key;
-          const data = layHeaps(things, thingCount);
+          const data = layHeaps(things, thingCount, thingKinds);
           count = data.length / GRAIN_FLOATS;
           gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
           gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
@@ -188,6 +204,8 @@ export function createFoodPass(gl, seedSheet) {
       gl.uniform4f(u.u_view, view.x, view.y, view.w, view.h);
       gl.uniform3fv(u.u_fill, pal.foodFill);
       gl.uniform3fv(u.u_edge, pal.foodEdge);
+      gl.uniform3fv(u.u_fill2, pal.food2Fill);
+      gl.uniform3fv(u.u_edge2, pal.food2Edge);
       gl.uniform3fv(u.u_ground, pal.ground);
       gl.uniform1f(u.u_edgeMix, Math.min(1, Math.max(0.45, px / 24)));
       gl.uniform1f(u.u_shine, allowShine && px > 40 ? 1 : 0);
