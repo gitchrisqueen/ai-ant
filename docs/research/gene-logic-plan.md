@@ -65,7 +65,52 @@ food lies in the left half, near the colony, belongs to the near edge, any other
 **Finding the best setup of an edge.** The same 96 setups for both edges, then 4 changed copies of the best 16 at that edge. The best 16 of all
 play the 3 maps more, and the best mean over the 5 maps is the winner. The boxes are those of the first study, but the share outside goes from
 0.05 to 0.85: with the old limit of 0.59 the box could decide the far edge. The rest is as before: today's engine (`e73359358ee9`), one colony
-alone, rules version 2, 7,200 ticks. About 790 matches, 0.8 CPU hours.
+alone, rules version 2, 7,200 ticks. About 790 matches, about 0.8 CPU hours (an estimate made before the run;
+it took [1.61](gene-logic-edges.txt)).
 
 **What it can't show.** That a visitor sees the difference, that it holds against a rival, or that one setup between the two would do badly at both.
 Nor that a plan with if-then rules would not fit both edges.
+
+## Plan for duels: "Close to home" and "Far from home"
+
+Written on 2026-12-31, before its first scored match. Does the best share of ants outside differ between near and far food when two colonies compete?
+[Script](duel-distance-run.mjs).
+
+**The two worlds.** Each has two heaps of 30,000 food, more than a colony can carry home, so only the places differ.
+
+- **Close to home:** one heap beside each nest, 90 to 110 units away at any angle, the right one the mirror image
+  of the left one. A heap (radius 40) within 64 units touches the nest (radius 24), and then there is
+  no way to walk (calculated).
+- **Far from home:** two heaps on the middle line, at the top and at the bottom, each 233 to 248 units from both nests (256 is the most that is possible there).
+
+**The matches.** Today's engine (`e73359358ee9`), rules version 2, 7,200 ticks. Both sides are the default colony, and only the share outside differs. A round is one
+run. A duel is two rounds with changed sides, judged by the Arena's own rule: the higher score wins, within 2% is a draw, and a draw is half a win.
+
+| Stage | Maps | Shares outside | Rounds |
+|---|---|---|---|
+| Check | 940001, 940002 | 0.10, 0.25, 0.40, 0.55, 0.70, each against each | 80 |
+| Tune | 940101 to 940106 | 0.05 to 0.75 in steps of 0.10, each against each | 672 |
+| Sides | 941001 to 941400 | 0.35 against 0.35 | 800 |
+| Proof | 942001 to 942100 | the best of one world against the best of the other | 400 |
+
+The best share is the one that wins most duels; a tie goes to the larger mean lead.
+
+**The lines.** Stop after the check if the best shares differ by less than 0.10. Then:
+
+1. With equal entries the left side wins 45% to 55% of the rounds, in each world. A fair world misses this by luck in about 1 of 20 cases (calculated).
+2. On the tuning maps the best shares differ by at least 0.20, which is two steps here. **And** in each world its own best share beats the other world's best
+   in at least 60% of the duels on the proof maps. If the first half fails, the proof is not played.
+
+**What it can't show.** Two things differ between the worlds: the way to the food, and that both colonies share the far heaps. A shift would not say which of
+them does it. Only one body is played, and no plan with if-then rules.
+
+**Result of the check** (measured, 80 rounds, [tables](duel-distance.txt)): **go on.** The best share was 0.25 close to home and 0.40 far from home. The shift, 0.15,
+is one step of the shares, on 2 maps. Luck can do that, and line 2 needs 0.20. So the tuning was played.
+
+**Result of the tuning** (measured, 672 rounds, [tables](duel-distance.txt)): **line 2 is missed.** The best share was
+0.25 close to home and 0.35 far from home. They are 0.10 apart, one step of the shares, and 0.20 was needed. So the run
+stopped as planned: sides and proof were not played, and line 1 has no result. The league keeps today's worlds.
+
+The engine `e73359358ee9` is `./dev wasm` at commit b7f249f. With it named in `AI_ANT_WASM`, the command for
+shard 0 of 8 was `node docs/research/duel-distance-run.mjs --stage tune --shard 0/8`, and so on to 7.
+`--join` then writes the tables.
