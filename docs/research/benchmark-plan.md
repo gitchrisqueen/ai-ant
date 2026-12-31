@@ -1,8 +1,8 @@
 # The benchmark: can a model write the rules in advance?
 
 Status on 2026-12-31 (UTC): **[the pilot](pilot.md) passed.** The best and the worst of its 30 answers differ by 16.5%, and
-the line was 10%. The gap lies between the models: no model's own ten answers differ by 10%. Next comes the plan for the
-main run, written before its first answer. What the Arena measures is settled: see [the thesis](thesis.md). The
+the line was 10%. The gap lies between the models: no model's own ten answers differ by 10%. [The plan for the
+main run](main-run-plan.md) is written before its first answer. What the Arena measures is settled: see [the thesis](thesis.md). The
 [guide](../../arena/bench/README.md) has the commands.
 The work is in the issues of the milestone [Benchmark](https://github.com/gitchrisqueen/ai-ant/milestone/3).
 

@@ -1,0 +1,34 @@
+A simulation, not a result. Spread of the pilot, in points (1,000 is the default colony)
+
+                    against the search          with rules minus without
+                    answers   seeds   rest      answers   seeds   rest
+claude-opus-5-5     26.6      55.5    43.6      39.8      56.0    52.0
+claude-sonnet-5-6   13.1      51.3    35.2      27.6      66.1    43.8
+gpt-6-1-sol         19.7      94.7    33.8      0.0       0.0     39.4
+
+How often a claim passes with the strict range, percent of 400 made-up runs, 12 seeds a world.
+The lowest and the highest of the three spreads.
+
+Claim 1. True difference to the search
+answers   -5%         -3%         -2%         -1%         0%
+10        0 to 0      2 to 11     7 to 37     17 to 80    39 to 97
+15        0 to 0      5 to 18     11 to 56    32 to 93    51 to 100
+20        0 to 0      5 to 25     15 to 68    36 to 94    64 to 100
+
+Claim 2. True loss without rules
+answers   0%          3%          4%          5%          6%
+10        0 to 0      6 to 51     17 to 100   35 to 100   60 to 100
+15        0 to 0      12 to 49    37 to 100   70 to 100   84 to 100
+20        0 to 0      23 to 50    53 to 100   81 to 100   96 to 100
+
+Claim 3. True gain of each try after the first
+answers   0%          1%          2%          3%          4%
+10        1 to 9      23 to 38    51 to 75    75 to 97    92 to 100
+15        11 to 41    67 to 80    89 to 97    99 to 100   100 to 100
+20        26 to 66    90 to 96    100 to 100  100 to 100  100 to 100
+
+Claim 3 and its control. True gain of each try after the first
+answers   0%          1%          2%          3%          4%
+10        0 to 0      0 to 3      4 to 16     12 to 53    26 to 75
+15        0 to 1      1 to 4      6 to 31     19 to 74    52 to 97
+20        0 to 1      2 to 7      12 to 46    34 to 90    64 to 100

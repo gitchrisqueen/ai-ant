@@ -1,0 +1,286 @@
+# The main run of the benchmark: the plan
+
+Written on 2026-12-31 (UTC), before the first answer of the main run. It is the plan for
+[issue 105](https://github.com/gitchrisqueen/ai-ant/issues/105). The three claims and their lines are those of
+[the benchmark plan](benchmark-plan.md). They are not changed here.
+
+If this plan changes after a score was seen, the run starts again with new keys and new answers.
+
+## In short
+
+| Point | Decision |
+|---|---|
+| Models | Four, from four makers, chosen by price and not by score |
+| Answers | 15 blind answers of each model. Each one then gets three more tries |
+| Calls | 60 for each model, 240 in all |
+| Worlds | 48 hidden test worlds, and 12 other hidden worlds for practice |
+| Decision | Each claim for each model: 12 verdicts that share one 5% risk |
+| Cost | About 2 to 6 dollars. It stops at 7 |
+| Script | [`main-run.mjs`](main-run.mjs), tested before the run |
+
+## The models
+
+The rule looks at makers and prices only. No score played a part.
+
+1. Take the eight models that the pilot's check found on offer. That check was: a service that keeps no copy of the text.
+2. Order them by the price of output on 2026-12-31 (UTC). Equal prices: by the input price, then by the ID.
+3. Take the first model of each maker, until there are four.
+
+| Order | Model | Dollars for a million tokens, in and out | Part |
+|---|---|---|---|
+| 1 | `mistralai/mistral-large-4-0` | 0.70 and 2.10 | runs |
+| 2 | `z-ai/glm-5.4` | 1.40 and 4.40 | runs |
+| 3 | `openai/gpt-6.1-terra` | 1 and 5 | runs |
+| 4 | `qwen/qwen3.8-2.4t-a95b` | 2 and 6 | runs |
+| 5 | `moonshotai/kimi-k3.1-pro` | 0.30 and 8 | first reserve |
+| 6 | `anthropic/claude-sonnet-5.6` | 2 and 10 | second reserve |
+| 7 | `openai/gpt-6.1-sol` | 2 and 10 | reserve, only if no other OpenAI model is in |
+| 8 | `anthropic/claude-opus-5.5` | 4 and 20 | reserve, only if no other Anthropic model is in |
+
+The prices are from the service's [public list](https://openrouter.ai/api/v1/models). The order stays, even if a price
+changes. None of the four was in the pilot. So nobody has seen a score of theirs.
+The rule has a price: the result is about cheaper models. It says nothing about the dearer ones.
+
+## The worlds
+
+Two new secret keys are made with [`worlds.mjs`](../../arena/bench/worlds.mjs) `new-key`.
+The pilot's key is public now, so it is not used again.
+
+| Key | Worlds | Who sees the scores |
+|---|---|---|
+| Test key | 12 seeds for each of the four worlds | Nobody, until every call of every model is done |
+| Practice key | The first 3 seeds for each of the four worlds | The model, after each of its answers |
+
+Both fingerprints go on issue 105 before the first call. So do the SHA-256 of the text and of the engine.
+No seed may be in both sets. If one is, a new practice key is made before the first call.
+
+## How many answers
+
+**15 blind answers for each model.** This comes from a [simulation](main-run/power.txt), which is a model and not a result.
+It makes up runs with the spread of the pilot's three models and judges them with the real script. The table shows how
+often a claim passes, for the least and the most favourable spread.
+
+| What is true in the made-up runs | 10 answers | 15 answers | 20 answers |
+|---|---|---|---|
+| Claim 1: 5% worse than the search, just at the line | 0% | 0% | 0% |
+| Claim 1: 2% worse | 7 to 37% | 11 to 56% | 15 to 68% |
+| Claim 1: as good as the search | 39 to 97% | 51 to 100% | 64 to 100% |
+| Claim 2: nothing is lost without rules | 0% | 0% | 0% |
+| Claim 2: 5% is lost | 35 to 100% | 70 to 100% | 81 to 100% |
+| Claim 2: 6% is lost | 60 to 100% | 84 to 100% | 96 to 100% |
+| Claim 3: tries are no better than the first answer | 1 to 9% | 11 to 41% | 26 to 66% |
+| Claim 3: each try is 2% better | 51 to 75% | 89 to 97% | 100% |
+| Claim 3 and its control: tries are no better | 0% | 0 to 1% | 0 to 1% |
+| Claim 3 and its control: each try is 4% better | 26 to 75% | 52 to 97% | 64 to 100% |
+
+- **10 is too few.** A real loss of 6% without rules can be missed in 40% of the runs.
+- **15 is enough for claim 2 from a loss of 6%, and for claim 3 from a gain of 2%.** Both then pass in at least 84% of the runs.
+- **Claim 1 and the control stay weak, even with 20.** A model as good as the search can miss claim 1 in half of the runs.
+  There the seeds vary most, and more answers help little. So a fail of claim 1 is weak evidence.
+- **20 costs a third more** and helps mostly there, but not enough. So it is 15.
+- **The row "tries are no better" shows why the control is needed.** Claim 3 then passes by luck in up to 41% of the runs.
+
+The spread without rules comes from five answers of each model on 8 worlds, played for this plan
+([data](main-run/pilot-extra.json)). It is a rough number. The simulation makes each try a new, independent answer.
+
+```bash
+node docs/research/main-run-power.mjs play      # 216 matches, 10 processor minutes. Needs ./dev wasm
+node docs/research/main-run-power.mjs table     # the simulation, 3 processor minutes
+```
+
+## Claim 1: close to a search
+
+- **Compared with:** the best fixed setup of a search. It is `search.fixed.winner.file` in
+  [`strategies-meal-1.json`](strategies-meal-1.json): speed 0.47, scent 0.43, sense distance 0.31, share outside 0.39, no
+  rules. The scores come from [`compare.mjs`](../../arena/bench/compare.mjs), where it is called `best-fixed`.
+- **How it was found:** [500 trials](strategies.md) on seeds 72001 to 72003. The keys never give these seeds: `worlds.mjs`
+  skips them.
+- **Number:** the model's mean score over all blind answers and 48 worlds, against the setup's mean on the same worlds.
+- **It passes** if the lower end of the strict range is -5% or higher.
+
+## Claim 2: the rules matter
+
+- Each blind answer plays the same 48 worlds again with `"nest": []`. Its body and its starting share stay.
+- **Number:** the mean loss in percent of the mean score with rules. Each answer is compared with itself.
+- **It passes** if the loss is at least 3% and the lower end of the strict range is above 0.
+- **An answer without rules** stays in. It loses exactly 0. A model that writes no rules can't show that they matter.
+- **A refused reply** also stays in, with 0 on both sides.
+
+## Claim 3: trying helps
+
+Each blind answer starts a chain in the same conversation. After each answer the model gets this message:
+
+```text
+Your setup played 12 practice rounds, three in each world. A default colony gets about 1,000. More is better.
+Meadow: 1012. Far side: 980. Two routes: 950. Feast and famine: 1044. Average: 996.
+You may answer again. Of all your answers, the one with the best average counts.
+Reply with one JSON object and nothing else.
+```
+
+The numbers are only an example. After a refused reply, the first two lines are
+`The checker refused your setup: <its message>. It scores 0.` There are three such messages, so four answers.
+
+- **Which answer counts:** the one with the best mean on the practice worlds. Among equals it is the earliest. Its score on
+  the test worlds is used, and that score is never shown to the model.
+- **Number:** the mean of the answers that count, against the mean of the blind answers that started the chains.
+- **It passes** if the lower end of the strict range is above 0.
+
+**The control.** The best of four tries is often better than one, by luck alone. So there is a second number. Four of the
+model's blind answers are drawn, and the best on the same practice worlds is taken. The script works out the mean over
+all possible sets of four. The tries must beat that too.
+
+| Claim 3 | Control | What we will say |
+|---|---|---|
+| passes | the tries are better | "Trying helps, and seeing the score helps" |
+| passes | not shown to be better | "More answers help. We can't show that seeing the score does" |
+| fails | not read | "We can't show that trying helps" |
+
+In the second case nobody may write that a model learned from its score.
+
+## The ranges, and many comparisons
+
+- **The unit is the answer**, with its version without rules and its chain. Whole answers and whole seeds are drawn again
+  10,000 times. Each world keeps its 12 seeds. The spread of these draws is the standard error.
+- **The range** is the value, plus and minus that error times Student's t for 14 degrees of freedom.
+  A small sample needs this wider range.
+- **Each claim is decided for each model.** That is 12 verdicts.
+- **The strict range:** the 5% risk is divided by 12 (Bonferroni). So it is a 99.58% range. It decides.
+  The plain 95% range is printed beside it and decides nothing.
+- **The control adds no test.** It is read only for a model that has passed claim 3, with the same strict range.
+- **For all together:** "the claim holds" is said only if it passes for all four models. Otherwise the report says for how
+  many it passes. "Fail" means not shown. It does not mean that the opposite is true.
+- The number 12 stays, even if a model drops out.
+
+## What is left out, and when
+
+All of this is decided before any test score exists.
+
+| Case | What happens |
+|---|---|
+| The checker refuses a reply | It scores 0 and stays. It is not repaired |
+| The reply is cut at the output limit of 16,000 tokens | The same. What came back goes to the checker |
+| A model reports more tokens than the limit | The model is out at once, as in [the pilot](pilot.md#what-was-changed-on-the-way) |
+| A blind call fails three times | It is no answer. One more is asked, with the next free number |
+| A try fails three times | It counts as a refused reply. This can only hurt claim 3 |
+| More than 5 answers of one model fail like this | The model is out |
+| The model is no longer offered, or its service would keep the text | The model is out |
+| The service reports another model ID | The answer stays, and the report says so |
+
+If a model is out, the first reserve whose maker is not in the run takes its place. It gives all its answers anew.
+The change is named on issue 105 before the new model is asked. Everything the old model sent is published and not counted.
+If no reserve is left, the run goes on with fewer models.
+
+## The repeat with changed constants
+
+[The benchmark plan](benchmark-plan.md#limits) asks for it, because a model may remember setups from this public repository.
+
+**What is done:** the same 60 blind answers are scored again with the meal price (key 25) at 0.5 in place of 1. The text
+gives no price, so no word of it changes and no model is asked. The best fixed setup is searched again for this price,
+with the same 500 trials. Then the number of claim 1 is worked out once more. It decides nothing.
+
+**What it can show:** if the answers stay as close to a search in a world that is not in the repository.
+**What it can't show:** if a model remembered a setup. The two published searches, at 0.25 and at 1, found similar bodies:
+
+| Meal price | Speed | Scent | Sense distance | Outside |
+|---|---|---|---|---|
+| [0.25](strategies-meal-0.25.json) | 0.43 | 0.66 | 0.22 | 0.36 |
+| [1](strategies-meal-1.json) | 0.47 | 0.43 | 0.31 | 0.39 |
+
+So a remembered setup may still be good at 0.5.
+
+**What a real test needs:** an engine change. The prices of speed, scent and sense are fixed in the
+[contract](../contract.md#body-price-key-23). With a key for each, the best body could be moved far away, and the text
+could say so. That is not part of this run.
+
+**One cheap look instead:** the report counts the answers that copy a published setup. A copy has the same rules, and every
+number within 2% of its range ([copy rule](../arena-scoring.md)). No copy does not prove that a model has not read them.
+
+## Calls and cost
+
+Each model: 15 blind answers and 45 tries, 60 calls. Four models: 240 calls. Retries come on top.
+
+The input is worked out from the pilot: 1,761 tokens for the text (the highest count there), and 500 more for each earlier
+answer with its message. The 500 is an estimate. The output is the open question, because a model may think for long.
+
+| Mean output of a call | Mistral | GLM | GPT | Qwen | All |
+|---|---|---|---|---|---|
+| 794 tokens, the pilot's mean | $0.21 | $0.42 | $0.39 | $0.59 | **$1.60** |
+| 3,000 tokens | $0.48 | $1.00 | $1.05 | $1.38 | **$3.92** |
+| 5,000 tokens | $0.74 | $1.53 | $1.65 | $2.10 | **$6.02** |
+| 16,000 tokens, the limit | $2.12 | $4.43 | $4.95 | $6.06 | $17.57 |
+
+- **The stop line is 7 dollars** for all calls of this run together. The key allows 8, and 0.56 is used.
+- **A check after two blind answers of each model:** their mean cost gives the cost of the whole run. If that is above 7
+  dollars, every model gets 10 blind answers and 30 tries, not 15 and 45. No score is looked at for this.
+- **If the line is reached later,** the run stops. The calls go round by answer number, so all models are about even. Then
+  the first 10 chains of each model count, if they are complete. If they are not, there is no verdict until there is money.
+- **Processor time:** at most 11,628 matches for the claims, about 9 hours. The repeat takes 5,188 more, about 4 hours, and
+  `compare.mjs` 2,592, about 2 hours. A match took 2.8 seconds when the 216 matches above were played.
+
+## What is published, whatever happens
+
+- Every reply as it came, also those that don't count. Only encrypted blocks are cut, with their length and SHA-256.
+- Both keys, after the last score.
+- All scores, and the verdict of each claim for each model with both ranges, also if every claim fails.
+- What changed on the way, with its date.
+- The sentence "This is no ranking of models". No table is sorted by score.
+
+## Also seen
+
+These numbers are shown and decide nothing:
+
+- the times of [the five tasks](thesis.md), and the body numbers of the answers;
+- the place of each answer between 50 random setups and the best searched one (`compare.mjs`);
+- the best rule list of the search, on the same worlds;
+- the gap between the best and the worst answer, for each model;
+- the practice scores of try 1, 2, 3 and 4;
+- the number of refused replies, of answers without rules, and of copies;
+- the repeat with the other meal price;
+- tokens, cost and the service that answered.
+
+## The script
+
+```bash
+node --test docs/research/main-run.test.mjs                  # made-up answers with a known verdict
+node docs/research/main-run.mjs example                      # the pilot's answers. Not a result
+node docs/research/main-run.mjs verdict <scores.json>        # the main run
+```
+
+The tests hold clear passes, clear fails, and cases just at each line. The file format is at the top of the script.
+The [example](main-run/example.txt) is **not a result**. The pilot had no tries, so claim 3 is not measured there. Claim 2
+has five answers of each model on 8 worlds.
+
+## What the tools still lack
+
+[`ask.mjs`](../../arena/bench/ask.mjs) does the blind answers and their scores today. These parts are missing:
+
+| Wanted | Detail |
+|---|---|
+| `tries` command | Sends the text, the earlier replies and the message above. One file for each try, `<name>-001-try2.json` to `-try4.json`, with the same fields and the practice score that was shown |
+| Practice scores between calls | `score` with the practice key and `--per-world 3`, for one answer at a time. It must never read the test key |
+| Cost of a longer talk | The highest input is worked out from the text alone today. It must count the whole conversation |
+| One purse | `--max-usd` sees one folder. Blind answers and tries must count together |
+| `score --without-rules` | The same answers with `"nest": []` |
+| `score --meal 0.5` | Key 25 is fixed at 1 in `ask.mjs`. [`strategies-pass.mjs`](../../arena/strategies-pass.mjs) takes only 0.25 and 1, and with `--only fixed` it does not save the winner |
+| `join` command | Writes the one file that `main-run.mjs verdict` reads |
+| `publish` command | Copies the replies and replaces `reasoning_details[].data` and `.signature` by a note with length and SHA-256. In the pilot this was done by hand |
+
+The file for `verdict`, shortened:
+
+```json
+{ "engineSha256": "…", "fingerprint": "…", "practiceFingerprint": "…",
+  "reference": { "meadow": [1100.1], "far-side": [], "two-routes": [], "feast": [] },
+  "answers": [{ "name": "model-a", "answer": 1, "accepted": true, "practice": 1010.5,
+    "scores": { "meadow": [1050.2] }, "withoutRules": { "meadow": [1001.3] },
+    "tries": [{ "accepted": true, "practice": 1020.1, "scores": { "meadow": [1060.4] } }] }] }
+```
+
+Each list has 12 numbers in the real file, and `tries` has three entries. A refused reply has `"accepted": false`,
+`"practice": 0`, and `null` for its scores.
+
+## Limits
+
+- The number of answers was worked out from three models that are not in this run. Others may vary more.
+- One text, one task, one engine. A result says nothing about real ants, and nothing about a model in general.
+- The makers' other settings, such as how long a model thinks, are left alone.
+- A model may have read this repository. Hidden seeds do not change that.
