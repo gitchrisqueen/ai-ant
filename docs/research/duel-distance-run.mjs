@@ -118,6 +118,10 @@ const PARTS = {
     return [...fieldText(CHECK), `Far less close: ${s.toFixed(2)}. Stop line 0.10: ${Math.abs(s) < 0.1 ? "STOP" : "GO ON"}.`];
   },
   sides() {
+    const first = keyOf({ world: "close", shares: [SIDES.share, SIDES.share], seed: SIDES.seeds[0] });
+    if (!played.has(first) && Math.abs(shift(TUNE)) < 0.2) {
+      return ["Not played: line 2 was missed first, so the run stopped. Line 1 has no result."];
+    }
     return IDS.map((id) => {
       const left = SIDES.seeds.map((seed) => { const [l, r] = get(id, [SIDES.share, SIDES.share], seed).sides.map(roundValue); return l > r * LEVEL ? 1 : r > l * LEVEL ? 0 : 0.5; });
       return `- ${NAMES[id]}: the left side wins ${range(left)} of ${left.length}. Line 1, 45% to 55%: ${mean(left) >= 0.45 && mean(left) <= 0.55 ? "PASS" : "MISS"}.`;

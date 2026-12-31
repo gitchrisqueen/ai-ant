@@ -65,7 +65,8 @@ food lies in the left half, near the colony, belongs to the near edge, any other
 **Finding the best setup of an edge.** The same 96 setups for both edges, then 4 changed copies of the best 16 at that edge. The best 16 of all
 play the 3 maps more, and the best mean over the 5 maps is the winner. The boxes are those of the first study, but the share outside goes from
 0.05 to 0.85: with the old limit of 0.59 the box could decide the far edge. The rest is as before: today's engine (`e73359358ee9`), one colony
-alone, rules version 2, 7,200 ticks. About 790 matches, 0.8 CPU hours.
+alone, rules version 2, 7,200 ticks. About 790 matches, about 0.8 CPU hours (an estimate made before the run;
+it took [1.61](gene-logic-edges.txt)).
 
 **What it can't show.** That a visitor sees the difference, that it holds against a rival, or that one setup between the two would do badly at both.
 Nor that a plan with if-then rules would not fit both edges.
@@ -77,8 +78,9 @@ Written on 2026-12-31, before its first scored match. Does the best share of ant
 
 **The two worlds.** Each has two heaps of 30,000 food, more than a colony can carry home, so only the places differ.
 
-- **Close to home:** one heap beside each nest, 90 to 110 units away at any angle, the right one the mirror image of the left one. Nearer was tried on practice
-  map 949999: at 60 to 80 units the heap touches the nest or nearly does, and even 32,000 food was gone before the end.
+- **Close to home:** one heap beside each nest, 90 to 110 units away at any angle, the right one the mirror image
+  of the left one. A heap (radius 40) within 64 units touches the nest (radius 24), and then there is
+  no way to walk (calculated).
 - **Far from home:** two heaps on the middle line, at the top and at the bottom, each 233 to 248 units from both nests (256 is the most that is possible there).
 
 **The matches.** Today's engine (`e73359358ee9`), rules version 2, 7,200 ticks. Both sides are the default colony, and only the share outside differs. A round is one
@@ -103,4 +105,12 @@ The best share is the one that wins most duels; a tie goes to the larger mean le
 them does it. Only one body is played, and no plan with if-then rules.
 
 **Result of the check** (measured, 80 rounds, [tables](duel-distance.txt)): **go on.** The best share was 0.25 close to home and 0.40 far from home. The shift, 0.15,
-is one step of the shares, on 2 maps. Luck can do that, and line 2 needs 0.20. The long part is not played yet.
+is one step of the shares, on 2 maps. Luck can do that, and line 2 needs 0.20. So the tuning was played.
+
+**Result of the tuning** (measured, 672 rounds, [tables](duel-distance.txt)): **line 2 is missed.** The best share was
+0.25 close to home and 0.35 far from home. They are 0.10 apart, one step of the shares, and 0.20 was needed. So the run
+stopped as planned: sides and proof were not played, and line 1 has no result. The league keeps today's worlds.
+
+The engine `e73359358ee9` is `./dev wasm` at commit b7f249f. With it named in `AI_ANT_WASM`, the command for
+shard 0 of 8 was `node docs/research/duel-distance-run.mjs --stage tune --shard 0/8`, and so on to 7.
+`--join` then writes the tables.

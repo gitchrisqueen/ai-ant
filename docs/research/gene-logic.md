@@ -8,7 +8,8 @@ strong numbers win alone? **Answer:**
 3. **The world does change the best share of ants outside, most clearly by how far the food is.** The main line for it was missed. Then
    distance alone was tested, and it passed.
 4. **One inherited "if" was tried, and it missed its lines.** It helped by 4.9%, and 5% was needed. It is not merged.
-5. **Near food and far food need different setups.** Each edge's best loses 39% and 25% at the other. It needs no new rule, but a fair duel cannot copy it (section 5).
+5. **Near food and far food need different setups.** Each edge's best loses 39% and 25% at the other.
+   That is one colony alone. In mirrored duels the best shares outside were 0.10 apart; 0.20 was needed (section 5).
 
 ## 1. What makes a score today (measured)
 
@@ -79,8 +80,9 @@ Those changed who is born. This changes what a living ant does.
 so it may add little to them. Before the run we expected Main 1 to pass. It did not.
 
 **Not merged.** The engine part is commit [`3359a39`](https://github.com/gitchrisqueen/ai-ant/commit/3359a39d43129faecc16985b20e7e43aa2b148f2), and the arm `home` of
-the script needs an engine built from it. It is a prototype: 2 of its 161 unit tests fail ([printed lines](gene-logic-tests.txt)), because they demand that gene 71 is 0, and `ant_hash` does not cover its
-new state.
+the script needs an engine built from it. It is a prototype.
+2 of its 161 unit tests fail, because they demand that gene 71 is 0: with that demand lifted, all 161 pass. Its one new
+state, `unmet`, is not in `ant_hash` ([lines and trial](gene-logic-tests.txt)).
 
 ## 3. Which world rules change each other (question 3, read from the code)
 
@@ -95,13 +97,12 @@ So yes, on this reading the rules are too separate. The study measured the numbe
 
 Designs only. Costs are calculated from this study's matches. One at a time, and after the three features now being built.
 
-**1. Distance as a world of its own. Tested, and it passed:** section 5.
+**1. Distance as a world of its own. It passed for one colony alone and missed in duels:** section 5.
 
 **2. A patch that regrows more slowly the harder it is used.** *Each second a heap grows by a share of what is left, up to its first size.* Why: today one more ant
 outside never spoils the food for the rest. Then the best share outside would depend on how rich the world is, and on speed and scent, which decide how fast a patch
 is emptied. **Passes when** Main 1 and Main 2 both reach 10%. **Stopped by its first check:** the best share outside was 0.20 in a rich and in
-a poor world, with the rule and without ([result](patch-regrowth.md)).
-Hunger was on in that check.
+a poor world, with the rule and without ([result](patch-regrowth.md)). Hunger was on in that check.
 
 **3. Walking costs energy by speed.** *An ant outside uses more energy the faster it walks.* Why: speed with share outside is the largest pair today, and still only
 1.3%. The cost would tie speed to distance, time outside and the meal price. In a harvester ant the energy used rises with speed ([Lighton
@@ -137,14 +138,13 @@ but it was picked and scored on the same 2 maps of each edge.
 **It does not show** which number does it (speed and share outside both differ), that a visitor sees it, that it holds against a rival, or that one plan with if-then
 rules would not fit both.
 
-### Proposal for the Arena (text only, for the bundle test of [issue 170](https://github.com/gitchrisqueen/ai-ant/issues/170))
+### The same question in duels (measured): a miss
 
-**Splitting Far side by its edge would not help the league.** A match counts only the two rounds with both colonies, with sides changed. The food is then near one and
-far from the other, whichever edge it is. Two such worlds would be the same duel twice. The result above is about a colony alone.
+In a duel, Far side's food is near one nest and far from the other, so two mirrored worlds were tried: "Close to home",
+a heap 90 to 110 units from each nest, and "Far from home", two heaps 233 to 248 units from both. Today's nests allow
+at most 256 there (calculated), not the 417 to 438 above. The best share outside was 0.25 close and 0.35 far, **0.10
+apart. The line was 0.20: MISS.** That is one step of the test. The default, 0.35, won 79.8% and 98.8% of its duels.
 
-**So make two mirrored worlds in its place:** **"Close to home"**, big heaps behind each nest, and **"Far from home"**, big heaps far from both. With today's nests a
-heap equally far from both is at most 256 units away (calculated), not the 417 to 438 tested. So these are **new worlds**: play the test above on them first.
-
-**What changes:** `docs/contract.md` first. Then `web/arena-worlds.js` (new ids; `far-side` stays readable for old links), the texts in `web/arena-rounds.js`,
-`web/strategy-rules.txt`, `web/settings.mjs`, `arena/README.md` and `docs/arena-league.md`, and the tests that pin the worlds. `LEAGUE_RULES` in `arena/league/league.mjs`
-goes from 3 to 4, and all standings are played again once. Five worlds instead of four make a league run about a quarter longer (calculated).
+**The league keeps today's worlds.** The run stopped there as planned. So it was not tested whether the two worlds are
+fair to both sides, or whether each best share wins on new maps. [Tables](duel-distance.txt), and the
+[plan](gene-logic-plan.md) with the engine (`./dev wasm` at commit b7f249f) and the command.

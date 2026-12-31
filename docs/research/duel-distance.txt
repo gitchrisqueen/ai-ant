@@ -1,4 +1,4 @@
-Engine e73359358ee9. 80 rounds, 0.06 CPU hours.
+Engine e73359358ee9. 752 rounds, 1.33 CPU hours.
 
 ## check
 
@@ -13,12 +13,19 @@ Far less close: 0.15. Stop line 0.10: GO ON.
 
 ## sides
 
-(not played yet: close|0.35|0.35|941001)
+Not played: line 2 was missed first, so the run stopped. Line 1 has no result.
 
 ## tune
 
-(not played yet: close|0.05|0.15|940101)
+| World | 0.05 | 0.15 | 0.25 | 0.35 | 0.45 | 0.55 | 0.65 | 0.75 | Best |
+|---|---|---|---|---|---|---|---|---|---|
+| Close to home: duels won | 0.0% | 70.2% | 100.0% | 79.8% | 61.9% | 45.2% | 28.6% | 14.3% | 0.25 |
+| mean lead, log | -0.80 | 0.23 | 0.34 | 0.29 | 0.21 | 0.07 | -0.08 | -0.26 | |
+| Far from home: duels won | 0.0% | 14.3% | 44.0% | 98.8% | 86.9% | 71.4% | 56.0% | 28.6% | 0.35 |
+| mean lead, log | -1.12 | -0.35 | 0.12 | 0.46 | 0.43 | 0.30 | 0.16 | -0.01 | |
+
+Far less close: 0.10. Line 2, first half, 0.20: MISS.
 
 ## proof
 
-(not played yet: close|0.05|0.15|940101)
+Not played: the first half of line 2 is missed.
