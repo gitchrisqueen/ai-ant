@@ -43,6 +43,7 @@ const MUST_READ = [
   "arena/loader.mjs",
   "arena/cli.mjs",
   "arena/worker.mjs",
+  "arena/scoring/rules.mjs",
   "arena/league/league.mjs",
   "arena/league/worker.mjs",
   "web/arena-rounds.js",

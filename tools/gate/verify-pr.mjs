@@ -7,10 +7,16 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { needsRead } from "../../.github/scripts/needs-read.mjs";
-import { sortPullRequest } from "../../arena/league/league.mjs";
 import { decide } from "./behaviour-needed.mjs";
 import { findLostChanges, lostChangesMessage } from "./lost-changes.mjs";
 import { revertedCommit } from "./revert.mjs";
+
+// Loaded here, so that a broken league on main stops new pull requests but never the revert that repairs it.
+const { sortPullRequest } = await import("../../arena/league/league.mjs").catch((err) => ({
+  sortPullRequest: () => {
+    throw new Error(`arena/league/league.mjs of main does not load: ${err.message}`);
+  },
+}));
 
 const HELP = `usage: tools/gate/verify-pr.sh <pull request number> [--recovery [--revert-depth N]] [--step-seconds N]
 

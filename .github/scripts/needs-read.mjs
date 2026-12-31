@@ -15,7 +15,7 @@ const RULES = [
   /(^|\/)(package(-lock)?\.json|package\.blood|\.npmrc|[^/]*\.lockb?|[^/]*-lock\.(json|yaml))$/i,
   /(^|\/)(build|bake)[^/]*\.(mjs|cjs|js|py|sh)$/i, // web/build-site.mjs and other builders
   /^arena\/(index\.js|loader\.mjs)$/i, // run by the site build, and by the real-engine test
-  /^arena\/(cli\.mjs|worker\.mjs|league\/(league|worker)\.mjs)$/i, // decide whether an Arena pull request passes, and play it
+  /^arena\/(cli\.mjs|worker\.mjs|scoring\/rules\.mjs|league\/(league|worker)\.mjs)$/i, // decide whether an Arena pull request passes, and play it
   /^web\/arena-(match|rounds|worlds|route)\.js$/i, // the match the league plays and scores
   /^(smoke\/|scenarios\/[^/]*\.mjs$)/i, // smoke test, scenario runner, rules and loader
   /(^|\/)test\/|\.test\.(mjs|cjs|js)$|_tests?\.blood$/i,

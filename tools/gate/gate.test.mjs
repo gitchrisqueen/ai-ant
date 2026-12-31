@@ -599,6 +599,19 @@ test("only recovery can bypass the gate's lost-changes check", (t) => {
   gate({ make, args: ["--recovery"], passes: true });
 });
 
+test("a league that does not load on main stops a new change, not the revert that repairs it", (t) => {
+  const main = git("rev-parse", "main");
+  t.after(() => {
+    git("reset", "--hard", main);
+    git("push", "--quiet", "--force", "origin", "main");
+  });
+  write(work, "arena/league/league.mjs", "BROKEN(\n");
+  git("commit", "-qam", "feat: a broken league");
+  git("push", "--quiet", "origin", "main");
+  assert.match(gate({ files: { "web/app.js": "// three\n" } }), /REFUSED: arena\/league\/league\.mjs of main does not load/);
+  gate({ make: () => git("revert", "--no-edit", "HEAD"), args: ["--recovery"], passes: true });
+});
+
 test("the gate refuses while stopped, or when the label cannot be read", () => {
   const files = { "web/app.js": "// three\n" };
   const stop = '[{"number":7}]';
