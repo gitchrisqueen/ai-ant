@@ -16,6 +16,7 @@ export const NEST_ANT_STRIDE = 5;
 // One predator: kind, x, y, heading, health 0 to 1, state, holders, eaten.
 export const CREATURE_STRIDE = 8;
 export const SPAWN_SPIDER = 6;
+export const SPAWN_BEETLE = 7;
 export const STATS_LEN = 20;
 // docs/contract.md, "Extra stats": 20 floats, or 23 when there is room.
 const STATS_LEN_EXTRA = 23;
@@ -477,6 +478,15 @@ function openInstance(mod) {
         new Float32Array(e.memory.buffer, ptr, 24).fill(0);
         if (!e.ant_read_stats(handle, 0, ptr, 24)) return 0;
         return new Float32Array(e.memory.buffer, ptr, 24)[23];
+      },
+
+      // Stat 26, key 40: ants of the colony that rivals have killed. 0 at peace.
+      readFightDeaths(colony) {
+        if (freed) return 0;
+        const ptr = ensureScratch(27 * 4);
+        new Float32Array(e.memory.buffer, ptr, 27)[26] = 0;
+        const count = e.ant_read_stats(handle, colony >>> 0, ptr, 27) >>> 0;
+        return count > 0 ? new Float32Array(e.memory.buffer, ptr, 27)[26] : 0;
       },
 
       // One byte per ant, in the order of readAnts.
