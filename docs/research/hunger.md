@@ -54,11 +54,23 @@ Pairs tried (reserve, slowest speed): 0.5 and 0.4, 0.15 or 0; 0.75 and 0.1; 1 an
 and 0.2; 2 and 0.4. The pair used is 1 and 0.1. The other two numbers, 0.9 and 0.15 for leaving the nest,
 were not changed.
 
+## What the page says
+
+"Well fed" from a share of 0.95, "Meals are a little smaller" from 0.75, "Short of food: ants are slowing
+down" from 0.3, and "Starving" below that. The limit of 0.75 was measured: in the key 37 runs on seeds 101 to
+105, the mean energy of the grown ants was 0.687 at a share of 0.70 to 0.75 and 0.710 at 0.75 to 0.80. Ants
+slow down under 0.70. Energy follows the share with a delay, and these numbers mix a falling and a rising share.
+
+Script for this and for the colony sizes: [`hunger-split-run.mjs`](hunger-split-run.mjs). All numbers:
+[`hunger-split.txt`](hunger-split.txt).
+
 ## Limits
 
-- Colonies are smaller than before: about half as many ants in the normal run. Both changes together make
-  this, the meal price of 1 and the new rule. They were not measured apart.
-- The share is often under 1 with no famine. So the page can say "Short of food" in a normal run.
+- Colonies are smaller than before. On seeds 101 to 105 with no famine, colony A had a mean of 1056 ants at
+  minute 30 under today's rules, 599 with a meal price of 1 alone, and 521 with key 37 too. So the meal price
+  takes 457 ants and the new rule 78. Single seeds differ much: seed 105 had 329 with the price alone and 699
+  with both.
+- The share is often under 1 with no famine. So the page can say "Meals are a little smaller" in a normal run.
 - Half of the ants of minute 10 die in about a minute, under today's rules too. So the 15% line leaves
   little time, and it was met with a slowest speed of 10%, not the 40% first planned.
 - Seed 12 slowed no sooner than half had died. Seed 19 grew again and then fell back by minute 30.
