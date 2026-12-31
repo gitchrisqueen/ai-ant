@@ -1076,7 +1076,7 @@ async function boot() {
   });
   if (loaded.isStandin) {
     for (const control of [...Object.values(visitInputs), visitsRestart, warBox]) control.disabled = true;
-    for (const b of toolBtns) if (b.dataset.tool === "spider" || b.dataset.tool === "beetle") b.disabled = true;
+    for (const b of toolBtns) if (b.dataset.tool === "beetle" || b.dataset.tool === "spider") b.disabled = true;
     document.getElementById("spider-off").textContent = NO_STANDIN;
   }
 
@@ -1300,7 +1300,8 @@ async function boot() {
   // A drag places food by time, and the other tools one brush radius apart. The circles then overlap,
   // so a fast wall has no gaps, and a long one does not use up the pieces a world can hold.
   function paintTo(point) {
-    if (state.tool === "spider" || state.tool === "beetle") return; // one click, one animal
+    if (state.tool === "spider") return; // one click, one spider
+    if (state.tool === "beetle") return;
     if (state.tool === "food") {
       if (performance.now() - lastPaintTime >= 45) paintAt(point);
       return;
@@ -1489,7 +1490,7 @@ async function boot() {
       cursor.x = clamp(cursor.x + arrow[0] * step, 0, camera.world.w);
       cursor.y = clamp(cursor.y + arrow[1] * step, 0, camera.world.h);
       revealCursor();
-      if (enterHeld && !["inspect", "spider", "beetle"].includes(state.tool)) {
+      if (enterHeld && state.tool !== "inspect" && state.tool !== "spider" && state.tool !== "beetle") {
         // A long step would leave gaps in a wall, so fill the way there. Food is placed once.
         const parts = state.tool === "food" ? 1 : Math.ceil(step / state.brushValue);
         for (let i = 1; i < parts; i++) {

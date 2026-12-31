@@ -162,18 +162,18 @@ export const SETTINGS = Object.freeze([
     id: "hunger", term: "hunger", name: "Hunger", kind: "world", key: 37,
     range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START, low: 0, high: 1,
     set: ONLY_PROGRAM,
-    means: "At 1, hungry ants slow down, and a short store makes every meal smaller.",
-    watch: "Watch how fast ants move when the store runs low.",
+    means: "At 1, ants with little energy walk slowly, and with little food stored each ant eats less.",
+    watch: "Look at how fast ants walk when little food is stored.",
     works: ["brood-food"],
   },
   {
     id: "war", term: "war", name: "Colonies at war", kind: "world", key: 40,
     range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START, low: 0, high: 1,
     controls: ["check-war"],
-    means: "At 1, ants of the two colonies that meet fight or run, by how bold they are. A bite injures, a second one "
-      + "kills. An injured ant goes home to heal. A searching ant inside the other nest takes food. "
-      + "With one colony it does nothing.",
-    watch: "Count the ants lost in fights under each colony.",
+    means: "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. "
+      + "With only one of the two, it cannot fight or carry, and it goes home slowly. An ant searching inside the other "
+      + "nest can carry food away from it. With one colony this does nothing.",
+    watch: "Look at the ants of the two colonies meet, and count the ants under each colony.",
     works: ["outside"],
   },
   {
@@ -394,10 +394,9 @@ export const SETTINGS = Object.freeze([
     id: "beetle", term: "beetle", name: "Beetle", kind: "tool", input: 10,
     range: null, above: 0, start: null, scope: WORLD, when: ANY,
     controls: ["beetle"],
-    means: "An attacker of the nest. It walks to a nest with 100 or more grown ants and eats brood. Bold ants hold it: "
-      + "each one slows it, and with 8 holding it cannot eat. It injures ants that hold it. Its numbers are choices "
-      + "of the model.",
-    watch: "Look at the nest it walks to, and read the text on the field.",
+    means: "It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it: each one slows it, "
+      + "and with 8 of them on it, it cannot eat. It bites the ants that hold it. Its numbers are choices of the model.",
+    watch: "Look at the nest it goes to, and read the text on the field.",
     works: ["spider-fight", "walking"],
   },
   {
