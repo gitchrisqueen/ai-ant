@@ -11,7 +11,7 @@
 - take `--seeds 101,102`, and use its own seeds without it;
 - finish within 120 minutes for each shard, and exit 0.
 
-[`shard.mjs`](shard.mjs) reads these three: `const { out, seeds, mine } = shardArgs();`, then `mine(jobs)`.
+The older scripts here do not take these arguments. [`shard.mjs`](shard.mjs) reads the three: `const { out, seeds, mine } = shardArgs();`, then `mine(jobs)`.
 
 ```bash
 gh workflow run measure.yml -f ref=BRANCH -f study=docs/research/NAME-run.mjs -f shards=8
