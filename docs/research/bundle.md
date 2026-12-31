@@ -53,7 +53,7 @@ Both readings miss the same lines and keep the same feature.
 
 - **Prices turn the order around.** With no feature on, the plan with everything at maximum wins: the best balanced plan
   is 21.3% behind it. With only prices on, that plan is no longer near the top. On the tuning seeds it scored 214 against
-  760 for the best balanced plan.
+  756 for the best balanced plan.
 - **The other six add little to prices.** With all on, the second reading gives 13.7%. With only prices it gives 12.9%.
 - **Alone, no other feature is enough.** Without prices, everything at maximum wins in every world we tried, also with
   the other six features on together. There the best balanced plan is 18.6% behind.
@@ -80,7 +80,9 @@ mkdir -p build/bundle && gunzip -c docs/research/bundle/test.jsonl.gz > build/bu
 node docs/research/bundle-run.mjs --report build/bundle/saved.jsonl
 ```
 
-This makes the report again from the saved matches, in seconds. It needs the engine named in
-[the plan](bundle-plan.md#cost-and-commands). The commands that play the matches are there too.
-All matches together took 39.3 CPU hours on a laptop that played 14 at a time. The plan had calculated 14.2 from a
+This makes the report again from the saved matches, in seconds. It needs Docker for `./dev wasm`, and the engine named in
+[the plan](bundle-plan.md#cost-and-commands). If today's engine is another one, build it at commit `f969e9f` and put
+`AI_ANT_WASM=<path to that ant.wasm>` in front of the `node` command.
+The commands that play the matches are there too.
+The search took 27.8 CPU hours and the test 11.5, on a laptop that played 14 matches at a time. The plan had calculated 14.2 from a
 short trial on a server.
