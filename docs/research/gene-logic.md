@@ -100,8 +100,8 @@ Designs only. Costs are calculated from this study's matches. One at a time, and
 **2. A patch that regrows more slowly the harder it is used.** *Each second a heap grows by a share of what is left, up to its first size.* Why: today one more ant
 outside never spoils the food for the rest. Then the best share outside would depend on how rich the world is, and on speed and scent, which decide how fast a patch
 is emptied. **Passes when** Main 1 and Main 2 both reach 10%. **Stopped by its first check:** the best share outside was 0.20 in a rich and in
-a poor world, with the rule and without ([result](patch-regrowth.md)). *Already given?* No. In Two harvests a food harms, but using it does not change it. Hunger makes the damage worse, so
-test it with hunger on.
+a poor world, with the rule and without ([result](patch-regrowth.md)).
+Hunger was on in that check.
 
 **3. Walking costs energy by speed.** *An ant outside uses more energy the faster it walks.* Why: speed with share outside is the largest pair today, and still only
 1.3%. The cost would tie speed to distance, time outside and the meal price. In a harvester ant the energy used rises with speed ([Lighton
