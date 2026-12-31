@@ -14,13 +14,26 @@ A new world has one queen in each colony: she lays every egg and workers never b
 | `arena-match.js`, `arena-view.js` | Arena sliders, watching a match, replaying a results file and match links |
 | `arena-rounds.js` | Four rounds per match, the table and the winner |
 | `arena-worlds.js`, `arena-route.js` | The four worlds, and the loads by gap in Two routes |
-| `renderer.js` | Draws the world with WebGL2 |
+| `renderer.js`, `gl.js` | Draws the world with WebGL2 |
+| `ground.js`, `food.js`, `ants.js`, `sheets.js` | What the renderer draws: ground and scent, food heaps, ants, and the baked ant pictures |
+| `camera.js`, `motion.js`, `labels.js`, `stroke.js` | The view and its zoom, smooth walking, the letters beside the nests, and dragging a tool |
+| `spider.js`, `visits.js` | The spider on the page, and the spiders that come by themselves |
+| `fights.js` | The beetle, colonies at war and injured ants |
+| `founding.js`, `family.js`, `family-view.js`, `nest-names.js` | A nest that splits, the family tree of nests, and what the nests are called |
+| `hunger.js`, `harvest.js` | How fed a colony is, in words, and the panel of Two harvests |
 | `nest.js`, `farm.js` | The panel for one nest, and the ant farm it draws while the ants dig, which every new colony does |
 | `farm3d.js` | Optional tilted 3D WebGL2 view of the ant farm slab, drawn from the same live nest data |
 | `nest-food.js` | The seeds in the nest's cells, and when to say there is no room for food |
 | `charts.js` | Population and food chart, and the numbers behind the trait bars |
 | `engine.js` | Loads the engine, or the stand-in when there is no module |
 | `standin.js` | JavaScript stand-in with the same exports. It does not reproduce the engine's hashes |
+| `recording.js`, `runlog.js`, `pending.js`, `link-notice.js` | Saving, reading and checking a recorded run, and what a shared link says |
+| `settings.mjs`, `settings-guide.js`, `settings-measured.js` | The list of all settings, the measured numbers, and the guide made from both |
+| `glossary.js` | The words the page uses, in one place |
+| `ai-setup.js` | Copies the instructions for an AI assistant and uses its answer |
+| `agent-tools.js` | Page tools for an AI agent in the browser ([docs/webmcp.md](../docs/webmcp.md)) |
+| `standings.js` | The league table in the Arena view |
+| `usage.js` | Counts a few actions and errors ([docs/usage-data.md](../docs/usage-data.md)) |
 | `strategist-apply.js` | Applies a strategist's answer and records the commands that took effect |
 | `home/` | The public home page, built at the site root. The simulation above is built under `simulation/` |
 | `build-site.mjs` | Writes `build/site/` and `build/ai-ant.html` |

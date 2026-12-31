@@ -2,6 +2,7 @@
 
 The lists behind [world-pressure.md](world-pressure.md), 2026-12-31. Verdicts are judgements unless a number is given.
 The numbers come from each feature's own note or issue.
+This is the state on that day. War, the beetle and new nests were built later.
 
 ## Which feature goes where
 

@@ -98,7 +98,7 @@
   "Four rounds": "Plays A against B, then B against A, then each colony alone. Only the first two rounds decide the winner.",
   "Match": "Two entries’ colonies in one world, sharing the food, for a set number of ticks.",
   "Score": "A colony that is alive beats one that has died out. If both live, the one that delivered more food wins. A win is 1 point, a draw 0.5.",
-  "Ticks": "How long a match lasts. 3600 ticks are two simulated minutes. The Arena box takes 300 to 36000.",
+  "Ticks": "How long a match lasts. 7200 ticks are four simulated minutes. The Arena box takes 300 to 36000.",
   "Most ants": "The most ants a match can hold, adults and young of both colonies together. The colony tab uses 20000.",
   "World settings in a link": "A link can carry scent fading, new food, mutation rate, temperature and who breeds.",
   "Link to a colony": "A web address that holds a colony, with its starting settings and your changes. Opening it runs the colony again. Only a short run fits.",
@@ -2727,13 +2727,13 @@
    "linkValues": [
     "ticks"
    ],
-   "means": "How long a match lasts. 3600 ticks are two simulated minutes. The Arena box takes 300 to 36000.",
+   "means": "How long a match lasts. 7200 ticks are four simulated minutes. The Arena box takes 300 to 36000.",
    "range": [
     1,
     108000
    ],
-   "start": 3600,
-   "rangeText": "1 to 108000. It starts at 3600.",
+   "start": 7200,
+   "rangeText": "1 to 108000. It starts at 7200.",
    "outside": "A value outside is refused.",
    "howToSet": null,
    "needs": null,

@@ -65,10 +65,8 @@ The counts are in PostHog's US cloud, in project 274123, in the account of the r
   the same as no visitors.
 - **Is the IP address discarded?** In the project's settings, open General and look at "IP data capture
   configuration" ([PostHog's guide](https://posthog.com/docs/privacy/data-collection)).
-- **Limits:** the account has 1,000,000 events a month free, shared by all its projects
-  ([PostHog's prices](https://posthog.com/pricing)). The use so far is at
-  <https://us.posthog.com/organization/billing>. Past that, PostHog charges for each event. With a billing limit it
-  [stops taking counts](https://posthog.com/docs/billing/limits-alerts) instead. The page works the same either way.
+- **Limits:** the counts have a monthly spending limit. When it is reached, PostHog
+  [stops taking counts](https://posthog.com/docs/billing/limits-alerts). The page works the same either way.
 
 ### Stop the counts, or change the key
 

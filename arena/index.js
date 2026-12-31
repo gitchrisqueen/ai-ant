@@ -45,7 +45,7 @@ export const DEFAULT_MATCH_OPTIONS = Object.freeze({
   width: 1024,
   height: 640,
   maxAnts: 5000,
-  ticks: 5400, // 180 simulated seconds (1 average adult lifespan)
+  ticks: 7200, // 240 simulated seconds, 2 average adult lives (docs/research/match-length.md)
   startingAdults: null,
   worldSettings: Object.freeze({}),
 });

@@ -444,8 +444,8 @@ export const SETTINGS = Object.freeze([
   },
   {
     id: "match-length", term: "ticks", name: "Ticks", kind: "link", link: ["ticks"],
-    range: [1, 108000], start: 3600, step: 1, outside: "refused", scope: "One Arena match", when: START,
-    means: "How long a match lasts. 3600 ticks are two simulated minutes. The Arena box takes 300 to 36000.",
+    range: [1, 108000], start: 7200, step: 1, outside: "refused", scope: "One Arena match", when: START,
+    means: "How long a match lasts. 7200 ticks are four simulated minutes. The Arena box takes 300 to 36000.",
     watch: "A longer match can end with another winner.",
     works: ["seed"],
   },
