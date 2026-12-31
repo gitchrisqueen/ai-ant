@@ -1,48 +1,121 @@
 # Genes as small rules, and world rules that touch each other
 
-Exploratory. Plan only: no match has been scored yet.
+Exploratory, 2026-12-31. Would small inherited rules make ants more dynamic and results more varied? Are the world's rules too rigid and too independent, so that
+strong numbers win alone? **Answer:**
 
-## Plan, written before the first match
+1. **One number decides most: the share of ants outside.** It is not "bigger wins": about 0.35 to 0.45 is best in most maps, more only when the food is far.
+2. **The numbers hardly need each other.** Pairs of numbers make 1.8% of all variance near the best setup.
+3. **The world does change the best share of ants outside, most clearly by how far the food is.** But the main line for it was missed.
+4. **One inherited "if" was tried, and it missed its lines.** It helped by 4.9%, and 5% was needed. It is not merged.
+5. **Next, try distance as a world of its own.** It needs no new rule.
 
-**Setting.** The four Arena worlds, 7,200 ticks, one colony alone on the left, keys 23, 24 and 25 at 1 (rules version 2).
-A score is `food^0.4 x size^0.4 x lives^0.2`, over the same for the default colony in the same world and seed, times 1000.
+## 1. What makes a score today (measured)
 
-**The numbers.** An entry may set 11. Under rules version 2 the brood share is ignored, and scent laid, trail and scent
-strength are only ever multiplied. So 8 are left: speed, sense distance, sense angle, turn, wander, scent pull, scent, outside.
+3,760 matches, 4.72 CPU hours ([plan](gene-logic-plan.md), [script](gene-logic-run.mjs), [every table](gene-logic.txt)). Share of the variance of the score, in percent:
 
-**Screen.** 192 setups spread evenly over the whole legal range (Latin hypercube), and 96 within 0.2 of the range around
-the best fixed setup of [strategies.md](strategies.md). All play all four worlds. 48 and 32 of them play a second seed,
-which gives the luck. A curve for each number and a product for each pair is fitted, and the variance is split.
+| Number | Whole range: alone | in pairs | with the world | Near the best: alone | in pairs | with the world |
+|---|---|---|---|---|---|---|
+| **Share outside** | **45.4** | 0.1 | **12.7** | **15.5** | 1.5 | **25.3** |
+| Speed | 5.5 | 0.3 | 4.2 | 3.3 | 1.5 | 0.8 |
+| Scent | 1.1 | 0.2 | 0.1 | 1.3 | -0.2 | 2.8 |
+| Scent pull | 1.2 | 0.3 | 1.2 | 0.1 | 0.1 | 1.7 |
+| Turn | 1.6 | 0.3 | 0.2 | 0.4 | 0.5 | 1.6 |
+| Wander | 1.4 | 0.3 | 2.8 | -0.1 | -0.2 | 0.3 |
+| Sense distance; sense angle | 0.6; 0.1 | 0.4; -0.1 | 0.0; 0.2 | 0.2; -0.1 | 0.2; 0.2 | 0.8; 0.2 |
+| **All numbers** | 56.9 | 1.0 | 26.5 | 20.7 | **1.8** | 31.5 |
+| The world alone; luck; not explained | 8.4; 1.3; 6.0 | | | 43.0; 5.4; -2.4 | | |
 
-**Search and proof.** One number at a time from the default colony, 4 other values, 2 seeds: this gives "every number at
-its best single value". A search: the 96 setups, 64 changed copies, about 20 finalists on 2 more seeds. The winners play 8 new seeds.
+A value just below 0 is an estimate of nothing. A pair counts in both its numbers, but once in "All numbers".
 
-| Question | Line, fixed now |
-|---|---|
-| One number wins | One number has a hand in at least 50% of the variance that the setup decides |
-| Too independent | Near the best setup, pairs and the world together make under 20% of the variance that the setup decides |
-| **Main 1.** Numbers need each other | The best setup beats every number at its best single value by at least 10%, 95% range above 0 |
-| **Main 2.** Worlds need their own setup | The best setup of one world, played in another, loses at least 10%, average of all 12 moves, 95% range above 0 |
+| Question | Result | Line | |
+|---|---|---|---|
+| One number wins | Share outside has a hand in 64.5% of what the setup decides, 82.1% near the best | 50% | **yes** |
+| Too independent | Pairs and the world make 64.7% of what the setup decides | under 20% | **no**, but read below |
+| **Main 1.** Best setup over every number at its best single value | 3.5% (0.5 to 6.6) | 10% | **MISS** |
+| **Main 2.** Best setup of one world, moved to another, loses | 7.8% (7.0 to 8.6) | 10% | **MISS** |
 
-Seeds 930001 to 930018. A pilot of an idea uses the same search, the same seeds and the same two main lines. Its details are
-fixed in this file before its first match.
+**"Not too independent" is not good news.** The 64.7% is nearly all "with the world", and most of that is one number, the share outside. The numbers themselves *are*
+too independent of each other: pairs make 1.8%, and Main 1 says the same. Our line put pairs and the world together, and so it hid this.
 
-## Plan of the pilot, written after the screen and before its first match
+**Big numbers do not win by themselves.** "Everything at maximum" scored 290 where the default colony got 994, under the same rules ([strategies.md](strategies.md)).
+From the default colony, a share outside of 0.10 / 0.35 / 0.60 / 0.85 gives 641 / 1000 / 831 / 606.
 
-The screen is today's engine only. Its first look (correlations, before any proof) shows the share of ants outside as the
-number that carries most of the score. So the inherited "if" goes there.
+### Checked afterwards, not in the plan: Far side is two worlds
 
-**The rule.** *If more hungry larvae wait without a nurse than I put up with, I stay in the nest, or go in when I pass it.*
-Gene 71 is how much an ant puts up with, 0 to 1, as the share of hungry larvae without a nurse in the last tick. Each ant
-adds up to 0.15 either way, fixed by its id, so sisters do not all turn at once. At 0 the rule is off, and founders have 0.
-Key 5 stays as the largest share of ants outside. No other rule changes.
+"With the world" was measured on one map for each world. On a second map, what was special to a world did not repeat: r = -0.02. Without Far side it did: r = 0.81.
+The reason is distance. In Far side the seed puts the food at one edge. The nearest heap is 107 to 135 units from the nest, or 417 to 438. Few ants outside is best
+for the near edge, many for the far edge. The best of 32 setups on a near map (0.30 outside) lost 44.6% on a far map. The best there (0.53) lost 19.6% on the near
+map. Luck makes both too large.
 
-**Arm "home".** The same search and proof as for today's engine, with this gene as a ninth number. The same two main lines
-decide. Two more, for the gene itself: the best setup with the gene scores at least 5% more than the best setup of today's
-engine on the same 8 proof seeds, 95% range above 0; and with the gene at 0 the hash is that of today's engine.
+So Main 2 averaged two opposite worlds as one. That may have hidden a real need for different setups. It stays a miss: this was seen after the proof. Also, one move,
+from Meadow to Two routes, loses 33.8%. Without it Main 2 is 5.5%.
 
-**Guess, before the run:** Main 1 can pass, because the gene is worth little until more ants may go out. Main 2 will
-probably miss, because a rule that adjusts itself should make one setup fit more worlds, not fewer.
+## 2. Which inherited "if" (question 2)
 
-**Change to the plan of the screen, made after its first table.** A second seed also makes a new map, so it can't show luck
-alone. The 32 near setups play once more on the same map with other dice (930009). That is the luck; the rest is the map.
+| | Real ants | Smallest change (judgement, except b) | In an Arena setup |
+|---|---|---|---|
+| **a. Reaction norm:** a trait shifts with what the ant feels | *Lasius niger* lays less trail when crowded: 5.6 times fewer ants marked it at the most crowded ([Czaczkes 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3627113), read). Harvester ant colonies did *not* differ in how returning ants send others out ([Gordon 2013](https://doi.org/10.1371/journal.pone.0063363), read) | 1 spare gene for each slope, 0 bytes for each ant, about 15 lines. Energy, crowding, age and load are there already | One more number, -1 to 1 |
+| **b. Threshold:** when to take up a task | Hungry *Lasius niger* scouts want 0.90 instead of 0.64 microlitres before they lay a trail ([Mailleux 2006](https://doi.org/10.1242/jeb.02461), read). In clonal raider ants, thresholds alone did not explain who does what ([Ulrich 2021](https://doi.org/10.1371/journal.pbio.3001269), read in large part) | **Built:** 1 gene, 0 bytes for each ant, 8 for each world, 29 lines | One more number, 0 to 1 |
+| **c. One rule from a fixed list** | No source found | 3 genes (sense, limit, act), about 50 lines. A mutation jumps to another rule, so small steps mean nothing | A choice. Format 2 has this for the colony: +4.2% ([strategies.md](strategies.md)) |
+| **d. Today's network** | No claim | None: 59 genes. It steers, but has no output for going out or staying in | 59 numbers. Not measured here |
+
+**We chose b,** because it acts on the one number that matters. The world's own unmet need switches it, not a script.
+
+**What failed before, and why this differs.** *Job switching* replaced the share outside, and its test could not show a gain ([jobs.md](../jobs.md)). This gene keeps
+the share as an upper limit and only holds ants back. *Two types of ant* gained 2.7% (3% needed) and *the queen's choice* 0.1% ([list](world-pressure-features.md)).
+Those changed who is born. This changes what a living ant does.
+
+### The pilot (measured): a miss
+
+| Line | Today | With the gene | Line | |
+|---|---|---|---|---|
+| Main 1 | 3.5% (0.5 to 6.6) | 8.0% (3.3 to 12.7) | 10% | **MISS** |
+| Main 2 | 7.8% (7.0 to 8.6) | 7.5% (4.6 to 10.4) | 10% | **MISS** |
+| Best with the gene over best of today, same 8 seeds | | 4.9% (1.7 to 8.0) | 5% | **MISS** |
+| Gene at 0 gives today's hash | | 292 of 292 matches | all | **PASS** |
+
+4.9% is a miss, and by our rule a mechanism that misses is not tuned until it passes. It gains about what the colony's own if-then rules gain (+4.2%, other seeds),
+so it may add little to them. Before the run we expected Main 1 to pass. It did not.
+
+**Not merged.** The engine part is commit [`3359a39`](https://github.com/gitchrisqueen/ai-ant/commit/3359a39d43129faecc16985b20e7e43aa2b148f2), and the arm `home` of
+the script needs an engine built from it. It is a prototype: 2 of its 161 unit tests fail, because they demand that gene 71 is 0, and `ant_hash` does not cover its
+new state.
+
+## 3. Which world rules change each other (question 3, read from the code)
+
+- **They meet in one place, the food store.** Body price, nurses, meal price and laying all take from it or wait for it.
+- **Nurses against foragers is the one strong pull.** An ant outside does not nurse. This is probably why one number decides (judgement).
+- **Many do not touch.** Walking fast costs no extra energy: speed is paid once, by the larva. A heap does not notice how hard it is used. Scent draws no spider.
+  Crowding only slows an ant by up to a fifth of its full speed setting.
+
+So yes, on this reading the rules are too separate. The study measured the numbers of a setup, not the rules one by one.
+
+## 4. Next, at most three
+
+Designs only. Costs are calculated from this study's matches. One at a time, and after the three features now being built.
+
+**1. Distance as a world of its own. No engine change.** *Far side becomes two worlds, "near edge" and "far edge".* Why: the best share outside turned round between
+them, and that share is the number that counts. **Passes when**, on 8 new seeds, the best setup of each edge loses at least 10% at the other edge, both ways, 95%
+range above 0. About 0.8 CPU hours. *Already given?* No. Two harvests changes which food is good, hunger and fights change what a mistake costs. None fixes the
+distance.
+
+**2. A patch that regrows more slowly the harder it is used.** *Each second a heap grows by a share of what is left, up to its first size.* Why: today one more ant
+outside never spoils the food for the rest. Then the best share outside would depend on how rich the world is, and on speed and scent, which decide how fast a patch
+is emptied. **Passes when** Main 1 and Main 2 both reach 10%. First a check of 80 matches: stop if the best share outside moves by less than 0.15 between a rich and
+a poor world. 0.1 CPU hours, then about 2.1. *Already given?* No. In Two harvests a food harms, but using it does not change it. Hunger makes the damage worse, so
+test it with hunger on.
+
+**3. Walking costs energy by speed.** *An ant outside uses more energy the faster it walks.* Why: speed with share outside is the largest pair today, and still only
+1.3%. The cost would tie speed to distance, time outside and the meal price. In a harvester ant the energy used rises with speed ([Lighton
+1993](https://doi.org/10.1242/jeb.181.1.49), abstract). **Passes when** Main 1 reaches 10% and pairs make at least 10% of what the setup decides near the best. About
+2.5 CPU hours. *Already given?* Half. Hunger lets low energy slow an ant, but speed does not use energy up. The two would form a loop, so do this last. The body
+price already charges for speed: the danger is that everybody only gets slower.
+
+**Left out:** strong scent that draws a spider (scent carries little of the score), illness in a crowded nest (Two harvests brings illness first), a rule from a
+list, more genes for slopes.
+
+**The strongest argument against this:** a visitor sees none of it. Two worlds that need two numbers may be a better contest and still not a more lively colony. And
+all of it is one colony alone: a rival may make the numbers need each other without any new rule.
+
+**Limits.** Eight proof seeds. A search of 161 setups does not find the best possible one; with the gene it had one number more to search. The gene was not switched
+off inside its own best setup, so the 4.9% is the gain of the whole setup.

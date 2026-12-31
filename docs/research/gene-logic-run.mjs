@@ -4,7 +4,8 @@
 //   node docs/research/gene-logic-run.mjs --stage screen --shard 0/3 --out build/gene-logic/a0.jsonl
 //   node docs/research/gene-logic-run.mjs --report            # reads every .jsonl in the folder, writes gene-logic.txt
 // Stages, in order, each needs all shards of the one before: screen and luck; then for each --arm: single, first, second,
-// finalists, proof. Exit 3: time is up (--minutes), run the same command again. The plan is in gene-logic.md.
+// finalists, proof. Exit 3: time is up (--minutes), run the same command again. The plan is in gene-logic-plan.md.
+// The arm "home" needs an engine with gene 71 (AI_ANT_WASM): see "Not merged" in gene-logic.md.
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -225,6 +226,41 @@ function proofText(played, arm) {
     ...IDS.map((from) => `| ${from} | ${IDS.map((to) => (from === to ? "" : text(range(loss(from, to))))).join(" | ")} |`), "",
     ...Object.entries(w).map(([n, x]) => `- ${n}: ${show(arm, x)}. Score ${Math.round(mean(S.map((s) => v(x, s))))}`), ""];
 }
+/** The two lines for the gene itself: worth 5% on the proof seeds, and no change to the world while it is 0. */
+function geneText(played) {
+  const [now, home] = ["today", "home"].map((arm) => winners(arm, played).all), S = SEEDS.proof;
+  const gain = range(S.map((s) => played.value("home", home, [s]) / played.value("today", now, [s]) - 1));
+  let same = 0, other = 0;
+  for (const [key, r] of played.map) {
+    const [arm, x, world, seed] = key.split("|"), off = arm === "today" && played.map.get(["home", `${x},0`, world, seed].join("|"));
+    if (off) { if (off.hash === r.hash) same++; else other++; }
+  }
+  return ["## The gene itself", "", `3. The best setup with the gene scores ${text(gain)} more than the best setup of today's engine: ${gain.mean >= 0.05 && gain.low > 0 ? "PASS" : "MISS"} (line 5%).`,
+    `4. With the gene at 0 the hash is that of today's engine in ${same} of ${same + other} matches played on both: ${same > 0 && other === 0 ? "PASS" : "MISS"}.`, ""];
+}
+/** Not in the plan: made after the proof was read, from the saved matches. It decides nothing. */
+function afterText(played) {
+  const xs = FIRST.today.slice(0, 32), S = SEEDS.proof, raw = (x, w, s) => played.raw("today", x, w, s);
+  const special = (seed, worlds) => { // what is left of a score without the setup's mean and the world's mean
+    const y = xs.map((x) => worlds.map((w) => played.score("today", x, w, seed))), c = worlds.map((_, j) => mean(y.map((q) => q[j])));
+    return y.flatMap((q) => q.map((v, j) => v - mean(q) - c[j] + mean(c)));
+  };
+  const alike = (a, b) => { const [p, q] = [mean(a), mean(b)]; return a.reduce((t, v, i) => t + (v - p) * (b[i] - q), 0) / (a.length - 1) / Math.sqrt(variance(a) * variance(b)); };
+  const maps = [SEEDS.search, SEEDS.repeat], pair = (worlds) => alike(...maps.map((m) => special(m, worlds))).toFixed(2);
+  const far = (seed) => Math.round(Math.min(...WORLDS.find((w) => w.id === "far-side").events(seed).filter((e) => e.kind === "food").map((e) => Math.hypot(e.x - NESTS[0].x, e.y - NESTS[0].y))));
+  const top = maps.map((m) => xs.reduce((a, x) => (raw(x, "far-side", m) > raw(a, "far-side", m) ? x : a)));
+  const lost = (i) => pc(1 - raw(top[i], "far-side", maps[1 - i]) / raw(top[1 - i], "far-side", maps[1 - i]));
+  const w = Object.fromEntries(Object.keys(ARMS).map((arm) => [arm, winners(arm, played)]));
+  const gain = (arm, s) => played.value(arm, w[arm].all, [s]) / played.value(arm, w[arm].alone, [s]) - 1;
+  const moves = (arm, s) => IDS.flatMap((from) => IDS.filter((to) => to !== from && !(from === "meadow" && to === "two-routes")).map((to) => 1 - played.score(arm, w[arm][from], to, s) / played.score(arm, w[arm][to], to, s)));
+  return ["## Checked afterwards, not in the plan", "",
+    `- 32 near setups on two maps. Does what is special to a world repeat? r = ${pair(IDS)} in all four worlds, ${pair(IDS.filter((id) => id !== "far-side"))} without Far side.`,
+    `- Far side, nearest heap in units, by seed: ${[SEEDS.screen, SEEDS.repeat, ...SEEDS.single, SEEDS.search, ...SEEDS.finalists, ...S].map((s) => `${s % 1000}: ${far(s)}`).join(", ")}.`,
+    `- Far side, the best of the 32 on map ${maps[0]} (outside ${top[0].at(-1)}) loses ${lost(0)}% on map ${maps[1]}. The best there (outside ${top[1].at(-1)}) loses ${lost(1)}% on the first. Best and loss come from the same matches, so luck makes these too large.`,
+    ...Object.keys(ARMS).map((arm) => `- Line 2, ${arm}, without the move from Meadow to Two routes: ${text(range(S.map((s) => mean(moves(arm, s)))))}.`),
+    `- Line 1, with the gene less without it, in points: ${text(range(S.map((s) => gain("home", s) - gain("today", s))))}.`,
+    `- Line 3 by world: ${IDS.map((id) => `${id} ${text(range(S.map((s) => played.score("home", w.home.all, id, s) / played.score("today", w.today.all, id, s) - 1)))}`).join("; ")}.`, ""];
+}
 function singleText(played, arm) {
   return [`## One number at a time, ${arm}`, "", `Score of the default colony with one number changed, mean of 2 seeds. Shares of the range: ${STEPS.join(", ")}.`, "",
     `| Number | ${IDS.join(" | ")} | all |`, `|---|${IDS.map(() => "---").join("|")}|---|`,
@@ -247,6 +283,8 @@ if (args.report) {
   part(() => varianceText(played, "Whole legal range, score", WIDE, wide("today"), SEEDS.screen, 48, null, 3, (x, w, s) => played.score("today", x, w, s)));
   part(() => varianceText(played, "Near the best known setup, score", FIRST.today, near("today"), SEEDS.search, 32, SEEDS.dice, 2, (x, w, s) => played.score("today", x, w, s)));
   for (const arm of arms) { part(() => singleText(played, arm)); part(() => proofText(played, arm)); }
+  part(() => geneText(played));
+  part(() => afterText(played));
   writeFileSync(here("gene-logic.txt"), out.join("\n"));
   console.log(out.join("\n"));
 } else {

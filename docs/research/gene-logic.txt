@@ -1,4 +1,4 @@
-Engines 0ff6ecbd43ed, e73359358ee9. 2218 matches, 1.56 CPU hours.
+Engines 0ff6ecbd43ed, e73359358ee9. 3760 matches, 4.72 CPU hours.
 
 ## Whole legal range, raw result
 
@@ -79,8 +79,73 @@ Score of the default colony with one number changed, mean of 2 seeds. Shares of 
 | scent | 1048 / 1026 / 1000 / 955 | 1034 / 1005 / 1000 / 942 | 857 / 958 / 1020 / 944 | 1009 / 987 / 971 / 938 | 987 / 994 / 998 / 945 |
 | outside | 728 / 1000 / 793 / 554 | 740 / 1000 / 778 / 561 | 531 / 1000 / 954 / 726 | 564 / 1000 / 801 / 582 | 641 / 1000 / 831 / 606 |
 
-(not played yet: today|0.381,0.276,0.409,0.625,0.301,0.873,0.168,0.411|meadow|930005)
+## Proof, today
 
-(not played yet: home|0.1,0.55,0.5,0.55,0.25,0.7,0.5,0.35,0|meadow|930003)
+1. The best setup beats every number at its best single value by 3.5% (0.5 to 6.6): MISS (line 10%).
+2. The best setup of one world, in another world, loses 7.8% (7.0 to 8.6), average of 12: MISS (line 10%).
+Not a line: a setup of its own in each world gains 3.0% (1.8 to 4.3) over the best single setup.
 
-(not played yet: home|0.32,0.256,0.319,0.595,0.058,0.509,0.22,0.534,0.768|two-routes|930005)
+| Best setup of | loses in meadow | loses in far-side | loses in two-routes | loses in feast |
+|---|---|---|---|---|
+| meadow |  | 5.9% (-1.9 to 13.8) | 33.8% (29.7 to 37.9) | 9.0% (7.0 to 11.0) |
+| far-side | 5.4% (4.6 to 6.1) |  | 5.7% (1.2 to 10.2) | 0.1% (-1.8 to 1.9) |
+| two-routes | 13.0% (12.2 to 13.8) | -1.8% (-13.0 to 9.3) |  | 4.9% (2.5 to 7.2) |
+| feast | 7.5% (6.8 to 8.1) | 2.7% (1.0 to 4.5) | 7.8% (3.7 to 11.8) |  |
+
+- all: speed 0.381, sense distance 0.276, sense angle 0.409, turn 0.625, wander 0.301, scent pull 0.873, scent 0.336, outside 0.411. Score 1091
+- alone: speed 0.35, sense distance 0.35, sense angle 0.6, turn 0.85, wander 0.6, scent pull 0.85, scent 1, outside 0.35. Score 1054
+- meadow: speed 0.422, sense distance 0.196, sense angle 0.832, turn 0.383, wander 0.262, scent pull 0.845, scent 0.042, outside 0.335. Score 987
+- far-side: speed 0.381, sense distance 0.276, sense angle 0.409, turn 0.625, wander 0.301, scent pull 0.873, scent 0.336, outside 0.411. Score 1091
+- two-routes: speed 0.538, sense distance 0.236, sense angle 0.621, turn 0.63, wander 0.125, scent pull 0.883, scent 0.53, outside 0.431. Score 1075
+- feast: speed 0.385, sense distance 0.424, sense angle 0.578, turn 0.693, wander 0.222, scent pull 0.76, scent 0.42, outside 0.393. Score 1071
+
+## One number at a time, home
+
+Score of the default colony with one number changed, mean of 2 seeds. Shares of the range: 0.1, 0.35, 0.6, 0.85.
+
+| Number | meadow | far-side | two-routes | feast | all |
+|---|---|---|---|---|---|
+| speed | 1012 / 1094 / 1000 / 888 | 990 / 1076 / 1000 / 896 | 644 / 878 / 1000 / 1004 | 839 / 998 / 1000 / 890 | 871 / 1011 / 1000 / 920 |
+| sense distance | 1055 / 1038 / 986 / 979 | 1055 / 1042 / 1003 / 959 | 973 / 1099 / 975 / 863 | 1002 / 987 / 988 / 960 | 1021 / 1041 / 988 / 940 |
+| sense angle | 1026 / 1013 / 1014 / 1003 | 1027 / 1028 / 1007 / 1012 | 889 / 973 / 1049 / 1021 | 985 / 980 / 1003 / 994 | 982 / 999 / 1019 / 1007 |
+| turn | 996 / 1016 / 1005 / 1008 | 981 / 1001 / 1014 / 1025 | 746 / 943 / 1070 / 1109 | 952 / 954 / 990 / 994 | 919 / 978 / 1020 / 1034 |
+| wander | 1006 / 1007 / 1014 / 1009 | 1015 / 1012 / 1022 / 994 | 994 / 1018 / 1036 / 929 | 1009 / 999 / 982 / 987 | 1006 / 1009 / 1014 / 980 |
+| scent pull | 1026 / 1016 / 1025 / 999 | 1022 / 1007 / 1030 / 1023 | 656 / 871 / 1000 / 1097 | 955 / 982 / 996 / 996 | 915 / 969 / 1013 / 1029 |
+| scent | 1048 / 1026 / 1000 / 955 | 1034 / 1005 / 1000 / 942 | 857 / 958 / 1020 / 944 | 1009 / 987 / 971 / 938 | 987 / 994 / 998 / 945 |
+| outside | 728 / 1000 / 793 / 554 | 740 / 1000 / 778 / 561 | 531 / 1000 / 954 / 726 | 564 / 1000 / 801 / 582 | 641 / 1000 / 831 / 606 |
+| stay-home gene | 1045 / 1078 / 1057 / 1010 | 1086 / 1088 / 1145 / 1003 | 886 / 1045 / 987 / 1000 | 863 / 852 / 957 / 986 | 970 / 1016 / 1036 / 1000 |
+
+## Proof, home
+
+1. The best setup beats every number at its best single value by 8.0% (3.3 to 12.7): MISS (line 10%).
+2. The best setup of one world, in another world, loses 7.5% (4.6 to 10.4), average of 12: MISS (line 10%).
+Not a line: a setup of its own in each world gains 4.5% (0.9 to 8.1) over the best single setup.
+
+| Best setup of | loses in meadow | loses in far-side | loses in two-routes | loses in feast |
+|---|---|---|---|---|
+| meadow |  | -1.5% (-3.6 to 0.7) | 12.3% (2.6 to 21.9) | 10.6% (6.4 to 14.9) |
+| far-side | 2.1% (1.2 to 3.0) |  | 8.2% (-1.2 to 17.6) | 10.1% (5.7 to 14.4) |
+| two-routes | 11.6% (11.2 to 11.9) | 10.1% (3.5 to 16.7) |  | 10.3% (7.0 to 13.6) |
+| feast | 2.4% (1.4 to 3.5) | 6.2% (3.8 to 8.6) | 7.9% (-0.0 to 15.9) |  |
+
+- all: speed 0.506, sense distance 0.222, sense angle 0.465, turn 0.639, wander 0.365, scent pull 1, scent 0.406, outside 0.537, stay-home gene 0.291. Score 1144
+- alone: speed 0.35, sense distance 0.35, sense angle 0.6, turn 0.85, wander 0.6, scent pull 0.85, scent 1, outside 0.35, stay-home gene 0.6. Score 1060
+- meadow: speed 0.455, sense distance 0.153, sense angle 0.455, turn 0.707, wander 0.103, scent pull 0.548, scent 0.396, outside 0.444, stay-home gene 0.448. Score 1125
+- far-side: speed 0.403, sense distance 0.153, sense angle 0.607, turn 0.707, wander 0.121, scent pull 0.548, scent 0.316, outside 0.444, stay-home gene 0.543. Score 1127
+- two-routes: speed 0.413, sense distance 0.247, sense angle 0.377, turn 0.681, wander 0.298, scent pull 0.867, scent 0.51, outside 0.439, stay-home gene 0.934. Score 1092
+- feast: speed 0.358, sense distance 0.363, sense angle 0.612, turn 0.829, wander 0.123, scent pull 0.632, scent 0.66, outside 0.488, stay-home gene 0.002. Score 1140
+
+## The gene itself
+
+3. The best setup with the gene scores 4.9% (1.7 to 8.0) more than the best setup of today's engine: MISS (line 5%).
+4. With the gene at 0 the hash is that of today's engine in 292 of 292 matches played on both: PASS.
+
+## Checked afterwards, not in the plan
+
+- 32 near setups on two maps. Does what is special to a world repeat? r = -0.02 in all four worlds, 0.81 without Far side.
+- Far side, nearest heap in units, by seed: 1: 438, 2: 419, 3: 110, 4: 119, 5: 118, 6: 433, 7: 123, 11: 438, 12: 121, 13: 421, 14: 132, 15: 135, 16: 107, 17: 121, 18: 417.
+- Far side, the best of the 32 on map 930005 (outside 0.298) loses 44.6% on map 930002. The best there (outside 0.527) loses 19.6% on the first. Best and loss come from the same matches, so luck makes these too large.
+- Line 2, today, without the move from Meadow to Two routes: 5.5% (4.7 to 6.2).
+- Line 2, home, without the move from Meadow to Two routes: 7.1% (4.7 to 9.5).
+- Line 1, with the gene less without it, in points: 4.4% (0.7 to 8.2).
+- Line 3 by world: meadow 6.1% (3.7 to 8.6); far-side 11.4% (2.5 to 20.3); two-routes -0.0% (-7.0 to 6.9); feast 2.3% (-5.3 to 9.9).
