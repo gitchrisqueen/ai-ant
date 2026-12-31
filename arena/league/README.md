@@ -19,13 +19,40 @@ it changed from 2 when every match moved to rules 2, and older results do not co
 A match is the one of [the Arena page](../../web/arena-rounds.js): four worlds, and in each world the two setups play
 twice, once on each side. In a world, the better of food, colony size and long lives over both sides wins; closer than
 2% is a draw. Whoever wins more worlds wins the match. The page also plays each setup alone. Those rounds never decide
-a match, so the league does not play them.
+a match. The league plays solo rounds only for the [five tasks](#five-tasks).
 
 Before anything is ranked, the played rounds are compared with the schedule: each seed, world and side exactly once.
 A missing or doubled round stops the run and is named.
 
 Every result names the engine (its SHA-256) and the league's rules number. Results that differ in either are never
 ranked together.
+
+## Five tasks
+
+One setup plays alone, on the left, with rules 2. A clock counts whole seconds until the colony reaches a goal.
+Less time is better. The times are [in one module](../../web/arena-tasks.js), and [the thesis](../../docs/research/thesis.md)
+says why these five.
+
+| Task | World | The clock stops when |
+|---|---|---|
+| Haul | Far side | 300 loads are home |
+| Gather | Meadow | 1,100 loads are home |
+| Grow | Meadow | 210 ants are alive |
+| New way | Two routes | 100 loads came home through the far gap. The clock starts when the near gap closes |
+| Lean times | Feast and famine | 690 loads are home |
+
+A goal may not be reached, also because the colony died out. Then all the time there was counts.
+The row says how many seeds reached the goal, and "not in time" if none did.
+
+Each task has its own ranking. It goes from the fastest mean time down. A setup shares the place of the leader of
+its group. It opens a new place only when it is clearly slower than that leader: the 95% range of the difference,
+paired by seed (Student's t), does not include zero. The new place is its position in the list.
+
+The five times are never added up. They decide no match and change no rating.
+
+`standings` writes the rankings to `tasks` in `standings.json` and below the match table in `STANDINGS.md`.
+`play` shows the five times of a new entry beside those of `house/default-rules`, on the pull request's 3 seeds.
+That is a first look, not a rank.
 
 ## Entries
 
@@ -55,6 +82,7 @@ Near copies are allowed. A setup that differs by a very small number is a new se
 ## Limits of one entry pull request
 
 - At most 10 opponents and 3 seeds: 30 matches, which are 240 rounds.
+- The five tasks add 24 solo rounds: the new entry and `house/default-rules`, 4 worlds, 3 seeds.
 - Opponents are the top of `standings.json`, then the setups in `arena/entries/`, then other entries by folder and file name.
   A `standings.json` made by another engine or rules number, or with one bad row, is ignored.
 
@@ -63,11 +91,12 @@ Near copies are allowed. A setup that differs by a very small number is a new se
 Run `standings` by hand after entries are merged, and commit the two files by pull request. Nothing runs it on a timer.
 It plays every match again each time, so results of two engines are never mixed. The same code, entries and engine
 and date give the same bytes (`--date` sets it). It has no result cache, and each pair of setups plays 10 matches
-(80 rounds), so the work grows with the square of the number of setups.
+(80 rounds), so the work grows with the square of the number of setups. The five tasks add 40 solo rounds for each
+setup.
 
 A setup is shown as `login/name`. The `name`, `author` and `notes` in its file are never printed or written.
 
-The Arena view of the site shows `standings.json` under "Standings".
+The Arena view of the site shows `standings.json` under "Standings", with the five task rankings.
 
 ## How an AI is named
 

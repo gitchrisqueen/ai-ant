@@ -204,6 +204,7 @@ export function readSetups(root = ROOT) {
 // The worlds and the scoring are the Arena page's own. They are loaded only to play, because `check` in CI
 // runs from a copy of arena/ alone.
 const pageRules = () => Promise.all([import("../../web/arena-rounds.js"), import("../../web/arena-worlds.js")]);
+const pageTasks = () => import("../../web/arena-tasks.js");
 
 /** Every round of the pairs: each seed, each world, and each setup once on each side. */
 export function schedule(pairs, seeds, worlds) {
@@ -270,15 +271,8 @@ function matchesOf(rows, { tally, matchWinner }) {
   });
 }
 
-/** Plays each pair's rounds on `jobs` threads, checks them against the schedule, and returns the matches. */
-export async function playPairs(pairs, seeds, engine, { jobs = 2, fake = false, root = ROOT } = {}) {
-  const [{ tally, matchWinner }, { WORLDS }] = await pageRules();
-  const byId = new Map(pairs.flat().map((setup) => [setup.id, setup.entry]));
-  const planned = schedule(pairs.map(([a, b]) => [a.id, b.id]), seeds, WORLDS.map((w) => w.id));
-  const list = planned.map((round, index) => {
-    const right = round.left === round.a ? round.b : round.a;
-    return { index, ...round, entries: [byId.get(round.left), byId.get(right)] };
-  });
+/** Plays a list of rounds on `jobs` threads and returns their rows in the order of the list. */
+async function onThreads(list, engine, { jobs, fake, root }) {
   const count = Math.max(1, Math.min(jobs, list.length));
   const parts = await Promise.all(
     Array.from({ length: count }, (_, k) =>
@@ -298,7 +292,39 @@ export async function playPairs(pairs, seeds, engine, { jobs = 2, fake = false, 
       }),
     ),
   );
-  const rows = parts.flat().sort((a, b) => a.index - b.index);
+  return parts.flat().sort((a, b) => a.index - b.index);
+}
+
+/**
+ * Every setup alone in every world of the five tasks, on every seed. Returns, for each setup in the order given,
+ * one `{ taskId: { time, reached } }` for each seed.
+ */
+export async function playAlone(setups, seeds, engine, { jobs = 2, fake = false, root = ROOT } = {}) {
+  const { TASKS } = await pageTasks();
+  const worlds = [...new Set(TASKS.map((task) => task.world))];
+  const list = setups.flatMap(({ id, entry }) =>
+    seeds.flatMap((seed) => worlds.map((world) => ({ id, entry, seed, world }))),
+  ).map((job, index) => ({ index, ...job }));
+  const rows = await onThreads(list, engine, { jobs, fake, root });
+  const whole = rows.length === list.length && rows.every((row, i) =>
+    row.index === i && row.moduleSha256 === engine.sha256 && row.rules === LEAGUE_RULES);
+  if (!whole) throw new Error("Not ranked. A solo round is missing or came from another engine or rules number.");
+  return setups.map((_, s) => seeds.map((__, n) => {
+    const from = (s * seeds.length + n) * worlds.length;
+    return Object.assign({}, ...rows.slice(from, from + worlds.length).map((row) => row.times));
+  }));
+}
+
+/** Plays each pair's rounds on `jobs` threads, checks them against the schedule, and returns the matches. */
+export async function playPairs(pairs, seeds, engine, { jobs = 2, fake = false, root = ROOT } = {}) {
+  const [{ tally, matchWinner }, { WORLDS }] = await pageRules();
+  const byId = new Map(pairs.flat().map((setup) => [setup.id, setup.entry]));
+  const planned = schedule(pairs.map(([a, b]) => [a.id, b.id]), seeds, WORLDS.map((w) => w.id));
+  const list = planned.map((round, index) => {
+    const right = round.left === round.a ? round.b : round.a;
+    return { index, ...round, entries: [byId.get(round.left), byId.get(right)] };
+  });
+  const rows = await onThreads(list, engine, { jobs, fake, root });
   checkSchedule(planned, rows, engine.sha256);
   return matchesOf(rows, { tally, matchWinner });
 }
@@ -358,6 +384,7 @@ export async function playEntry(id, { root = ROOT, jobs = 2, fake = false } = {}
     return row;
   });
   const sum = (key) => rows.reduce((total, row) => total + row[key], 0);
+  const times = await timesTable(mine, setups, engine, { jobs, fake, root });
   return [
     `### Arena: ${id}`,
     "",
@@ -377,7 +404,50 @@ export async function playEntry(id, { root = ROOT, jobs = 2, fake = false } = {}
     `Total: ${sum("wins")} won, ${sum("draws")} drawn, ${sum("losses")} lost. ` +
       "A few matches are a first look, not a rank.",
     "",
+    ...times,
   ].join("\n");
+}
+
+const oneDecimal = (n) => `${Math.round(n * 10) / 10}`;
+
+/** The five times of a new entry beside those of the default colony, on the pull request's seeds. */
+async function timesTable(mine, setups, engine, options) {
+  const { TASKS } = await pageTasks();
+  const base = setups.house.find((setup) => setup.id === `${HOUSE}/default-rules`);
+  const both = base ? [mine, base] : [mine];
+  const runs = await playAlone(both, PULL_REQUEST_SEEDS, engine, options);
+  const cell = (seeds, id) => {
+    const reached = seeds.filter((times) => times[id].reached).length;
+    const time = `${oneDecimal(mean(seeds.map((times) => times[id].time)))} s`;
+    if (reached === seeds.length) return time;
+    return `${reached ? time : "not in time"} (${reached ? "not in time: " : ""}${reached} of ${seeds.length} reached)`;
+  };
+  return [
+    "#### Five tasks, alone",
+    "",
+    `Each setup plays alone: seeds ${PULL_REQUEST_SEEDS.join(", ")}. Mean seconds, and less is better. ` +
+      "A time not reached counts as all the time there was.",
+    "",
+    `| Task | ${both.map((setup) => setup.id).join(" | ")} |`,
+    `|---|${both.map(() => "---|").join("")}`,
+    ...TASKS.map((task) => `| ${task.name} | ${runs.map((seeds) => cell(seeds, task.id)).join(" | ")} |`),
+    "",
+    "Three seeds are a first look, not a rank. The five times are never added up, and they decide no match.",
+    "",
+  ];
+}
+
+/** The five rankings, each on its own, for standings.json. */
+async function taskRankings(setups, seeds, engine, options) {
+  const { TASKS, ranking } = await pageTasks();
+  const runs = await playAlone(setups, seeds, engine, options);
+  return TASKS.map(({ id, name, world, goal }) => ({
+    id,
+    name,
+    world,
+    goal,
+    rows: ranking(setups.map((setup, s) => ({ entry: setup.id, times: runs[s].map((times) => times[id]) }))),
+  }));
 }
 
 function defaultsVersion(root) {
@@ -397,6 +467,7 @@ export async function standings({ root = ROOT, jobs = 2, fake = false, seeds = S
   const byId = new Map(all.map((setup) => [setup.id, setup]));
   const [, { WORLDS, WORLD_WIDTH, WORLD_HEIGHT, WORLD_TICKS }] = await pageRules();
   const worlds = WORLDS.map((w) => w.id);
+  const tasks = await taskRankings(all, seeds, engine, { jobs, fake, root });
   const data = {
     date: made,
     engine: {
@@ -428,6 +499,7 @@ export async function standings({ root = ROOT, jobs = 2, fake = false, seeds = S
       meanFood: r.meanFoodDelivered,
       madeWith: byId.get(r.name).madeWith,
     })),
+    tasks,
   };
   const table = [
     "# Arena league standings",
@@ -457,8 +529,43 @@ export async function standings({ root = ROOT, jobs = 2, fake = false, seeds = S
     "",
     "The range is the places a setup cannot be told apart from, pair by pair. `house/` setups ship with the Arena.",
     "",
+    ...(await taskTables(tasks, seeds)),
   ].join("\n");
   return { json: `${JSON.stringify(data, null, 2)}\n`, markdown: table };
+}
+
+/** The five rankings as Markdown: one short table for each task. */
+async function taskTables(tasks, seeds) {
+  const { TASKS } = await pageTasks();
+  return [
+    "## Five tasks, each ranked by time",
+    "",
+    `Each setup played alone, on seeds ${seeds.join(", ")}. Seconds are the mean over the seeds, and less is better. ` +
+      "A time not reached counts as all the time there was.",
+    "The five times are never added up, and they decide no match.",
+    "",
+    ...tasks.flatMap(({ id, name, rows }) => {
+      const first = rows.filter((row) => row.place === 1);
+      const mark = first.some((row) => row.reached > 0) ? (first.length > 1 ? "shared fastest" : "fastest") : "";
+      return [
+        `### ${name}`,
+        "",
+        TASKS.find((task) => task.id === id).text,
+        "",
+        "| Place | Entry | Seconds | Reached |",
+        "|---|---|---|---|",
+        ...rows.map(({ place, entry, seconds, reached }) => {
+          const time = reached ? oneDecimal(seconds) : "not in time";
+          const at = place === 1 && mark ? `${place} (${mark})` : `${place}`;
+          return `| ${at} | ${entry} | ${time} | ${reached} of ${seeds.length} |`;
+        }),
+        "",
+      ];
+    }),
+    "Setups share a place when the difference is smaller than the noise between the seeds " +
+      "(95% range of the difference from the leader of the group, paired by seed).",
+    "",
+  ];
 }
 
 const USAGE = `Usage, from the repository root. play and standings need build/ant.wasm (./dev wasm).
