@@ -183,7 +183,7 @@ test "ant_set_founder rejects bad input, clamps, refuses after step, commutes wi
     ok_g[1] = 3.5f32
     ok_g[8] = -10.0f32
     ok_g[9] = 10.0f32
-    ok_g[69] = 2.0f32
+    ok_g[68] = 2.0f32
     assert ant_set_founder(h, 0u32, ok_g)
 
     let ants = Vec.filled<f32>(8u64, 0.0f32)
@@ -195,7 +195,7 @@ test "ant_set_founder rejects bad input, clamps, refuses after step, commutes wi
     assert got[1] == 1.0f32
     assert got[8] == -4.0f32
     assert got[9] == 4.0f32
-    assert got[69] == 0.0f32
+    assert got[68] == 0.0f32
 
     // Refused after the first step.
     assert ant_step(h, 1u32) == 1u32

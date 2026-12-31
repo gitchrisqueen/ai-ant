@@ -88,7 +88,7 @@ test "foreign scent: gene 67 is inherited, 0 stays 0, and it moves no other numb
     assert child[67] == 0.0f32
 }
 
-test "foreign scent: founder genes keep gene 67 between -1 and 1, and genes 69 to 71 at 0" {
+test "foreign scent: founder genes keep gene 67 between -1 and 1, and genes 68 to 71 at 0" {
     let genes = Vec.filled<f32>(72u64, -3.0f32)
     let h = ant_new(3u32, 256u32, 160u32, 40u32, 2u32, 0u32, 0u32)
     assert ant_set_founder(h, 1u32, genes)
@@ -96,7 +96,7 @@ test "foreign scent: founder genes keep gene 67 between -1 and 1, and genes 69 t
     assert ant_read_queen(h, 1u32, mut out) == 1u32
     for s in 0u64..3u64 {
         assert out[s * 72u64 + 67u64] == -1.0f32
-        for k in 69u64..72u64 {
+        for k in 68u64..72u64 {
             assert out[s * 72u64 + k] == 0.0f32
         }
     }

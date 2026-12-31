@@ -7,16 +7,15 @@ import { createMotion } from "./motion.js";
 import { SETTINGS } from "./recording.js";
 
 test("off adds no key, and the seed picks the food that harms", () => {
-  assert.deepEqual(harvestKeys({ on: false, learn: true }, 5), {});
-  assert.deepEqual(harvestKeys({ on: true, learn: true }, 4), { 38: 1, 39: 1 });
-  assert.deepEqual(harvestKeys({ on: true, learn: false }, 5), { 38: 2 });
+  assert.deepEqual(harvestKeys({ on: false }, 5), {});
+  assert.deepEqual(harvestKeys({ on: true }, 4), { 38: 1 });
+  assert.deepEqual(harvestKeys({ on: true }, 5), { 38: 2 });
 });
 
 test("a recording keeps its own harvest keys and no others", () => {
-  assert.deepEqual(pickHarvestKeys({ 1: 0.5, 35: 60, 38: 2, 39: 1 }), { 38: 2, 39: 1 });
+  assert.deepEqual(pickHarvestKeys({ 1: 0.5, 35: 60, 38: 2 }), { 38: 2 });
   assert.deepEqual(pickHarvestKeys({ 1: 0.5 }), {});
   assert.equal(SETTINGS[38].missing, 0);
-  assert.equal(SETTINGS[39].startOnly, true);
 });
 
 test("the panel says ill from a quarter of hurt ants, and the share of good loads", () => {
