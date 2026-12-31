@@ -121,7 +121,8 @@ ref does not count. The job summary names the head and the base. Check the branc
   renaming an existing test or fixture needs its own pull request, merged first.
 - `tools/release/published.txt` changes with the product change that adds or removes the published file.
 - While an issue labelled `stop` is open, nothing merges but a proven pure revert (`--recovery`). The release
-  workflow then releases nothing new. A run for a named tag does not ask, so a rollback still works.
+  workflow then releases nothing new but a pure revert of the newest release, and a run for a named tag deploys
+  only the last good release, so a rollback still works.
   A revert also needs the `Replaces:` line for CI. Only the gate's `--recovery` is exempt. It takes nothing but a
   pure revert of one commit, and looks at the last 50 commits of `main`; `--revert-depth N` looks further. The gate
   runs the copy of its checks that is on `main`, so a broken check there is undone with `--recovery` as well.

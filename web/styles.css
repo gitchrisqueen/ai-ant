@@ -63,6 +63,8 @@ body {
   line-height: 1.45;
   min-height: 100%;
   overflow-x: clip;
+  /* A pull down at the top would reload the page and lose the colony */
+  overscroll-behavior-y: contain;
 }
 
 :focus-visible {
@@ -1915,6 +1917,11 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
   box-shadow: 0 0 0 2px var(--bg);
   background: radial-gradient(circle, var(--focus) 0 2px, transparent 3px);
   pointer-events: none;
+}
+
+/* The line under Settings that says what is counted */
+.usage-note a {
+  color: inherit;
 }
 
 .licence-link {

@@ -16,6 +16,7 @@ import {
   MAX_RESULTS_BYTES,
 } from "./arena-match.js";
 import { padScent } from "./arena-worlds.js";
+import { usage } from "./usage.js";
 
 // Average starting genes from core/brain.blood (FOUNDER_TRAITS and FOUNDER_WEIGHTS)
 // and starting colony settings from core/world.blood (keys "5" and "7").
@@ -266,6 +267,7 @@ export function mountArenaViewer(page) {
           el("watch-verdict").textContent = verdict.text;
           el("watch-verdict").dataset.same = verdict.same;
         }
+        counted(true);
         page.finish();
       }
       // The status is read aloud, so it changes only when it says something new.
@@ -273,7 +275,9 @@ export function mountArenaViewer(page) {
     };
     const watch = createWatch(arena, engine, a, b, plain, onStep);
     current?.watch.cancel();
-    current = { watch, a, b, spec, recorded, engine, world, note };
+    current?.counted(false);
+    const counted = usage.match([a, b]);
+    current = { watch, a, b, spec, recorded, engine, world, note, counted };
     // The field marks its two sides A and B, whichever setup stands there.
     el("watch-swapped").textContent = letters[0] === "B" ? "The setups have swapped sides: on the field, the nest marked A runs setup B." : "";
     el("watch-verdict").textContent = warning || (recorded ? "Replaying a recorded match. At the end the page says whether it went the same way." : "");
@@ -302,6 +306,7 @@ export function mountArenaViewer(page) {
     if (!current) return;
     page.hideMatch();
     current.watch.cancel();
+    current.counted(false);
     current = null;
     bar.classList.add("hidden");
     foot.classList.add("hidden");

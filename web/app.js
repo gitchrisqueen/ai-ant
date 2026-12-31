@@ -33,10 +33,12 @@ import { wipeNote } from "./settings-guide.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { createColonyEnd } from "./colony-end.js";
 import { createSpiderWatch, NO_STANDIN } from "./spider.js";
+import { createVisitControls, LIVING_VISITS, pickVisitKeys, visitKeys, visitsOf } from "./visits.js";
 import { mountAiSetup } from "./ai-setup.js";
 import { mountRounds } from "./arena-rounds.js";
 import { GENE_LABELS, drawPopulationChart, createKinds, drawRecoveryChart } from "./charts.js";
 import { createNestView } from "./nest.js";
+import { usage } from "./usage.js";
 
 const TICK_MS = 1000 / 30;
 const MAX_FRAME_SIM_MS = 22;
@@ -178,6 +180,8 @@ async function boot() {
     // The engine's own defaults (core/world.blood). Keys 5 to 7 are set on colony A only, so any
     // other number here would start the two colonies unequal.
     keys: startKeys(),
+    visits: { ...LIVING_VISITS }, // the visitor's choice for a new colony: keys 34 to 36
+    fileVisits: null, // a recording's own keys 34 to 36, for the world it is about to make
     // Colony B's scent strength. Only a loaded recording can change it.
     scentB: 1.0,
     dig: true, // what the world on screen does, for the nest panel's button
@@ -256,6 +260,8 @@ async function boot() {
   function createFreshWorld(customStartAdults, dig = !loaded.isStandin) {
     // A recording's own start keys, or nothing for a new colony
     const saved = typeof dig === "object" ? dig : null;
+    const fromFile = state.fileVisits; // for this one world
+    state.fileVisits = null;
     endFastStart();
     if (state.watch) return state.watch.restart(); // R restarts the match on the field
     // At boot there is no world yet, and the address may hold the link that is about to be opened
@@ -273,14 +279,20 @@ async function boot() {
       brain0: state.brain0,
       brain1: state.brain1,
       adults: customStartAdults ?? state.startAdults,
-      // The stand-in engine knows none of the hunger keys
-      keys: loaded.isStandin && !saved ? withNest(state.keys, dig) : withLiving(withNest(state.keys, dig), saved),
+      // The stand-in engine knows neither the spider nor the hunger keys
+      keys: {
+        ...(loaded.isStandin && !saved ? withNest(state.keys, dig) : withLiving(withNest(state.keys, dig), saved)),
+        ...(loaded.isStandin ? {} : fromFile ?? visitKeys(state.visits)),
+      },
     };
     const w = buildWorld(engine, start, worldSize());
     if (!w) {
       throw new Error("Engine failed to create world.");
     }
     state.dig = start.keys[21] === 1; // a file without the key was made without digging
+    const visits = fromFile ? visitsOf(fromFile) : state.visits;
+    visitControls.show(visits);
+    spiders.expect(w, { visits: !loaded.isStandin && visits.on, range: visits.range });
     state.replay = null;
     showTips(); // a restart during a replay brings the first steps back
     // What was said about the last world goes with it. The stand-in's line says why loading is off, and stays.
@@ -1025,7 +1037,26 @@ async function boot() {
     said: document.getElementById("spider-said"),
     maxAnts: maxAntsCap,
   });
+  const byId = (id) => document.getElementById(id);
+  const visitInputs = {
+    on: byId("check-visits"), first: byId("slider-key-35"), every: byId("slider-key-36"), range: byId("slider-key-34"),
+  };
+  const visitControls = createVisitControls(
+    visitInputs,
+    { first: byId("val-key-35"), every: byId("val-key-36"), range: byId("val-key-34") },
+    (choice) => {
+      state.visits = choice; // for the next colony: the engine takes these keys only before the first step
+    },
+  );
+  const visitsRestart = byId("btn-visits-restart");
+  visitsRestart.addEventListener("click", () => {
+    if (!takeSeed()) return;
+    createFreshWorld();
+    sheetStatus.textContent = "";
+    requestAnimationFrame(() => (sheetStatus.textContent = "The colony restarted with these spiders."));
+  });
   if (loaded.isStandin) {
+    for (const control of [...Object.values(visitInputs), visitsRestart]) control.disabled = true;
     for (const b of toolBtns) if (b.dataset.tool === "spider") b.disabled = true;
     document.getElementById("spider-off").textContent = NO_STANDIN;
   }
@@ -1211,6 +1242,7 @@ async function boot() {
     // Removing counts only when there were ants to remove
     const missed = ok && removes && state.world.readAnts(antsBuf) >= ants;
     if (ok && !missed) toolUsed(state.tool);
+    if (ok && !missed) usage.tool(state.tool);
     return missed ? "missed" : ok;
   }
 
@@ -1576,6 +1608,7 @@ async function boot() {
     for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
     showStart(saved.start);
     const address = location.href;
+    state.fileVisits = pickVisitKeys(saved.start.keys);
     createFreshWorld(saved.start.adults, saved.start.keys); // the keys the file holds, no others
     if (keepAddress) history.replaceState(null, "", address); // it still names this colony
     state.run.strategists = saved.strategists;
@@ -2190,6 +2223,7 @@ async function boot() {
       arenaControls.classList.add("hidden");
       arenaSetupPromise ??= (async () => {
         const presets = await loadArenaPresets(mod);
+        usage.shipped(presets);
         for (const [sel, ta, defIdx] of [
           [arenaSelA, arenaJsonA, 0],
           [arenaSelB, arenaJsonB, Math.min(1, presets.length - 1)],
@@ -2272,6 +2306,8 @@ async function boot() {
           };
 
           btnArenaRun.disabled = btnArenaWatch.disabled = true;
+          const counted = usage.match([entryA, entryB]);
+          let ended = false;
           arenaRounds.wait(true);
           btnArenaCancel.classList.remove("hidden");
           arenaOutput.classList.remove("hidden");
@@ -2318,6 +2354,7 @@ async function boot() {
               arenaProgress.textContent = `${ticks} / ${ticks} ticks (100%)`;
             }
 
+            ended = true;
             arenaOutput.textContent = JSON.stringify(
               result,
               (_k, v) => (typeof v === "bigint" ? `0x${v.toString(16)}` : v),
@@ -2330,6 +2367,7 @@ async function boot() {
             arenaProgress.textContent = "Match failed.";
             arenaOutput.textContent = `Match failed: ${err && err.message ? err.message : String(err)}`;
           } finally {
+            counted(ended);
             activeArenaCancel = null;
             btnArenaRun.disabled = btnArenaWatch.disabled = loaded.isStandin;
             arenaRounds.wait(false);
@@ -2399,6 +2437,7 @@ async function boot() {
   }
 
   function switchMode(mode) {
+    if (mode === "arena") usage.opened("arena");
     // An Arena match keeps running behind the glossary
     if (mode !== "arena" && mode !== "glossary") {
       if (typeof activeArenaCancel === "function") activeArenaCancel();
@@ -2589,6 +2628,7 @@ async function boot() {
   // A fault leaves the engine's memory half changed, so nothing is read or run after one.
   let engineFault = false;
   function stopOnFault(err) {
+    usage.error(err);
     engineFault = true;
     comparison.stop(); // frees the copy, if the fault left one
     engineBadge.textContent = "Engine stopped. Reload the page.";
@@ -2698,6 +2738,7 @@ async function boot() {
     });
     const renderElapsed = performance.now() - renderStart;
     updateNest(colonyEnd.stopped, now);
+    usage.frame(now, !state.paused && !state.frozen && !colonyEnd.stopped, drawingQuality, nestView.is3d());
     const totalElapsed = performance.now() - frameStart;
 
     perf.frameTimes.push(totalElapsed);
@@ -2959,6 +3000,13 @@ async function boot() {
     turn: () => turn,
   });
   followColonyLinks();
+  // Optional tools for an AI agent (docs/webmcp.md), loaded after the first picture. A renamed interface changes here.
+  const modelContext = document.modelContext;
+  if (modelContext && location.protocol !== "file:") {
+    const url = "./agent-tools.js";
+    const page = { state, command, setPaused, setSpeed, endFastStart, ended: () => colonyEnd.stopped };
+    requestAnimationFrame(() => setTimeout(() => import(url).then((m) => m.mountAgentTools(modelContext, page))));
+  }
   // Opened for this one action: its button is the only filled one, and the tips stay away
   btnBreak.classList.toggle("primary-btn", breakMode);
   if (breakMode) {
@@ -2970,7 +3018,9 @@ async function boot() {
   colonyEnd.start();
 }
 
+usage.opened("simulation");
 boot().catch((err) => {
+  usage.error(err);
   const badge = document.getElementById("engine-badge");
   if (badge) badge.textContent = `Init error: ${err.message}`;
   console.error(err);

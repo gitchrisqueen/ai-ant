@@ -140,7 +140,7 @@ export const SETTINGS = Object.freeze([
   {
     id: "spider-sense", term: "spider-sense", name: "How far a spider senses", kind: "world", key: 34,
     range: [10, 300], start: 70, step: 1, outside: "refused", scope: WORLD, when: START,
-    set: ONLY_PROGRAM,
+    controls: ["slider-key-34"],
     means: "How far away a spider senses an ant and goes for it, in field units. The field is 1024 by 640. "
       + "An ant senses a spider from 24 units away. This setting does not change that.",
     watch: "Look at how soon a spider turns towards the ants.",
@@ -149,16 +149,20 @@ export const SETTINGS = Object.freeze([
   {
     id: "spider-first", term: "spider-first", name: "First spider on its own", kind: "world", key: 35,
     range: [0, 3600], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
-    set: ONLY_PROGRAM,
-    means: "The number of seconds before a spider comes on its own, at the edge of the field. It is a whole number. At 0, none comes.",
+    controls: ["check-visits", "slider-key-35"],
+    means: "The number of seconds before a spider comes on its own, at the edge of the field. "
+      + "It is a whole number. At 0, none comes."
+      + " Living Colony starts with 180.",
     watch: "Read the text on the field when the time is up.",
     works: ["spider", "spider-every"],
   },
   {
     id: "spider-every", term: "spider-every", name: "Time to the next spider", kind: "world", key: 36,
     range: [0, 3600], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
-    set: ONLY_PROGRAM,
-    means: "The number of seconds from one spider that comes on its own to the next. It is a whole number. At 0, only the first comes.",
+    controls: ["slider-key-36"],
+    means: "The number of seconds from one spider that comes on its own to the next. "
+      + "It is a whole number. At 0, only the first comes."
+      + " Living Colony starts with 240.",
     watch: "Count how often a spider comes.",
     works: ["spider-first", "spider"],
   },

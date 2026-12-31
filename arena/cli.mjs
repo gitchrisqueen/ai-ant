@@ -26,7 +26,6 @@ import {
   validateResultsSchedule,
   compareReplayedResults,
 } from "./index.js";
-import { MAX_ANSWER_BYTES, convertAnswer, rulesText } from "./setup.js";
 import { loadArenaEngine } from "./loader.mjs";
 
 export const CHECK_ERROR_CODES = Object.freeze([
@@ -828,14 +827,14 @@ function printable(text) {
 }
 
 /** The text of an answer file, or { problem }. A regular file only, its size first, strict UTF-8. */
-function readAnswerFile(path) {
+function readAnswerFile(path, maxBytes) {
   const tooLong = { problem: "The answer is longer than 16 KiB. Send only the JSON object." };
   try {
     const stat = statSync(path);
     if (!stat.isFile()) return { problem: "The answer file is not a file." };
-    if (stat.size > MAX_ANSWER_BYTES) return tooLong;
+    if (stat.size > maxBytes) return tooLong;
     const bytes = readFileSync(path);
-    if (bytes.length > MAX_ANSWER_BYTES) return tooLong;
+    if (bytes.length > maxBytes) return tooLong;
     try {
       return { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) };
     } catch {
@@ -846,13 +845,18 @@ function readAnswerFile(path) {
   }
 }
 
-function cmdSetup(files) {
+// setup.js reads the page's list of settings in web/. It is loaded only by the two commands that need it, so that
+// the league's check of an entry runs from a copy of arena/ alone.
+const setupModule = () => import("./setup.js");
+
+async function cmdSetup(files) {
   if (files.length !== 1) {
     console.error(`setup takes one answer file.\n\n${USAGE}`);
     process.exitCode = 2;
     return;
   }
-  const { text, problem } = readAnswerFile(files[0]);
+  const { MAX_ANSWER_BYTES, convertAnswer } = await setupModule();
+  const { text, problem } = readAnswerFile(files[0], MAX_ANSWER_BYTES);
   if (problem) {
     console.error(problem);
     process.exitCode = 1;
@@ -908,9 +912,9 @@ async function main() {
   } else if (cmd === "fairness") {
     await cmdFairness(opts);
   } else if (cmd === "brief") {
-    process.stdout.write(rulesText());
+    process.stdout.write((await setupModule()).rulesText());
   } else if (cmd === "setup") {
-    cmdSetup(positional);
+    await cmdSetup(positional);
   }
 }
 

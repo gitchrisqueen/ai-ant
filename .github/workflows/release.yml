@@ -44,6 +44,7 @@ jobs:
       should_release: ${{ steps.check.outputs.should_release }}
       sha: ${{ steps.check.outputs.sha }}
       tag: ${{ steps.check.outputs.tag }}
+      recovery: ${{ steps.check.outputs.recovery }}
     steps:
       # actions/checkout v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -97,6 +98,7 @@ jobs:
       - name: Ask again about the stop label
         env:
           GH_TOKEN: ${{ github.token }}
+          RECOVERY: ${{ needs.precheck.outputs.recovery }}
         run: node tools/release/precheck.mjs --before-release
       - name: Tag and GitHub Release
         id: release
@@ -179,7 +181,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.precheck.outputs.tag }}
-        run: |
+        run: &unpack |
           set -euo pipefail
           recorded="$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '.assets[] | select(.name == "ai-ant-site.tar.gz") | .digest')"
           if ! [[ "$recorded" =~ ^sha256:[0-9a-f]{64}$ ]]; then
@@ -256,6 +258,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GIVEN_TAG: ${{ inputs.tag }}
+          RECOVERY: ${{ needs.precheck.outputs.recovery }}
         run: |
           set -euo pipefail
           if [ -n "$GIVEN_TAG" ]; then
@@ -272,6 +275,10 @@ jobs:
               type == "array" and all(.[]; type == "object" and (.number | type == "number" and . == floor))))
             then [.[0][][] | select(.pull_request | type != "object") | "#\(.number)"] | join(", ")
             else error("odd") end' <<<"$pages")" || unread
+          if [ -n "$stops" ] && [ "${RECOVERY:-}" = true ]; then
+            echo "Stopped by open issue $stops, and this release is a pure revert: going on."
+            exit 0
+          fi
           if [ -n "$stops" ]; then
             echo "::error::Held in $GITHUB_JOB: stopped by open issue $stops."
             exit 1
@@ -334,6 +341,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GIVEN_TAG: ${{ inputs.tag }}
+          RECOVERY: ${{ needs.precheck.outputs.recovery }}
         run: |
           set -euo pipefail
           if [ -n "$GIVEN_TAG" ]; then
@@ -350,6 +358,10 @@ jobs:
               type == "array" and all(.[]; type == "object" and (.number | type == "number" and . == floor))))
             then [.[0][][] | select(.pull_request | type != "object") | "#\(.number)"] | join(", ")
             else error("odd") end' <<<"$pages")" || unread
+          if [ -n "$stops" ] && [ "${RECOVERY:-}" = true ]; then
+            echo "Stopped by open issue $stops, and this release is a pure revert: going on."
+            exit 0
+          fi
           if [ -n "$stops" ]; then
             echo "::error::Held in $GITHUB_JOB: stopped by open issue $stops."
             exit 1
@@ -358,6 +370,103 @@ jobs:
       # actions/deploy-pages v5.0.1
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+
+  # After a new release failed its live check: the stored site of the last good release, once. No repository code.
+  fallback:
+    needs: [release, live]
+    if: ${{ !cancelled() && needs.live.result == 'failure' && (needs.live.outputs.verdict == 'broken' || needs.live.outputs.verdict == 'not-updated') && needs.release.outputs.tag != '' && github.run_attempt == 1 && vars.RELEASES_PAUSED != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.good.outputs.tag }}
+      sha: ${{ steps.good.outputs.sha }}
+    steps:
+      - name: Find the last good release
+        id: good
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FAILED: ${{ needs.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          releases="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
+          # Good: published, with the site file, which only a passed live check attaches. Never over a newer release.
+          tag="$(jq -r --arg failed "$FAILED" '
+            def version: ltrimstr("v") | split(".") | map(tonumber);
+            [.[][] | select((.draft or .prerelease | not) and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))]
+            | if any(.[]; (.tag_name | version) > ($failed | version)) then "newer"
+              else [.[] | select((.tag_name | version) < ($failed | version))
+                    | select(any(.assets[]; .name == "ai-ant-site.tar.gz" and .state == "uploaded")) | .tag_name]
+                | max_by(version) // "none" end' <<<"$releases")"
+          if [ "$tag" = newer ]; then
+            echo "::error::A release newer than $FAILED exists, so nothing is put back."
+            exit 1
+          fi
+          if [ "$tag" = none ]; then
+            echo "::error::No earlier release has a stored site. The site stays as $FAILED left it."
+            exit 1
+          fi
+          sha="$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)"
+          printf 'tag=%s\nsha=%s\n' "$tag" "$sha" >> "$GITHUB_OUTPUT"
+          echo "$FAILED failed its live check: putting back the stored site of $tag. Open a \"stop\" issue." |
+            tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Fetch the site of that release and check its digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.good.outputs.tag }}
+        run: *unpack
+      # actions/upload-pages-artifact v5.0.1. Its own name: the run already holds a "github-pages" artifact.
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
+        with:
+          name: github-pages-fallback
+          path: site
+          retention-days: 7
+
+  # Deploys what `fallback` checked. It does not ask about "stop": the last good site may go out while stopped.
+  redeploy:
+    needs: fallback
+    if: ${{ !cancelled() && needs.fallback.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      # actions/deploy-pages v5.0.1
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+        with:
+          artifact_name: github-pages-fallback
+
+  # Looks at the live site again. The run stays red either way, and nothing follows this job.
+  recheck:
+    needs: [fallback, redeploy]
+    if: ${{ !cancelled() && needs.redeploy.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 23
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ needs.fallback.outputs.tag }}
+      SHA: ${{ needs.fallback.outputs.sha }}
+      LIVE_URL: https://gitchrisqueen.github.io/ai-ant/
+      LIVE_WAIT_SECONDS: "600"
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # actions/setup-node v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "22.23.4"
+          package-manager-cache: false
+      - name: Check the live site again
+        run: node tools/release/live-check.mjs "$LIVE_URL"
 
   # Looks at the live site after a deploy. It only reads, so a red run changes nothing that was released.
   live:

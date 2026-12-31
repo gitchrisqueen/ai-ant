@@ -26,6 +26,10 @@ export const SETTINGS = {
   // Hunger (web/hunger.js): the meal price and the rule that slows hungry ants.
   25: { lo: 0.25, hi: 1, first: true, missing: 0.25, startOnly: true },
   37: { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true },
+  // The spiders: sensing range, then the seconds to the first visit and between visits (visits.js).
+  34: { lo: 10, hi: 300, first: true, missing: 70, startOnly: true },
+  35: { lo: 0, hi: 3600, whole: true, first: true, missing: 0, startOnly: true },
+  36: { lo: 0, hi: 3600, whole: true, first: true, missing: 0, startOnly: true },
 };
 
 /** The settings a new world starts with. Digging is not among them: it is the visitor's choice, added below. */
