@@ -42,8 +42,9 @@ The claims below are new. They were written after these results were seen.
 **There was one more look.** For issue 72, ten answers by three Claude models were
 [scored](strategies.md#test-4-can-an-assistant-write-one-from-the-rules-text). All ten were readable. The middle one
 beat all 50 random strategies, and the best and the worst differed by 9.1%. That is not the pilot: the models are of
-one maker, and nothing was compared with a search. But it was seen, and it is a warning. The pilot stops below 10%, and
-that rule stays as it is.
+one maker, and nothing was compared with a search. But it was seen, and it is a warning. The pilot stops below 10%.
+That rule stays, with one word added on 2026-12-31 (UTC), before any answer of the pilot: it counts accepted answers.
+A refused reply scores 0 and would pass the line alone. Refused replies are counted and reported beside it.
 
 ## The claims, and what would prove each one wrong
 
@@ -81,7 +82,7 @@ often be "not separated". The table says so where it is true.
 | Stage | Work | Go on if | Otherwise |
 |---|---|---|---|
 | 1. Compare | Issues 102 and 103 | A second run gives the same files, byte for byte | Fix that first |
-| 2. Pilot | Issue 104 | The best and the worst answer differ by at least 10%, and the cost is known | Publish the pilot, and stop |
+| 2. Pilot | Issue 104 | The best and the worst accepted answer differ by at least 10%, and the cost is known | Publish the pilot, and stop |
 | 3. Main run | Issue 105 | Each claim has an answer, either way | If the plan changes after a result was seen: new seeds and a new run |
 | 4. Release | An archived version with a DOI ([issue 106](https://github.com/gitchrisqueen/ai-ant/issues/106)) | One person outside the project repeats a number | Fix that before anything else |
 
