@@ -30,6 +30,7 @@ import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed,
 import { createRenderer, DRAWING_QUALITY, readDrawingQuality, writeDrawingQuality } from "./renderer.js";
 import { wipeNote } from "./settings-guide.js";
 import { mountArenaViewer } from "./arena-view.js";
+import { showStandings } from "./standings.js";
 import { createColonyEnd } from "./colony-end.js";
 import { createSpiderWatch, NO_STANDIN } from "./spider.js";
 import { createVisitControls, LIVING_VISITS, pickVisitKeys, visitKeys, visitsOf } from "./visits.js";
@@ -2202,6 +2203,7 @@ async function boot() {
   }
 
   async function openArenaView() {
+    showStandings(document.getElementById("arena-standings"));
     if (activeArenaCancel || arenaRounds?.isRunning()) return; // a match is running: leave its controls as they are
     const mod = await tryLoadArenaModule();
     if (!mod) {
