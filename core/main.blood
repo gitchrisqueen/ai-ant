@@ -481,6 +481,16 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
         w.meal = value
         return true
     }
+    if key == 47u32 {
+        if w.tick != 0u32 || value < 0.5f32 || value > 3.0f32 { return false }
+        w.life_span = value
+        return true
+    }
+    if key == 48u32 {
+        if w.tick != 0u32 || value < 0.5f32 || value > 2.0f32 { return false }
+        w.walk_speed = value
+        return true
+    }
     false
 }
 
@@ -624,6 +634,15 @@ priv fn compute_hash(w: World) -> u64 {
     if w.meal != MEAL_DEFAULT {
         h = hash_u64(h, 25u64)
         h = hash_f32(h, w.meal)
+    }
+    // Likewise keys 47 and 48 at 1.
+    if w.life_span != 1.0f32 {
+        h = hash_u64(h, 47u64)
+        h = hash_f32(h, w.life_span)
+    }
+    if w.walk_speed != 1.0f32 {
+        h = hash_u64(h, 48u64)
+        h = hash_f32(h, w.walk_speed)
     }
     h
 }

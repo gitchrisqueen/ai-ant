@@ -238,6 +238,38 @@ How much stored food an adult ant eats to go from no energy to 100%. It starts a
 | start (0.25) | 1598.1 ± 76.6 | 10211.3 ± 242.1 | 5638.4 ± 217 |
 | high (1) | 650.7 ± 81.3 | 10100.2 ± 414.3 | 4026.7 ± 193.9 |
 
+### Time as an adult
+
+Multiplies how long an ant can be an adult. At 1 it is 90 to 150 seconds. At 2 it is 180 to 300 seconds. With no food, an ant can still starve before that.
+
+- **Id:** `life-span`, key 47
+- **Range:** 0.5 to 3. It starts at 1.
+- **Outside the range:** A value outside is refused.
+- **Applies to:** The whole world. Only before the first step.
+- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
+- **Turn it up:** Not measured.
+- **Turn it down:** Not measured.
+- **Costs:** Not measured.
+- **Watch for:** Look at the number of ants in the first minutes.
+- **Works together with:** Walking speed, New food appearing
+- **How we know:** Not measured.
+
+### Walking speed
+
+Multiplies how fast every ant can walk outside the nest. At 1 only the speed gene and the temperature change it.
+
+- **Id:** `walk-speed`, key 48
+- **Range:** 0.5 to 2. It starts at 1.
+- **Outside the range:** A value outside is refused.
+- **Applies to:** The whole world. Only before the first step.
+- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
+- **Turn it up:** Not measured.
+- **Turn it down:** Not measured.
+- **Costs:** Not measured.
+- **Watch for:** Look at how fast ants cross the field.
+- **Works together with:** Speed, Temperature, Time as an adult
+- **How we know:** Not measured.
+
 ### Walking in and out
 
 At 1, ants walk into the nest and out of it, and do not jump. A load counts only when it is carried inside. It is off at 0. The page starts new colonies with it on.
@@ -969,7 +1001,7 @@ Simulation file (SHA-256): `84b44c405bf09e45fc29bd1ac090597c14e615351f2970b10c7e
 - Pairs of settings.
 - Values between the tested ones.
 - Two colonies, other field sizes and longer runs.
-- These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
+- These entries: Who breeds, Time as an adult, Walking speed, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
 
 ## Pass test with AI assistants
 

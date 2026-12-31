@@ -106,6 +106,22 @@ export const SETTINGS = Object.freeze([
     works: ["outside", "new-food"],
   },
   {
+    id: "life-span", term: "life-span", name: "Time as an adult", kind: "world", key: 47,
+    range: [0.5, 3], start: 1, step: 0.01, outside: "refused", scope: WORLD, when: START,
+    set: ONLY_PROGRAM,
+    means: "Multiplies how long an ant can be an adult. At 1 it is 90 to 150 seconds. At 2 it is 180 to 300 seconds. With no food, an ant can still starve before that.",
+    watch: "Look at the number of ants in the first minutes.",
+    works: ["walk-speed", "new-food"],
+  },
+  {
+    id: "walk-speed", term: "walk-speed", name: "Walking speed", kind: "world", key: 48,
+    range: [0.5, 2], start: 1, step: 0.01, outside: "refused", scope: WORLD, when: START,
+    set: ONLY_PROGRAM,
+    means: "Multiplies how fast every ant can walk outside the nest. At 1 only the speed gene and the temperature change it.",
+    watch: "Look at how fast ants cross the field.",
+    works: ["speed-gene", "temperature", "life-span"],
+  },
+  {
     id: "walking", term: "walking", name: "Walking in and out", kind: "world", key: 31,
     range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START, low: 0, high: 1,
     needs: "digging", controls: ["nest-dig"],

@@ -144,6 +144,9 @@ priv struct World {
     nurses: bool
     // Key 25: food for a full refill of an adult.
     meal: f32
+    // Keys 47 and 48: an adult's life span and its top walking speed, times what the genes and the draw give.
+    life_span: f32
+    walk_speed: f32
     waiting: [u32; 2]
     unpriced_start: [u32; 2]
     has_founder: [bool; 2]
@@ -361,6 +364,8 @@ priv fn world_new(
         body_price: false
         nurses: false
         meal: MEAL_DEFAULT
+        life_span: 1.0f32
+        walk_speed: 1.0f32
         waiting: [0u32, 0u32]
         unpriced_start: [sa0, sa1]
         has_founder: [false, false]

@@ -7,7 +7,7 @@
   "Pairs of settings.",
   "Values between the tested ones.",
   "Two colonies, other field sizes and longer runs.",
-  "These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark."
+  "These entries: Who breeds, Time as an adult, Walking speed, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark."
  ],
  "tryThisFirst": [
   "New food appearing",
@@ -68,6 +68,8 @@
   "Price on bodies": "At 1, a faster ant costs more food to raise. So do far senses and strong scent. A colony starts with fewer ants if its ants are costly. It is off at 0.",
   "Nurses": "At 1, young ants need resting ants to care for them. Five resting ants can care for two larvae. Food fed to brood then does nothing. It is off at 0.",
   "Price on energy": "How much stored food an adult ant eats to go from no energy to 100%. It starts at 0.25. At 1, the same energy costs four times as much food.",
+  "Time as an adult": "Multiplies how long an ant can be an adult. At 1 it is 90 to 150 seconds. At 2 it is 180 to 300 seconds. With no food, an ant can still starve before that.",
+  "Walking speed": "Multiplies how fast every ant can walk outside the nest. At 1 only the speed gene and the temperature change it.",
   "Walking in and out": "At 1, ants walk into the nest and out of it, and do not jump. A load counts only when it is carried inside. It is off at 0. The page starts new colonies with it on.",
   "Places for food": "At 1, stored food lies in places inside the nest. An ant with a load must walk to a place with room. It is off at 0. The page starts new colonies with it on.",
   "Scent on screen": "Shows food scent, home scent, both or neither. The ants behave the same.",
@@ -830,6 +832,71 @@
      }
     }
    }
+  },
+  {
+   "id": "life-span",
+   "name": "Time as an adult",
+   "term": "life-span",
+   "kind": "world",
+   "engine": "key 47",
+   "linkValues": [],
+   "means": "Multiplies how long an ant can be an adult. At 1 it is 90 to 150 seconds. At 2 it is 180 to 300 seconds. With no food, an ant can still starve before that.",
+   "range": [
+    0.5,
+    3
+   ],
+   "start": 1,
+   "rangeText": "0.5 to 3. It starts at 1.",
+   "outside": "A value outside is refused.",
+   "howToSet": "The page has no control for it. Only a program that runs the simulation can set it.",
+   "needs": null,
+   "appliesTo": "The whole world",
+   "when": "Only before the first step",
+   "up": "Not measured.",
+   "down": "Not measured.",
+   "compared": null,
+   "costs": "Not measured.",
+   "watch": "Look at the number of ants in the first minutes.",
+   "worksWith": [
+    "Walking speed",
+    "New food appearing"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "walk-speed",
+   "name": "Walking speed",
+   "term": "walk-speed",
+   "kind": "world",
+   "engine": "key 48",
+   "linkValues": [],
+   "means": "Multiplies how fast every ant can walk outside the nest. At 1 only the speed gene and the temperature change it.",
+   "range": [
+    0.5,
+    2
+   ],
+   "start": 1,
+   "rangeText": "0.5 to 2. It starts at 1.",
+   "outside": "A value outside is refused.",
+   "howToSet": "The page has no control for it. Only a program that runs the simulation can set it.",
+   "needs": null,
+   "appliesTo": "The whole world",
+   "when": "Only before the first step",
+   "up": "Not measured.",
+   "down": "Not measured.",
+   "compared": null,
+   "costs": "Not measured.",
+   "watch": "Look at how fast ants cross the field.",
+   "worksWith": [
+    "Speed",
+    "Temperature",
+    "Time as an adult"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
   },
   {
    "id": "walking",

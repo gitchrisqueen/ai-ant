@@ -170,6 +170,8 @@ The JavaScript stand-in does not follow this rule: its ants still turn in one ti
 | 34 | How far a spider senses ants, in units, whole world, only before the first step, default 70 (The spider, below) | 10 to 300 |
 | 35 | Seconds until the first spider comes by itself, whole world, only before the first step, default 0: never | 0 to 3600, whole |
 | 36 | Seconds between later spiders that come by themselves, whole world, only before the first step, default 0: no more after the first | 0 to 3600, whole |
+| 47 | Life span of an adult, times today's, whole world, only before the first step, default 1 (Life span and walking speed, below) | 0.5 to 3 |
+| 48 | Top walking speed, times today's, whole world, only before the first step, default 1 (Life span and walking speed, below) | 0.5 to 2 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
 
@@ -316,6 +318,14 @@ Key 25, whole world, only before the first step: the food for a full refill of a
 - An adult in the nest with energy under 0.7 eats as before, but the food it takes from the store is the missing energy times key 25.
 - With less than that in the store, it takes all of it and gains that food divided by key 25.
 - At 0.25 nothing differs from an engine without the key, and the hash does not cover it. At any other value `ant_hash` also covers the key and the value.
+
+## Life span and walking speed (keys 47 and 48)
+
+A prototype, to measure both numbers together ([issue 183](https://github.com/gitchrisqueen/ai-ant/issues/183)).
+
+- Key 47: an adult lives 90 to 150 s times this. It ages more slowly or faster by that factor, the first ants too, so the age in the ant record is still the lived share of the life span. Brood, hunger and energy do not change.
+- Key 48: the top speed from gene 0 is multiplied by this, outside the nest, also near a spider. Turning, senses and energy use do not change.
+- At 1 nothing differs from an engine without the keys, and the hash does not cover them. At any other value `ant_hash` also covers the key and the value.
 
 ## The spider
 

@@ -80,6 +80,8 @@ export const GLOSSARY = [
       setting("body-price"),
       setting("nurses"),
       setting("meal-price"),
+      setting("life-span"),
+      setting("walk-speed"),
       setting("walking"),
       setting("food-places"),
       setting("scent-view"),
