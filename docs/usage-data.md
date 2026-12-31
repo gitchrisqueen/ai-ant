@@ -6,7 +6,7 @@ browser for this. The code is [`web/usage.js`](../web/usage.js). No analytics li
 
 ## The list
 
-| Name | Says | Sent with it |
+| Name | What it means | Sent with it |
 |---|---|---|
 | page opened | the home page, the simulation or the Arena | `page` |
 | colony watched | the simulation was open and running for a minute | nothing more |
@@ -41,15 +41,41 @@ visits. The page's address, its title, your browser's name and the page you came
 ## Where it goes
 
 To [PostHog](https://posthog.com), at `us.i.posthog.com`. As with any web server, the service sees your IP address
-and your browser's usual request headers when a request arrives. The project is set to discard the IP address.
+and your browser's usual request headers when a request arrives. The project is set to discard the IP address
+([checked on 2026-12-31](https://github.com/gitchrisqueen/ai-ant/issues/154#issuecomment-8241490029)).
 
 ## How to stop it
 
-Turn on [Global Privacy Control](https://globalprivacycontrol.org) or "Do Not Track" in your browser. Then nothing
-is sent. A content blocker that blocks PostHog works too.
+Turn on [Global Privacy Control](https://globalprivacycontrol.org) or "Do Not Track", two privacy settings some
+browsers have. Then nothing is sent. A content blocker that blocks PostHog works too.
 
 ## A fork or a local copy
 
 Only the address above sends. A local copy, a fork on another address and the single-file build send nothing. To
 count on your own site, change `HOST`, `ROOT_PATH` and `PROJECT_KEY` in [`web/usage.js`](../web/usage.js) to
 yours. To keep it silent, leave `PROJECT_KEY` empty.
+
+## For the maintainer
+
+The counts are in PostHog's US cloud, in project 274123, in the account of the repository's owner.
+
+- **See the counts:** sign in at <https://us.posthog.com/project/274123> and open Activity.
+- **Is it working?** Open the published page in a browser without the two settings above. "Page opened" must arrive
+  within a few minutes. The page drops a failed request without a word, so a wrong key or a blocked address looks
+  the same as no visitors.
+- **Is the IP address discarded?** In the project's settings, open General and look at "IP data capture
+  configuration" ([PostHog's guide](https://posthog.com/docs/privacy/data-collection)).
+- **Limits:** past a billing limit, PostHog
+  [stops taking counts](https://posthog.com/docs/billing/limits-alerts). The page works as before.
+
+To stop the counts, or to change the key after abuse:
+
+1. In [`web/usage.js`](../web/usage.js), set `PROJECT_KEY` to `""` or to the new key, in a pull request. The key is
+   in the project's settings in PostHog.
+2. Merge it. The next hourly release publishes it once the checks on `main` pass. To release sooner, run
+   `gh workflow run release.yml --ref main -f tag=`.
+3. See what the live page has:
+
+   ```bash
+   curl -fsS https://gitchrisqueen.github.io/ai-ant/simulation/usage.js | grep "const PROJECT_KEY"
+   ```

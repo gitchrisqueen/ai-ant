@@ -1,7 +1,7 @@
 // What web/usage.js sends, and when it sends nothing. No request leaves the machine: fetch is a fake.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 
 import { checkEntry } from "../arena/index.js";
 import { createUsage, NAMES, usage as published } from "./usage.js";
@@ -227,4 +227,21 @@ test("a change or press of a setting names the control, never its value", async 
   await settle();
   assert.deepEqual(changed.requests.map((r) => r.body.properties.setting), ["input-seed"]);
   assert.doesNotMatch(changed.requests[0].options.body, /987654/);
+});
+
+test("web/usage.js is the only published script that names an outside address to send to", () => {
+  const root = new URL("../", import.meta.url);
+  const published = readFileSync(new URL("tools/release/published.txt", root), "utf8").split("\n");
+  // Addresses that are shown or linked, or that name a format. The page sends nothing to them.
+  const shown = ["127.0.0.1", "doi.org", "gitchrisqueen.github.io", "github.com", "www.w3.org"];
+  const found = {};
+  for (const path of published.filter((p) => /^simulation\/.*\.m?js$/.test(p))) {
+    const own = path.slice("simulation/".length);
+    const file = [`web/${own}`, own, `scenarios/${own}`].map((p) => new URL(p, root)).find((url) => existsSync(url));
+    assert.ok(file, `no source for ${path}`);
+    for (const [, host] of readFileSync(file, "utf8").matchAll(/\b(?:https?|wss?):\/\/([\w.-]+)/g)) {
+      if (!shown.includes(host)) (found[own] ??= []).push(host);
+    }
+  }
+  assert.deepEqual(found, { "usage.js": ["us.i.posthog.com"] });
 });
