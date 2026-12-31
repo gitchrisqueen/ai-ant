@@ -20,7 +20,9 @@ import { checkEntry } from "../index.js";
 import { readEntry } from "../scoring/rules.mjs";
 import { random, score } from "../scoring/trial.mjs";
 import { newTrial, store, strategy } from "../strategies-pass.mjs";
-import { PUBLIC_PRACTICE_KEY, SEEDS_PER_WORLD, fingerprint, readKeyFile, seedsFromKey } from "./worlds.mjs";
+import {
+  MAX_SEEDS_PER_WORLD, PUBLIC_PRACTICE_KEY, SEEDS_PER_WORLD, USED_SEEDS, fingerprint, readKeyFile, seedsFromKey,
+} from "./worlds.mjs";
 
 export const RANDOM_SEED = 10201;
 export const RANDOM_SETUPS = 50;
@@ -81,7 +83,7 @@ async function main() {
   if (args.key !== undefined && args["key-file"] !== undefined) throw new Error("give --key or --key-file, not both");
   const key = args.key ?? (args["key-file"] === undefined ? PUBLIC_PRACTICE_KEY : readKeyFile(args["key-file"]));
   const count = whole(args.random ?? RANDOM_SETUPS, "--random", 1, RANDOM_SETUPS);
-  const perWorld = whole(args["per-world"] ?? SEEDS_PER_WORLD, "--per-world", 1, SEEDS_PER_WORLD);
+  const perWorld = whole(args["per-world"] ?? SEEDS_PER_WORLD, "--per-world", 1, MAX_SEEDS_PER_WORLD);
   const ids = args.worlds?.split(",") ?? WORLDS.map((w) => w.id);
   if (ids.some((id) => !WORLDS.some((w) => w.id === id))) throw new Error("--worlds: unknown world");
   const shard = (args.shard ?? "0/1").split("/").map(Number);
@@ -101,8 +103,8 @@ async function main() {
   const dir = args.dir ?? "build/bench";
   const matches = store(dir, await loadEngine(wasm), { engineSha256: sha, meal: MEAL },
     { deadline: Infinity, seconds: hours * 3600, shard });
-  const all = seedsFromKey(key);
-  const seeds = Object.fromEntries(ids.map((id) => [id, all[id].slice(0, perWorld)]));
+  const all = seedsFromKey(key, USED_SEEDS, perWorld);
+  const seeds = Object.fromEntries(ids.map((id) => [id, all[id]]));
   const list = setups(searched, count);
   const places = ids.flatMap((id) => seeds[id].map((seed) => [id, seed]));
   // The default colony comes first: every score is measured against it, in the same world and seed.
