@@ -98,7 +98,8 @@ it was. Each engine and each meal price needs its own folder.
 
 Every number above is in the two result files.
 
-- [`strategies-meal-1.json`](strategies-meal-1.json) has the engine with SHA-256 `84b44c40…`.
+- [`strategies-meal-1.json`](strategies-meal-1.json) has the engine with SHA-256 `39acf501…`. The search was played
+  again on this engine on 2026-12-31 (UTC). Both winners and every score are the same as before, up to rounding.
 - [`strategies-meal-0.25.json`](strategies-meal-0.25.json) has the engine `04d510da…`, from before key 25 was there. The
   second command above plays today's engine. That is a new measurement, and its numbers can differ. To repeat the old
   one, run `./dev wasm` at commit `9de61c8`, keep `build/ant.wasm`, and give its path in `AI_ANT_WASM`.

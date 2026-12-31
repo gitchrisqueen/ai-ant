@@ -1,7 +1,13 @@
-# Benchmark baselines
+# The benchmark
 
-Two commands for testing how well a model writes an ant colony setup. One makes the test worlds from a key.
-One scores the setups that every model answer is compared with. A model answer is not scored here yet.
+Three commands for testing how well a model writes an ant colony setup:
+
+- `worlds.mjs` makes the test worlds from a key.
+- `compare.mjs` scores the setups that every model answer is compared with.
+- `ask.mjs` asks the models, keeps their answers and scores them.
+
+The question and the rules are in [the plan](../../docs/research/benchmark-plan.md). The pilot is
+paused after 4 of its 30 answers, and nothing is scored yet.
 
 ## The idea
 
@@ -78,10 +84,10 @@ One call costs at most this many dollars:
 
 `((bytes of the text + 1000) x price in + output limit x price out) / 1,000,000`
 
-The text is 4,644 bytes on 2026-12-31. A token holds at least one byte, so the input is at most 5,644 tokens. The
+The text is 4,648 bytes on 2026-12-31. A token holds at least one byte, so the input is at most 5,648 tokens. The
 1,000 is room for what a service adds around a message. The output limit is `--max-output`, 8,000 if not given.
 The pilot is 3 models with 10 answers each. With one call for each answer, it costs at most the sum over the 3 models of
-`10 x (5,644 x price in + 8,000 x price out) / 1,000,000`. With both retries on every answer it is 3 times that.
+`10 x (5,648 x price in + 8,000 x price out) / 1,000,000`. With both retries on every answer it is 3 times that.
 
 Before each call the command adds what the folder already counts as spent to the most this call can cost. If that is
 above `--max-usd`, it stops with exit code 4. A call with no token count is counted at its most. So is a call that
@@ -146,7 +152,8 @@ Without `--key` or `--key-file`, the public practice key is used. Practice numbe
 | Best rule list of the search | 1101.3 | 1 |
 
 The full result is in [`benchmark-practice.json`](../../docs/research/benchmark-practice.json): 2,592 matches, 2 to
-4 CPU hours. To make it again: `node arena/bench/compare.mjs --out check.json`, then `cmp` the two files.
+5 CPU hours. It was made again on engine `39acf501…` on 2026-12-31 (UTC), and every score is the same as before.
+To make it again: `node arena/bench/compare.mjs --out check.json`, then `cmp` the two files.
 
 ## Limits
 
