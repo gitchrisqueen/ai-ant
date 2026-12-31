@@ -16,7 +16,8 @@ export const NEST_ANT_STRIDE = 5;
 // One predator: kind, x, y, heading, health 0 to 1, state, holders, eaten.
 export const CREATURE_STRIDE = 8;
 export const SPAWN_SPIDER = 6;
-export const SPAWN_BEETLE = 7;
+// 7, 8 and 9 are kept for the food kinds of the two harvests (key 38).
+export const SPAWN_BEETLE = 10;
 export const STATS_LEN = 20;
 // Key 45, founding: floats per used slot and per colony ever, and the slots.
 export const NEST_RECORD_LEN = 16;
