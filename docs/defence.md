@@ -12,7 +12,7 @@ Proposal of 2026-12-28. Built since: the spider, war between two colonies with i
 
 **Beetle (input 10).** The numbers of section 3 are used unchanged: courage 0.8, health 200, at most 16 holders, 8 stop it from eating, 40 brood or 60 s. It leaves no body as food, as the spider leaves none. Resting ants that sense it go for it.
 
-**Not built:** alarm scent (the beetle's line was met without it on the training seeds), horned lizard, antlion, random arrivals and their slider, more than two colonies, founding queens, the Arena world with predators. The Living Colony and the Arena do not use war or the beetle. The nest picture, flat or 3D, does not show the beetle or injured ants.
+**Not built:** alarm scent (the beetle's line was met without it on the training seeds), horned lizard, antlion, random arrivals and their slider, a start with more than two colonies, lone founding queens, the Arena world with predators. The Living Colony and the Arena do not use war or the beetle. The nest picture, flat or 3D, does not show the beetle or injured ants.
 
 **Pass lines**, fixed before the first run. The script is [research/fights-run.mjs](research/fights-run.mjs). Numbers were tuned on seeds 201 to 220. War is on the Arena's Meadow with rules ants on both sides. The beetle comes at minute 10 of the Living Colony start. "No ant may fight" is key 13 at 0 from the start, so spiders are not fought either. The "40 against 10" runs use a 128 by 128 field with the nests 64 apart, because the engine cannot place ants. The 40 win if the 10 lose more ants (injured or dead) than the 40 in 30 s.
 
