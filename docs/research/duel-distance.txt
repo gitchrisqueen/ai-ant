@@ -1,0 +1,24 @@
+Engine e73359358ee9. 80 rounds, 0.06 CPU hours.
+
+## check
+
+| World | 0.1 | 0.25 | 0.4 | 0.55 | 0.7 | Best |
+|---|---|---|---|---|---|---|
+| Close to home: duels won | 31.3% | 100.0% | 75.0% | 37.5% | 6.3% | 0.25 |
+| mean lead, log | -0.16 | 0.29 | 0.18 | -0.03 | -0.29 | |
+| Far from home: duels won | 0.0% | 43.8% | 100.0% | 75.0% | 31.3% | 0.4 |
+| mean lead, log | -0.81 | 0.05 | 0.46 | 0.27 | 0.02 | |
+
+Far less close: 0.15. Stop line 0.10: GO ON.
+
+## sides
+
+(not played yet: close|0.35|0.35|941001)
+
+## tune
+
+(not played yet: close|0.05|0.15|940101)
+
+## proof
+
+(not played yet: close|0.05|0.15|940101)
