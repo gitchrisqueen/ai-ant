@@ -63,6 +63,7 @@ new nests and the family tree among them. The [specification](contract.md) says 
 | [`research/browser-ai.md`](research/browser-ai.md) | Small AI models that run in a browser, to steer a colony |
 | [`research/learning.md`](research/learning.md) | Methods of learning and evolution, and a brain contract. A study |
 | [`research/gene-logic-plan.md`](research/gene-logic-plan.md) | The plan of the gene logic study |
+| [`research/match-length.md`](research/match-length.md) | How long an Arena match should be, measured on 8 seeds: 7,200 ticks |
 
 Other scripts and results are in [`research/`](research/).
 

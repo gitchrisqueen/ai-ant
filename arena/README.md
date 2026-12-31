@@ -140,7 +140,7 @@ To compare model answers on hidden worlds, see the [benchmark baselines](bench/R
 
 ## How the score and ranking work
 
-- **Match:** two colonies share one world and its food for a fixed number of ticks (default `5400` ticks = 180 simulated seconds, 1.5 times the average adult life span of 120 seconds; a life is 90 to 150 seconds). World settings and mutation rate are identical for both colonies. Each colony has one queen who lays every egg; a setup's `genes` are all her gene sets. A results file made when workers bred by default does not replay to the same result on this engine.
+- **Match:** two colonies share one world and its food for a fixed number of ticks (default `7200` ticks = 240 simulated seconds, two average adult lives of 120 seconds; [why](../docs/research/match-length.md)). World settings and mutation rate are identical for both colonies. Each colony has one queen who lays every egg; a setup's `genes` are all her gene sets. A results file made when workers bred by default does not replay to the same result on this engine.
 - **Swapped sides:** every unordered pair plays every seed twice, swapping colony 0 and colony 1.
 - **Match score:** a colony that is alive (has at least one adult or brood: `stats[1] + stats[2] + stats[3] + stats[4] > 0`) beats one that has died out (`0` adults and `0` brood). If both are alive, higher total food delivered (`stats[10]`) wins. A win is `1` point, a draw is `0.5`, a loss is `0`.
 - **Rating & uncertainty:** `runTournament` fits a **Bradley-Terry MLE** model with a small symmetric Laplace prior (`0.5` pseudo-draws per pair, keeping unbeaten entries finite), displayed on the **Elo scale** with `default-rules` anchored at `1000`. Plain points are also kept in the results file.
@@ -165,11 +165,11 @@ const checked = checkEntry(jsonString);
 if (!checked.ok) throw new Error(checked.error);
 
 // Steppable match for browser UIs (yield between chunks, cancel anytime):
-const live = createMatch(engine, entryA, entryB, { seed: 101, ticks: 5400 });
+const live = createMatch(engine, entryA, entryB, { seed: 101, ticks: 7200 });
 while (!live.step(60).done) { /* yield to browser frame */ }
 const match = live.result();
 
 // Or run to completion synchronously:
-const direct = playMatch(engine, entryA, entryB, { seed: 101, ticks: 5400 });
+const direct = playMatch(engine, entryA, entryB, { seed: 101, ticks: 7200 });
 const tournament = runTournament(engine, [entryA, entryB], { seeds: [101, 202] });
 ```

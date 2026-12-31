@@ -310,7 +310,7 @@ export async function loadEngine(_bytes, fakeOptions = {}) {
             c.totalDeaths += starved;
           }
 
-          // 3. Natural ageing (adult lifespan ~180s = 5400 ticks; continuous attrition after 144s)
+          // 3. Natural ageing (this stand-in's own rate, faster after 144 s; the engine's adults live 90 to 150 s)
           const ageDeathRate = tick > 144 * TICKS_PER_SEC ? 1 / (50 * TICKS_PER_SEC) : 1 / (360 * TICKS_PER_SEC);
           c.adultAgeSum += c.adults * ageDeathRate;
           if (c.adultAgeSum >= 1 && c.adults > 0) {
