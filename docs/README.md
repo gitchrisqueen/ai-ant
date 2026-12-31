@@ -43,6 +43,8 @@ Some of these have had a part built since they were written. The [specification]
 | [`research/nest-network.md`](research/nest-network.md) | Do ants that pass food and directions on in the nest help the colony? Tested in a model: no |
 | [`research/world-pressure.md`](research/world-pressure.md) | Do the pressures of a world make it harder together than alone? A pilot: no. With a design for a world with a hidden rule |
 | [`research/world-pressure-features.md`](research/world-pressure-features.md) | Which features the Arena should use, one by one, and what each needs first |
+| [`research/gene-logic.md`](research/gene-logic.md) | Do the numbers of a setup need each other, and does an inherited "if" help? Measured: hardly, and not enough. Near and far food need different setups for a colony alone, but not enough in duels |
+| [`research/patch-regrowth.md`](research/patch-regrowth.md) | Food patches that regrow more slowly the harder they are used: a plan, stopped by its first check |
 | [`research/recovery.md`](research/recovery.md) | Is a wiped trail or a dropped wall worth a button in "break the colony"? Measured: no |
 | [`research/fights-run.mjs`](research/fights-run.mjs) | The pass lines for war and the beetle, measured |
 | [`research/fights.txt`](research/fights.txt) | Its result on the test seeds 1 to 20 |
