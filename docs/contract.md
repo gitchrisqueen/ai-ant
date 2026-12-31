@@ -178,6 +178,7 @@ The JavaScript stand-in does not follow this rule: its ants still turn in one ti
 | 37 | Hungry ants slow down and a short store shrinks every meal, whole world, only before the first step, default 0 (Hunger, below) | 0, 1 |
 | 38 | Two harvests, whole world, default 0: one food. At 1 food of kind 0 harms, at 2 kind 1 harms, at 3 neither does (Two harvests, below) | 0, 1, 2, 3 |
 | 39 | Reserved. No engine takes it | none |
+| 40 | War between the two colonies, whole world, only before the first step, default 0: peace (War, below) | 0, 1 |
 | 45 | New colonies (Founding, below), whole world, only before the first step, default 0: off; 2: a nest splits and a queen leaves with workers | 0, 2 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
@@ -352,6 +353,48 @@ The rule is ours and simplified. Numbers and limits: [two-harvests.md](research/
 - **With hunger (key 37).** No rule of its own: the colony's share sets how full a meal is, and the meal is of one kind as above.
 - **With new nests (key 45).** Each nest's store has its own share of the two kinds. Food that moves between nests takes the store's shares with it: what a party carries out or brings back. A party on the move eats from the food it carries by the same meal rule. The food a queen costs is taken from both kinds by their shares. The store of a nest that ends lies on the ground as one heap of each kind.
 
+## War (key 40)
+
+Part of steps 3 and 5 of [defence.md](defence.md). It lives in `core/war.blood`. In a world that started with one colony key 40 does nothing.
+
+- **Meeting.** An ant outside the nest senses a rival outside within 16 units. Courage is that of the spider, with the rivals in its 48 × 48 patch taken off its own colony's ants there (at most 20 either way). With courage of 0.7 or more it goes for the rival at up to 1.3 × its full step. With less it runs, and is frightened for 5 s. A spider comes first.
+- **Biting.** Within 4 units, with no wall between, it bites its nearest rival (of two equally near, the lower id) with a chance of 1 in 120 a tick: one bite in 4 s. At most 3 bites count on one ant. All bites of a tick are added up and then applied together. The draws come from the second random stream.
+- **Injury.** One bite injures. A second bite, or two in one tick, kills; a dead ant drops its load. An injured ant drops its load, neither fights nor carries, walks home at 0.6 of its full step and heals there in 20 s for 0.25 food. An empty store heals nobody.
+- **Out of reach.** Ants resting in the nest and the queen are never attacked.
+- **Raids.** A searching ant inside the rival's nest, with no heap in sight, takes 1 food from that store and turns round. A store of under 31 gives nothing, so a raid never takes it below 30.
+- `ant_read_moods` adds 8 for an injured ant. Stat 26 (`ant_read_stats` with room for 27) is the colony's ants that rivals have killed.
+- `ant_hash` covers war only with key 40 at 1: the key, the random stream, both counts, and each ant's healing ticks, fright and mood. With key 45 at 2 it covers all 8 counts and each slot's side.
+
+## The beetle
+
+Step 3 of [defence.md](defence.md). It lives in `core/beetle.blood` and shares the spider's slots, courage, holding and hash.
+
+- Visitor input `kind` 10 releases a beetle at x, y. Spiders and beetles together are at most 8; kind 9 is refused.
+- In `ant_read_creatures` its kind is 2, health is of 200, and the last float is the brood it has eaten.
+- It walks 0.9 units a tick to the nearest nest with 100 or more adults, less 12% for every ant holding it, at least 15%. With no such nest it wanders. It does not walk into walls.
+- At the nest it eats one egg, larva or pupa a second, unless 8 or more hold it.
+- Ants with courage of 0.8 or more hold it, at most 16, and each takes 1 health a second. Ants resting in the nest that sense it (24 units) go for it too. With key 13 at 0 no ant goes for it.
+- Once a second it strikes one of the ants that would bite it, with a 90% chance, and injures it (War, above).
+- It leaves after 40 brood, after 60 s, or under 30% health with under 8 holders. It leaves no body as food.
+- `ant_hash` covers it, and the injuries, once a beetle has been released.
+
+## War and the beetle with new nests (key 45) and hunger (key 37)
+
+- **Sides.** Every colony is on the side of the starting colony it comes from. A daughter takes her mother's side, so mother, daughters and sisters never fight or raid each other. Rivals are the ants of the other side, in any of the 8 slots. In courage, "own colony" means the whole side.
+- **Settings.** Keys 40 and 13 are for the whole world, so a new colony has them as its mother does.
+- **A party on the move** does not bite or run, as with a spider. It can be bitten. An injured ant stays with its party and can heal once it is in a nest.
+- **Raids** reach any nest of the other side. A queen still walking has no nest.
+- **The beetle** goes for the nearest nest with 100 or more adults, a daughter's too. It does not go for a walking queen's party.
+- **A hungry fighter** (key 37) is slower, when it charges and when it runs, as in all its walking. Courage and bites do not change.
+
+## War and the beetle with two harvests (key 38)
+
+- **Fighting.** The kind of food an ant carries, or has eaten, changes nothing in its courage, its bites or what the beetle does.
+- **Loads.** A load dropped by a bitten ant keeps its kind. A load that goes into the store counts as its own kind.
+- **Raids.** The raider can't pick: the food it takes is of one kind, drawn with the two kinds' shares of the store, or of the other kind if that one has less than 1. A raid is not counted as a pick-up.
+- **Healing** takes both kinds from the store by their shares, as brood does, and harms nobody.
+
+
 ## Founding (key 45)
 
 The design is [`founding.md`](founding.md). This is what is built: founding with workers. Lone queens, flights, the family-tree picture, fights and the odour gap are not. With key 45 at 0, the default, nothing here runs and `ant_hash` is that of an engine without the key. The Arena keeps it at 0. The numbers are choices, not biology.
@@ -489,8 +532,9 @@ same `ant_hash`. Rules 2 allows no `startingAdults`.
 sends key 5. `match.ruleOn(colony)` gives the place of the rule that is on, null for none, and undefined for a colony
 without rules.
 
-**Page.** The button "Copy the rules for your AI" copies [`strategy-rules.txt`](../web/strategy-rules.txt), which the
-site also publishes. The text gives no formula and no measured result. The box takes an answer of format 2, or of
+**Page.** The button "Copy the instructions for your AI" copies [`strategy-rules.txt`](../web/strategy-rules.txt), which the
+site also publishes. If the page cannot load that file, it copies the shorter format 1 text and says so.
+The text gives no formula and no measured result. The box takes an answer of format 2, or of
 format 1 as before. A refused format 2 answer gets one sentence that says what to change. Its author becomes
 `ai-assistant`. While a match is watched, each colony with rules has a line: "No rule is on", or the number of the
 rule and its conditions in plain words. The words come from the fixed list of senses, never from the answer. The line

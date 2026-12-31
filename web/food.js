@@ -31,7 +31,8 @@ export function heapRadius(amount) {
 
 /**
  * The instances for every heap, in draw order: a shadow, a gap disc, then grains from the outside
- * in. A disc has a negative size (its radius), and angle 1 for the shadow, 0 for the gap.
+ * in. A disc has a negative size (its radius), and angle 1 for the shadow, 0 for the gap, 2 for the outline of a
+ * diamond heap.
  */
 // A grain of the second food (Two harvests) has its tone below zero: the shader draws it as a diamond.
 export function layHeaps(things, thingCount, kinds) {
@@ -45,10 +46,13 @@ export function layHeaps(things, thingCount, kinds) {
     const radius = heapRadius(amount);
     const grains = Math.min(MAX_GRAINS, Math.floor(amount));
     const side = kinds?.[t] === 2 ? -1 : 1;
-    // The round shadow and gap would show through a diamond's sides
+    // The round shadow and gap would show through a diamond's sides. A diamond heap gets an outline instead,
+    // which still shows its shape when the grains are too small to.
     if (side > 0) {
       out.push(x + 1.2, y + 1.8, -(radius + 0.6), 1, 1);
       out.push(x, y, -(radius + GAP), 0, 1);
+    } else {
+      out.push(x, y, -(radius * 1.25 + 3), 2, 1);
     }
     for (let i = grains - 1; i >= 0; i--) {
       const a = i * GOLDEN + x;
@@ -70,7 +74,7 @@ out vec2 v_uv;
 out vec2 v_disc;
 flat out vec2 v_dir;
 flat out float v_size;
-flat out float v_kind;  // 0 grain, 1 gap disc, 2 shadow
+flat out float v_kind;  // 0 grain, 1 gap disc, 2 shadow, 3 diamond outline
 flat out float v_tone;
 
 void main() {
@@ -95,7 +99,7 @@ void main() {
   }
   v_dir = dir;
   v_size = a_grain.z;
-  v_kind = disc ? (a_grain.w > 0.5 ? 2.0 : 1.0) : 0.0;
+  v_kind = disc ? (a_grain.w > 1.5 ? 3.0 : a_grain.w > 0.5 ? 2.0 : 1.0) : 0.0;
   v_tone = a_tone;
   gl_Position = vec4(
     (world.x - u_view.x) / u_view.z * 2.0 - 1.0,
@@ -121,9 +125,17 @@ uniform float u_shine;
 uniform float u_shadow;
 uniform vec3 u_fill2;
 uniform vec3 u_edge2;
+uniform float u_line; // width of a diamond outline, in world units
 out vec4 outColor;
 
 void main() {
+  if (v_kind > 2.5) {
+    float inside = (-v_size - abs(v_disc.x) - abs(v_disc.y)) * 0.707;
+    float a = smoothstep(-0.5, 0.5, inside) * (1.0 - smoothstep(u_line - 0.5, u_line + 0.5, inside));
+    if (a < 0.004) discard;
+    outColor = vec4(u_edge2, 1.0) * a;
+    return;
+  }
   if (v_kind > 0.5) {
     if (v_kind > 1.5 && u_shadow < 0.5) discard;
     float radius = -v_size;
@@ -163,7 +175,7 @@ void main() {
 export function createFoodPass(gl, seedSheet) {
   const prog = createProgram(gl, VS, FS);
   const u = uniforms(gl, prog, ["u_view", "u_small", "u_fill", "u_edge", "u_ground", "u_edgeMix", "u_shine", "u_shadow",
-    "u_fill2", "u_edge2"]);
+    "u_fill2", "u_edge2", "u_line"]);
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
   const buffer = gl.createBuffer();
@@ -216,6 +228,8 @@ export function createFoodPass(gl, seedSheet) {
       gl.uniform3fv(u.u_fill2, pal.food2Fill);
       gl.uniform3fv(u.u_edge2, pal.food2Edge);
       gl.uniform3fv(u.u_ground, pal.ground);
+      // At least about 2 screen pixels, on a phone too
+      gl.uniform1f(u.u_line, Math.max(2.5, 2 / pxPerUnit));
       gl.uniform1f(u.u_edgeMix, Math.min(1, Math.max(0.45, px / 24)));
       gl.uniform1f(u.u_shine, allowShine && px > 40 ? 1 : 0);
       gl.uniform1f(u.u_shadow, allowShadows ? 1 : 0);

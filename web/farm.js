@@ -4,6 +4,7 @@
 // A browser may empty a canvas that is not on screen, and tells nobody (`keepSheets`).
 
 import { createCamera, createFollow, followView, isTwoFingerDrag } from "./camera.js";
+import { drawBeetle } from "./fights.js";
 import { SHEETS } from "./sheets.js";
 import { drawFood, drawSeed, HAS_FOOD, ON_HEAP, ROOM_CELLS } from "./nest-food.js";
 import { SECOND_FOOD, SECOND_KIND } from "./harvest.js";
@@ -791,6 +792,10 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
   if (rendered3d && rendered3d.ok) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, sw, sh);
+    drawTroubles(ctx, farm, nest, theme, sw / view.w, dpr, (x, y, onTop) => {
+      const at = rendered3d.at?.(x, y, onTop);
+      return at && [at.fx * sw, at.fy * sh];
+    });
     drawRooms(ctx, doc, colony, layout.rooms, theme, dpr);
     const growing = camera.zoom === 1 && !nest.reducedMotion && Math.abs(farm.target.w - base.w) + Math.abs(farm.target.y - base.y) > 0.05;
     return growing || gliding || Boolean(rendered3d.moving);
@@ -808,6 +813,7 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
   ctx.clip();
   if (nest.food) drawFood(ctx, nest.food, view, ppc, dpr, holeX, holeY);
   drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr);
+  drawTroubles(ctx, farm, nest, theme, ppc, dpr, (x, y) => [(x - view.x) * ppc, (y - view.y) * ppc]);
   ctx.restore();
   drawRooms(ctx, doc, colony, layout.rooms, theme, dpr);
   const growing = camera.zoom === 1 && !nest.reducedMotion && Math.abs(farm.target.w - base.w) + Math.abs(farm.target.y - base.y) > 0.05;
@@ -834,7 +840,7 @@ function drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr) {
     if (x < -box || y < -box || x > farm.slab.w * dpr + box || y > farm.slab.h * dpr + box) continue;
     // Many ants may stand in one cell near the entrance.
     const cell = ants[o + 2] * NEST_COLS + ants[o + 1];
-    if (farm.crowd[cell] >= most && ants[o] !== nest.selectedId) continue;
+    if (farm.crowd[cell] >= most && ants[o] !== nest.selectedId && !nest.hurt?.has(ants[o])) continue;
     farm.crowd[cell]++;
     const flags = ants[o + 4], onTop = (flags & ON_HEAP) !== 0;
     const step = nest.reducedMotion ? 2 : Math.floor(motion.walked[k] * 16) & 15;
@@ -889,6 +895,32 @@ function drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr) {
   }
 }
 
+// A beetle standing at the entrance, and a ring round each injured ant: shapes, not colours. `at` gives a
+// place of the soil on screen.
+function drawTroubles(ctx, farm, nest, theme, ppc, dpr, at) {
+  const T = THEMES[theme], { motion } = farm, { ants, antCount, hurt } = nest;
+  const r = Math.max(ANT_CELLS * ppc, ANT_MIN_PX * dpr) * 0.62;
+  if (hurt?.size) {
+    ctx.beginPath();
+    for (let o = 0; o < antCount * NEST_ANT_STRIDE; o += NEST_ANT_STRIDE) {
+      if (!hurt.has(ants[o])) continue;
+      const k = ants[o] & (SLOTS - 1), p = at(motion.x[k], motion.y[k], (ants[o + 4] & ON_HEAP) !== 0);
+      if (!p) continue;
+      ctx.moveTo(p[0] + r, p[1]);
+      ctx.arc(p[0], p[1], r, 0, TAU);
+    }
+    for (const [colour, width] of [[T.ringEdge, 3.5], [T.ring, 1.5]]) {
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = width * dpr;
+      ctx.stroke();
+    }
+  }
+  const mouth = nest.beetle && at(ENTRANCE, SURFACE - 2.4, true);
+  if (!mouth) return;
+  const size = Math.max(2.8 * ppc, 16 * dpr);
+  drawBeetle(ctx, mouth[0], mouth[1], 0, size, T.ringEdge, T.ring, T.loose);
+}
+
 /**
  * Choose what a single-pointer drag on the nest picture does:
  * "pan" (move zoomed view), "orbit" (turn and tilt in 3D), "scroll" (leave a vertical touch swipe at zoom 1
@@ -922,8 +954,11 @@ export function attachFarmControls(doc, canvas, frame, changed) {
     b.textContent = text;
     b.setAttribute("aria-label", label);
     b.addEventListener("click", () => {
+      const held = doc.activeElement === b;
       act();
       moved();
+      // A button that turns itself off would drop the keyboard to the top of the page.
+      if (held && b.disabled) canvas.focus?.({ preventScroll: true });
     });
     group.append(b);
     return b;

@@ -8,6 +8,7 @@ import { createGroundPass } from "./ground.js";
 import { createFoodPass, diamondReach, heapRadius, MAX_GRAINS } from "./food.js";
 import { createLabels } from "./labels.js";
 import { SECOND_FOOD } from "./harvest.js";
+import { createFightLayer } from "./fights.js";
 import { COLONY_COLORS } from "./founding.js";
 import { createSpiderLayer } from "./spider.js";
 
@@ -777,6 +778,15 @@ function createCanvas2DRenderer(canvas) {
       g.fill();
       g.stroke();
     }
+    if (second) {
+      g.lineWidth = Math.max(2.5, 2 / scale);
+      g.beginPath();
+      const d = half - g.lineWidth;
+      g.moveTo(half - d, half);
+      for (const [x, y] of [[half, half - d], [half + d, half], [half, half + d]]) g.lineTo(x, y);
+      g.closePath();
+      g.stroke();
+    }
     heaps.set(key, sprite);
     return sprite;
   }
@@ -1032,6 +1042,7 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}, opt
   const names = Object.entries(SPRITE_COLORS).map(([theme, c]) => [...COLONY_COLORS[theme], rgbCss(c.ground, 0.9)]);
   const labels = options.labels === false ? null : createLabels(canvas, { light: names[0], dark: names[1] });
   const spiders = createSpiderLayer(canvas);
+  const fights = createFightLayer(canvas);
   if (!inner) {
     const plain = createCanvas2DRenderer(canvas);
     return {
@@ -1040,6 +1051,7 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}, opt
       render(frame) {
         plain.render(frame);
         spiders.update(frame);
+        fights.update(frame);
         labels?.update(frame);
       },
     };
@@ -1101,6 +1113,7 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}, opt
       if (flat) flat.render(frame);
       else if (!lost) inner.render(frame);
       spiders.update(frame);
+      fights.update(frame);
       labels?.update(frame);
     },
   };

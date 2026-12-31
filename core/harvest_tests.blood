@@ -161,3 +161,34 @@ test "harvest: a party takes both foods with it, and an ended nest leaves a heap
     assert w.harvest.stored1[1] == 0.0f64 && w.thing_count >= heaps
     assert kind_gap(w, 0u8) < 0.01f64 && kind_gap(w, 1u8) < 0.01f64
 }
+
+test "harvest: with war on, raids, bites and healing keep the books of each kind" {
+    let .Some(w) = world_new(11u32, 128u32, 128u32, 80u32, 2u32, 0u32, 0u32) else { assert false; return }
+    assert apply_set(mut w, 0u32, 2u32, 0.0f32)
+    assert apply_set(mut w, 0u32, 38u32, 1.0f32)
+    assert apply_set(mut w, 0u32, 40u32, 1.0f32)
+    assert apply_set(mut w, 0u32, 5u32, 1.0f32)
+    assert apply_set(mut w, 1u32, 5u32, 1.0f32)
+    assert apply_input(mut w, 7u32, 64.0f32, 40.0f32, 100.0f32)
+    assert apply_input(mut w, 8u32, 64.0f32, 88.0f32, 100.0f32)
+    for _ in 0u32..1800u32 {
+        step_one_tick(mut w)
+        let one = w.harvest.stored1[0] + w.harvest.stored1[1]
+        let all = w.food_stored[0] + w.food_stored[1]
+        for t in 0u64..w.thing_count.to_u64() {
+            if w.thing_kind[t] != THING_FOOD { continue }
+            all += w.thing_size[t].to_f64()
+            if w.harvest.thing[t] == 1u8 { one += w.thing_size[t].to_f64() }
+        }
+        for i in 0u64..w.alive.to_u64() {
+            if w.ant_state[i] != STATE_CARRY { continue }
+            all += 1.0f64
+            if w.harvest.load[i] == 1u8 { one += 1.0f64 }
+        }
+        let off = all - (w.food_added - w.food_eaten - w.food_lost)
+        let off1 = one - (w.harvest.added1 - w.harvest.eaten1 - w.harvest.lost1)
+        assert off < 0.001f64 && off > -0.001f64
+        assert off1 < 0.001f64 && off1 > -0.001f64
+    }
+    assert w.war.deaths[0] + w.war.deaths[1] > 0u32
+}

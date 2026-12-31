@@ -7,6 +7,8 @@ import { antLength } from "./motion.js";
 import { SPIDER_RANGE } from "./visits.js";
 
 const STRIDE = 8;
+// Records of kind 2 are beetles: fights.js shows them
+const SPIDER = 1;
 const MOST = 8;
 const HELD = 2;
 const HUNTS = 1;
@@ -59,12 +61,24 @@ export function createSpiderWatch({ line, said, maxAnts }) {
   let shown = null;
   let marksGiven = false;
 
+  // The spiders' records alone, moved to the front
+  function spidersOnly(world, records) {
+    const all = world.readCreatures(records);
+    let n = 0;
+    for (let i = 0; i < all; i++) {
+      if (records[i * STRIDE] !== SPIDER) continue;
+      records.copyWithin(n * STRIDE, i * STRIDE, (i + 1) * STRIDE);
+      n++;
+    }
+    return n;
+  }
+
   // Read the spiders, and keep what those that left had eaten. Returns how many are new.
   function read(s, world, tick) {
     const { records, before } = s;
     before.set(records);
     const had = s.count;
-    s.count = world.readCreatures(records);
+    s.count = spidersOnly(world, records);
     let used = 0; // one bit for each new record that an old one became
     let lost = 0;
     for (let j = 0; j < had * STRIDE; j += STRIDE) {
@@ -164,7 +178,7 @@ export function createSpiderWatch({ line, said, maxAnts }) {
       let s = worlds.get(world);
       const visits = setups.get(world)?.visits;
       if (!s?.count) {
-        if (!visits || !world.readCreatures(scratch)) return;
+        if (!visits || !spidersOnly(world, scratch)) return;
         s = begin(world);
       }
       const came = read(s, world, tick);
@@ -190,7 +204,10 @@ export function createSpiderWatch({ line, said, maxAnts }) {
       return s?.live ? s : null;
     },
     /** Why `world` refused a spider. */
-    refusal: (world) => (world.readCreatures(scratch) >= MOST ? FULL : IN_WALL),
+    refusal: (world) => {
+      if (world.readCreatures(scratch) < MOST) return IN_WALL;
+      return spidersOnly(world, scratch) >= MOST ? FULL : "8 spiders and beetles are out already. That is the most at once.";
+    },
   };
 }
 
@@ -288,7 +305,7 @@ function drawRange(ctx, x, y, range, ink, halo, pixel) {
 }
 
 // Health: a faint full track, and over it a thin arc for what is left
-function drawHealth(ctx, x, y, size, health, ink, halo, pixel) {
+export function drawHealth(ctx, x, y, size, health, ink, halo, pixel) {
   const r = size * 1.3;
   const width = Math.max(size * 0.05, pixel);
   ctx.beginPath();
@@ -304,7 +321,7 @@ function drawHealth(ctx, x, y, size, health, ink, halo, pixel) {
 }
 
 // A spider would hide the ants that hold it, so they are drawn again on top of it, in their colony's colour
-function biters(ctx, s, frame, size, colours, halo) {
+export function biters(ctx, s, frame, size, colours, halo) {
   const n = Math.min(s.moodCount, frame.antCount);
   const list = frame.ants;
   ctx.lineWidth = size * 0.1;
@@ -324,13 +341,13 @@ function biters(ctx, s, frame, size, colours, halo) {
       ctx.arc(x, y, r * size, 0, Math.PI * 2);
     }
     ctx.stroke();
-    ctx.fillStyle = colours[list[o + 4] < 0.5 ? 0 : 1];
+    ctx.fillStyle = colours[Math.round(list[o + 4])] ?? colours[1];
     ctx.fill();
   }
 }
 
 // A cross over an ant that bites, and two arrowheads behind one that runs: shapes, not colours
-function marks(ctx, s, frame, size) {
+export function marks(ctx, s, frame, size) {
   const n = Math.min(s.moodCount, frame.antCount);
   const list = frame.ants;
   ctx.beginPath();
@@ -377,7 +394,12 @@ export function createSpiderLayer(canvas) {
     update(frame) {
       const s = frame.spiders;
       if (!s) {
-        if (drawn) sheet.getContext("2d").clearRect(0, 0, sheet.width, sheet.height);
+        if (drawn) {
+          const last = sheet.getContext("2d");
+          // The last draw left the view's zoom in force: without this, part of the sheet stays
+          last.setTransform(1, 0, 0, 1, 0, 0);
+          last.clearRect(0, 0, sheet.width, sheet.height);
+        }
         drawn = false;
         return;
       }

@@ -332,6 +332,14 @@ export function mountArenaViewer(page) {
     tryShow({ a, b, spec: { seed, ticks, maxAnts: 5000, startingAdults: null, worldSettings: {} } }, arena, el("arena-progress"));
   });
 
+  // A message that says to press Watch match leads there.
+  el("view-arena")?.addEventListener?.("click", (ev) => {
+    if (!ev.target.closest?.("[data-goto-watch]")) return;
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    btnWatch.scrollIntoView({ block: "center", behavior: calm ? "instant" : "smooth" });
+    btnWatch.focus({ preventScroll: true });
+  });
+
   el("btn-arena-open-results").addEventListener("click", () => fileInput.click());
   fileInput.addEventListener("change", async () => {
     const file = fileInput.files[0];

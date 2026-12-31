@@ -475,6 +475,7 @@ priv fn split(mut w: World, mother: u64, adults: [u32; 8]) -> u64 {
     w.found.next_number += 1u32
     w.found.mother[c] = w.found.number[mother]
     w.found.brain[c] = w.found.brain[mother]
+    war_split(mut w, mother, c)
     let mate = new_queen(mut w, mother, c, adults)
     w.found.founded[c] = w.tick
     w.found.raising[c] = 0u32

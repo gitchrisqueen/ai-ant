@@ -3,10 +3,13 @@
 // canvas, placed as percentages of it, so nothing is measured while drawing.
 
 import { THING_STRIDE, COLONY_SLOTS } from "./engine.js";
+import { beetleNear } from "./fights.js";
 
 const NAMES = ["A", "B"];
 // The room a label takes, in pixels, with a small gap
 const HIGH = 21;
+// Room for the beetle's picture, in CSS pixels
+const ASIDE = 24;
 const wide = (text) => 14 + 9 * text.length;
 
 /**
@@ -27,7 +30,7 @@ export function spread(marks, width, height) {
       bottom = hit.bottom + step;
     }
     placed.push({ left, bottom, half });
-    return [left / width, bottom / height, text];
+    return [left / width, bottom / height, text, ...mark.slice(3)];
   });
 }
 
@@ -46,20 +49,25 @@ export function createLabels(canvas, colors) {
   let shown = "";
 
   return {
-    update({ things, thingCount, colonies, view, theme }) {
+    update({ things, thingCount, colonies, view, theme, fights }) {
       const pal = colors[theme === "dark" ? "dark" : "light"];
       const marks = new Array(COLONY_SLOTS).fill(null);
-      const place = (slot, text, wx, wy) => {
+      const place = (slot, text, wx, wy, shift = "-100%") => {
         const x = (wx - view.x) / view.w;
         const y = (wy - view.y) / view.h;
-        if (x > 0 && x < 1 && y > 0 && y < 1.02) marks[slot] = [x, y, text];
+        if (x > 0 && x < 1 && y > 0 && y < 1.02) marks[slot] = [x, y, text, shift];
       };
       for (let o = 0; o < thingCount * THING_STRIDE; o += THING_STRIDE) {
         if (things[o] !== 3) continue;
         const slot = Math.round(things[o + 4]);
         const colony = colonies?.find((c) => c.slot === slot);
-        // Just above the nest's ring
-        place(slot, colony ? String(colony.number) : NAMES[slot], things[o + 1], things[o + 2] - things[o + 3] - 2);
+        // Just above the nest's ring. With a beetle on the nest, clear of it: on the side away from it.
+        const [nx, ny, radius] = [things[o + 1], things[o + 2], things[o + 3]];
+        const beetle = beetleNear(fights, nx, ny, radius);
+        const below = beetle && !beetleNear(fights, nx, ny + radius, radius);
+        const shift = below ? `${ASIDE}px` : beetle ? `calc(-100% - ${ASIDE}px)` : "-100%";
+        const text = colony ? String(colony.number) : NAMES[slot];
+        place(slot, text, nx, ny + (below ? radius + 2 : -radius - 2), shift);
       }
       // A walking queen has no nest yet: her label goes with her, and a filled ring marks the place
       for (const colony of colonies ?? []) {
@@ -75,6 +83,7 @@ export function createLabels(canvas, colors) {
         el.textContent = at[i][2];
         el.style.left = `${at[i][0] * 100}%`;
         el.style.top = `${at[i][1] * 100}%`;
+        el.style.transform = `translate(-50%,${at[i][3]})`;
         el.style.color = pal[i];
         el.style.background = pal[COLONY_SLOTS];
       });

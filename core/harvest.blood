@@ -181,7 +181,21 @@ priv fn harvest_spill(mut w: World, c: u64) {
     w.harvest.stored1[c] = 0.0f64
 }
 
-// Food that brood or a new queen takes from the store: of both kinds, by their shares. Call before the store is lowered.
+// Key 40: ant `i` takes 1 food from the store of nest `from`, of one kind, drawn with the two kinds' shares.
+// Call before the store is lowered.
+priv fn harvest_raid(mut w: World, i: u64, from: u64) {
+    if w.harvest.mode == 0u8 { return }
+    let total = w.food_stored[from]
+    let one = clamp_f64(w.harvest.stored1[from], 0.0f64, total)
+    w.harvest.rng = world_rng_next(w.harvest.rng)
+    let kind: u8 = if rng_u01(w.harvest.rng).to_f64() * total < one { 1u8 } else { 0u8 }
+    // A kind with less than a load left gives way to the other.
+    if (if kind == 1u8 { one } else { total - one }) < 1.0f64 { kind = 1u8 - kind }
+    if kind == 1u8 { w.harvest.stored1[from] = one - 1.0f64 }
+    w.harvest.load[i] = kind
+}
+
+// Food that brood, a new queen or a healing ant takes from the store: of both kinds, by their shares. Call before the store is lowered.
 priv fn harvest_brood(mut w: World, c: u64, eaten: f64) {
     if w.harvest.mode == 0u8 || w.food_stored[c] <= 0.0f64 { return }
     let part = if eaten >= w.food_stored[c] { w.harvest.stored1[c] } else {

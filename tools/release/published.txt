@@ -44,6 +44,7 @@ simulation/comparison.js
 simulation/engine.js
 simulation/farm.js
 simulation/farm3d.js
+simulation/fights.js
 simulation/food.js
 simulation/founding.js
 simulation/gl.js
