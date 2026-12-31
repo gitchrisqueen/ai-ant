@@ -498,7 +498,6 @@ strongly tab takes temperature ten test tested tests text than that the their th
 tired to together tools toward trade tries tunnels turn two typed under units use uses value variation vary
 view walk walking wall walls wander warmer way weights well were what when where whether which while who whole
 wide widely winner wipe with within without workers works world written you young your zoom
-after empty fills harmful harms harvests hunger hungry ill kinds large leave learning learns life live makes meal meals memory mind nearly never often pick s shortens single smaller store two
 `.split(/\s+/));
 
 test("no entry uses a word that the Glossary does not explain", () => {
