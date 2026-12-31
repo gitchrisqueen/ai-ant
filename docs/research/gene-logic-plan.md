@@ -101,3 +101,6 @@ The best share is the one that wins most duels; a tie goes to the larger mean le
 
 **What it can't show.** Two things differ between the worlds: the way to the food, and that both colonies share the far heaps. A shift would not say which of
 them does it. Only one body is played, and no plan with if-then rules.
+
+**Result of the check** (measured, 80 rounds, [tables](duel-distance.txt)): **go on.** The best share was 0.25 close to home and 0.40 far from home. The shift, 0.15,
+is one step of the shares, on 2 maps. Luck can do that, and line 2 needs 0.20. The long part is not played yet.

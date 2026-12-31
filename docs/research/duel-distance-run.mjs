@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Do duels need another share of ants outside when the food is far? Two mirrored worlds, "Close to home" and "Far from home".
 // The plan and its lines are in gene-logic-plan.md, "Plan for duels". The engine is not changed.
-//   export AI_ANT_WASM=<the engine e73359358ee9>
+//   export AI_ANT_WASM=<the engine e73359358ee9>                       # ./dev wasm at commit b7f249f builds it
 //   node docs/research/duel-distance-run.mjs --stage check --shard 0/3     # one file for each shard, in build/duel-distance
 //   node docs/research/duel-distance-run.mjs --join                        # joins all shards, writes duel-distance.txt
 // Stages: check; then sides and tune in any order; then proof, which needs every shard of tune. The same command again
@@ -148,6 +148,7 @@ function report() {
 
 // ---- run ----
 const { values: args } = parseArgs({ options: { stage: { type: "string" }, shard: { type: "string", default: "0/1" }, dir: { type: "string", default: "build/duel-distance" }, join: { type: "boolean" }, practice: { type: "boolean" } } });
+if (!args.join && !args.practice && !args.stage) { console.error("duel-distance-run: say what to do: --stage check, sides, tune or proof, or --join"); process.exit(2); }
 const wasm = readFileSync(process.env.AI_ANT_WASM || here("../../build/ant.wasm")), sha = createHash("sha256").update(wasm).digest("hex").slice(0, 12);
 if (sha !== ENGINE) throw new Error(`this study needs the engine ${ENGINE}, not ${sha}: set AI_ANT_WASM`);
 if (existsSync(args.dir)) for (const file of readdirSync(args.dir).filter((f) => f.endsWith(".jsonl"))) {
