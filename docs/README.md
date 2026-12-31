@@ -64,6 +64,7 @@ new nests and the family tree among them. The [specification](contract.md) says 
 | [`research/learning.md`](research/learning.md) | Methods of learning and evolution, and a brain contract. A study |
 | [`research/gene-logic-plan.md`](research/gene-logic-plan.md) | The plan of the gene logic study |
 | [`research/match-length.md`](research/match-length.md) | How long an Arena match should be, measured on 8 seeds: 7,200 ticks |
+| [`research/life-speed.md`](research/life-speed.md) | How long an ant should live and how fast it should walk: as today, and why a longer life was not taken |
 
 Other scripts and results are in [`research/`](research/).
 

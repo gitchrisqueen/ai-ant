@@ -1,0 +1,24 @@
+Engine 041e83c8b7a2aae4f3ccb8efac254ff008220263bf96d127d76cd21e58f3d36e {}. Seeds 1, 2, 3, 4, 5, 6, 7, 8. Variety games of 7200 ticks.
+Where two numbers stand together, the first is under the page's rules and the second under the league's. Both must pass.
+
+| Life | Speed | Loads a life | ... ants born early | Alive after 10 min | Die of old age | Entries that are best somewhere | Fails |
+|---|---|---|---|---|---|---|---|
+| 1 | 1 | 1.6 / 3.5 | 4.9 / 6.1 | 100% / 100% | 95% / 100% | 2 | loads |
+| 3 | 1 | 8.3 / 13.1 | 8.3 / 13.1 | 100% / 100% | 49% / 73% | 3 | passes |
+| 3 | 0.75 | 8.6 / 13.5 | 8.6 / 13.5 | 100% / 100% | 46% / 78% | 2 | passes |
+
+| Life | Speed | Best in far-side | Best in feast | Best in meadow | Best in two-routes | The same with each half of the seeds | Deaths a side in a game | ... of old age |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | trail-layers | trail-layers | trail-layers | cautious-keepers | trail-layers, cautious-keepers, hide-from-danger, default-rules / nurses-first, trail-layers, trail-layers, cautious-keepers | 244 | 221 |
+| 3 | 1 | trail-layers | cautious-keepers | default-rules | default-rules | trail-layers, trail-harvesters, trail-layers, default-rules / trail-layers, trail-layers, default-rules, default-rules | 54 | 6 |
+| 3 | 0.75 | trail-layers | default-rules | default-rules | default-rules | trail-layers, fast-scouts, default-rules, fast-scouts / trail-layers, trail-layers, default-rules, default-rules | 65 | 5 |
+
+| Life | Speed | Rules | Adults, minute 1 | Adults, minute 2 | Adults, minute 3 | Adults, minute 4 | Adults, minute 5 | Adults, minute 6 | Adults, minute 7 | Adults, minute 8 | Adults, minute 9 | Adults, minute 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | 1 | 142 | 267 | 571 | 1002 | 1571 | 2120 | 2286 | 2077 | 1774 | 1603 |
+| 1 | 1 | 2 | 130 | 177 | 284 | 422 | 627 | 855 | 944 | 910 | 819 | 677 |
+| 3 | 1 | 1 | 142 | 346 | 749 | 1518 | 2577 | 3601 | 4345 | 4536 | 4453 | 4177 |
+| 3 | 1 | 2 | 130 | 262 | 506 | 869 | 1200 | 1595 | 1792 | 1700 | 1434 | 1091 |
+| 3 | 0.75 | 1 | 141 | 334 | 696 | 1301 | 2173 | 3209 | 4031 | 4495 | 4533 | 4315 |
+| 3 | 0.75 | 2 | 130 | 259 | 463 | 709 | 975 | 1276 | 1549 | 1677 | 1535 | 1321 |
+
