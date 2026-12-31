@@ -18,7 +18,7 @@ export const GLOSSARY = [
       term("scent", "Scent trails", "Smells ants leave on the ground, like real pheromone. Searching ants lay home scent and carrying ants lay food scent. Ants follow only their own colony’s."),
       term("queen", "Queen", "Each colony has one queen, and she lays every egg. The ants are her daughters. Workers never breed. She is not one of the ants on the field. With New nests on, she grows old and a new queen takes her place."),
       term("brood", "Brood (E/L/P)", "Young ants as eggs, larvae and pupae. At the starting temperature they last 10, 18 and 12 seconds. A larva needs 1 unit of food, and dies after 60 seconds with none."),
-      term("fight-deaths", "Lost in fights", "Ants of this colony that rivals have killed since the start. Shown when the colonies are at war."),
+      term("fight-deaths", "Fight deaths", "Ants of this colony that rivals have killed since the start. Shown when the colonies are at war."),
       setting("seed"),
       setting("colonies"),
       setting("start-ants"),

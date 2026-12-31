@@ -6,7 +6,7 @@ The three of the newest run are Claude models.
 
 | Run | File | Correct, of 10 |
 |---|---|---|
-| 2026-12-31, fourth run | SHA-256 `844ddfdb90033bbdcdc66be9ad1e8a99ababa2b5ec436fa158a0da0c55c0df11` | Claude Haiku 10, Claude Sonnet 10, Claude Opus 10 |
+| 2026-12-31, fourth run | SHA-256 `b7c73edb3163d7b5642751b7340a97b796023b04d6bb602e5183f302127d184f` | Claude Haiku 10, Claude Sonnet 10, Claude Opus 10 |
 | 2026-12-31, third run | SHA-256 `9feeb98adab4c50ad7dae7deec162daa1340f7cfb011723b8187f90a04d93110` | Claude Haiku 10, Claude Sonnet 10, Claude Opus 10. [Their replies](https://github.com/gitchrisqueen/ai-ant/blob/7ce18c4cf440671c87f4b631550c5a0a28b9ca6b/docs/settings-pass-test.md) |
 | 2026-12-31, second run | SHA-256 `558b59098ffa2df4501011572c01b16e173353f25e34f86bda2405ca880e0371` | Claude Haiku 10, Claude Sonnet 10, Claude Opus 10. [Their replies](https://github.com/gitchrisqueen/ai-ant/blob/22f83e00c38dd198c99dcc69b86267b9eb49535c/docs/settings-pass-test.md) |
 | 2026-12-31 | SHA-256 `60b29288a0ef8b1033c314535c63cd6596bf0c16b6a42ac8335591431384907c` | Claude Haiku 10, Claude Sonnet 10, Claude Opus 10. [Their replies](https://github.com/gitchrisqueen/ai-ant/blob/4a34c959891f1552009f6901fb12fd6d946b52be/docs/settings-pass-test.md) |
@@ -37,39 +37,39 @@ The newest result belongs to the file with that SHA-256 (`shasum -a 256 web/sett
 
 ### Claude Haiku
 
-1. Scent fading sets how long trails stay, and its highest value is 1 (0 means never fade).
-2. Set New food appearing to 0, which means no new heaps appear. The setting ranges from 0 to 1.
-3. At 1 instead of the start value of 0.4, the averages were 4292 ants (vs 1598.1), 20001.1 food brought home (vs 10211.3), and 8960.4 deaths (vs 5638.4).
+1. Scent fading sets how long trails stay. Its highest value is 1, and at 1 these runs showed no clear effect.
+2. Set New food appearing to 0, which means no new heaps appear.
+3. At 1 instead of the start value of 0.4, the run averaged about 4,292 ants against 1,598, about 20,001 food brought home against 10,211, and about 8,960 deaths against 5,638.
 4. Share outside nest starts at 0.35. At 0, no adults were left.
-5. No. Ants at the start can only be changed before the first step.
-6. The highest Scent strength is 2. A setup file that asks for 3 is refused, because setup files refuse values outside the range.
+5. No. Ants at the start has no page control and can only be set before the first step, through a recording or a link.
+6. The highest Scent strength is 2 (double). A setup file asking for 3 is refused.
 7. Food fed to brood at 0 left no adults.
-8. Speed is gene 0. Turning it up to 1 did not bring clearly more food home; food rose only from about 10390.6 to 10572.6, within the world-to-world spread, and the file lists more deaths as the effect at 1.
-9. Ants that lay scent put the trail back, often within seconds. Ants also know the way home without scent.
-10. A link can carry scent fading, new food appearing, mutation rate, temperature and who breeds.
+8. Speed is gene 0. Turning it to 1 did not clearly bring home more food; the entry records only more deaths at 1.
+9. Ants that lay scent put the trail back, often within seconds. Ants also find the way home without scent.
+10. A link can carry scent fading, new food appearing, mutation rate, temperature and who breeds. A match link also carries the seed, the length and the setups, and ants at the start can be carried too.
 
 ### Claude Sonnet
 
 1. Scent fading changes how long trails stay. Its highest value is 1, and it starts at 0.04.
-2. Set New food appearing to 0, which means never. In the runs, the colony then died out (no adults left, ants 0, food 400).
-3. At 1, the runs showed more ants alive (4292 against 1598.1 at the start value 0.4) and more food brought home (20001.1 against 10211.3). They also showed more deaths (8960.4 against 5638.4).
-4. The start value of Share outside nest is 0.35. At 0, no adults were left (ants 0, food 0).
-5. No. Ants at the start can only be set before the first step, and the page has no control for it. A recording or a link can carry it.
-6. The highest Scent strength is 2. A setup file that asks for 3 is refused, since the simulation cuts the value to the nearest end only when it is set directly.
-7. At 0. Ants were 0 there, and the setting starts at 0.5.
-8. Speed is gene 0. At 1 it did not clearly bring home more food. Food was 10572.6 against 10390.6 at the start value, a gap smaller than the spread, and the only clear change was more deaths.
+2. Set New food appearing to 0, which means never. A run at 0 ended with no adults left, so the colony died out.
+3. At 1, the runs showed more ants alive (about 4292 against 1598.1 at the start of 0.4), more food brought home (about 20001 against 10211) and more deaths (about 8960 against 5638).
+4. The start value of Share outside nest is 0.35. At 0, no adults were left.
+5. No. Ants at the start can be set only before the first step, and the page has no control for it. A recording or a link can carry it.
+6. The highest Scent strength is 2, and it starts at 1. A setup file that asks for 3 is refused, because setup files, links and recordings refuse values outside the range.
+7. Food fed to brood at 0 left no adults; it starts at 0.5. At 1 there was no clear effect.
+8. Speed is gene 0. Turning it up to 1 did not clearly bring home more food (about 10573 against 10391 at the start of 0.6, a difference smaller than the world-to-world spread). The only clear effect listed for 1 is more deaths.
 9. Ants that lay scent put the trail back, often within seconds. Ants also know the way home without scent.
 10. A link to a match can carry scent fading, new food, mutation rate, temperature and who breeds.
 
 ### Claude Opus
 
-1. Scent fading sets how long trails stay, and its highest value is 1. A higher value makes scent disappear faster, and at 0 it never fades.
-2. Set New food appearing to 0, which means no new heaps ever appear. In the test runs at 0, no adults were left after 10 simulated minutes.
-3. At 1 there were more ants alive, more food brought home and more deaths than at the start value of 0.4. On average there were about 4,292 ants against 1,598, about 20,001 food against 10,211, and about 8,960 deaths against 5,638.
+1. The setting is Scent fading, and its highest value is 1. It starts at 0.04, and at 0 scent never fades.
+2. Set New food appearing to 0, which means never. You can do this at any time, but in the runs at 0 no adults were left.
+3. At 1 there were more ants alive, more food brought home and more deaths than at the start value of 0.4. On average, ants went from about 1,598 to 4,292, food from about 10,211 to 20,001, and deaths from about 5,638 to 8,960.
 4. It starts at 0.35. At 0, no adults were left and no food was brought home.
 5. No, it can only be set before the first step. The page has no control for it, but a recording or a link can carry it.
-6. The highest value is 2, which doubles the scent. A setup file that asks for 3 is refused, not cut down to 2.
-7. At 0, where the larvae starve.
-8. Speed is gene 0. Turning it up to 1 showed no clear gain in food brought home; the only clear effect was more deaths.
-9. Ants that lay scent put the trail back, often within seconds. The wipe only removes the scent that is near your click at that moment.
-10. It can carry five world settings: Scent fading, New food appearing, Mutation rate, Temperature and Who breeds.
+6. The highest Scent strength is 2, which is double. A setup file that asks for 3 is refused.
+7. No adults were left at 0, because the larvae starve.
+8. Speed is gene 0. Turning it up to 1 showed no clear gain in food: the average was about 10,573 against 10,391 at the start value, which is within the spread between worlds. The clear effect was more deaths.
+9. Ants that lay scent put the trail back, often within seconds. Wipe scent also only removes scent near your click.
+10. It can carry scent fading, new food, mutation rate, temperature and who breeds. Both colonies in the match get the same world settings.
