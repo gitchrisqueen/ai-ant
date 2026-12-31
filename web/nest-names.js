@@ -3,6 +3,7 @@
 
 const ORDER = "A is the upper bar, B the lower.";
 const NAMED = /\b(Colony|colony) ([AB])\b/g;
+const UNUSED = /\bnot used by ([AB])\b/g;
 
 /** The names of the two first nest places, or null without the key. An empty place says so. */
 export function slotNames(colonies) {
@@ -17,6 +18,7 @@ export function renamed(text, names) {
   if (!names) return text;
   return text
     .replaceAll(ORDER, `${names[0]} is the upper bar, ${names[1]} the lower.`)
+    .replace(UNUSED, (_, letter) => `not used by ${names[letter === "A" ? 0 : 1].toLowerCase()}`)
     .replace(NAMED, (_, word, letter) => {
       const name = names[letter === "A" ? 0 : 1];
       return word === "colony" ? name.toLowerCase() : name;

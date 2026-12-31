@@ -14,6 +14,7 @@ test("with the key, the two first places carry their nest numbers", () => {
   assert.equal(renamed("Colony A ants and colony B", names), "Nest 5 ants and nest 2");
   assert.equal(renamed("A is the upper bar, B the lower.", names), "Nest 5 is the upper bar, Nest 2 the lower.");
   assert.equal(renamed("Colony Ants", names), "Colony Ants");
+  assert.equal(renamed("not used by B", names), "not used by nest 2");
 });
 
 test("a place without a nest says so", () => {
