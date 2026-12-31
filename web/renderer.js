@@ -152,6 +152,7 @@ const PALETTES = {
     morsel: hex("#C9B24A"),
     reticle: [0.15, 0.13, 0.11],
     cols: COLONY_COLORS.light.map(hex),
+    colsFlat: new Float32Array(COLONY_COLORS.light.flatMap((c) => [...hex(c)])),
   },
   dark: {
     bg: [0.086, 0.098, 0.086], // #161916
@@ -175,6 +176,7 @@ const PALETTES = {
     morsel: hex("#D8C65A"),
     reticle: [0.95, 0.92, 0.84],
     cols: COLONY_COLORS.dark.map(hex),
+    colsFlat: new Float32Array(COLONY_COLORS.dark.flatMap((c) => [...hex(c)])),
   },
 };
 
@@ -506,8 +508,7 @@ function createWebGL2Renderer(canvas, maxAnts) {
     px: gl.getUniformLocation(thingProg, "u_px"),
     nestFill: gl.getUniformLocation(thingProg, "u_nestFill"),
     nestCore: gl.getUniformLocation(thingProg, "u_nestCore"),
-    col0: gl.getUniformLocation(thingProg, "u_col0"),
-    col1: gl.getUniformLocation(thingProg, "u_col1"),
+    cols: gl.getUniformLocation(thingProg, "u_cols"),
     pulse: gl.getUniformLocation(thingProg, "u_pulse"),
   };
 
@@ -638,7 +639,7 @@ function createWebGL2Renderer(canvas, maxAnts) {
         gl.uniform1f(uThing.px, px);
         gl.uniform3fv(uThing.nestFill, pal.nestFill);
         gl.uniform3fv(uThing.nestCore, pal.nestCore);
-        gl.uniform3fv(uThing.cols, pal.cols);
+        gl.uniform3fv(uThing.cols, pal.colsFlat);
         gl.uniform1f(uThing.pulse, reducedMotion ? 0 : Math.sin(timeSec * 2.2) * 0.5 + 0.5);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, nestCount);
       }

@@ -159,12 +159,12 @@ export const SETTINGS = Object.freeze([
     works: ["spider-first", "spider"],
   },
   {
-    id: "founding", term: "founding", name: "A strong nest splits", kind: "world", key: 45,
+    id: "founding", term: "founding", name: "A strong nest starts a new nest", kind: "world", key: 45,
     range: [0, 2], choices: [0, 2], start: 0, step: 2, outside: "refused", scope: WORLD, when: START,
     controls: ["check-founding"],
-    means: "At 2, a nest with 300 adults and 150 food raises a new queen. She walks out with a fifth of the ants "
-      + "and starts a second nest. There can be 8 nests. At 0, no nest splits.",
-    watch: "Watch for a column of ants behind a queen.",
+    means: "At 2, a nest with 300 adults and 150 food can get a new queen. She goes out with one of every five ants "
+      + "and starts a new nest. There can be 8 nests. At 0, no new nest starts.",
+    watch: "Look for ants that follow a queen.",
     works: ["start-ants", "new-food"],
   },
   {
