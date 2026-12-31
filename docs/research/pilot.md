@@ -83,7 +83,7 @@ One call to Claude Sonnet 5.6 was cut off when the pilot was paused. No reply wa
 Each new model was named on the issue before it was asked, and before anything was scored. With Grok's answer the gap would
 be larger (19.7%), so leaving it out did not help the pilot to pass.
 
-The 30 answers cost $0.44, and Grok's one answer $0.12. The limit was $8.
+The 30 answers cost $0.43, and Grok's one answer $0.12, by `usage.cost` in the replies. The limit was $8.
 
 ## Repeat it
 

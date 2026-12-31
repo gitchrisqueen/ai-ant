@@ -65,8 +65,8 @@ The pilot's key is public now, so it is not used again.
 
 Both fingerprints go on issue 105 before the first call. So do the SHA-256 of the text and of the engine.
 Until the last score, both keys are only in the maintainer's password store. If the test key gets out before, the run
-starts again with new keys and new answers. The key that pays for the calls is made for this benchmark only, has its own
-limit, and is deleted after the run.
+starts again with new keys and new answers. The key that pays for the calls is the pilot's. It was made for this
+benchmark only, has its own limit, and is deleted after the run.
 
 No seed may be in both sets. If one is, a new practice key is made before the first call.
 
@@ -246,7 +246,8 @@ answer with its message. The 500 is an estimate. The output is the open question
 | 5,000 tokens | $0.74 | $1.53 | $1.65 | $2.10 | **$6.02** |
 | 16,000 tokens, the limit | $2.12 | $4.43 | $4.95 | $6.06 | $17.57 |
 
-- **The stop line is 7 dollars** for all calls of this run together. The key allows 8, and 0.56 is used.
+- **The stop line is 7 dollars** for all calls of this run together. The pilot's key pays for them. Its limit
+  is 8 dollars, and the pilot used 0.56 of it. That is the sum of `usage.cost` in its [31 saved replies](pilot/).
 - **A check after two blind answers of each model:** their mean cost gives the cost of the whole run. If that is above 7
   dollars, every model gets 10 blind answers and 30 tries, not 15 and 45. No score is looked at for this.
 - **If the line is reached later,** the run stops. The calls go round by answer number, so all models are about even. Then
