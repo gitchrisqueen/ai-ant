@@ -126,7 +126,7 @@ Entry format 2 is a body and up to 4 if-then rules that set the share of ants ou
 A match with such an entry is played with rules 2 ([contract](../docs/contract.md#strategies-with-rules)).
 Format 1, above, is unchanged.
 
-The page's button "Copy the rules for your AI" copies [`web/strategy-rules.txt`](../web/strategy-rules.txt).
+The page's button "Copy the instructions for your AI" copies [`web/strategy-rules.txt`](../web/strategy-rules.txt).
 
 ```bash
 node arena/score-answers.mjs answers/     # each *.json against 50 random strategies, on new seeds
