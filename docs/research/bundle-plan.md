@@ -101,7 +101,7 @@ node docs/research/bundle-run.mjs --report build/bundle/test-*.jsonl --write
 ```
 
 The engine of this plan has SHA-256 `39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886` (commit
-`a92a91c`). The search and the test must use the same engine; the script refuses to mix two.
+`f969e9f`). The search and the test must use the same engine; the script refuses to mix two.
 
 Commit `bundle-lock.json` (the chosen plans) before the test seeds are played. A command that was stopped goes on
 when it is run again.
