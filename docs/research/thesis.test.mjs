@@ -8,7 +8,8 @@ import { loadEngine } from "../../scenarios/host.mjs";
 import { createRound } from "../../web/arena-rounds.js";
 import { WORLDS, WORLD_TICKS } from "../../web/arena-worlds.js";
 import {
-  FAST_GROWERS, apart, difference, growersCost, jobs, level, opposite, play, rankCorrelation, until,
+  FAST_GROWERS, apart, difference, growersCost, jobs, level, opposite, play, rankCorrelation, steady,
+  until,
 } from "./thesis.mjs";
 
 test("a goal that is not reached counts as all the time there was", () => {
@@ -39,6 +40,12 @@ test("the plan plays tuning seeds only", () => {
 
 test("the cost of fast growth is in percent of the slow growers' time", () => {
   assert.deepEqual(growersCost((name) => (FAST_GROWERS.includes(name) ? 110 : 88), [1, 2]), [25, 25]);
+});
+
+test("a clock is steady when every other seed gives the same order", () => {
+  const names = [1, 2, 3], seeds = [10, 11, 12, 13];
+  assert.equal(steady(names, seeds, (name, seed) => name * seed), 1);
+  assert.equal(steady(names, seeds, (name, seed) => (seed % 2 ? -name : name)), -1);
 });
 
 const wasm = new URL("../../build/ant.wasm", import.meta.url);

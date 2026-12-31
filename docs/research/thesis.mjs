@@ -323,7 +323,14 @@ export function growersCost(time, seeds) {
   return seeds.map((seed) => 100 * (of(FAST_GROWERS, seed) / of(SLOW_GROWERS, seed) - 1));
 }
 
-/** The six lines of thesis.md, "The test". Used on the tuning seeds first, then once on the reserved ones. */
+/** Does a clock put the setups in the same order on every other seed as on the rest? 1 is the same order. */
+export function steady(names, seeds, time) {
+  const half = (odd) => names.map((name) =>
+    mean(seeds.filter((_, i) => i % 2 === odd).map((seed) => time(name, seed))));
+  return rankCorrelation(half(0), half(1));
+}
+
+/** The seven lines of thesis.md, "The test". Used on the tuning seeds first, then once on the reserved ones. */
 export function lines(done, seeds, list = setups(), say = console.log) {
   const get = (name, place, seed) => {
     const r = done.get(keyOf({ name, place, seed }));
@@ -358,6 +365,7 @@ export function lines(done, seeds, list = setups(), say = console.log) {
   const told = apart(strong.map((name) => seeds.map((seed) => score(name, seed))));
   const reached = goals.map((g) =>
     mean(strong.flatMap((name) => seeds.map((seed) => Number(clock(g)(name, seed).reached)))));
+  const order = goals.map((g) => steady(strong, seeds, time(g)));
   const out = [
     [Object.values(cost).every((d) => d.mean >= 5 && d.range[0] > 0),
       `fast growers need more time: haul ${said(cost.haul)}, lean times ${said(cost["lean times"])}`],
@@ -368,6 +376,8 @@ export function lines(done, seeds, list = setups(), say = console.log) {
         + `${seeds.length}`],
     [told >= 0.6, `the end score tells ${pct(told)} of the strong pairs apart`],
     [Math.min(...reached) >= 0.85, `goals reached: ${goals.map((g, i) => `${g} ${pct(reached[i])}`).join(", ")}`],
+    [Math.min(...order) >= 0.7,
+      `same order on both halves of the seeds: ${goals.map((g, i) => `${g} ${order[i].toFixed(2)}`).join(", ")}`],
   ];
   out.forEach(([pass, text], i) => say(`line ${i + 1} ${pass ? "pass" : "FAIL"}: ${text}`));
   return out.map(([pass]) => pass);
@@ -395,6 +405,20 @@ export function clockOrCount(done, list = setups(), say = console.log) {
     return Math.log(one("default-rules") / one(name));
   }));
   say(`colony size alone tells ${told(size)} apart, the five clocks as one number (ratios) ${told(ratios)}\n`);
+  // Is the end score helped by the choice of the strong group? The same question for setups nobody chose by score.
+  const answers = strong.filter((name) => /-\d$/.test(name)), chance = list.filter((s) => s.group === "random");
+  const groups = [strong, answers, chance.map((s) => s.name)];
+  const score = (name, seed) => mean(WORLDS.map(({ id }) =>
+    endScore(get(name, id, seed).end, get("default-rules", id, seed).end)));
+  const time = (g) => (name, seed) => timeOf(g, CLOCKS[g], get(name, GOALS[g].place, seed), seed).time;
+  const measures = [["end score", score], ...Object.keys(CLOCKS).map((g) => [g, time(g)]),
+    ["five times added", (name, seed) => sum(Object.keys(CLOCKS).map((g) => time(g)(name, seed)))]];
+  say("told apart in    14 strong  10 AI answers  30 random  same order on both halves of the seeds (strong)");
+  for (const [name, f] of measures) {
+    say(pad(name, 17) + groups.map((names, i) => pad(pct(apart(names.map((n) => JUDGE_SEEDS.map((seed) =>
+      f(n, seed))))), [11, 15, 11][i])).join("") + steady(strong, JUDGE_SEEDS, f).toFixed(2));
+  }
+  say("");
 }
 
 async function main() {

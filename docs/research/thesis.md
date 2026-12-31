@@ -2,13 +2,14 @@
 
 2026-12-31 (UTC). A proposal, measured on tuning seeds. The test on the reserved seeds has not been played.
 
-> **The thesis.** No setup is best at everything. A colony that grows fast needs longer to bring food home. So the best
-> setup is the best compromise, and five clocks show what it gives up.
+> **The thesis.** No setup is best at everything. A colony that grows fast needs longer to bring food home. So the Arena
+> ranks each task on its own, by the time a colony needs, and never adds the times up.
 
 **The owner's question** was whether to rank colonies by the time they need to reach goals, and not by the end result.
-**The answer: show the times, but do not rank by them.** Added up, they tell strong setups apart much worse than
-today's end score. One by one, they show something that the end score hides: the setup with the best end score is the
-slowest of 14 at finding a new way.
+**The answer: yes, one ranking for each task, but no sum.** Added up, the times tell strong setups apart much worse than
+today's end score. One by one, they rank steadily and show something that the end score hides: the setup with the best end
+score is the slowest of 14 at finding a new way. Two colonies on one field still need one winner, and there the end score
+stays.
 
 A **setup** is the file that a person or an AI writes before the match. The **end score** is
 [today's formula](../arena-scoring.md#2-the-formula): food, colony size and long lives. We do not use the word
@@ -44,7 +45,7 @@ that the difference of two setups is larger than the noise between seeds (95% ra
 | C. Time after a change only | 29.7% | 72.9% | 0.15 | 8 of 8 |
 | D. Share of ants on the better way | 26.4% | 21.1% | 0.07 | 0 of 8 |
 
-**B, C and D fail line 1.** They had to tell 10 points more pairs apart than A. No candidate passed, so A stays as the ranking.
+**B, C and D fail line 1.** They had to tell 10 points more pairs apart than A. No candidate passed, so A still decides a match.
 B also failed two other lines. Two goals were reached in only 62.5% and 79.5% of the strong setups' matches (80% needed),
 and no pair was clearly in the opposite order. "Back at the earlier rate" is a trap: a random setup that scores 338 came first.
 
@@ -60,6 +61,11 @@ This part was found **after** the lines were judged. That is why it needs a test
 - **Time is not sharper in general.** For hauling it tells more pairs apart than the count at the end (49.5% against
   30.8%). For the new way it is worse (48.4% against 62.6%). For the other three it is level or a little worse.
 - **Another way to add up does not help.** The five clocks as one number of ratios tell 30.8% apart.
+- **One by one, the clocks rank steadily.** Two halves of the seeds give nearly the same order: the rank correlation is
+  0.73 (haul), 0.78 (lean times), 0.83 (new way), 0.89 (gather) and 0.98 (grow). The end score has 0.91.
+- **The choice of the strong group helps the end score a little.** Among the 10 AI answers alone, which nobody picked by
+  score, it tells 53.3% of pairs apart. There the clocks for gathering (62.2%) and growing (97.8%) do better, and the
+  other three do worse. The five times added up still do worst (22.2%).
 
 | Setup | End score | Haul | Gather | Grow | New way | Lean times |
 |---|---|---|---|---|---|---|
@@ -85,13 +91,14 @@ nurse does not carry food. We built that rule. So this is a finding about our si
 
 - **Not reached.** The clock stops at the end of the match, and that time counts. The page says "not in time". The same
   holds for a colony that died out.
-- **The ranking stays.** The winner of a world is decided by food, size and long lives. More worlds won wins the match.
-- **The clocks stand beside it.** Each setup plays the four worlds alone on 10 fixed seeds, and the table gets five times.
-  The fastest gets a title, such as "fastest grower". If the noise is larger than the lead, the title is shared.
-  The times are never added up.
+- **Five rankings by time.** Each setup plays the four worlds alone on 10 fixed seeds. Every task gets its own table, the
+  fastest first, and its fastest setup gets a title, such as "fastest grower". If the noise is larger than the lead, the
+  place is shared. The times are never added up.
+- **The match stays.** When two colonies meet on one field, food, size and long lives decide the winner of a world, and
+  more worlds won wins the match.
 - **Entries stay as they are.** Both formats, the same checker, no new field.
-- **The league** opens on 13 January 2027 with today's rules (number 3). The clocks can come later, because they change no
-  result. They cost about 2 processor minutes for each entry (40 matches of 2.9 s).
+- **The league** opens on 13 January 2027 with today's rules (number 3). The five rankings change no match result, so they
+  can be added before or after that day. They cost about 2 processor minutes for each entry (40 matches of 2.9 s).
 - **The benchmark.** [Issue 104](https://github.com/gitchrisqueen/ai-ant/issues/104): the pilot stays as planned, with its
   10% line on the end score. The runner also saves the loads and ants of each second, so that the clocks can be read.
   [Issue 105](https://github.com/gitchrisqueen/ai-ant/issues/105): the three claims stay. The clocks are "also seen", and
@@ -114,11 +121,13 @@ at maximum" play alone in the four worlds. That is 1,200 matches, about 1 proces
    at least 18 of 20 seeds.
 5. The end score tells at least 60% of the strong pairs apart.
 6. The strong setups reach each goal in at least 85% of their matches.
+7. Each clock ranks steadily: two halves of the seeds give the 14 strong setups nearly the same order, with a rank
+   correlation of at least 0.7 for every clock.
 
 **What then.** Lines 1 to 3 are the thesis. If one of them fails, the thesis is dropped, and the Arena claims only that it ranks
 setups by the end score. If line 4 fails, high numbers win too much, and the worlds need another look. If line 5 fails, the
-ranking is too weak. If line 6 fails, that clock is not shown. Nothing is tuned afterwards. The same six lines pass on the
-tuning seeds, which they were written from, so that is no evidence.
+end score is too weak. If line 6 or 7 fails for a clock, that task gets no ranking. Nothing is tuned afterwards. The same
+seven lines pass on the tuning seeds, which they were written from, so that is no evidence.
 
 ```bash
 ./dev wasm
