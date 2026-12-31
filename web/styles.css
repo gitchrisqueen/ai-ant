@@ -1917,6 +1917,11 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
   pointer-events: none;
 }
 
+/* The line under Settings that says what is counted */
+.usage-note a {
+  color: inherit;
+}
+
 .licence-link {
   font-size: 12px;
   color: var(--muted);
