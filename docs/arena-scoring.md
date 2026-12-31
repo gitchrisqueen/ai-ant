@@ -58,6 +58,10 @@ They are not part of this formula, and they decide no match.
 - Each task is ranked on its own. The five times are never added up.
 - Setups share a place unless one is clearly slower than the leader of its group.
 - A goal not reached counts all the time there was.
+- The places describe these 10 seeds. They are not corrected for many comparisons
+  ([what a place can't say](../arena/league/README.md#five-tasks)).
+- The goals were set on other seeds, before any league round was timed. Two were lowered by hand
+  ([table](research/thesis.md)).
 
 The tasks and the exact rule for places are in [the league's page](../arena/league/README.md#five-tasks).
 Why they are not added up is in [the thesis](research/thesis.md).

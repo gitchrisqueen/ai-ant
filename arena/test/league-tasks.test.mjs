@@ -48,6 +48,10 @@ test("the standings carry five rankings, one row for each setup, and the old key
     for (const row of first) assert.ok(made.markdown.includes(`| 1 (${mark}) | ${row.entry} |`), row.entry);
   }
   assert.match(made.markdown, /share a place when the difference is smaller than the noise between the seeds/);
+  // The limits of a place stand below the tables
+  assert.match(made.markdown, /A shared place does not mean equally fast/);
+  assert.match(made.markdown, /nothing is corrected for the number of setups or tasks/);
+  assert.match(made.markdown, /other seeds can give another order/);
 });
 
 test("the report on a new entry shows its five times beside the default colony's", async (t) => {

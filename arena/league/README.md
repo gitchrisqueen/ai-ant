@@ -48,6 +48,17 @@ Each task has its own ranking. It goes from the fastest mean time down. A setup 
 its group. It opens a new place only when it is clearly slower than that leader: the 95% range of the difference,
 paired by seed (Student's t), does not include zero. The new place is its position in the list.
 
+What a place can't say:
+
+- **A shared place does not mean equally fast.** It means that these seeds can't tell the setups apart.
+- **It is no strict 95% test.** The leader is picked because its own mean is the lowest, and each setup is compared with it
+  alone. Nothing is corrected for the number of setups or for the five tasks. So some small gaps are chance.
+- **It holds for these seeds only.** They are public and fixed, so a setup can be tuned to them. Other seeds can give
+  another order.
+
+The goals were set before any league round was timed, on other seeds (985001 to 985012). Two of them, haul and new way,
+were lowered by hand. [The thesis](../../docs/research/thesis.md) gives the table.
+
 The five times are never added up. They decide no match and change no rating.
 
 `standings` writes the rankings to `tasks` in `standings.json` and below the match table in `STANDINGS.md`.

@@ -564,6 +564,9 @@ async function taskTables(tasks, seeds) {
     }),
     "Setups share a place when the difference is smaller than the noise between the seeds " +
       "(95% range of the difference from the leader of the group, paired by seed).",
+    "A shared place does not mean equally fast: these seeds can't tell the setups apart. The leader is picked by its own " +
+      "mean, and nothing is corrected for the number of setups or tasks, so some small gaps are chance. " +
+      "The seeds are public and fixed, and other seeds can give another order.",
     "",
   ];
 }
