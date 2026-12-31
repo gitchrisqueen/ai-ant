@@ -63,6 +63,8 @@ body {
   line-height: 1.45;
   min-height: 100%;
   overflow-x: clip;
+  /* A pull down at the top would reload the page and lose the colony */
+  overscroll-behavior-y: contain;
 }
 
 :focus-visible {
