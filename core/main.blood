@@ -265,6 +265,8 @@ priv fn read_stats_into(w: World, colony: u32, mut out: [f32]) -> u32 {
     if out.len() > STATS_FLOATS_EXTRA { out[STATS_FLOATS_EXTRA] = w.spider.killed.to_f32() }
     // Larvae of this colony that found no nurse in the last tick: 0 with key 24 off.
     if out.len() > STATS_FLOATS_EXTRA + 1u64 { out[STATS_FLOATS_EXTRA + 1u64] = w.waiting[cu].to_f32() }
+    // The part of a full meal this colony could give in the last tick: 1 with key 37 off.
+    if out.len() > STATS_FLOATS_EXTRA + 2u64 { out[STATS_FLOATS_EXTRA + 2u64] = w.share[cu] }
     1u32
 }
 
@@ -481,6 +483,11 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
         w.meal = value
         return true
     }
+    if key == 37u32 {
+        if w.tick != 0u32 || (value != 0.0f32 && value != 1.0f32) { return false }
+        w.hunger = value == 1.0f32
+        return true
+    }
     false
 }
 
@@ -624,6 +631,12 @@ priv fn compute_hash(w: World) -> u64 {
     if w.meal != MEAL_DEFAULT {
         h = hash_u64(h, 25u64)
         h = hash_f32(h, w.meal)
+    }
+    // Likewise key 37.
+    if w.hunger {
+        h = hash_u64(h, 37u64)
+        h = hash_f32(h, w.share[0])
+        h = hash_f32(h, w.share[1])
     }
     h
 }

@@ -1,0 +1,34 @@
+Unit tests of the prototype engine, commit 3359a39d43129faecc16985b20e7e43aa2b148f2, `./dev test` on 2026-12-31.
+The two that fail and the runner's last line, as printed. The backtraces are left out.
+
+antcore.not-a-number input cannot spread (depth 0, Direct) native
+  fail cases=1: blood trap: assertion_failed in antcore:antcore.assert_genes_in_range at brain_tests.blood:24
+
+antcore.queen: founder genes fill all three sets (depth 0, Direct) native
+  fail cases=1: blood failure: assert failed in antcore:antcore.queen: founder genes fill all three sets (queen_tests.blood:99)
+2.50000000e-01 != 0.0
+
+listed=0 picked=161 executed=80 passed=159 failed=2 skipped=0 refused=0 cached=81
+
+Why each one fails. Files and lines are those of commit 3359a39, in core/. Read from the source, then tried.
+
+1. "not-a-number input cannot spread", brain_tests.blood:304. It breeds from parents whose genes are all NaN and checks
+   the child with assert_genes_in_range (lines 335 to 342). The check that fails:
+     brain_tests.blood:23      for i in 68u64..GENES {
+     brain_tests.blood:24          assert genes[i] == 0.0
+   GENES is 72, so this demands gene 71 = 0. The prototype gives the child a gene 71 as soon as a parent's is not 0,
+   and NaN is not 0 (brain.blood:337 to 342).
+
+2. "queen: founder genes fill all three sets", queen_tests.blood:90. It sets all 72 founder genes to 0.25 and reads
+   them back:
+     queen_tests.blood:99          assert out[i] == (if k < 68u64 { 0.25f32 } else { 0.0f32 })
+   So this too demands gene 71 = 0. The prototype keeps the founder's gene 71 (main.blood:506), so it reads 0.25.
+
+The trial: a copy of 3359a39 in which only these two checks let gene 71 differ from 0 (line 23 ends at 71u64, line 99
+says `k < 68u64 || k == 71u64`). Genes 68 to 70 are still held to 0. `./dev test`, 2026-12-31, last line as printed:
+
+ok listed=0 picked=161 executed=161 passed=161 failed=0 skipped=0 refused=0
+
+What ant_hash does not cover, read from the source: the new state is `unmet`, the share of hungry larvae without a
+nurse (world.blood:146). It is written at nurses.blood:51 and read at nurses.blood:72. compute_hash (main.blood:526)
+does not name it.

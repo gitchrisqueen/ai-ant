@@ -1,0 +1,18 @@
+Engine c19655209b4a, hunger on. 80 matches, 0.06 CPU hours.
+
+Each score is a share, in percent, of the mean of the five shares on the same map. Mean of 4 maps. Then the food brought home.
+
+| World | 0.2 | 0.35 | 0.5 | 0.65 | 0.8 | Best | Best by map |
+|---|---|---|---|---|---|---|---|
+| rich, growth | 130.8 | 118.3 | 100.2 | 84.4 | 66.4 | 0.2 | 0.2, 0.2, 0.2, 0.2 |
+| poor, growth | 135.9 | 113.5 | 98.8 | 83.2 | 68.6 | 0.2 | 0.2, 0.2, 0.2, 0.2 |
+| rich, no growth | 136.0 | 114.7 | 95.8 | 81.8 | 71.7 | 0.2 | 0.2, 0.2, 0.2, 0.2 |
+| poor, no growth | 123.3 | 113.8 | 102.3 | 87.4 | 73.3 | 0.2 | 0.2, 0.2, 0.2, 0.2 |
+
+- rich, growth: food 4528 / 4952 / 4805 / 4533 / 3781; food grown 2331 / 2555 / 2408 / 2136 / 1383; ants at the end 1059 / 603 / 289 / 112 / 19
+- poor, growth: food 513 / 436 / 405 / 391 / 383; food grown 156 / 79 / 48 / 34 / 26; ants at the end 103 / 79 / 77 / 46 / 5
+- rich, no growth: food 2400 / 2400 / 2400 / 2400 / 2400; food grown 0 / 0 / 0 / 0 / 0; ants at the end 885 / 547 / 226 / 71 / 12
+- poor, no growth: food 360 / 360 / 360 / 360 / 360; food grown 0 / 0 / 0 / 0 / 0; ants at the end 61 / 53 / 72 / 43 / 4
+
+The best share moves by 0.00 with growth and by 0.00 without.
+Stop line: STOP, it moves by less than 0.15.
