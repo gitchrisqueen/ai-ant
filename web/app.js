@@ -1,4 +1,3 @@
-console.error("drill for issue 25");
 // Main AI_ANT browser application: fixed 30-ticks/s simulation loop, interactive controls,
 // charts, ant inspector, optional scripted strategist, and optional Arena view.
 
@@ -2971,3 +2970,5 @@ boot().catch((err) => {
   if (badge) badge.textContent = `Init error: ${err.message}`;
   console.error(err);
 });
+
+console.error("drill for issue 25");
