@@ -10,9 +10,6 @@ So a result here is about this model. It does not say what a bad food does to re
 Two routes is two halves. The score is the one of [arena-scoring.md](../arena-scoring.md). The pass lines were
 written before the first match.
 
-**Step 1, tuning seeds only.** Seeds 203 to 210, engine `620d9b88de76`. The harm was sized on tuning seeds. The test
-seeds 1 to 20 are not played yet, so this is not a result.
-
 **Result: both pass lines were met.** Test seeds 1 to 20, 400 matches, engine `620d9b88de76` (commit `70cf6cb`).
 All numbers: [two-harvests.txt](two-harvests.txt).
 
@@ -29,7 +26,7 @@ node docs/research/two-harvests-run.mjs --seeds 1-20 --shard 1/1 --out part1.jso
 node docs/research/two-harvests-run.mjs --report part*.jsonl --seeds 1-20 --write
 ```
 
-Tuning used seeds 201 to 210. There the loss was 25.3% (789 against 1056) on seeds 203 to 210.
+The size of the harm was chosen on seeds 201 to 210, before the test seeds were played. There the loss was 25.3% (789 against 1056) on seeds 203 to 210.
 
 ## Learning from meals was tried and did not pay
 
