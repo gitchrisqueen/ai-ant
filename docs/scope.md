@@ -17,17 +17,31 @@ It is built only if all of these are true:
 - It helps to answer one of the three questions, and says which.
 - It changes the world or a sense. It does not script a behaviour.
 - It is off by default, and with it off the engine behaves exactly as before.
-- It has a pass test, written first. If it fails, it is removed, not tuned until it passes.
-- The mechanism before it is finished. One at a time.
+- It has a pass test, written first. The owner reads each pass line as one plain sentence before the run.
+- The mechanism before it is finished. Since 2026-12-31 two may be built side by side, when they touch different rules.
+
+## How a feature of the world is judged
+
+Set by the owner on 2026-12-31 (UTC). Before, each feature had to improve something alone, or it was removed.
+
+1. **It works.** Alone, it only has to do what it says and break nothing. A broken feature is repaired, not judged.
+2. **Then all of them together.** The question: is the world now hard to win with high numbers alone?
+3. **Then one is taken out at a time.** A feature stays if taking it out moves the main result by 5 points or more.
+
+The details are in [the study behind this](research/world-pressure.md#how-to-judge-a-bundle). A change that is not a feature of
+the world, such as a new sense or a rule inside the ant, still has to pass its own test alone.
 
 ## Order
 
-The owner changed the order on 2026-12-29: every open issue is worked on, the parked ones too, and digging comes first. The rules above did not change, so there is still one mechanism at a time, each with its own pass test. A mechanism that fails its test is not added, and its issue closes with the result.
+The owner changed the order on 2026-12-29: every open issue is worked on, the parked ones too, and digging comes first. The rules did not change then, so there was still one mechanism at a time, each with its own pass test. A mechanism that failed its test was not added, and its issue closed with the result.
 
 1. **Inheritance.** One queen lays every egg. The older rule, which made the best food carriers into parents, never passed its test, `inherit-selection`: it needed a change of 0.05 and reached 0.0189 ([saved result](../scenarios/launch-results-v9.json), seeds 101 to 110). It was removed.
 2. **The underground nest.** Ants dig their own tunnels ([issue 28](https://github.com/gitchrisqueen/ai-ant/issues/28)), then places for brood and food ([issue 29](https://github.com/gitchrisqueen/ai-ant/issues/29)), then water ([issue 30](https://github.com/gitchrisqueen/ai-ant/issues/30)). Only food got places. Water and falling tunnels are not built: see [`nest-water.md`](nest-water.md).
 3. **Jobs.** Each ant decides when to leave the nest ([issue 22](https://github.com/gitchrisqueen/ai-ant/issues/22)). Built and tested on 2026-12-29. It failed its test and was not added: see [`jobs.md`](jobs.md).
 4. **One predator** ([issue 18](https://github.com/gitchrisqueen/ai-ant/issues/18)).
 5. **Rain and leaves** ([issue 23](https://github.com/gitchrisqueen/ai-ant/issues/23)). Built and measured on 2026-12-30. It failed its test and was not added: see [`rain-and-litter.md`](rain-and-litter.md).
+
+6. **Next, chosen on 2026-12-31.** [Two harvests](research/world-pressure.md#the-design-two-harvests): one of two foods harms the colony, and ants find out by eating it ([issue 169](https://github.com/gitchrisqueen/ai-ant/issues/169)). Beside it, fights between colonies and one more predator ([issue 18](https://github.com/gitchrisqueen/ai-ant/issues/18)). Then the bundle test ([issue 170](https://github.com/gitchrisqueen/ai-ant/issues/170)) with hunger ([issue 156](https://github.com/gitchrisqueen/ai-ant/issues/156)) and spiders.
+7. **The benchmark** waits for the learning test of Two harvests. The Arena league opens with today's worlds.
 
 Pages, the Arena and the documentation add no rule to the engine, so they can be worked on at the same time.
