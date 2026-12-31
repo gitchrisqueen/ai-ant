@@ -142,6 +142,8 @@ priv struct World {
     body_price: bool
     // Key 24 (core/nurses.blood), and each colony's larvae that found no nurse in the last tick.
     nurses: bool
+    // Share of each colony's hungry larvae that found no nurse in the last tick, for gene 71.
+    unmet: [f32; 2]
     // Key 25: food for a full refill of an adult.
     meal: f32
     waiting: [u32; 2]
@@ -360,6 +362,7 @@ priv fn world_new(
         start_adults: [sa0, sa1]
         body_price: false
         nurses: false
+        unmet: [0.0f32, 0.0f32]
         meal: MEAL_DEFAULT
         waiting: [0u32, 0u32]
         unpriced_start: [sa0, sa1]

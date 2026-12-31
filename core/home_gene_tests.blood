@@ -1,0 +1,18 @@
+namespace antcore
+
+// Gene 71 (prototype): two parents at 0 give exactly 0, and the gene moves no other draw.
+test "the stay-home gene is inherited in range and leaves the others alone" (seed: u64) {
+    let a: [f32; 72] = [0.0f32; 72]
+    let b: [f32; 72] = [0.0f32; 72]
+    let _ = founder(0u32, mut a, seed.to_u32())
+    let off: [f32; 72] = [0.0f32; 72]
+    let r0 = inherit(a, a, 0.5f32, mut off, seed.to_u32() + 9u32)
+    assert off[71] == 0.0f32
+    for k in 0u64..GENES { b[k] = a[k] }
+    b[71] = 0.4f32
+    let on: [f32; 72] = [0.0f32; 72]
+    let r1 = inherit(b, b, 0.5f32, mut on, seed.to_u32() + 9u32)
+    assert r0 == r1
+    assert on[71] > 0.2f32 && on[71] < 0.6f32
+    for k in 0u64..71u64 { assert on[k] == off[k] }
+}

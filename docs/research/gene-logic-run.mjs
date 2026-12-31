@@ -28,7 +28,10 @@ const NUMBERS = [
   { name: "outside", key: 5, max: 1, start: 0.35, centre: 0.39 },
 ];
 // An arm is an engine with one idea switched on. `keys` are set for the world, `extra` are more numbers.
-const ARMS = { today: { keys: [], extra: [] } };
+const ARMS = {
+  today: { keys: [], extra: [] },
+  home: { keys: [], extra: [{ name: "stay-home gene", gene: 71, start: 0, box: [0, 1] }] }, // needs the engine with gene 71
+};
 const numbersOf = (arm) => [...NUMBERS, ...ARMS[arm].extra];
 const IDS = WORLDS.map((w) => w.id);
 const SEEDS = { screen: 930001, repeat: 930002, single: [930003, 930004], search: 930005, finalists: [930006, 930007],

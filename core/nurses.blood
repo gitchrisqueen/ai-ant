@@ -46,6 +46,9 @@ priv fn care_plan(mut w: World, brood: u64) -> Care {
     for c in 0u64..2u64 {
         w.waiting[c] = 0u32
         let room = resting[c] * CARE_NUM / CARE_DEN
+        let hungry: u32 = 0u32
+        for s in 0u64..GROWTH_STEPS { hungry += if c == 0u64 { first[s] } else { second[s] } }
+        w.unmet[c] = if hungry > room { 1.0f32 - room.to_f32() / hungry.to_f32() } else { 0.0f32 }
         // With room for every hungry larva, the walk ends at step 0 with places over.
         let at = GROWTH_STEPS - 1u64
         while true {
@@ -58,6 +61,15 @@ priv fn care_plan(mut w: World, brood: u64) -> Care {
         care.left[c] = room
     }
     care
+}
+
+// Gene 71: an ant in the nest stays there while a larger share of the hungry larvae has no nurse than it puts
+// up with: its gene, plus or minus up to 0.15 fixed by its id. At 0 the gene is off.
+priv fn stays_home(w: World, i: u64, col: u64) -> bool {
+    let gene = w.ant_genes[i * GENES + HOME_GENE]
+    if gene <= 0.0f32 { return false }
+    let own = ((mix32(w.ant_id[i]) & 0xffffu32).to_f32() / 65535.0f32 - 0.5f32) * 0.3f32
+    w.unmet[col] > clamp_f32(gene + own, 0.0f32, 1.0f32)
 }
 
 // Whether the hungry larva in brood slot `b` is cared for. Asked once a tick for each, in list order.

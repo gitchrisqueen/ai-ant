@@ -1,0 +1,72 @@
+Engines e73359358ee9. 1484 matches, 1.04 CPU hours.
+
+## Whole legal range, raw result
+
+| Number | Alone, % | In pairs, % | With the world, % |
+|---|---|---|---|
+| speed | 2.6 | 0.3 | 1.1 |
+| sense distance | 0.4 | 0.2 | 0.0 |
+| sense angle | 0.1 | -0.0 | 0.1 |
+| turn | 0.9 | 0.1 | 0.2 |
+| wander | 0.4 | 0.1 | 0.5 |
+| scent pull | 0.6 | 0.2 | 0.8 |
+| scent | 0.6 | 0.1 | 0.1 |
+| outside | 26.7 | 0.1 | 8.5 |
+| All numbers | 32.3 | 0.6 | 14.1 |
+| The world alone | 48.4 | | |
+| Luck of the seed | 0.8 | | |
+| Not explained: three or more numbers, sharper curves | 3.9 | | |
+
+A pair counts in both of its numbers, but once in "All numbers". Largest pairs: speed x sense distance 0.1; speed x scent 0.1; sense distance x scent pull 0.1; scent pull x outside 0.1; sense distance x turn 0.1.
+Of what the setup decides (50.8%), pairs and the world make 28.9%. The largest number, outside, has a hand in 69.5%.
+Fit on setups it did not see: 0.96, 0.75, 0.77, 0.65, 0.54 (mean, then what is special to meadow, far-side, two-routes, feast).
+
+## Whole legal range, score
+
+| Number | Alone, % | In pairs, % | With the world, % |
+|---|---|---|---|
+| speed | 5.5 | 0.3 | 4.2 |
+| sense distance | 0.6 | 0.4 | -0.0 |
+| sense angle | 0.1 | -0.1 | 0.2 |
+| turn | 1.6 | 0.3 | 0.2 |
+| wander | 1.4 | 0.3 | 2.8 |
+| scent pull | 1.2 | 0.3 | 1.2 |
+| scent | 1.1 | 0.2 | 0.1 |
+| outside | 45.4 | 0.1 | 12.7 |
+| All numbers | 56.9 | 1.0 | 26.5 |
+| The world alone | 8.4 | | |
+| Luck of the seed | 1.3 | | |
+| Not explained: three or more numbers, sharper curves | 6.0 | | |
+
+A pair counts in both of its numbers, but once in "All numbers". Largest pairs: speed x scent 0.2; sense distance x scent pull 0.1; wander x scent pull 0.1; speed x sense distance 0.1; scent pull x outside 0.1.
+Of what the setup decides (90.3%), pairs and the world make 30.4%. The largest number, outside, has a hand in 64.5%.
+Fit on setups it did not see: 0.96, 0.68, 0.69, 0.71, 0.59 (mean, then what is special to meadow, far-side, two-routes, feast).
+
+## Near the best known setup, score
+
+| Number | Alone, % | In pairs, % | With the world, % |
+|---|---|---|---|
+| speed | 2.4 | 1.1 | 0.6 |
+| sense distance | 0.2 | 0.2 | 0.5 |
+| sense angle | -0.0 | 0.1 | 0.2 |
+| turn | 0.3 | 0.3 | 1.1 |
+| wander | -0.1 | -0.1 | 0.2 |
+| scent pull | 0.1 | 0.1 | 1.2 |
+| scent | 0.9 | -0.1 | 2.0 |
+| outside | 11.1 | 1.1 | 18.1 |
+| All numbers | 14.8 | 1.3 | 0.0 |
+| The world alone | 30.8 | | |
+| Luck of the seed | 69.2 | | |
+| Not explained: three or more numbers, sharper curves | -16.1 | | |
+
+A pair counts in both of its numbers, but once in "All numbers". Largest pairs: speed x outside 0.9; turn x outside 0.3; sense angle x scent pull 0.1; speed x turn 0.1; sense distance x sense angle 0.1.
+Of what the setup decides (0.0%), pairs and the world make Infinity%. The largest number, outside, has a hand in Infinity%.
+Fit on setups it did not see: 0.79, 0.52, 0.87, 0.59, 0.70 (mean, then what is special to meadow, far-side, two-routes, feast).
+
+(not played yet: today|0.1,0.55,0.5,0.55,0.25,0.7,0.5,0.35|meadow|930003)
+
+(not played yet: today|0.381,0.276,0.409,0.625,0.301,0.873,0.168,0.411|meadow|930005)
+
+(not played yet: home|0.1,0.55,0.5,0.55,0.25,0.7,0.5,0.35,0|meadow|930003)
+
+(not played yet: home|0.341,0.327,0.699,0.588,0.072,0.784,0.382,0.302,0.639|meadow|930005)

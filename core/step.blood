@@ -669,7 +669,7 @@ priv fn step_lifecycle(
         if st == STATE_NEST {
             // Key 31: only an ant inside, without a grain and not on the heap, can be sent out.
             let ready = !w.dig.walk || (inside && w.dig.ant_flags[i] & (NEST_GRAIN | NEST_ON_SURFACE) == 0u8)
-            if ready && e >= 0.75f32 && col_outside[cu] < target_out[cu] {
+            if ready && e >= 0.75f32 && col_outside[cu] < target_out[cu] && !stays_home(w, i, cu) {
                 w.rng = world_rng_next(w.rng)
                 let head = rng_u01(w.rng) * std.f32.TAU
                 let hi = trig_index(head)
@@ -683,7 +683,7 @@ priv fn step_lifecycle(
         } else if st == STATE_SEARCH && (if w.dig.walk { at_nest && !inside } else { in_nest }) {
             // Key 31: a searcher cannot eat on the field, so it goes home sooner.
             let hungry = if w.dig.walk { 0.7f32 } else { 0.35f32 }
-            if e < hungry || col_outside[cu] > target_out[cu] {
+            if e < hungry || col_outside[cu] > target_out[cu] || stays_home(w, i, cu) {
                 w.ant_state[i] = STATE_NEST
                 // The first crew, sent home on the first tick, appears in the shaft.
                 if w.dig.walk && w.tick != 0u32 { w.dig.ant_flags[i] = NEST_WAIT }

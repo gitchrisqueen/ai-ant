@@ -13,6 +13,8 @@ priv const WEIGHT_COUNT: u64 = 59
 priv const WEIGHT_END: u64 = 67
 /// Reaction to the other colony's food scent, -1 (avoid) to 1 (approach). 0 ignores it. The engine applies it.
 priv const FOREIGN_GENE: u64 = 67
+/// Prototype: how many hungry larvae without a nurse an ant puts up with before it stays home, 0 to 1. 0 is off.
+priv const HOME_GENE: u64 = 71
 
 priv const DEFAULT_SCENT_PULL: f32 = 0.70
 priv const DEFAULT_TRAIL: f32 = 0.75
@@ -330,6 +332,14 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
         let raw: f32 = if (pick & 1u32) == 0u32 { mother[FOREIGN_GENE] } else { father[FOREIGN_GENE] }
         let base: f32 = clamp_or(raw, -1.0, 1.0, 0.0)
         child[FOREIGN_GENE] = clamp_or(base + r * 0.25 * rng_tri(mut own), -1.0, 1.0, base)
+    }
+    // The same for the stay-home gene.
+    if mother[HOME_GENE] != 0.0 || father[HOME_GENE] != 0.0 {
+        let own: u32 = rand ^ 0x1b87_3593u32
+        let pick: u32 = rng_next(mut own)
+        let raw: f32 = if (pick & 1u32) == 0u32 { mother[HOME_GENE] } else { father[HOME_GENE] }
+        let base: f32 = clamp_or(raw, 0.0, 1.0, 0.0)
+        child[HOME_GENE] = clamp_or(base + r * 0.25 * rng_tri(mut own), 0.0, 1.0, base)
     }
 
     rng
