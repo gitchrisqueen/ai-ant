@@ -5,6 +5,31 @@
 import { THING_STRIDE, COLONY_SLOTS } from "./engine.js";
 
 const NAMES = ["A", "B"];
+// The room a label takes, in pixels, with a small gap
+const HIGH = 21;
+const wide = (text) => 14 + 9 * text.length;
+
+/**
+ * Moves labels so that none lies over another or past a side. `marks` is by slot: [x, y, text] with x and y as
+ * parts of the picture, or null. A label sits above its point. A later one moves up, or down at the top edge.
+ */
+export function spread(marks, width, height) {
+  const placed = [];
+  return marks.map((mark) => {
+    if (!mark || !width || !height) return mark;
+    const [x, y, text] = mark;
+    const half = wide(text) / 2;
+    const left = Math.min(Math.max(x * width, half), width - half);
+    const over = (bottom) => placed.find((p) => Math.abs(p.left - left) < p.half + half && Math.abs(p.bottom - bottom) < HIGH);
+    let bottom = y * height;
+    for (let step = -HIGH, hit = over(bottom); hit; hit = over(bottom)) {
+      if (hit.bottom + step < HIGH) step = HIGH;
+      bottom = hit.bottom + step;
+    }
+    placed.push({ left, bottom, half });
+    return [left / width, bottom / height, text];
+  });
+}
 
 export function createLabels(canvas, colors) {
   const labels = Array.from({ length: COLONY_SLOTS }, () => {
@@ -40,15 +65,16 @@ export function createLabels(canvas, colors) {
       for (const colony of colonies ?? []) {
         if (colony.walking) place(colony.slot, `\u265B ${colony.number}`, colony.x, colony.y - 4);
       }
-      const key = `${theme} ${marks.join(" ")}`;
+      const key = `${theme} ${canvas.clientWidth} ${marks.join(" ")}`;
       if (key === shown) return;
       shown = key;
+      const at = spread(marks, canvas.clientWidth, canvas.clientHeight);
       labels.forEach((el, i) => {
         el.hidden = !marks[i];
         if (!marks[i]) return;
-        el.textContent = marks[i][2];
-        el.style.left = `${marks[i][0] * 100}%`;
-        el.style.top = `${marks[i][1] * 100}%`;
+        el.textContent = at[i][2];
+        el.style.left = `${at[i][0] * 100}%`;
+        el.style.top = `${at[i][1] * 100}%`;
         el.style.color = pal[i];
         el.style.background = pal[COLONY_SLOTS];
       });
