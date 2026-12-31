@@ -20,8 +20,10 @@ why the merge gate runs the checks again from `main`.
 [Issue 80](https://github.com/gitchrisqueen/ai-ant/issues/80) changed what a match is, after this proposal was written. Where the two disagree, issue 80 is right. What is built:
 
 - A match is four worlds of 7,200 ticks. In each world the two setups play twice, once on each side. Whoever wins more worlds wins the match; equal is a draw.
-- Each setup also plays alone on the Arena page. That is shown there and never decides a match, so the league does not play it.
-- The league ranks head-to-head matches only. The second ranking of this proposal, against worlds alone, is not built.
+- Each setup also plays alone on the Arena page. That is shown there and never decides a match.
+- The standings also rank [five tasks](../arena/league/README.md#five-tasks) by time. Each setup plays them alone. Each task has its own places.
+- Setups share a place unless one is clearly slower than the leader of its group. The five times are never added up.
+- The match ranking counts head-to-head matches only. The second ranking of this proposal, a score against worlds alone, is not built.
 
 The duel matches, match length, gate, round counts and costs below describe the older design. They are not what runs.
 

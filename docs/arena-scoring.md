@@ -50,6 +50,22 @@ not in the worlds and length proposed here.
 A result and a match link carry `rules: 1` or `rules: 2` ([contract](contract.md#strategies-with-rules)). A missing
 number means 1. The two are never ranked together.
 
+### Five tasks, ranked by time
+
+The league standings also time five tasks. A setup plays alone, and a clock stops at a goal.
+They are not part of this formula, and they decide no match.
+
+- Each task is ranked on its own. The five times are never added up.
+- Setups share a place unless one is clearly slower than the leader of its group.
+- A goal not reached counts all the time there was.
+- The places describe these 10 seeds. They are not corrected for many comparisons
+  ([what a place can't say](../arena/league/README.md#five-tasks)).
+- The goals were set on other seeds, before any league round was timed. Two were lowered by hand
+  ([table](research/thesis.md)).
+
+The tasks and the exact rule for places are in [the league's page](../arena/league/README.md#five-tasks).
+Why they are not added up is in [the thesis](research/thesis.md).
+
 ## 3. Circles
 
 A circle is when A beats B, B beats C and C beats A. **This score can't produce one**, because each entry gets one number from the same worlds, and numbers have an order. A rating of wins can't promise that: Elo, for example, ["bakes-in the assumption that relative skill is transitive"](https://arxiv.org/html/1806.02643v2), which means without circles.
