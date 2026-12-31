@@ -25,7 +25,7 @@ jobs:
   gate:
     name: gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       # A run started from another ref uses that ref's copy of this file, so it does not count.
       - name: Check the ref and the input
