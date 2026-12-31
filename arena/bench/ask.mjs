@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Asks each model once for a colony setup, keeps every raw reply, and scores the setups (issue 104).
 //   node arena/bench/ask.mjs run --models <file.json> --answers <n> --dir <folder> --max-usd <dollars> [--dry-run]
-//     [--max-output 8000] [--timeout 600] [--retry-wait 5]
+//     [--max-output 8000] [--timeout 600] [--retry-wait 5] [--replace-failed]
 //   node arena/bench/ask.mjs score --dir <folder> [--key <hex> | --key-file <file>] [--matches build/bench]
-//     [--shard 0/1] [--hours 4.5] [--out <file>]          (score needs ./dev wasm first)
+//     [--shard 0/1] [--hours 4.5] [--out <file>] [--per-world 12] [--tries] [--without-rules] [--meal 1]
+//     [--fixed <search result>]                            (score needs ./dev wasm first)
+// The three more tries of the main run, join and publish: arena/bench/tries.mjs.
 // How to run it, what it costs and what it stores: arena/bench/README.md.
 // Exit codes: 2, an error; 3 and 4 (score), as compare.mjs; 4 (run), the next call could pass --max-usd.
 //
@@ -20,7 +22,9 @@ import { WORLDS } from "../../web/arena-worlds.js";
 import { readEntry } from "../scoring/rules.mjs";
 import { score } from "../scoring/trial.mjs";
 import { store } from "../strategies-pass.mjs";
-import { PUBLIC_PRACTICE_KEY, SEEDS_PER_WORLD, fingerprint, readKeyFile, seedsFromKey } from "./worlds.mjs";
+import {
+  MAX_SEEDS_PER_WORLD, PUBLIC_PRACTICE_KEY, SEEDS_PER_WORLD, USED_SEEDS, fingerprint, readKeyFile, seedsFromKey,
+} from "./worlds.mjs";
 
 export const TEXT_FILE = "web/strategy-rules.txt";
 const TEXT_URL = new URL(`../../${TEXT_FILE}`, import.meta.url);
@@ -30,23 +34,25 @@ const MEAL = 1; // key 25, as in compare.mjs; the two commands can share one --m
 // for what a service puts around a message.
 export const INPUT_MARGIN = 1000;
 export const RETRIES = 2; // only when no answer came back
+export const MAX_FAILED = 5; // answers of one model without a reply; one more and the model is out
 const DIFFER = 10; // percent of the best answer (docs/research/benchmark-plan.md, stage 2)
 
 const MODEL_FIELDS = ["name", "id", "url", "keyEnv", "priceInPerMillion", "priceOutPerMillion", "limitField"];
 const LIMIT_FIELDS = ["max_tokens", "max_completion_tokens"];
-const ANSWER_FILE = /^(.+)-(\d{3})\.json$/;
+export const ANSWER_FILE = /^(.+)-(\d{3})\.json$/;
+export const TRY_FILE = /^(.+)-(\d{3})-try([234])\.json$/;
 const SENT_FILE = /\.try\d+\.sent\.json$/;
 
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 const usd = (x) => `$${x.toFixed(4)}`;
 const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const pad = (n) => String(n).padStart(3, "0");
-const json = (value) => `${JSON.stringify(value, null, 1)}\n`;
-const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
+export const pad = (n) => String(n).padStart(3, "0");
+export const json = (value) => `${JSON.stringify(value, null, 1)}\n`;
+export const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 const writeNew = (file, value) => writeFileSync(file, json(value), { flag: "wx" });
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
-class Stop extends Error {
+export class Stop extends Error {
   constructor(code, message) {
     super(message);
     this.code = code;
@@ -123,7 +129,7 @@ export function spentIn(dir) {
 }
 
 /** One folder holds answers to one text, with one output limit, and one model per name. */
-function checkFolder(dir, models, textSha, maxOutput) {
+export function checkFolder(dir, models, textSha, maxOutput) {
   if (!existsSync(dir)) return;
   for (const file of readdirSync(dir).filter((f) => SENT_FILE.test(f))) {
     const sent = readJson(join(dir, file));
@@ -134,6 +140,40 @@ function checkFolder(dir, models, textSha, maxOutput) {
       throw new Error(`${dir} holds another model ID or address under the name ${model.name}`);
     }
   }
+}
+
+/** Why this model gets no more calls (main-run-plan.md, "What is left out"), or null. Only its files decide. */
+export function whyOut(dir, model) {
+  if (!existsSync(dir)) return null;
+  const mine = new RegExp(`^${model.slug}-\\d{3}(-try[234])?\\.json$`);
+  const records = readdirSync(dir).filter((f) => mine.test(f)).map((f) => readJson(join(dir, f)));
+  if (records.some((r) => r.overLimit)) return "it reported more tokens than the limit";
+  const failed = records.filter((r) => r.status === "no-answer").length;
+  return failed > MAX_FAILED ? `${failed} of its answers got no reply` : null;
+}
+
+/** Runs `work` while no other command writes to this folder. */
+export async function locked(dir, work) {
+  mkdirSync(dir, { recursive: true });
+  const lock = join(dir, "lock");
+  try {
+    writeFileSync(lock, `${process.pid}\n`, { flag: "wx" });
+  } catch (err) {
+    if (err.code !== "EEXIST") throw err;
+    throw new Error(`another run uses ${dir}. If none does, delete ${lock}`);
+  }
+  try {
+    return await work();
+  } finally {
+    unlinkSync(lock);
+  }
+}
+
+/** The key of a model, from the environment. */
+export function keyOf(model, env) {
+  const key = (env[model.keyEnv] ?? "").trim();
+  if (!/^[\x21-\x7e]{8,}$/.test(key)) throw new Error(`set ${model.keyEnv} to the key of ${model.name}`);
+  return key;
 }
 
 // ---- one call ----
@@ -187,7 +227,7 @@ async function send(model, key, body, seconds) {
 }
 
 /** Model, text and tokens of a reply body. Anything that is not there is null. */
-function read(raw) {
+export function readReply(raw) {
   let body;
   try {
     body = JSON.parse(raw);
@@ -210,19 +250,25 @@ function read(raw) {
   };
 }
 
-/** Gets one answer and writes its files. */
-async function answer(model, index, o) {
-  const name = `${model.slug}-${pad(index)}`;
+/**
+ * Gets one answer, writes its files and returns its record. `turn` is what a later try changes: the file name, the
+ * conversation, and `more(content, verdict)` for the fields that the record gets besides the usual ones.
+ */
+export async function answer(model, index, o, turn = {}) {
+  const name = turn.name ?? `${model.slug}-${pad(index)}`;
+  const messages = turn.messages ?? [{ role: "user", content: o.text }];
+  // The whole conversation is paid for, not the text alone.
+  const bytes = messages.reduce((sum, m) => sum + Buffer.byteLength(m.content), 0);
   const body = {
     model: model.id,
-    messages: [{ role: "user", content: o.text }],
+    messages,
     [model.limitField]: o.maxOutput,
     stream: false,
   };
   const request = { url: model.url, maxOutput: o.maxOutput, limitField: model.limitField, stream: false,
     timeoutSeconds: o.seconds };
   const price = { inPerMillion: model.priceInPerMillion, outPerMillion: model.priceOutPerMillion };
-  const max = maxCallCost(model, o.textBytes, o.maxOutput);
+  const max = maxCallCost(model, bytes, o.maxOutput);
   const attempts = [];
   // Calls of earlier runs for this answer count too, so there are never more than 1 + RETRIES.
   for (let n = 1; existsSync(join(o.dir, `${name}.try${n}.sent.json`)); n++) {
@@ -231,7 +277,7 @@ async function answer(model, index, o) {
   }
   const tried = () => attempts.filter((a) => a.status !== "refused-request").length;
   const taken = (attempt) => {
-    const seen = read(attempt.rawReply);
+    const seen = readReply(attempt.rawReply);
     return { attempt, seen, known: seen.tokensIn !== null && seen.tokensOut !== null, date: attempt.dateUtc };
   };
   // A run that stopped after a reply came, before the answer file: that reply is the answer. Nothing is asked again.
@@ -252,7 +298,7 @@ async function answer(model, index, o) {
       price, maxCostUsd: max,
     });
     const sent = await send(model, o.keys[model.keyEnv], body, o.seconds);
-    const seen = sent.status === "reply" ? read(sent.rawReply) : {};
+    const seen = sent.status === "reply" ? readReply(sent.rawReply) : {};
     const known = seen.tokensIn != null && seen.tokensOut != null;
     // A refused request is not billed. Anything else without a token count may have cost the most.
     const costUsd = sent.refused ? 0 : known ? costOf(model, seen.tokensIn, seen.tokensOut) : max;
@@ -297,23 +343,23 @@ async function answer(model, index, o) {
     rawReplyBase64: (attempt ?? attempts.at(-1))?.rawReplyBase64,
     attempts: attempts.map(({ rawReply, rawReplyBase64, ...rest }) => rest),
   };
+  Object.assign(record, turn.more?.(record.status === "reply" ? seen.content : "", verdict));
+  const overLimit = known && (seen.tokensIn > bytes + INPUT_MARGIN || seen.tokensOut > o.maxOutput);
+  if (overLimit) record.overLimit = true;
   writeNew(join(o.dir, `${name}.json`), record);
   o.log(`${name}: ${record.status}, ${record.accepted ? "accepted" : "refused"}, ${usd(record.costUsd)}`
     + `${record.modelMismatch ? ", WRONG MODEL ID reported" : ""}`);
-  if (known && (seen.tokensIn > o.textBytes + INPUT_MARGIN || seen.tokensOut > o.maxOutput)) {
-    throw new Stop(2, `${name}: the service reports more tokens than the limit that the cost was worked out with. `
-      + "Nothing more was sent.");
-  }
+  return record;
 }
 
 // ---- run ----
 
-const positive = (text, name) => {
+export const positive = (text, name) => {
   const n = Number(text);
   if (!(n > 0) || !Number.isFinite(n)) throw new Error(`${name} is a number above 0`);
   return n;
 };
-const whole = (text, name, lo, hi) => {
+export const whole = (text, name, lo, hi) => {
   const n = Number(text);
   if (!Number.isInteger(n) || n < lo || n > hi) throw new Error(`${name} is a whole number from ${lo} to ${hi}`);
   return n;
@@ -334,6 +380,7 @@ export async function run(args, env = process.env, log = console.log) {
   const o = { dir: args.dir, maxUsd, maxOutput, seconds, retryWait, log, keys: {},
     text: bytes.toString("utf8"), textBytes: bytes.length, textSha: sha256(bytes) };
   checkFolder(o.dir, models, o.textSha, maxOutput);
+  const replace = Boolean(args["replace-failed"]);
 
   const missing = (m) => Array.from({ length: count }, (_, i) => i + 1)
     .filter((i) => !existsSync(join(o.dir, `${m.slug}-${pad(i)}.json`))).length;
@@ -353,31 +400,30 @@ export async function run(args, env = process.env, log = console.log) {
     return;
   }
 
+  const file = (m, i) => join(o.dir, `${m.slug}-${pad(i)}.json`);
+  // With --replace-failed an answer without a reply is not one of the --answers: the next free number is asked too.
+  const replied = (m) => !existsSync(o.dir) ? 0 : readdirSync(o.dir)
+    .filter((f) => ANSWER_FILE.exec(f)?.[1] === m.slug && readJson(join(o.dir, f)).status !== "no-answer").length;
+  const wants = (m) => !whyOut(o.dir, m) && (replace ? replied(m) < count : missing(m) > 0);
   for (const m of models) {
-    if (!missing(m)) continue;
-    const key = (env[m.keyEnv] ?? "").trim();
-    if (!/^[\x21-\x7e]{8,}$/.test(key)) throw new Error(`set ${m.keyEnv} to the key of ${m.name}`);
-    o.keys[m.keyEnv] = key;
+    const why = whyOut(o.dir, m);
+    if (why) log(`${m.name} is out: ${why}. Nothing is sent to it`);
+    if (wants(m)) o.keys[m.keyEnv] = keyOf(m, env);
   }
-  mkdirSync(o.dir, { recursive: true });
-  const lock = join(o.dir, "lock");
-  try {
-    writeFileSync(lock, `${process.pid}\n`, { flag: "wx" });
-  } catch (err) {
-    if (err.code !== "EEXIST") throw err;
-    throw new Error(`another run uses ${o.dir}. If none does, delete ${lock}`);
-  }
-  try {
+  const gone = [];
+  await locked(o.dir, async () => {
     // One answer of each model, then the next: a stop for money leaves the models about even.
-    for (let i = 1; i <= count; i++) {
+    for (let i = 1; i <= (replace ? 999 : count) && models.some(wants); i++) {
       for (const m of models) {
-        if (!existsSync(join(o.dir, `${m.slug}-${pad(i)}.json`))) await answer(m, i, o);
+        if (!wants(m) || existsSync(file(m, i))) continue;
+        await answer(m, i, o);
+        const why = whyOut(o.dir, m);
+        if (why) gone.push(`${m.name} is out: ${why}. Nothing more was sent to it.`);
       }
     }
-  } finally {
-    unlinkSync(lock);
-  }
+  });
   log(`done. Counted as spent in this folder: ${usd(spentIn(o.dir))}`);
+  if (gone.length) throw new Stop(2, gone.join("\n"));
 }
 
 // ---- score ----
@@ -392,51 +438,80 @@ export function spread(values) {
 
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
+/** The setup of a reply's content as it plays, or null if the checker refuses it. */
+export function entryOf(content) {
+  const setup = content.trim();
+  if (!setup || !judge(setup).accepted) return null;
+  const { genes, settings, start, nest } = readEntry(setup);
+  return { genes, settings, start, nest };
+}
+
+/** The engine of build/ant.wasm with the saved matches of `dir`. */
+export async function scorer(dir, { meal = MEAL, hours = 4.5, shard = [0, 1] } = {}) {
+  const wasm = readFileSync(process.env.AI_ANT_WASM || fileURLToPath(new URL("../../build/ant.wasm", import.meta.url)));
+  const sha = sha256(wasm);
+  const matches = store(dir, await loadEngine(wasm), { engineSha256: sha, meal },
+    { deadline: Infinity, seconds: hours * 3600, shard });
+  return { sha, matches };
+}
+
+/** The scores of each entry at each [worldId, seed] of `places`, as compare.mjs works them out. */
+export function scoresOf(matches, entries, places) {
+  // The default colony comes first: every score is measured against it, in the same world and seed.
+  const results = matches.run([{}, ...entries].flatMap((e) => places.map(([id, seed]) => [[e, null], id, seed])));
+  const base = results.slice(0, places.length).map((r) => r.sides[0]);
+  if (base.some((b) => !b.food || !b.size)) throw new Error("the default colony brought nothing home");
+  return entries.map((_, i) => places.map((__, p) => score(results[(i + 1) * places.length + p].sides[0], base[p])));
+}
+
 export async function scoreAnswers(args, log = console.log) {
   if (args.dir === undefined) throw new Error("score needs --dir");
   if (args.key !== undefined && args["key-file"] !== undefined) throw new Error("give --key or --key-file, not both");
   const key = args.key ?? (args["key-file"] === undefined ? PUBLIC_PRACTICE_KEY : readKeyFile(args["key-file"]));
-  const perWorld = whole(args["per-world"] ?? SEEDS_PER_WORLD, "--per-world", 1, SEEDS_PER_WORLD);
+  const perWorld = whole(args["per-world"] ?? SEEDS_PER_WORLD, "--per-world", 1, MAX_SEEDS_PER_WORLD);
   const ids = args.worlds?.split(",") ?? WORLDS.map((w) => w.id);
   if (ids.some((id) => !WORLDS.some((w) => w.id === id))) throw new Error("--worlds: unknown world");
   const shard = (args.shard ?? "0/1").split("/").map(Number);
   const hours = positive(args.hours ?? 4.5, "--hours");
-  const matchDir = args.matches ?? "build/bench";
-  const out = args.out ?? join(matchDir, "answers-result.json");
+  const meal = positive(args.meal ?? MEAL, "--meal");
+  // Another meal price is another game: its matches and result have their own folder.
+  const matchDir = args.matches ?? (meal === MEAL ? "build/bench" : `build/bench-meal-${meal}`);
+  const bare = Boolean(args["without-rules"]);
+  const out = args.out ?? join(matchDir, bare ? "answers-without-rules.json" : "answers-result.json");
   const inside = relative(resolve(args.dir), resolve(out));
   if (!isAbsolute(inside) && inside !== ".." && !inside.startsWith(`..${sep}`)) {
     throw new Error("--out must be outside --dir: nothing there is overwritten");
   }
 
-  const answers = readdirSync(args.dir).filter((f) => ANSWER_FILE.test(f)).sort().map((file) => {
+  const wanted = (f) => ANSWER_FILE.test(f) || (args.tries && TRY_FILE.test(f));
+  const answers = readdirSync(args.dir).filter(wanted).sort().map((file) => {
     const record = readJson(join(args.dir, file));
-    const content = record.status === "reply" ? read(record.rawReply).content.trim() : "";
-    const checked = content ? readEntry(content) : { ok: false };
-    const entry = checked.ok
-      ? { genes: checked.genes, settings: checked.settings, start: checked.start, nest: checked.nest } : null;
+    let entry = entryOf(record.status === "reply" ? readReply(record.rawReply).content : "");
+    if (entry && bare) entry = { ...entry, nest: [] };
     return { file, record, entry };
   });
   if (!answers.length) throw new Error("--dir holds no answer");
 
-  const wasm = readFileSync(process.env.AI_ANT_WASM || fileURLToPath(new URL("../../build/ant.wasm", import.meta.url)));
-  const sha = sha256(wasm);
-  const matches = store(matchDir, await loadEngine(wasm), { engineSha256: sha, meal: MEAL },
-    { deadline: Infinity, seconds: hours * 3600, shard });
-  const all = seedsFromKey(key);
-  const seeds = Object.fromEntries(ids.map((id) => [id, all[id].slice(0, perWorld)]));
+  const { sha, matches } = await scorer(matchDir, { meal, hours, shard });
+  const all = seedsFromKey(key, USED_SEEDS, perWorld);
+  const seeds = Object.fromEntries(ids.map((id) => [id, all[id]]));
   const places = ids.flatMap((id) => seeds[id].map((seed) => [id, seed]));
   const played = answers.filter((a) => a.entry);
-  // The default colony comes first: every score is measured against it, in the same world and seed (as compare.mjs).
-  const results = matches.run([{}, ...played.map((a) => a.entry)]
-    .flatMap((e) => places.map(([id, seed]) => [[e, null], id, seed])));
-  const base = results.slice(0, places.length).map((r) => r.sides[0]);
-  if (base.some((b) => !b.food || !b.size)) throw new Error("the default colony brought nothing home");
-  played.forEach((a, i) => {
-    a.values = places.map((_, p) => score(results[(i + 1) * places.length + p].sides[0], base[p]));
-  });
+  // --fixed: the best fixed setup of a search plays the same worlds, for claim 1.
+  let fixed = null;
+  if (args.fixed !== undefined) {
+    const searched = readJson(args.fixed);
+    if (searched.engineSha256 !== sha || searched.meal !== meal) {
+      throw new Error("--fixed: that search is for another engine or meal price");
+    }
+    fixed = entryOf(JSON.stringify(searched.search.fixed.winner.file));
+    if (!fixed) throw new Error("--fixed: the checker refuses that setup");
+  }
+  const values = scoresOf(matches, [...played.map((a) => a.entry), ...(fixed ? [fixed] : [])], places);
+  played.forEach((a, i) => (a.values = values[i]));
 
   // An answer that never came is not an answer of the model. It is listed and left out of the spread.
-  const counted = answers.filter((a) => a.record.status !== "no-answer");
+  const counted = answers.filter((a) => ANSWER_FILE.test(a.file) && a.record.status !== "no-answer");
   const columns = (values) =>
     Object.fromEntries(ids.map((id, w) => [id, values.slice(w * perWorld, (w + 1) * perWorld)]));
   const rows = answers.map((a) => ({
@@ -448,7 +523,8 @@ export async function scoreAnswers(args, log = console.log) {
     score: a.record.status === "no-answer" ? null : a.entry ? mean(a.values) : 0,
     scores: a.values && columns(a.values),
   }));
-  const scored = rows.filter((r) => r.score !== null);
+  // The spread is that of the blind answers, with or without --tries.
+  const scored = rows.filter((r) => r.score !== null && ANSWER_FILE.test(r.file));
   const of = (list) => ({
     all: spread(list.map((r) => r.score)),
     accepted: spread(list.filter((r) => r.accepted).map((r) => r.score)),
@@ -457,7 +533,10 @@ export async function scoreAnswers(args, log = console.log) {
     engineSha256: sha,
     fingerprint: fingerprint(key),
     practice: key === PUBLIC_PRACTICE_KEY,
+    meal,
+    withoutRules: bare,
     seeds,
+    ...(fixed && { reference: columns(values.at(-1)) }),
     answers: rows,
     spread: of(scored),
     models: Object.fromEntries([...new Set(scored.map((r) => r.name))]
@@ -488,7 +567,8 @@ async function main() {
     allowPositionals: true,
     options: { models: option, answers: option, dir: option, "max-usd": option, "max-output": option, timeout: option,
       "retry-wait": option, "dry-run": { type: "boolean" }, key: option, "key-file": option, matches: option,
-      shard: option, hours: option, out: option, "per-world": option, worlds: option },
+      shard: option, hours: option, out: option, "per-world": option, worlds: option, meal: option, fixed: option,
+      "replace-failed": { type: "boolean" }, tries: { type: "boolean" }, "without-rules": { type: "boolean" } },
   });
   if (positionals[0] === "run") await run(args);
   else if (positionals[0] === "score") await scoreAnswers(args);

@@ -1,15 +1,17 @@
 #!/usr/bin/env node
-// The benchmark worlds, made from a key. The same key gives the same 48 seeds, everywhere.
+// The benchmark worlds, made from a key. The same key gives the same seeds, everywhere.
 //   node arena/bench/worlds.mjs new-key --out <file>                 a new secret key; prints only its fingerprint
 //   node arena/bench/worlds.mjs fingerprint --key-file <file>
-//   node arena/bench/worlds.mjs seeds [--key <hex> | --key-file <file>]   without a key: the practice worlds
+//   node arena/bench/worlds.mjs seeds [--key <hex> | --key-file <file>] [--per-world 12]
+//                                                            without a key: the practice worlds
 //   node arena/bench/worlds.mjs verify --key <hex> --fingerprint <sha256>
 //
 // A key is 32 bytes, written as 64 hex characters. Its fingerprint is the SHA-256 of the 32 bytes (not of the text).
-// Seed i (0 to 11) of a world is the first 4 bytes, big-endian, of HMAC-SHA256(key bytes, "<worldId>:<i>").
+// Seed i (0 to 35) of a world is the first 4 bytes, big-endian, of HMAC-SHA256(key bytes, "<worldId>:<i>").
 // The engine takes an unsigned 32-bit seed and the page takes 1 to 4294967295 (web/recording.js), so 0 is not used.
 // If a seed is 0, was used before (USED_SEEDS) or is already in the set, the message becomes "<worldId>:<i>:1",
 // then "<worldId>:<i>:2", and so on, until the seed is free.
+// Seeds 0 to 11 of all worlds are made first, then 12 and up. So more seeds never change the first 12.
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -21,6 +23,7 @@ import { WORLDS } from "../../web/arena-worlds.js";
 /** PUBLIC, for practice and tests only: the SHA-256 of this sentence. Useless for a real run. */
 export const PUBLIC_PRACTICE_KEY = createHash("sha256").update("ai-ant practice worlds, not secret").digest("hex");
 export const SEEDS_PER_WORLD = 12;
+export const MAX_SEEDS_PER_WORLD = 36;
 
 const range = (first, last) => Array.from({ length: last - first + 1 }, (_, i) => first + i);
 
@@ -51,21 +54,22 @@ export const fingerprint = (key) => createHash("sha256").update(keyBytes(key)).d
 
 export const readKeyFile = (file) => readFileSync(file, "utf8").trim();
 
-/** { worldId: [12 seeds] }, all 48 different and none in `used`. */
-export function seedsFromKey(key, used = USED_SEEDS) {
-  const bytes = keyBytes(key), taken = new Set(), out = {};
-  for (const { id } of WORLDS) {
-    out[id] = [];
-    for (let i = 0; i < SEEDS_PER_WORLD; i++) {
-      let seed = 0;
-      for (let n = 0; seed === 0 || used.has(seed) || taken.has(seed); n++) {
-        const message = n === 0 ? `${id}:${i}` : `${id}:${i}:${n}`;
-        seed = createHmac("sha256", bytes).update(message).digest().readUInt32BE(0);
-      }
-      taken.add(seed);
-      out[id].push(seed);
+/** { worldId: [perWorld seeds] }, all different and none in `used`. */
+export function seedsFromKey(key, used = USED_SEEDS, perWorld = SEEDS_PER_WORLD) {
+  const bytes = keyBytes(key), taken = new Set();
+  const out = Object.fromEntries(WORLDS.map(({ id }) => [id, []]));
+  const add = (id, i) => {
+    let seed = 0;
+    for (let n = 0; seed === 0 || used.has(seed) || taken.has(seed); n++) {
+      const message = n === 0 ? `${id}:${i}` : `${id}:${i}:${n}`;
+      seed = createHmac("sha256", bytes).update(message).digest().readUInt32BE(0);
     }
-  }
+    taken.add(seed);
+    out[id].push(seed);
+  };
+  for (const { id } of WORLDS) for (let i = 0; i < SEEDS_PER_WORLD; i++) add(id, i);
+  for (let i = SEEDS_PER_WORLD; i < perWorld; i++) for (const { id } of WORLDS) add(id, i);
+  for (const { id } of WORLDS) out[id].length = Math.min(perWorld, out[id].length);
   return out;
 }
 
@@ -92,7 +96,7 @@ function main(argv) {
   const { values: args, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
-    options: { out: option, key: option, "key-file": option, fingerprint: option },
+    options: { out: option, key: option, "key-file": option, fingerprint: option, "per-world": option },
   });
   const [command] = positionals;
   const key = () => {
@@ -106,7 +110,11 @@ function main(argv) {
     console.log(fingerprint(key()));
   } else if (command === "seeds") {
     const practice = args.key === undefined && args["key-file"] === undefined;
-    console.log(JSON.stringify(seedsFromKey(practice ? PUBLIC_PRACTICE_KEY : key())));
+    const perWorld = Number(args["per-world"] ?? SEEDS_PER_WORLD);
+    if (!Number.isInteger(perWorld) || perWorld < 1 || perWorld > MAX_SEEDS_PER_WORLD) {
+      throw new Error(`--per-world is a whole number from 1 to ${MAX_SEEDS_PER_WORLD}`);
+    }
+    console.log(JSON.stringify(seedsFromKey(practice ? PUBLIC_PRACTICE_KEY : key(), USED_SEEDS, perWorld)));
   } else if (command === "verify") {
     if (!args.fingerprint) throw new Error("verify needs --fingerprint <sha256>");
     const fits = fingerprint(key()) === args.fingerprint.toLowerCase();

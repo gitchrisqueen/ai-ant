@@ -7,6 +7,7 @@
 // Each engine and each meal price needs its own --dir.
 // Two processes can share one --dir: first --only fixed beside --only rules, then --shard 0/2 beside --shard 1/2.
 // --meal is key 25. At 0.25 the key is not set at all, so an engine without it can run the test.
+// With --only it searches and writes --out without the proof; then --meal may be 0.5 too (arena/bench).
 //
 // Plan and pass rules, written before the first run.
 //
@@ -345,7 +346,7 @@ async function main() {
   });
   const meal = Number(args.meal ?? 0.25);
   const seeds = PROOF_SEEDS[meal];
-  if (!seeds) throw new Error("--meal is 0.25 or 1");
+  if (!seeds && !(meal === 0.5 && args.only)) throw new Error("--meal is 0.25 or 1, or 0.5 with --only");
   const dir = args.dir ?? "build/strategies-pass";
   const shard = (args.shard ?? "0/1").split("/").map(Number);
   const wasm = readFileSync(process.env.AI_ANT_WASM || fileURLToPath(new URL("../build/ant.wasm", import.meta.url)));
@@ -376,7 +377,7 @@ async function main() {
       };
       console.log(`${kind}: winner is trial ${found.winner.trial}, ${found.winner.value.toFixed(0)} points`);
     }
-    if (args.only) return;
+    if (args.only) return save();
     prove(matches, seeds, result.search, { genes: entry.genes, settings: entry.settings }, result);
     save();
     console.log(`done: ${out}`);

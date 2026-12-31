@@ -1,17 +1,19 @@
 # The benchmark
 
-Three commands for testing how well a model writes an ant colony setup:
+Commands for testing how well a model writes an ant colony setup:
 
 - `worlds.mjs` makes the test worlds from a key.
 - `compare.mjs` scores the setups that every model answer is compared with.
 - `ask.mjs` asks the models, keeps their answers and scores them.
+- `tries.mjs` does the rest of [the main run](#the-main-run).
 
 The question and the rules are in [the plan](../../docs/research/benchmark-plan.md). [The
 pilot](../../docs/research/pilot.md) passed its line; the main run comes next.
 
 ## The idea
 
-- The test uses 48 worlds: 12 of each of the four Arena worlds. A secret key decides their seeds.
+- A secret key decides the seeds of the four Arena worlds. The pilot used 12 of each, so 48 worlds.
+- The main run uses 36 of each, so 144 worlds. The first 12 seeds of a key never change.
 - Before the test, publish the key's fingerprint. After it, publish the key. Then anyone can check both.
 - A key is 32 random bytes as 64 hex characters. Its fingerprint is the SHA-256 of the 32 bytes, not of the text.
 
@@ -138,6 +140,96 @@ where the food lies, not which setup is strong, so they help only in part.
 repeat uses changed constants. It does not say which constants, by how much, or how the result is judged. It does not
 mention the saved setups in the repository, and it has no test of whether a model has seen them. The runner does
 nothing about this.
+
+## The main run
+
+[The plan of the main run](../../docs/research/main-run-plan.md) has the rules. These are its commands, in order.
+Build the engine first with `./dev wasm`. `models.json` and the folders stay outside the repository.
+There are 36 test seeds and 6 practice seeds for each world. `--per-world` sets each number.
+The scoring takes about 35 processor hours. `--shard 0/2` and `--shard 1/2` share that work.
+
+1. Make two keys. Put both fingerprints on the issue.
+
+```bash
+node arena/bench/worlds.mjs new-key --out ~/test.key
+node arena/bench/worlds.mjs new-key --out ~/practice.key
+```
+
+2. Check that no seed is in both sets. This must print nothing. Otherwise make a new practice key.
+
+```bash
+comm -12 <(node arena/bench/worlds.mjs seeds --key-file ~/test.key --per-world 36 | grep -o '[0-9]\+' | sort) \
+  <(node arena/bench/worlds.mjs seeds --key-file ~/practice.key --per-world 6 | grep -o '[0-9]\+' | sort)
+```
+
+3. Ask two blind answers of each model. Then check the cost of the whole run.
+
+```bash
+node arena/bench/ask.mjs run --models ~/models.json --dir ~/main --answers 2 --max-output 16000 --max-usd 7 --replace-failed
+node arena/bench/tries.mjs estimate --models ~/models.json --dir ~/main --answers 15 --max-usd 7
+```
+
+If the cost is above 7 dollars, use 10 in place of 15 from here on.
+
+4. Ask the other blind answers. Then ask the three tries.
+
+```bash
+node arena/bench/ask.mjs run --models ~/models.json --dir ~/main --answers 15 --max-output 16000 --max-usd 7 --replace-failed
+node arena/bench/tries.mjs tries --models ~/models.json --dir ~/main --practice-key-file ~/practice.key \
+  --test-fingerprint <sha256> --per-world 6 --max-usd 7
+```
+
+5. Only now use the test key. Score all answers, then the blind answers without rules.
+
+```bash
+node arena/bench/ask.mjs score --dir ~/main --key-file ~/test.key --per-world 36 --tries --hours 40 \
+  --fixed docs/research/strategies-meal-1.json --out ~/test.json
+node arena/bench/ask.mjs score --dir ~/main --key-file ~/test.key --per-world 36 --without-rules --hours 40 \
+  --out ~/bare.json
+```
+
+6. Join the files and read the verdicts.
+
+```bash
+node arena/bench/tries.mjs join --models ~/models.json --dir ~/main --answers 15 --scores ~/test.json \
+  --without-rules ~/bare.json --out ~/scores.json
+node docs/research/main-run.mjs verdict ~/scores.json
+```
+
+7. Score the random setups and the reference on the test worlds.
+
+```bash
+node arena/bench/compare.mjs --key-file ~/test.key --per-world 36 --hours 40
+```
+
+8. Do the repeat with meal price 0.5, on the first 12 test seeds. Search the best fixed setup again first.
+
+```bash
+node arena/strategies-pass.mjs --meal 0.5 --only fixed --dir build/search-meal-0.5 --hours 12 --out ~/search.json
+node arena/bench/ask.mjs score --dir ~/main --key-file ~/test.key --per-world 12 --meal 0.5 --hours 12 \
+  --fixed ~/search.json --out ~/repeat.json
+node arena/bench/tries.mjs join --blind-only --models ~/models.json --dir ~/main --answers 15 \
+  --scores ~/repeat.json --out ~/repeat-scores.json
+node docs/research/main-run.mjs verdict ~/repeat-scores.json
+```
+
+Only claim 1 of this last output counts.
+
+9. Copy the replies for the repository. Encrypted blocks become notes with a length and a SHA-256.
+
+```bash
+node arena/bench/tries.mjs publish --dir ~/main --out ~/main-public --models ~/models.json
+```
+
+### When something goes wrong
+
+- Every command can stop and start again. A saved answer is never asked twice.
+- `--max-usd` counts blind answers and tries of one folder together. Exit code 4 means the next call may pass it.
+- A model with too many tokens, or six failed answers, is out. The command says so.
+- Remove that model from `models.json`. Add the reserve and start at step 3.
+- A service may refuse a request, or no longer offer a model. Remove that model the same way.
+- If money ran out, `join --answers 10` uses the first 10 chains, if they are complete.
+- `join` stops if something is missing. It never fills a gap.
 
 ## Practice numbers
 
