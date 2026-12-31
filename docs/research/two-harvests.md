@@ -13,6 +13,10 @@ written before the first match.
 **Result: both pass lines were met.** Test seeds 1 to 20, 400 matches, engine `620d9b88de76` (commit `70cf6cb`).
 All numbers: [two-harvests.txt](two-harvests.txt).
 
+The same 400 matches were played again on the engine that ships, joined with hunger, new nests and war
+(`39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886`). Every line of the report is equal, except the
+engine hash.
+
 | Line | Test seeds 1 to 20 | |
 |---|---|---|
 | The best fixed plan scores at least 20% lower with one harmful food | 24.2% lower (800 against 1056) | pass |
