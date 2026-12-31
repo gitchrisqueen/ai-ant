@@ -3,7 +3,7 @@
 //   ./dev wasm
 //   node docs/research/gene-logic-run.mjs --stage screen --shard 0/3 --out build/gene-logic/a0.jsonl
 //   node docs/research/gene-logic-run.mjs --report            # reads every .jsonl in the folder, writes gene-logic.txt
-// Stages, in order, each needs all shards of the one before: screen; then for each --arm: single, first, second,
+// Stages, in order, each needs all shards of the one before: screen and luck; then for each --arm: single, first, second,
 // finalists, proof. Exit 3: time is up (--minutes), run the same command again. The plan is in gene-logic.md.
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -34,7 +34,7 @@ const ARMS = {
 };
 const numbersOf = (arm) => [...NUMBERS, ...ARMS[arm].extra];
 const IDS = WORLDS.map((w) => w.id);
-const SEEDS = { screen: 930001, repeat: 930002, single: [930003, 930004], search: 930005, finalists: [930006, 930007],
+const SEEDS = { screen: 930001, repeat: 930002, single: [930003, 930004], search: 930005, dice: "930005/930009", finalists: [930006, 930007],
   proof: [930011, 930012, 930013, 930014, 930015, 930016, 930017, 930018] };
 const HALF = 0.2; // the near box: this far around the centre
 const round = (x) => Math.round(x * 1000) / 1000;
@@ -43,7 +43,9 @@ const variance = (xs) => { const m = mean(xs); return xs.reduce((s, x) => s + (x
 
 // ---- one match: the setup alone on the left, rules version 2 ----
 function play(engine, arm, x, worldId, seed) {
-  const world = withEvents(engine, WORLDS.find((w) => w.id === worldId).events(seed)).create({ seed, width: WORLD_WIDTH,
+  // "930005/930009": the map of the first seed, the dice of the second
+  const [map, dice] = String(seed).split("/").map(Number);
+  const world = withEvents(engine, WORLDS.find((w) => w.id === worldId).events(map)).create({ seed: dice ?? map, width: WORLD_WIDTH,
     height: WORLD_HEIGHT, maxAnts: 5000, colonies: 2, brain0: 0, brain1: 0 });
   const set = (key, value) => { if (!world.set(0, key, value)) throw new Error(`the engine refused key ${key} = ${value}`); };
   for (const [key, value] of Object.entries(WORLD_KEYS)) set(Number(key), value);
@@ -123,6 +125,7 @@ function winners(arm, played) {
 function jobs(stage, arm, played) {
   const of = (list, seeds) => unique([START(arm), ...list]).flatMap((x) => seeds.flatMap((seed) => IDS.map((world) => ({ arm, x, world, seed }))));
   if (stage === "screen") return [...of(WIDE, [SEEDS.screen]), ...of(WIDE.slice(0, 48), [SEEDS.repeat]), ...of(FIRST.today, [SEEDS.search]), ...of(FIRST.today.slice(0, 32), [SEEDS.repeat])];
+  if (stage === "luck") return of(FIRST.today.slice(0, 32), [SEEDS.dice]);
   if (stage === "single") return of(single(arm), SEEDS.single);
   if (stage === "first") return of(FIRST[arm], [SEEDS.search]);
   if (stage === "second") return of(second(arm, played), [SEEDS.search]);
@@ -163,13 +166,15 @@ function fit({ terms, rows, inverse }, y) {
   // The luck in each squared weight is taken off
   return { part: terms.map((q, a) => ({ who: q.who, v: w[a] ** 2 - s2 * inverse[a][a] })).slice(1), blind };
 }
-function shares(played, xs, boxes, seed, again, degree, value) {
+/** Half the mean squared change of a score when `other` replaces `seed`. The move of a whole world is taken off. */
+function change(xs, seed, other, value) {
+  return mean(IDS.map((w) => { const d = xs.map((x) => value(x, w, other) - value(x, w, seed)); return variance(d) / 2; }));
+}
+function shares(played, xs, boxes, seed, again, dice, degree, value) {
   const y = xs.map((x) => IDS.map((w) => value(x, w, seed))), model = basis(xs, boxes, degree);
   const k = boxes.length, W = IDS.length, middle = y.map(mean), world = IDS.map((_, w) => mean(y.map((r) => r[w])));
-  const noise = mean(xs.slice(0, again).flatMap((x, i) => IDS.map((w, j) => { // a new seed moves the level of a world: that is taken off
-    const shift = mean(xs.slice(0, again).map((z, q) => value(z, w, SEEDS.repeat) - y[q][j]));
-    return (value(x, w, SEEDS.repeat) - y[i][j] - shift) ** 2 / 2;
-  }))) * again / (again - 1);
+  const second = change(xs.slice(0, again), seed, SEEDS.repeat, value); // another map and other dice
+  const noise = dice ? change(xs.slice(0, again), seed, dice, value) : second;
   const out = { alone: Array(k).fill(0), pairs: new Map(), withWorld: Array(k).fill(0) };
   const setups = fit(model, middle);
   for (const { who, v } of setups.part) if (who.length === 1) out.alone[who[0]] += v; else out.pairs.set(who.join(), v);
@@ -184,25 +189,26 @@ function shares(played, xs, boxes, seed, again, degree, value) {
   const cross = Math.max(0, mean(IDS.map((_, j) => mean(y.map((r, i) => (r[j] - middle[i] - world[j] + mean(middle)) ** 2)))) - noise * (W - 1) / W);
   const worldAlone = variance(world) * (W - 1) / W, total = between + cross + worldAlone + noise;
   const pairSum = [...out.pairs.values()].reduce((a, b) => a + b, 0), aloneSum = out.alone.reduce((a, b) => a + b, 0);
-  return { ...out, pairSum, aloneSum, between, cross, worldPairs, worldAlone, noise, total, blind };
+  return { ...out, pairSum, aloneSum, between, cross, worldPairs, worldAlone, noise, total, blind, map: second - noise };
 }
 
 // ---- report ----
 const T95 = 2.365; // Student's t, 8 seeds
 function range(xs) { const m = mean(xs), half = T95 * Math.sqrt(variance(xs) / xs.length); return { mean: m, low: m - half, high: m + half }; }
 const pc = (x) => (100 * x).toFixed(1), text = (r) => `${pc(r.mean)}% (${pc(r.low)} to ${pc(r.high)})`;
-function varianceText(played, title, xs, boxes, seed, again, degree, value) {
-  const s = shares(played, xs, boxes, seed, again, degree, value), p = (v) => pc(v / s.total);
+function varianceText(played, title, xs, boxes, seed, again, dice, degree, value) {
+  const s = shares(played, xs, boxes, seed, again, dice, degree, value), p = (v) => pc(v / s.total);
   const inPairs = (i) => [...s.pairs].filter(([k]) => k.split(",").includes(String(i))).reduce((a, [, v]) => a + v, 0);
   const moved = s.between + s.cross, joint = s.pairSum + s.cross;
   const top = s.alone.map((v, i) => [v + inPairs(i) + s.withWorld[i], NUMBERS[i].name]).sort((a, b) => b[0] - a[0])[0];
   const names = [...s.pairs].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k.split(",").map((i) => NUMBERS[i].name).join(" x ")} ${p(v)}`);
   return [`## ${title}`, "", "| Number | Alone, % | In pairs, % | With the world, % |", "|---|---|---|---|",
     ...NUMBERS.map((n, i) => `| ${n.name} | ${p(s.alone[i])} | ${p(inPairs(i))} | ${p(s.withWorld[i])} |`),
-    `| All numbers | ${p(s.aloneSum)} | ${p(s.pairSum)} | ${p(s.cross)} |`, `| The world alone | ${p(s.worldAlone)} | | |`, `| Luck of the seed | ${p(s.noise)} | | |`,
+    `| All numbers | ${p(s.aloneSum)} | ${p(s.pairSum)} | ${p(s.cross)} |`, `| The world alone | ${p(s.worldAlone)} | | |`, `| ${dice ? "Luck: other dice on the same map" : "Another seed: new map and new dice"} | ${p(s.noise)} | | |`,
     `| Not explained: three or more numbers, sharper curves | ${p(s.between - s.aloneSum - s.pairSum)} | | |`, "",
     `A pair counts in both of its numbers, but once in "All numbers". Largest pairs: ${names.join("; ")}.`,
     `Of what the setup decides (${p(moved)}%), pairs and the world make ${pc(joint / moved)}%. The largest number, ${top[1]}, has a hand in ${pc(top[0] / moved)}%.`,
+    ...(dice ? [`Beside this table: a new map of the same world changes the setups' scores by ${pc(s.map / s.total)}% of the total.`] : []),
     `Fit on setups it did not see: ${s.blind.map((b) => b.toFixed(2)).join(", ")} (mean, then what is special to ${IDS.join(", ")}).`, ""];
 }
 const show = (arm, x) => numbersOf(arm).map((n, i) => `${n.name} ${round((n.min ?? 0) + x[i] * ((n.max ?? 1) - (n.min ?? 0)))}`).join(", ");
@@ -237,9 +243,9 @@ const spent = () => `${played.map.size} matches, ${([...played.map.values()].red
 if (args.report) {
   const arms = Object.keys(ARMS), out = [`Engines ${[...new Set([...played.map.values()].map((r) => r.engine))].join(", ")}. ${spent()}.`, ""];
   const part = (f) => { try { out.push(...f()); } catch (e) { out.push(`(${e.message})`, ""); } };
-  part(() => varianceText(played, "Whole legal range, raw result", WIDE, wide("today"), SEEDS.screen, 48, 3, (x, w, s) => played.raw("today", x, w, s)));
-  part(() => varianceText(played, "Whole legal range, score", WIDE, wide("today"), SEEDS.screen, 48, 3, (x, w, s) => played.score("today", x, w, s)));
-  part(() => varianceText(played, "Near the best known setup, score", FIRST.today, near("today"), SEEDS.search, 32, 2, (x, w, s) => played.score("today", x, w, s)));
+  part(() => varianceText(played, "Whole legal range, raw result", WIDE, wide("today"), SEEDS.screen, 48, null, 3, (x, w, s) => played.raw("today", x, w, s)));
+  part(() => varianceText(played, "Whole legal range, score", WIDE, wide("today"), SEEDS.screen, 48, null, 3, (x, w, s) => played.score("today", x, w, s)));
+  part(() => varianceText(played, "Near the best known setup, score", FIRST.today, near("today"), SEEDS.search, 32, SEEDS.dice, 2, (x, w, s) => played.score("today", x, w, s)));
   for (const arm of arms) { part(() => singleText(played, arm)); part(() => proofText(played, arm)); }
   writeFileSync(here("gene-logic.txt"), out.join("\n"));
   console.log(out.join("\n"));

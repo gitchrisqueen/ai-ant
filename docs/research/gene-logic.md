@@ -43,3 +43,6 @@ engine on the same 8 proof seeds, 95% range above 0; and with the gene at 0 the 
 
 **Guess, before the run:** Main 1 can pass, because the gene is worth little until more ants may go out. Main 2 will
 probably miss, because a rule that adjusts itself should make one setup fit more worlds, not fewer.
+
+**Change to the plan of the screen, made after its first table.** A second seed also makes a new map, so it can't show luck
+alone. The 32 near setups play once more on the same map with other dice (930009). That is the luck; the rest is the map.
