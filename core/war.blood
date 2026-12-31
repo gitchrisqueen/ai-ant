@@ -127,31 +127,49 @@ priv fn war_rivals_in(w: World, cell: u64, side: u8) -> bool {
     false
 }
 
+// The nearest rival of ant `i` among those listed in `cell`, if it beats `best` at `best_d2`.
+priv fn war_nearest(w: World, i: u64, side: u8, cell: u64, best: u64, best_d2: f32) -> (u64, f32) {
+    // No rival in the cell: nothing to walk through.
+    let at = if war_rivals_in(w, cell, side) { w.war.head[cell] } else { 0u32 }
+    let found = best
+    let found_d2 = best_d2
+    while at != 0u32 {
+        let j = (at - 1u32).to_u64()
+        at = w.war.next[j]
+        if w.war.side[w.ant_colony[j].to_u64()] == side { continue }
+        let dx = w.ant_x[j] - w.ant_x[i]
+        let dy = w.ant_y[j] - w.ant_y[i]
+        let d2 = dx * dx + dy * dy
+        if d2 < found_d2 || (d2 == found_d2 && (found == w.alive.to_u64() || w.ant_id[j] < w.ant_id[found])) {
+            found = j
+            found_d2 = d2
+        }
+    }
+    (found, found_d2)
+}
+
 // Finds the nearest rival of ant `i` (of two equally near, the lower id), decides, and counts its bite.
 priv fn war_look(mut w: World, i: u64) {
     let side = w.war.side[w.ant_colony[i].to_u64()]
     let cx = clamp_u32(w.ant_x[i].to_u32() >> CROWD_SHIFT, 0u32, w.cw - 1u32)
     let cy = clamp_u32(w.ant_y[i].to_u32() >> CROWD_SHIFT, 0u32, w.ch - 1u32)
-    let best = w.alive.to_u64()
-    let best_d2 = WAR_SENSE * WAR_SENSE
+    // Its own cell first: in a crowd the nearest rival is then close, and most cells around it are too far.
+    let own = cy.to_u64() * w.cw.to_u64() + cx.to_u64()
+    let (best, best_d2) = war_nearest(w, i, side, own, w.alive.to_u64(), WAR_SENSE * WAR_SENSE)
+    let x = w.ant_x[i]
+    let y = w.ant_y[i]
     let gy = if cy > 0u32 { cy - 1u32 } else { 0u32 }
     while gy <= cy + 1u32 && gy < w.ch {
+        // How far the row is from the ant, at least.
+        let oy = if gy < cy { y - (cy << CROWD_SHIFT).to_f32() } else if gy > cy { (gy << CROWD_SHIFT).to_f32() - y } else { 0.0f32 }
         let gx = if cx > 0u32 { cx - 1u32 } else { 0u32 }
         while gx <= cx + 1u32 && gx < w.cw {
+            let ox = if gx < cx { x - (cx << CROWD_SHIFT).to_f32() } else if gx > cx { (gx << CROWD_SHIFT).to_f32() - x } else { 0.0f32 }
             let cell = gy.to_u64() * w.cw.to_u64() + gx.to_u64()
-            // No rival in the cell: nothing to walk through.
-            let at = if war_rivals_in(w, cell, side) { w.war.head[cell] } else { 0u32 }
-            while at != 0u32 {
-                let j = (at - 1u32).to_u64()
-                at = w.war.next[j]
-                if w.war.side[w.ant_colony[j].to_u64()] == side { continue }
-                let dx = w.ant_x[j] - w.ant_x[i]
-                let dy = w.ant_y[j] - w.ant_y[i]
-                let d2 = dx * dx + dy * dy
-                if d2 < best_d2 || (d2 == best_d2 && (best == w.alive.to_u64() || w.ant_id[j] < w.ant_id[best])) {
-                    best = j
-                    best_d2 = d2
-                }
+            if cell != own && ox * ox + oy * oy <= best_d2 {
+                let (b, d2) = war_nearest(w, i, side, cell, best, best_d2)
+                best = b
+                best_d2 = d2
             }
             gx += 1u32
         }
