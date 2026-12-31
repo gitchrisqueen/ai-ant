@@ -169,21 +169,22 @@ export const SETTINGS = Object.freeze([
   {
     id: "harvests", term: "harvests", name: "Two harvests", kind: "world", key: 38,
     range: [0, 3], choices: [0, 1, 2, 3], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
-    set: ONLY_PROGRAM,
+    controls: ["check-harvest", "btn-harvest-swap"],
     means: "At 0, there is one food. At 1 or 2, there are two kinds of food and one of them makes ants ill. "
       + "A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. "
+      + "The page chooses 1 or 2 and does not tell you which. "
       + "After the start, only 1 and 2 can change into each other.",
-    watch: "Look at how long the ants live and how large the colony stays.",
+    watch: "The page shows if a colony is ill. See how long its ants live and how large it stays.",
     works: ["meal-price"],
   },
   {
     id: "war", term: "war", name: "Colonies at war", kind: "world", key: 40,
     range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
     controls: ["check-war"],
-    means: "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. "
-      + "With only one of the two, it cannot fight or carry, and it goes home slowly. An ant searching inside the other "
-      + "nest can carry food away from it. With one colony this does nothing.",
-    watch: "Look at the ants of the two colonies meet, and count the ants under each colony.",
+    means: "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an "
+      + "ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. "
+      + "An ant searching inside the other nest can carry food away from it. With one colony this does nothing.",
+    watch: "Look at ants of the two colonies when they meet. See Fight deaths for each colony.",
     works: ["outside"],
     known: "Not measured: the measured runs have one colony, and war needs two.",
   },

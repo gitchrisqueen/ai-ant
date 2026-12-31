@@ -21,7 +21,7 @@
   "Scent trails": "Smells ants leave on the ground, like real pheromone. Searching ants lay home scent and carrying ants lay food scent. Ants follow only their own colony’s.",
   "Queen": "Each colony has one queen, and she lays every egg. The ants are her daughters. Workers never breed. She is not one of the ants on the field. With New nests on, she grows old and a new queen takes her place.",
   "Brood (E/L/P)": "Young ants as eggs, larvae and pupae. At the starting temperature they last 10, 18 and 12 seconds. A larva needs 1 unit of food, and dies after 60 seconds with none.",
-  "Lost in fights": "Ants of this colony that rivals have killed since the start. Shown when the colonies are at war.",
+  "Fight deaths": "Ants of this colony that rivals have killed since the start. Shown when the colonies are at war.",
   "Seed": "A whole number from 1 to 4294967295 that sets all the world’s chance. The same seed, settings and actions give the same run.",
   "Number of colonies": "One colony or two in the same world. Two colonies share the food.",
   "Ants at the start": "How many adult ants each colony has at the start. The most ants allowed also limits it.",
@@ -30,8 +30,8 @@
   "How far a spider senses": "How far away a spider senses an ant and goes for it, in field units. The field is 1024 by 640. An ant senses a spider from 24 units away. This setting does not change that.",
   "First spider on its own": "The number of seconds before a spider comes on its own, at the edge of the field. It is a whole number. At 0, none comes. Living Colony starts with 180.",
   "Time to the next spider": "The number of seconds from one spider that comes on its own to the next. It is a whole number. At 0, only the first comes. Living Colony starts with 240.",
-  "Two harvests": "At 0, there is one food. At 1 or 2, there are two kinds of food and one of them makes ants ill. A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. After the start, only 1 and 2 can change into each other.",
-  "Colonies at war": "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. With only one of the two, it cannot fight or carry, and it goes home slowly. An ant searching inside the other nest can carry food away from it. With one colony this does nothing.",
+  "Two harvests": "At 0, there is one food. At 1 or 2, there are two kinds of food and one of them makes ants ill. A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. The page chooses 1 or 2 and does not tell you which. After the start, only 1 and 2 can change into each other.",
+  "Colonies at war": "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. An ant searching inside the other nest can carry food away from it. With one colony this does nothing.",
   "Beetle": "It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it: each one slows it, and with 8 of them on it, it cannot eat. It bites the ants that hold it. Its numbers are choices of the model.",
   "A strong nest starts a new nest": "At 2, a nest with 300 adults and 150 food can get a new queen. She goes out with one of every five ants and starts a new nest. There can be 8 nests. At 0, no new nest starts.",
   "tick": "One step of the simulation. 30 ticks are one simulated second. The clock beside it shows minutes and seconds.",
@@ -1161,7 +1161,7 @@
    "kind": "world",
    "engine": "key 38",
    "linkValues": [],
-   "means": "At 0, there is one food. At 1 or 2, there are two kinds of food and one of them makes ants ill. A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. After the start, only 1 and 2 can change into each other.",
+   "means": "At 0, there is one food. At 1 or 2, there are two kinds of food and one of them makes ants ill. A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. The page chooses 1 or 2 and does not tell you which. After the start, only 1 and 2 can change into each other.",
    "range": [
     0,
     3
@@ -1169,7 +1169,7 @@
    "start": 0,
    "rangeText": "0 to 3. It starts at 0.",
    "outside": "A value outside is refused.",
-   "howToSet": "The page has no control for it. Only a program that runs the simulation can set it.",
+   "howToSet": null,
    "needs": null,
    "appliesTo": "The whole world",
    "when": "Only before the first step",
@@ -1177,7 +1177,7 @@
    "down": "Not measured.",
    "compared": null,
    "costs": "Not measured.",
-   "watch": "Look at how long the ants live and how large the colony stays.",
+   "watch": "The page shows if a colony is ill. See how long its ants live and how large it stays.",
    "worksWith": [
     "Price on energy"
    ],
@@ -1192,7 +1192,7 @@
    "kind": "world",
    "engine": "key 40",
    "linkValues": [],
-   "means": "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. With only one of the two, it cannot fight or carry, and it goes home slowly. An ant searching inside the other nest can carry food away from it. With one colony this does nothing.",
+   "means": "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. An ant searching inside the other nest can carry food away from it. With one colony this does nothing.",
    "range": [
     0,
     1
@@ -1208,7 +1208,7 @@
    "down": "Not measured.",
    "compared": null,
    "costs": "Not measured.",
-   "watch": "Look at the ants of the two colonies meet, and count the ants under each colony.",
+   "watch": "Look at ants of the two colonies when they meet. See Fight deaths for each colony.",
    "worksWith": [
     "Share outside nest"
    ],
@@ -2580,8 +2580,8 @@
    "means": "A hunter of ants. An ant that senses one runs, or fights if it is bold enough. Ants are bolder with others of their colony near, and near home. Enough ants kill it. Its numbers are choices of the model.",
    "range": null,
    "start": null,
-   "rangeText": "Any number above 0.",
-   "outside": "Any size above 0 works. A size of 0 or less is refused.",
+   "rangeText": "No number to set. Each click puts one on the field.",
+   "outside": null,
    "howToSet": null,
    "needs": null,
    "appliesTo": "The whole world",
@@ -2609,8 +2609,8 @@
    "means": "It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it: each one slows it, and with 8 of them on it, it cannot eat. It bites the ants that hold it. Its numbers are choices of the model.",
    "range": null,
    "start": null,
-   "rangeText": "Any number above 0.",
-   "outside": "Any size above 0 works. A size of 0 or less is refused.",
+   "rangeText": "No number to set. Each click puts one on the field.",
+   "outside": null,
    "howToSet": null,
    "needs": null,
    "appliesTo": "The whole world",

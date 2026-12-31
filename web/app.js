@@ -1121,12 +1121,15 @@ async function boot() {
   const checkFounding = byId("check-founding");
   const foundingRestart = byId("btn-founding-restart");
   checkFounding.addEventListener("change", () => (state.founding = checkFounding.checked));
-  foundingRestart.addEventListener("click", () => {
-    if (!takeSeed()) return;
-    createFreshWorld();
-    sheetStatus.textContent = "";
-    requestAnimationFrame(() => (sheetStatus.textContent = "The colony restarted."));
-  });
+  const warRestart = byId("btn-war-restart");
+  for (const button of [foundingRestart, warRestart]) {
+    button.addEventListener("click", () => {
+      if (!takeSeed()) return;
+      createFreshWorld();
+      sheetStatus.textContent = "";
+      requestAnimationFrame(() => (sheetStatus.textContent = "The colony restarted."));
+    });
+  }
   if (loaded.isStandin) checkFounding.disabled = foundingRestart.disabled = true;
   const harvest = createHarvest(document, {
     swap: (mode) => {
@@ -1149,7 +1152,7 @@ async function boot() {
     requestAnimationFrame(() => (sheetStatus.textContent = "The colony restarted with these spiders."));
   });
   if (loaded.isStandin) {
-    for (const control of [...Object.values(visitInputs), visitsRestart, warBox]) control.disabled = true;
+    for (const control of [...Object.values(visitInputs), visitsRestart, warBox, warRestart]) control.disabled = true;
     for (const b of toolBtns) if (b.dataset.tool === "beetle" || b.dataset.tool === "spider") b.disabled = true;
     document.getElementById("spider-off").textContent = NO_STANDIN;
   }
@@ -2683,15 +2686,16 @@ async function boot() {
   // Desktop: field, nest, tools, colonies. Tablet: tools before the nest. Phone: the other tools come last.
   // app.js moves parts of the top bar between widths, so the sheet's inert parts are set again afterwards
   function placeStage() {
-    const [tools, nest, colonies, quickbar, matchFoot, frame] = ["#field-tools", "#nest-panel", "#colony-strip", "#quickbar", "#watch-foot", ".stage-frame"]
+    const [tools, nest, colonies, quickbar, matchFoot, harvestBar, frame] = ["#field-tools", "#nest-panel", "#colony-strip", "#quickbar",
+      "#watch-foot", "#harvest-panel", ".stage-frame"]
       .map((q) => document.querySelector(q));
     if (phoneScreen.matches) {
-      frame.after(quickbar, breakBar, matchFoot, firstSteps, nest, colonies, tools);
+      frame.after(quickbar, harvestBar, breakBar, matchFoot, firstSteps, nest, colonies, tools);
     } else if (wideScreen.matches) {
       frame.before(firstSteps);
-      frame.after(nest, matchFoot, tools, breakBar, quickbar, colonies);
+      frame.after(nest, matchFoot, tools, harvestBar, breakBar, quickbar, colonies);
     } else {
-      frame.after(matchFoot, firstSteps, tools, breakBar, quickbar, nest, colonies);
+      frame.after(matchFoot, firstSteps, tools, harvestBar, breakBar, quickbar, nest, colonies);
     }
     // On a phone the modes show under Menu, so they come after it in the page too
     const modes = document.querySelector(".mode-nav");

@@ -25,8 +25,8 @@ The first five lines were run again on the joined engine
 those above. Command: `./dev wasm && node docs/research/fights-run.mjs numbers --seeds 1-20`, then `war` in place of
 `numbers`.
 
-The two beetle lines were not run on the joined engine. With keys 37 and 45 at 0 it gave the same hash as the earlier
-engine in 36 of 36 runs, with and without a beetle. Those runs are a sample, not these seeds.
+The two beetle lines were run again on the joined engine too, on seeds 1 to 20: both pass in 20 of 20, and all 20 rows
+are equal to those above. Command: `./dev wasm && node docs/research/fights-run.mjs beetle --seeds 1-20`.
 
 ## Tick time in one large battle
 

@@ -141,19 +141,21 @@
         <p class="status-line break-note"><a href="https://github.com/gitchrisqueen/ai-ant/blob/main/docs/research/break-the-colony.md" target="_blank" rel="noopener">How much can one run prove? We tried 10 different worlds (opens in a new tab)</a></p>
       </section>
       <section id="harvest-panel" class="harvest-bar hidden" aria-label="Two harvests">
-        <p id="harvest-line-0"></p>
-        <p id="harvest-line-1" class="hidden"></p>
-        <fieldset class="harvest-kinds edits-run">
-          <legend>Add food puts down</legend>
-          <label><input type="radio" name="harvest-kind" checked> <span aria-hidden="true">●</span> Gold grains</label>
-          <label><input type="radio" name="harvest-kind" id="harvest-food-second">
-            <span aria-hidden="true">◆</span> Purple diamonds</label>
-        </fieldset>
-        <div class="btn-row">
-          <button type="button" id="btn-harvest-swap" class="edits-run">Swap which food harms</button>
-          <button type="button" id="btn-harvest-answer">Show the answer</button>
+        <div class="harvest-said">
+          <p><strong>Which food makes ants ill?</strong> <span id="harvest-answer" role="status">Watch, then check your guess.</span></p>
+          <p id="harvest-line-0"></p>
+          <p id="harvest-line-1" class="hidden"></p>
         </div>
-        <p id="harvest-answer" role="status"></p>
+        <div class="harvest-do">
+          <fieldset class="harvest-kinds edits-run">
+            <legend>Add food puts down</legend>
+            <label><input type="radio" name="harvest-kind" checked> <span aria-hidden="true">●</span> Gold grains</label>
+            <label><input type="radio" name="harvest-kind" id="harvest-food-second">
+              <span aria-hidden="true">◆</span> Purple diamonds</label>
+          </fieldset>
+          <button type="button" id="btn-harvest-answer" class="primary-btn">Show the answer</button>
+          <button type="button" id="btn-harvest-swap" class="edits-run">Swap which food harms</button>
+        </div>
       </section>
       <div id="quickbar" class="quickbar" role="group" aria-label="Field tools">
         <button type="button" data-tool="inspect" aria-pressed="true">Inspect</button>
@@ -282,7 +284,7 @@
                 <div class="stat-item"><span class="stat-label">Delivered</span><span class="stat-val" id="c0-delivered">0</span></div>
                 <div class="stat-item"><span class="stat-label">Stored</span><span class="stat-val" id="c0-stored">0</span></div>
                 <div class="stat-item"><button type="button" class="term-link" data-term="brood">Brood (E/L/P)</button><span class="stat-val" id="c0-brood">0/0/0</span></div>
-                <div class="stat-item hidden"><button type="button" class="term-link" data-term="fight-deaths">Lost in fights</button><span class="stat-val" id="c0-fights">0</span></div>
+                <div class="stat-item hidden"><button type="button" class="term-link" data-term="fight-deaths">Fight deaths</button><span class="stat-val" id="c0-fights">0</span></div>
                 <div class="stat-item hidden"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c0-gen">0.0/0</span></div>
               </div>
               <p class="status-line" id="c0-fed" hidden></p>
@@ -302,7 +304,7 @@
                 <div class="stat-item"><span class="stat-label">Delivered</span><span class="stat-val" id="c1-delivered">0</span></div>
                 <div class="stat-item"><span class="stat-label">Stored</span><span class="stat-val" id="c1-stored">0</span></div>
                 <div class="stat-item"><button type="button" class="term-link" data-term="brood">Brood (E/L/P)</button><span class="stat-val" id="c1-brood">0/0/0</span></div>
-                <div class="stat-item hidden"><button type="button" class="term-link" data-term="fight-deaths">Lost in fights</button><span class="stat-val" id="c1-fights">0</span></div>
+                <div class="stat-item hidden"><button type="button" class="term-link" data-term="fight-deaths">Fight deaths</button><span class="stat-val" id="c1-fights">0</span></div>
                 <div class="stat-item hidden"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c1-gen">0.0/0</span></div>
               </div>
               <p class="status-line" id="c1-fed" hidden></p>
@@ -384,11 +386,6 @@
             <input type="range" id="slider-key-34" aria-describedby="visits-when" aria-label="How far a spider senses"
               min="10" max="300" step="5" value="70">
           </div>
-          <label class="setting-choice">
-            <input type="checkbox" id="check-war" aria-describedby="war-when">
-            <span>Colonies at war</span>
-          </label>
-          <p class="status-line" id="war-when">A change here starts with the next colony.</p>
           <div class="btn-row"><button type="button" id="btn-visits-restart">Restart with these spiders</button></div>
           <p class="status-line">Times are in simulated time.
             The dashed circle around a spider is how far it senses ants.</p>
@@ -405,6 +402,21 @@
           </label>
           <p class="status-line" id="harvest-when">A change here starts with the next colony.</p>
           <div class="btn-row"><button type="button" id="btn-harvest-restart">Restart with this choice</button></div>
+        </div>
+      </details>
+
+      <!-- War (key 40, web/fights.js) -->
+      <details class="inst-section edits-run" id="section-war">
+        <summary>War</summary>
+        <div class="inst-body">
+          <label class="setting-choice">
+            <input type="checkbox" id="check-war" aria-describedby="war-when war-what">
+            <span>Colonies at war</span>
+          </label>
+          <p class="status-line" id="war-when">A change here starts with the next colony.</p>
+          <div class="btn-row"><button type="button" id="btn-war-restart">Restart with this choice</button></div>
+          <p class="status-line" id="war-what">With two colonies, ants that meet a rival fight or run. It is off until you turn it on.
+            A ring marks an injured ant.</p>
         </div>
       </details>
 

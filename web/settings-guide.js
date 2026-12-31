@@ -102,7 +102,7 @@ function engineName(s) {
 
 /** What the engine or the page does with a value outside the range. */
 function outsideText(s) {
-  if (s.above !== undefined) return "Any size above 0 works. A size of 0 or less is refused.";
+  if (s.above !== undefined) return s.start === null ? null : "Any size above 0 works. A size of 0 or less is refused.";
   if (s.id === "seed") return "A typed seed or a recording refuses 0. A match link accepts 0.";
   if (s.id === "wall-tool") {
     return `A size of 0 or less is refused. Below ${s.range[0]} is raised to ${s.range[0]}. Above ${s.range[1]} is cut.`;
@@ -117,7 +117,7 @@ function outsideText(s) {
 }
 
 function rangeText(s) {
-  if (s.above !== undefined) return s.start === null ? "Any number above 0." : `Any number above 0. It starts at ${s.start}.`;
+  if (s.above !== undefined) return s.start === null ? "No number to set. Each click puts one on the field." : `Any number above 0. It starts at ${s.start}.`;
   if (!s.range) return null;
   const [low, high] = s.range;
   const span = low === high ? `Only ${low}` : `${low} to ${high}`;
