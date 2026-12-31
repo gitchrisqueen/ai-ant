@@ -120,5 +120,11 @@ The tables of the second bundle come from this command, with the same engine:
 node docs/research/bundle-2-search.mjs --report docs/research/bundle/second-search.jsonl.gz
 ```
 
-GitHub's machines give the same matches. We played test seed 970001 again
-[there](https://github.com/gitchrisqueen/ai-ant/actions/runs/53001072958), and all 216 results were identical.
+GitHub's machines give the same matches. We played test seed 970001 of the first test again
+[there](https://github.com/gitchrisqueen/ai-ant/actions/runs/53002833044), with the script as changed for the second bundle.
+All [216 matches](bundle/github-970001.jsonl.gz) are the same, and a [test](bundle-github.test.mjs) compares them. This
+command does it again:
+
+```bash
+gh workflow run measure.yml -f ref=main -f study=docs/research/bundle-run.mjs -f seeds=970001 -f shards=2
+```

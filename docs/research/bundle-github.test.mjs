@@ -1,5 +1,5 @@
-// Test seed 970001 of the bundle test was played again on GitHub's machines, with the script that the search for a second
-// bundle changed. Every match must be the same as the one played before. No engine is needed.
+// Test seed 970001 of the bundle test was played again on GitHub's machines, with the script that the search for a
+// second bundle changed. Every match must be the same as the one played before. No engine is needed.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
