@@ -41,7 +41,8 @@ export function weight(say = console.log) {
     const lead = order.filter((name) => !difference(times(g, name), times(g, order[0])).clear);
     const next = difference(times(g, order[1]), times(g, order[0]));
     say(`${g}: lowest mean ${order[0]} ${one(mean(times(g, order[0])))} s, next ${order[1]} +${one(next.mean)} s `
-      + `(${next.range.map(one).join(" to ")}). Not told apart from the first: ${lead.slice(1).join(", ") || "nobody"}`);
+      + `(${next.range.map(one).join(" to ")}). Not told apart from the first: `
+      + `${lead.slice(1).join(", ") || "nobody"}`);
   }
 
   // Picking a rival and testing it on the same seeds would flatter the rival. So it is picked on one half only.
