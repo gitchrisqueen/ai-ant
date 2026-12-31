@@ -5,7 +5,7 @@ import { WORLD_W, WORLD_H, FIELD_W, FIELD_H, ANT_STRIDE, THING_STRIDE } from "./
 import { createProgram, uniforms } from "./gl.js";
 import { createAntPass } from "./ants.js";
 import { createGroundPass } from "./ground.js";
-import { createFoodPass, heapRadius, MAX_GRAINS } from "./food.js";
+import { createFoodPass, diamondReach, heapRadius, MAX_GRAINS } from "./food.js";
 import { createLabels } from "./labels.js";
 import { SECOND_FOOD } from "./harvest.js";
 import { COLONY_COLORS } from "./founding.js";
@@ -759,7 +759,7 @@ function createCanvas2DRenderer(canvas) {
     let sprite = heaps.get(key);
     if (sprite) return sprite;
     if (heaps.size > 64) heaps.clear();
-    const half = heapRadius(grains) + 3;
+    const half = heapRadius(grains) * (second ? 1.25 : 1) + 3;
     sprite = document.createElement("canvas");
     sprite.width = sprite.height = Math.max(1, Math.round(half * 2 * scale));
     const g = sprite.getContext("2d");
@@ -768,9 +768,10 @@ function createCanvas2DRenderer(canvas) {
     g.strokeStyle = second ? SECOND_FOOD[theme === "dark" ? "dark" : "light"].edge : rgbCss(pal.foodEdge);
     g.lineWidth = 0.6;
     for (let i = grains - 1; i >= 0; i--) {
-      const r = 2 * Math.sqrt(i + 0.5);
+      const a = i * 2.39996;
+      const r = 2 * Math.sqrt(i + 0.5) * (second ? diamondReach(a) : 1);
       g.beginPath();
-      const x = half + r * Math.cos(i * 2.39996), y = half + r * Math.sin(i * 2.39996);
+      const x = half + r * Math.cos(a), y = half + r * Math.sin(a);
       if (second) diamond(g, x, y, 2.4);
       else g.ellipse(x, y, 2.2, 1.5, i, 0, Math.PI * 2);
       g.fill();
@@ -930,7 +931,7 @@ function createCanvas2DRenderer(canvas) {
         const colony = things[o + 4];
         if (kind === 1) {
           const heap = heapSprite(Math.min(MAX_GRAINS, Math.floor(size)), sx, theme, pal, frame.thingKinds?.[i] === 2);
-          const half = heapRadius(size) + 3;
+          const half = heapRadius(size) * (frame.thingKinds?.[i] === 2 ? 1.25 : 1) + 3;
           ctx.drawImage(heap, x - half, y - half, half * 2, half * 2);
         } else if (kind === 3) {
           ctx.fillStyle = rgbCss(pal.nestFill, 0.96);

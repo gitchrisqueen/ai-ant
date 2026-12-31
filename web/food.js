@@ -19,6 +19,12 @@ function scatter(i, x, y) {
   return (Math.imul(h, 2246822519) >>> 0) / 4294967296;
 }
 
+// The second food of Two harvests lies in a diamond-shaped heap of about the same area, so that the two
+// differ by shape at any zoom. This is how far out a grain at angle `a` goes, against a round heap.
+export function diamondReach(a) {
+  return 1.25 / (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)));
+}
+
 export function heapRadius(amount) {
   return Math.min(40, Math.max(4, 2 * Math.sqrt(amount)));
 }
@@ -39,11 +45,14 @@ export function layHeaps(things, thingCount, kinds) {
     const radius = heapRadius(amount);
     const grains = Math.min(MAX_GRAINS, Math.floor(amount));
     const side = kinds?.[t] === 2 ? -1 : 1;
-    out.push(x + 1.2, y + 1.8, -(radius + 0.6), 1, 1);
-    out.push(x, y, -(radius + GAP), 0, 1);
+    // The round shadow and gap would show through a diamond's sides
+    if (side > 0) {
+      out.push(x + 1.2, y + 1.8, -(radius + 0.6), 1, 1);
+      out.push(x, y, -(radius + GAP), 0, 1);
+    }
     for (let i = grains - 1; i >= 0; i--) {
-      const r = 2 * Math.sqrt(i + 0.5);
       const a = i * GOLDEN + x;
+      const r = 2 * Math.sqrt(i + 0.5) * (side < 0 ? diamondReach(a) : 1);
       // Lighter towards the middle, so a heap reads as a mound
       const tone = 0.86 + 0.22 * (1 - Math.sqrt(i / grains)) + 0.12 * (scatter(i, y, x) - 0.5);
       out.push(x + r * Math.cos(a), y + r * Math.sin(a), GRAIN_SIZE, scatter(i, x, y) * Math.PI * 2, side * tone);

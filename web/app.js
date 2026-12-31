@@ -393,7 +393,8 @@ async function boot() {
     // With key 45 the first colony may die while its daughters live
     colonyEnd.check(w, state.colonies, !state.watch && !state.replay && !state.colonyRows);
     state.kinds = harvest.look(w, {
-      colonies: state.colonies, alive: [stats0[1], stats1[1]], nests: state.colonyRows, tick: state.worldTick, worldEpoch: state.worldEpoch,
+      colonies: state.colonies, alive: [stats0[1], stats1[1]], nests: state.colonyRows,
+      tick: state.worldTick, worldEpoch: state.worldEpoch,
       thingsBuf, thingCount: state.lastThingCount, antsBuf, antCount: state.lastAntCount,
     });
     state.stale = false;
