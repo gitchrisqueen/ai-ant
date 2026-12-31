@@ -101,9 +101,17 @@ export const SETTINGS = Object.freeze([
     id: "meal-price", term: "meal-price", name: "Price on energy", kind: "world", key: 25,
     range: [0.25, 1], start: 0.25, step: 0.01, outside: "refused", scope: WORLD, when: START, low: 0.25, high: 1,
     set: ONLY_PROGRAM,
-    means: "How much stored food an adult ant eats to go from no energy to 100%. It starts at 0.25. At 1, the same energy costs four times as much food.",
+    means: "How much stored food an adult ant eats to go from no energy to 100%. It starts at 0.25. At 1, the same energy costs four times as much food. The page starts new colonies at 1.",
     watch: "Look at the stored food and the number of ants.",
     works: ["outside", "new-food"],
+  },
+  {
+    id: "hunger", term: "hunger", name: "Slow with little energy", kind: "world", key: 37,
+    range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
+    set: ONLY_PROGRAM,
+    means: "At 1, when there is little stored food, each ant eats less. An ant with little energy is less fast at walking and digging. It is off at 0. The page starts new colonies with it on.",
+    watch: "Look at what the page shows about how fed each colony is. There are four in all.",
+    works: ["meal-price", "new-food"],
   },
   {
     id: "walking", term: "walking", name: "Walking in and out", kind: "world", key: 31,
@@ -159,14 +167,6 @@ export const SETTINGS = Object.freeze([
     works: ["spider-first", "spider"],
   },
   {
-    id: "hunger", term: "hunger", name: "Hunger", kind: "world", key: 37,
-    range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START, low: 0, high: 1,
-    set: ONLY_PROGRAM,
-    means: "At 1, ants with little energy walk slowly, and with little food stored each ant eats less.",
-    watch: "Look at how fast ants walk when little food is stored.",
-    works: ["brood-food"],
-  },
-  {
     id: "war", term: "war", name: "Colonies at war", kind: "world", key: 40,
     range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START, low: 0, high: 1,
     controls: ["check-war"],
@@ -175,6 +175,15 @@ export const SETTINGS = Object.freeze([
       + "nest can carry food away from it. With one colony this does nothing.",
     watch: "Look at the ants of the two colonies meet, and count the ants under each colony.",
     works: ["outside"],
+  },
+  {
+    id: "founding", term: "founding", name: "A strong nest starts a new nest", kind: "world", key: 45,
+    range: [0, 2], choices: [0, 2], start: 0, step: 2, outside: "refused", scope: WORLD, when: START,
+    controls: ["check-founding"],
+    means: "At 2, a nest with 300 adults and 150 food can get a new queen. She goes out with one of every five ants "
+      + "and starts a new nest. There can be 8 nests. At 0, no new nest starts.",
+    watch: "Look for ants that follow a queen.",
+    works: ["start-ants", "new-food"],
   },
   {
     id: "outside", term: "outside", name: "Share outside nest", kind: "colony", key: 5,

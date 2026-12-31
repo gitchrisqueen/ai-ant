@@ -3,6 +3,7 @@
 // Creature record (docs/contract.md, "The beetle"): kind, x, y, heading, health, state, holders, brood eaten.
 
 import { ANT_STRIDE, THING_STRIDE, WORLD_W } from "./engine.js";
+import { COLONY_COLORS } from "./founding.js";
 import { antLength } from "./motion.js";
 import { biters, drawHealth, marks, mix, SOFT } from "./spider.js";
 
@@ -148,7 +149,7 @@ export function nestTroubles(s, { things, thingCount, ants, antCount }, colony) 
   let beetle = false;
   if (!s) return { beetle, hurt };
   for (let o = 0; o < thingCount * THING_STRIDE; o += THING_STRIDE) {
-    if (things[o] !== 3 || (things[o + 4] < 0.5 ? 0 : 1) !== colony) continue;
+    if (things[o] !== 3 || Math.round(things[o + 4]) !== colony) continue;
     beetle ||= beetleNear(s, things[o + 1], things[o + 2], things[o + 3]);
   }
   for (let i = 0; i < Math.min(s.moodCount, antCount); i++) {
@@ -244,8 +245,8 @@ export function createFightLayer(canvas) {
         sheet.height = canvas.height;
       }
       const css = getComputedStyle(document.documentElement);
-      const [ink, halo, ...colours] = ["--ink", "--panel", "--accent-a", "--accent-b"]
-        .map((name) => css.getPropertyValue(name).trim());
+      const [ink, halo] = ["--ink", "--panel"].map((name) => css.getPropertyValue(name).trim());
+      const colours = COLONY_COLORS[frame.theme === "dark" ? "dark" : "light"];
       const ctx = sheet.getContext("2d");
       const { view } = frame;
       const k = sheet.width / view.w;

@@ -341,7 +341,7 @@ export function biters(ctx, s, frame, size, colours, halo) {
       ctx.arc(x, y, r * size, 0, Math.PI * 2);
     }
     ctx.stroke();
-    ctx.fillStyle = colours[list[o + 4] < 0.5 ? 0 : 1];
+    ctx.fillStyle = colours[Math.round(list[o + 4])] ?? colours[1];
     ctx.fill();
   }
 }

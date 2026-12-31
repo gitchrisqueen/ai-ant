@@ -90,7 +90,7 @@ priv fn spiders_new(seed: u32, max_ants: u64, cells: u64) -> Spiders {
         target: Vec.filled<u8>(max_ants, 0u8)
         fright: Vec.filled<u8>(max_ants, 0u8)
         mood: Vec.filled<u8>(max_ants, 0u8)
-        near: Vec.filled<u16>(cells * 2u64, 0u16)
+        near: Vec.filled<u16>(cells * 8u64, 0u16)
     }
 }
 
@@ -222,7 +222,7 @@ priv fn spider_ant_moved(mut w: World, idx: u64, last: u64) {
 priv fn near_cell(w: World, i: u64) -> u64 {
     let cx = clamp_u32(w.ant_x[i].to_u32() >> CROWD_SHIFT, 0u32, w.cw - 1u32)
     let cy = clamp_u32(w.ant_y[i].to_u32() >> CROWD_SHIFT, 0u32, w.ch - 1u32)
-    (cy.to_u64() * w.cw.to_u64() + cx.to_u64()) * 2u64 + w.ant_colony[i].to_u64()
+    (cy.to_u64() * w.cw.to_u64() + cx.to_u64()) * 8u64 + w.ant_colony[i].to_u64()
 }
 
 // Nerve (0.5, plus or minus 0.2 from the ant's id), the company in its 48 x 48 patch, and how near home it is.
@@ -236,7 +236,7 @@ priv fn courage(w: World, i: u64) -> f32 {
     while gy <= cy + 1u32 && gy < w.ch {
         let gx = if cx > 0u32 { cx - 1u32 } else { 0u32 }
         while gx <= cx + 1u32 && gx < w.cw {
-            let cell = (gy.to_u64() * w.cw.to_u64() + gx.to_u64()) * 2u64
+            let cell = (gy.to_u64() * w.cw.to_u64() + gx.to_u64()) * 8u64
             company += w.spider.near[cell + col].to_f32()
             gx += 1u32
         }

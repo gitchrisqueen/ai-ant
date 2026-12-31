@@ -31,7 +31,7 @@ priv fn beetle_about(w: World) -> bool {
 
 // The colony whose nest it goes for: the nearest with enough grown ants, or `colonies` for none.
 priv fn beetle_goal(w: World, s: u64) -> u64 {
-    let adults: [u32; 2] = [0u32, 0u32]
+    let adults: [u32; 8] = [0u32; 8]
     for i in 0u64..w.alive.to_u64() {
         adults[w.ant_colony[i].to_u64()] += 1u32
     }
@@ -39,6 +39,8 @@ priv fn beetle_goal(w: World, s: u64) -> u64 {
     let best_d2 = 0.0f32
     for c in 0u64..w.colonies.to_u64() {
         if adults[c] < BEETLE_PREY { continue }
+        // A walking queen's party has no nest to attack.
+        if w.found.mode != FOUND_OFF && w.found.queen[c] == QUEEN_WALKING { continue }
         let dx = w.nest_x[c] - w.spider.x[s]
         let dy = w.nest_y[c] - w.spider.y[s]
         let d2 = dx * dx + dy * dy

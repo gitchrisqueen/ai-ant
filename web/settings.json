@@ -7,7 +7,7 @@
   "Pairs of settings.",
   "Values between the tested ones.",
   "Two colonies, other field sizes and longer runs.",
-  "These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Hunger, Colonies at war, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Beetle, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark."
+  "These entries: Who breeds, Slow with little energy, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Colonies at war, A strong nest starts a new nest, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Beetle, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark."
  ],
  "tryThisFirst": [
   "New food appearing",
@@ -30,9 +30,9 @@
   "How far a spider senses": "How far away a spider senses an ant and goes for it, in field units. The field is 1024 by 640. An ant senses a spider from 24 units away. This setting does not change that.",
   "First spider on its own": "The number of seconds before a spider comes on its own, at the edge of the field. It is a whole number. At 0, none comes. Living Colony starts with 180.",
   "Time to the next spider": "The number of seconds from one spider that comes on its own to the next. It is a whole number. At 0, only the first comes. Living Colony starts with 240.",
-  "Hunger": "At 1, ants with little energy walk slowly, and with little food stored each ant eats less.",
   "Colonies at war": "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. With only one of the two, it cannot fight or carry, and it goes home slowly. An ant searching inside the other nest can carry food away from it. With one colony this does nothing.",
   "Beetle": "It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it: each one slows it, and with 8 of them on it, it cannot eat. It bites the ants that hold it. Its numbers are choices of the model.",
+  "A strong nest starts a new nest": "At 2, a nest with 300 adults and 150 food can get a new queen. She goes out with one of every five ants and starts a new nest. There can be 8 nests. At 0, no new nest starts.",
   "tick": "One step of the simulation. 30 ticks are one simulated second. The clock beside it shows minutes and seconds.",
   "Ants": "Adult ants alive in the colony now, inside the nest or out. Eggs, larvae and pupae are not counted. A colony with no ants and no eggs, larvae or pupae has died out. When none is left, the simulation stops.",
   "Carrying": "Adult ants that have a load of food with them right now. One load is 1 unit of food. If the ant dies, the load drops where it died, or joins the food heap it is on. If the field has no room for another heap, the load is lost. An ant that dies inside a dug nest drops its load on the field at the nest.",
@@ -71,7 +71,9 @@
   "Hold the crew": "Only for tests. At 1, no ant ages or eats, and no egg is laid or hatches.",
   "Price on bodies": "At 1, a faster ant costs more food to raise. So do far senses and strong scent. A colony starts with fewer ants if its ants are costly. It is off at 0.",
   "Nurses": "At 1, young ants need resting ants to care for them. Five resting ants can care for two larvae. Food fed to brood then does nothing. It is off at 0.",
-  "Price on energy": "How much stored food an adult ant eats to go from no energy to 100%. It starts at 0.25. At 1, the same energy costs four times as much food.",
+  "Price on energy": "How much stored food an adult ant eats to go from no energy to 100%. It starts at 0.25. At 1, the same energy costs four times as much food. The page starts new colonies at 1.",
+  "Slow with little energy": "At 1, when there is little stored food, each ant eats less. An ant with little energy is less fast at walking and digging. It is off at 0. The page starts new colonies with it on.",
+  "How fed a colony is": "The page goes by the part of a full meal a colony can give. Well fed: 95% or more. Meals are a little smaller: 75% to 95%. Short of food, ants are slowing down: 30% to 75%. Starving: under 30%.",
   "Walking in and out": "At 1, ants walk into the nest and out of it, and do not jump. A load counts only when it is carried inside. It is off at 0. The page starts new colonies with it on.",
   "Places for food": "At 1, stored food lies in places inside the nest. An ant with a load must walk to a place with room. It is off at 0. The page starts new colonies with it on.",
   "Scent on screen": "Shows food scent, home scent, both or neither. The ants behave the same.",
@@ -764,7 +766,7 @@
    "kind": "world",
    "engine": "key 25",
    "linkValues": [],
-   "means": "How much stored food an adult ant eats to go from no energy to 100%. It starts at 0.25. At 1, the same energy costs four times as much food.",
+   "means": "How much stored food an adult ant eats to go from no energy to 100%. It starts at 0.25. At 1, the same energy costs four times as much food. The page starts new colonies at 1.",
    "range": [
     0.25,
     1
@@ -834,6 +836,38 @@
      }
     }
    }
+  },
+  {
+   "id": "hunger",
+   "name": "Slow with little energy",
+   "term": "hunger",
+   "kind": "world",
+   "engine": "key 37",
+   "linkValues": [],
+   "means": "At 1, when there is little stored food, each ant eats less. An ant with little energy is less fast at walking and digging. It is off at 0. The page starts new colonies with it on.",
+   "range": [
+    0,
+    1
+   ],
+   "start": 0,
+   "rangeText": "0 to 1. It starts at 0.",
+   "outside": "A value outside is refused.",
+   "howToSet": "The page has no control for it. Only a program that runs the simulation can set it.",
+   "needs": null,
+   "appliesTo": "The whole world",
+   "when": "Only before the first step",
+   "up": "Not measured.",
+   "down": "Not measured.",
+   "compared": null,
+   "costs": "Not measured.",
+   "watch": "Look at what the page shows about how fed each colony is. There are four in all.",
+   "worksWith": [
+    "Price on energy",
+    "New food appearing"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
   },
   {
    "id": "walking",
@@ -1119,37 +1153,6 @@
    "measured": null
   },
   {
-   "id": "hunger",
-   "name": "Hunger",
-   "term": "hunger",
-   "kind": "world",
-   "engine": "key 37",
-   "linkValues": [],
-   "means": "At 1, ants with little energy walk slowly, and with little food stored each ant eats less.",
-   "range": [
-    0,
-    1
-   ],
-   "start": 0,
-   "rangeText": "0 to 1. It starts at 0.",
-   "outside": "A value outside is refused.",
-   "howToSet": "The page has no control for it. Only a program that runs the simulation can set it.",
-   "needs": null,
-   "appliesTo": "The whole world",
-   "when": "Only before the first step",
-   "up": "Not measured.",
-   "down": "Not measured.",
-   "compared": null,
-   "costs": "Not measured.",
-   "watch": "Look at how fast ants walk when little food is stored.",
-   "worksWith": [
-    "Food fed to brood"
-   ],
-   "howWeKnow": "Not measured.",
-   "lowAgainstHigh": null,
-   "measured": null
-  },
-  {
    "id": "war",
    "name": "Colonies at war",
    "term": "war",
@@ -1175,6 +1178,38 @@
    "watch": "Look at the ants of the two colonies meet, and count the ants under each colony.",
    "worksWith": [
     "Share outside nest"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "founding",
+   "name": "A strong nest starts a new nest",
+   "term": "founding",
+   "kind": "world",
+   "engine": "key 45",
+   "linkValues": [],
+   "means": "At 2, a nest with 300 adults and 150 food can get a new queen. She goes out with one of every five ants and starts a new nest. There can be 8 nests. At 0, no new nest starts.",
+   "range": [
+    0,
+    2
+   ],
+   "start": 0,
+   "rangeText": "0 to 2. It starts at 0.",
+   "outside": "A value outside is refused.",
+   "howToSet": null,
+   "needs": null,
+   "appliesTo": "The whole world",
+   "when": "Only before the first step",
+   "up": "Not measured.",
+   "down": "Not measured.",
+   "compared": null,
+   "costs": "Not measured.",
+   "watch": "Look for ants that follow a queen.",
+   "worksWith": [
+    "Ants at the start",
+    "New food appearing"
    ],
    "howWeKnow": "Not measured.",
    "lowAgainstHigh": null,

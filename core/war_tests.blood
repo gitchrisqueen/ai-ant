@@ -83,3 +83,45 @@ test "war: a rival inside a nest takes 1 food, never below a store of 30" {
     war_raid(mut w, 0u64)
     assert w.ant_state[0] == STATE_CARRY && w.food_stored[1] == 30.0f64
 }
+
+test "war: with a split, mother and daughter do not fight, and the daughter fights the other family" {
+    let .Some(w) = world_new(7u32, 1024u32, 640u32, 2000u32, 2u32, 0u32, 0u32) else { assert false; return }
+    assert apply_set(mut w, 0u32, 40u32, 1.0f32) && apply_set(mut w, 0u32, 45u32, 2.0f32)
+    assert apply_set(mut w, 1u32, 8u32, 10.0f32) && apply_set(mut w, 0u32, 8u32, 400.0f32)
+    assert w.war.on
+    w.food_stored[0] = 500.0f64
+    w.found.round[0] = 0u32
+    step_one_tick(mut w)
+    w.found.raising[0] = 1u32
+    step_one_tick(mut w)
+    assert w.found.used[2] && w.war.side[2] == w.war.side[0] && w.war.side[2] != w.war.side[1]
+    // Two ants side by side, outside: of the mother and the daughter, then of the daughter and the other colony.
+    let mum = w.alive.to_u64()
+    let child = w.alive.to_u64()
+    let foe = w.alive.to_u64()
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_colony[i] == 0u8 { mum = i }
+        if w.ant_colony[i] == 2u8 { child = i }
+        if w.ant_colony[i] == 1u8 { foe = i }
+    }
+    let pair: [u64; 2] = [mum, foe]
+    for k in 0u64..2u64 {
+        for i in 0u64..w.alive.to_u64() {
+            w.ant_state[i] = STATE_NEST
+        }
+        let other = pair[k]
+        w.ant_state[child] = STATE_SEARCH
+        w.ant_state[other] = STATE_SEARCH
+        w.ant_x[child] = 500.0f32
+        w.ant_y[child] = 100.0f32
+        w.ant_x[other] = 502.0f32
+        w.ant_y[other] = 100.0f32
+        for n in 0u64..w.spider.near.len() {
+            w.spider.near[n] = 0u16
+        }
+        w.spider.near[near_cell(w, child)] += 1u16
+        w.spider.near[near_cell(w, other)] += 1u16
+        war_tick(mut w)
+        assert (w.war.intent[child] != WAR_NONE) == (k == 1u64)
+    }
+}
