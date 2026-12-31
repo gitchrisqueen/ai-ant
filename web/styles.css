@@ -448,8 +448,13 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
 
 .founding-list {
   list-style: none;
-  margin: 0;
+  margin: 0 0 6px;
   padding: 0;
+}
+
+#section-founding .setting-choice {
+  min-height: 44px;
+  align-items: center;
 }
 
 .founding-list[hidden],
