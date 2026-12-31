@@ -1,0 +1,151 @@
+{
+  "date": "2026-12-31",
+  "engine": {
+    "rules": 3,
+    "matchRules": 2,
+    "defaultsVersion": 4,
+    "moduleSha256": "e73359358ee99f1076ac52558a74928b4ce10b39aab15941b4890e9199a33a11"
+  },
+  "match": {
+    "width": 640,
+    "height": 400,
+    "ticks": 7200,
+    "worlds": [
+      "meadow",
+      "far-side",
+      "two-routes",
+      "feast"
+    ],
+    "seeds": [
+      101,
+      202,
+      303,
+      404,
+      505,
+      606,
+      707,
+      808,
+      909,
+      1010
+    ],
+    "sidesPerWorld": 2,
+    "played": 150
+  },
+  "confidence": 0.95,
+  "rows": [
+    {
+      "rank": 1,
+      "rankRange": [
+        1,
+        1
+      ],
+      "entry": "house/cautious-keepers",
+      "entrySha256": "80bf377368bcfcd19e38915c8a7dd64e174bb30d741b992f46c8ecb5dc2a74ac",
+      "elo": 1183.5,
+      "eloCi": [
+        1085.9,
+        1318.2
+      ],
+      "wins": 46,
+      "draws": 4,
+      "losses": 0,
+      "meanFood": 1342.4,
+      "madeWith": "not said"
+    },
+    {
+      "rank": 2,
+      "rankRange": [
+        2,
+        2
+      ],
+      "entry": "house/default-rules",
+      "entrySha256": "8a86b7b2ef69e94a9d4216429974477617c0468a13ebade4ff12567237fe9140",
+      "elo": 1000,
+      "eloCi": [
+        1000,
+        1000
+      ],
+      "wins": 40,
+      "draws": 4,
+      "losses": 6,
+      "meanFood": 1385.67,
+      "madeWith": "not said"
+    },
+    {
+      "rank": 3,
+      "rankRange": [
+        3,
+        3
+      ],
+      "entry": "house/default-network",
+      "entrySha256": "15d5f63e102436953a4fd6b1007c74f81b3434fa7e14a8084d32692b24443351",
+      "elo": 642.3,
+      "eloCi": [
+        609.3,
+        672
+      ],
+      "wins": 30,
+      "draws": 0,
+      "losses": 20,
+      "meanFood": 1277.06,
+      "madeWith": "not said"
+    },
+    {
+      "rank": 4,
+      "rankRange": [
+        4,
+        4
+      ],
+      "entry": "house/trail-harvesters",
+      "entrySha256": "ecb85a0b69483d9842a3906c8f2f2d391de1ab0df49b9caa3e122698013c2b76",
+      "elo": 339.7,
+      "eloCi": [
+        307,
+        368.9
+      ],
+      "wins": 20,
+      "draws": 0,
+      "losses": 30,
+      "meanFood": 1154.45,
+      "madeWith": "not said"
+    },
+    {
+      "rank": 5,
+      "rankRange": [
+        5,
+        5
+      ],
+      "entry": "house/fast-scouts",
+      "entrySha256": "90029930ec5753ffad6df158774f3dca7a90bcccf516c75101763f9439c9be09",
+      "elo": 21.1,
+      "eloCi": [
+        -11.6,
+        50.3
+      ],
+      "wins": 10,
+      "draws": 0,
+      "losses": 40,
+      "meanFood": 1231.72,
+      "madeWith": "not said"
+    },
+    {
+      "rank": 6,
+      "rankRange": [
+        6,
+        6
+      ],
+      "entry": "house/everything-at-maximum",
+      "entrySha256": "9e976abd044b2574b6ffefc4733b3e56d921b1900c4ae4050205f13a3b7a60d4",
+      "elo": -363.8,
+      "eloCi": [
+        -396.5,
+        -334.6
+      ],
+      "wins": 0,
+      "draws": 0,
+      "losses": 50,
+      "meanFood": 707.2,
+      "madeWith": "not said"
+    }
+  ]
+}
