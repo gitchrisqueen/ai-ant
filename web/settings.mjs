@@ -159,6 +159,14 @@ export const SETTINGS = Object.freeze([
     works: ["spider-first", "spider"],
   },
   {
+    id: "hunger", term: "hunger", name: "Hunger", kind: "world", key: 37,
+    range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START, low: 0, high: 1,
+    set: ONLY_PROGRAM,
+    means: "At 1, hungry ants slow down, and a short store makes every meal smaller.",
+    watch: "Watch how fast ants move when the store runs low.",
+    works: ["brood-food"],
+  },
+  {
     id: "outside", term: "outside", name: "Share outside nest", kind: "colony", key: 5,
     range: [0, 1], start: 0.35, step: 0.01, outside: "cut", scope: COLONY, when: ANY, low: 0, high: 1,
     means: "The share of living adults the colony tries to keep out looking for food, from 0 to 1. A tired ant rests only when it happens to reach the nest.",

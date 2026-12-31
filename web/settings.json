@@ -7,7 +7,7 @@
   "Pairs of settings.",
   "Values between the tested ones.",
   "Two colonies, other field sizes and longer runs.",
-  "These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark."
+  "These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Hunger, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark."
  ],
  "tryThisFirst": [
   "New food appearing",
@@ -29,6 +29,7 @@
   "How far a spider senses": "How far away a spider senses an ant and goes for it, in field units. The field is 1024 by 640. An ant senses a spider from 24 units away. This setting does not change that.",
   "First spider on its own": "The number of seconds before a spider comes on its own, at the edge of the field. It is a whole number. At 0, none comes. Living Colony starts with 180.",
   "Time to the next spider": "The number of seconds from one spider that comes on its own to the next. It is a whole number. At 0, only the first comes. Living Colony starts with 240.",
+  "Hunger": "At 1, hungry ants slow down, and a short store makes every meal smaller.",
   "tick": "One step of the simulation. 30 ticks are one simulated second. The clock beside it shows minutes and seconds.",
   "Ants": "Adult ants alive in the colony now, inside the nest or out. Eggs, larvae and pupae are not counted. A colony with no ants and no eggs, larvae or pupae has died out. When none is left, the simulation stops.",
   "Carrying": "Adult ants that have a load of food with them right now. One load is 1 unit of food. If the ant dies, the load drops where it died, or joins the food heap it is on. If the field has no room for another heap, the load is lost. An ant that dies inside a dug nest drops its load on the field at the nest.",
@@ -1109,6 +1110,37 @@
    "worksWith": [
     "First spider on its own",
     "Spider"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "hunger",
+   "name": "Hunger",
+   "term": "hunger",
+   "kind": "world",
+   "engine": "key 37",
+   "linkValues": [],
+   "means": "At 1, hungry ants slow down, and a short store makes every meal smaller.",
+   "range": [
+    0,
+    1
+   ],
+   "start": 0,
+   "rangeText": "0 to 1. It starts at 0.",
+   "outside": "A value outside is refused.",
+   "howToSet": "The page has no control for it. Only a program that runs the simulation can set it.",
+   "needs": null,
+   "appliesTo": "The whole world",
+   "when": "Only before the first step",
+   "up": "Not measured.",
+   "down": "Not measured.",
+   "compared": null,
+   "costs": "Not measured.",
+   "watch": "Watch how fast ants move when the store runs low.",
+   "worksWith": [
+    "Food fed to brood"
    ],
    "howWeKnow": "Not measured.",
    "lowAgainstHigh": null,
