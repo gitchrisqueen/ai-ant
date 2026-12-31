@@ -10,15 +10,34 @@ So a result here says when learning pays in this model. It does not say that rea
 Two routes is two halves. The score is the one of [arena-scoring.md](../arena-scoring.md). The pass lines were
 written before the first match.
 
-**Step 1, tuning seeds only.** Seeds 203 to 210, engine `620d9b88de76`. The harm was sized on tuning seeds. The test
-seeds 1 to 20 are not played yet, so this is not a result.
+**Tuning seeds only.** Seeds 203 to 206, engine `811171cffecc`. All numbers: [two-harvests.txt](two-harvests.txt).
+The test seeds 1 to 20 are not played yet, so this is not a result.
 
-| Line | Tuning seeds |
-|---|---|
-| The best fixed plan scores at least 20% lower with one harmful food | 25.3% lower (789 against 1056) |
-| The default colony is alive at the end in at least 19 of 20 | alive in 8 of 8 |
+| Line | Tuning seeds | |
+|---|---|---|
+| 1. The best fixed plan scores at least 20% lower with one harmful food | 24.4% lower (765 against 1011) | pass |
+| 1. The default colony is alive at the end | 4 of 4 | pass |
+| 2. Learning scores 10% above learning off and above the best fixed plan | 0 of 4; learning 716, off 724, plan 765 | miss |
+| 2. After a swap, two thirds of the loads are good again within 60 s | 1 of 4 (without learning 0 of 4) | miss |
+| 2. After a wipe, the good share is 10 points lower | 0 of 4 | miss |
+| 2. With neither food harming, learning changes the score by less than 3% | 0.00% | pass |
+
+**So far, learning does not pay.** The last line passes by construction: a good meal leaves a liking at 1, so an
+ant with no harmful meal does what it did before.
+
+**What was tried**, all on seeds 203 and 204. The time an ant looks at no food after it leaves a load: 3 s, 20 s and
+60 s (it is 20 s now). The floor: 0.05 and 0.02. A step of 1 in place of a half. None moved the score clearly. With a
+step of 1, the good share in Meadow went from 0.50 to 0.54 on one seed and from 0.52 to 0.53 on the other.
+
+**Why, as far as we know.** We have not tested this. An ant has few meals in its life and forages before its first one,
+so many loads are picked up by ants that have learned nothing.
+
+**Speed.** 5,000 ants, 600 ticks, three runs: 1.60 to 1.86 ms a tick before this work, 1.50 to 1.72 ms with the keys
+off and 1.55 to 1.77 ms with both on. The limit is 4 ms.
 
 **Limits.**
 
 - The best fixed plan was searched among 19 plans on seeds 201 and 202. Another plan could lose less.
 - With a harmful food, a death of old age counts only if the ant lived 9 tenths of its span. That rule moves the score.
+- A harmful load still counts as food brought home, as every load does in the score.
+- The harm (6 tenths of a meal, 10 s of life) was sized on tuning seeds so that the colony stays alive.

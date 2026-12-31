@@ -401,6 +401,9 @@ priv fn apply_input(mut w: World, kind: u32, x: f32, y: f32, value: f32) -> bool
     if kind == 6u32 {
         return spider_release(mut w, cx, cy)
     }
+    if kind == 9u32 {
+        return harvest_wipe(mut w)
+    }
     false
 }
 
@@ -514,6 +517,9 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
     if key == 38u32 {
         return harvest_set(mut w, value)
     }
+    if key == 39u32 {
+        return harvest_set_learn(mut w, value)
+    }
     false
 }
 
@@ -533,7 +539,8 @@ priv fn apply_set_founder(mut w: World, colony: u32, genes: [f32]) -> bool {
         w.founder_genes[fbase + k] = clamp_f32(genes[k], -4.0f32, 4.0f32)
     }
     w.founder_genes[fbase + FOREIGN_GENE] = clamp_f32(genes[FOREIGN_GENE], -1.0f32, 1.0f32)
-    for k in 68u64..72u64 {
+    w.founder_genes[fbase + MIND_GENE] = clamp_f32(genes[MIND_GENE], -1.0f32, 1.0f32)
+    for k in 69u64..72u64 {
         w.founder_genes[fbase + k] = 0.0f32
     }
     w.has_founder[cu] = true

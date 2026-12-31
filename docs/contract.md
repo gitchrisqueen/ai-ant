@@ -62,7 +62,8 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 | 7 | How much trail to leave |
 | 8 to 66 | Network weights and biases, from -4 to 4: 40 + 4, then 12 + 3 |
 | 67 | Reaction to foreign scent, from -1 to 1: below 0 a searching ant turns away from the other colony's food scent, above 0 it turns towards it, at 0 it ignores it. Founders have 0 |
-| 68 to 71 | Unused, 0 |
+| 68 | How fast an ant changes its mind about a food (key 39), from -1 to 1: after a meal its liking moves (1 + gene) / 2 of the way. Founders have 0: half of the way |
+| 69 to 71 | Unused, 0 |
 
 **Inputs (`obs`):**
 
@@ -140,7 +141,7 @@ ant_hash(handle: u64) -> u64
 
 **Spiders killed:** if the slice holds 24 floats or more, stat 23 is the number of spiders the ants have killed in the world, the same for each colony.
 
-**Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). 7 add food of kind 0 and 8 add food of kind 1 (value is amount, only with key 38 on). Food below 1 is refused. A wall is refused while there are 256 walls, and food while there are 256 heaps.
+**Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). 7 add food of kind 0 and 8 add food of kind 1 (value is amount, only with key 38 on), 9 wipe every ant's memory (only with key 39 on; x, y and a value above 0 are needed and not used). Food below 1 is refused. A wall is refused while there are 256 walls, and food while there are 256 heaps.
 
 **Walls:** an ant's path never enters or crosses a wall, whatever order ants or walls were added in, also between two walls and at the edge of the world. A wall that would overlap a nest is refused. A new wall pushes ants under it to the nearest free place. If there is none, the wall is refused.
 
@@ -177,6 +178,7 @@ The JavaScript stand-in does not follow this rule: its ants still turn in one ti
 | 36 | Seconds between later spiders that come by themselves, whole world, only before the first step, default 0: no more after the first | 0 to 3600, whole |
 | 37 | Hungry ants slow down and a short store shrinks every meal, whole world, only before the first step, default 0 (Hunger, below) | 0, 1 |
 | 38 | Two harvests, whole world, default 0: one food. At 1 food of kind 0 harms, at 2 kind 1 harms, at 3 neither does (Two harvests, below) | 0, 1, 2, 3 |
+| 39 | Ants learn from their own meals, whole world, only before the first step, default 0; refused while key 38 is 0, and 38 at 0 puts it back to 0 (Two harvests, below) | 0, 1 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
 
@@ -347,6 +349,8 @@ The rule is ours and simplified. Numbers and limits: [two-harvests.md](research/
 - **A harmful meal** fills 6 tenths of what a good meal fills and takes 300 ticks (10 s) of the ant's life.
 - **Old age.** With the key on, a death at the end of the life span counts as old age (stats 20) only if the ant lived 9 tenths of its own span.
 - **Books.** Heaps, loads and stores balance with added less eaten and lost, for each kind on its own. With key 38 at 0 the hash is that of an engine without it.
+
+- **Learning (key 39).** Each grown ant has two numbers, its liking for kind 0 and for kind 1, from 0 to 1. A new ant has 1 and 1. After a meal, the liking for that meal's kind moves towards 1 if the meal was good and towards 0 if it harmed, by gene 68. At a heap, an ant with liking L takes a load with chance 0.05 + 0.95 × L. If it leaves the load, it turns round and looks at no food for 600 ticks (20 s). Nothing else reads the liking. There is no memory of the colony and no message between ants.
 
 ## The spider
 
