@@ -170,6 +170,7 @@ The JavaScript stand-in does not follow this rule: its ants still turn in one ti
 | 34 | How far a spider senses ants, in units, whole world, only before the first step, default 70 (The spider, below) | 10 to 300 |
 | 35 | Seconds until the first spider comes by itself, whole world, only before the first step, default 0: never | 0 to 3600, whole |
 | 36 | Seconds between later spiders that come by themselves, whole world, only before the first step, default 0: no more after the first | 0 to 3600, whole |
+| 37 | Hungry ants slow down and a short store shrinks every meal, whole world, only before the first step, default 0 (Hunger, below) | 0, 1 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
 
@@ -256,7 +257,7 @@ These are prototype numbers, not biology. Research will replace them. The engine
 | Food at the start | Two heaps of 200, 150 to 250 units from each nest, no wall between |
 | Store at the start | 200 per colony |
 | One load | 1 food |
-| Adult | Full energy lasts 60 s outside the nest and 120 s inside it. Refills in the nest for 0.25 food, or what key 25 says (under key 31, only inside). Dies at 0 energy, or of age at 90 to 150 s |
+| Adult | Full energy lasts 60 s outside the nest and 120 s inside it. Refills in the nest for 0.25 food, or what key 25 says (under key 31, only inside; with key 37 only up to the colony's share). With key 37 a hungry ant walks and digs more slowly. Dies at 0 energy, or of age at 90 to 150 s |
 | Queen | Lays `store / 100` eggs per second while the store holds 10 or more, there is room, and an adult is alive. There is no other limit, so the colony grows and shrinks with the food it brings home. Keys 4 and 7 never change laying: they change how fast brood is fed and develops. At exactly 10 the first egg comes after 10 seconds |
 | Egg, larva, pupa | 10 s, 18 s, 12 s. A larva needs 1 food in total, and the store pays exactly that much. Once fed, it keeps developing without more food. A larva that is not yet fed and gets no food for 60 s dies |
 
@@ -316,6 +317,19 @@ Key 25, whole world, only before the first step: the food for a full refill of a
 - An adult in the nest with energy under 0.7 eats as before, but the food it takes from the store is the missing energy times key 25.
 - With less than that in the store, it takes all of it and gains that food divided by key 25.
 - At 0.25 nothing differs from an engine without the key, and the hash does not cover it. At any other value `ant_hash` also covers the key and the value.
+
+## Hunger (key 37)
+
+Key 37, whole world, 0 or 1, default 0, only before the first step. At 0 nothing differs from an engine without it, and the hash does not cover it. The rule is ours and simplified. At 1:
+
+- Each tick, before anyone eats, each colony has a share: its store divided by `adults × key 25`, at most 1. A colony without adults has share 1.
+- An adult in the nest eats if its energy is under 0.7 and under the share, and a meal fills it only up to the share. A short store gives what it has, as under key 25.
+- A larva eats and grows at the share times its speed.
+- The work speed of an adult is 1 at energy 0.7 or more and falls in a straight line to 0.1 at energy 0. It scales each step on the field. In the nest it is the chance that the ant makes its move, which covers walking and digging. Turning, scent and life span do not change.
+- The energy an ant needs to leave the nest is `0.9 × share`, at least 0.15, at most 0.75, and never above the share. At share 1 it is 0.75.
+- A searcher goes home under 0.35, or 0.7 with key 31, times the leaving limit divided by 0.75.
+- `ant_hash` also covers the key and both shares.
+- Stat 25 (`ant_read_stats` with room for 26) is the colony's share in the last tick: 1 with key 37 off.
 
 ## The spider
 

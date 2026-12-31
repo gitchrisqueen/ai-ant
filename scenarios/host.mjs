@@ -403,6 +403,15 @@ function openInstance(mod) {
         return count > 0 ? new Float32Array(e.memory.buffer, ptr, 25)[24] : 0;
       },
 
+      // Stat 25, key 37: the part of a full meal the colony could give. 1 from an engine without it.
+      readShare(colony) {
+        if (freed) return 1;
+        const ptr = ensureScratch(26 * 4);
+        new Float32Array(e.memory.buffer, ptr, 26)[25] = 1;
+        const count = e.ant_read_stats(handle, colony >>> 0, ptr, 26) >>> 0;
+        return count > 0 ? new Float32Array(e.memory.buffer, ptr, 26)[25] : 1;
+      },
+
       readNest(colony, u8) {
         if (!(u8 instanceof Uint8Array)) {
           throw new TypeError("readNest expects a Uint8Array");
