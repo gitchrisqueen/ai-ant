@@ -1,9 +1,9 @@
 # The benchmark: can a model write the rules in advance?
 
 Status on 2026-12-31 (UTC): **[the pilot](pilot.md) passed.** The best and the worst of its 30 answers differ by 16.5%, and
-the line was 10%. The gap lies between the models: no model's own ten answers differ by 10%. Next comes the plan for the
-main run, written before its first answer. What the Arena measures is settled: see [the thesis](thesis.md). The
-[guide](../../arena/bench/README.md) has the commands.
+the line was 10%. The gap lies between the models: no model's own ten answers differ by 10%. [The plan for the
+main run](main-run-plan.md) is written before its first answer. What the Arena measures is settled: see
+[the thesis](thesis.md). The [guide](../../arena/bench/README.md) has the commands.
 The work is in the issues of the milestone [Benchmark](https://github.com/gitchrisqueen/ai-ant/milestone/3).
 
 ## The question
@@ -65,6 +65,8 @@ often be "not separated". The table says so where it is true.
 
 - **Worlds.** Meadow, Far side, Two routes and Feast, 12 hidden seeds each. Each colony plays alone, so no result
   depends on who else enters. Keys 23, 24 and 25 are at 1.
+  The [main run](main-run-plan.md#how-many-answers-and-seeds) uses 36 hidden seeds each. This was decided on 2026-12-31
+  (UTC), before its first answer. A simulation showed that with 12 the seeds hide too much of claim 1.
 - **Hidden seeds.** They come from a secret key. Its SHA-256 is published before the run and the key after it, so
   anyone can rebuild the worlds ([issue 102](https://github.com/gitchrisqueen/ai-ant/issues/102)).
 - **Answers.** Same text for every model, no tools, no web. Every reply is kept as it came. A reply that the checker

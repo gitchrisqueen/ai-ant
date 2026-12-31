@@ -1,0 +1,27 @@
+{
+  "what": "Prices of the candidate models of the main run, in dollars for a million tokens. Taken from two public lists. Order: price of output, then of input, then the ID.",
+  "takenAtUtc": "2026-12-31T22:51Z",
+  "lists": [
+    {
+      "url": "https://openrouter.ai/api/v1/models",
+      "sha256": "070ffce646747f7af22573fceb33fd618728bcb65ca999d0903c21526406b364",
+      "models": 489
+    },
+    {
+      "url": "https://openrouter.ai/api/v1/endpoints/zdr",
+      "sha256": "8b320ceb6f2e93b51d6616f309df7a0ed0e9a6e8ba5b65fb4f5b718858ffa11b",
+      "note": "services that keep no copy of the text"
+    }
+  ],
+  "models": [
+    {"id": "mistralai/mistral-large-4-0", "version": "mistralai/mistral-large-4-0-20261006", "in": 0.7, "out": 2.1, "noCopyServices": 1, "theirIn": [0.7, 0.7], "theirOut": [2.1, 2.1]},
+    {"id": "z-ai/glm-5.4", "version": "z-ai/glm-5.4-20261202", "in": 1.4, "out": 4.4, "noCopyServices": 25, "theirIn": [0.89, 1.6], "theirOut": [0.9, 6.5]},
+    {"id": "openai/gpt-6.1-terra", "version": "openai/gpt-6.1-terra-20261026", "in": 1.0, "out": 5.0, "noCopyServices": 4, "theirIn": [0.5, 2.0], "theirOut": [2.5, 10.0]},
+    {"id": "qwen/qwen3.8-2.4t-a95b", "version": "qwen/qwen3.8-2.4t-a95b-20260812", "in": 2.0, "out": 6.0, "noCopyServices": 2, "theirIn": [2.0, 2.0], "theirOut": [6.0, 6.0]},
+    {"id": "x-ai/grok-4.7", "version": "x-ai/grok-4.7-20260916", "in": 2.0, "out": 6.0, "noCopyServices": 4, "theirIn": [2.0, 4.0], "theirOut": [6.0, 12.0]},
+    {"id": "moonshotai/kimi-k3.1-pro", "version": "moonshotai/kimi-k3.1-pro-20261023", "in": 0.3, "out": 8.0, "noCopyServices": 39, "theirIn": [0.3, 5.0], "theirOut": [5.0, 25.0]},
+    {"id": "anthropic/claude-sonnet-5.6", "version": "anthropic/claude-sonnet-5.6-20261221", "in": 2.0, "out": 10.0, "noCopyServices": 2, "theirIn": [2.0, 2.0], "theirOut": [10.0, 10.0]},
+    {"id": "openai/gpt-6.1-sol", "version": "openai/gpt-6.1-sol-20260929", "in": 2.0, "out": 10.0, "noCopyServices": 5, "theirIn": [1.0, 12.0], "theirOut": [5.0, 60.0]},
+    {"id": "anthropic/claude-opus-5.5", "version": "anthropic/claude-opus-5.5-20260921", "in": 4.0, "out": 20.0, "noCopyServices": 2, "theirIn": [4.0, 4.0], "theirOut": [20.0, 20.0]}
+  ]
+}
