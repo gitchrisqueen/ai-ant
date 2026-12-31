@@ -113,6 +113,8 @@ async function main() {
   } catch (err) {
     if (err.code !== 3 && err.code !== 4) throw err;
     console.log(`${err.message}. ${matches.size()} matches, ${(matches.cpu() / 3600).toFixed(2)} CPU hours so far`);
+    // The limit counts the matches saved in --dir too, so the same command would stop at once.
+    if (err.code === 4) console.log(`Run it again with --hours above ${hours} to go on.`);
     process.exitCode = err.code;
     return;
   }
