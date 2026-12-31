@@ -48,6 +48,7 @@
 
   <main>
   <p id="colony-end-status" class="visually-hidden" role="status"></p>
+  <p id="fed-status" class="visually-hidden" role="status"></p>
   <div id="view-living" class="workspace">
     <section class="stage-col" aria-label="Colony field">
       <div id="watch-bar" class="watch-bar hidden" role="group" aria-label="Arena match">
@@ -149,12 +150,14 @@
           <span><b id="line-0-alive">0</b> ants</span>
           <span><b id="line-0-delivered">0</b> food brought home</span>
           <span><b id="line-0-stored">0</b> stored</span>
+          <span id="line-0-fed" hidden></span>
         </div>
         <div class="colony-line col-b" id="line-1">
           <span class="colony-name"><span class="swatch b"></span>Colony B</span>
           <span><b id="line-1-alive">0</b> ants</span>
           <span><b id="line-1-delivered">0</b> food brought home</span>
           <span><b id="line-1-stored">0</b> stored</span>
+          <span id="line-1-fed" hidden></span>
         </div>
       </div>
       <div class="field-notes">
@@ -251,6 +254,7 @@
                 <div class="stat-item"><button type="button" class="term-link" data-term="brood">Brood (E/L/P)</button><span class="stat-val" id="c0-brood">0/0/0</span></div>
                 <div class="stat-item hidden"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c0-gen">0.0/0</span></div>
               </div>
+              <p class="status-line" id="c0-fed" hidden></p>
             </div>
 
             <div class="colony-block col-b" id="colony-b-block">
@@ -269,6 +273,7 @@
                 <div class="stat-item"><button type="button" class="term-link" data-term="brood">Brood (E/L/P)</button><span class="stat-val" id="c1-brood">0/0/0</span></div>
                 <div class="stat-item hidden"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c1-gen">0.0/0</span></div>
               </div>
+              <p class="status-line" id="c1-fed" hidden></p>
             </div>
           </div>
         </div>

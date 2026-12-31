@@ -364,6 +364,8 @@ Step 1 of [defence.md](defence.md), made smaller. It lives in `core/spider.blood
 - `./dev site` builds `build/site/` and one self-contained file, `build/ai-ant.html`, with the module inside it. `./play` opens it.
 - Where WebAssembly does not run, the page uses a JavaScript stand-in with these same exports. It has no queen: its workers breed, key 9 also takes 0 and 1 there, and `readQueen` returns 0. The page says so.
 
+**Hunger:** a new colony on the page has key 37 on and key 25 at 1. A recording or a colony link keeps its own. With each colony's numbers, under the field and in Settings, the page says "Well fed", "Short of food: ants are slowing down" or "Starving". It reads "Short of food" from a share under 0.95 until the share is 1 again, and "Starving" from under 0.3 until 0.35. A screen reader hears each change once. Arena matches do not change.
+
 ## One JavaScript loader
 
 `scenarios/host.mjs` (owner: Scenarios) is the only code that touches WebAssembly memory. The page, arena and scenarios all use it, and it runs in Node and in a browser. The page's stand-in exports the same function.
