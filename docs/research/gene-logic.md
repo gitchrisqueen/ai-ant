@@ -119,3 +119,26 @@ all of it is one colony alone: a rival may make the numbers need each other with
 
 **Limits.** Eight proof seeds. A search of 161 setups does not find the best possible one; with the gene it had one number more to search. The gene was not switched
 off inside its own best setup, so the 4.9% is the gain of the whole setup.
+
+## Plan for idea 1: Far side as two worlds
+
+Written on 2026-12-31, before its first match. **No result yet.**
+
+**The line.** On 8 new maps of each edge, each edge's best setup loses at least 10% at the other edge, in **both** directions, 95% range above 0.
+The loss is measured against the best setup of the edge played on, map by map. If one direction misses, the idea misses.
+
+**The two worlds.** Today's Far side, unchanged: the seed already picks the edge. The rule for the seeds: count up from 930101. A seed whose
+food lies in the left half, near the colony, belongs to the near edge, any other to the far edge. Each edge takes its first 13. The rule reads the map, never a match.
+
+| | Search, 2 maps | Finalists, 3 more maps | Proof, 8 new maps |
+|---|---|---|---|
+| Near edge | 930101, 930105 | 930106, 930107, 930109 | 930110, 930111, 930114, 930117 to 930120, 930125 |
+| Far edge | 930102, 930103 | 930104, 930108, 930112 | 930113, 930115, 930116, 930121 to 930124, 930126 |
+
+**Finding the best setup of an edge.** The same 96 setups for both edges, then 4 changed copies of the best 16 at that edge. The best 16 of all
+play the 3 maps more, and the best mean over the 5 maps is the winner. The boxes are those of the first study, but the share outside goes from
+0.05 to 0.85: with the old limit of 0.59 the box could decide the far edge. The rest is as before: today's engine (`e73359358ee9`), one colony
+alone, rules version 2, 7,200 ticks. About 790 matches, 0.8 CPU hours.
+
+**What it can't show.** That a visitor sees the difference, that it holds against a rival, or that one setup between the two would do badly at both.
+Nor that a plan with if-then rules would not fit both edges.
