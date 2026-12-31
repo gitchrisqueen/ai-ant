@@ -1,4 +1,4 @@
-End score. The default colony is 1,000.
+End score
 
 model              answers  mean   lowest  highest  gap    spread
 claude-opus-5-5    10       1004.5 972.6   1047.8   7.2%   27.3
@@ -7,6 +7,14 @@ gpt-6-1-sol        10       933.0  913.3   961.9    5.1%   20.3
 
 all 30: best 1093.8, worst 913.3, gap 16.5%
 picked on half of the seeds, measured on the other half, 2000 times: mean 15.8%, lowest 10.4%, highest 18.1%
+
+Other setups on the same worlds, played after the scores
+
+everything at maximum           289.4
+random, the middle of 50        708.6
+default colony                  994.0
+best fixed setup of a search    1069.1
+best rule list of a search      1103.2
 
 Mean seconds for each task (seeds that reached the goal)
 

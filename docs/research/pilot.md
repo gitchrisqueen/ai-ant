@@ -7,7 +7,7 @@ Three language models read [a text about the world](../../web/strategy-rules.txt
 three body numbers, a share of ants outside, and up to four if-then rules. Then each colony ran alone. No model saw a
 result, and none could steer.
 
-![Thirty dots, ten for each model. Claude Opus 5.5 lies from 973 to 1,048, Claude Sonnet 5.6 from 1,048 to 1,094 and GPT-6.1 Sol from 913 to 962. A dashed line marks the default colony at 1,000.](pilot/scores.svg)
+![Thirty dots, ten for each model. Claude Opus 5.5 lies from 973 to 1,048, Claude Sonnet 5.6 from 1,048 to 1,094 and GPT-6.1 Sol from 913 to 962. Dashed lines mark the default colony at 994 and the best fixed setup of a search at 1,069.](pilot/scores.svg)
 
 | Model | Answers | Mean score | Lowest | Highest | Gap |
 |---|---|---|---|---|---|
@@ -16,8 +16,23 @@ result, and none could steer.
 | GPT-6.1 Sol | 10 | 933.0 | 913.3 | 961.9 | 5.1% |
 | **All** | 30 | | 913.3 | 1,093.8 | **16.5%** |
 
-The default colony is 1,000 by definition. The score counts food, colony size and long lives
-([the formula](../arena-scoring.md)). The entry checker accepted all 30 answers.
+The score counts food, colony size and long lives ([the formula](../arena-scoring.md)). The entry checker accepted all 30
+answers.
+
+## Beside setups that no model wrote
+
+| Setup | Score |
+|---|---|
+| Everything at maximum | 289.4 |
+| Random, the middle of 50 | 708.6 |
+| Default colony | 994.0 |
+| Best fixed setup of a search | 1,069.1 |
+| Best rule list of a search | 1,103.2 |
+
+These played on the same 48 worlds, after the answers were scored. They were not part of the rule. The
+[search](strategies.md) had 500 trials for each kind of setup, on other seeds. All 30 answers score more than the middle random setup.
+Whether a blind answer comes close to the search is claim 1 of [the plan](benchmark-plan.md). The main run tests it, with
+new worlds and new answers.
 
 ## Is the gap luck?
 
@@ -81,6 +96,8 @@ node arena/bench/worlds.mjs verify --key "$(cat docs/research/pilot/world-key.tx
 ./dev wasm
 node arena/bench/ask.mjs score --dir docs/research/pilot/answers --key-file docs/research/pilot/world-key.txt --hours 6 --out build/pilot-scores.json   # about 3 processor hours
 diff build/pilot-scores.json docs/research/pilot/scores.json
+node arena/bench/compare.mjs --key-file docs/research/pilot/world-key.txt --hours 8 --out build/pilot-compare.json   # about 5 processor hours
+diff build/pilot-compare.json docs/research/pilot/compare.json
 node docs/research/pilot.mjs times > build/pilot-times.json                      # plays the five tasks again
 diff build/pilot-times.json docs/research/pilot/times.json
 ```

@@ -3,7 +3,7 @@
 //   node docs/research/pilot.mjs report   # the tables of pilot.md, from the saved files in pilot/
 //   node docs/research/pilot.mjs chart    # the picture of pilot.md, as SVG
 //   node docs/research/pilot.mjs times    # plays the five tasks again, prints pilot/times.json; needs build/ant.wasm
-// The end scores in pilot/scores.json come from arena/bench/ask.mjs score.
+// The end scores in pilot/scores.json come from arena/bench/ask.mjs score, those in pilot/compare.json from compare.mjs.
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -57,6 +57,19 @@ function halves(rows, worlds) {
   return gaps.sort((a, b) => a - b);
 }
 
+/** Setups that no model wrote, on the same worlds: their end scores, lowest first. */
+function beside() {
+  const { setups, place } = json("pilot/compare.json");
+  const score = (name) => setups.find((s) => s.name === name).average;
+  return {
+    "everything at maximum": score("everything-at-maximum"),
+    "random, the middle of 50": place.zero,
+    "default colony": score("default"),
+    "best fixed setup of a search": score("best-fixed"),
+    "best rule list of a search": score("best-rules"),
+  };
+}
+
 export function report() {
   const { answers: rows, seeds } = json("pilot/scores.json");
   const times = json("pilot/times.json").rows;
@@ -66,7 +79,7 @@ export function report() {
   const all = rows.map((r) => r.score);
   const best = Math.max(...all);
   const worst = Math.min(...all);
-  const out = ["End score. The default colony is 1,000.", "",
+  const out = ["End score", "",
     "model              answers  mean   lowest  highest  gap    spread"];
   for (const name of models) {
     const s = of(name);
@@ -79,6 +92,10 @@ export function report() {
   const gaps = halves(rows, Object.keys(seeds));
   out.push(`picked on half of the seeds, measured on the other half, ${HALVES} times: mean ${mean(gaps).toFixed(1)}%, `
     + `lowest ${gaps[0].toFixed(1)}%, highest ${gaps.at(-1).toFixed(1)}%`);
+
+  const others = beside();
+  out.push("", "Other setups on the same worlds, played after the scores", "",
+    ...Object.entries(others).map(([name, score]) => `${name.padEnd(32)}${score.toFixed(1)}`));
 
   out.push("", "Mean seconds for each task (seeds that reached the goal)", "",
     `${" ".repeat(24)}${TASKS.map((t) => t.name.padEnd(20)).join("").trimEnd()}`);
@@ -137,11 +154,15 @@ export function chart() {
     `<text x="20" y="28" font-size="15" font-weight="600" fill="${ink}">End score of each answer</text>`,
   ];
   for (const tick of [900, 950, 1000, 1050, 1100]) {
-    const stroke = tick === 1000 ? 'stroke="#6b6a64" stroke-dasharray="4 3"' : `stroke="${line}"`;
-    parts.push(`<line x1="${x(tick)}" x2="${x(tick)}" y1="${top - 8}" y2="${bottom}" ${stroke}/>`);
+    parts.push(`<line x1="${x(tick)}" x2="${x(tick)}" y1="${top - 8}" y2="${bottom}" stroke="${line}"/>`);
     parts.push(middle(x(tick), bottom + 18, tick.toLocaleString("en-US")));
   }
-  parts.push(middle(x(1000), top - 14, "default colony"));
+  const others = beside();
+  for (const [name, words] of [["default colony", "default colony"], ["best fixed setup of a search", "best fixed setup"]]) {
+    const at = x(others[name]).toFixed(1);
+    parts.push(`<line x1="${at}" x2="${at}" y1="${top - 8}" y2="${bottom}" stroke="#6b6a64" stroke-dasharray="4 3"/>`);
+    parts.push(middle(at, top - 14, words));
+  }
   parts.push(middle((left + right) / 2, bottom + 40,
     "food, colony size and long lives, on 48 hidden worlds; more is better"));
   Object.entries(names).forEach(([id, name], i) => {

@@ -7,7 +7,8 @@ import { chart, report } from "./pilot.mjs";
 
 const file = (name) => new URL(`pilot/${name}`, import.meta.url);
 const text = (name) => readFileSync(file(name), "utf8");
-const FINGERPRINT = "17aff463e7796d04035a052a391da27f423a82a60571610cdeed1a719a9a7d25"; // issue 104, before the first answer
+// From issue 104, before the first answer.
+const FINGERPRINT = "17aff463e7796d04035a052a391da27f423a82a60571610cdeed1a719a9a7d25";
 
 test("the saved report and picture come from the saved data", () => {
   assert.equal(report(), text("report.txt"));
@@ -24,6 +25,9 @@ test("the key fits the fingerprint, and makes the worlds of the scores and times
   assert.equal(scores.engineSha256, times.engineSha256);
   assert.equal(scores.practice, false);
   assert.deepEqual(scores.seeds, seedsFromKey(key));
+  const compare = JSON.parse(text("compare.json"));
+  assert.deepEqual([compare.fingerprint, compare.engineSha256], [FINGERPRINT, scores.engineSha256]);
+  assert.deepEqual(compare.seeds, scores.seeds);
 });
 
 test("30 answers to one text, each accepted, and none counted that was left out", () => {
