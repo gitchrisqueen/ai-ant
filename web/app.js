@@ -2970,5 +2970,3 @@ boot().catch((err) => {
   if (badge) badge.textContent = `Init error: ${err.message}`;
   console.error(err);
 });
-
-console.error("drill for issue 25");
