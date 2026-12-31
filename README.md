@@ -45,6 +45,9 @@ the model:
 - [Hungry ants slow down](docs/research/hunger.md), [war and the beetle](docs/research/fights.md) and
   [Two harvests](docs/research/two-harvests.md) each had pass lines written before the run. Each note says which
   engine it ran on and what was not tested.
+- [How long a match lasts](docs/research/match-length.md) and [how long an ant lives and how fast it walks](docs/research/life-speed.md)
+  were compared over thousands of runs. In the second, another choice passed our lines and we
+  still kept the old values. The note says why.
 - The [settings guide](docs/settings.md) says what was not measured.
 - Where real ants are known, the [research notes](docs/research/ants.md) give sources.
 
@@ -144,7 +147,6 @@ requests are handled.
   nests. Nothing here shows that colonies change over generations. A queen founding alone is not built.
 - New nests, war and Two harvests are off until you turn them on. Scent and the nest view show nests 1 and 2.
 - In the nest view, the ants dig the tunnels, walk their food down them and put it in cells. The walk takes time and a cell holds only so much, so digging changes what the colony does. The rooms for brood and the queen are drawings made from the live counts.
-- Some modes in the page are marked as planned.
 - The automatic checks test the phone layout in browser emulation, not on a real phone.
 - This grew from a Java program of 2009. The simulation does not repeat [what that program did](docs/2009-behaviour.md).
 
