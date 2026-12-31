@@ -306,7 +306,6 @@ How far away a spider senses an ant and goes for it, in field units. The field i
 - **Range:** 10 to 300. It starts at 70.
 - **Outside the range:** A value outside is refused.
 - **Applies to:** The whole world. Only before the first step.
-- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
 - **Turn it up:** Not measured.
 - **Turn it down:** Not measured.
 - **Costs:** Not measured.
@@ -316,13 +315,12 @@ How far away a spider senses an ant and goes for it, in field units. The field i
 
 ### First spider on its own
 
-The number of seconds before a spider comes on its own, at the edge of the field. It is a whole number. At 0, none comes.
+The number of seconds before a spider comes on its own, at the edge of the field. It is a whole number. At 0, none comes. Living Colony starts with 180.
 
 - **Id:** `spider-first`, key 35
 - **Range:** 0 to 3600. It starts at 0.
 - **Outside the range:** A value outside is refused.
 - **Applies to:** The whole world. Only before the first step.
-- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
 - **Turn it up:** Not measured.
 - **Turn it down:** Not measured.
 - **Costs:** Not measured.
@@ -332,13 +330,12 @@ The number of seconds before a spider comes on its own, at the edge of the field
 
 ### Time to the next spider
 
-The number of seconds from one spider that comes on its own to the next. It is a whole number. At 0, only the first comes.
+The number of seconds from one spider that comes on its own to the next. It is a whole number. At 0, only the first comes. Living Colony starts with 240.
 
 - **Id:** `spider-every`, key 36
 - **Range:** 0 to 3600. It starts at 0.
 - **Outside the range:** A value outside is refused.
 - **Applies to:** The whole world. Only before the first step.
-- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
 - **Turn it up:** Not measured.
 - **Turn it down:** Not measured.
 - **Costs:** Not measured.

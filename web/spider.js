@@ -4,6 +4,7 @@
 
 import { ANT_STRIDE, WORLD_W } from "./engine.js";
 import { antLength } from "./motion.js";
+import { SPIDER_RANGE } from "./visits.js";
 
 const STRIDE = 8;
 const MOST = 8;
@@ -23,6 +24,10 @@ const cap = (text) => text[0].toUpperCase() + text.slice(1);
 // Said once, in place of the line, for the first 3 s of the first spider
 export const MARKS = "A spider is out. × marks an ant that bites, » one that runs.";
 const MARKS_TICKS = 90;
+// Said for the first 3 s of a spider that no release put there
+export const CAME = "A spider came by itself.";
+// With the two marks, short enough for two lines on a phone
+const CAME_MARKS = `${CAME} × ant biting, » ant running.`;
 // How far the lighter end of the body goes from the ink towards the panel
 export const SOFT = 0.35;
 
@@ -49,17 +54,19 @@ export function spiderLine({ count, records, released, killed, eaten }) {
 /** Keeps what each world's spiders did. `line` shows it, `said` reads it out: at release and at the end. */
 export function createSpiderWatch({ line, said, maxAnts }) {
   const worlds = new WeakMap(); // a world keeps its own, also while a match is watched over it
+  const setups = new WeakMap(); // whether spiders come by themselves there, and how far one senses
   const scratch = new Float32Array(MOST * STRIDE);
   let shown = null;
   let marksGiven = false;
 
-  // Read the spiders, and keep what those that left had eaten
+  // Read the spiders, and keep what those that left had eaten. Returns how many are new.
   function read(s, world, tick) {
     const { records, before } = s;
     before.set(records);
     const had = s.count;
     s.count = world.readCreatures(records);
     let used = 0; // one bit for each new record that an old one became
+    let lost = 0;
     for (let j = 0; j < had * STRIDE; j += STRIDE) {
       let best = -1;
       let near = 36; // a spider moves 2.4 units a tick at most
@@ -73,24 +80,33 @@ export function createSpiderWatch({ line, said, maxAnts }) {
       }
       if (best < 0) {
         s.gone += before[j + 7];
+        lost++;
         continue;
       }
       used |= 1 << best;
       s.from.set(before.subarray(j + 1, j + 4), best * 3);
     }
     let eaten = s.gone;
+    let came = 0;
     for (let i = 0; i < s.count; i++) {
       const o = i * STRIDE;
-      if (!(used & (1 << i))) s.from.set(records.subarray(o + 1, o + 4), i * 3);
+      if (!(used & (1 << i))) {
+        s.from.set(records.subarray(o + 1, o + 4), i * 3);
+        came++;
+      }
       eaten += records[o + 7];
     }
     s.eaten = eaten;
-    if (s.count < had) s.killed = world.readSpiderKills() - s.kills0;
+    // Counted by the lost ones: one may leave in the tick another comes
+    if (lost) s.killed = world.readSpiderKills() - s.kills0;
     if (had && !s.count) s.goneTick = tick;
+    return came;
   }
 
   function show(s, tick) {
-    const text = !s ? "" : s.count && tick < s.marksUntil ? MARKS : spiderLine(s);
+    let text = "";
+    if (s?.count && tick < s.cameUntil) text = tick < s.marksUntil ? CAME_MARKS : CAME;
+    else if (s) text = s.count && tick < s.marksUntil ? MARKS : spiderLine(s);
     if (text !== shown) line.textContent = shown = text;
     if (s && !s.count && !s.ended) {
       s.ended = true;
@@ -98,37 +114,66 @@ export function createSpiderWatch({ line, said, maxAnts }) {
     }
   }
 
+  // A world's record, ready for one more spider
+  function begin(world) {
+    let s = worlds.get(world);
+    if (!s) {
+      s = {
+        records: new Float32Array(MOST * STRIDE), before: new Float32Array(MOST * STRIDE),
+        from: new Float32Array(MOST * 3), moods: new Uint8Array(maxAnts), walked: new Float32Array(MOST),
+        count: 0, moodCount: 0, released: 0, range: setups.get(world)?.range ?? SPIDER_RANGE,
+      };
+      worlds.set(world, s);
+    }
+    if (!s.count) {
+      const kills0 = world.readSpiderKills();
+      Object.assign(s, { released: 0, killed: 0, gone: 0, eaten: 0, ended: false, cameUntil: 0, kills0 });
+    }
+    return s;
+  }
+
+  // The marks are explained once, with the first spider
+  function explain(s, tick) {
+    s.live = true;
+    if (marksGiven) return;
+    marksGiven = true;
+    s.marksUntil = tick + MARKS_TICKS;
+  }
+
   return {
+    /** A new world: whether spiders come by themselves there, and how far one senses. */
+    expect(world, setup) {
+      setups.set(world, setup);
+    },
     /** A spider was just accepted by `world`. */
     released(world, tick) {
-      let s = worlds.get(world);
-      if (!s) {
-        s = {
-          records: new Float32Array(MOST * STRIDE), before: new Float32Array(MOST * STRIDE),
-          from: new Float32Array(MOST * 3), moods: new Uint8Array(maxAnts), walked: new Float32Array(MOST),
-          count: 0, moodCount: 0, released: 0,
-        };
-        worlds.set(world, s);
-      }
-      if (!s.count) {
-        Object.assign(s, { released: 0, killed: 0, gone: 0, eaten: 0, ended: false, kills0: world.readSpiderKills() });
-        said.textContent = "A spider is on the field.";
-      }
+      const s = begin(world);
+      if (!s.count) said.textContent = "A spider is on the field.";
       s.released++;
       read(s, world, tick);
-      s.live = true;
-      if (!marksGiven) {
-        marksGiven = true;
-        s.marksUntil = tick + MARKS_TICKS;
-      }
+      explain(s, tick);
       show(s, tick);
     },
     /** True while a spider is out: the page then steps one tick at a time, so that no meal is missed. */
     out: (world) => Boolean(worlds.get(world)?.count),
-    /** After one tick of `world`. */
+    /**
+     * After the page stepped `world`: one tick while a spider is out, at most a few else. A spider that no
+     * release put there came by itself. It eats nothing in its first second, so none of its meals is missed.
+     */
     tick(world, tick) {
-      const s = worlds.get(world);
-      if (s?.count) read(s, world, tick);
+      let s = worlds.get(world);
+      const visits = setups.get(world)?.visits;
+      if (!s?.count) {
+        if (!visits || !world.readCreatures(scratch)) return;
+        s = begin(world);
+      }
+      const came = read(s, world, tick);
+      if (!came || !visits) return;
+      s.released += came;
+      s.ended = false;
+      s.cameUntil = tick + MARKS_TICKS;
+      said.textContent = CAME;
+      explain(s, tick);
     },
     /** When the page copies the world out: the line, and each ant's mood. */
     sync(world, tick) {
@@ -227,6 +272,19 @@ function drawSpider(ctx, x, y, heading, size, swing, ink, halo, body) {
   ctx.fillStyle = halo;
   ctx.fill();
   ctx.restore();
+}
+
+// How far the spider senses: a faint dashed ring. The dashes tell it from the health ring, without colour.
+function drawRange(ctx, x, y, range, ink, halo, pixel) {
+  ctx.beginPath();
+  ctx.arc(x, y, range, 0, Math.PI * 2);
+  ctx.setLineDash([6 * pixel, 6 * pixel]);
+  [ctx.globalAlpha, ctx.strokeStyle, ctx.lineWidth] = [0.7, halo, 3 * pixel];
+  ctx.stroke();
+  [ctx.globalAlpha, ctx.strokeStyle, ctx.lineWidth] = [0.5, ink, 1.25 * pixel];
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.setLineDash([]);
 }
 
 // Health: a faint full track, and over it a thin arc for what is left
@@ -365,6 +423,7 @@ export function createSpiderLayer(canvas) {
         const step = Math.hypot(s.records[o + 1] - s.from[f], s.records[o + 2] - s.from[f + 1]);
         if (frame.tick !== s.drawnTick) s.walked[i] += step;
         const swing = frame.reducedMotion ? 0 : Math.sin(s.walked[i] * 0.45) * 0.14;
+        drawRange(ctx, x, y, s.range, ink, halo, sheet.width / (canvas.clientWidth || sheet.width) / k);
         drawSpider(ctx, x, y, s.records[o + 3], size, swing, ink, halo, body);
         drawHealth(ctx, x, y, size, s.records[o + 4], ink, halo, sheet.width / (canvas.clientWidth || sheet.width) / k);
       }

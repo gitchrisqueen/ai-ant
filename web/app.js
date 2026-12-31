@@ -32,6 +32,7 @@ import { wipeNote } from "./settings-guide.js";
 import { mountArenaViewer } from "./arena-view.js";
 import { createColonyEnd } from "./colony-end.js";
 import { createSpiderWatch, NO_STANDIN } from "./spider.js";
+import { createVisitControls, LIVING_VISITS, pickVisitKeys, visitKeys, visitsOf } from "./visits.js";
 import { mountAiSetup } from "./ai-setup.js";
 import { mountRounds } from "./arena-rounds.js";
 import { GENE_LABELS, drawPopulationChart, createKinds, drawRecoveryChart } from "./charts.js";
@@ -177,6 +178,8 @@ async function boot() {
     // The engine's own defaults (core/world.blood). Keys 5 to 7 are set on colony A only, so any
     // other number here would start the two colonies unequal.
     keys: startKeys(),
+    visits: { ...LIVING_VISITS }, // the visitor's choice for a new colony: keys 34 to 36
+    fileVisits: null, // a recording's own keys 34 to 36, for the world it is about to make
     // Colony B's scent strength. Only a loaded recording can change it.
     scentB: 1.0,
     dig: true, // what the world on screen does, for the nest panel's button
@@ -253,6 +256,8 @@ async function boot() {
   // A new colony digs (keys 21, 31 and 32) from before its first step, whatever the last one did. The stand-in cannot.
   // "Restart without digging" and a replay say otherwise, and an Arena match never digs.
   function createFreshWorld(customStartAdults, dig = !loaded.isStandin) {
+    const fromFile = state.fileVisits; // for this one world
+    state.fileVisits = null;
     endFastStart();
     if (state.watch) return state.watch.restart(); // R restarts the match on the field
     // At boot there is no world yet, and the address may hold the link that is about to be opened
@@ -270,13 +275,17 @@ async function boot() {
       brain0: state.brain0,
       brain1: state.brain1,
       adults: customStartAdults ?? state.startAdults,
-      keys: withNest(state.keys, dig),
+      // The stand-in has no spider
+      keys: { ...withNest(state.keys, dig), ...(loaded.isStandin ? {} : fromFile ?? visitKeys(state.visits)) },
     };
     const w = buildWorld(engine, start, worldSize());
     if (!w) {
       throw new Error("Engine failed to create world.");
     }
     state.dig = Boolean(dig);
+    const visits = fromFile ? visitsOf(fromFile) : state.visits;
+    visitControls.show(visits);
+    spiders.expect(w, { visits: !loaded.isStandin && visits.on, range: visits.range });
     state.replay = null;
     showTips(); // a restart during a replay brings the first steps back
     // What was said about the last world goes with it. The stand-in's line says why loading is off, and stays.
@@ -1019,7 +1028,20 @@ async function boot() {
     said: document.getElementById("spider-said"),
     maxAnts: maxAntsCap,
   });
+  const byId = (id) => document.getElementById(id);
+  const visitInputs = {
+    on: byId("check-visits"), first: byId("slider-key-35"), every: byId("slider-key-36"), range: byId("slider-key-34"),
+  };
+  const visitControls = createVisitControls(
+    visitInputs,
+    { first: byId("val-key-35"), every: byId("val-key-36"), range: byId("val-key-34") },
+    (choice) => {
+      state.visits = choice;
+      createFreshWorld();
+    },
+  );
   if (loaded.isStandin) {
+    for (const input of Object.values(visitInputs)) input.disabled = true;
     for (const b of toolBtns) if (b.dataset.tool === "spider") b.disabled = true;
     document.getElementById("spider-off").textContent = NO_STANDIN;
   }
@@ -1571,6 +1593,7 @@ async function boot() {
     showStart(saved.start);
     const dig = saved.start.keys[21] === 1; // a file without the key was made without digging
     const address = location.href;
+    state.fileVisits = pickVisitKeys(saved.start.keys);
     createFreshWorld(saved.start.adults, dig && saved.start.keys); // the keys the file holds, no others
     if (keepAddress) history.replaceState(null, "", address); // it still names this colony
     state.run.strategists = saved.strategists;
