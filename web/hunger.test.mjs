@@ -3,16 +3,21 @@ import { test } from "node:test";
 import { createFedLines, fedState, LIVING_KEYS } from "./hunger.js";
 import { startKeys, withLiving } from "./recording.js";
 
-test("how fed a colony is, with a gap between the limits", () => {
+test("how fed a colony is, with a gap between the states", () => {
   assert.equal(fedState(1), "fed");
+  assert.equal(fedState(0.95), "fed");
+  assert.equal(fedState(0.76, "fed"), "smaller");
   assert.equal(fedState(0.97, "fed"), "fed");
-  assert.equal(fedState(0.9, "fed"), "short");
-  assert.equal(fedState(0.97, "short"), "short");
-  assert.equal(fedState(1, "short"), "fed");
+  assert.equal(fedState(0.97, "smaller"), "smaller");
+  assert.equal(fedState(1, "smaller"), "fed");
+  assert.equal(fedState(0.74, "smaller"), "short");
+  assert.equal(fedState(0.78, "short"), "short");
+  assert.equal(fedState(0.81, "short"), "smaller");
   assert.equal(fedState(0.29, "short"), "starving");
   assert.equal(fedState(0.32, "starving"), "starving");
-  assert.equal(fedState(0.35, "starving"), "short");
-  assert.equal(fedState(0.32, "short"), "short");
+  assert.equal(fedState(0.36, "starving"), "short");
+  assert.equal(fedState(0.1, "fed"), "starving");
+  assert.equal(fedState(1, "starving"), "fed");
 });
 
 test("a new colony gets the hunger keys, and a recording keeps its own", () => {

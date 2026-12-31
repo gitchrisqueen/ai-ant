@@ -5,16 +5,23 @@ export const LIVING_KEYS = { 25: 1, 37: 1 };
 
 export const FED_WORDS = {
   fed: "Well fed",
+  smaller: "Meals are a little smaller",
   short: "Short of food: ants are slowing down",
   starving: "Starving",
 };
 
-/** The state for a share, given the last one. The gaps between the limits keep it from flickering. */
+// The share of a full meal under which each state after "Well fed" begins, and the gap back up. Under 0.75
+// the mean energy of the grown ants is under 70%, where they slow down (docs/research/hunger.md).
+const STATES = Object.keys(FED_WORDS);
+const LIMITS = [0.95, 0.75, 0.3];
+const GAP = 0.05;
+
+/** The state for a share, given the last one. A colony gets better only past a gap, so it does not flicker. */
 export function fedState(share, last) {
-  if (share < 0.3 || (last === "starving" && share < 0.35)) return "starving";
-  if (share >= 1) return "fed";
-  if (last === "short" || last === "starving") return "short";
-  return share < 0.95 ? "short" : "fed";
+  const worst = LIMITS.filter((limit) => share < limit).length;
+  const best = LIMITS.filter((limit) => share < limit + GAP).length;
+  const before = last ? STATES.indexOf(last) : worst;
+  return STATES[Math.min(Math.max(before, worst), best)];
 }
 
 /**

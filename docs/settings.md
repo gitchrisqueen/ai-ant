@@ -250,7 +250,7 @@ At 1, when there is little stored food, each ant eats less. An ant with little e
 - **Turn it up:** Not measured.
 - **Turn it down:** Not measured.
 - **Costs:** Not measured.
-- **Watch for:** Look at what the page shows about how fed each colony is.
+- **Watch for:** Look at what the page shows about how fed each colony is. There are four in all.
 - **Works together with:** Price on energy, New food appearing
 - **How we know:** Not measured.
 

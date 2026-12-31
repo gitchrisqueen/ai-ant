@@ -69,6 +69,7 @@
   "Nurses": "At 1, young ants need resting ants to care for them. Five resting ants can care for two larvae. Food fed to brood then does nothing. It is off at 0.",
   "Price on energy": "How much stored food an adult ant eats to go from no energy to 100%. It starts at 0.25. At 1, the same energy costs four times as much food. The page starts new colonies at 1.",
   "Slow with little energy": "At 1, when there is little stored food, each ant eats less. An ant with little energy is less fast at walking and digging. It is off at 0. The page starts new colonies with it on.",
+  "How fed a colony is": "The page goes by the part of a full meal a colony can give. Well fed: 95% or more. Meals are a little smaller: 75% to 95%. Short of food, ants are slowing down: 30% to 75%. Starving: under 30%.",
   "Walking in and out": "At 1, ants walk into the nest and out of it, and do not jump. A load counts only when it is carried inside. It is off at 0. The page starts new colonies with it on.",
   "Places for food": "At 1, stored food lies in places inside the nest. An ant with a load must walk to a place with room. It is off at 0. The page starts new colonies with it on.",
   "Scent on screen": "Shows food scent, home scent, both or neither. The ants behave the same.",
@@ -855,7 +856,7 @@
    "down": "Not measured.",
    "compared": null,
    "costs": "Not measured.",
-   "watch": "Look at what the page shows about how fed each colony is.",
+   "watch": "Look at what the page shows about how fed each colony is. There are four in all.",
    "worksWith": [
     "Price on energy",
     "New food appearing"

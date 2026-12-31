@@ -110,7 +110,7 @@ export const SETTINGS = Object.freeze([
     range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
     set: ONLY_PROGRAM,
     means: "At 1, when there is little stored food, each ant eats less. An ant with little energy is less fast at walking and digging. It is off at 0. The page starts new colonies with it on.",
-    watch: "Look at what the page shows about how fed each colony is.",
+    watch: "Look at what the page shows about how fed each colony is. There are four in all.",
     works: ["meal-price", "new-food"],
   },
   {

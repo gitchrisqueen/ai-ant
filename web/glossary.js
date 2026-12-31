@@ -81,6 +81,7 @@ export const GLOSSARY = [
       setting("nurses"),
       setting("meal-price"),
       setting("hunger"),
+      term("fed", "How fed a colony is", "The page goes by the part of a full meal a colony can give. Well fed: 95% or more. Meals are a little smaller: 75% to 95%. Short of food, ants are slowing down: 30% to 75%. Starving: under 30%."),
       setting("walking"),
       setting("food-places"),
       setting("scent-view"),
