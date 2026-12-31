@@ -84,13 +84,15 @@ function war(seed) {
 // drawn from the seed. Brood lost is what the beetle ate. Key 13 = 0 is the run where no ant may fight.
 function beetleRun(seed, fight, after) {
   const nest = { ...withDigging(startKeys(), true), 31: 1, 32: 1 };
-  const keys = { ...nest, ...visitKeys(LIVING_VISITS), ...(fight ? {} : { 13: 0 }) };
+  const keys = { ...nest, ...visitKeys(LIVING_VISITS) };
   const start = { seed, colonies: 2, brain0: 0, brain1: 1, adults: 100, keys };
   const world = buildWorld(engine, start, { width: WORLD_W, height: WORLD_H, maxAnts: 20000 });
+  // The page's start has no key 13, so it is set here, before the first step.
+  if (!fight && !world.set(0, 13, 0)) throw new Error("key 13 refused");
   world.step(600 * SECOND);
   const adults = read(world)[0][1];
   const y = 160 + ((seed * 97) % 321);
-  if (!world.input(7, 2, y, 1)) throw new Error("the beetle was refused");
+  if (!world.input(10, 2, y, 1)) throw new Error("the beetle was refused");
   let eaten = 0;
   let holders = 0;
   let health = 1;

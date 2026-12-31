@@ -178,6 +178,7 @@ priv fn step_one_tick(mut w: World) {
 
     // Asked once: a spider, or an ant still running from one.
     let spider_about = spider_active(w)
+    let beetle_near = beetle_about(w)
 
     // Step 1: Each ant senses the scent field as the last tick left it, decides, and moves.
     for i in 0u64..alive {
@@ -196,12 +197,15 @@ priv fn step_one_tick(mut w: World) {
                 let ang = rng_u01(w.rng) * std.f32.TAU
                 let ti = trig_index(ang)
                 let pace = if w.hunger { hunger_work(w.ant_energy[i]) } else { 1.0f32 }
+                // A beetle in the nest: the bold go for it instead of strolling.
+                let full = (0.55f32 + 1.75f32 * w.ant_genes[i * GENES]) * temp_rate * pace
+                let answers = beetle_near && beetle_call(mut w, i, full)
                 let tx = w.ant_x[i] + w.cos_lut[ti] * 0.5f32 * temp_rate * pace
                 let ty = w.ant_y[i] + w.sin_lut[ti] * 0.5f32 * temp_rate * pace
                 let dx = tx - nx_nest
                 let dy = ty - ny_nest
                 let rlim = NEST_RADIUS * 0.75f32
-                if dx * dx + dy * dy <= rlim * rlim {
+                if !answers && dx * dx + dy * dy <= rlim * rlim {
                     w.ant_x[i] = clamp_f32(tx, 2.0f32, w.w_f - 2.0f32)
                     w.ant_y[i] = clamp_f32(ty, 2.0f32, w.h_f - 2.0f32)
                 }

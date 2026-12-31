@@ -1,0 +1,167 @@
+namespace antcore
+
+// The beetle (docs/contract.md, "The beetle"; docs/defence.md section 3): it walks to a big nest and eats brood.
+// It shares the spider's slots, courage, holding and drawing records. It injures the ants that hold it.
+
+priv const KIND_SPIDER: u8 = 1
+priv const KIND_BEETLE: u8 = 2
+priv const BEETLE_HEALTH: f32 = 200.0
+priv const BEETLE_THREAT: f32 = 0.8
+priv const BEETLE_HOLDERS: u32 = 16
+// With this many holding it, it cannot eat.
+priv const BEETLE_STOPPED: u32 = 8
+// A nest with fewer grown ants is not worth the walk.
+priv const BEETLE_PREY: u32 = 100
+
+priv fn beetle_release(mut w: World, x: f32, y: f32) -> bool {
+    if !spider_release(mut w, x, y) { return false }
+    let s = w.spider.count - 1u64
+    w.spider.kind[s] = KIND_BEETLE
+    w.spider.health[s] = BEETLE_HEALTH
+    w.spider.beetles = true
+    true
+}
+
+priv fn beetle_about(w: World) -> bool {
+    for s in 0u64..w.spider.count {
+        if w.spider.kind[s] == KIND_BEETLE { return true }
+    }
+    false
+}
+
+// The colony whose nest it goes for: the nearest with enough grown ants, or `colonies` for none.
+priv fn beetle_goal(w: World, s: u64) -> u64 {
+    let adults: [u32; 2] = [0u32, 0u32]
+    for i in 0u64..w.alive.to_u64() {
+        adults[w.ant_colony[i].to_u64()] += 1u32
+    }
+    let best = w.colonies.to_u64()
+    let best_d2 = 0.0f32
+    for c in 0u64..w.colonies.to_u64() {
+        if adults[c] < BEETLE_PREY { continue }
+        let dx = w.nest_x[c] - w.spider.x[s]
+        let dy = w.nest_y[c] - w.spider.y[s]
+        let d2 = dx * dx + dy * dy
+        if best == w.colonies.to_u64() || d2 < best_d2 {
+            best = c
+            best_d2 = d2
+        }
+    }
+    best
+}
+
+// One egg, larva or pupa of the colony, drawn from the second stream. True if there was one.
+priv fn beetle_eats(mut w: World, c: u64) -> bool {
+    let brood = 0u32
+    for b in 0u64..w.brood_count.to_u64() {
+        if w.brood_colony[b].to_u64() == c { brood += 1u32 }
+    }
+    if brood == 0u32 { return false }
+    w.spider.rng = world_rng_next(w.spider.rng)
+    let pick = w.spider.rng % brood
+    for b in 0u64..w.brood_count.to_u64() {
+        if w.brood_colony[b].to_u64() != c { continue }
+        if pick == 0u32 {
+            remove_brood_at(mut w, b)
+            break
+        }
+        pick -= 1u32
+    }
+    true
+}
+
+// One tick of one beetle. False if it died or left.
+priv fn beetle_live(mut w: World, s: u64) -> bool {
+    w.spider.age[s] += 1u32
+    let attackers = 0u32
+    for i in 0u64..w.alive.to_u64() {
+        if holds(w, s, i) { attackers += 1u32 }
+    }
+    let holders = if attackers < BEETLE_HOLDERS { attackers } else { BEETLE_HOLDERS }
+    w.spider.holders[s] = holders
+    w.spider.health[s] -= holders.to_f32() * (1.0f32 / 30.0f32)
+    if w.spider.health[s] <= 0.0f32 { return false }
+
+    let goal = beetle_goal(w, s)
+    let dx = if goal < w.colonies.to_u64() { w.nest_x[goal] - w.spider.x[s] } else { 0.0f32 }
+    let dy = if goal < w.colonies.to_u64() { w.nest_y[goal] - w.spider.y[s] } else { 0.0f32 }
+    let at = goal < w.colonies.to_u64() && dx * dx + dy * dy <= SPIDER_REACH * SPIDER_REACH
+
+    // Once a second it strikes one of the ants that hold it, and at a nest it eats one of the brood.
+    if w.spider.wait[s] > 0u32 { w.spider.wait[s] -= 1u32 }
+    if w.spider.wait[s] == 0u32 {
+        w.spider.wait[s] = 30u32
+        if attackers > 0u32 {
+            w.spider.rng = world_rng_next(w.spider.rng)
+            if rng_u01(w.spider.rng) < 0.9f32 {
+                w.spider.rng = world_rng_next(w.spider.rng)
+                let pick = w.spider.rng % attackers
+                for i in 0u64..w.alive.to_u64() {
+                    if !holds(w, s, i) { continue }
+                    if pick == 0u32 {
+                        war_wound(mut w, i)
+                        break
+                    }
+                    pick -= 1u32
+                }
+            }
+        }
+        if at && holders < BEETLE_STOPPED && beetle_eats(mut w, goal) { w.spider.eaten[s] += 1u32 }
+    }
+
+    w.spider.state[s] = if holders > 0u32 {
+        SPIDER_HELD
+    } else if goal < w.colonies.to_u64() {
+        SPIDER_HUNTS
+    } else {
+        SPIDER_WANDERS
+    }
+    // Every holder slows it.
+    let pace = clamp_f32(1.0f32 - 0.12f32 * holders.to_f32(), 0.15f32, 1.0f32)
+    if goal == w.colonies.to_u64() {
+        w.spider.rng = world_rng_next(w.spider.rng)
+        let heading = wrap_tau(w.spider.heading[s] + (rng_u01(w.spider.rng) - 0.5f32) * 0.4f32)
+        if !spider_walk(mut w, s, heading, 0.9f32 * pace) {
+            w.spider.heading[s] = wrap_tau(heading + std.f32.PI)
+        }
+    } else if !at {
+        let heading = wrap_tau(dy.atan2(dx))
+        let step = 0.9f32 * pace
+        if !spider_walk(mut w, s, heading, step) {
+            // A wall is in the way: one step to the left or the right.
+            w.spider.rng = world_rng_next(w.spider.rng)
+            let turn = if (w.spider.rng & 1u32) == 0u32 { 0.25f32 } else { 0.75f32 }
+            let _ = spider_walk(mut w, s, wrap_tau(heading + turn * std.f32.TAU), step)
+        }
+    }
+    !(w.spider.eaten[s] >= 40u32 || w.spider.age[s] >= 1800u32
+        || (w.spider.health[s] < 0.3f32 * BEETLE_HEALTH && holders < BEETLE_STOPPED))
+}
+
+// An ant resting in the nest that senses a beetle and has the courage goes for it. True if it did, in place
+// of its usual stroll. `top` is its full step.
+priv fn beetle_call(mut w: World, i: u64, top: f32) -> bool {
+    if !w.spider.may_fight || w.war.wound[i] > 0u16 { return false }
+    let best = SPIDERS
+    let best_d2 = SPIDER_SENSE * SPIDER_SENSE
+    for s in 0u64..w.spider.count {
+        if w.spider.kind[s] != KIND_BEETLE { continue }
+        let d2 = spider_dist2(w, s, i)
+        if d2 <= best_d2 {
+            best = s
+            best_d2 = d2
+        }
+    }
+    if best == SPIDERS || courage(w, i) < BEETLE_THREAT { return false }
+    w.spider.target[i] = (best + 1u64).to_u8()
+    w.spider.mood[i] = if best_d2 <= SPIDER_REACH * SPIDER_REACH { MOOD_BITING } else { MOOD_COMING }
+    let toward = wrap_tau((w.spider.y[best] - w.ant_y[i]).atan2(w.spider.x[best] - w.ant_x[i]))
+    let step = clamp_f32(best_d2.sqrt() - 4.0f32, 0.0f32, 1.3f32 * top)
+    let t = trig_index(toward)
+    w.ant_x[i] = clamp_f32(w.ant_x[i] + w.cos_lut[t] * step, 2.0f32, w.w_f - 2.0f32)
+    w.ant_y[i] = clamp_f32(w.ant_y[i] + w.sin_lut[t] * step, 2.0f32, w.h_f - 2.0f32)
+    w.ant_heading[i] = toward
+    w.ant_dir_x[i] = w.cos_lut[t]
+    w.ant_dir_y[i] = w.sin_lut[t]
+    true
+}

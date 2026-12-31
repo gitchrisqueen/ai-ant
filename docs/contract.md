@@ -344,6 +344,19 @@ Part of steps 3 and 5 of [defence.md](defence.md). It lives in `core/war.blood`.
 - `ant_read_moods` adds 8 for an injured ant. Stat 26 (`ant_read_stats` with room for 27) is the colony's ants that rivals have killed.
 - `ant_hash` covers war only with key 40 at 1: the key, the random stream, both counts, and each ant's healing ticks, fright and mood.
 
+## The beetle
+
+Step 3 of [defence.md](defence.md). It lives in `core/beetle.blood` and shares the spider's slots, courage, holding and hash.
+
+- Visitor input `kind` 10 releases a beetle at x, y. Spiders and beetles together are at most 8; kinds 7 to 9 are refused.
+- In `ant_read_creatures` its kind is 2, health is of 200, and the last float is the brood it has eaten.
+- It walks 0.9 units a tick to the nearest nest with 100 or more adults, less 12% for every ant holding it, at least 15%. With no such nest it wanders. It does not walk into walls.
+- At the nest it eats one egg, larva or pupa a second, unless 8 or more hold it.
+- Ants with courage of 0.8 or more hold it, at most 16, and each takes 1 health a second. Ants resting in the nest that sense it (24 units) go for it too. With key 13 at 0 no ant goes for it.
+- Once a second it strikes one of the ants that would bite it, with a 90% chance, and injures it (War, above).
+- It leaves after 40 brood, after 60 s, or under 30% health with under 8 holders. It leaves no body as food.
+- `ant_hash` covers it, and the injuries, once a beetle has been released.
+
 ## The spider
 
 Step 1 of [defence.md](defence.md), made smaller. It lives in `core/spider.blood`.

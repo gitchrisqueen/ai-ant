@@ -380,6 +380,9 @@ priv fn apply_input(mut w: World, kind: u32, x: f32, y: f32, value: f32) -> bool
     if kind == 6u32 {
         return spider_release(mut w, cx, cy)
     }
+    if kind == 10u32 {
+        return beetle_release(mut w, cx, cy)
+    }
     false
 }
 
@@ -625,7 +628,7 @@ priv fn compute_hash(w: World) -> u64 {
     // Likewise keys 34 to 36 at their defaults.
     h = visit_hash(w, h)
     // At peace, with nobody ever injured, the hash is that of an engine without war.
-    if w.war.on { h = war_hash(w, h) }
+    if w.war.on || w.spider.beetles { h = war_hash(w, h) }
     // With key 23 off, the hash is that of an engine without body prices.
     if w.body_price { h = hash_u64(h, 23u64) }
     // Likewise key 24.
