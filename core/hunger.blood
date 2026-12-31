@@ -1,0 +1,45 @@
+namespace antcore
+
+// Key 37: hungry ants slow down, and a short store shrinks every meal (docs/contract.md). The rule is
+// ours and simplified. With the key off, share stays 1 and every function here gives today's value.
+
+// The store that fills meals in full: this many full meals for each grown ant.
+priv const HUNGER_RESERVE: f32 = 1.0
+// Work speed is 1 from this energy up, and falls in a straight line to HUNGER_SLOWEST at energy 0.
+priv const HUNGER_TIRED: f32 = 0.7
+priv const HUNGER_SLOWEST: f32 = 0.1
+// The energy an ant needs to leave the nest: today's limit, or this part of the share if that is less,
+// and not under the floor unless an ant cannot be filled that far.
+priv const HUNGER_LEAVE: f32 = 0.75
+priv const HUNGER_LEAVE_PART: f32 = 0.9
+priv const HUNGER_LEAVE_FLOOR: f32 = 0.15
+
+// The part of a full meal a colony can give, from its store and grown ants at the start of the tick.
+priv fn hunger_share(store: f64, ants: u32, meal: f32) -> f32 {
+    if ants == 0u32 { return 1.0f32 }
+    let need = (HUNGER_RESERVE * meal).to_f64() * ants.to_f64()
+    if store >= need { 1.0f32 } else { clamp_f32((store / need).to_f32(), 0.0f32, 1.0f32) }
+}
+
+// How fast an ant walks and digs: 1 is as fast as ever.
+priv fn hunger_work(energy: f32) -> f32 {
+    if energy >= HUNGER_TIRED { return 1.0f32 }
+    let e = if energy < 0.0f32 { 0.0f32 } else { energy }
+    HUNGER_SLOWEST + (1.0f32 - HUNGER_SLOWEST) * (e / HUNGER_TIRED)
+}
+
+// The energy an ant in the nest needs before it may go out. Never above the share, so that an ant
+// filled as far as the store allows is never kept in.
+priv fn hunger_leave(share: f32) -> f32 {
+    if share >= 1.0f32 { return HUNGER_LEAVE }
+    let part = HUNGER_LEAVE_PART * share
+    let limit = if part < HUNGER_LEAVE_FLOOR { HUNGER_LEAVE_FLOOR } else { part }
+    let held = if limit > share { share } else { limit }
+    if held > HUNGER_LEAVE { HUNGER_LEAVE } else { held }
+}
+
+// The energy under which a searcher goes home. It falls with the leaving limit, so that an ant sent
+// out is not sent back at once.
+priv fn hunger_home(today: f32, leave: f32) -> f32 {
+    if leave >= HUNGER_LEAVE { today } else { today * (leave / HUNGER_LEAVE) }
+}

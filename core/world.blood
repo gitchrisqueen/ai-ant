@@ -144,6 +144,9 @@ priv struct World {
     nurses: bool
     // Key 25: food for a full refill of an adult.
     meal: f32
+    // Key 37 (core/hunger.blood), and the part of a full meal each colony could give in the last tick.
+    hunger: bool
+    share: [f32; 2]
     waiting: [u32; 2]
     unpriced_start: [u32; 2]
     has_founder: [bool; 2]
@@ -361,6 +364,8 @@ priv fn world_new(
         body_price: false
         nurses: false
         meal: MEAL_DEFAULT
+        hunger: false
+        share: [1.0f32, 1.0f32]
         waiting: [0u32, 0u32]
         unpriced_start: [sa0, sa1]
         has_founder: [false, false]
