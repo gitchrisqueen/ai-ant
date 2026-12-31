@@ -34,10 +34,12 @@ function parseBloodFloatArray(source, name) {
 }
 
 function parseWorldDefault(source, field) {
-  const match = source.match(new RegExp(`${field}:\\s*\\[([0-9.]+)f32,\\s*([0-9.]+)f32\\]`));
+  // One number for each colony, all the same. The engine decides how many colonies it has room for.
+  const match = source.match(new RegExp(`${field}:\\s*\\[([0-9.]+f32(?:,\\s*[0-9.]+f32)+)\\]`));
   assert.ok(match, `missing ${field} in core/world.blood`);
-  assert.equal(Number(match[1]), Number(match[2]));
-  return Number(match[1]);
+  const values = match[1].split(",").map(parseFloat);
+  assert.deepEqual(values, values.map(() => values[0]));
+  return values[0];
 }
 
 test("web gene and setting defaults match core/brain.blood and core/world.blood", () => {
