@@ -209,6 +209,9 @@ test("the jobs and the permissions of each are exactly these", () => {
     ["restore", null],
     ["assets", ["contents: write", "issues: read"]],
     ["pages", ["issues: read", "pages: write", "id-token: write"]],
+    ["fallback", null],
+    ["redeploy", ["pages: write", "id-token: write"]],
+    ["recheck", ["contents: read"]],
     ["live", ["contents: read"]],
   ]);
 });
