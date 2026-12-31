@@ -140,11 +140,11 @@ test("the job blood never puts its checks of every change behind a condition", (
 // The job `blood` leaves determinism to the job `behaviour`, so the baseline must keep requiring it.
 test("the baseline requires determinism", () => {
   assert.equal(baseline.scenarios.determinism, "pass");
+});
 
 test("league data runs no behaviour scenario", () => {
   assert.equal(decide(["arena/league/entries/octo/a-colony.json", "arena/league/standings.json"]).run, false);
   assert.equal(decide(["arena/league/league.mjs"]).run, true);
-});
 });
 
 test("CI fails the defaults step when the base cannot be read", () => {
@@ -313,7 +313,7 @@ function setUp() {
     "entries/default-rules.json"];
   // The match the league plays is the Arena page's own.
   const page = ["rounds", "worlds", "match", "route"].map((name) => `web/arena-${name}.js`);
-  const league = [...arena.map((name) => `arena/${name}`), ...page, "web/engine.js", "web/standin.js"];
+  const league = [...arena.map((name) => `arena/${name}`), ...page, "web/engine.js", "web/standin.js", "web/usage.js"];
   for (const path of [...real, ...league, ".github/scripts/needs-read.mjs", ".github/scripts/run-tests.mjs", "scenarios/host.mjs"]) {
     cpSync(path, join(work, path), { recursive: true });
   }
