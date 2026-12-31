@@ -4,7 +4,7 @@
 change the world under them.
 
 **[Open AI_ANT](https://gitchrisqueen.github.io/ai-ant/)** or go straight to the
-**[simulation](https://gitchrisqueen.github.io/ai-ant/simulation/)** · no sign-up
+**[simulation](https://gitchrisqueen.github.io/ai-ant/simulation/)**. No sign-up.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-light.webp">
@@ -12,7 +12,8 @@ change the world under them.
 </picture>
 
 Prototype. The engine is written in [Blood](https://github.com/anomalyco/blood), a pre-alpha language, and runs as
-WebAssembly. [What is tested](#tests-and-checks) · [What it cannot do](#limits) · [Contribute](CONTRIBUTING.md)
+WebAssembly. Read [what is tested](#tests-and-checks), [what it cannot do](#limits) and
+[how to contribute](CONTRIBUTING.md).
 
 [![ci](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml)
 
