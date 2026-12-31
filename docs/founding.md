@@ -106,6 +106,18 @@ Seeds 101 to 110, default settings, fixed now:
 | **Never empty**, 60 minutes | Someone is alive in 10 of 10, and at least one queen was replaced in each |
 | **Speed** | 8 nests and 5,000 ants under 4 ms per tick on a laptop |
 
+**Result, 2026-12-31 (UTC).** Seeds 101 to 110 with the rules that the page switches on, engine module `bcf7bd5dfd0f…`. The runs are in [`founding-results.txt`](research/founding-results.txt), made by [`founding-run.mjs`](research/founding-run.mjs).
+
+| Test | Result | Needed | Verdict |
+|---|---|---|---|
+| Splits | 10 of 10 | 9 | pass |
+| Honest count | 10 of 10 | 10 | pass |
+| Off means off | 10 of 10 | 10 | pass |
+| Never empty | 10 of 10 | 10 | pass |
+| Speed, seed 101 only | 1.82 ms per tick, worst 1.84 ms, with 8 nests and at least 5,914 ants | under 4 ms | pass |
+
+After the hour, 741 to 1,211 ants lived in 5 to 8 nests, and 14 to 21 queens had been replaced. The speed test starts with 7,000 ants and food beside every nest, because the default start never reaches 5,000 ants.
+
 **Then:** (2) lone queens: of at least 200, 5 to 20% raise workers. (3) The family tree: built, checked by [`family-run.mjs`](research/family-run.mjs).
 
 ## Contract changes for the first step
@@ -134,4 +146,3 @@ The order of work is at the end of `inheritance-and-lab.md`.
 
 - Whether nests that share trails and food stay apart. The model has no map.
 - 300 adults, the 1 in 8, and queen life are choices for watching, not biology.
-- That the 8-nest cost adds up as calculated.
