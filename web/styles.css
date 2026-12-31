@@ -1997,8 +1997,8 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
   pointer-events: none;
 }
 
-/* The beetle's line sits above the spider's, which takes at most two lines */
-.stage-frame > #beetle-status {
+/* With both lines out, the beetle's sits above the spider's, which takes at most two lines */
+.stage-frame > #spider-status:not(:empty) + #beetle-status {
   bottom: 48px;
 }
 
