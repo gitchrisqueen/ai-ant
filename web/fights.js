@@ -2,7 +2,7 @@
 // field. Nothing here is read or drawn at peace in a world that never had a beetle.
 // Creature record (docs/contract.md, "The beetle"): kind, x, y, heading, health, state, holders, brood eaten.
 
-import { ANT_STRIDE, WORLD_W } from "./engine.js";
+import { ANT_STRIDE, THING_STRIDE, WORLD_W } from "./engine.js";
 import { antLength } from "./motion.js";
 import { biters, drawHealth, marks, mix, SOFT } from "./spider.js";
 
@@ -134,8 +134,32 @@ export function createFightWatch({ line, said, maxAnts }) {
   };
 }
 
+/** Whether a beetle of `s` (what `view` gave) stands within `radius` of a place. */
+export function beetleNear(s, x, y, radius) {
+  for (let i = 0; i < (s?.count ?? 0); i++) {
+    if (Math.hypot(s.records[i * STRIDE + 1] - x, s.records[i * STRIDE + 2] - y) <= radius) return true;
+  }
+  return false;
+}
+
+/** For one colony's nest picture: whether a beetle stands on its nest, and which ants are injured, by id. */
+export function nestTroubles(s, { things, thingCount, ants, antCount }, colony) {
+  const hurt = new Set();
+  let beetle = false;
+  if (!s) return { beetle, hurt };
+  for (let o = 0; o < thingCount * THING_STRIDE; o += THING_STRIDE) {
+    if (things[o] !== 3 || (things[o + 4] < 0.5 ? 0 : 1) !== colony) continue;
+    beetle ||= beetleNear(s, things[o + 1], things[o + 2], things[o + 3]);
+  }
+  for (let i = 0; i < Math.min(s.moodCount, antCount); i++) {
+    const o = i * ANT_STRIDE;
+    if (s.moods[i] >= INJURED && ants[o + 4] === colony) hurt.add(ants[o + 7]);
+  }
+  return { beetle, hurt };
+}
+
 // Six legs and two clubbed feelers, a domed back split down the middle: a shape unlike the spider's
-function drawBeetle(ctx, x, y, heading, size, ink, halo, back) {
+export function drawBeetle(ctx, x, y, heading, size, ink, halo, back) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(heading);

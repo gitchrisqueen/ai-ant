@@ -2459,6 +2459,11 @@ button.term-link:hover:not(:disabled) {
   overflow: hidden;
 }
 
+/* The flat canvas lies over the 3D one, so that rings and the beetle show on both */
+.nest-frame.is-farm .nest-canvas {
+  z-index: 1;
+}
+
 .nest-canvas:focus-visible {
   outline-offset: -3px;
 }
