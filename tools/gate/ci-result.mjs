@@ -10,6 +10,8 @@ import { PARTS } from "../../scenarios/parts.mjs";
 const WORKFLOW = ".github/workflows/ci.yml";
 const POLL = 20_000;
 const WAIT = 25 * 60_000;
+export const UNREADABLE =
+  "CI's result cannot be read, so the scenarios run here. If the repository is no longer public, gate.yml needs actions: read.";
 const PART_JOBS = PARTS.map((_, i) => `behaviour-part (${i + 1})`);
 const JOBS = ["behaviour", "behaviour-changes", ...PART_JOBS].sort();
 
@@ -83,6 +85,8 @@ export async function ciResult(wanted, stopped = () => false, from = github) {
       if (stopped()) return { why: "told to stop" };
     }
   } catch (err) {
+    // On GitHub this stands on the page of the run, so that a gate that became slow says why.
+    if (process.env.GITHUB_ACTIONS) console.log(`::warning title=Slow gate::${UNREADABLE}`);
     return { why: `cannot read CI's result: ${String(err.stderr || err.message).trim().split("\n")[0]}` };
   }
 }

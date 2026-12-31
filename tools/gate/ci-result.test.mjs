@@ -8,7 +8,7 @@ import { after, test } from "node:test";
 
 import { PARTS } from "../../scenarios/parts.mjs";
 import { decide } from "./behaviour-needed.mjs";
-import { ciResult, notTheSame } from "./ci-result.mjs";
+import { UNREADABLE, ciResult, notTheSame } from "./ci-result.mjs";
 
 const temp = mkdtempSync(join(tmpdir(), "ai-ant-ci-result-test-"));
 after(() => rmSync(temp, { recursive: true, force: true }));
@@ -101,6 +101,22 @@ test("results for another module than the gate's, or none, are not taken", async
     throw new Error("artifact expired");
   };
   assert.match(await whyNot({ download: gone }), /cannot read CI's result: artifact expired/);
+});
+
+test("on GitHub, an unreadable CI result leaves a warning on the run's page, with none of the answer's text", async (t) => {
+  const before = process.env.GITHUB_ACTIONS;
+  t.after(() => (before === undefined ? delete process.env.GITHUB_ACTIONS : (process.env.GITHUB_ACTIONS = before)));
+  const said = t.mock.method(console, "log", () => {});
+  const lines = () => said.mock.calls.map((c) => c.arguments[0]);
+  const refused = () => {
+    throw new Error("HTTP 403\n::error::from outside");
+  };
+  delete process.env.GITHUB_ACTIONS;
+  await whyNot({ download: refused });
+  assert.deepEqual(lines(), []);
+  process.env.GITHUB_ACTIONS = "true";
+  await whyNot({ download: refused });
+  assert.deepEqual(lines(), [`::warning title=Slow gate::${UNREADABLE}`]);
 });
 
 test("the gate waits for a running CI, and gives up after 25 minutes", async () => {
