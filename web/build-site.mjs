@@ -475,6 +475,9 @@ export async function buildSite(options = {}) {
       writeFileSync(join(simulationDir, "arena", name), toSiteImports(readFileSync(source, "utf8")), "utf8");
       if (name === "setup.js") setup = "./arena/setup.js";
     }
+    // The league standings the Arena view shows. Without the file the view hides that section.
+    const standings = join(arenaDir, "league", "standings.json");
+    if (existsSync(standings)) cpSync(standings, join(simulationDir, "standings.json"));
     if (arenaEntries.length > 0) {
       writeFileSync(join(simulationDir, "arena-entries.json"), JSON.stringify(arenaEntries, null, 2), "utf8");
     }

@@ -48,6 +48,7 @@
 
   <main>
   <p id="colony-end-status" class="visually-hidden" role="status"></p>
+  <p id="fed-status" class="visually-hidden" role="status"></p>
   <div id="view-living" class="workspace">
     <section class="stage-col" aria-label="Colony field">
       <div id="watch-bar" class="watch-bar hidden" role="group" aria-label="Arena match">
@@ -149,17 +150,19 @@
           <span><b id="line-0-alive">0</b> ants</span>
           <span><b id="line-0-delivered">0</b> food brought home</span>
           <span><b id="line-0-stored">0</b> stored</span>
+          <span id="line-0-fed" hidden></span>
         </div>
         <div class="colony-line col-b" id="line-1">
           <span class="colony-name"><span class="swatch b"></span>Colony B</span>
           <span><b id="line-1-alive">0</b> ants</span>
           <span><b id="line-1-delivered">0</b> food brought home</span>
           <span><b id="line-1-stored">0</b> stored</span>
+          <span id="line-1-fed" hidden></span>
         </div>
       </div>
       <div class="field-notes">
       <p id="touch-help" class="status-line touch-help">Tap to use the tool. Pinch to zoom, two fingers to move.</p>
-      <p id="field-help" class="status-line field-help">The field shows both nests, their ants, food, walls and scent trails. <span class="edits-run">Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 8 choose the tool.</span><span class="watch-only">Click an ant to inspect it. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Key 1 chooses Inspect and key 7 Move.</span> Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool. Zoomed in, the view follows an inspected ant until you move it. In the nest picture, while the ants dig: focus it, move the pointer with the arrow keys (Shift for bigger steps) and press Enter to inspect an ant there. + and - zoom it, and 0 shows the whole nest. In 3D, drag or use W, A, S and D to turn and tilt, and Home to reset.</p>
+      <p id="field-help" class="status-line field-help">The field shows both nests, their ants, food, walls and scent trails. <span class="edits-run">Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 8 choose the tool.</span><span class="watch-only">Click an ant to inspect it. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Key 1 chooses Inspect and key 7 Move.</span> Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool. Zoomed in, the view follows an inspected ant until you move it. In the nest picture, while the ants dig: focus it, move the pointer with the arrow keys (Shift for bigger steps) and press Enter to inspect an ant there. + and - zoom it, and 0 shows the whole nest. In 3D, drag, or use W, A, S, D or I, J, K, L to turn and tilt, and Home to reset.</p>
       <p id="field-status" class="visually-hidden" role="status"></p>
       <p id="field-full" class="status-line"></p>
       <p id="spider-off" class="status-line edits-run"></p>
@@ -251,6 +254,7 @@
                 <div class="stat-item"><button type="button" class="term-link" data-term="brood">Brood (E/L/P)</button><span class="stat-val" id="c0-brood">0/0/0</span></div>
                 <div class="stat-item hidden"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c0-gen">0.0/0</span></div>
               </div>
+              <p class="status-line" id="c0-fed" hidden></p>
             </div>
 
             <div class="colony-block col-b" id="colony-b-block">
@@ -269,6 +273,7 @@
                 <div class="stat-item"><button type="button" class="term-link" data-term="brood">Brood (E/L/P)</button><span class="stat-val" id="c1-brood">0/0/0</span></div>
                 <div class="stat-item hidden"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c1-gen">0.0/0</span></div>
               </div>
+              <p class="status-line" id="c1-fed" hidden></p>
             </div>
           </div>
         </div>
@@ -510,9 +515,9 @@
           <details class="arena-fold" id="arena-ai-a" hidden>
             <summary>Let your AI set it up <span class="visually-hidden">(Colony A)</span></summary>
           <div class="arena-ai">
-            <p class="status-line">Give the rules to any AI assistant, then paste its answer. This page sends nothing.</p>
-            <button type="button" id="arena-ai-copy-a">Copy the rules for your AI <span class="visually-hidden">(Colony A)</span></button>
-            <textarea id="arena-ai-rules-a" class="arena-ai-rules" aria-label="Rules to copy, for Colony A" readonly hidden></textarea>
+            <p class="status-line">Give the instructions to any AI assistant, then paste its answer. This page sends nothing.</p>
+            <button type="button" id="arena-ai-copy-a">Copy the instructions for your AI <span class="visually-hidden">(Colony A)</span></button>
+            <textarea id="arena-ai-rules-a" class="arena-ai-rules" aria-label="Instructions to copy, for Colony A" readonly hidden></textarea>
             <label for="arena-ai-answer-a">Paste your AI’s answer here <span class="visually-hidden">for Colony A</span></label>
             <textarea id="arena-ai-answer-a" class="arena-ai-answer" spellcheck="false"></textarea>
             <button type="button" id="arena-ai-use-a">Use this answer <span class="visually-hidden">for Colony A</span></button>
@@ -552,9 +557,9 @@
           <details class="arena-fold" id="arena-ai-b" hidden>
             <summary>Let your AI set it up <span class="visually-hidden">(Colony B)</span></summary>
           <div class="arena-ai">
-            <p class="status-line">Give the rules to any AI assistant, then paste its answer. This page sends nothing.</p>
-            <button type="button" id="arena-ai-copy-b">Copy the rules for your AI <span class="visually-hidden">(Colony B)</span></button>
-            <textarea id="arena-ai-rules-b" class="arena-ai-rules" aria-label="Rules to copy, for Colony B" readonly hidden></textarea>
+            <p class="status-line">Give the instructions to any AI assistant, then paste its answer. This page sends nothing.</p>
+            <button type="button" id="arena-ai-copy-b">Copy the instructions for your AI <span class="visually-hidden">(Colony B)</span></button>
+            <textarea id="arena-ai-rules-b" class="arena-ai-rules" aria-label="Instructions to copy, for Colony B" readonly hidden></textarea>
             <label for="arena-ai-answer-b">Paste your AI’s answer here <span class="visually-hidden">for Colony B</span></label>
             <textarea id="arena-ai-answer-b" class="arena-ai-answer" spellcheck="false"></textarea>
             <button type="button" id="arena-ai-use-b">Use this answer <span class="visually-hidden">for Colony B</span></button>
@@ -569,7 +574,7 @@
           </details>
         </div>
       </div>
-      <p class="status-line arena-slider-note">Try it: move one slider on one side, then press <strong>Watch match</strong>. In our 40 test matches, the colony with faster ants, or with more ants out looking for food, brought home more. So on these two sliders, higher is better for now.</p>
+      <p class="status-line arena-slider-note">Try it: move one slider on one side, then press <span class="together"><button type="button" class="inline-go" data-goto-watch aria-label="Watch match: go to the button">Watch match</button>.</span> In our 40 test matches, the colony with faster ants, or with more ants out looking for food, brought home more. So on these two sliders, higher is better for now.</p>
       <p id="arena-genes-note" class="status-line arena-slider-note" role="status" aria-live="polite"></p>
       <details class="arena-fold" id="arena-options">
         <summary>Match options: seed, length, score only</summary>
