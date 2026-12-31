@@ -15,17 +15,21 @@ If this plan changes after a score was seen, the run starts again with new keys 
 | Calls | 60 for each model, 240 in all |
 | Worlds | 144 hidden test worlds (36 seeds for each of the four), and 24 other hidden worlds for practice |
 | Decision | Each claim for each model: 12 verdicts that share one 5% risk |
-| Cost | About 2 to 6 dollars. It stops at 7. The scoring takes about 35 processor hours |
+| Cost | About 2 to 6 dollars. It stops at 7. The scoring takes about 37 processor hours |
 | Script | [`main-run.mjs`](main-run.mjs), tested before the run |
 | Start | When the owner has released the money and [the missing tools](#what-the-tools-still-lack) are built |
 
 ## The models
 
-The rule looks at makers and prices only. No score played a part.
+1. **The candidates are picked by hand.** They are nine large models of seven makers. We drew them up for the pilot, from the
+   models that a service offers without keeping a copy of the text. This pick is a judgement and not a rule: that list has
+   far more models.
+2. One of the nine is left out, because it went past the output limit [in the pilot](pilot.md#what-was-changed-on-the-way):
+   `x-ai/grok-4.7`.
+3. The other eight are ordered by the price of output on 2026-12-31 (UTC). Equal prices: by the input price, then by the ID.
+4. The first model of each maker runs, until there are four.
 
-1. Take the eight models that the pilot's check found on offer. That check was: a service that keeps no copy of the text.
-2. Order them by the price of output on 2026-12-31 (UTC). Equal prices: by the input price, then by the ID.
-3. Take the first model of each maker, until there are four.
+From step 3 on, only makers and prices count. No score plays a part.
 
 | Order | Model | Dollars for a million tokens, in and out | Part |
 |---|---|---|---|
@@ -38,8 +42,11 @@ The rule looks at makers and prices only. No score played a part.
 | 7 | `openai/gpt-6.1-sol` | 2 and 10 | reserve, only if no other OpenAI model is in |
 | 8 | `anthropic/claude-opus-5.5` | 4 and 20 | reserve, only if no other Anthropic model is in |
 
-The prices are from the service's [public list](https://openrouter.ai/api/v1/models). The order stays, even if a price
-changes. None of the four was in the pilot. So nobody has seen a score of theirs.
+The prices are from the service's [public list](https://openrouter.ai/api/v1/models). That list changes, so the
+[prices of that day](main-run/models.json) are saved. The order stays, even if a price changes. Several services offer most
+of these models, some for less and some for more than this price. The [stop line](#calls-and-cost) counts the real cost.
+
+None of the four was in the pilot. So nobody has seen a score of theirs.
 The rule has a price: the result is about cheaper models. It says nothing about the dearer ones.
 
 No Claude model is among the four. That is a second, good effect of the rule, and not its reason: the text was
@@ -57,6 +64,10 @@ The pilot's key is public now, so it is not used again.
 | Practice key | The first 6 seeds for each of the four worlds | The model, after each of its answers |
 
 Both fingerprints go on issue 105 before the first call. So do the SHA-256 of the text and of the engine.
+Until the last score, both keys are only in the maintainer's password store. If the test key gets out before, the run
+starts again with new keys and new answers. The key that pays for the calls is made for this benchmark only, has its own
+limit, and is deleted after the run.
+
 No seed may be in both sets. If one is, a new practice key is made before the first call.
 
 ## How many answers and seeds
@@ -103,8 +114,11 @@ The spread without rules comes from five answers of each model on 8 worlds, play
 ```bash
 node docs/research/main-run-power.mjs play      # 216 matches, 10 processor minutes. Needs ./dev wasm
 node docs/research/main-run-power.mjs simulate  # about 10 processor minutes. --shard 0/3, 1/3 and 2/3 share the work
-node docs/research/main-run-power.mjs table     # prints power.txt from these parts
+node docs/research/main-run-power.mjs table     # prints power.txt from these parts, and simulates those that are missing
 ```
+
+`play` stops if the engine is not the pilot's. The parts are kept in `build/main-run-power`. Delete that folder after a change
+to the script or to its data.
 
 ## Claim 1: close to a search
 
@@ -113,6 +127,8 @@ node docs/research/main-run-power.mjs table     # prints power.txt from these pa
   rules. The scores come from [`compare.mjs`](../../arena/bench/compare.mjs), where it is called `best-fixed`.
 - **How it was found:** [500 trials](strategies.md) on seeds 72001 to 72003. The keys never give these seeds: `worlds.mjs`
   skips them.
+- **What it is not:** the best setup there is. It won on 3 seeds, so part of its lead there was luck. On the test worlds a
+  better fixed setup may exist. A pass means "at most 5% worse than this reference", and nothing more.
 - **Number:** the model's mean score over all blind answers and 144 worlds, against the setup's mean on the same worlds.
 - **It passes** if the lower end of the strict range is -5% or higher.
 
@@ -159,12 +175,14 @@ In the second case nobody may write that a model learned from its score.
 
 - **The unit is the answer**, with its version without rules and its chain. Whole answers and whole seeds are drawn again
   10,000 times. Each world keeps its 36 seeds. The spread of these draws is the standard error.
-- **The range** is the value, plus and minus that error times Student's t for 14 degrees of freedom.
+- **The range** is the value, plus and minus that error times Student's t for 14 degrees of freedom (9 with 10 answers).
   A small sample needs this wider range.
 - **Each claim is decided for each model.** That is 12 verdicts.
 - **The strict range:** the 5% risk is divided by 12 (Bonferroni). So it is a 99.58% range. It decides.
-  The plain 95% range is printed beside it and decides nothing.
+  The plain 95% range is printed beside it and decides nothing. Only the lower end decides, so the real risk is about half
+  of the 5%. That is on purpose.
 - **The control adds no test.** It is read only for a model that has passed claim 3, with the same strict range.
+  It can take words away from a passed claim, and it can't make a failed one pass.
 - **For all together:** "the claim holds" is said only if it passes for all four models. Otherwise the report says for how
   many it passes. "Fail" means not shown. It does not mean that the opposite is true.
 - The number 12 stays, even if a model drops out.
@@ -233,17 +251,26 @@ answer with its message. The 500 is an estimate. The output is the open question
   dollars, every model gets 10 blind answers and 30 tries, not 15 and 45. No score is looked at for this.
 - **If the line is reached later,** the run stops. The calls go round by answer number, so all models are about even. Then
   the first 10 chains of each model count, if they are complete. If they are not, there is no verdict until there is money.
-- **Processor time:** about 35 hours in all, at 2.8 seconds for a match, as in the 216 matches above. A busy laptop needs
+- **Processor time:** about 37 hours in all, at 2.8 seconds for a match, as in the 216 matches above. A busy laptop needs
   longer: the pilot's `compare.mjs` took about [5 hours for 2,592 matches](pilot.md#repeat-it), or 7 seconds each. That
-  would be about 85 hours. The work can be split over many processors.
+  would be about 90 hours. The work can be split over many processors.
 
 | Scoring | Matches, at most | Processor hours |
 |---|---|---|
 | The three claims, with practice | 31,992 | 24.9 |
-| `compare.mjs`: the reference, and the random setups | 7,776 | 6.1 |
+| `compare.mjs`: the reference, and the random setups | 7,776 | 6.0 |
 | The repeat with the other meal price, with its search | 5,188 | 4.0 |
+| The times of the five tasks, on the first 12 seeds | 2,880 | 2.2 |
 
-The claims are scored first. The random setups and the repeat decide nothing.
+- **31,992** = 60 blind answers x 144 test worlds x 3 (with rules, without rules, and the answer that counts in each chain)
+  + 240 answers x 24 practice worlds + the default colony and the reference x 144 + the default colony x 24.
+- **7,776** = 54 setups x 144. These are 50 random ones and 4 others. 288 of these matches are also in the first row.
+- **5,188** = 60 answers x 48 worlds + the default colony and the new reference x 48 + 2,212 for
+  [the search](../../arena/strategies-pass.mjs): 500 trials x 4 worlds, 25 finalists x 4 worlds x 2 more seeds, and the
+  default colony x 4 worlds x 3 seeds.
+- **2,880** = 60 blind answers x 48 worlds.
+
+The claims are scored first. The other three rows decide nothing.
 
 ## What is published, whatever happens
 
@@ -257,7 +284,8 @@ The claims are scored first. The random setups and the repeat decide nothing.
 
 These numbers are shown and decide nothing:
 
-- the times of [the five tasks](thesis.md), and the body numbers of the answers;
+- the times of [the five tasks](thesis.md) on the first 12 test seeds, and the body numbers of the answers;
+- the reference on its 3 search seeds, beside its score on the test worlds;
 - the place of each answer between 50 random setups and the best searched one (`compare.mjs`);
 - the best rule list of the search, on the same worlds;
 - the gap between the best and the worst answer, for each model;
@@ -309,6 +337,10 @@ Each list has 36 numbers in the real file, and `tries` has three entries. A refu
 
 ## Limits
 
+- The reference of claim 1 won 500 trials on 3 seeds. It is probably below the best fixed setup for the 144 test worlds, so
+  claim 1 is easier to pass than "close to the best" sounds.
+- The nine candidates were picked by hand.
+- Scores are averaged over the four worlds as they are. A world with higher scores weighs a little more.
 - The number of answers was worked out from three models that are not in this run. Others may vary more.
 - One text, one task, one engine. A result says nothing about real ants, and nothing about a model in general.
 - The makers' other settings, such as how long a model thinks, are left alone.
