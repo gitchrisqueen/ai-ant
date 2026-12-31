@@ -151,9 +151,9 @@ Without `--key` or `--key-file`, the public practice key is used. Practice numbe
 | Best fixed setup of the search | 1052.9 | 0.878 |
 | Best rule list of the search | 1101.3 | 1 |
 
-The full result is in [`benchmark-practice.json`](../../docs/research/benchmark-practice.json): 2,592 matches, 2 to
-5 CPU hours. It was made again on engine `39acf501…` on 2026-12-31 (UTC), and every score is the same as before.
-To make it again: `node arena/bench/compare.mjs --out check.json`, then `cmp` the two files.
+The full result is in [`benchmark-practice.json`](../../docs/research/benchmark-practice.json): 2,592 matches. It was
+made again on engine `39acf501…` on 2026-12-31 (UTC). Only the engine's SHA-256 in the file changed, no score. The
+command prints the processor time at the end. To make the file again: `node arena/bench/compare.mjs --out check.json`, then `cmp` the two files.
 
 ## Limits
 

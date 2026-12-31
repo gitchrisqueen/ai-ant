@@ -89,11 +89,12 @@ node arena/strategies-pass.mjs --meal 1 --dir build/strategies-meal-1
 node arena/strategies-pass.mjs --dir build/strategies-meal-0.25
 ```
 
-Each run took under 4 CPU hours, on one core. Every match is saved in `--dir`, so a run that was stopped goes on where
-it was. Each engine and each meal price needs its own folder.
+The processor time depends on the computer. It is `cpuHours` in each result file: 8.2 hours for the newest search,
+which ran in ten parts at once. Every match is saved in `--dir`, so a run that was stopped goes on where it was. Each
+engine and each meal price needs its own folder.
 
 - **Exit 3:** time is up, or the other process is not done. Run the same command again.
-- **Exit 4:** the limit of 4.5 CPU hours is used up. Run it again with a higher `--hours`.
+- **Exit 4:** the limit of 4.5 CPU hours is used up. Run it again with a higher `--hours`, such as `--hours 12`.
 - **Two cores:** `--only fixed` beside `--only rules` in one folder, then `--shard 0/2` beside `--shard 1/2`.
 
 Every number above is in the two result files.
