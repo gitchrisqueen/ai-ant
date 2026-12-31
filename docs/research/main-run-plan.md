@@ -17,6 +17,7 @@ If this plan changes after a score was seen, the run starts again with new keys 
 | Decision | Each claim for each model: 12 verdicts that share one 5% risk |
 | Cost | About 2 to 6 dollars. It stops at 7. The scoring takes about 35 processor hours |
 | Script | [`main-run.mjs`](main-run.mjs), tested before the run |
+| Start | When the owner has released the money and [the missing tools](#what-the-tools-still-lack) are built |
 
 ## The models
 
@@ -232,7 +233,9 @@ answer with its message. The 500 is an estimate. The output is the open question
   dollars, every model gets 10 blind answers and 30 tries, not 15 and 45. No score is looked at for this.
 - **If the line is reached later,** the run stops. The calls go round by answer number, so all models are about even. Then
   the first 10 chains of each model count, if they are complete. If they are not, there is no verdict until there is money.
-- **Processor time:** about 35 hours in all. A match took 2.8 seconds when the 216 matches above were played.
+- **Processor time:** about 35 hours in all, at 2.8 seconds for a match, as in the 216 matches above. A busy laptop needs
+  longer: the pilot's `compare.mjs` took about [5 hours for 2,592 matches](pilot.md#repeat-it), or 7 seconds each. That
+  would be about 85 hours. The work can be split over many processors.
 
 | Scoring | Matches, at most | Processor hours |
 |---|---|---|
