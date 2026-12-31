@@ -26,12 +26,14 @@ export const GLOSSARY = [
       setting("spider-sense"),
       setting("spider-first"),
       setting("spider-every"),
+      setting("founding"),
       term("tick", "tick", "One step of the simulation. 30 ticks are one simulated second. The clock beside it shows minutes and seconds."),
     ],
   },
   {
     group: "Colony",
     terms: [
+      term("family-tree", "Family tree of nests", "One bar for each nest there has been, with its number on it. A bar starts where the nest left its mother nest. It is as thick as the number of ants. A ring marks a new queen. A cross marks the end."),
       term("ants", "Ants", "Adult ants alive in the colony now, inside the nest or out. Eggs, larvae and pupae are not counted. A colony with no ants and no eggs, larvae or pupae has died out. When none is left, the simulation stops."),
       term("carrying", "Carrying", "Adult ants that have a load of food with them right now. One load is 1 unit of food. If the ant dies, the load drops where it died, or joins the food heap it is on. If the field has no room for another heap, the load is lost. An ant that dies inside a dug nest drops its load on the field at the nest."),
       term("delivered", "Delivered", "Loads of food the colony’s ants have brought into the nest since this world started. It only goes up."),

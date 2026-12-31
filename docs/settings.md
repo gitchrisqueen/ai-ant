@@ -359,6 +359,21 @@ The number of seconds from one spider that comes on its own to the next. It is a
 - **Works together with:** First spider on its own, Spider
 - **How we know:** Not measured.
 
+### A strong nest starts a new nest
+
+At 2, a nest with 300 adults and 150 food can get a new queen. She goes out with one of every five ants and starts a new nest. There can be 8 nests. At 0, no new nest starts.
+
+- **Id:** `founding`, key 45
+- **Range:** 0 to 2. It starts at 0.
+- **Outside the range:** A value outside is refused.
+- **Applies to:** The whole world. Only before the first step.
+- **Turn it up:** Not measured.
+- **Turn it down:** Not measured.
+- **Costs:** Not measured.
+- **Watch for:** Look for ants that follow a queen.
+- **Works together with:** Ants at the start, New food appearing
+- **How we know:** Not measured.
+
 ## Colony settings
 
 ### Share outside nest
@@ -985,7 +1000,7 @@ Simulation file (SHA-256): `84b44c405bf09e45fc29bd1ac090597c14e615351f2970b10c7e
 - Pairs of settings.
 - Values between the tested ones.
 - Two colonies, other field sizes and longer runs.
-- These entries: Who breeds, Slow with little energy, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
+- These entries: Who breeds, Slow with little energy, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, A strong nest starts a new nest, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
 
 ## Pass test with AI assistants
 

@@ -60,6 +60,22 @@ pub fn ant_read_creatures(handle: u64, mut out: [f32]) -> u32 {
     read_creatures_into(w, mut out[0u64..len])
 }
 
+@export("ant_read_nests")
+pub fn ant_read_nests(handle: u64, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    read_nests_into(w, mut out[0u64..len])
+}
+
+@export("ant_read_family")
+pub fn ant_read_family(handle: u64, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    read_family_into(w, mut out[0u64..len])
+}
+
 @export("ant_read_moods")
 pub fn ant_read_moods(handle: u64, mut out: [u8]) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
@@ -105,6 +121,7 @@ pub fn ant_read_nest(handle: u64, colony: u32, mut out: [u8]) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
     defer { std.hot.box_put<World>(handle, move w) }
     let len = out.len()
+    if found_empty(w, colony) { return 0u32 }
     read_nest_into(w, colony, mut out[0u64..len])
 }
 
@@ -113,6 +130,7 @@ pub fn ant_read_nest_ants(handle: u64, colony: u32, mut out: [f32]) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
     defer { std.hot.box_put<World>(handle, move w) }
     let len = out.len()
+    if found_empty(w, colony) { return 0u32 }
     read_nest_ants_into(w, colony, mut out[0u64..len])
 }
 
@@ -121,6 +139,7 @@ pub fn ant_read_nest_food(handle: u64, colony: u32, mut out: [u8]) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
     defer { std.hot.box_put<World>(handle, move w) }
     let len = out.len()
+    if found_empty(w, colony) { return 0u32 }
     read_nest_food_into(w, colony, mut out[0u64..len])
 }
 
@@ -195,7 +214,7 @@ priv fn read_things_into(w: World, mut out: [f32]) -> u32 {
 }
 
 priv fn read_field_into(w: World, colony: u32, channel: u32, mut out: [u8]) -> u32 {
-    if colony >= w.colonies || channel > 1u32 { return 0u32 }
+    if colony >= w.colonies || channel > 1u32 || found_empty(w, colony) { return 0u32 }
     let plen = w.plane_len
     if out.len() < plen { return 0u32 }
     let off = (colony.to_u64() * 2u64 + channel.to_u64()) * plen
@@ -207,7 +226,7 @@ priv fn read_field_into(w: World, colony: u32, channel: u32, mut out: [u8]) -> u
 }
 
 priv fn read_stats_into(w: World, colony: u32, mut out: [f32]) -> u32 {
-    if colony >= w.colonies || out.len() < STATS_FLOATS { return 0u32 }
+    if colony >= w.colonies || found_empty(w, colony) || out.len() < STATS_FLOATS { return 0u32 }
     let cu = colony.to_u64()
     let col_u8 = colony.to_u8()
     let alive_c: u32 = 0u32
@@ -285,7 +304,7 @@ priv fn read_genes_into(w: World, ant_id: u32, mut out: [f32]) -> u32 {
 }
 
 priv fn read_queen_into(w: World, colony: u32, mut out: [f32]) -> u32 {
-    if colony >= w.colonies || out.len() < QUEEN_FLOATS {
+    if colony >= w.colonies || found_empty(w, colony) || out.len() < QUEEN_FLOATS {
         return 0u32
     }
     let base = colony.to_u64() * QUEEN_FLOATS
@@ -420,7 +439,7 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
         return true
     }
     if key == 8u32 {
-        if w.body_price || w.tick != 0u32 || colony >= w.colonies { return false }
+        if w.body_price || w.tick != 0u32 || colony >= w.found.start { return false }
         if value < 1.0f32 || value > MAX_START_ADULTS.to_f32() { return false }
         let n = value.to_u32()
         if n < 1u32 || n > MAX_START_ADULTS || n > w.max_ants { return false }
@@ -470,6 +489,9 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
     if key == 36u32 {
         return spider_set_every(mut w, value)
     }
+    if key == 45u32 {
+        return found_set(mut w, value)
+    }
     if key == 23u32 {
         return price_set(mut w, value)
     }
@@ -492,7 +514,7 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
 }
 
 priv fn apply_set_founder(mut w: World, colony: u32, genes: [f32]) -> bool {
-    if w.tick != 0u32 || colony >= w.colonies || genes.len() != GENES {
+    if w.tick != 0u32 || colony >= w.found.start || genes.len() != GENES {
         return false
     }
     for k in 0u64..GENES {
@@ -637,6 +659,13 @@ priv fn compute_hash(w: World) -> u64 {
         h = hash_u64(h, 37u64)
         h = hash_f32(h, w.share[0])
         h = hash_f32(h, w.share[1])
+    }
+    // Likewise key 45, with the shares of the other six slots when key 37 is on too.
+    if w.found.mode != FOUND_OFF {
+        h = found_hash(w, h)
+        if w.hunger {
+            for c in 2u64..8u64 { h = hash_f32(h, w.share[c]) }
+        }
     }
     h
 }

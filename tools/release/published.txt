@@ -42,9 +42,12 @@ simulation/charts.js
 simulation/colony-end.js
 simulation/comparison.js
 simulation/engine.js
+simulation/family-view.js
+simulation/family.js
 simulation/farm.js
 simulation/farm3d.js
 simulation/food.js
+simulation/founding.js
 simulation/gl.js
 simulation/glossary.js
 simulation/ground.js
@@ -55,6 +58,7 @@ simulation/labels.js
 simulation/link-notice.js
 simulation/motion.js
 simulation/nest-food.js
+simulation/nest-names.js
 simulation/nest.js
 simulation/pending.js
 simulation/recording.js
