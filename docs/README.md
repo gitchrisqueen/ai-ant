@@ -57,7 +57,6 @@ new nests and the family tree among them. The [specification](contract.md) says 
 | [`research/strategies.md`](research/strategies.md) | Do if-then rules earn more than one fixed setup? Alone, a little; side by side, not clearly |
 | [`research/benchmark-plan.md`](research/benchmark-plan.md) | The plan for a benchmark: can a model write the rules for a colony in advance? With the first plan, which failed its own test |
 | [`research/hunger.md`](research/hunger.md) | Hungry ants slow down (key 37): the rule, the famine test and its limits |
-
 | [`research/arena-worlds.md`](research/arena-worlds.md) | The pass test of the Arena's four worlds |
 | [`research/benchmark.md`](research/benchmark.md) | Design notes for a competitive benchmark and a sandbox |
 | [`research/break-the-colony.md`](research/break-the-colony.md) | How much of one "remove half the ants" run is drift |

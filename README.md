@@ -138,7 +138,7 @@ requests are handled.
 - New nests, war and Two harvests are off until you turn them on. Scent and the nest view show nests 1 and 2.
 - In the nest view, the ants dig the tunnels, walk their food down them and put it in cells. The walk takes time and a cell holds only so much, so digging changes what the colony does. The rooms for brood and the queen are drawings made from the live counts.
 - Some modes in the page are marked as planned.
-- The phone layout was checked in browser emulation, not on a real phone.
+- The automatic checks test the phone layout in browser emulation, not on a real phone.
 - This grew from a Java program of 2009. The simulation does not repeat [what that program did](docs/2009-behaviour.md).
 
 ## Built with Blood
