@@ -4,8 +4,8 @@
 const COLS = 192;
 const ROWS = 128;
 const TAU = Math.PI * 2;
-const SEED_FILL = "#dcc04c";
-const SEED_EDGE = "#6b5e12";
+export const SEED_FILL = "#dcc04c";
+export const SEED_EDGE = "#6b5e12";
 
 // Flags of ant_read_nest_ants: an ant on the heap, and an ant with a load of food.
 export const ON_HEAP = 2;
@@ -20,7 +20,7 @@ export const CELL_LOADS = 8; // the loads a cell holds
 const SAMPLE_TICKS = 30;
 
 // Where the seeds of one cell lie, from its middle, in cells: the first is the only seed of a cell with one.
-const PILE = [[0, 0.1], [-0.36, 0.22], [0.36, 0.2], [-0.18, -0.16], [0.2, -0.2], [-0.42, -0.2], [0.44, -0.16], [0, -0.42]];
+export const PILE = [[0, 0.1], [-0.36, 0.22], [0.36, 0.2], [-0.18, -0.16], [0.2, -0.2], [-0.42, -0.2], [0.44, -0.16], [0, -0.42]];
 
 /** One seed, pointed and shaded, added to the path of `ctx` and painted. */
 export function drawSeed(ctx, x, y, r, angle) {
