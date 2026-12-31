@@ -377,7 +377,7 @@ At 0, there is one food. At 1 or 2, there are two kinds of food and one of them 
 
 ### Colonies at war
 
-At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. With only one of the two, it cannot fight or carry, and it goes home slowly. An ant searching inside the other nest can carry food away from it. With one colony this does nothing.
+At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After only one, the ant leaves its load, goes home slowly and rests there to get well again. An ant searching inside the other nest can carry food away from it. With one colony this does nothing.
 
 - **Id:** `war`, key 40
 - **Range:** 0 to 1. It starts at 0.
@@ -386,7 +386,7 @@ At 1, ants of the two colonies that meet fight or run, by how bold they are. Two
 - **Turn it up:** Not measured.
 - **Turn it down:** Not measured.
 - **Costs:** Not measured.
-- **Watch for:** Look at the ants of the two colonies meet, and count the ants under each colony.
+- **Watch for:** Look at ants of the two colonies when they meet. See the count of fight deaths for each colony.
 - **Works together with:** Share outside nest
 - **How we know:** Not measured: the measured runs have one colony, and war needs two.
 
@@ -846,8 +846,7 @@ Removes scent near your click, for both colonies. The value is how far it reache
 A hunter of ants. An ant that senses one runs, or fights if it is bold enough. Ants are bolder with others of their colony near, and near home. Enough ants kill it. Its numbers are choices of the model.
 
 - **Id:** `spider`, tool 6
-- **Range:** Any number above 0.
-- **Outside the range:** Any size above 0 works. A size of 0 or less is refused.
+- **Range:** No number to set. Each click puts one on the field.
 - **Applies to:** The whole world. At any time.
 - **Watch for:** Look at what the ants do near it, and read the text on the field.
 - **Works together with:** Ants may fight, Walking in and out
@@ -858,8 +857,7 @@ A hunter of ants. An ant that senses one runs, or fights if it is bold enough. A
 It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it: each one slows it, and with 8 of them on it, it cannot eat. It bites the ants that hold it. Its numbers are choices of the model.
 
 - **Id:** `beetle`, tool 10
-- **Range:** Any number above 0.
-- **Outside the range:** Any size above 0 works. A size of 0 or less is refused.
+- **Range:** No number to set. Each click puts one on the field.
 - **Applies to:** The whole world. At any time.
 - **Watch for:** Look at the nest it goes to, and read the text on the field.
 - **Works together with:** Ants may fight, Walking in and out

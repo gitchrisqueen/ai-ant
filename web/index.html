@@ -384,11 +384,6 @@
             <input type="range" id="slider-key-34" aria-describedby="visits-when" aria-label="How far a spider senses"
               min="10" max="300" step="5" value="70">
           </div>
-          <label class="setting-choice">
-            <input type="checkbox" id="check-war" aria-describedby="war-when">
-            <span>Colonies at war</span>
-          </label>
-          <p class="status-line" id="war-when">A change here starts with the next colony.</p>
           <div class="btn-row"><button type="button" id="btn-visits-restart">Restart with these spiders</button></div>
           <p class="status-line">Times are in simulated time.
             The dashed circle around a spider is how far it senses ants.</p>
@@ -405,6 +400,21 @@
           </label>
           <p class="status-line" id="harvest-when">A change here starts with the next colony.</p>
           <div class="btn-row"><button type="button" id="btn-harvest-restart">Restart with this choice</button></div>
+        </div>
+      </details>
+
+      <!-- War (key 40, web/fights.js) -->
+      <details class="inst-section edits-run" id="section-war">
+        <summary>War</summary>
+        <div class="inst-body">
+          <label class="setting-choice">
+            <input type="checkbox" id="check-war" aria-describedby="war-when war-what">
+            <span>Colonies at war</span>
+          </label>
+          <p class="status-line" id="war-when">A change here starts with the next colony.</p>
+          <div class="btn-row"><button type="button" id="btn-war-restart">Restart with this choice</button></div>
+          <p class="status-line" id="war-what">Ants of the two colonies that meet fight or run. It is off until you turn it on.
+            A ring marks an injured ant.</p>
         </div>
       </details>
 
