@@ -1,0 +1,23 @@
+five clocks, seeds 991001 to 991020. Place among the strong setups, and seconds
+best-rules        1116  haul 7 (75)           gather 11 (150)       grow 1 (65)           new way 14 (136)      lean times 14 (162)   
+haiku-3           1089  haul 6 (73)           gather 10 (150)       grow 6 (121)          new way 2 (74)        lean times 6 (121)    
+best-fixed        1075  haul 11 (83)          gather 1 (141)        grow 4 (107)          new way 13 (113)      lean times 5 (118)    
+sonnet-4          1073  haul 8 (80)           gather 12 (152)       grow 3 (104)          new way 5 (79)        lean times 10 (134)   
+haiku-2           1059  haul 5 (72)           gather 5 (144)        grow 10.5 (144)       new way 3 (74)        lean times 4 (114)    
+haiku-1           1046  haul 2 (71)           gather 9 (150)        grow 8 (134)          new way 4 (75)        lean times 8 (129)    
+sonnet-3          1045  haul 10 (82)          gather 8 (148)        grow 2 (88)           new way 11 (103)      lean times 9 (132)    
+opus-1            1039  haul 4 (72)           gather 3 (143)        grow 13 (149)         new way 8 (94)        lean times 1 (108)    
+opus-3            1036  haul 3 (71)           gather 2 (142)        grow 12 (148)         new way 7 (92)        lean times 2.5 (108)  
+sonnet-1          1032  haul 9 (81)           gather 13 (152)       grow 7 (131)          new way 1 (72)        lean times 13 (157)   
+opus-2            1028  haul 1 (69)           gather 4 (143)        grow 14 (151)         new way 9 (94)        lean times 2.5 (108)  
+cautious-keepers  1003  haul 13 (89)          gather 7 (147)        grow 9 (137)          new way 10 (103)      lean times 7 (123)    
+default-rules     994   haul 12 (88)          gather 6 (146)        grow 10.5 (144)       new way 6 (81)        lean times 11 (146)   
+sonnet-2          987   haul 14 (94)          gather 14 (158)       grow 5 (110)          new way 12 (105)      lean times 12 (149)   
+everything-at-maximum   haul (114)            gather (240)          grow (240)            new way (138)         lean times (221)      
+line 1 pass: fast growers need more time: haul 18.4% (12.7 to 24.1), lean times 19.4% (12.6 to 26.2)
+line 2 pass: most first places of one setup: 1 of 5
+line 3 pass: best-rules has the best end score and is in the slower half in: gather, new way, lean times
+line 4 pass: everything at maximum is slower than the default in haul, gather, grow, new way, lean times; lower score in 20 of 20
+line 5 pass: the end score tells 75.8% of the strong pairs apart
+line 6 pass: goals reached: haul 100.0%, gather 100.0%, grow 100.0%, new way 86.4%, lean times 100.0%
+line 7 pass: same order on both halves of the seeds: haul 0.94, gather 0.88, grow 1.00, new way 0.88, lean times 0.96
