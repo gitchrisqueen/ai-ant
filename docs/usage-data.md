@@ -42,7 +42,7 @@ visits. The page's address, its title, your browser's name and the page you came
 
 To [PostHog](https://posthog.com), at `us.i.posthog.com`. As with any web server, the service sees your IP address
 and your browser's usual request headers when a request arrives. The project is set to discard the IP address
-([checked on 2026-12-31](https://github.com/gitchrisqueen/ai-ant/issues/154#issuecomment-8241490029)).
+([checked on 2026-12-31 UTC](https://github.com/gitchrisqueen/ai-ant/issues/154#issuecomment-8241490029)).
 
 ## How to stop it
 
@@ -65,17 +65,26 @@ The counts are in PostHog's US cloud, in project 274123, in the account of the r
   the same as no visitors.
 - **Is the IP address discarded?** In the project's settings, open General and look at "IP data capture
   configuration" ([PostHog's guide](https://posthog.com/docs/privacy/data-collection)).
-- **Limits:** past a billing limit, PostHog
-  [stops taking counts](https://posthog.com/docs/billing/limits-alerts). The page works as before.
+- **Limits:** the account has 1,000,000 events a month free, shared by all its projects
+  ([PostHog's prices](https://posthog.com/pricing)). The use so far is at
+  <https://us.posthog.com/organization/billing>. Past that, PostHog charges for each event. With a billing limit it
+  [stops taking counts](https://posthog.com/docs/billing/limits-alerts) instead. The page works the same either way.
 
-To stop the counts, or to change the key after abuse:
+### Stop the counts, or change the key
 
-1. In [`web/usage.js`](../web/usage.js), set `PROJECT_KEY` to `""` or to the new key, in a pull request. The key is
-   in the project's settings in PostHog.
-2. Merge it. The next hourly release publishes it once the checks on `main` pass. To release sooner, run
-   `gh workflow run release.yml --ref main -f tag=`.
-3. See what the live page has:
+If someone abuses the key, start with step 1. To stop only this page's counts, start with step 2.
+
+1. Reset the project token at <https://us.posthog.com/project/274123/settings/project>. The old one
+   [stops working at once](https://posthog.com/docs/settings/projects). Until then it works for anyone, because it
+   stays in this repository's history.
+2. In [`web/usage.js`](../web/usage.js), set `PROJECT_KEY` to the new token, or to `""` to send nothing. Open a pull
+   request and merge it.
+3. The hourly release publishes it, at about 17 minutes past the hour, once the checks on `main` pass. It waits
+   while releases are held. To release sooner, run `gh workflow run release.yml --ref main -f tag=`.
+4. See what the live page has:
 
    ```bash
    curl -fsS https://gitchrisqueen.github.io/ai-ant/simulation/usage.js | grep "const PROJECT_KEY"
    ```
+
+   This must print the new token, or `const PROJECT_KEY = "";`. Browsers may keep the old file for 10 minutes more.
