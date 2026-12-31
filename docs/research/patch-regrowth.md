@@ -1,6 +1,6 @@
 # A patch that regrows more slowly the harder it is used
 
-A plan, 2026-12-31. Nothing here is built or measured. It is idea 2 of [gene-logic.md](gene-logic.md).
+A plan, 2026-12-31. The rule is not built. It is idea 2 of [gene-logic.md](gene-logic.md).
 
 **The rule.** *Every second each heap grows by a share of what is left in it, up to its first size.*
 
@@ -15,7 +15,7 @@ patch is emptied. It serves question 3 of [the scope](../scope.md). It changes t
 - **Limits:** loads dropped by dead ants do not grow. A heap below 1 is gone, as today. Growth counts as new food in the food count.
 - **Cost in time:** once a second, for at most 256 heaps. Not measured.
 
-## First, a check that can stop it: 80 matches, 0.1 CPU hours, no engine change
+## First, a check that can stop it: 80 matches, no engine change
 
 A script plays the rule from outside: once a second it reads the heaps, erases them and puts them back, grown, with the ordinary inputs.
 
@@ -24,6 +24,11 @@ A script plays the rule from outside: once a second it reads the heaps, erases t
 - **Matches:** share outside 0.20, 0.35, 0.50, 0.65 and 0.80, in both worlds, with growth and without, on maps 930201 to 930204.
 - **Stop if** the best share outside, by the mean of the 4 maps, moves by less than 0.15 between rich and poor. **Stop too if** it moves as much without
   growth: then the amount of food does it, and no new rule is needed.
+
+**Fixed before the first match** ([script](patch-regrowth-check.mjs)): hunger is on (key 37 = 1), in the hunger engine that is still under test (`c19655209b4a`). One
+colony alone, rules version 2, 7,200 ticks. The other numbers are those of the first study's best setup. The patches stand 60 degrees apart, turned by the seed. A patch
+below 1 is gone. Without growth each patch is erased and put back too, at the size it had. Each score is divided by the mean of the five shares on its map. "As much" means
+as many steps or more. One practice match of each kind on map 930299 gave the time only: 2.4 to 2.8 CPU seconds.
 
 One step of the shares is 0.15, so luck can pass this check. It can only stop the idea, never prove it.
 
