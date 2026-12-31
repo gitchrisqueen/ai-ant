@@ -63,8 +63,8 @@ welcome to send one. There are no rewards.
 
 You need Git, Bash, Node.js 22 and, to play matches, Docker.
 
-An entry is data. No code in it runs. A match is four worlds: in each, the two colonies play twice, once on each
-side. Whoever wins more worlds wins. The league plays your entry against up to 10 setups.
+A match is four worlds. In each, the two colonies play twice, once on each side. Whoever wins more worlds wins.
+The league plays your entry against up to 10 setups.
 
 ### 1. Make it
 
