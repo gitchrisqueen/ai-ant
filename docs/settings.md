@@ -345,7 +345,7 @@ The number of seconds from one spider that comes on its own to the next. It is a
 
 ### Hunger
 
-At 1, hungry ants slow down, and a short store makes every meal smaller.
+At 1, ants with little energy walk slowly, and with little food stored each ant eats less.
 
 - **Id:** `hunger`, key 37
 - **Range:** 0 to 1. It starts at 0.
@@ -355,8 +355,23 @@ At 1, hungry ants slow down, and a short store makes every meal smaller.
 - **Turn it up:** Not measured.
 - **Turn it down:** Not measured.
 - **Costs:** Not measured.
-- **Watch for:** Watch how fast ants move when the store runs low.
+- **Watch for:** Look at how fast ants walk when little food is stored.
 - **Works together with:** Food fed to brood
+- **How we know:** Not measured.
+
+### Colonies at war
+
+At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. With only one of the two, it cannot fight or carry, and it goes home slowly. An ant searching inside the other nest can carry food away from it. With one colony this does nothing.
+
+- **Id:** `war`, key 40
+- **Range:** 0 to 1. It starts at 0.
+- **Outside the range:** A value outside is refused.
+- **Applies to:** The whole world. Only before the first step.
+- **Turn it up:** Not measured.
+- **Turn it down:** Not measured.
+- **Costs:** Not measured.
+- **Watch for:** Look at the ants of the two colonies meet, and count the ants under each colony.
+- **Works together with:** Share outside nest
 - **How we know:** Not measured.
 
 ## Colony settings
@@ -807,6 +822,18 @@ A hunter of ants. An ant that senses one runs, or fights if it is bold enough. A
 - **Works together with:** Ants may fight, Walking in and out
 - **How we know:** Not measured.
 
+### Beetle
+
+It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it: each one slows it, and with 8 of them on it, it cannot eat. It bites the ants that hold it. Its numbers are choices of the model.
+
+- **Id:** `beetle`, tool 10
+- **Range:** Any number above 0.
+- **Outside the range:** Any size above 0 works. A size of 0 or less is refused.
+- **Applies to:** The whole world. At any time.
+- **Watch for:** Look at the nest it goes to, and read the text on the field.
+- **Works together with:** Ants may fight, Walking in and out
+- **How we know:** Not measured.
+
 ### Brush size / food amount
 
 The reach of the wall and erasing tools, in field units. The field is 1024 by 640. A food click adds four times this number.
@@ -985,7 +1012,7 @@ Simulation file (SHA-256): `84b44c405bf09e45fc29bd1ac090597c14e615351f2970b10c7e
 - Pairs of settings.
 - Values between the tested ones.
 - Two colonies, other field sizes and longer runs.
-- These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Hunger, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
+- These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Hunger, Colonies at war, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Beetle, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
 
 ## Pass test with AI assistants
 
