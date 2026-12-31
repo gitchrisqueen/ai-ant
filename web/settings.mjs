@@ -159,6 +159,15 @@ export const SETTINGS = Object.freeze([
     works: ["spider-first", "spider"],
   },
   {
+    id: "founding", term: "founding", name: "A strong nest splits", kind: "world", key: 45,
+    range: [0, 2], choices: [0, 2], start: 0, step: 2, outside: "refused", scope: WORLD, when: START,
+    controls: ["check-founding"],
+    means: "At 2, a nest with 300 adults and 150 food raises a new queen. She walks out with a fifth of the ants "
+      + "and starts a second nest. There can be 8 nests. At 0, no nest splits.",
+    watch: "Watch for a column of ants behind a queen.",
+    works: ["start-ants", "new-food"],
+  },
+  {
     id: "outside", term: "outside", name: "Share outside nest", kind: "colony", key: 5,
     range: [0, 1], start: 0.35, step: 0.01, outside: "cut", scope: COLONY, when: ANY, low: 0, high: 1,
     means: "The share of living adults the colony tries to keep out looking for food, from 0 to 1. A tired ant rests only when it happens to reach the nest.",

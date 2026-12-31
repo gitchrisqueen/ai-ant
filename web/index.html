@@ -157,6 +157,7 @@
           <span><b id="line-1-stored">0</b> stored</span>
         </div>
       </div>
+      <ul id="founding-list" class="colony-strip founding-list" aria-label="Nests" hidden></ul>
       <div class="field-notes">
       <p id="touch-help" class="status-line touch-help">Tap to use the tool. Pinch to zoom, two fingers to move.</p>
       <p id="field-help" class="status-line field-help">The field shows both nests, their ants, food, walls and scent trails. <span class="edits-run">Click it to use the chosen tool. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Hold Enter while moving to draw. Keys 1 to 8 choose the tool.</span><span class="watch-only">Click an ant to inspect it. By keyboard: focus the field, move the cursor with the arrow keys (Shift for bigger steps) and press Enter. Key 1 chooses Inspect and key 7 Move.</span> Zoom with + and -, Ctrl or ⌘ with the wheel, or a pinch; at the top of the page the wheel alone zooms too. Move the view with the middle button, Space and drag, or the Move tool. Zoomed in, the view follows an inspected ant until you move it. In the nest picture, while the ants dig: focus it, move the pointer with the arrow keys (Shift for bigger steps) and press Enter to inspect an ant there. + and - zoom it, and 0 shows the whole nest. In 3D, drag or use W, A, S and D to turn and tilt, and Home to reset.</p>
@@ -350,6 +351,23 @@
           <div class="btn-row"><button type="button" id="btn-visits-restart">Restart with these spiders</button></div>
           <p class="status-line">Times are in simulated time.
             The dashed circle around a spider is how far it senses ants.</p>
+        </div>
+      </details>
+
+      <!-- A nest splits (key 45, web/founding.js) -->
+      <details class="inst-section edits-run" id="section-founding">
+        <summary>New nests</summary>
+        <div class="inst-body">
+          <label class="setting-choice">
+            <input type="checkbox" id="check-founding" aria-describedby="founding-when">
+            <span>A strong nest splits</span>
+          </label>
+          <p class="status-line" id="founding-when">A change here starts with the next colony.</p>
+          <div class="btn-row"><button type="button" id="btn-founding-restart">Restart with this choice</button></div>
+          <p class="status-line">A nest with 300 ants and 150 food raises a new
+            <button type="button" class="term-link" data-term="founding" aria-describedby="term-hint">queen</button>.
+            She walks out with a fifth of the ants and starts a second nest. There can be 8 nests.
+            Each has a number.</p>
         </div>
       </details>
 

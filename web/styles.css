@@ -446,6 +446,17 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   color: var(--ink);
 }
 
+.founding-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.founding-list[hidden],
+#colony-strip[hidden] {
+  display: none;
+}
+
 .field-notes {
   display: flex;
   flex-direction: column;
