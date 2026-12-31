@@ -8,10 +8,10 @@ import { FED_WORDS, fedState } from "./hunger.js";
 const FOUNDING_KEY = 45;
 const WITH_WORKERS = 2;
 
-/** By slot. The first two are colonies A and B of the rest of the page. */
+/** By slot. The first two are colonies A and B of the rest of the page. None is yellow: that is food. */
 export const COLONY_COLORS = Object.freeze({
-  light: Object.freeze(["#7A2508", "#0A3A5E", "#1E5B2A", "#5B2176", "#00575A", "#6B4E00", "#8A1148", "#3D3D3D"]),
-  dark: Object.freeze(["#FFB27A", "#8FD3FF", "#9BE29B", "#DDB0F5", "#7FE3DD", "#F2D264", "#FFA3C8", "#E6E6E6"]),
+  light: Object.freeze(["#7A2508", "#0A3A5E", "#1E5B2A", "#5B2176", "#00575A", "#2E2A9E", "#8A1148", "#3D3D3D"]),
+  dark: Object.freeze(["#FFB27A", "#8FD3FF", "#9BE29B", "#DDB0F5", "#7FE3DD", "#A5A8FF", "#FFA3C8", "#E6E6E6"]),
 });
 
 export function foundingKeys(on) {

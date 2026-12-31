@@ -15,6 +15,7 @@ export function createFamilyPanel(doc, maxAnts) {
   const tree = doc.getElementById("family-tree");
   const list = doc.getElementById("family-list");
   const detail = doc.getElementById("family-detail");
+  const status = doc.getElementById("family-status");
   const record = new Float32Array(FAMILY_MAX * FAMILY_RECORD_LEN);
   const ants = new Float32Array(maxAnts * ANT_STRIDE);
   const genes = new Float32Array(GENES_LEN);
@@ -26,6 +27,7 @@ export function createFamilyPanel(doc, maxAnts) {
   let brains = [0, 0];
   let theme = "light";
   const bars = new Map();
+  let rows = null; // the open list of genes: built once for a nest, then only its text and widths change
 
   const el = (parent, tag, attributes = {}, text = "") => {
     const drawn = tag === "svg" || parent.namespaceURI === SVG;
@@ -59,6 +61,9 @@ export function createFamilyPanel(doc, maxAnts) {
     chosen = number;
     drawn = -Infinity;
     draw(family.model());
+    // Said once for each choice. The list itself changes too often to be read out.
+    const genes = family.model().colonies.find((c) => c.number === number)?.genes;
+    status.textContent = genes ? `Showing average genes for nest ${number}.` : `No genes were read from nest ${number}.`;
   }
 
   function makeBar(number) {
@@ -119,24 +124,42 @@ export function createFamilyPanel(doc, maxAnts) {
 
   function drawDetail(model, colors) {
     const colony = model.colonies.find((c) => c.number === chosen);
+    const brain = colony ? brainOf(colony.number, model.colonies, brains) : 0;
+    const kind = `${colony?.number} ${Boolean(colony?.genes)} ${brain}`;
+    if (rows?.kind !== kind) rows = makeRows(kind, colony, brain);
+    if (!colony) return;
+    write(rows.sentence, familySentence(colony));
+    if (!colony.genes) return;
+    write(rows.when, colony.ended === null ? "Average genes now:" : "Average genes when last read:");
+    for (const { k, bar, value } of rows.genes) {
+      bar.style.width = `${colony.genes[k] * 100}%`;
+      bar.style.background = colors[colony.slot ?? 0];
+      write(value, colony.genes[k].toFixed(2));
+    }
+  }
+
+  function write(node, text) {
+    if (node.firstChild) node.firstChild.data = text;
+    else node.textContent = text;
+  }
+
+  function makeRows(kind, colony, brain) {
     detail.replaceChildren();
-    const say = (text) => void el(detail, "p", { class: "status-line" }, text);
-    if (!colony) return say("Choose a bar to see that nest’s average genes.");
-    say(familySentence(colony));
-    if (!colony.genes) return say("No genes were read from this nest.");
-    say(colony.ended === null ? "Average genes now:" : "Average genes when last read:");
-    const rows = el(detail, "ul", { class: "kind-rows" });
-    const brain = brainOf(colony.number, model.colonies, brains);
+    const say = (text) => el(detail, "p", { class: "status-line" }, text);
+    const made = { kind, sentence: say(colony ? "" : "Choose a bar to see that nest’s average genes."), genes: [] };
+    if (!colony) return made;
+    made.when = say(colony.genes ? "" : "No genes were read from this nest.");
+    if (!colony.genes) return made;
+    const listed = el(detail, "ul", { class: "kind-rows" });
     GENE_LABELS.forEach((label, k) => {
-      const row = el(rows, "li", { class: "kind-row" });
+      const row = el(listed, "li", { class: "kind-row" });
       el(row, "span", { class: "kind-name" }, label);
       const track = el(row, "span", { class: "kind-track family-track" });
       if (!traitUsed(k, brain)) return void el(track, "span", { class: "kind-off family-off" }, "not used by this nest");
       const bar = el(track, "span", { class: "kind-bar family-gene", "aria-hidden": "true" });
-      bar.style.width = `${colony.genes[k] * 100}%`;
-      bar.style.background = colors[colony.slot ?? 0];
-      el(track, "span", { class: "family-value" }, colony.genes[k].toFixed(2));
+      made.genes.push({ k, bar, value: el(track, "span", { class: "family-value" }) });
     });
+    return made;
   }
 
   panel.addEventListener("toggle", () => panel.open && draw(family.model()));
@@ -150,6 +173,7 @@ export function createFamilyPanel(doc, maxAnts) {
         family = createFamily();
         genesAt = drawn = -Infinity;
         chosen = 0;
+        status.textContent = "";
         bars.clear();
         svg.replaceChildren();
         list.replaceChildren();

@@ -2986,7 +2986,12 @@ body:has(#link-status:not(:empty)) {
   outline: none;
 }
 
+/* Drawn 1 px inside, so that the panel does not cut the ring */
 .family-bar:focus-visible .family-hit {
+  x: 1px;
+  width: calc(100% - 2px);
+  height: 42px;
+  transform: translateY(1px);
   stroke: var(--ink);
   stroke-width: 2px;
 }
