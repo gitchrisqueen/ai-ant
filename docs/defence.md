@@ -28,7 +28,48 @@ Proposal of 2026-12-28. Built since: the spider, war between two colonies with i
 
 What was tried: courage to fight a rival at 0.5, 0.6 and 0.7. At 0.5 the 40 won 17 of 20. At 0.7 they won 20 of 20 without raids and 19 with them. The beetle's numbers were not changed.
 
-The test seeds 1 to 20 have not been run yet.
+The test seeds 1 to 20 were run once, after the numbers were fixed. All seven lines pass.
+The full output is [`research/fights.txt`](research/fights.txt).
+
+| Line | Needed of 20 | Seeds 1 to 20 |
+|---|---|---|
+| The 40 win | 18 or more | 19 |
+| Left colony ends bigger | 5 to 15 | 8 |
+| Both colonies lose ants in fights | 16 or more | 20 |
+| Both colonies alive after 5 minutes | 18 or more | 20 |
+| Fight deaths under 30% of births (highest: 5.5%) | all | 20 |
+| Beetle: at most 5 brood lost fighting, at least 20 not | 16 or more | 20 |
+| Alive 10 minutes after the beetle | 19 or more | 20 |
+
+| Seed | Lost in 30 s: the 10, the 40 | Ants at 5 minutes: left, right | Fight deaths: left, right | Brood the beetle ate: fought, not |
+|---|---|---|---|---|
+| 1 | 8, 2 | 1,150, 1,251 | 94, 97 | 0, 39 |
+| 2 | 8, 2 | 1,195, 1,126 | 82, 75 | 0, 39 |
+| 3 | 7, 5 | 1,150, 1,338 | 92, 92 | 0, 39 |
+| 4 | 9, 2 | 1,111, 1,006 | 99, 122 | 0, 39 |
+| 5 | 8, 10 (missed) | 1,113, 1,158 | 88, 85 | 0, 39 |
+| 6 | 8, 4 | 1,101, 1,209 | 76, 110 | 0, 39 |
+| 7 | 8, 6 | 1,141, 1,319 | 91, 95 | 0, 39 |
+| 8 | 8, 4 | 1,313, 1,203 | 112, 85 | 0, 39 |
+| 9 | 8, 4 | 1,133, 1,170 | 67, 117 | 0, 39 |
+| 10 | 5, 4 | 797, 1,537 | 57, 81 | 0, 39 |
+| 11 | 9, 4 | 1,115, 1,382 | 109, 100 | 0, 39 |
+| 12 | 10, 1 | 1,165, 1,085 | 68, 75 | 0, 39 |
+| 13 | 9, 4 | 1,148, 1,267 | 86, 82 | 0, 39 |
+| 14 | 9, 2 | 1,228, 927 | 125, 69 | 0, 39 |
+| 15 | 10, 3 | 1,578, 1,004 | 84, 55 | 0, 39 |
+| 16 | 7, 0 | 1,125, 1,158 | 77, 72 | 0, 39 |
+| 17 | 9, 2 | 1,185, 1,204 | 86, 100 | 0, 39 |
+| 18 | 6, 3 | 1,154, 1,182 | 85, 111 | 0, 39 |
+| 19 | 10, 2 | 1,226, 1,191 | 87, 81 | 0, 39 |
+| 20 | 10, 4 | 1,268, 1,112 | 65, 98 | 0, 39 |
+
+Two limits of the beetle:
+
+- It ate 0 brood in every defended nest and exactly 39 in every undefended one. So the line tests whether the ants
+  defend, not how hard the beetle is.
+- It is weak against a big colony. The defending colonies had 789 to 1,204 adults at minute 10. 16 ants held it at
+  once, it ate nothing, and it was gone after 21 or 22 s with its health near zero. Its numbers were not tuned.
 
 **Assumed:** `docs/survival.md` keeps colonies alive, storing about 80 seconds of income. Numbers marked † depend on it. Founding comes from `docs/inheritance-and-lab.md`, not yet written.
 
