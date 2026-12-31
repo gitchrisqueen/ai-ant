@@ -344,3 +344,18 @@ ants:
 node scenarios/founding.mjs --only speed --seeds 101
 ```
 
+### Result
+
+Seeds 101 to 110, scenario as at commit `c0ce281`, engine module SHA-256 `6418cbe59892…`, played by the maintainer
+thread:
+
+| Test | Result | Needed | Verdict |
+|---|---|---|---|
+| A nest splits | 10 of 10 | 9 | pass |
+| Honest count | 10 of 10 | 10 | pass |
+| Off means off | 10 of 10 | 10 | pass |
+| Never empty | 10 of 10 | 10 | pass |
+
+The speed line is not part of that run. One run of the speed command on seed 201, on a shared Linux server with one
+processor, gave a median of 2.16 ms and a worst of 2.49 ms per tick, with 8 nests and at least 5,909 live ants. The
+line is under 4 ms on a laptop, and no laptop was timed.
