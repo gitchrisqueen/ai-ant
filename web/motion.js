@@ -1,7 +1,8 @@
 // What the drawing remembers about each ant from one tick to the next, so it can move smoothly and
 // walk without sliding. It packs 8 floats per ant for the GPU:
 //   old x, old y, new x, new y, old heading, turn, walk phase, flags
-// flags = colony + 2 * state + 8 * selected + 16 * variant + 128 * second food (Two harvests)
+// flags = (colony & 1) + 2 * state + 8 * selected + 16 * variant + 128 * (colony >> 1) 
+// + 1024 * second food (Two harvests)
 
 import { ANT_STRIDE } from "./engine.js";
 
@@ -90,7 +91,9 @@ export function createMotion() {
         out[w + 4] = oldH[k];
         out[w + 5] = turn;
         out[w + 6] = phase[k];
-        out[w + 7] = ants[o + 4] + 2 * state + 8 * selected + 16 * (ant % 8) + (kinds?.[i] === 2 ? 128 : 0);
+        const colony = ants[o + 4];
+        const second = kinds?.[i] === 2 ? 1024 : 0;
+        out[w + 7] = (colony & 1) + 2 * state + 8 * selected + 16 * (ant % 8) + 128 * (colony >> 1) + second;
         n++;
       }
       return n;

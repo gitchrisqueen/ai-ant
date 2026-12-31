@@ -35,6 +35,8 @@ import { showStandings } from "./standings.js";
 import { createColonyEnd } from "./colony-end.js";
 import { createSpiderWatch, NO_STANDIN } from "./spider.js";
 import { createVisitControls, LIVING_VISITS, pickVisitKeys, visitKeys, visitsOf } from "./visits.js";
+import { COLONY_COLORS, createColonyList, foundingKeys, foundingOf, readColonies } from "./founding.js";
+import { createNestNames } from "./nest-names.js";
 import { mountAiSetup } from "./ai-setup.js";
 import { mountRounds } from "./arena-rounds.js";
 import { GENE_LABELS, drawPopulationChart, createKinds, drawRecoveryChart } from "./charts.js";
@@ -183,7 +185,9 @@ async function boot() {
     // other number here would start the two colonies unequal.
     keys: startKeys(),
     visits: { ...LIVING_VISITS }, // the visitor's choice for a new colony: keys 34 to 36
-    fileVisits: null, // a recording's own keys 34 to 36, 38 and 39, for the world it is about to make
+    fileVisits: null, // a recording's own keys 34 to 36 and 38, for the world it is about to make
+    founding: false, // the visitor's choice for a new colony: key 45, a nest splits
+    colonyRows: null, // the colonies that exist, in a world with key 45
     // Colony B's scent strength. Only a loaded recording can change it.
     scentB: 1.0,
     dig: true, // what the world on screen does, for the nest panel's button
@@ -284,7 +288,10 @@ async function boot() {
       // The stand-in engine knows neither the spider nor the hunger keys
       keys: {
         ...(loaded.isStandin && !saved ? withNest(state.keys, dig) : withLiving(withNest(state.keys, dig), saved)),
-        ...(loaded.isStandin ? {} : fromFile ?? { ...visitKeys(state.visits), ...harvest.keys(state.seed) }),
+        ...(loaded.isStandin ? {} : {
+          ...(fromFile ?? { ...visitKeys(state.visits), ...harvest.keys(state.seed) }),
+          ...foundingKeys(state.founding),
+        }),
       },
     };
     const w = buildWorld(engine, start, worldSize());
@@ -294,6 +301,7 @@ async function boot() {
     state.dig = start.keys[21] === 1; // a file without the key was made without digging
     const visits = fromFile ? visitsOf(fromFile) : state.visits;
     visitControls.show(visits);
+    checkFounding.checked = state.founding;
     spiders.expect(w, { visits: !loaded.isStandin && visits.on, range: visits.range });
     state.replay = null;
     showTips(); // a restart during a replay brings the first steps back
@@ -371,13 +379,21 @@ async function boot() {
       if (home) w.readField(1, 1, field1Home);
     }
     spiders.sync(w, state.worldTick);
+    state.colonyRows = readColonies(w);
+    // An empty slot writes nothing, so what an earlier colony left there goes, and the clock stays right
+    if (state.colonyRows) {
+      stats0.fill(0);
+      stats1.fill(0);
+      stats0[0] = state.worldTick;
+    }
     w.readStats(0, stats0);
     if (state.colonies === 2) {
       w.readStats(1, stats1);
     }
-    colonyEnd.check(w, state.colonies, !state.watch && !state.replay);
+    // With key 45 the first colony may die while its daughters live
+    colonyEnd.check(w, state.colonies, !state.watch && !state.replay && !state.colonyRows);
     state.kinds = harvest.look(w, {
-      colonies: state.colonies, alive: [stats0[1], stats1[1]], tick: state.worldTick, worldEpoch: state.worldEpoch,
+      colonies: state.colonies, alive: [stats0[1], stats1[1]], nests: state.colonyRows, tick: state.worldTick, worldEpoch: state.worldEpoch,
       thingsBuf, thingCount: state.lastThingCount, antsBuf, antCount: state.lastAntCount,
     });
     state.stale = false;
@@ -438,12 +454,19 @@ async function boot() {
     }
   }
 
+  const colonyList = createColonyList(document.getElementById("founding-list"));
+  const nestNames = createNestNames(document.body, "#view-arena");
   function updateStatsUI() {
     updateColonyLines();
+    colonyList.update(state.colonyRows, theme, state.run?.start.keys[37] === 1 ? state.world : null);
+    nestNames.update(state.colonyRows);
+    document.getElementById("colony-strip").hidden = Boolean(state.colonyRows);
     fedLines.update(state.world, state.run?.start.keys[37] === 1);
     const tick = Math.round(stats0[0]);
     metricTime.textContent = `${clockTime(tick)} (tick ${tick})`;
-    const totalAnts = Math.round(stats0[1]) + (state.colonies === 2 ? Math.round(stats1[1]) : 0);
+    const totalAnts = state.colonyRows
+      ? state.colonyRows.reduce((sum, c) => sum + Math.round(c.ants), 0)
+      : Math.round(stats0[1]) + (state.colonies === 2 ? Math.round(stats1[1]) : 0);
     metricAnts.textContent = `${totalAnts.toLocaleString()} ants`;
 
     elC0.alive.textContent = Math.round(stats0[1]);
@@ -812,14 +835,16 @@ async function boot() {
     inspDetail.classList.remove("hidden");
     inspId.textContent = `#${rec.id}`;
     const brainKind = rec.colony === 0 ? state.brain0 : state.brain1;
-    inspColony.textContent = `${rec.colony === 0 ? "Colony A" : "Colony B"} · ${brainKind === 1 ? "Network" : "Rules"}`;
-    inspState.textContent = rec.state === 1 ? "Carrying food" : rec.state === 2 ? "Inside nest" : "Searching";
+    const nest = state.colonyRows?.find((c) => c.slot === rec.colony);
+    const who = nest ? `Nest ${nest.number}` : rec.colony === 0 ? "Colony A" : "Colony B";
+    inspColony.textContent = `${who} · ${brainKind === 1 ? "Network" : "Rules"}`;
+    inspState.textContent = rec.state === 1 ? "Carrying food" : rec.state === 2 ? "Inside nest" : rec.state === 3 ? "Moving to a new nest" : "Searching";
     inspVitals.textContent = `${Math.round(rec.age * 100)}% age · ${Math.round(rec.energy * 100)}% energy`;
 
     for (let i = 0; i < 8; i++) {
       const v = clamp(inspectorGenes[i], 0, 1);
       geneBarEls[i].fill.style.width = `${(v * 100).toFixed(1)}%`;
-      geneBarEls[i].fill.style.background = rec.colony === 0 ? "var(--accent-a)" : "var(--accent-b)";
+      geneBarEls[i].fill.style.background = COLONY_COLORS[theme === "dark" ? "dark" : "light"][rec.colony];
       geneBarEls[i].num.textContent = v.toFixed(2);
     }
 
@@ -1055,6 +1080,17 @@ async function boot() {
       state.visits = choice; // for the next colony: the engine takes these keys only before the first step
     },
   );
+  // A nest splits (key 45): for the next colony, as the engine takes it only before the first step
+  const checkFounding = byId("check-founding");
+  const foundingRestart = byId("btn-founding-restart");
+  checkFounding.addEventListener("change", () => (state.founding = checkFounding.checked));
+  foundingRestart.addEventListener("click", () => {
+    if (!takeSeed()) return;
+    createFreshWorld();
+    sheetStatus.textContent = "";
+    requestAnimationFrame(() => (sheetStatus.textContent = "The colony restarted."));
+  });
+  if (loaded.isStandin) checkFounding.disabled = foundingRestart.disabled = true;
   const harvest = createHarvest(document, {
     swap: (mode) => {
       command({ type: "set", colony: 0, key: 38, value: mode });
@@ -1116,13 +1152,14 @@ async function boot() {
     const k = overview.width / camera.world.w;
     const css = getComputedStyle(document.documentElement);
     const colour = (name) => css.getPropertyValue(name).trim();
+    const colonies = COLONY_COLORS[theme === "dark" ? "dark" : "light"];
     ctx.fillStyle = colour("--panel");
     ctx.fillRect(0, 0, overview.width, overview.height);
     for (let i = 0; i < state.lastThingCount; i++) {
       const o = i * THING_STRIDE;
       const kind = thingsBuf[o];
       const radius = kind === 1 ? clamp(2 * Math.sqrt(thingsBuf[o + 3]), 4, 40) : thingsBuf[o + 3];
-      ctx.fillStyle = kind === 1 ? colour("--accent-food") : kind === 2 ? colour("--muted") : colour(thingsBuf[o + 4] < 0.5 ? "--accent-a" : "--accent-b");
+      ctx.fillStyle = kind === 1 ? colour("--accent-food") : kind === 2 ? colour("--muted") : colonies[thingsBuf[o + 4]];
       ctx.beginPath();
       const x = thingsBuf[o + 1] * k, y = thingsBuf[o + 2] * k, r = Math.max(1.5, radius * k);
       if (state.kinds?.things[i] === 2) {
@@ -1134,10 +1171,9 @@ async function boot() {
       } else ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
     }
-    const colonies = [colour("--accent-a"), colour("--accent-b")];
     for (let i = 0; i < state.lastAntCount; i++) {
       const o = i * ANT_STRIDE;
-      ctx.fillStyle = colonies[antsBuf[o + 4] < 0.5 ? 0 : 1];
+      ctx.fillStyle = colonies[antsBuf[o + 4]];
       ctx.fillRect(antsBuf[o] * k, antsBuf[o + 1] * k, 1, 1);
     }
     const { x, y, w, h } = camera.view;
@@ -1198,7 +1234,7 @@ async function boot() {
   function nests() {
     const found = [];
     for (let o = 0; o < state.lastThingCount * THING_STRIDE; o += THING_STRIDE) {
-      if (thingsBuf[o] === 3) found.push({ x: thingsBuf[o + 1], y: thingsBuf[o + 2], r: thingsBuf[o + 3], colony: thingsBuf[o + 4] < 0.5 ? 0 : 1 });
+      if (thingsBuf[o] === 3) found.push({ x: thingsBuf[o + 1], y: thingsBuf[o + 2], r: thingsBuf[o + 3], colony: Math.round(thingsBuf[o + 4]) });
     }
     return found;
   }
@@ -1228,7 +1264,7 @@ async function boot() {
     if (state.tool === "inspect") {
       const nest = nestLabelAt(wx, wy);
       if (nest) {
-        showNest(nest.colony);
+        if (nest.colony < 2) showNest(nest.colony);
         camera.zoomAt(0.5, 0.5, 4 / camera.zoom);
         follow.letGo();
         centreOn(nest.x, nest.y);
@@ -1238,7 +1274,7 @@ async function boot() {
       // The middle of a nest has its door: it opens the panel on that nest.
       const door = nests().find((n) => Math.hypot(wx - n.x, wy - n.y) <= n.r / 2);
       if (door) {
-        showNest(door.colony);
+        if (door.colony < 2) showNest(door.colony);
         return "door";
       }
       const id = pickAntAt(wx, wy);
@@ -1637,6 +1673,7 @@ async function boot() {
     showStart(saved.start);
     const address = location.href;
     state.fileVisits = { ...pickVisitKeys(saved.start.keys), ...pickHarvestKeys(saved.start.keys) };
+    state.founding = foundingOf(saved.start.keys);
     createFreshWorld(saved.start.adults, saved.start.keys); // the keys the file holds, no others
     if (keepAddress) history.replaceState(null, "", address); // it still names this colony
     state.run.strategists = saved.strategists;
@@ -2749,6 +2786,7 @@ async function boot() {
       field1Food,
       field1Home,
       hasColony1: state.colonies === 2,
+      colonies: state.colonyRows,
       things: thingsBuf,
       thingCount: state.lastThingCount,
       ants: antsBuf,

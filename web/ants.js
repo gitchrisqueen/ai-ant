@@ -37,7 +37,7 @@ flat out float v_alpha;
 
 void main() {
   int flags = int(a_pose.w + 0.5);
-  int colony = flags & 1;
+  int colony = (flags & 1) | (((flags >> 7) & 3) << 1);
   int state = (flags >> 1) & 3;
   int variant = (flags >> 4) & 7;
   bool seed = gl_VertexID >= 6;
@@ -85,7 +85,7 @@ void main() {
   v_colony = float(colony);
   v_selected = float((flags >> 3) & 1);
   v_seed = seed ? 1.0 : 0.0;
-  v_second = seed ? float((flags >> 7) & 1) : 0.0;
+  v_second = seed ? float((flags >> 10) & 1) : 0.0;
   v_alpha = state == 2 ? max(u_rest, v_selected) : 1.0;
 
   vec2 clip = vec2(
@@ -111,9 +111,8 @@ flat in float v_alpha;
 uniform sampler2D u_field;
 uniform sampler2D u_close;
 uniform sampler2D u_small;
-uniform vec3 u_colA;
-uniform vec3 u_colB;
-uniform vec3 u_oval;       // colony B's mark
+uniform vec3 u_cols[8];    // one per colony slot
+uniform vec3 u_oval;       // the mark of every second colony
 uniform vec3 u_seedFill;
 uniform vec3 u_seedEdge;
 uniform vec3 u_seed2Fill;
@@ -158,7 +157,7 @@ vec4 shade(sampler2D sheet, vec2 grid, float cell, vec3 base, bool close) {
 
   vec3 col = base;
   if (v_seed < 0.5) {
-    if (v_colony > 0.5) {
+    if (mod(v_colony, 2.0) > 0.5) {
       float oval = length((v_local + vec2(3.5, 0.0)) / vec2(2.5, 1.7));
       float limit = close ? 0.6 : 0.64;
       if (material > 1.5) col = mix(u_oval, col, smoothstep(limit - 0.05, limit + 0.05, oval));
@@ -200,7 +199,7 @@ void main() {
     return;
   }
   bool seed = v_seed > 0.5;
-  vec3 base = seed ? u_seedFill : v_colony < 0.5 ? u_colA : u_colB;
+  vec3 base = seed ? u_seedFill : u_cols[int(v_colony + 0.5)];
   vec4 c = vec4(0.0);
   if (u_closeMix < 1.0) {
     // In the field a seed is a yellow dot
@@ -222,7 +221,7 @@ void main() {
 
 const UNIFORMS = [
   "u_view", "u_blend", "u_length", "u_stride", "u_still", "u_rest", "u_seedScale", "u_offset",
-  "u_field", "u_close", "u_small", "u_colA", "u_colB", "u_oval", "u_seedFill", "u_seedEdge",
+  "u_field", "u_close", "u_small", "u_cols", "u_oval", "u_seedFill", "u_seedEdge",
   "u_seed2Fill", "u_seed2Edge",
   "u_ground", "u_reticle", "u_closeMix", "u_shine", "u_rim", "u_shadow", "u_gain", "u_farRim",
 ];
@@ -327,8 +326,7 @@ export function createAntPass(gl, maxAnts) {
       gl.uniform1f(u.u_still, reducedMotion ? 1 : 0);
       gl.uniform1f(u.u_rest, rest);
       gl.uniform1f(u.u_seedScale, closeMix < 1 ? 1.1 - 0.4 * closeMix : 0.7);
-      gl.uniform3fv(u.u_colA, pal.antA);
-      gl.uniform3fv(u.u_colB, pal.antB);
+      gl.uniform3fv(u.u_cols, pal.cols);
       gl.uniform3fv(u.u_oval, pal.oval);
       gl.uniform3fv(u.u_seedFill, pal.foodFill);
       gl.uniform3fv(u.u_seedEdge, pal.foodEdge);

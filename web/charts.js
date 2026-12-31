@@ -200,7 +200,7 @@ export function createKinds(list, maxAnts) {
       let found = 0;
       for (let i = 0; present && i < count; i++) {
         const o = i * ANT_STRIDE;
-        if ((ants[o + 4] < 0.5 ? 0 : 1) === c) ids[found++] = ants[o + 7];
+        if (ants[o + 4] === c) ids[found++] = ants[o + 7];
       }
       const wanted = Math.min(KIND_SAMPLE, found);
       let got = 0;

@@ -32,6 +32,8 @@ export const SETTINGS = {
   36: { lo: 0, hi: 3600, whole: true, first: true, missing: 0, startOnly: true },
   // Two harvests (harvest.js). A command may swap the food that harms.
   38: { lo: 0, hi: 3, whole: true, missing: 0 },
+  // A nest splits (founding.js). The engine takes 0 and 2.
+  45: { lo: 0, hi: 2, whole: true, first: true, missing: 0, startOnly: true },
 };
 
 /** The settings a new world starts with. Digging is not among them: it is the visitor's choice, added below. */

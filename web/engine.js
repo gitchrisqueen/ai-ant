@@ -11,6 +11,9 @@ export const FIELD_H = WORLD_H >> 2;
 export const ANT_STRIDE = 8;
 export const THING_STRIDE = 5;
 export const STATS_LEN = 20;
+// Key 45: floats per used slot (scenarios/host.mjs), and the slots.
+export const NEST_RECORD_LEN = 16;
+export const COLONY_SLOTS = 8;
 export const GENES_LEN = 72;
 // The loader's numbers (scenarios/host.mjs), written again: the loader is beside the page only in the built
 // site. web/limits.test.mjs holds them equal.

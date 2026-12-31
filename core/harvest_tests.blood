@@ -140,3 +140,24 @@ test "harvest: a load dropped by a dead ant keeps its kind" {
     kill_ant_at(mut w, 0u64)
     assert w.thing_count.to_u64() == before + 1u64 && w.harvest.thing[before] == 1u8
 }
+
+test "harvest: a party takes both foods with it, and an ended nest leaves a heap of each" {
+    let .Some(w) = ready_world() else {
+        assert false
+        return
+    }
+    assert apply_set(mut w, 0u32, 38u32, 1.0f32)
+    step_one_tick(mut w)
+    w.found.raising[0] = 1u32
+    step_one_tick(mut w)
+    assert w.found.used[1]
+    // The party carries the mother's shares: close to half of each.
+    let part = w.harvest.stored1[1] / w.food_stored[1]
+    assert w.food_stored[1] > 0.0f64 && part > 0.4f64 && part < 0.6f64
+    for _ in 0u32..1200u32 { step_one_tick(mut w) }
+    assert kind_gap(w, 0u8) < 0.01f64 && kind_gap(w, 1u8) < 0.01f64
+    let heaps = w.thing_count
+    end_colony(mut w, 1u64)
+    assert w.harvest.stored1[1] == 0.0f64 && w.thing_count >= heaps
+    assert kind_gap(w, 0u8) < 0.01f64 && kind_gap(w, 1u8) < 0.01f64
+}

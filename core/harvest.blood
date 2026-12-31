@@ -23,15 +23,15 @@ priv struct Harvest {
     load: Vec<u8>
     harm: Vec<f32>
     // The part of the stores and of the food books that is kind 1. Kind 0 is the rest of the totals.
-    stored1: [f64; 2]
+    stored1: [f64; 8]
     added1: f64
     eaten1: f64
     lost1: f64
     // By colony: loads picked up of food that does not harm and of food that does, and meals likewise.
-    good: [u32; 2]
-    bad: [u32; 2]
-    meals_good: [u32; 2]
-    meals_bad: [u32; 2]
+    good: [u32; 8]
+    bad: [u32; 8]
+    meals_good: [u32; 8]
+    meals_bad: [u32; 8]
 }
 
 priv fn harvest_new(seed: u32, max_ants: u64) -> Harvest {
@@ -42,14 +42,14 @@ priv fn harvest_new(seed: u32, max_ants: u64) -> Harvest {
         thing: Vec.filled<u8>(MAX_THINGS, 0u8)
         load: Vec.filled<u8>(max_ants, 0u8)
         harm: Vec.filled<f32>(max_ants, 0.0f32)
-        stored1: [0.0f64, 0.0f64]
+        stored1: [0.0f64; 8]
         added1: 0.0f64
         eaten1: 0.0f64
         lost1: 0.0f64
-        good: [0u32, 0u32]
-        bad: [0u32, 0u32]
-        meals_good: [0u32, 0u32]
-        meals_bad: [0u32, 0u32]
+        good: [0u32; 8]
+        bad: [0u32; 8]
+        meals_good: [0u32; 8]
+        meals_bad: [0u32; 8]
     }
 }
 
@@ -139,7 +139,49 @@ priv fn harvest_store(mut w: World, c: u64, kind: u8) {
     if kind == 1u8 && w.harvest.mode != 0u8 { w.harvest.stored1[c] += 1.0f64 }
 }
 
-// Food that brood takes from the store: of both kinds, by their shares. Call before the store is lowered.
+// Key 45: food leaves one nest's store for another's, with the store's shares of the two kinds. Call before
+// the stores are changed.
+priv fn harvest_move(mut w: World, from: u64, to: u64, amount: f64) {
+    if w.harvest.mode == 0u8 || w.food_stored[from] <= 0.0f64 { return }
+    let part = if amount >= w.food_stored[from] { w.harvest.stored1[from] } else {
+        amount * (w.harvest.stored1[from] / w.food_stored[from])
+    }
+    w.harvest.stored1[from] -= part
+    w.harvest.stored1[to] += part
+}
+
+// Key 45: a new nest takes this slot. Its store and its counts start empty.
+priv fn harvest_new_nest(mut w: World, c: u64) {
+    w.harvest.stored1[c] = 0.0f64
+    w.harvest.good[c] = 0u32
+    w.harvest.bad[c] = 0u32
+    w.harvest.meals_good[c] = 0u32
+    w.harvest.meals_bad[c] = 0u32
+}
+
+// Key 45 with key 38 on: the store of a nest that ends lies on the ground as one heap of each kind.
+priv fn harvest_spill(mut w: World, c: u64) {
+    let one = clamp_f64(w.harvest.stored1[c], 0.0f64, w.food_stored[c])
+    let parts: [f64; 2] = [w.food_stored[c] - one, one]
+    for k in 0u64..2u64 {
+        let store = parts[k]
+        let heap = store.to_u32().to_f32()
+        let at = w.thing_count.to_u64()
+        let down: f64 = 0.0f64
+        if heap >= 1.0f32 && add_thing(mut w, THING_FOOD, w.nest_x[c], w.nest_y[c], heap, -1i8) {
+            // The same food as before, not new food.
+            w.harvest.thing[at] = k.to_u8()
+            down = heap.to_f64()
+            w.food_added -= down
+        }
+        w.food_lost += store - down
+        if k == 1u64 { w.harvest.lost1 += store - down }
+    }
+    w.food_stored[c] = 0.0f64
+    w.harvest.stored1[c] = 0.0f64
+}
+
+// Food that brood or a new queen takes from the store: of both kinds, by their shares. Call before the store is lowered.
 priv fn harvest_brood(mut w: World, c: u64, eaten: f64) {
     if w.harvest.mode == 0u8 || w.food_stored[c] <= 0.0f64 { return }
     let part = if eaten >= w.food_stored[c] { w.harvest.stored1[c] } else {

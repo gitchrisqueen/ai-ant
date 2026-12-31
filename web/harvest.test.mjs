@@ -43,5 +43,5 @@ test("an ant with the second food is flagged for the drawing", () => {
     motion.pack(ants, 1, view, 0, -1, true, out, kinds);
     return out[7];
   };
-  assert.equal(flags(new Uint8Array([2])) - flags(new Uint8Array([1])), 128);
+  assert.equal(flags(new Uint8Array([2])) - flags(new Uint8Array([1])), 1024);
 });

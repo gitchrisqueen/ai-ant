@@ -67,7 +67,7 @@ export function createHarvest(doc, { swap, restart }) {
   const panel = byId("harvest-panel"), answer = byId("harvest-answer");
   const lines = [byId("harvest-line-0"), byId("harvest-line-1")];
   const read = new Float32Array(9);
-  const shares = [createShare(), createShare()];
+  const shares = new Map();
   const things = new Uint8Array(512);
   let ants = new Uint8Array(1024);
   const secondLoads = new Set();
@@ -101,20 +101,27 @@ export function createHarvest(doc, { swap, restart }) {
      * Read the world after a step and write the panel. Returns the kinds for the pictures (1 the first food,
      * 2 the second, 0 none) by thing and by ant, or nothing while there is one food.
      */
-    look(world, { colonies, alive, tick, worldEpoch, thingsBuf, thingCount, antsBuf, antCount }) {
+    look(world, { colonies, alive, nests, tick, worldEpoch, thingsBuf, thingCount, antsBuf, antCount }) {
       const found = world.readHarvest(0, read) ? read[7] : 0;
       if (worldEpoch !== epoch || found !== mode) answer.textContent = "";
-      if (worldEpoch !== epoch) shares.forEach((s, i) => (shares[i] = createShare()));
+      if (worldEpoch !== epoch) shares.clear();
       epoch = worldEpoch;
       mode = found;
       panel.classList.toggle("hidden", !mode);
       secondLoads.clear();
       if (!mode) return null;
-      lines.forEach((line, i) => {
-        line.classList.toggle("hidden", i >= colonies);
-        if (i >= colonies || !world.readHarvest(i, read)) return;
-        say(line, colonyText(i ? "Colony B" : "Colony A", read, alive[i], shares[i].look(tick, read[2], read[3])));
+      // With new nests (key 45) every living nest has its line, by its number. Else the two colonies.
+      const rows = nests
+        ? nests.map(({ slot, number, ants: size }) => ({ slot, number, name: `Nest ${number}`, size }))
+        : lines.slice(0, colonies).map((_, i) => ({ slot: i, number: i, name: `Colony ${"AB"[i]}`, size: alive[i] }));
+      const said = rows.flatMap(({ slot, number, name, size }) => {
+        if (!world.readHarvest(slot, read)) return [];
+        if (!shares.has(number)) shares.set(number, createShare());
+        return [colonyText(name, read, size, shares.get(number).look(tick, read[2], read[3]))];
       });
+      say(lines[0], nests ? said.join("\n") : said[0] ?? "");
+      say(lines[1], nests ? "" : said[1] ?? "");
+      lines[1].classList.toggle("hidden", Boolean(nests) || colonies < 2);
       if (antCount > ants.length) ants = new Uint8Array(antCount * 2);
       things.fill(0);
       ants.fill(0);
