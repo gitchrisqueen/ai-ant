@@ -262,8 +262,8 @@ answer with its message. The 500 is an estimate. The output is the open question
 | The repeat with the other meal price, with its search | 5,188 | 4.0 |
 | The times of the five tasks, on the first 12 seeds | 2,880 | 2.2 |
 
-- **31,992** = 60 blind answers x 144 test worlds x 3 (with rules, without rules, and the answer that counts in each chain)
-  + 240 answers x 24 practice worlds + the default colony and the reference x 144 + the default colony x 24.
+- **31,992** = 60 blind answers x 144 test worlds x 3 (with rules, without rules, and the answer that counts in each chain) +
+  240 answers x 24 practice worlds + the default colony and the reference x 144 + the default colony x 24.
 - **7,776** = 54 setups x 144. These are 50 random ones and 4 others. 288 of these matches are also in the first row.
 - **5,188** = 60 answers x 48 worlds + the default colony and the new reference x 48 + 2,212 for
   [the search](../../arena/strategies-pass.mjs): 500 trials x 4 worlds, 25 finalists x 4 worlds x 2 more seeds, and the
