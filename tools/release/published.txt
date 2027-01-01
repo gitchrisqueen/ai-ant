@@ -21,6 +21,12 @@ media/hero-dark-860.webp
 media/hero-dark.webp
 media/hero-light-860.webp
 media/hero-light.webp
+media/nest-3d-dark.webp
+media/nest-3d-light.webp
+media/nest-flat-dark.webp
+media/nest-flat-light.webp
+media/trouble-dark.webp
+media/trouble-light.webp
 simulation/LICENSE.txt
 simulation/agent-tools.js
 simulation/ai-setup.js

@@ -104,7 +104,7 @@ figcaption { font-size: 0.875rem; color: var(--muted); padding-top: 0.5rem; }
 
 section { padding: 40px 16px 0; max-width: 1072px; margin: 0 auto; }
 
-.try ol, .flow, .tests, .join { list-style: none; margin: 0; padding: 0; }
+.try ol, .flow, .tests, .join, .harder { list-style: none; margin: 0; padding: 0; }
 
 /* Prose stays a comfortable width to read at every screen size. */
 p, li, dd, figcaption, summary { max-width: 56ch; text-wrap: pretty; }
@@ -124,8 +124,8 @@ p, li, dd, figcaption, summary { max-width: 56ch; text-wrap: pretty; }
   white-space: nowrap;
 }
 .labelled-label.at-nest { left: 23%; top: 50%; transform: translate(-100%, -50%); }
-.labelled-label.at-wall { left: 22.9%; top: 75%; transform: translate(0, -50%); }
-.labelled-label.at-scent { left: 69.5%; top: 70.5%; transform: translate(-100%, -50%); }
+.labelled-label.at-wall { left: 52.5%; top: 59%; transform: translate(0, -50%); }
+.labelled-label.at-scent { left: 72%; top: 70.5%; transform: translate(-100%, -50%); }
 .labelled-label.at-food { left: 69.2%; top: 85.5%; transform: translate(-100%, -50%); }
 @media (max-width: 639px) {
   .labelled-label { font-size: 0.75rem; padding: 1px 5px; }
@@ -136,10 +136,25 @@ p, li, dd, figcaption, summary { max-width: 56ch; text-wrap: pretty; }
 .try strong { display: block; font: 600 1.25rem/1.25 var(--font-serif); margin-bottom: 4px; }
 .try > p { margin: 8px 0 0; }
 
+/* Two pictures of one nest: one under the other on a phone, side by side from 640 pixels. */
+.pair > div { display: grid; gap: 12px; }
+.pair picture img { width: 100%; border: 1px solid var(--border); background: var(--panel); }
+
+.harder li { padding: 8px 0; border-bottom: 1px solid var(--border); }
+.harder + .small { margin-top: 0.75rem; }
+.what-grid picture img { width: 100%; border: 1px solid var(--border); background: var(--panel); }
+
+.league table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.league caption { text-align: left; font-weight: 600; padding-bottom: 8px; }
+.league th, .league td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--border); }
+.league thead th { color: var(--muted); font-weight: 400; }
+.league tbody th span { display: block; max-width: 34ch; font-weight: 400; font-size: 0.875rem; color: var(--muted); }
+.league th:last-child, .league td:last-child { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; }
+
 .cards { display: grid; gap: 24px; }
 .card picture img { width: 100%; border: 1px solid var(--border); background: var(--panel); }
 .card figcaption strong { display: block; color: var(--ink); font-size: 1.0625rem; }
-.cards + .actions { margin-top: 24px; }
+.what-grid + .actions { margin-top: 24px; }
 
 .decide { margin: 0 0 1rem; padding-left: 1.4rem; }
 .decide li { padding: 2px 0; }
@@ -211,7 +226,8 @@ footer p { margin: 0 auto 0.25rem; }
 @media (min-width: 640px) {
   .cards { grid-template-columns: repeat(3, 1fr); align-items: start; }
   /* The three pictures share one shape, so their captions line up. */
-  .card picture img { aspect-ratio: 4 / 3; object-fit: cover; object-position: top; }
+  .card picture img { aspect-ratio: 6 / 5; object-fit: cover; }
+  .pair > div { grid-template-columns: 1fr 1fr; }
   .facts { max-width: 56ch; }
   .shot figcaption { padding-left: 0; padding-right: 0; }
   .hero { max-width: 1072px; margin: 0 auto; }
@@ -224,6 +240,7 @@ footer p { margin: 0 auto 0.25rem; }
   .hero { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 32px; align-items: center; max-width: 1072px; padding: 48px 16px 0; }
   .hero-words { display: block; }
   .hero .shot { margin: 0; }
+  .league { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 32px; }
   /* The heading stands beside its list, as the words stand beside the picture above. */
   .try { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 32px; }
   .try ol, .try > p { grid-column: 2; }

@@ -105,7 +105,7 @@ cd ai-ant
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-close-light.webp">
-  <img src="docs/images/colony-close-dark.webp" alt="A close view of nest B and its blue scent trails. Single ants walk along them, some carrying a yellow seed home.">
+  <img src="docs/images/colony-close-dark.webp" alt="Single ants at nest A, close enough to see their legs. Some bring a yellow seed home.">
 </picture>
 
 ```mermaid

@@ -1,5 +1,5 @@
 {
-  "statusDate": "2026-12-29",
+  "statusDate": "2027-01-01",
   "stage": "Prototype",
   "behaviourTests": [
     { "id": "determinism", "question": "Does the same starting number give the same world again?", "pass": true },
@@ -10,7 +10,17 @@
     { "id": "inherit-genes", "question": "Do daughters inherit their settings, changed only by chance?", "pass": true },
     { "id": "growth", "question": "Does a fed colony grow and a starved one shrink, by enough?", "pass": true },
     { "id": "shock", "question": "Does a colony recover after losing ants?", "pass": true },
-    { "id": "queen", "question": "Does one queen lay every egg, while workers never breed?", "pass": true }
+    { "id": "queen", "question": "Does one queen lay every egg, while workers never breed?", "pass": true },
+    { "id": "dig-size", "question": "Do larger groups dig larger nests, and then stop?", "pass": true },
+    { "id": "dig-branches", "question": "Do many ants dig side tunnels, where a few do not?", "pass": true },
+    { "id": "spider-group", "question": "Can 40 ants kill a spider, where 6 seldom can?", "pass": true },
+    { "id": "full-map", "question": "Does new food still appear when walls fill the map?", "pass": true },
+    { "id": "turn-at-edges", "question": "Do ants turn at edges and walls, and never get stuck?", "pass": true },
+    { "id": "foreign-scent", "question": "Can a colony inherit whether to avoid a rival’s scent?", "pass": true },
+    { "id": "nurses", "question": "Does a colony do best with some ants inside and some outside?", "pass": true },
+    { "id": "nest-walk", "question": "Can ants walk in and out of the nest without a large loss?", "pass": true },
+    { "id": "nest-room", "question": "Does a dug nest hold food in its cells, and feed more ants?", "pass": true },
+    { "id": "body-price", "question": "Does the best walking speed depend on how far the food is?", "pass": true }
   ],
   "engineStart": { "commit": "f39a224", "date": "2026-12-28" },
   "bloodRepositoryCreated": "2026-12-12"
