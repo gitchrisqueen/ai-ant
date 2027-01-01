@@ -65,9 +65,12 @@ simulation/hunger.js
 simulation/index.html
 simulation/labels.js
 simulation/link-notice.js
+simulation/live-keys.js
 simulation/motion.js
 simulation/nest-food.js
+simulation/nest-kinds.js
 simulation/nest-names.js
+simulation/nest-scent.js
 simulation/nest.js
 simulation/pending.js
 simulation/recording.js
