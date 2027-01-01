@@ -131,7 +131,7 @@ export const SETTINGS = Object.freeze([
   },
   {
     id: "spider-sense", term: "spider-sense", name: "How far a spider senses", kind: "world", key: 34,
-    range: [10, 300], start: 70, step: 1, outside: "refused", scope: WORLD, when: START,
+    range: [10, 300], start: 70, step: 1, outside: "refused", scope: WORLD, when: ANY,
     controls: ["slider-key-34"],
     means: "How far away a spider senses an ant and goes for it, in field units. The field is 1024 by 640. "
       + "An ant senses a spider from 24 units away. This setting does not change that.",
@@ -140,17 +140,17 @@ export const SETTINGS = Object.freeze([
   },
   {
     id: "spider-first", term: "spider-first", name: "First spider on its own", kind: "world", key: 35,
-    range: [0, 3600], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
+    range: [0, 3600], start: 0, step: 1, outside: "refused", scope: WORLD, when: ANY,
     controls: ["check-visits", "slider-key-35"],
     means: "The number of seconds before a spider comes on its own, at the edge of the field. "
-      + "It is a whole number. At 0, none comes."
+      + "It is a whole number. At 0, none comes. It counts from when it is set."
       + " Living Colony starts with 180.",
     watch: "Read the text on the field when the time is up.",
     works: ["spider", "spider-every"],
   },
   {
     id: "spider-every", term: "spider-every", name: "Time to the next spider", kind: "world", key: 36,
-    range: [0, 3600], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
+    range: [0, 3600], start: 0, step: 1, outside: "refused", scope: WORLD, when: ANY,
     controls: ["slider-key-36"],
     means: "The number of seconds from one spider that comes on its own to the next. "
       + "It is a whole number. At 0, only the first comes."
@@ -168,32 +168,33 @@ export const SETTINGS = Object.freeze([
   },
   {
     id: "harvests", term: "harvests", name: "Two harvests", kind: "world", key: 38,
-    range: [0, 3], choices: [0, 1, 2, 3], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
+    range: [0, 3], choices: [0, 1, 2, 3], start: 0, step: 1, outside: "refused", scope: WORLD, when: ANY,
     controls: ["check-harvest", "btn-harvest-swap"],
     means: "At 0, there is one food. At 1 or 2, there are two kinds of food and one of them makes ants ill. "
       + "A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. "
       + "The page chooses 1 or 2 and does not tell you which. "
-      + "After the start, only 1 and 2 can change into each other.",
+      + "A change works at once. Half of the stored food then counts as the other food.",
     watch: "The page shows if a colony is ill. See how long its ants live and how large it stays.",
     works: ["meal-price"],
   },
   {
     id: "war", term: "war", name: "Colonies at war", kind: "world", key: 40,
-    range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
+    range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: ANY,
     controls: ["check-war"],
     means: "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an "
       + "ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. "
-      + "An ant searching inside the other nest can carry food away from it. With one colony this does nothing.",
+      + "An ant searching inside the other nest can carry food away from it. "
+      + "With one colony this does nothing. At 0, they all get well. Nests from the same first nest never fight.",
     watch: "Look at ants of the two colonies when they meet. See Fight deaths for each colony.",
     works: ["outside"],
     known: "Not measured: the measured runs have one colony, and war needs two.",
   },
   {
     id: "founding", term: "founding", name: "A strong nest starts a new nest", kind: "world", key: 45,
-    range: [0, 2], choices: [0, 2], start: 0, step: 2, outside: "refused", scope: WORLD, when: START,
+    range: [0, 2], choices: [0, 2], start: 0, step: 2, outside: "refused", scope: WORLD, when: ANY,
     controls: ["check-founding"],
     means: "At 2, a nest with 300 adults and 150 food can get a new queen. She goes out with one of every five ants "
-      + "and starts a new nest. There can be 8 nests. At 0, no new nest starts.",
+      + "and starts a new nest. There can be 8 nests. At 0, no new nest starts, and the nests there stay.",
     watch: "Look for ants that follow a queen.",
     works: ["start-ants", "new-food"],
   },

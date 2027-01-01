@@ -305,7 +305,7 @@ How far away a spider senses an ant and goes for it, in field units. The field i
 - **Id:** `spider-sense`, key 34
 - **Range:** 10 to 300. It starts at 70.
 - **Outside the range:** A value outside is refused.
-- **Applies to:** The whole world. Only before the first step.
+- **Applies to:** The whole world. At any time.
 - **Turn it up:** Not measured.
 - **Turn it down:** Not measured.
 - **Costs:** Not measured.
@@ -315,12 +315,12 @@ How far away a spider senses an ant and goes for it, in field units. The field i
 
 ### First spider on its own
 
-The number of seconds before a spider comes on its own, at the edge of the field. It is a whole number. At 0, none comes. Living Colony starts with 180.
+The number of seconds before a spider comes on its own, at the edge of the field. It is a whole number. At 0, none comes. It counts from when it is set. Living Colony starts with 180.
 
 - **Id:** `spider-first`, key 35
 - **Range:** 0 to 3600. It starts at 0.
 - **Outside the range:** A value outside is refused.
-- **Applies to:** The whole world. Only before the first step.
+- **Applies to:** The whole world. At any time.
 - **Turn it up:** Not measured.
 - **Turn it down:** Not measured.
 - **Costs:** Not measured.
@@ -335,7 +335,7 @@ The number of seconds from one spider that comes on its own to the next. It is a
 - **Id:** `spider-every`, key 36
 - **Range:** 0 to 3600. It starts at 0.
 - **Outside the range:** A value outside is refused.
-- **Applies to:** The whole world. Only before the first step.
+- **Applies to:** The whole world. At any time.
 - **Turn it up:** Not measured.
 - **Turn it down:** Not measured.
 - **Costs:** Not measured.
@@ -361,12 +361,12 @@ At 1, when there is little stored food, each ant eats less. An ant with little e
 
 ### Two harvests
 
-At 0, there is one food. At 1 or 2, there are two kinds of food and one of them makes ants ill. A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. The page chooses 1 or 2 and does not tell you which. After the start, only 1 and 2 can change into each other.
+At 0, there is one food. At 1 or 2, there are two kinds of food and one of them makes ants ill. A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. The page chooses 1 or 2 and does not tell you which. A change works at once. Half of the stored food then counts as the other food.
 
 - **Id:** `harvests`, key 38
 - **Range:** 0 to 3. It starts at 0.
 - **Outside the range:** A value outside is refused.
-- **Applies to:** The whole world. Only before the first step.
+- **Applies to:** The whole world. At any time.
 - **Turn it up:** Not measured.
 - **Turn it down:** Not measured.
 - **Costs:** Not measured.
@@ -376,12 +376,12 @@ At 0, there is one food. At 1 or 2, there are two kinds of food and one of them 
 
 ### Colonies at war
 
-At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. An ant searching inside the other nest can carry food away from it. With one colony this does nothing.
+At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. An ant searching inside the other nest can carry food away from it. With one colony this does nothing. At 0, they all get well. Nests from the same first nest never fight.
 
 - **Id:** `war`, key 40
 - **Range:** 0 to 1. It starts at 0.
 - **Outside the range:** A value outside is refused.
-- **Applies to:** The whole world. Only before the first step.
+- **Applies to:** The whole world. At any time.
 - **Turn it up:** Not measured.
 - **Turn it down:** Not measured.
 - **Costs:** Not measured.
@@ -391,12 +391,12 @@ At 1, ants of the two colonies that meet fight or run, by how bold they are. Two
 
 ### A strong nest starts a new nest
 
-At 2, a nest with 300 adults and 150 food can get a new queen. She goes out with one of every five ants and starts a new nest. There can be 8 nests. At 0, no new nest starts.
+At 2, a nest with 300 adults and 150 food can get a new queen. She goes out with one of every five ants and starts a new nest. There can be 8 nests. At 0, no new nest starts, and the nests there stay.
 
 - **Id:** `founding`, key 45
 - **Range:** 0 to 2. It starts at 0.
 - **Outside the range:** A value outside is refused.
-- **Applies to:** The whole world. Only before the first step.
+- **Applies to:** The whole world. At any time.
 - **Turn it up:** Not measured.
 - **Turn it down:** Not measured.
 - **Costs:** Not measured.

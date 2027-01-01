@@ -46,10 +46,14 @@ function problem(input, { properties, required }) {
 export function agentTools(page) {
   const { state } = page;
   const stats = new Float32Array(STATS_LEN);
-  const colonies = () => Array.from({ length: state.colonies }, (_, colony) => {
-    state.world.readStats(colony, stats);
+  const counts = (slot) => {
+    state.world.readStats(slot, stats);
     return Object.fromEntries(Object.entries(COUNTS).map(([name, i]) => [name, Math.round(stats[i])]));
-  });
+  };
+  // With new nests, every nest that exists, by its number. Else the colonies the world started with.
+  const colonies = () => (state.colonyRows
+    ? state.colonyRows.map(({ slot, number }) => ({ nest: number, ...counts(slot) }))
+    : Array.from({ length: state.colonies }, (_, colony) => counts(colony)));
   const ants = () => colonies().reduce((sum, colony) => sum + colony.ants, 0);
 
   // Why the field cannot be changed now, or "".

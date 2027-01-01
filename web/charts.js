@@ -1,6 +1,7 @@
 // Lightweight Canvas 2D scientific instrument charts (no external libraries).
 // Draws population & food over time, and the numbers behind the trait bars.
 
+import { COLONY_COLORS } from "./founding.js";
 import { ANT_STRIDE, GENES_LEN } from "./engine.js";
 
 export const GENE_LABELS = [
@@ -79,6 +80,9 @@ export function drawPopulationChart(canvas, history, hasColony1, isDark) {
   // The top padding holds the food label, clear of a dashed line that reaches the maximum.
   const pad = { left: 34, right: 8, top: 18, bottom: 18 };
   drawGrid(ctx, w, h, pad, isDark);
+  const byNest = history.some((s) => s.nests);
+  canvas.closest?.("details")?.classList.toggle("by-nest", byNest);
+  if (byNest) return drawNestLines(ctx, history, w, h, pad, isDark);
 
   let maxPop = 50;
   let maxFood = 100;
@@ -134,6 +138,59 @@ export function drawPopulationChart(canvas, history, hasColony1, isDark) {
     ctx.textAlign = "right";
     ctx.fillText(`${lastSec}s`, w - pad.right, h - 2);
   }
+}
+
+/** Moves the numbers at the line ends up until none covers another. `floor` is the lowest place for one. */
+export function spreadLabels(ends, floor, gap = 11) {
+  const placed = [];
+  for (const end of [...ends].sort((a, b) => b.y - a.y || b.number - a.number)) {
+    let y = Math.min(end.y, floor);
+    for (const other of placed) if (Math.abs(other.x - end.x) < gap && y > other.y - gap) y = other.y - gap;
+    placed.push({ ...end, y });
+  }
+  return placed;
+}
+
+// With new nests: ants over time, one line for each nest in its colour, with its number at the end of the line
+function drawNestLines(ctx, history, w, h, pad, isDark) {
+  const colors = COLONY_COLORS[isDark ? "dark" : "light"];
+  const lines = new Map();
+  let most = 50;
+  history.forEach((sample, i) => {
+    for (const { number, slot, ants } of sample.nests ?? []) {
+      if (!lines.has(number)) lines.set(number, { slot, points: [] });
+      lines.get(number).points.push([i, ants]);
+      most = Math.max(most, ants);
+    }
+  });
+  most = Math.ceil(most / 50) * 50;
+  const x = (i) => pad.left + (i / Math.max(1, history.length - 1)) * (w - pad.left - pad.right - 14);
+  const y = (ants) => h - pad.bottom - (ants / most) * (h - pad.top - pad.bottom);
+  ctx.font = labelFont();
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.lineWidth = 2;
+  const ends = [];
+  for (const [number, { slot, points }] of lines) {
+    ctx.strokeStyle = colors[slot];
+    ctx.beginPath();
+    for (const [i, ants] of points) ctx.lineTo(x(i), y(ants));
+    ctx.stroke();
+    const [i, ants] = points[points.length - 1];
+    ends.push({ number, slot, x: x(i) + 3, y: y(ants) });
+  }
+  for (const end of spreadLabels(ends, h - pad.bottom)) {
+    ctx.fillStyle = colors[end.slot];
+    ctx.fillText(String(end.number), end.x, end.y);
+  }
+  ctx.fillStyle = isDark ? "#9da297" : "#625c51";
+  ctx.textAlign = "right";
+  ctx.fillText(String(most), pad.left - 4, pad.top);
+  ctx.fillText("0", pad.left - 4, h - pad.bottom - 4);
+  ctx.textBaseline = "bottom";
+  ctx.fillText(`${Math.round(history[history.length - 1].tick / 30)}s`, w - pad.right, h - 2);
+  ctx.textAlign = "left";
+  ctx.fillText(`${Math.round(history[0].tick / 30)}s`, pad.left, h - 2);
 }
 
 /** 5th and 95th percentile of one trait, so the range holds about 9 in 10 of the ants. Null without ants. */
@@ -196,17 +253,22 @@ export function createKinds(list, maxAnts) {
     return { colonies, text: add(row, "span", "visually-hidden") };
   });
 
-  /** `brains` holds one brain kind per colony in the world; `ants` is what readAnts filled. */
-  function update({ world, ants, count, brains }, { open = true, force = false, now = performance.now() } = {}) {
+  /**
+   * `brains` holds one brain kind per colony in the world; `ants` is what readAnts filled. With `pair` (nest-kinds.js)
+   * the two bars are those nests instead of colonies A and B.
+   */
+  function update({ world, ants, count, brains, pair }, { open = true, force = false, now = performance.now() } = {}) {
     if (!open || (!force && now - last < 1000)) return;
     last = now;
     const said = rows.map(() => []);
     for (let c = 0; c < 2; c++) {
-      const present = c < brains.length;
+      const start = c < brains.length ? { slot: c, name: `colony ${"AB"[c]}`, brain: brains[c] } : null;
+      const shown = pair ? pair[c] : start;
+      const present = Boolean(shown);
       let found = 0;
       for (let i = 0; present && i < count; i++) {
         const o = i * ANT_STRIDE;
-        if (ants[o + 4] === c) ids[found++] = ants[o + 7];
+        if (ants[o + 4] === shown.slot) ids[found++] = ants[o + 7];
       }
       const wanted = Math.min(KIND_SAMPLE, found);
       let got = 0;
@@ -215,21 +277,24 @@ export function createKinds(list, maxAnts) {
         for (let k = 0; k < samples.length; k++) samples[k][got] = genes[k];
         got++;
       }
-      const queen = present && world.readQueen?.(c, queenGenes) ? queenGenes : null;
+      const queen = present && world.readQueen?.(shown.slot, queenGenes) ? queenGenes : null;
       rows.forEach(({ colonies }, k) => {
-        const used = traitUsed(k, brains[c]);
+        const used = present && traitUsed(k, shown.brain);
         const spread = present && used ? traitSpread(samples[k].subarray(0, got), scratch) : null;
         const passed = present && used ? queenMark(queen, k) : null;
         const { bar, mark, off } = colonies[c];
         bar.classList.toggle("hidden", !spread);
         mark.classList.toggle("hidden", passed === null);
         off.classList.toggle("hidden", !present || used);
+        bar.style.background = mark.style.background = shown?.color ?? "";
+        const unused = `not used by ${pair && shown ? shown.name : "AB"[c]}`;
+        if (off.textContent !== unused) off.textContent = unused;
         if (spread) {
           bar.style.left = `${spread[0] * 100}%`;
           bar.style.width = `${(spread[1] - spread[0]) * 100}%`;
         }
         if (passed !== null) mark.style.left = `${passed * 100}%`;
-        const name = `colony ${"AB"[c]}`;
+        const name = shown?.name;
         if (present && !used) said[k].push(`not used by ${name}`);
         else if (spread) {
           const from = passed === null ? "" : ` (queen and mate ${passed.toFixed(2)})`;

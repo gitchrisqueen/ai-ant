@@ -2,10 +2,11 @@
 // know of each, and the line of counters for every colony that exists. Colour is never the only sign: every nest,
 // walking queen and line carries its colony number.
 
-import { NEST_RECORD_LEN, COLONY_SLOTS, STATS_LEN } from "./engine.js";
+import { NEST_RECORD_LEN, COLONY_SLOTS, STATS_LEN, FAMILY_RECORD_LEN, FAMILY_MAX } from "./engine.js";
 import { FED_WORDS, fedState } from "./hunger.js";
+import { familyRoot } from "./nest-kinds.js";
 
-const FOUNDING_KEY = 45;
+export const FOUNDING_KEY = 45;
 const WITH_WORKERS = 2;
 
 /** By slot. The first two are colonies A and B of the rest of the page. None is yellow: that is food. */
@@ -22,13 +23,26 @@ export function foundingOf(keys) {
   return keys[FOUNDING_KEY] === WITH_WORKERS;
 }
 
+/** By nest place: the shape in its scent and beside its line in the list of nests. */
+export const NEST_SHAPES = Object.freeze(["", "", "○", "△", "□", "◇", "=", "‖"]);
+
 const nestsBuf = new Float32Array(COLONY_SLOTS * NEST_RECORD_LEN);
 const statsBuf = new Float32Array(STATS_LEN);
+const familyBuf = new Float32Array(FAMILY_MAX * FAMILY_RECORD_LEN);
+
+// Each colony's mother, by number, from the record of every colony there has been
+function readMothers(world) {
+  const count = Math.min(world.readFamily?.(familyBuf) ?? 0, FAMILY_MAX);
+  const mothers = new Map();
+  for (let o = 0; o < count * FAMILY_RECORD_LEN; o += FAMILY_RECORD_LEN) mothers.set(familyBuf[o], familyBuf[o + 1]);
+  return mothers;
+}
 
 /** The colonies that exist, or null for a world without the key (and in the stand-in). */
 export function readColonies(world) {
   const count = world.readNests?.(nestsBuf) ?? 0;
   if (!count) return null;
+  const mothers = readMothers(world);
   return Array.from({ length: count }, (_, i) => {
     const at = i * NEST_RECORD_LEN;
     const slot = nestsBuf[at];
@@ -37,6 +51,7 @@ export function readColonies(world) {
       slot,
       number: nestsBuf[at + 1],
       mother: nestsBuf[at + 2],
+      family: familyRoot(nestsBuf[at + 1], mothers),
       walking: nestsBuf[at + 5] === 2,
       queenless: nestsBuf[at + 5] === 0,
       raising: nestsBuf[at + 9] > 0,
@@ -91,9 +106,12 @@ export function createColonyList(list) {
         item.style.borderLeftColor = color;
         const name = document.createElement("span");
         name.className = "colony-name";
-        name.textContent = `Nest ${colony.number}`;
+        const shape = NEST_SHAPES[colony.slot]; // the same shape as in its scent
+        name.textContent = shape ? `Nest ${colony.number} ${shape}` : `Nest ${colony.number}`;
         const note = document.createElement("span");
-        note.textContent = [fedWords[i], colonyNote(colony)].filter(Boolean).join(", ");
+        // Which nest it came from, and which nests are one family: those never fight
+        const kin = colony.family ? [colony.mother ? `from nest ${colony.mother}` : "", `family ${colony.family}`] : [];
+        note.textContent = [fedWords[i], colonyNote(colony), ...kin].filter(Boolean).join(", ");
         item.append(name, part(document, colony.ants, "ants"), part(document, colony.delivered, "food brought home"),
           part(document, colony.stored, "stored"), ...(war ? [part(document, lost[i], "fight deaths")] : []), note);
         return item;

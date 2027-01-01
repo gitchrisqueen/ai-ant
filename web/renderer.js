@@ -5,6 +5,7 @@ import { WORLD_W, WORLD_H, FIELD_W, FIELD_H, ANT_STRIDE, THING_STRIDE } from "./
 import { createProgram } from "./gl.js";
 import { createAntPass } from "./ants.js";
 import { createGroundPass } from "./ground.js";
+import { createNestScentPass, createNestScent2d } from "./nest-scent.js";
 import { createFoodPass, diamondReach, heapRadius, MAX_GRAINS } from "./food.js";
 import { createLabels } from "./labels.js";
 import { SECOND_FOOD } from "./harvest.js";
@@ -405,6 +406,7 @@ function createWebGL2Renderer(canvas, maxAnts) {
 
   const antPass = createAntPass(gl, maxAnts);
   const ground = createGroundPass(gl);
+  const nestScent = createNestScentPass(gl);
   const food = createFoodPass(gl, antPass.seedSheet);
   let dpr = 1;
 
@@ -479,6 +481,7 @@ function createWebGL2Renderer(canvas, maxAnts) {
       ground.draw(frame, colors, pxPerUnit, zoom, dpr);
 
       gl.enable(gl.BLEND);
+      nestScent.draw(frame, pxPerUnit, zoom);
 
       // 2. Walls, then upload the nests only when they differ
       wallPass.draw(wallScene(wallCache, frame, pal, pxPerUnit, dpr));
@@ -596,6 +599,7 @@ function createCanvas2DRenderer(canvas) {
     return sprite;
   }
 
+  const drawNestScent = createNestScent2d(canvas.ownerDocument);
   return {
     backend: "canvas2d",
     rendererInfo: "Canvas 2D software fallback",
@@ -692,6 +696,7 @@ function createCanvas2DRenderer(canvas) {
       ctx.imageSmoothingEnabled = true;
       const cell = WORLD_W / FIELD_W;
       ctx.drawImage(off, view.x / cell, view.y / cell, view.w / cell, view.h / cell, 0, 0, w, h);
+      drawNestScent(ctx, frame, w, h);
 
       ctx.save();
       ctx.scale(sx, sy);

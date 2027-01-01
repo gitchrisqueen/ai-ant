@@ -27,15 +27,16 @@ export const SETTINGS = {
   25: { lo: 0.25, hi: 1, first: true, missing: 0.25, startOnly: true },
   37: { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true },
   // The spiders: sensing range, then the seconds to the first visit and between visits (visits.js).
-  34: { lo: 10, hi: 300, first: true, missing: 70, startOnly: true },
-  35: { lo: 0, hi: 3600, whole: true, first: true, missing: 0, startOnly: true },
-  36: { lo: 0, hi: 3600, whole: true, first: true, missing: 0, startOnly: true },
-  // Two harvests (harvest.js). A command may swap the food that harms.
+  // These, 38, 40 and 45 may change in a running colony (live-keys.js).
+  34: { lo: 10, hi: 300, missing: 70 },
+  35: { lo: 0, hi: 3600, whole: true, missing: 0 },
+  36: { lo: 0, hi: 3600, whole: true, missing: 0 },
+  // Two harvests (harvest.js). A command may also swap the food that harms.
   38: { lo: 0, hi: 3, whole: true, missing: 0 },
   // The colonies at war (fights.js).
-  40: { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true },
+  40: { lo: 0, hi: 1, whole: true, missing: 0 },
   // A nest splits (founding.js). The engine takes 0 and 2.
-  45: { lo: 0, hi: 2, whole: true, first: true, missing: 0, startOnly: true },
+  45: { lo: 0, hi: 2, whole: true, missing: 0 },
 };
 
 /** The settings a new world starts with. Digging is not among them: it is the visitor's choice, added below. */
@@ -260,32 +261,4 @@ export function createCheck(engine, saved, size) {
       finish(false);
     },
   };
-}
-
-// The choices in Settings that only a restart brings in, by control: the name shown and the engine keys it sets
-const SPIDERS = { name: "Spiders", keys: [34, 35, 36] };
-export const RESTART_CHOICES = {
-  "check-harvest": { name: "Two harvests", keys: [38], onOff: true },
-  "check-war": { name: "War", keys: [40], onOff: true },
-  "check-founding": { name: "New nests", keys: [45], onOff: true },
-  "check-visits": SPIDERS, "slider-key-34": SPIDERS, "slider-key-35": SPIDERS, "slider-key-36": SPIDERS,
-};
-
-/**
- * What to say about the touched controls: those whose choice the running colony does not have yet, or "".
- * `running` holds the keys the colony started with, `wanted` those a restart would give it.
- */
-export function waitingLine(touched, running, wanted) {
-  const names = new Set();
-  for (const id of touched) {
-    const { name, keys, onOff } = RESTART_CHOICES[id];
-    if (!onOff) {
-      if (keys.some((key) => running[key] !== wanted[key])) names.add(name);
-      continue;
-    }
-    // Key 38 is 1 or 2 when it is on, so only whether it is there counts
-    const on = Boolean(wanted[keys[0]]);
-    if (on !== Boolean(running[keys[0]])) names.add(`${name} ${on ? "on" : "off"}`);
-  }
-  return names.size ? `Waits for a restart: ${[...names].join(", ")}.` : "";
 }

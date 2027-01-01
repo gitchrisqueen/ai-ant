@@ -1,0 +1,315 @@
+namespace antcore
+
+// Keys 34 to 36, 38, 40 and 45 set in a running world (docs/contract.md).
+
+// A world of `colonies` with `ants` places, one colony filled to `adults`, with keys 21, 31 and 32 on if `dig`.
+priv fn live_world(colonies: u32, adults: u32, dig: bool) -> Option<World> {
+    let w = world_new(7u32, 1024u32, 640u32, 2000u32, colonies, 0u32, 0u32)?
+    let ok = apply_set(mut w, 0u32, 8u32, adults.to_f32())
+    if dig {
+        ok = ok && apply_set(mut w, 0u32, 21u32, 1.0f32) && apply_set(mut w, 0u32, 31u32, 1.0f32)
+            && apply_set(mut w, 0u32, 32u32, 1.0f32)
+    }
+    if !ok { return .None }
+    .Some(move w)
+}
+
+priv fn live_run(mut w: World, ticks: u32) {
+    for _ in 0u32..ticks {
+        step_one_tick(mut w)
+    }
+}
+
+// Two colonies with their nests 64 units apart, all ants outside, no food, and war still off.
+priv fn near_world() -> Option<World> {
+    let w = world_new(11u32, 128u32, 128u32, 80u32, 2u32, 0u32, 0u32)?
+    let _ = apply_input(mut w, 3u32, 64.0f32, 64.0f32, 200.0f32)
+    let ok = apply_set(mut w, 0u32, 2u32, 0.0f32) && apply_set(mut w, 0u32, 8u32, 40.0f32)
+        && apply_set(mut w, 1u32, 8u32, 40.0f32) && apply_set(mut w, 0u32, 5u32, 1.0f32)
+        && apply_set(mut w, 1u32, 5u32, 1.0f32)
+    if !ok { return .None }
+    .Some(move w)
+}
+
+priv fn hurt_count(w: World) -> u32 {
+    let n = 0u32
+    for i in 0u64..w.alive.to_u64() {
+        if w.war.wound[i] > 0u16 { n += 1u32 }
+    }
+    n
+}
+
+test "live: war starts, stops and starts again in a running world" {
+    let .Some(w) = near_world() else { assert false; return }
+    let .Some(twin) = near_world() else { assert false; return }
+    let .Some(never) = near_world() else { assert false; return }
+    live_run(mut w, 100u32)
+    live_run(mut twin, 100u32)
+    live_run(mut never, 100u32)
+    assert compute_hash(w) == compute_hash(never)
+    let alive = w.alive
+    assert apply_set(mut w, 0u32, 40u32, 1.0f32) && apply_set(mut twin, 0u32, 40u32, 1.0f32)
+    assert w.war.on && w.alive == alive && compute_hash(w) != compute_hash(never)
+    live_run(mut w, 600u32)
+    live_run(mut twin, 600u32)
+    assert compute_hash(w) == compute_hash(twin)
+    assert hurt_count(w) > 0u32 || w.war.deaths[0] + w.war.deaths[1] > 0u32
+
+    let hurt = hurt_count(w)
+    let dead = [w.war.deaths[0], w.war.deaths[1]]
+    assert apply_set(mut w, 0u32, 40u32, 0.0f32)
+    assert !w.war.on && hurt_count(w) == hurt
+    for i in 0u64..w.alive.to_u64() {
+        assert w.war.intent[i] == WAR_NONE
+    }
+    // Healing takes 20 s in the nest, after the walk home.
+    live_run(mut w, 2400u32)
+    assert w.war.deaths[0] == dead[0] && w.war.deaths[1] == dead[1]
+    assert hurt_count(w) == 0u32
+    for i in 0u64..w.alive.to_u64() {
+        assert w.spider.fright[i] == 0u8 && w.spider.mood[i] == MOOD_CALM
+    }
+    assert food_gap(w) < 0.01f64
+
+    assert apply_set(mut w, 0u32, 40u32, 1.0f32)
+    live_run(mut w, 900u32)
+    assert w.war.deaths[0] + w.war.deaths[1] > dead[0] + dead[1] || hurt_count(w) > 0u32
+}
+
+test "live: war off leaves no ant frightened or hurt without a way home" {
+    let .Some(w) = near_world() else { assert false; return }
+    live_run(mut w, 10u32)
+    assert apply_set(mut w, 0u32, 40u32, 1.0f32)
+    step_one_tick(mut w)
+    w.war.wound[0] = 30u16
+    w.spider.fright[1] = 5u8
+    w.spider.frightened = false
+    assert apply_set(mut w, 0u32, 40u32, 0.0f32)
+    assert spider_active(w)
+    let id = w.ant_id[1]
+    live_run(mut w, 10u32)
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_id[i] == id { assert w.spider.fright[i] == 0u8 }
+    }
+}
+
+test "live: an ant that moves to a free slot keeps its fright after war is off" {
+    let .Some(w) = near_world() else { assert false; return }
+    live_run(mut w, 10u32)
+    assert apply_set(mut w, 0u32, 40u32, 1.0f32) && apply_set(mut w, 0u32, 40u32, 0.0f32)
+    let last = w.alive.to_u64() - 1u64
+    w.spider.fright[last] = 77u8
+    kill_ant_at(mut w, 0u64)
+    assert w.spider.fright[0] == 77u8 && w.spider.fright[last] == 0u8
+}
+
+test "live: two harvests start, stop and start again, and the books of each kind balance" {
+    let .Some(w) = live_world(2u32, 200u32, false) else { assert false; return }
+    let .Some(never) = live_world(2u32, 200u32, false) else { assert false; return }
+    live_run(mut w, 900u32)
+    live_run(mut never, 900u32)
+    let carried = 0u32
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_state[i] == STATE_CARRY { carried += 1u32 }
+    }
+    assert carried > 0u32
+    let alive = w.alive
+    let stores = w.food_stored[0] + w.food_stored[1]
+    assert apply_set(mut w, 0u32, 38u32, 1.0f32)
+    assert w.alive == alive && w.food_stored[0] + w.food_stored[1] == stores
+    assert compute_hash(w) != compute_hash(never)
+    assert w.harvest.stored1[0] == w.food_stored[0] * 0.5f64
+    assert kind_gap(w, 0u8) < 0.001f64 && kind_gap(w, 1u8) < 0.001f64
+    live_run(mut w, 900u32)
+    assert w.harvest.meals_good[0] + w.harvest.meals_bad[0] > 0u32
+    assert kind_gap(w, 0u8) < 0.01f64 && kind_gap(w, 1u8) < 0.01f64 && food_gap(w) < 0.01f64
+    assert apply_set(mut w, 0u32, 38u32, 3.0f32)
+    live_run(mut w, 100u32)
+    assert kind_gap(w, 1u8) < 0.01f64
+
+    let meals = w.harvest.meals_good[0]
+    assert apply_set(mut w, 0u32, 38u32, 0.0f32)
+    assert w.harvest.stored1[0] == 0.0f64 && w.harvest.added1 == 0.0f64 && w.harvest.eaten1 == 0.0f64
+    live_run(mut w, 600u32)
+    assert w.harvest.meals_good[0] == meals && w.harvest.stored1[0] == 0.0f64 && food_gap(w) < 0.01f64
+
+    assert apply_set(mut w, 0u32, 38u32, 2.0f32)
+    assert kind_gap(w, 0u8) < 0.01f64 && kind_gap(w, 1u8) < 0.001f64
+    live_run(mut w, 600u32)
+    assert w.harvest.meals_good[0] > meals
+    assert kind_gap(w, 0u8) < 0.01f64 && kind_gap(w, 1u8) < 0.01f64
+}
+
+test "live: founding switched on late keeps the ants, their scent and their nests" {
+    for colonies in 1u32..3u32 {
+        let .Some(w) = live_world(colonies, 200u32, true) else { assert false; return }
+        let .Some(never) = live_world(colonies, 200u32, true) else { assert false; return }
+        live_run(mut w, 300u32)
+        live_run(mut never, 300u32)
+        let alive = w.alive
+        let food = w.food_added - w.food_eaten - w.food_lost
+        let things = w.thing_count
+        let had = colonies.to_u64()
+        let scent = Vec.filled<f32>(had * 2u64 * w.plane_len, 0.0f32)
+        for i in 0u64..scent.len() {
+            scent[i] = w.field[i]
+        }
+        assert apply_set(mut w, 0u32, 45u32, 2.0f32)
+        assert w.alive == alive && w.thing_count == things && w.colonies == 8u32
+        assert w.food_added - w.food_eaten - w.food_lost == food && food_gap(w) < 0.01f64
+        for i in 0u64..scent.len() {
+            assert w.field[i] == scent[i]
+        }
+        for i in 0u64..had * NEST_CELLS {
+            assert w.dig.cell[i] == never.dig.cell[i] && w.dig.way[i] == never.dig.way[i]
+            assert w.dig.occ[i] == never.dig.occ[i] && w.dig.food[i] == never.dig.food[i]
+        }
+        for i in 0u64..had * NEST_COLS {
+            assert w.dig.pile[i] == never.dig.pile[i]
+        }
+        for i in 0u64..w.alive.to_u64() {
+            assert w.dig.ant_flags[i] == never.dig.ant_flags[i] && w.dig.ant_col[i] == never.dig.ant_col[i]
+        }
+        for c in 0u64..had {
+            assert w.found.used[c] && w.found.queen[c] == QUEEN_LAYING && w.found.round[c] == FIRST_ROUND
+            assert w.found.founded[c] == 0u32 && w.found.queen_ends[c] >= 300u32 + QUEEN_LIFE
+            assert w.dig.walkers[c] == never.dig.walkers[c]
+        }
+        assert !w.found.used[had] && w.nest_x[had] == NOWHERE && w.food_stored[had] == 0.0f64
+        assert compute_hash(w) != compute_hash(never)
+        live_run(mut w, 300u32)
+        assert food_gap(w) < 0.01f64 && w.alive + w.brood_count <= w.max_ants
+    }
+}
+
+// A colony of 400 with 500 food, run past the first round, with founding still off.
+priv fn late_world(colonies: u32, dig: bool) -> Option<World> {
+    let w = live_world(colonies, 400u32, dig)?
+    live_run(mut w, 60u32)
+    w.tick = FIRST_ROUND
+    w.food_stored[0] = 500.0f64
+    w.food_added += 300.0f64
+    .Some(move w)
+}
+
+priv fn nests_used(w: World) -> u32 {
+    let n = 0u32
+    for c in 0u64..SLOTS {
+        if w.found.used[c] { n += 1u32 }
+    }
+    n
+}
+
+test "live: a nest splits after founding was switched on late, and the new nest digs in" {
+    for colonies in 1u32..3u32 {
+        let .Some(w) = late_world(colonies, true) else { assert false; return }
+        assert apply_set(mut w, 0u32, 45u32, 2.0f32)
+        step_one_tick(mut w)
+        assert w.found.raising[0] == RAISE_TICKS
+        w.found.raising[0] = 1u32
+        step_one_tick(mut w)
+        let c = colonies.to_u64()
+        assert w.found.used[c] && w.found.queen[c] == QUEEN_WALKING && w.found.left[c] >= PARTY_MIN
+        for _ in 0u32..4000u32 {
+            step_one_tick(mut w)
+            if w.found.queen[c] == QUEEN_LAYING { break }
+        }
+        assert w.found.queen[c] == QUEEN_LAYING
+        live_run(mut w, 300u32)
+        assert food_gap(w) < 0.01f64 && w.alive + w.brood_count <= w.max_ants
+    }
+}
+
+test "live: closed founding raises no queen and no queen dies, and opening again does" {
+    let .Some(w) = late_world(1u32, false) else { assert false; return }
+    let .Some(twin) = late_world(1u32, false) else { assert false; return }
+    assert apply_set(mut w, 0u32, 45u32, 2.0f32) && apply_set(mut twin, 0u32, 45u32, 2.0f32)
+    step_one_tick(mut w)
+    step_one_tick(mut twin)
+    assert w.found.raising[0] > 0u32
+    let alive = w.alive
+    assert apply_set(mut w, 0u32, 45u32, 0.0f32) && apply_set(mut twin, 0u32, 45u32, 0.0f32)
+    assert w.found.raising[0] == 0u32 && w.alive == alive && w.colonies == 8u32
+    w.found.queen_ends[0] = w.tick
+    twin.found.queen_ends[0] = twin.tick
+    live_run(mut w, 1500u32)
+    live_run(mut twin, 1500u32)
+    assert nests_used(w) == 1u32 && w.found.queen[0] == QUEEN_LAYING && w.found.raising[0] == 0u32
+    assert compute_hash(w) == compute_hash(twin)
+    // Setting it off twice changes nothing; on again gives the queen a new life.
+    let closed = compute_hash(w)
+    assert apply_set(mut w, 0u32, 45u32, 0.0f32) && compute_hash(w) == closed
+    assert apply_set(mut w, 0u32, 45u32, 2.0f32)
+    assert w.found.queen_ends[0] >= w.tick + QUEEN_LIFE && compute_hash(w) != closed
+    w.food_stored[0] = 500.0f64
+    step_one_tick(mut w)
+    assert w.found.raising[0] == RAISE_TICKS
+    w.found.raising[0] = 1u32
+    step_one_tick(mut w)
+    assert nests_used(w) == 2u32
+    // A queen on the walk finishes it after founding is closed.
+    assert apply_set(mut w, 0u32, 45u32, 0.0f32)
+    for _ in 0u32..4000u32 {
+        step_one_tick(mut w)
+        if w.found.queen[1] != QUEEN_WALKING { break }
+    }
+    assert w.found.queen[1] != QUEEN_WALKING
+}
+
+test "live: visits are counted from the tick key 35 was set" {
+    let .Some(w) = live_world(1u32, 20u32, false) else { assert false; return }
+    let .Some(never) = live_world(1u32, 20u32, false) else { assert false; return }
+    live_run(mut w, 100u32)
+    live_run(mut never, 100u32)
+    assert apply_set(mut w, 0u32, 36u32, 2.0f32) && apply_set(mut w, 0u32, 35u32, 1.0f32)
+    assert compute_hash(w) != compute_hash(never)
+    live_run(mut w, 30u32)
+    assert !w.spider.used
+    step_one_tick(mut w)
+    assert w.spider.count == 1u64
+    live_run(mut w, 59u32)
+    assert w.spider.count == 1u64
+    step_one_tick(mut w)
+    assert w.spider.count == 2u64
+    // Off: no more come, and those on the field stay.
+    assert apply_set(mut w, 0u32, 35u32, 0.0f32)
+    assert w.spider.count == 2u64
+    live_run(mut w, 240u32)
+    assert w.spider.count <= 2u64
+    let quiet = w.spider.count
+    assert apply_set(mut w, 0u32, 35u32, 1.0f32)
+    live_run(mut w, 31u32)
+    assert w.spider.count == quiet + 1u64
+}
+
+test "live: keys 34 to 36 set at 0 in a running world still mark the hash" {
+    let .Some(w) = live_world(1u32, 20u32, false) else { assert false; return }
+    live_run(mut w, 50u32)
+    let before = compute_hash(w)
+    assert apply_set(mut w, 0u32, 34u32, 120.0f32)
+    assert w.spider.seek == 120.0f32 && compute_hash(w) != before
+    assert apply_set(mut w, 0u32, 34u32, 70.0f32) && compute_hash(w) == before
+    assert apply_set(mut w, 0u32, 35u32, 0.0f32) && compute_hash(w) != before
+}
+
+test "live: keys 45, 38 and 40 switched on and off in every order" {
+    let keys: [u32; 3] = [45u32, 38u32, 40u32]
+    let on: [f32; 3] = [2.0f32, 1.0f32, 1.0f32]
+    let orders: [[u64; 3]; 6] = [[0u64, 1u64, 2u64], [0u64, 2u64, 1u64], [1u64, 0u64, 2u64], [1u64, 2u64, 0u64], [2u64, 0u64, 1u64], [2u64, 1u64, 0u64]]
+    for o in 0u64..6u64 {
+        let .Some(w) = late_world(2u32, false) else { assert false; return }
+        for round in 0u32..2u32 {
+            for k in 0u64..3u64 {
+                let at = orders[o][k]
+                assert apply_set(mut w, 0u32, keys[at], on[at])
+                live_run(mut w, 60u32)
+            }
+            for k in 0u64..3u64 {
+                let at = orders[o][k]
+                assert apply_set(mut w, 0u32, keys[at], 0.0f32)
+                live_run(mut w, 60u32)
+            }
+        }
+        assert food_gap(w) < 0.01f64 && w.alive + w.brood_count <= w.max_ants && w.alive > 0u32
+    }
+}

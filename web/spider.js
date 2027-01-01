@@ -158,6 +158,8 @@ export function createSpiderWatch({ line, said, maxAnts }) {
     /** A new world: whether spiders come by themselves there, and how far one senses. */
     expect(world, setup) {
       setups.set(world, setup);
+      const s = worlds.get(world);
+      if (s) s.range = setup.range;
     },
     /** A spider was just accepted by `world`. */
     released(world, tick) {

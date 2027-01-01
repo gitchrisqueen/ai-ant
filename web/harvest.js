@@ -62,12 +62,13 @@ export function colonyText(name, read, alive, share) {
 }
 
 /**
- * The controls and the panel. `swap(mode)` sends the new value of key 38; `restart()` starts a new colony.
+ * The controls and the panel. `swap(mode)` sends the new value of key 38. `choose(on)` turns the two foods on or
+ * off in the running colony, and answers false if the engine refused.
  */
-export function createHarvest(doc, { swap, restart }) {
+export function createHarvest(doc, { swap, choose }) {
   const byId = (id) => doc.getElementById(id);
   const choice = { on: false };
-  const on = byId("check-harvest"), again = byId("btn-harvest-restart");
+  const on = byId("check-harvest");
   const panel = byId("harvest-panel"), answer = byId("harvest-answer");
   const lines = [byId("harvest-line-0"), byId("harvest-line-1")];
   const read = new Float32Array(9);
@@ -85,9 +86,9 @@ export function createHarvest(doc, { swap, restart }) {
     answer.classList.toggle("is-said", Boolean(text));
   };
   on.addEventListener("change", () => {
-    choice.on = on.checked;
+    const wanted = on.checked;
+    if (choose?.(wanted) !== false) choice.on = wanted;
   });
-  again.addEventListener("click", restart);
   byId("btn-harvest-swap").addEventListener("click", () => {
     if (mode !== 1 && mode !== 2) return;
     note = SWAPPED; // before the swap, which reads the world again at once
@@ -100,7 +101,11 @@ export function createHarvest(doc, { swap, restart }) {
   return {
     keys: (seed) => harvestKeys(choice, seed),
     disable() {
-      on.disabled = again.disabled = true;
+      on.disabled = true;
+    },
+    /** Put the switch where the world is. The choice for a new colony stays the visitor's. */
+    show(two) {
+      on.checked = two;
     },
     /** The input kind of the Food tool: the chosen food while there are two, else `plain`. */
     foodKind(plain) {

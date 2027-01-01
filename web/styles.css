@@ -518,30 +518,6 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   font: 600 17px var(--font-serif);
 }
 
-.restart-needed {
-  display: flex;
-  flex-wrap: wrap;
-  flex-basis: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-}
-
-.restart-needed[hidden] {
-  display: none;
-}
-
-.restart-needed p {
-  flex: 1 1 11em;
-  margin: 0;
-}
-
-.restart-needed button {
-  flex: none;
-}
-
 .settings-foot {
   padding: 11px 14px;
 }
@@ -3255,4 +3231,18 @@ body:has(#link-status:not(:empty)) {
   font-size: 11px;
   line-height: 14px;
   color: var(--muted);
+}
+
+/* With new nests (key 45) the charts speak of nests, not of colonies A and B */
+.nest-legend,
+.by-nest .colony-legend {
+  display: none;
+}
+
+.by-nest .nest-legend {
+  display: block;
+}
+
+.nest-kinds select {
+  max-width: 100%;
 }

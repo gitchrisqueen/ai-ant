@@ -49,6 +49,8 @@ priv const NOWHERE: f32 = -10_000.0
 
 priv struct Found {
     mode: u32
+    // Key 45 was switched off in a running world: nests live on, but no queen is raised or dies of age.
+    closed: bool
     // Colonies at ant_new.
     start: u32
     // Founding draws only from here.
@@ -90,6 +92,7 @@ priv fn found_new(seed: u32, colonies: u32, brain0: u32, brain1: u32) -> Found {
     brain[0] = brain0
     Found {
         mode: FOUND_OFF
+        closed: false
         start: colonies
         rng: mix32(seed ^ 0xF0D1_5EEDu32)
         next_number: 1u32
@@ -172,10 +175,74 @@ priv fn resized(old: Vec<f32>, len: u64) -> Vec<f32> {
     out
 }
 
-// Key 45, only before the first step: 0 off, 2 a nest splits and a queen leaves with workers.
+// Makes the colonies of ant_new the first nests, each with a laying queen.
+priv fn found_enrol(mut w: World) {
+    for c in 0u64..w.found.start.to_u64() {
+        w.found.used[c] = true
+        w.found.number[c] = w.found.next_number
+        w.found.next_number += 1u32
+        w.found.queen[c] = QUEEN_LAYING
+        w.found.queen_ends[c] = queen_life(mut w)
+        w.found.round[c] = FIRST_ROUND
+        family_begin(mut w, c, 0u32, 0u32)
+    }
+}
+
+// Key 45 switched on in a running world: 8 slots, and what lives, its scent and its nests stay.
+priv fn found_open(mut w: World) {
+    w.colonies = SLOTS.to_u32()
+    w.found.mode = FOUND_WORKERS
+    let cells = SLOTS * 2u64 * w.plane_len
+    let field = resized(w.field, cells)
+    w.field = field
+    w.field_tmp = Vec.filled<f32>(cells, 0.0f32)
+    let genes = resized(w.founder_genes, SLOTS * GENES)
+    w.founder_genes = genes
+    let queens = resized(w.queen_genes, SLOTS * QUEEN_FLOATS)
+    w.queen_genes = queens
+    for c in w.found.start.to_u64()..SLOTS {
+        w.nest_x[c] = NOWHERE
+        w.nest_y[c] = NOWHERE
+        w.food_stored[c] = 0.0f64
+    }
+    w.found.path = Vec.filled<f32>(SLOTS * PATH_POINTS * 2u64, 0.0f32)
+    w.found.family = Vec.filled<f32>(FAMILY_MAX.to_u64() * FAMILY_FIELDS, 0.0f32)
+    w.found.next_number = 1u32
+    w.found.rng = mix32(w.seed ^ 0xF0D1_5EEDu32)
+    found_enrol(mut w)
+    // They have been there since the start.
+    for c in 0u64..w.found.start.to_u64() {
+        family_set(mut w, w.found.number[c], 3u64, 0.0f32)
+    }
+    if w.dig.mode != DIG_OFF { dig_grow(mut w, w.found.start.to_u64()) }
+}
+
+// Key 45 in a running world. Off closes founding: what is there stays. On opens it, or opens it again.
+priv fn found_switch(mut w: World, on: bool) {
+    if w.found.mode == FOUND_OFF {
+        if on { found_open(mut w) }
+        return
+    }
+    if w.found.closed != on { return }
+    w.found.closed = !on
+    for c in 0u64..SLOTS {
+        if !on {
+            w.found.raising[c] = 0u32
+        } else if w.found.used[c] && w.found.queen[c] == QUEEN_LAYING {
+            w.found.queen_ends[c] = queen_life(mut w)
+        }
+    }
+}
+
+// Key 45: 0 off, 2 a nest splits and a queen leaves with workers. Before the first step the world is built
+// afresh; later it is switched as it runs.
 priv fn found_set(mut w: World, value: f32) -> bool {
-    if w.tick != 0u32 || (value != 0.0f32 && value != 2.0f32) { return false }
+    if value != 0.0f32 && value != 2.0f32 { return false }
     let mode = value.to_u32()
+    if w.tick != 0u32 {
+        found_switch(mut w, mode != FOUND_OFF)
+        return true
+    }
     if mode == w.found.mode { return true }
     let slots = if mode == FOUND_OFF { w.found.start } else { SLOTS.to_u32() }
     w.colonies = slots
@@ -206,17 +273,7 @@ priv fn found_set(mut w: World, value: f32) -> bool {
     w.found.number = [0u32; 8]
     w.found.next_number = 1u32
     w.found.rng = mix32(w.seed ^ 0xF0D1_5EEDu32)
-    if on {
-        for c in 0u64..w.found.start.to_u64() {
-            w.found.used[c] = true
-            w.found.number[c] = w.found.next_number
-            w.found.next_number += 1u32
-            w.found.queen[c] = QUEEN_LAYING
-            w.found.queen_ends[c] = queen_life(mut w)
-            w.found.round[c] = FIRST_ROUND
-            family_begin(mut w, c, 0u32, 0u32)
-        }
-    }
+    if on { found_enrol(mut w) }
     // The nests under the ground are sized by the slots.
     if w.dig.mode != DIG_OFF {
         let dig = w.dig.mode
@@ -248,11 +305,11 @@ priv fn found_fade(mut w: World) {
     }
 }
 
-// The strongest food scent of any other colony at (x, y).
+// The strongest food scent of any nest of the other side at (x, y). A nest of the same family is not foreign.
 priv fn found_foreign(w: World, own: u64, x: f32, y: f32) -> f32 {
     let best = 0.0f32
     for c in 0u64..SLOTS {
-        if c == own || !w.found.used[c] { continue }
+        if !w.found.used[c] || w.war.side[c] == w.war.side[own] { continue }
         let v = sample_scent(w, c * 2u64 * w.plane_len, x, y)
         if v > best { best = v }
     }
@@ -770,7 +827,7 @@ priv fn found_tick(mut w: World, temp_rate: f32) {
             continue
         }
         if w.found.queen[c] != QUEEN_LAYING { continue }
-        if w.tick >= w.found.queen_ends[c] {
+        if !w.found.closed && w.tick >= w.found.queen_ends[c] {
             w.found.raising[c] = 0u32
             if adults[c] >= HEIR_ADULTS && w.food_stored[c] >= HEIR_STORE {
                 // A strong colony raises a daughter, who takes over.
@@ -802,7 +859,7 @@ priv fn found_tick(mut w: World, temp_rate: f32) {
                     w.found.raising[c] = 30u32
                 }
             }
-        } else if w.tick >= w.found.round[c] && adults[c] >= RAISE_ADULTS && w.food_stored[c] >= RAISE_STORE
+        } else if !w.found.closed && w.tick >= w.found.round[c] && adults[c] >= RAISE_ADULTS && w.food_stored[c] >= RAISE_STORE
             && free_slot(w) < SLOTS && w.found.next_number <= FAMILY_MAX
         {
             harvest_brood(mut w, c, QUEEN_COST)
@@ -862,6 +919,7 @@ priv fn read_family_into(w: World, mut out: [f32]) -> u32 {
 priv fn found_hash(w: World, seed: u64) -> u64 {
     let h = hash_u64(seed, 45u64)
     h = hash_u64(h, w.found.mode.to_u64())
+    if w.found.closed { h = hash_u64(h, 1u64) }
     h = hash_u64(h, w.found.rng.to_u64())
     h = hash_u64(h, w.found.next_number.to_u64())
     for c in 0u64..SLOTS {
