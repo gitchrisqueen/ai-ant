@@ -65,13 +65,13 @@
       <div class="what-grid">
         <div class="what-words">
           <h2 id="what">What is it?</h2>
-          <p>A small pretend world where ants find food and carry it home, leaving scent for others to follow. In each colony one queen lays every egg. Workers never breed.</p>
+          <p>A small pretend world where ants find food and carry it home, leaving scent for others to follow. In each nest one queen lays every egg. Workers never breed.</p>
         </div>
         <figure class="labelled">
           <div class="labelled-frame">
             <picture>
               <source media="(prefers-color-scheme: dark)" srcset="{{FIELD_DARK_SET}}" sizes="(min-width: 960px) 610px, calc(100vw - 32px)">
-              <img src="./media/field-light.webp" srcset="{{FIELD_LIGHT_SET}}" sizes="(min-width: 960px) 610px, calc(100vw - 32px)" width="1280" height="799" loading="lazy" alt="The field from above: colony A in orange on the left and colony B in blue on the right, with nests, scent trails leading to yellow heaps of food, and a grey stone wall beside a trail of colony A, between two heaps of food.">
+              <img src="./media/field-light.webp" srcset="{{FIELD_LIGHT_SET}}" sizes="(min-width: 960px) 610px, calc(100vw - 32px)" width="1280" height="799" loading="lazy" alt="The field from above: colony A in orange on the left and colony B in blue on the right, with nests, scent trails leading to yellow heaps of food, and a grey stone wall between the two nests.">
             </picture>
             <span class="labelled-label at-nest" aria-hidden="true">Nest A</span>
             <span class="labelled-label at-wall" aria-hidden="true">Wall</span>
@@ -81,6 +81,24 @@
           <figcaption>From a real run. Colony A is orange, colony B is blue.</figcaption>
         </figure>
       </div>
+    </section>
+
+    <section aria-labelledby="nest">
+      <h2 id="nest">Look under the ground</h2>
+      <p>The ants dig their own nest. They carry food down the tunnels and store it there. You can watch it flat, or turn it in 3D.</p>
+      <figure class="pair">
+        <div>
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="./media/nest-flat-dark.webp">
+            <img src="./media/nest-flat-light.webp" width="1040" height="822" loading="lazy" alt="A cut through the soil under two hills of dug sand. A shaft leads to a wide room full of yellow seeds. From there dark tunnels branch down and out, with ants in them.">
+          </picture>
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="./media/nest-3d-dark.webp">
+            <img src="./media/nest-3d-light.webp" width="1040" height="822" loading="lazy" alt="The same nest in 3D: a framed slab of soil, seen a little from the side, with the tunnels cut into it.">
+          </picture>
+        </div>
+        <figcaption>One nest after 9 minutes, flat and in 3D. The ants dug all of it but the shaft and the first room.</figcaption>
+      </figure>
     </section>
 
     <section aria-labelledby="try">
@@ -104,26 +122,69 @@
         <figure class="card">
           <picture>
             <source media="(prefers-color-scheme: dark)" srcset="./media/compare-dark.webp">
-            <img src="./media/compare-light.webp" width="{{COMPARE_W}}" height="{{COMPARE_H}}" loading="lazy" alt="The colony panel: colony A runs on Rules, colony B runs on Neural network, and each shows its own ant, food and brood counts.">
+            <img src="./media/compare-light.webp" width="{{COMPARE_W}}" height="{{COMPARE_H}}" alt="The colony panel: colony A runs on Rules, colony B runs on Neural network, and each shows its own ant, food and brood counts.">
           </picture>
           <figcaption><strong>Compare two brains.</strong> Hand-written rules against a tiny neural network.</figcaption>
         </figure>
         <figure class="card">
           <picture>
             <source media="(prefers-color-scheme: dark)" srcset="./media/close-dark.webp">
-            <img src="./media/close-light.webp" width="800" height="499" loading="lazy" alt="A close view of a trail: each ant has a head, body and six legs, and several carry a seed.">
+            <img src="./media/close-light.webp" width="800" height="499" alt="A close view of a trail: each ant has a head, body and six legs, and several carry a seed.">
           </picture>
           <figcaption><strong>Zoom in.</strong> Pinch or scroll to see single ants.</figcaption>
         </figure>
         <figure class="card">
           <picture>
             <source media="(prefers-color-scheme: dark)" srcset="./media/arena-dark.webp">
-            <img src="./media/arena-light.webp" width="{{ARENA_W}}" height="{{ARENA_H}}" loading="lazy" alt="The Arena: a choice of two colony setups, a seed number, a match length and a Run match button.">
+            <img src="./media/arena-light.webp" width="{{ARENA_W}}" height="{{ARENA_H}}" alt="The Arena: a Watch match button, a choice of world that says Meadow, and two buttons, Play four rounds and Play all four worlds.">
           </picture>
-          <figcaption><strong>Run an Arena match.</strong> Same map, same result every time.</figcaption>
+          <figcaption><strong>Watch an Arena match.</strong> Two setups, four worlds. The same match ends the same way every time.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section aria-labelledby="harder">
+      <div class="what-grid">
+        <div>
+          <h2 id="harder">Make life harder</h2>
+          <ul class="harder" role="list">
+            <li><strong>Spiders</strong> come by themselves, the first after 3 minutes. Enough ants together can kill one.</li>
+            <li><strong>War</strong> lets the ants of two colonies fight.</li>
+            <li><strong>Two harvests</strong> makes one of two foods harmful.</li>
+            <li><strong>New nests</strong> lets a strong nest split in two.</li>
+          </ul>
+          <p class="small">The last three are off until you turn them on in Settings and restart the colony.</p>
+        </div>
+        <figure>
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="./media/trouble-dark.webp">
+            <img src="./media/trouble-light.webp" width="800" height="500" alt="A large spider in a ring, close to nest A and a heap of seeds. Two ants hold on to it, and more ants at the nest are marked with small arrows.">
+          </picture>
+          <figcaption>A spider near nest A, held by two ants. From a real run, zoomed in.</figcaption>
         </figure>
       </div>
       <p class="actions"><a class="button primary" href="./simulation/">Start the simulation</a></p>
+    </section>
+
+    <section aria-labelledby="league">
+      <div class="league">
+        <div>
+          <h2 id="league">Can you build a better colony?</h2>
+          <p>A setup is one colony with its settings. In the league every setup plays every other, and each one also runs five tasks against the clock.</p>
+          <p>{{ENTRIES_NOTE}} Send yours.</p>
+          <p class="actions"><a class="button" href="{{BLOB}}/CONTRIBUTING.md#arena-entries" data-usage="entry guide opened">How to enter</a></p>
+        </div>
+        <div>
+          <table>
+            <caption>Fastest at each task, {{LEAGUE_DATE}}</caption>
+            <thead><tr><th scope="col">Task</th><th scope="col">Fastest</th><th scope="col">Seconds</th></tr></thead>
+            <tbody>
+{{TASK_ROWS}}
+            </tbody>
+          </table>
+          <p><a class="tap" href="{{BLOB}}/arena/league/STANDINGS.md">All places, and who wins the most matches</a></p>
+        </div>
+      </div>
     </section>
 
     <section aria-labelledby="interesting">
@@ -145,6 +206,10 @@
         </ul>
       </details>
       <p><a class="tap" href="{{BLOB}}/scenarios/scenarios.mjs">How each test decides</a></p>
+
+      <h3>Asked, and not found</h3>
+      <p>We asked four language models to write a colony’s rules in advance, for worlds they had not seen. We wrote down three claims first. None of them holds for all four models.</p>
+      <p><a class="tap" href="{{BLOB}}/docs/research/main-run.md">The result, with every answer</a></p>
     </section>
 
     <section aria-labelledby="made">
@@ -173,11 +238,12 @@
     </section>
 
     <section aria-labelledby="join">
-      <h2 id="join">Join in</h2>
+      <h2 id="join">Try it, and tell us</h2>
+      <p>This is a prototype, and testers help most. Play with it on your own phone or computer. If something looks wrong, open an issue.</p>
       <ul class="join" role="list">
-        <li><a href="{{REPO}}/issues">Report a problem</a></li>
-        <li><a href="{{BLOB}}/arena/README.md" data-usage="entry guide opened">Write an Arena setup</a></li>
-        <li><a href="{{BLOB}}/docs/design.md">Designs not built yet</a></li>
+        <li><a href="{{REPO}}/issues/new/choose">Tell us what breaks or what you miss</a></li>
+        <li><a href="{{BLOB}}/docs/settings.md">What every setting does</a></li>
+        <li><a href="{{BLOB}}/docs/README.md">All documents: what is built, and what is an idea</a></li>
       </ul>
       <p class="actions"><a class="button primary" href="./simulation/">Start the simulation</a></p>
     </section>

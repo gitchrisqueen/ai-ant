@@ -3,10 +3,10 @@
 // Run it again on a machine with a graphics card to replace the software-drawn captures.
 //
 //   ./dev site && nice -n 15 node web/home/capture.mjs
-//   node web/home/capture.mjs --page path/to/ai-ant.html --only stills,video,social
+//   node web/home/capture.mjs --page path/to/ai-ant.html --only stills,arena,nest,trouble,video,social
 //
 // Needs Playwright with Chrome or Chromium, and ffmpeg for the recording. Neither is needed to build
-// the site: the results are committed in web/home/media/.
+// the site: the results are committed in web/home/media/, and the README's in docs/images/.
 // --out DIR writes everything to DIR instead, to try the script without replacing the committed files.
 // --seconds N sets the length of the recording (6).
 // PLAYWRIGHT names the Playwright package if Node cannot find it. CHROME_CHANNEL="" uses its Chromium.
@@ -27,10 +27,11 @@ const arg = (name, fallback) => {
 };
 const out = arg("out", "");
 const MEDIA = out ? resolve(out) : join(HERE, "media");
-const PREVIEW = out ? join(MEDIA, "social-preview.png") : join(ROOT, "docs", "images", "social-preview.png");
+const IMAGES = out ? MEDIA : join(ROOT, "docs", "images");
+const PREVIEW = join(IMAGES, "social-preview.png");
 const SECONDS = Number(arg("seconds", "6"));
 const source = arg("page", join(ROOT, "build", "ai-ant.html"));
-const only = arg("only", "stills,video,social").split(",");
+const only = arg("only", "stills,arena,nest,trouble,video,social").split(",");
 // ?draw=webgl asks for the sprite renderer even where the graphics are drawn in software.
 const url = `${/^https?:|^file:/.test(source) ? source : pathToFileURL(resolve(source)).href}?draw=webgl`;
 
@@ -46,8 +47,8 @@ mkdirSync(MEDIA, { recursive: true });
 const work = mkdtempSync(join(tmpdir(), "ai-ant-capture-"));
 const report = [];
 
-function save(name, bytes) {
-  writeFileSync(join(MEDIA, name), bytes);
+function save(name, bytes, folder = MEDIA) {
+  writeFileSync(join(folder, name), bytes);
   report.push(`${name}  ${bytes.length} bytes`);
 }
 
@@ -74,6 +75,34 @@ async function encode(png, { width, shape, type = "image/webp", quality = 0.8 } 
       return canvas.toDataURL(t, q);
     },
     [`data:image/png;base64,${png.toString("base64")}`, width, shape, type, quality],
+  );
+  return Buffer.from(data.split(",")[1], "base64");
+}
+
+// Two pictures of one height side by side, with a clear gap of `gap` pixels.
+async function beside(pngs, { width, gap = 20, quality = 0.8 }) {
+  const data = await encoder.evaluate(
+    async ([sources, w, space, q]) => {
+      const pictures = await Promise.all(sources.map(async (src) => {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        return img;
+      }));
+      const scale = (w - space * (pictures.length - 1)) / pictures.reduce((n, img) => n + img.naturalWidth, 0);
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = Math.round(Math.min(...pictures.map((img) => img.naturalHeight)) * scale);
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingQuality = "high";
+      let x = 0;
+      for (const img of pictures) {
+        ctx.drawImage(img, Math.round(x), 0, Math.round(img.naturalWidth * scale), Math.round(img.naturalHeight * scale));
+        x += img.naturalWidth * scale + space;
+      }
+      return canvas.toDataURL("image/webp", q);
+    },
+    [pngs.map((png) => `data:image/png;base64,${png.toString("base64")}`), width, gap, quality],
   );
   return Buffer.from(data.split(",")[1], "base64");
 }
@@ -130,7 +159,8 @@ async function zoom(page, px, py, factor) {
   const fixed = (p) => (p - 0.5 / factor) / (1 - 1 / factor);
   await page.mouse.move(...(await at(page, fixed(px), fixed(py))));
   await page.keyboard.down("Control");
-  await page.mouse.wheel(0, -100 * Math.log(factor));
+  // The page takes at most 120 pixels from one turn of the wheel
+  for (let left = 100 * Math.log(factor); left > 0; left -= 100) await page.mouse.wheel(0, -Math.min(left, 100));
   await page.keyboard.up("Control");
   await page.mouse.move(2, 2);
   await page.addStyleTag({ content: "#overview, #field-cursor { display: none !important; }" });
@@ -152,6 +182,7 @@ async function stills(theme) {
   save(`field-${theme}-2080.webp`, await encode(field, { width: 2080, quality: 0.6 }));
   save(`field-${theme}.webp`, await encode(field, { width: 1280, quality: 0.72 }));
   save(`field-${theme}-640.webp`, await encode(field, { width: 640, quality: 0.72 }));
+  save(`colony-${theme}.webp`, await encode(field, { width: 1600, quality: 0.72 }), IMAGES);
 
   await heroView(page);
   const hero = await shot(page, "#colony-canvas");
@@ -167,10 +198,13 @@ async function stills(theme) {
   // Closer still, for the zoom example.
   await page.click("#btn-zoom-reset");
   await zoom(page, 0.73, 0.66, 4.5);
-  save(`close-${theme}.webp`, await encode(await shot(page, "#colony-canvas"), { width: 800, quality: 0.72 }));
+  const close = await shot(page, "#colony-canvas");
+  save(`close-${theme}.webp`, await encode(close, { width: 800, quality: 0.72 }));
+  save(`colony-close-${theme}.webp`, await encode(close, { width: 1600, quality: 0.72 }), IMAGES);
 
   // Colony A's card down to colony B's first counts, in a window narrow enough for the text to stay
   // readable on a phone. The page shows this picture in a 4:3 box, so it is taken in that shape.
+  await page.click("#btn-settings");
   await page.setViewportSize({ width: 300, height: 1000 });
   await page.clock.runFor(500);
   const cards = page.locator(".colony-block");
@@ -180,16 +214,70 @@ async function stills(theme) {
   report.push(`compare: card ${a.width}x${a.height}, colony B's row ends at ${b.y + b.height - a.y} of ${clip.height}`);
   if (b.y + b.height > clip.y + clip.height) throw new Error("Colony B's brain is outside the compare picture.");
   save(`compare-${theme}.webp`, await encode(await page.screenshot({ clip, animations: "disabled" }), { quality: 0.86 }));
-
-  // The two entries and the button, without the JSON boxes between them.
-  await page.click('[data-mode="arena"]');
-  await page.locator("#arena-controls").waitFor({ state: "visible" });
-  await page.setViewportSize({ width: 420, height: 1000 });
-  await page.addStyleTag({ content: "#arena-controls textarea, #arena-controls .arena-grid p { display: none; }" });
-  await page.clock.runFor(500);
-  save(`arena-${theme}.webp`, await encode(await shot(page, "#arena-controls"), { shape: 4 / 3, quality: 0.82 }));
   await context.close();
 }
+
+// The top of the Arena's own panel: what the two colonies run on, the world, and the buttons that start a match.
+async function arena(theme) {
+  const { context, page } = await open(theme, 2);
+  await page.click('[data-mode="arena"]');
+  await page.locator("#arena-controls").waitFor({ state: "visible" });
+  // A narrow window and no paragraphs: on the page this picture is 300 pixels wide or less
+  await page.setViewportSize({ width: 380, height: 1000 });
+  await page.addStyleTag({ content: "#arena-controls p { display: none !important; }" });
+  await page.clock.runFor(500);
+  const box = await page.locator("#arena-controls").boundingBox();
+  const clip = { x: box.x - 8, y: box.y - 8, width: box.width + 16, height: (box.width + 16) * 0.75 };
+  save(`arena-${theme}.webp`, await encode(await page.screenshot({ clip, animations: "disabled" }), { width: 800, quality: 0.82 }));
+  await context.close();
+}
+
+// One nest after NEST_TICKS, flat and in 3D: what colony A's ants have dug by then.
+const NEST_TICKS = 16_200; // 9 simulated minutes
+async function nest(theme) {
+  const { context, page } = await open(theme, 2);
+  // No spider in this run: the picture is about the digging
+  await page.evaluate(() => {
+    const box = document.getElementById("check-visits");
+    box.checked = false;
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await page.evaluate((ticks) => window.__AI_ANT__.freezeAt(1155, ticks), NEST_TICKS);
+  // The nest view alone, large, without its zoom buttons
+  const size = { width: 1000, height: 640 };
+  await page.addStyleTag({ content: `#nest-panel .nest-frame { position: fixed; inset: 0 auto auto 0; z-index: 9999; border: 0;
+    width: ${size.width}px; height: ${size.height}px; } #nest-panel .nest-zoom { display: none !important; }` });
+  const views = [];
+  for (const mode of ["Flat", "3D"]) {
+    await page.locator("#nest-panel .nest-mode-btn", { hasText: mode }).click();
+    await page.clock.runFor(4000);
+    // Without the strip on the right, 190 pixels wide, which shows the rooms that are drawn from counts
+    views.push(await page.screenshot({ clip: { x: 0, y: 0, width: size.width - 190, height: size.height }, animations: "disabled" }));
+  }
+  report.push(`${theme} nest at tick ${(await info(page)).tick}`);
+  save(`nest-flat-${theme}.webp`, await encode(views[0], { width: 1040, quality: 0.66 }));
+  save(`nest-3d-${theme}.webp`, await encode(views[1], { width: 1040, quality: 0.66 }));
+  save(`nest-${theme}.webp`, await beside(views, { width: 1600, gap: 16, quality: 0.74 }), IMAGES);
+  await context.close();
+}
+
+// A spider on a trail of colony A, seen close.
+async function trouble(theme) {
+  const { context, page } = await open(theme, 2);
+  await page.click('[data-speed="16"]');
+  await untilTick(page, 2400);
+  await page.click('.tool-btn[data-tool="spider"]');
+  await page.mouse.click(...(await at(page, TROUBLE[0], TROUBLE[1])));
+  await page.click('.tool-btn[data-tool="inspect"]');
+  await page.click('[data-speed="1"]');
+  await untilTick(page, (await info(page)).tick + 45);
+  await page.click("#btn-pause");
+  await zoom(page, TROUBLE[0], TROUBLE[1], 3.5);
+  report.push(`${theme} spider at tick ${(await info(page)).tick}`);
+  save(`trouble-${theme}.webp`, await encode(await shot(page, "#colony-canvas"), { width: 800, quality: 0.72 }));
+  await context.close();
+}
+const TROUBLE = [0.27, 0.35];
 
 // A recording of the page at 1×. The page's clock is stepped by hand, so every frame is the real
 // drawing at the right moment however slow this machine draws it.
@@ -258,6 +346,9 @@ async function social() {
 try {
   for (const theme of ["light", "dark"]) {
     if (only.includes("stills")) await stills(theme);
+    if (only.includes("arena")) await arena(theme);
+    if (only.includes("nest")) await nest(theme);
+    if (only.includes("trouble")) await trouble(theme);
     if (only.includes("video")) await video(theme);
   }
   if (only.includes("social")) await social();
