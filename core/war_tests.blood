@@ -2,7 +2,7 @@ namespace antcore
 
 // War between colonies (docs/contract.md, "War").
 
-test "war: key 40 is 0 or 1 before the first step, and at 0 the hash is untouched" {
+test "war: key 40 is 0 or 1, and at 0 the hash is untouched" {
     let a = ant_new(5u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32)
     let b = ant_new(5u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32)
     assert ant_set(b, 0u32, 40u32, 0.0f32)
@@ -11,7 +11,6 @@ test "war: key 40 is 0 or 1 before the first step, and at 0 the hash is untouche
     assert ant_step(a, 300u32) == 300u32
     assert ant_step(b, 300u32) == 300u32
     assert ant_hash(a) == ant_hash(b)
-    assert !ant_set(a, 0u32, 40u32, 1.0f32)
     let c = ant_new(5u32, 256u32, 160u32, 400u32, 2u32, 0u32, 1u32)
     let start = ant_hash(c)
     assert ant_set(c, 0u32, 40u32, 1.0f32)

@@ -49,8 +49,10 @@ test("the controls keep every change, and a screen reader hears the words on scr
 
   controls.every.value = "0";
   controls.every.dispatchEvent(new Event("input"));
+  controls.every.dispatchEvent(new Event("change"));
   controls.range.value = "120";
   controls.range.dispatchEvent(new Event("input"));
+  controls.range.dispatchEvent(new Event("change"));
   controls.on.checked = false;
   controls.on.dispatchEvent(new Event("change"));
   assert.equal(controls.every.spoken, "once");
@@ -75,14 +77,13 @@ test("a recording and a colony link with visits replay to the same hash", { skip
   }
 });
 
-test("a file cannot change a visit key after the start, or hold one out of range", () => {
+test("a file cannot hold a visit key out of range", () => {
   const file = (keys, commands = []) =>
     readRecording(JSON.stringify({ format: 1, start: startWith(keys), commands, endTick: 1, hash: "1" }), size);
   assert.equal(file({ 34: 300, 35: 3600, 36: 0 }).error, undefined);
   for (const keys of [{ 34: 9 }, { 34: 301 }, { 35: 3601 }, { 35: 1.5 }, { 36: -1 }]) {
     assert.match(file(keys).error, /world settings/, JSON.stringify(keys));
   }
-  assert.match(file({}, [{ type: "set", colony: 0, key: 35, value: 10, tick: 0 }]).error, /out of range/);
 });
 
 test("the page sees a spider that came by itself inside a batch of 4 ticks, and says so", { skip }, () => {

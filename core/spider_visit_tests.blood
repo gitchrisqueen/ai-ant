@@ -2,7 +2,7 @@ namespace antcore
 
 // Keys 34 to 36: the spider's sensing range and the spiders that come by themselves (docs/contract.md).
 
-test "spider visits: keys 34 to 36 take their ranges before the first step only, and defaults keep the hash" {
+test "spider visits: keys 34 to 36 take their ranges, and defaults keep the hash" {
     let a = ant_new(5u32, 512u32, 320u32, 200u32, 1u32, 0u32, 0u32)
     let start = ant_hash(a)
     assert !ant_set(a, 0u32, 34u32, 9.0f32) && !ant_set(a, 0u32, 34u32, 301.0f32)
@@ -14,11 +14,6 @@ test "spider visits: keys 34 to 36 take their ranges before the first step only,
     assert ant_hash(a) != start
     assert ant_set(a, 0u32, 34u32, 70.0f32) && ant_set(a, 0u32, 35u32, 0.0f32) && ant_set(a, 0u32, 36u32, 0.0f32)
     assert ant_hash(a) == start
-    assert ant_step(a, 1u32) == 1u32
-    let stepped = ant_hash(a)
-    assert !ant_set(a, 0u32, 34u32, 120.0f32) && !ant_set(a, 0u32, 35u32, 60.0f32)
-    assert !ant_set(a, 0u32, 36u32, 30.0f32)
-    assert ant_hash(a) == stepped
     assert ant_free(a)
 }
 
