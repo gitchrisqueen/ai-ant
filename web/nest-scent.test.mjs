@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { FIELD_W, FIELD_H } from "./engine.js";
+import { spreadLabels } from "./charts.js";
 import { NEST_SHAPES } from "./founding.js";
 import { familyBrain, familyRoot, kindCaption, kindPair } from "./nest-kinds.js";
 import { composeNests, createNestScent } from "./nest-scent.js";
@@ -74,4 +75,13 @@ test("the trait chart shows a nest under its mother, the newest daughter until a
 test("the switches for war and new nests say that one family never fights", () => {
   const page = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   assert.equal(page.match(/Nests of one family never fight\./g).length, 2);
+});
+
+test("the numbers at the line ends never cover each other, and none leaves the chart", () => {
+  const ends = [3, 4, 5, 6].map((number) => ({ number, slot: number - 1, x: 400, y: 130 + number / 10 }));
+  const placed = spreadLabels([{ number: 1, slot: 0, x: 400, y: 60 }, ...ends], 130);
+  const ys = placed.map(({ y }) => y).sort((a, b) => a - b);
+  for (let i = 1; i < ys.length; i++) assert.ok(ys[i] - ys[i - 1] >= 11);
+  assert.ok(Math.max(...ys) <= 130);
+  assert.equal(placed.find(({ number }) => number === 1).y, 60);
 });

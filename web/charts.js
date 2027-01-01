@@ -140,6 +140,17 @@ export function drawPopulationChart(canvas, history, hasColony1, isDark) {
   }
 }
 
+/** Moves the numbers at the line ends up until none covers another. `floor` is the lowest place for one. */
+export function spreadLabels(ends, floor, gap = 11) {
+  const placed = [];
+  for (const end of [...ends].sort((a, b) => b.y - a.y || b.number - a.number)) {
+    let y = Math.min(end.y, floor);
+    for (const other of placed) if (Math.abs(other.x - end.x) < gap && y > other.y - gap) y = other.y - gap;
+    placed.push({ ...end, y });
+  }
+  return placed;
+}
+
 // With new nests: ants over time, one line for each nest in its colour, with its number at the end of the line
 function drawNestLines(ctx, history, w, h, pad, isDark) {
   const colors = COLONY_COLORS[isDark ? "dark" : "light"];
@@ -159,13 +170,18 @@ function drawNestLines(ctx, history, w, h, pad, isDark) {
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   ctx.lineWidth = 2;
+  const ends = [];
   for (const [number, { slot, points }] of lines) {
-    ctx.strokeStyle = ctx.fillStyle = colors[slot];
+    ctx.strokeStyle = colors[slot];
     ctx.beginPath();
     for (const [i, ants] of points) ctx.lineTo(x(i), y(ants));
     ctx.stroke();
     const [i, ants] = points[points.length - 1];
-    ctx.fillText(String(number), x(i) + 3, y(ants));
+    ends.push({ number, slot, x: x(i) + 3, y: y(ants) });
+  }
+  for (const end of spreadLabels(ends, h - pad.bottom)) {
+    ctx.fillStyle = colors[end.slot];
+    ctx.fillText(String(end.number), end.x, end.y);
   }
   ctx.fillStyle = isDark ? "#9da297" : "#625c51";
   ctx.textAlign = "right";

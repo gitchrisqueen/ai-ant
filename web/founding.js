@@ -111,7 +111,7 @@ export function createColonyList(list) {
         const note = document.createElement("span");
         // Which nest it came from, and which nests are one family: those never fight
         const kin = colony.family ? [colony.mother ? `from nest ${colony.mother}` : "", `family ${colony.family}`] : [];
-        note.textContent = [...kin, fedWords[i], colonyNote(colony)].filter(Boolean).join(", ");
+        note.textContent = [fedWords[i], colonyNote(colony), ...kin].filter(Boolean).join(", ");
         item.append(name, part(document, colony.ants, "ants"), part(document, colony.delivered, "food brought home"),
           part(document, colony.stored, "stored"), ...(war ? [part(document, lost[i], "fight deaths")] : []), note);
         return item;

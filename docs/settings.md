@@ -376,7 +376,7 @@ At 0, there is one food. At 1 or 2, there are two kinds of food and one of them 
 
 ### Colonies at war
 
-At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. An ant searching inside the other nest can carry food away from it. With one colony this does nothing. At 0, they all get well. Nests from one first nest never fight.
+At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. An ant searching inside the other nest can carry food away from it. With one colony this does nothing. At 0, they all get well. Nests that come from the same first nest never fight.
 
 - **Id:** `war`, key 40
 - **Range:** 0 to 1. It starts at 0.

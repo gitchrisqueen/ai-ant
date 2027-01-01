@@ -118,7 +118,7 @@ void main() {
 /** Marks keep their size on screen about the same while the view zooms. */
 const pitchAt = (zoom) => PITCH / Math.min(4, 2 ** Math.floor(Math.log2(Math.max(1, zoom)) + 1e-6));
 
-/** The WebGL pass, over the ground. Its textures use units 6 and 7, which no other pass does. */
+/** The WebGL pass, over the ground. Its textures use units 7 and 8, which no other pass does. */
 export function createNestScentPass(gl) {
   let made = null;
   let composed = "";
@@ -140,8 +140,8 @@ export function createNestScentPass(gl) {
       prog,
       u: uniforms(gl, prog, ["u_view", "u_paint", "u_top", "u_px", "u_pitch"]),
       vao: gl.createVertexArray(),
-      paint: texture(6, gl.RGBA8, gl.RGBA, gl.LINEAR),
-      top: texture(7, gl.R8, gl.RED, gl.NEAREST),
+      paint: texture(7, gl.RGBA8, gl.RGBA, gl.LINEAR),
+      top: texture(8, gl.R8, gl.RED, gl.NEAREST),
       rgba: new Uint8ClampedArray(CELLS * 4),
       cells: new Uint8Array(CELLS),
     };
@@ -152,23 +152,23 @@ export function createNestScentPass(gl) {
       if (!nestScent) return;
       made ??= make();
       const key = `${version} ${theme} ${scentMode}`;
-      gl.activeTexture(gl.TEXTURE6);
-      gl.bindTexture(gl.TEXTURE_2D, made.paint);
       gl.activeTexture(gl.TEXTURE7);
+      gl.bindTexture(gl.TEXTURE_2D, made.paint);
+      gl.activeTexture(gl.TEXTURE8);
       gl.bindTexture(gl.TEXTURE_2D, made.top);
       if (key !== composed) {
         composed = key;
         composeNests(nestScent, theme, made.rgba, made.cells);
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FIELD_W, FIELD_H, gl.RED, gl.UNSIGNED_BYTE, made.cells);
-        gl.activeTexture(gl.TEXTURE6);
+        gl.activeTexture(gl.TEXTURE7);
         const pixels = new Uint8Array(made.rgba.buffer);
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FIELD_W, FIELD_H, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       }
       gl.activeTexture(gl.TEXTURE0);
       gl.useProgram(made.prog);
       gl.bindVertexArray(made.vao);
-      gl.uniform1i(made.u.u_paint, 6);
-      gl.uniform1i(made.u.u_top, 7);
+      gl.uniform1i(made.u.u_paint, 7);
+      gl.uniform1i(made.u.u_top, 8);
       gl.uniform4f(made.u.u_view, view.x, view.y, view.w, view.h);
       gl.uniform1f(made.u.u_px, pxPerUnit);
       gl.uniform1f(made.u.u_pitch, pitchAt(zoom));
