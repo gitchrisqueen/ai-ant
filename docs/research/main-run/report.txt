@@ -1,0 +1,83 @@
+These numbers decide nothing. This is no ranking of models.
+
+End score of the blind answers on 144 hidden worlds. A refused reply counts 0
+
+model          answers  refused  mean   lowest  highest  gap    spread
+glm-5-4        15       0        997.4  929.0   1053.7   11.8%  38.7
+gpt-6-1-terra  15       0        925.8  872.1   958.5    9.0%   25.0
+kimi-k3-1-pro  15       0        966.0  887.7   1043.4   14.9%  38.8
+qwen3-8-2-4t   15       15       0.0    0.0     0.0      0.0%   0.0
+
+Other setups on the same worlds
+
+setup                         score here  score on the 3 seeds of its search
+everything at maximum         292.2
+random, the middle of 50      714.0
+default colony                994.2
+best fixed setup of a search  1065.9      1081.6
+best rule list of a search    1103.6      1099.0
+
+Place of the accepted blind answers: 0 is the middle random setup, 1 the better searched one
+
+model          lowest to highest  mean
+glm-5-4        0.55 to 0.87       0.73
+gpt-6-1-terra  0.41 to 0.63       0.54
+kimi-k3-1-pro  0.45 to 0.85       0.65
+qwen3-8-2-4t   none accepted
+
+Mean score on the 24 practice worlds. A refused reply counts 0
+
+model          answer 1  answer 2  answer 3  answer 4  refused, 1 to 4  how often each counts
+glm-5-4        993.1     964.8     1011.7    1016.8    0, 0, 0, 0       1: 3, 2: 4, 3: 4, 4: 4
+gpt-6-1-terra  919.7     941.0     928.6     951.9     0, 0, 0, 0       1: 1, 2: 3, 3: 3, 4: 8
+kimi-k3-1-pro  959.5     947.1     952.6     972.3     0, 0, 0, 0       1: 2, 2: 2, 3: 3, 4: 8
+qwen3-8-2-4t   0.0       1034.1    1037.7    1030.7    15, 0, 0, 0      1: 0, 2: 6, 3: 8, 4: 1
+
+The next three tables count a refused reply in a code fence by the setup inside the fence.
+
+Blind answers without rules, and copies of a published setup
+
+model          without rules  copies
+glm-5-4        0              0
+gpt-6-1-terra  0              0
+kimi-k3-1-pro  0              0
+qwen3-8-2-4t   0              0
+
+Body numbers and starting share in the blind answers, lowest to highest
+
+model          speed         scent         sense_distance  outside
+glm-5-4        0.55 to 0.75  1.20 to 1.50  0.50 to 0.70    0.50 to 0.65
+gpt-6-1-terra  0.70 to 0.70  0.70 to 0.80  0.80 to 1.00    0.60 to 0.70
+kimi-k3-1-pro  0.60 to 0.75  0.95 to 1.35  0.50 to 0.90    0.55 to 0.72
+qwen3-8-2-4t   0.45 to 0.65  0.85 to 2.00  0.30 to 0.60    0.50 to 0.60
+
+Mean seconds for each task, on the first 12 seeds of its world (rounds that reached the goal)
+
+model             Haul               Gather              Grow                New way            Lean times
+glm-5-4           78.0 (180 of 180)  147.9 (180 of 180)  159.3 (180 of 180)  72.1 (180 of 180)  125.4 (180 of 180)
+gpt-6-1-terra     72.5 (180 of 180)  142.2 (180 of 180)  202.9 (173 of 180)  95.6 (173 of 180)  105.2 (180 of 180)
+kimi-k3-1-pro     78.5 (180 of 180)  145.4 (180 of 180)  162.3 (180 of 180)  78.0 (179 of 180)  113.5 (180 of 180)
+qwen3-8-2-4t      79.3 (180 of 180)  150.0 (180 of 180)  134.6 (180 of 180)  79.7 (176 of 180)  117.1 (180 of 180)
+default colony    85.3 (12 of 12)    147.3 (12 of 12)    146.4 (12 of 12)    81.4 (12 of 12)    151.8 (12 of 12)
+best fixed setup  83.3 (12 of 12)    142.1 (12 of 12)    101.8 (12 of 12)    119.3 (9 of 12)    123.3 (12 of 12)
+
+Claim 1 once more, with the meal price at 0.5: blind answers against the best fixed setup of a new search
+
+model          mean   best fixed  difference  95% range           strict range
+glm-5-4        980.5  1062.3      -7.7%       -11.0% to -4.4%     -13.0% to -2.4%
+gpt-6-1-terra  900.2  1062.3      -15.3%      -18.9% to -11.6%    -21.1% to -9.4%
+kimi-k3-1-pro  956.5  1062.3      -10.0%      -13.0% to -6.9%     -14.8% to -5.1%
+qwen3-8-2-4t   0.0    1062.3      -100.0%     -100.0% to -100.0%  -100.0% to -100.0%
+
+If the code fence was cut from the refused blind replies. The plan forbids that, so it changes no verdict
+
+model         mean    lowest to highest  claim 1, strict range   claim 2, strict range
+qwen3-8-2-4t  1035.1  910.3 to 1115.3    -2.9% (-7.0% to +1.2%)  +12.1% (+8.7% to +15.6%)
+
+What the service reports, for all 60 calls of a model
+
+model          cost    tokens out  of them thinking  most in one call  answered by
+glm-5-4        $0.138  19350       1624              360               Doubleword, Friendli, InferenceNet, Inworld, Modal, Morph, Parasail, PrimaLabs, Reka, Wafer
+gpt-6-1-terra  $0.136  21378       2144              434               Azure
+kimi-k3-1-pro  $1.128  147730      127334            5998              DigitalOcean, Doubleword, InferenceNet, Morph, Parasail, PrimaLabs, Reka, Wafer
+qwen3-8-2-4t   $0.625  86958       67497             4339              Fireworks, Modal

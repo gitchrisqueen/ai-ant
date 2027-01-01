@@ -1,0 +1,45 @@
+{
+ "name": "kimi-k3-1-pro",
+ "answer": 14,
+ "status": "reply",
+ "modelAsked": "moonshotai/kimi-k3.1-pro",
+ "modelReported": "moonshotai/kimi-k3.1-pro",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:23:21.198Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1330,
+ "tokensOut": 605,
+ "price": {
+  "inPerMillion": 0.3,
+  "outPerMillion": 8
+ },
+ "costUsd": 0.006968,
+ "costIsUpperBound": false,
+ "durationMs": 2496,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798766601-t1P5RQnGTBQINLJgGiyc\",\"object\":\"chat.completion\",\"created\":1798766601,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"PrimaLabs\",\"system_fingerprint\":null,\"service_tier\":\"priority\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"frugal-trailblazers\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.65, \\\"scent\\\": 1.1, \\\"sense_distance\\\": 0.7 },\\n  \\\"start\\\": { \\\"outside\\\": 0.65 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.18\\\"], \\\"do\\\": { \\\"outside\\\": 0.35 }, \\\"for\\\": 10, \\\"why\\\": \\\"Keep enough nurses to protect the next generation.\\\" },\\n    { \\\"if\\\": [\\\"losses > 1\\\"], \\\"do\\\": { \\\"outside\\\": 0.35 }, \\\"for\\\": 20, \\\"why\\\": \\\"Reduce exposure and outside hunger when adults are dying early.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.65\\\"], \\\"do\\\": { \\\"outside\\\": 0.3 }, \\\"for\\\": 15, \\\"why\\\": \\\"Conserve food through shortages rather than starving far from home.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant > 1.8\\\"], \\\"do\\\": { \\\"outside\\\": 0.8 }, \\\"for\\\": 10, \\\"why\\\": \\\"Spend surplus reserves on intensive foraging while food is available.\\\" }\\n  ],\\n  \\\"why\\\": \\\"Efficient sensing and strong trails make each trip productive without the highest body costs. Forage aggressively with reserves, but preserve nurses and conserve energy during brood neglect, losses, or famine.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"I'll respond with only JSON, choose strategy. I should reason on the optimal design. Body speed scent sense. Outside adaptive. Perhaps speed .7 scent 1.2 sense .6; start .65, low stores reduce outside .3, hungry larvae .4, high stores .75, losses .35. Goal food adults longevity. Expensive meals, avoid starvation. Rules top priority. Want robust famine. Since fixed budget cheaper ants more count, speed/scent costly. Sense cheap useful. Speed .65 scent 1.1 sense .7 perhaps.\\n\\nRules:\\nif hungry_larvae > .18 outside .35 for 10 nursing\\nif store_per_ant < .65 outside .3 for 15 conserve\\nif losses > 1 outside .35 for 20 perhaps prevent starvation/exposure\\nif store_per_ant > 1.8 outside .8 for 10 exploit surplus\\nstart .65.\\n\\nPotential issue low store should increase outside to gather food, not reduce? Ants outside consume 2x, more trips but gather. If no stores famine, staying in conserves. Good. In normal starting 200 food/100 =2. high >1.8 sends .8, quickly gather. Body costly reduces starts, stores per ant larger, high triggers .8. Fine.\\n\\nPerhaps priority losses above low store. One or two why. Ensure response JSON only.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I'll respond with only JSON, choose strategy. I should reason on the optimal design. Body speed scent sense. Outside adaptive. Perhaps speed .7 scent 1.2 sense .6; start .65, low stores reduce outside .3, hungry larvae .4, high stores .75, losses .35. Goal food adults longevity. Expensive meals, avoid starvation. Rules top priority. Want robust famine. Since fixed budget cheaper ants more count, speed/scent costly. Sense cheap useful. Speed .65 scent 1.1 sense .7 perhaps.\\n\\nRules:\\nif hungry_larvae > .18 outside .35 for 10 nursing\\nif store_per_ant < .65 outside .3 for 15 conserve\\nif losses > 1 outside .35 for 20 perhaps prevent starvation/exposure\\nif store_per_ant > 1.8 outside .8 for 10 exploit surplus\\nstart .65.\\n\\nPotential issue low store should increase outside to gather food, not reduce? Ants outside consume 2x, more trips but gather. If no stores famine, staying in conserves. Good. In normal starting 200 food/100 =2. high >1.8 sends .8, quickly gather. Body costly reduces starts, stores per ant larger, high triggers .8. Fine.\\n\\nPerhaps priority losses above low store. One or two why. Ensure response JSON only.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1330,\"completion_tokens\":605,\"total_tokens\":1935,\"cost\":0.006968,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.006968,\"upstream_inference_prompt_cost\":0.002128,\"upstream_inference_completions_cost\":0.00484},\"completion_tokens_details\":{\"reasoning_tokens\":290,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:23:21.198Z",
+   "costUsd": 0.006968,
+   "durationMs": 2496,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ]
+}

@@ -1,0 +1,93 @@
+{
+ "name": "qwen3-8-2-4t",
+ "answer": 3,
+ "status": "reply",
+ "modelAsked": "qwen/qwen3.8-2.4t-a95b",
+ "modelReported": "qwen/qwen3.8-2.4t-a95b",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T02:10:22.005Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2574,
+ "tokensOut": 815,
+ "price": {
+  "inPerMillion": 2,
+  "outPerMillion": 6
+ },
+ "costUsd": 0.010038,
+ "costIsUpperBound": false,
+ "durationMs": 13023,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n\n         \n\n         \n\n         \n{\"id\":\"gen-1798769422-VdV0CZ9Gqg05O6wC4YeG\",\"object\":\"chat.completion\",\"created\":1798769422,\"model\":\"qwen/qwen3.8-2.4t-a95b\",\"provider\":\"Fireworks\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"scout-network\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.55, \\\"scent\\\": 1.1, \\\"sense_distance\\\": 0.7 },\\n  \\\"start\\\": { \\\"outside\\\": 0.65 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.35 }, \\\"for\\\": 15, \\\"why\\\": \\\"Pull nurses only when larvae are really starving\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant > 1.8\\\"], \\\"do\\\": { \\\"outside\\\": 0.75 }, \\\"for\\\": 10, \\\"why\\\": \\\"Maximize foraging when food is flowing well\\\" },\\n    { \\\"if\\\": [\\\"losses > 3\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 15, \\\"why\\\": \\\"Protect colony when ants are dying early\\\" }\\n  ],\\n  \\\"why\\\": \\\"Higher sense distance helps locate scattered heaps in Meadow and distant food in Far side. Slight scent boost improves trail coordination on small heaps.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"The new strategy scored 1058 average, up from 987. Let me analyze what worked and what didn't:\\n\\n- Meadow: 989 (was 1058) - worse\\n- Far side: 1158 (was 987) - much better\\n- Two routes: 978 (was 840) - better\\n- Feast and famine: 1109 (was 1061) - slightly better\\n\\nThe sense_distance increase to 0.6 and speed to 0.55 helped Far side and Two routes significantly. But Meadow got worse. \\n\\nLet me think about what to try next:\\n- Meadow has many small heaps around each nest. Higher sense_distance helps find nearby food. But maybe the scent trail is too weak at 1.0 for Meadow's scattered small heaps.\\n- Far side has big heaps along one edge. Higher sense_distance and speed help ants find and reach them.\\n- Two routes has walls and gaps. Higher sense helps find alternate paths.\\n- Feast and famine alternates between plenty and scarcity.\\n\\nMaybe I should try:\\n- Keep sense_distance at 0.6 (helped Far side and Two routes)\\n- Increase scent slightly to 1.1 to help with Meadow's scattered heaps\\n- Keep speed at 0.55\\n- Maybe adjust the outside ratio - Meadow might benefit from more foragers since food is close\\n\\nLet me also think about the rules. The Meadow drop might be because I removed the store_per_ant conservation rule. Or maybe the higher outside (0.65 vs 0.6) combined with less nursing is causing issues in Meadow where food is close but small.\\n\\nActually, Meadow has food close by, so maybe a higher outside ratio is fine there. The issue might be scent - with scent at 1.0 vs 1.2, trails are weaker and ants don't coordinate as well on small scattered heaps.\\n\\nLet me try:\\n- speed: 0.55\\n- scent: 1.1 (compromise between 1.0 and 1.2)\\n- sense_distance: 0.6\\n- start outside: 0.65\\n- Keep similar rules but maybe add back a store conservation rule for feast/famine\\n\\nOr maybe I should try pushing sense_distance even higher to 0.7 and see if that helps more worlds. The cost is \\\"a little more\\\" per ant so it's cheap.\\n\\nLet me try sense_distance 0.7, scent 1.1, speed 0.55.\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"The new strategy scored 1058 average, up from 987. Let me analyze what worked and what didn't:\\n\\n- Meadow: 989 (was 1058) - worse\\n- Far side: 1158 (was 987) - much better\\n- Two routes: 978 (was 840) - better\\n- Feast and famine: 1109 (was 1061) - slightly better\\n\\nThe sense_distance increase to 0.6 and speed to 0.55 helped Far side and Two routes significantly. But Meadow got worse. \\n\\nLet me think about what to try next:\\n- Meadow has many small heaps around each nest. Higher sense_distance helps find nearby food. But maybe the scent trail is too weak at 1.0 for Meadow's scattered small heaps.\\n- Far side has big heaps along one edge. Higher sense_distance and speed help ants find and reach them.\\n- Two routes has walls and gaps. Higher sense helps find alternate paths.\\n- Feast and famine alternates between plenty and scarcity.\\n\\nMaybe I should try:\\n- Keep sense_distance at 0.6 (helped Far side and Two routes)\\n- Increase scent slightly to 1.1 to help with Meadow's scattered heaps\\n- Keep speed at 0.55\\n- Maybe adjust the outside ratio - Meadow might benefit from more foragers since food is close\\n\\nLet me also think about the rules. The Meadow drop might be because I removed the store_per_ant conservation rule. Or maybe the higher outside (0.65 vs 0.6) combined with less nursing is causing issues in Meadow where food is close but small.\\n\\nActually, Meadow has food close by, so maybe a higher outside ratio is fine there. The issue might be scent - with scent at 1.0 vs 1.2, trails are weaker and ants don't coordinate as well on small scattered heaps.\\n\\nLet me try:\\n- speed: 0.55\\n- scent: 1.1 (compromise between 1.0 and 1.2)\\n- sense_distance: 0.6\\n- start outside: 0.65\\n- Keep similar rules but maybe add back a store conservation rule for feast/famine\\n\\nOr maybe I should try pushing sense_distance even higher to 0.7 and see if that helps more worlds. The cost is \\\"a little more\\\" per ant so it's cheap.\\n\\nLet me try sense_distance 0.7, scent 1.1, speed 0.55.\\n\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2574,\"completion_tokens\":815,\"total_tokens\":3389,\"cost\":0.006188,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":2200,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.006188,\"upstream_inference_prompt_cost\":0.001298,\"upstream_inference_completions_cost\":0.00489},\"completion_tokens_details\":{\"reasoning_tokens\":553,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T02:10:22.005Z",
+   "costUsd": 0.010038,
+   "durationMs": 13023,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 4,
+ "shown": {
+  "practice": 1058.319308264028,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 989. Far side: 1158. Two routes: 978. Feast and famine: 1109. Average: 1058.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 1032.202826824189,
+ "practiceWorlds": {
+  "meadow": 965.8774733225637,
+  "far-side": 1104.8470689559226,
+  "two-routes": 980.6188524511921,
+  "feast": 1077.467912567078
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

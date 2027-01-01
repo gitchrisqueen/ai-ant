@@ -1,0 +1,93 @@
+{
+ "name": "qwen3-8-2-4t",
+ "answer": 7,
+ "status": "reply",
+ "modelAsked": "qwen/qwen3.8-2.4t-a95b",
+ "modelReported": "qwen/qwen3.8-2.4t-a95b",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T02:52:58.457Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2189,
+ "tokensOut": 1001,
+ "price": {
+  "inPerMillion": 2,
+  "outPerMillion": 6
+ },
+ "costUsd": 0.010384,
+ "costIsUpperBound": false,
+ "durationMs": 5639,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n{\"id\":\"gen-1798771978-Q6O5uHevfm3XwhWQCIka\",\"object\":\"chat.completion\",\"created\":1798771978,\"model\":\"qwen/qwen3.8-2.4t-a95b\",\"provider\":\"Fireworks\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"trailblazers\\\",\\\"body\\\":{\\\"speed\\\":0.5,\\\"scent\\\":1.1,\\\"sense_distance\\\":0.65},\\\"start\\\":{\\\"outside\\\":0.65},\\\"nest\\\":[{\\\"if\\\":[\\\"losses > 3\\\"],\\\"do\\\":{\\\"outside\\\":0.35},\\\"for\\\":20,\\\"why\\\":\\\"Pull foragers home when adults are dying young to conserve the workforce\\\"},{\\\"if\\\":[\\\"hungry_larvae > 0.55\\\"],\\\"do\\\":{\\\"outside\\\":0.4},\\\"for\\\":12,\\\"why\\\":\\\"Shift ants inside to nurse larvae only when many are starving\\\"},{\\\"if\\\":[\\\"store_per_ant > 2.5\\\"],\\\"do\\\":{\\\"outside\\\":0.8},\\\"for\\\":20,\\\"why\\\":\\\"Reserves are high so send more foragers out to exploit available food\\\"},{\\\"if\\\":[\\\"income_per_ant < 0.5\\\",\\\"store_per_ant < 0.8\\\"],\\\"do\\\":{\\\"outside\\\":0.75},\\\"for\\\":15,\\\"why\\\":\\\"Food is scarce and income is low so push more ants out to search\\\"}],\\\"why\\\":\\\"Higher sense distance finds scattered nearby heaps in Meadow. Moderate scent avoids stale trails on small heaps. Rules keep more ants foraging by default and only pull them inside under real pressure.\\\"}\",\"refusal\":null,\"reasoning\":\"The current strategy scores 1032 average. Let me analyze where it's weak:\\n- Meadow: 969 (below default, needs improvement)\\n- Far side: 1078 (good)\\n- Two routes: 1015 (slightly above default)\\n- Feast and famine: 1065 (good)\\n\\nMeadow is the weakest. In Meadow, there are many small heaps around each nest, with new ones appearing every 8 seconds. This means food is close but scattered. The key here might be:\\n- Higher sense_distance to notice nearby small heaps\\n- Lower speed might be fine since food is close\\n- Strong scent might be less important since heaps are small and scattered\\n- Need more foragers outside since food is nearby\\n\\nLet me think about adjustments:\\n1. For Meadow, food is close and scattered. Higher sense_distance helps find nearby heaps. Speed matters less. Scent trails might be less useful for small heaps that get depleted quickly.\\n2. For Far side, food is far away. Speed and scent matter more.\\n3. For Two routes, the near gap closes after 80-120s, so early foraging is important, then adaptation.\\n4. For Feast and famine, need to exploit feast periods and conserve during famine.\\n\\nSince I need one strategy for all worlds, I need to balance. The current body (speed 0.55, scent 1.3, sense_distance 0.55) seems good for Far side and Feast but maybe not optimal for Meadow.\\n\\nLet me try:\\n- Increase sense_distance slightly (0.6-0.65) to help in Meadow find nearby heaps\\n- Maybe reduce scent slightly (1.1-1.2) since in Meadow small heaps deplete fast and trails become stale\\n- Keep speed moderate (0.5-0.55)\\n\\nFor rules, in Meadow the issue might be that we're pulling ants inside too aggressively. Let me adjust:\\n- The hungry_larvae threshold might be too low, pulling ants in when they should be foraging nearby food\\n- Maybe increase the threshold to 0.5 or 0.55\\n\\nAlso, the start outside of 0.6 might need to be higher for Meadow since food is close.\\n\\nLet me try a different approach:\\n- body: speed 0.5, scent 1.1, sense_distance 0.65\\n- start outside: 0.65\\n- Adjust rules to be less aggressive about pulling ants inside\\n\\nActually, let me think more carefully. The default colony gets about 1000. My Meadow score is 969, which is below default. The issue is likely:\\n1. Too few foragers (ants pulled inside too often)\\n2. Body not optimized for scattered nearby food\\n\\nLet me try:\\n- Higher sense_distance (0.65) to find nearby small heaps\\n- Moderate scent (1.0-1.2) - less important for small scattered heaps\\n- Moderate speed (0.5) - food is close in Meadow\\n- Higher default outside (0.65-0.7)\\n- Less aggressive nursing rules\\n\\nFor the rules:\\n- Only pull inside for hungry larvae when it's really bad (>0.55)\\n- Keep the losses rule but maybe threshold higher\\n- The store_per_ant > 2.5 rule pushing more outside is good\\n\\nLet me try this configuration:\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"The current strategy scores 1032 average. Let me analyze where it's weak:\\n- Meadow: 969 (below default, needs improvement)\\n- Far side: 1078 (good)\\n- Two routes: 1015 (slightly above default)\\n- Feast and famine: 1065 (good)\\n\\nMeadow is the weakest. In Meadow, there are many small heaps around each nest, with new ones appearing every 8 seconds. This means food is close but scattered. The key here might be:\\n- Higher sense_distance to notice nearby small heaps\\n- Lower speed might be fine since food is close\\n- Strong scent might be less important since heaps are small and scattered\\n- Need more foragers outside since food is nearby\\n\\nLet me think about adjustments:\\n1. For Meadow, food is close and scattered. Higher sense_distance helps find nearby heaps. Speed matters less. Scent trails might be less useful for small heaps that get depleted quickly.\\n2. For Far side, food is far away. Speed and scent matter more.\\n3. For Two routes, the near gap closes after 80-120s, so early foraging is important, then adaptation.\\n4. For Feast and famine, need to exploit feast periods and conserve during famine.\\n\\nSince I need one strategy for all worlds, I need to balance. The current body (speed 0.55, scent 1.3, sense_distance 0.55) seems good for Far side and Feast but maybe not optimal for Meadow.\\n\\nLet me try:\\n- Increase sense_distance slightly (0.6-0.65) to help in Meadow find nearby heaps\\n- Maybe reduce scent slightly (1.1-1.2) since in Meadow small heaps deplete fast and trails become stale\\n- Keep speed moderate (0.5-0.55)\\n\\nFor rules, in Meadow the issue might be that we're pulling ants inside too aggressively. Let me adjust:\\n- The hungry_larvae threshold might be too low, pulling ants in when they should be foraging nearby food\\n- Maybe increase the threshold to 0.5 or 0.55\\n\\nAlso, the start outside of 0.6 might need to be higher for Meadow since food is close.\\n\\nLet me try a different approach:\\n- body: speed 0.5, scent 1.1, sense_distance 0.65\\n- start outside: 0.65\\n- Adjust rules to be less aggressive about pulling ants inside\\n\\nActually, let me think more carefully. The default colony gets about 1000. My Meadow score is 969, which is below default. The issue is likely:\\n1. Too few foragers (ants pulled inside too often)\\n2. Body not optimized for scattered nearby food\\n\\nLet me try:\\n- Higher sense_distance (0.65) to find nearby small heaps\\n- Moderate scent (1.0-1.2) - less important for small scattered heaps\\n- Moderate speed (0.5) - food is close in Meadow\\n- Higher default outside (0.65-0.7)\\n- Less aggressive nursing rules\\n\\nFor the rules:\\n- Only pull inside for hungry larvae when it's really bad (>0.55)\\n- Keep the losses rule but maybe threshold higher\\n- The store_per_ant > 2.5 rule pushing more outside is good\\n\\nLet me try this configuration:\\n\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2189,\"completion_tokens\":1001,\"total_tokens\":3190,\"cost\":0.00723225,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1801,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.00723225,\"upstream_inference_prompt_cost\":0.00122625,\"upstream_inference_completions_cost\":0.006006},\"completion_tokens_details\":{\"reasoning_tokens\":742,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T02:52:58.457Z",
+   "costUsd": 0.010384,
+   "durationMs": 5639,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 3,
+ "shown": {
+  "practice": 1031.7912591365427,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 969. Far side: 1078. Two routes: 1015. Feast and famine: 1065. Average: 1032.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 997.7950058121261,
+ "practiceWorlds": {
+  "meadow": 939.1159050474483,
+  "far-side": 1102.8399787283781,
+  "two-routes": 900.1871885715873,
+  "feast": 1049.03695090109
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

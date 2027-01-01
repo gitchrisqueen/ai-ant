@@ -1,0 +1,93 @@
+{
+ "name": "qwen3-8-2-4t",
+ "answer": 4,
+ "status": "reply",
+ "modelAsked": "qwen/qwen3.8-2.4t-a95b",
+ "modelReported": "qwen/qwen3.8-2.4t-a95b",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T02:21:52.383Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2502,
+ "tokensOut": 1275,
+ "price": {
+  "inPerMillion": 2,
+  "outPerMillion": 6
+ },
+ "costUsd": 0.012654,
+ "costIsUpperBound": false,
+ "durationMs": 12594,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n\n         \n\n         \n\n         \n{\"id\":\"gen-1798770112-fa7UJlhBubqbDRLn9gpt\",\"object\":\"chat.completion\",\"created\":1798770112,\"model\":\"qwen/qwen3.8-2.4t-a95b\",\"provider\":\"Fireworks\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"trailblazers\\\",\\\"body\\\":{\\\"speed\\\":0.5,\\\"scent\\\":1.2,\\\"sense_distance\\\":0.5},\\\"start\\\":{\\\"outside\\\":0.55},\\\"nest\\\":[{\\\"if\\\":[\\\"store_per_ant < 0.3\\\"],\\\"do\\\":{\\\"outside\\\":0.7},\\\"for\\\":10,\\\"why\\\":\\\"Critical shortage: send more foragers out to find food\\\"},{\\\"if\\\":[\\\"hungry_larvae > 0.4\\\"],\\\"do\\\":{\\\"outside\\\":0.25},\\\"for\\\":15,\\\"why\\\":\\\"Larvae need nurses: pull ants home to protect brood\\\"},{\\\"if\\\":[\\\"income_per_ant > 1.5\\\"],\\\"do\\\":{\\\"outside\\\":0.65},\\\"for\\\":10,\\\"why\\\":\\\"Good trails active: push more ants out to exploit them\\\"},{\\\"if\\\":[\\\"income_per_ant < 0.4\\\"],\\\"do\\\":{\\\"outside\\\":0.4},\\\"for\\\":15,\\\"why\\\":\\\"Food scarce: conserve by keeping ants home where they eat slower\\\"}],\\\"why\\\":\\\"Balanced body with good scent and sense for finding small heaps. When income drops, stay conservative instead of panicking outward, which helps in Two routes after the gap closes.\\\"}\",\"refusal\":null,\"reasoning\":\"Let me analyze the results:\\n- First attempt: Average 1088 (Meadow: 1059, Far side: 1126, Two routes: 1003, Feast and famine: 1166)\\n- Second attempt: Average 1103 (Meadow: 1105, Far side: 1187, Two routes: 936, Feast and famine: 1185)\\n\\nThe second attempt improved overall but Two routes dropped significantly (1003 -> 936). The issue with Two routes is that the near gap closes after 80-120 seconds, leaving only small heaps near the nest. This means:\\n1. Early game: food is accessible through the near gap\\n2. Late game: only small heaps near nest remain\\n\\nThe problem might be that my \\\"income_per_ant < 0.5\\\" rule pushes too many ants outside when income drops (which happens when the gap closes), but those ants can't find food efficiently and just starve outside.\\n\\nLet me think about what would work better for Two routes:\\n- When the gap closes, income drops. We shouldn't panic and send everyone out.\\n- We need ants to be efficient with small heaps near the nest.\\n- Higher sense_distance might help find those small heaps.\\n\\nFor the body, let me think about tradeoffs:\\n- Speed: faster ants make more trips but cost more food. Starting with 100 ants at default, higher speed means fewer starting ants.\\n- Scent: helps trails form, crucial for exploiting food sources repeatedly.\\n- Sense_distance: helps find food and trails from farther away.\\n\\nMaybe I should:\\n1. Keep scent moderate-high for trail formation\\n2. Increase sense_distance to help find small heaps in Two routes\\n3. Keep speed moderate\\n4. Adjust rules to be less aggressive when income drops (don't panic-send ants out)\\n\\nLet me try:\\n- speed: 0.5 (slightly lower to save food, more starting ants)\\n- scent: 1.2 (good trail strength)\\n- sense_distance: 0.5 (better at finding small heaps and trails)\\n\\nRules:\\n1. Emergency food shortage - send more out\\n2. Hungry larvae - pull ants home to nurse\\n3. Instead of \\\"income_per_ant < 0.5 -> send more out\\\", maybe I should be more conservative. When income is low, it might mean food is scarce, and sending more ants out just wastes food on them being hungry outside.\\n4. When income is high, capitalize.\\n\\nActually, let me reconsider. The issue with Two routes might be:\\n- When the gap closes, foragers that were on the far side can't get back easily\\n- Or the ants sent out can't find the small heaps efficiently\\n\\nMaybe I should reduce the \\\"panic\\\" response to low income and instead focus on nursing (keeping population stable) when food is scarce.\\n\\nLet me try a different approach:\\n- Start with moderate outside (0.5)\\n- When store is very low, increase outside moderately (not too aggressively)\\n- When larvae are hungry, decrease outside\\n- When income is good, increase outside\\n- When losses are high, decrease outside (conservative)\\n\\nActually, let me think about what's different about Two routes. The near gap closes after 80-120 seconds. After that, only small heaps near the nest. So:\\n- First 80-120s: food is available through the gap (big heap in middle)\\n- After that: only small heaps near nest\\n\\nThe strategy should be:\\n- Early: exploit the middle heap aggressively\\n- Late: switch to conservative mode, forage nearby\\n\\nSince we can't see the clock, we need to use income_per_ant as a proxy. When income drops (gap closed), we should be more conservative.\\n\\nLet me try:\\n- speed: 0.5\\n- scent: 1.2  \\n- sense_distance: 0.5\\n\\nRules:\\n1. store_per_ant < 0.3 -> outside 0.7 (emergency)\\n2. hungry_larvae > 0.4 -> outside 0.3 (nurse)\\n3. income_per_ant > 1.5 -> outside 0.65 (capitalize on good trails)\\n4. income_per_ant < 0.4 -> outside 0.4 (food scarce, be conservative - don't waste ants outside getting hungry)\\n\\nThis should help Two routes because when the gap closes and income drops, we pull ants back instead of sending more out.\\n\\nLet me also think about whether the body changes help. Higher sense_distance (0.5) should help find small heaps near the nest in Two routes late game.\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"Let me analyze the results:\\n- First attempt: Average 1088 (Meadow: 1059, Far side: 1126, Two routes: 1003, Feast and famine: 1166)\\n- Second attempt: Average 1103 (Meadow: 1105, Far side: 1187, Two routes: 936, Feast and famine: 1185)\\n\\nThe second attempt improved overall but Two routes dropped significantly (1003 -> 936). The issue with Two routes is that the near gap closes after 80-120 seconds, leaving only small heaps near the nest. This means:\\n1. Early game: food is accessible through the near gap\\n2. Late game: only small heaps near nest remain\\n\\nThe problem might be that my \\\"income_per_ant < 0.5\\\" rule pushes too many ants outside when income drops (which happens when the gap closes), but those ants can't find food efficiently and just starve outside.\\n\\nLet me think about what would work better for Two routes:\\n- When the gap closes, income drops. We shouldn't panic and send everyone out.\\n- We need ants to be efficient with small heaps near the nest.\\n- Higher sense_distance might help find those small heaps.\\n\\nFor the body, let me think about tradeoffs:\\n- Speed: faster ants make more trips but cost more food. Starting with 100 ants at default, higher speed means fewer starting ants.\\n- Scent: helps trails form, crucial for exploiting food sources repeatedly.\\n- Sense_distance: helps find food and trails from farther away.\\n\\nMaybe I should:\\n1. Keep scent moderate-high for trail formation\\n2. Increase sense_distance to help find small heaps in Two routes\\n3. Keep speed moderate\\n4. Adjust rules to be less aggressive when income drops (don't panic-send ants out)\\n\\nLet me try:\\n- speed: 0.5 (slightly lower to save food, more starting ants)\\n- scent: 1.2 (good trail strength)\\n- sense_distance: 0.5 (better at finding small heaps and trails)\\n\\nRules:\\n1. Emergency food shortage - send more out\\n2. Hungry larvae - pull ants home to nurse\\n3. Instead of \\\"income_per_ant < 0.5 -> send more out\\\", maybe I should be more conservative. When income is low, it might mean food is scarce, and sending more ants out just wastes food on them being hungry outside.\\n4. When income is high, capitalize.\\n\\nActually, let me reconsider. The issue with Two routes might be:\\n- When the gap closes, foragers that were on the far side can't get back easily\\n- Or the ants sent out can't find the small heaps efficiently\\n\\nMaybe I should reduce the \\\"panic\\\" response to low income and instead focus on nursing (keeping population stable) when food is scarce.\\n\\nLet me try a different approach:\\n- Start with moderate outside (0.5)\\n- When store is very low, increase outside moderately (not too aggressively)\\n- When larvae are hungry, decrease outside\\n- When income is good, increase outside\\n- When losses are high, decrease outside (conservative)\\n\\nActually, let me think about what's different about Two routes. The near gap closes after 80-120 seconds. After that, only small heaps near the nest. So:\\n- First 80-120s: food is available through the gap (big heap in middle)\\n- After that: only small heaps near nest\\n\\nThe strategy should be:\\n- Early: exploit the middle heap aggressively\\n- Late: switch to conservative mode, forage nearby\\n\\nSince we can't see the clock, we need to use income_per_ant as a proxy. When income drops (gap closed), we should be more conservative.\\n\\nLet me try:\\n- speed: 0.5\\n- scent: 1.2  \\n- sense_distance: 0.5\\n\\nRules:\\n1. store_per_ant < 0.3 -> outside 0.7 (emergency)\\n2. hungry_larvae > 0.4 -> outside 0.3 (nurse)\\n3. income_per_ant > 1.5 -> outside 0.65 (capitalize on good trails)\\n4. income_per_ant < 0.4 -> outside 0.4 (food scarce, be conservative - don't waste ants outside getting hungry)\\n\\nThis should help Two routes because when the gap closes and income drops, we pull ants back instead of sending more out.\\n\\nLet me also think about whether the body changes help. Higher sense_distance (0.5) should help find small heaps near the nest in Two routes late game.\\n\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2502,\"completion_tokens\":1275,\"total_tokens\":3777,\"cost\":0.008923,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":2132,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.008923,\"upstream_inference_prompt_cost\":0.001273,\"upstream_inference_completions_cost\":0.00765},\"completion_tokens_details\":{\"reasoning_tokens\":1030,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T02:21:52.383Z",
+   "costUsd": 0.012654,
+   "durationMs": 12594,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 4,
+ "shown": {
+  "practice": 1103.0802587832748,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 1105. Far side: 1187. Two routes: 936. Feast and famine: 1185. Average: 1103.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 1068.9645419410483,
+ "practiceWorlds": {
+  "meadow": 1096.8831052984033,
+  "far-side": 1136.3433324781747,
+  "two-routes": 905.1652627309533,
+  "feast": 1137.4664672566626
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

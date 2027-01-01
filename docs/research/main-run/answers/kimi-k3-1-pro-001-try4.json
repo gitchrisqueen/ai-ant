@@ -1,0 +1,93 @@
+{
+ "name": "kimi-k3-1-pro",
+ "answer": 1,
+ "status": "reply",
+ "modelAsked": "moonshotai/kimi-k3.1-pro",
+ "modelReported": "moonshotai/kimi-k3.1-pro",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:43:58.752Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2654,
+ "tokensOut": 1297,
+ "price": {
+  "inPerMillion": 0.3,
+  "outPerMillion": 8
+ },
+ "costUsd": 0.011211533,
+ "costIsUpperBound": false,
+ "durationMs": 8388,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n\n         \n{\"id\":\"gen-1798767838-rsMb1tLXk7jRiG9bu9x0\",\"object\":\"chat.completion\",\"created\":1798767838,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"Morph\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"fast-lean-trails\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.68, \\\"scent\\\": 0.85, \\\"sense_distance\\\": 0.65 },\\n  \\\"start\\\": { \\\"outside\\\": 0.6 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"losses > 1\\\"], \\\"do\\\": { \\\"outside\\\": 0.38 }, \\\"for\\\": 20, \\\"why\\\": \\\"Protect hungry adults and restore nursing when early deaths begin.\\\" },\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.2\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 15, \\\"why\\\": \\\"Bring the colony back toward nursing before brood losses grow.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.6\\\"], \\\"do\\\": { \\\"outside\\\": 0.76 }, \\\"for\\\": 15, \\\"why\\\": \\\"Mount a strong food drive only when reserves become genuinely low.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant > 1.5\\\", \\\"store_per_ant > 1.2\\\"], \\\"do\\\": { \\\"outside\\\": 0.78 }, \\\"for\\\": 15, \\\"why\\\": \\\"Exploit proven abundance without permanently starving the nursery.\\\" }\\n  ],\\n  \\\"why\\\": \\\"Retaining high speed while using leaner trails should buy more adults without sacrificing long routes. Slightly more foraging and the established safeguards aim to improve nearby-food collection while protecting brood and reserves.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"Kimi should output JSON only. Should improve vs best 1009. Should reason optimization under noisy data. I have history:\\nA initial body .65 1.1 .55 start .62 thresholds larvae .22 store .7 income1.2/store1 foraging .82. Scores M919 F1101 T981 FF1012 avg1003.\\nB body .65 1 .6 start .58 thresholds .2 store .6 income1.5 store1.2 forage.78. Scores M909 F1102 T1002 FF1024 avg1009.\\nC body .58 .95 .75 same rules B. Scores M921 F1091 T926 FF1015 avg988. Regression worse esp routes.\\nI should respond perhaps revert B with tweaks to improve Meadow / two routes, preserve far. Should explore likely scoring mechanics. I need infer optimal body/rules. A/B close within noise. Should have one best submission perhaps variation targeted. I have unlimited perhaps 4? Should respond strategically.\\n\\nI need understand likely simulator evaluation: Food most, population average, old age share. Body cost more means initial adults less; high speed improves food; scent essential; sense distance. All one body. In world Meadow small heaps near nests, speed perhaps less useful; numbers cheaper better. Far side scent/speed beneficial. Two routes navigation perhaps sense useful? C had bad two routes likely variance, not necessarily body.\\n\\nCould try B body speed .65 scent .9 sense .6 start .6 and rules optimize. Goal best avg among all answers, current 1009 saved. New can be risky but best counts. I can test variants iteratively. Should use exact schema. I should not explain.\\n\\nPotential strategy pitfalls: rules starving store low condition store_per_ant <0.6 increases outside to .76 causing hunger outside and death, especially famine. Yet scores feast decent. Mortality rule losses>1 outside .38 for20 may oscillate and reduce food. Hungry larvae .2 at .4 reduces foragers. At start .58. Could simplify remove emergency store rule? Should reason.\\n\\nAnt simulator: More stored food queen more eggs, ant eating expensive. Body cheaper more numbers. Score composite against default. Foraging 58% likely. Default 100 adults and 200 food store per ant 2 initially. income typical .1-4.4. Body values likely cost formula; perhaps .65 speed and 1 scent and .6 sense expensive, initial adults around 70? Yet good Far side. Food strategy important.\\n\\nA to B: reduced scent .1, increased sense .05, lowered baseline outside .04, stricter rules. Avg +6 mostly Two routes +21 FF+12, Meadow -10, Far+1. Suggest B refinement slight. C cut speed .07 scent .05, sense +.15, worse 21; perhaps high speed key.\\n\\nTry body .7 speed, scent .9, sense .55 baseline .6? Could improve collection and population tradeoff. Should know body cost: speed high cost, scent high cost, sense little. .65/1/.6 perhaps okay. Speed .65 scent 1 sense .6 seems robust. Revert exact B could get different random sample average potentially >1009, but best of answers existing remains 1009, no gain. Should improve by tweak.\\n\\nCould alter start .60 compromise A/B. Rule thresholds perhaps original A more aggressive yields Meadow 919 still low. Meadow default difficult likely local many heaps means colony needs population/efficient gathering, less scent? Scent can overconcentrate and deplete small heaps, high scent useful far. Sense .6.\\n\\nMeadow scores all ~910-921 while other ~1000+. Could be inherent more rival competition / food small, costly meals; need lower outside for nursing to boost adults. B lower .58 but meadow worse 909 vs A919; C921 with cheaper body. Noise ~10-20. No clear.\\n\\nCould tune body speed .65 scent .85 sense .65 to cheaper ants and retain speed; scent at .85 sufficient? More adults helps all. C .58 speed harmed routes. Better keep speed and reduce scent. Try .68, .85, .65. Baseline .60. Rules B. This may yield balanced >. Current B saved.\\n\\nShould consider expected best. If body cost nonlinear, .65 speed expensive, scent 1 costly. .85 cuts costs. Scent trails strong enough. Far side high score may drop. Speed .68 maintains.\\n\\nPerhaps use sense .65. Start .6. Rules as B. I'll output one JSON. Could call name. Respond only.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"Kimi should output JSON only. Should improve vs best 1009. Should reason optimization under noisy data. I have history:\\nA initial body .65 1.1 .55 start .62 thresholds larvae .22 store .7 income1.2/store1 foraging .82. Scores M919 F1101 T981 FF1012 avg1003.\\nB body .65 1 .6 start .58 thresholds .2 store .6 income1.5 store1.2 forage.78. Scores M909 F1102 T1002 FF1024 avg1009.\\nC body .58 .95 .75 same rules B. Scores M921 F1091 T926 FF1015 avg988. Regression worse esp routes.\\nI should respond perhaps revert B with tweaks to improve Meadow / two routes, preserve far. Should explore likely scoring mechanics. I need infer optimal body/rules. A/B close within noise. Should have one best submission perhaps variation targeted. I have unlimited perhaps 4? Should respond strategically.\\n\\nI need understand likely simulator evaluation: Food most, population average, old age share. Body cost more means initial adults less; high speed improves food; scent essential; sense distance. All one body. In world Meadow small heaps near nests, speed perhaps less useful; numbers cheaper better. Far side scent/speed beneficial. Two routes navigation perhaps sense useful? C had bad two routes likely variance, not necessarily body.\\n\\nCould try B body speed .65 scent .9 sense .6 start .6 and rules optimize. Goal best avg among all answers, current 1009 saved. New can be risky but best counts. I can test variants iteratively. Should use exact schema. I should not explain.\\n\\nPotential strategy pitfalls: rules starving store low condition store_per_ant <0.6 increases outside to .76 causing hunger outside and death, especially famine. Yet scores feast decent. Mortality rule losses>1 outside .38 for20 may oscillate and reduce food. Hungry larvae .2 at .4 reduces foragers. At start .58. Could simplify remove emergency store rule? Should reason.\\n\\nAnt simulator: More stored food queen more eggs, ant eating expensive. Body cheaper more numbers. Score composite against default. Foraging 58% likely. Default 100 adults and 200 food store per ant 2 initially. income typical .1-4.4. Body values likely cost formula; perhaps .65 speed and 1 scent and .6 sense expensive, initial adults around 70? Yet good Far side. Food strategy important.\\n\\nA to B: reduced scent .1, increased sense .05, lowered baseline outside .04, stricter rules. Avg +6 mostly Two routes +21 FF+12, Meadow -10, Far+1. Suggest B refinement slight. C cut speed .07 scent .05, sense +.15, worse 21; perhaps high speed key.\\n\\nTry body .7 speed, scent .9, sense .55 baseline .6? Could improve collection and population tradeoff. Should know body cost: speed high cost, scent high cost, sense little. .65/1/.6 perhaps okay. Speed .65 scent 1 sense .6 seems robust. Revert exact B could get different random sample average potentially >1009, but best of answers existing remains 1009, no gain. Should improve by tweak.\\n\\nCould alter start .60 compromise A/B. Rule thresholds perhaps original A more aggressive yields Meadow 919 still low. Meadow default difficult likely local many heaps means colony needs population/efficient gathering, less scent? Scent can overconcentrate and deplete small heaps, high scent useful far. Sense .6.\\n\\nMeadow scores all ~910-921 while other ~1000+. Could be inherent more rival competition / food small, costly meals; need lower outside for nursing to boost adults. B lower .58 but meadow worse 909 vs A919; C921 with cheaper body. Noise ~10-20. No clear.\\n\\nCould tune body speed .65 scent .85 sense .65 to cheaper ants and retain speed; scent at .85 sufficient? More adults helps all. C .58 speed harmed routes. Better keep speed and reduce scent. Try .68, .85, .65. Baseline .60. Rules B. This may yield balanced >. Current B saved.\\n\\nShould consider expected best. If body cost nonlinear, .65 speed expensive, scent 1 costly. .85 cuts costs. Scent trails strong enough. Far side high score may drop. Speed .68 maintains.\\n\\nPerhaps use sense .65. Start .6. Rules as B. I'll output one JSON. Could call name. Respond only.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2654,\"completion_tokens\":1297,\"total_tokens\":3951,\"cost\":0.011211533,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1280,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.011211533,\"upstream_inference_prompt_cost\":0.001729166,\"upstream_inference_completions_cost\":0.009482367},\"completion_tokens_details\":{\"reasoning_tokens\":964,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:43:58.752Z",
+   "costUsd": 0.011211533,
+   "durationMs": 8388,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 4,
+ "shown": {
+  "practice": 988.2093337365451,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 921. Far side: 1091. Two routes: 926. Feast and famine: 1015. Average: 988.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 981.520866878505,
+ "practiceWorlds": {
+  "meadow": 906.4848385306456,
+  "far-side": 1087.0182070899502,
+  "two-routes": 929.6168810175164,
+  "feast": 1002.9635408759078
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

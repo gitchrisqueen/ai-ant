@@ -1,0 +1,44 @@
+{
+ "name": "gpt-6-1-terra",
+ "answer": 1,
+ "status": "reply",
+ "modelAsked": "openai/gpt-6.1-terra",
+ "modelReported": "openai/gpt-6.1-terra",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T00:36:15.724Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1249,
+ "tokensOut": 829,
+ "price": {
+  "inPerMillion": 1,
+  "outPerMillion": 5
+ },
+ "costUsd": 0.005394,
+ "costIsUpperBound": false,
+ "durationMs": 9107,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n\n         \n{\"id\":\"gen-1798763775-2VJvmXGoD0Hfig5DRqZb\",\"object\":\"chat.completion\",\"created\":1798763775,\"model\":\"openai/gpt-6.1-terra\",\"provider\":\"Azure\",\"system_fingerprint\":null,\"service_tier\":\"default\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"completed\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"Trail and nurse\\\",\\n  \\\"body\\\": {\\n    \\\"speed\\\": 0.75,\\n    \\\"scent\\\": 0.65,\\n    \\\"sense_distance\\\": 0.9\\n  },\\n  \\\"start\\\": {\\n    \\\"outside\\\": 0.62\\n  },\\n  \\\"nest\\\": [\\n    {\\n      \\\"if\\\": [\\\"losses > 1\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.4 },\\n      \\\"for\\\": 15,\\n      \\\"why\\\": \\\"Keep more returning ants at home when adults are dying early.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"hungry_larvae > 0.25\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.4 },\\n      \\\"for\\\": 10,\\n      \\\"why\\\": \\\"Make more nurses available when larvae are waiting.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"store_per_ant < 0.7\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.55 },\\n      \\\"for\\\": 10,\\n      \\\"why\\\": \\\"Conserve adults while retaining a foraging force when reserves are low.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"store_per_ant > 2\\\", \\\"hungry_larvae < 0.15\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.72 },\\n      \\\"for\\\": 10,\\n      \\\"why\\\": \\\"Forage more aggressively when reserves and nursing are healthy.\\\"\\n    }\\n  ],\\n  \\\"why\\\": \\\"A fast, perceptive ant with a moderate trail balances exploration and recruitment. The outside share adjusts to nursing pressure, losses, and food reserves.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"**Evaluating resource management**\\n\\nI need to choose a sensible and robust model without trial data. I'm considering speed, scent, and sensing parameters for decision-making, factoring in expenses against an initial budget. There seems to be a low food function related to ant behavior that could affect outcomes. If stores run low, critical management changes, especially in gathering food, may be necessary. Balancing foraging with hunger and resource availability is crucial to avoid starvation losses.**Analyzing resource strategies**\\n\\nI'm working through how losses greater than 1.5 outside a threshold of 0.35 won’t necessarily help bring ants back quickly, and it might worsen food shortages. Preserving adults could be beneficial since they can survive hunger slower. If the stores are low, I need to maximize income effectively. I’m considering thresholds for larvae and ensuring a balance in exploration and resource management while being cautious about speed and scent to avoid stale trails. It’s a complex but essential balancing act!**Establishing resource rules**\\n\\nI’m working with a target of 0.7 for maintaining high income and sufficient stores outside. There might be a rule that suggests a store per ant greater than 2 and hungry larvae less than 0.15 when outside is at 0.75. I want to maximize foraging when resources are rich, but I have to be careful since more eggs mean more nursing demands. I've set a baseline of 0.62, balancing hunger and loss thresholds effectively. It's a good strategy!\",\"reasoning_details\":[{\"type\":\"reasoning.summary\",\"summary\":\"**Evaluating resource management**\\n\\nI need to choose a sensible and robust model without trial data. I'm considering speed, scent, and sensing parameters for decision-making, factoring in expenses against an initial budget. There seems to be a low food function related to ant behavior that could affect outcomes. If stores run low, critical management changes, especially in gathering food, may be necessary. Balancing foraging with hunger and resource availability is crucial to avoid starvation losses.**Analyzing resource strategies**\\n\\nI'm working through how losses greater than 1.5 outside a threshold of 0.35 won’t necessarily help bring ants back quickly, and it might worsen food shortages. Preserving adults could be beneficial since they can survive hunger slower. If the stores are low, I need to maximize income effectively. I’m considering thresholds for larvae and ensuring a balance in exploration and resource management while being cautious about speed and scent to avoid stale trails. It’s a complex but essential balancing act!**Establishing resource rules**\\n\\nI’m working with a target of 0.7 for maintaining high income and sufficient stores outside. There might be a rule that suggests a store per ant greater than 2 and hungry larvae less than 0.15 when outside is at 0.75. I want to maximize foraging when resources are rich, but I have to be careful since more eggs mean more nursing demands. I've set a baseline of 0.62, balancing hunger and loss thresholds effectively. It's a good strategy!\",\"format\":\"openai-responses-v1\",\"index\":0},{\"type\":\"reasoning.encrypted\",\"data\":\"[cut: 7599 characters, SHA-256 58c46a492d52505c164260d748542c16fa5474cfc6a8bbd8373187dc8a58165e]\",\"format\":\"azure-openai-responses-v1\",\"id\":\"rs_04a647e2164d84d3016b36f500f5ec87d19644193aa11cdc30\",\"index\":1}]}}],\"usage\":{\"prompt_tokens\":1249,\"completion_tokens\":829,\"total_tokens\":2078,\"cost\":0.0057055,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":1246,\"audio_tokens\":0,\"video_tokens\":0,\"cache_write_tokens_details\":{\"ttl_12h_tokens\":0,\"ttl_30m_tokens\":1246}},\"cost_details\":{\"upstream_inference_cost\":0.0057055,\"upstream_inference_prompt_cost\":0.0015605,\"upstream_inference_completions_cost\":0.004145},\"completion_tokens_details\":{\"reasoning_tokens\":485,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T00:36:15.724Z",
+   "costUsd": 0.005394,
+   "durationMs": 9107,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ]
+}

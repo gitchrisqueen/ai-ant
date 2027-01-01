@@ -1,0 +1,93 @@
+{
+ "name": "qwen3-8-2-4t",
+ "answer": 12,
+ "status": "reply",
+ "modelAsked": "qwen/qwen3.8-2.4t-a95b",
+ "modelReported": "qwen/qwen3.8-2.4t-a95b",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T03:50:29.089Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2098,
+ "tokensOut": 1199,
+ "price": {
+  "inPerMillion": 2,
+  "outPerMillion": 6
+ },
+ "costUsd": 0.01139,
+ "costIsUpperBound": false,
+ "durationMs": 7211,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n\n         \n{\"id\":\"gen-1798775429-LOSvha9gnOXTE7p62i5F\",\"object\":\"chat.completion\",\"created\":1798775429,\"model\":\"qwen/qwen3.8-2.4t-a95b\",\"provider\":\"Fireworks\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"balanced-foragers\\\",\\\"body\\\":{\\\"speed\\\":0.45,\\\"scent\\\":1.0,\\\"sense_distance\\\":0.4},\\\"start\\\":{\\\"outside\\\":0.55},\\\"nest\\\":[{\\\"if\\\":[\\\"hungry_larvae > 0.35\\\"],\\\"do\\\":{\\\"outside\\\":0.4},\\\"for\\\":10,\\\"why\\\":\\\"Larvae need nurses; pull workers home.\\\"},{\\\"if\\\":[\\\"store_per_ant > 2.0\\\"],\\\"do\\\":{\\\"outside\\\":0.7},\\\"for\\\":10,\\\"why\\\":\\\"Abundant food; send more foragers out.\\\"},{\\\"if\\\":[\\\"store_per_ant < 0.4\\\"],\\\"do\\\":{\\\"outside\\\":0.45},\\\"for\\\":15,\\\"why\\\":\\\"Low stores; reduce foraging to save food.\\\"},{\\\"if\\\":[\\\"losses > 3\\\"],\\\"do\\\":{\\\"outside\\\":0.3},\\\"for\\\":15,\\\"why\\\":\\\"High deaths; retreat to conserve adults.\\\"}],\\\"why\\\":\\\"Slightly cheaper body gives more starting ants. Moderate scent maintains useful trails. Rules balance foraging and nursing based on colony state.\\\"}\",\"refusal\":null,\"reasoning\":\"My current strategy scored 901 average, which is below the default of 1000. I need to improve it. Let me think about what might be wrong.\\n\\nIssues to consider:\\n1. Body costs: speed 0.6 and scent 2.0 are expensive. With the default starting at 100 ants and 200 food, my ants are more expensive so I start with fewer. Maybe I'm starting with too few ants to compete effectively.\\n2. The outside ratio of 0.6 might be too aggressive - ants outside get hungry twice as fast, eating into stored food.\\n3. Let me think about what's optimal.\\n\\nKey tradeoffs:\\n- Cheaper ants = more ants at start. More ants means more foragers and nurses.\\n- Higher scent helps others find food, but costs more per ant.\\n- Higher speed means more trips but costs more.\\n- Higher sense_distance helps find food/scent but costs a little more.\\n\\nSince I scored below default in almost every world, my body is probably too expensive. Let me try reducing costs.\\n\\nThe default body is probably speed 0.5, scent 1, sense_distance 0.5 (or similar). Let me try a more balanced approach.\\n\\nMaybe I should:\\n- Lower speed to 0.5 (default-like)\\n- Keep scent moderate, maybe 1.5 instead of 2.0\\n- Keep sense_distance at 0.5\\n\\nOr maybe even go cheaper:\\n- speed 0.4\\n- scent 1.0\\n- sense_distance 0.3\\n\\nThis would give me more ants at start, which could be very valuable.\\n\\nFor the outside ratio, maybe 0.55-0.65 is good. The default probably uses 0.5.\\n\\nLet me think about the rules. The issue might be that my rules are too conservative or not well-tuned.\\n\\nActually, let me reconsider. The problem might be that with expensive ants, I start with fewer adults, and the food collection is lower despite better per-ant performance.\\n\\nLet me try a cheaper body with more ants:\\n- speed: 0.4 (cheaper)\\n- scent: 1.5 (moderate, still helps trails)\\n- sense_distance: 0.4 (slightly cheaper)\\n\\nAnd adjust outside to maybe 0.55.\\n\\nFor rules, let me think about what conditions matter:\\n1. If hungry_larvae is high, bring ants home to nurse\\n2. If store_per_ant is high, send more out\\n3. If losses are high, bring ants home\\n\\nLet me try this approach and see if it does better.\\n\\nActually, maybe I should think more carefully. The key insight is that in Meadow, I scored 848 which is quite low. Meadow has many small heaps around each nest. So trails should be very helpful there. But maybe having fewer ants is the problem.\\n\\nLet me try:\\n- speed: 0.5 (default-ish)\\n- scent: 1.2 (slightly above default, not too expensive)\\n- sense_distance: 0.5 (default)\\n\\nThis should give me slightly fewer ants than default but with better trail-laying.\\n\\nOr maybe I should go even cheaper to get more ants:\\n- speed: 0.3\\n- scent: 0.8\\n- sense_distance: 0.3\\n\\nMore ants could mean more foragers finding food faster through sheer numbers, even without great trails.\\n\\nHmm, let me think about what's most important. In a competitive scenario, finding food fast and efficiently is key. Scent trails help a lot once food is found. But you need enough ants to find it in the first place.\\n\\nLet me try a middle ground:\\n- speed: 0.45\\n- scent: 1.0\\n- sense_distance: 0.4\\n\\nThis should be slightly cheaper than default, giving me a few more ants.\\n\\nFor outside, let me try 0.55 as default.\\n\\nRules:\\n1. If hungry_larvae > 0.35, reduce outside to 0.4 (nurse more)\\n2. If store_per_ant > 2.0, increase outside to 0.7 (exploit abundance)\\n3. If store_per_ant < 0.4, reduce outside to 0.45 (conserve food)\\n4. If losses > 3, reduce outside to 0.3 (emergency)\\n\\nLet me try this.\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"My current strategy scored 901 average, which is below the default of 1000. I need to improve it. Let me think about what might be wrong.\\n\\nIssues to consider:\\n1. Body costs: speed 0.6 and scent 2.0 are expensive. With the default starting at 100 ants and 200 food, my ants are more expensive so I start with fewer. Maybe I'm starting with too few ants to compete effectively.\\n2. The outside ratio of 0.6 might be too aggressive - ants outside get hungry twice as fast, eating into stored food.\\n3. Let me think about what's optimal.\\n\\nKey tradeoffs:\\n- Cheaper ants = more ants at start. More ants means more foragers and nurses.\\n- Higher scent helps others find food, but costs more per ant.\\n- Higher speed means more trips but costs more.\\n- Higher sense_distance helps find food/scent but costs a little more.\\n\\nSince I scored below default in almost every world, my body is probably too expensive. Let me try reducing costs.\\n\\nThe default body is probably speed 0.5, scent 1, sense_distance 0.5 (or similar). Let me try a more balanced approach.\\n\\nMaybe I should:\\n- Lower speed to 0.5 (default-like)\\n- Keep scent moderate, maybe 1.5 instead of 2.0\\n- Keep sense_distance at 0.5\\n\\nOr maybe even go cheaper:\\n- speed 0.4\\n- scent 1.0\\n- sense_distance 0.3\\n\\nThis would give me more ants at start, which could be very valuable.\\n\\nFor the outside ratio, maybe 0.55-0.65 is good. The default probably uses 0.5.\\n\\nLet me think about the rules. The issue might be that my rules are too conservative or not well-tuned.\\n\\nActually, let me reconsider. The problem might be that with expensive ants, I start with fewer adults, and the food collection is lower despite better per-ant performance.\\n\\nLet me try a cheaper body with more ants:\\n- speed: 0.4 (cheaper)\\n- scent: 1.5 (moderate, still helps trails)\\n- sense_distance: 0.4 (slightly cheaper)\\n\\nAnd adjust outside to maybe 0.55.\\n\\nFor rules, let me think about what conditions matter:\\n1. If hungry_larvae is high, bring ants home to nurse\\n2. If store_per_ant is high, send more out\\n3. If losses are high, bring ants home\\n\\nLet me try this approach and see if it does better.\\n\\nActually, maybe I should think more carefully. The key insight is that in Meadow, I scored 848 which is quite low. Meadow has many small heaps around each nest. So trails should be very helpful there. But maybe having fewer ants is the problem.\\n\\nLet me try:\\n- speed: 0.5 (default-ish)\\n- scent: 1.2 (slightly above default, not too expensive)\\n- sense_distance: 0.5 (default)\\n\\nThis should give me slightly fewer ants than default but with better trail-laying.\\n\\nOr maybe I should go even cheaper to get more ants:\\n- speed: 0.3\\n- scent: 0.8\\n- sense_distance: 0.3\\n\\nMore ants could mean more foragers finding food faster through sheer numbers, even without great trails.\\n\\nHmm, let me think about what's most important. In a competitive scenario, finding food fast and efficiently is key. Scent trails help a lot once food is found. But you need enough ants to find it in the first place.\\n\\nLet me try a middle ground:\\n- speed: 0.45\\n- scent: 1.0\\n- sense_distance: 0.4\\n\\nThis should be slightly cheaper than default, giving me a few more ants.\\n\\nFor outside, let me try 0.55 as default.\\n\\nRules:\\n1. If hungry_larvae > 0.35, reduce outside to 0.4 (nurse more)\\n2. If store_per_ant > 2.0, increase outside to 0.7 (exploit abundance)\\n3. If store_per_ant < 0.4, reduce outside to 0.45 (conserve food)\\n4. If losses > 3, reduce outside to 0.3 (emergency)\\n\\nLet me try this.\\n\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2098,\"completion_tokens\":1199,\"total_tokens\":3297,\"cost\":0.00831875,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1755,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.00831875,\"upstream_inference_prompt_cost\":0.00112475,\"upstream_inference_completions_cost\":0.007194},\"completion_tokens_details\":{\"reasoning_tokens\":973,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T03:50:29.089Z",
+   "costUsd": 0.01139,
+   "durationMs": 7211,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 3,
+ "shown": {
+  "practice": 901.2318959031956,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 848. Far side: 961. Two routes: 862. Feast and famine: 935. Average: 901.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 1068.3345209702807,
+ "practiceWorlds": {
+  "meadow": 1020.4171614670904,
+  "far-side": 1136.7357571826672,
+  "two-routes": 1000.1997199594465,
+  "feast": 1115.9854452719187
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

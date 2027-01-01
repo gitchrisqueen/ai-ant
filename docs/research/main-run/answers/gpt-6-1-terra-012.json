@@ -1,0 +1,45 @@
+{
+ "name": "gpt-6-1-terra",
+ "answer": 12,
+ "status": "reply",
+ "modelAsked": "openai/gpt-6.1-terra",
+ "modelReported": "openai/gpt-6.1-terra",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:22:06.675Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1249,
+ "tokensOut": 326,
+ "price": {
+  "inPerMillion": 1,
+  "outPerMillion": 5
+ },
+ "costUsd": 0.002879,
+ "costIsUpperBound": false,
+ "durationMs": 2396,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798766526-P1kadgux4h1vrKCH9Po9\",\"object\":\"chat.completion\",\"created\":1798766526,\"model\":\"openai/gpt-6.1-terra\",\"provider\":\"Azure\",\"system_fingerprint\":null,\"service_tier\":\"default\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"completed\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"Flexible foragers\\\",\\n  \\\"body\\\": {\\n    \\\"speed\\\": 0.7,\\n    \\\"scent\\\": 0.8,\\n    \\\"sense_distance\\\": 0.8\\n  },\\n  \\\"start\\\": {\\n    \\\"outside\\\": 0.65\\n  },\\n  \\\"nest\\\": [\\n    {\\n      \\\"if\\\": [\\\"losses > 1\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.4 },\\n      \\\"for\\\": 20,\\n      \\\"why\\\": \\\"Reduce exposure when adults are dying prematurely.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"hungry_larvae > 0.25\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.4 },\\n      \\\"for\\\": 15,\\n      \\\"why\\\": \\\"Keep returning ants home to nurse waiting larvae.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"store_per_ant < 0.7\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.78 },\\n      \\\"for\\\": 10,\\n      \\\"why\\\": \\\"Increase food collection when reserves are low.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"income_per_ant > 2\\\", \\\"store_per_ant > 1.5\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.55 },\\n      \\\"for\\\": 10,\\n      \\\"why\\\": \\\"Use strong income and reserves to support nursing.\\\"\\n    }\\n  ],\\n  \\\"why\\\": \\\"Moderate speed and scent support repeated trips without making every ant too costly. The rules balance foraging with nursing and protection during shortages.\\\"\\n}\",\"refusal\":null,\"reasoning\":null}}],\"usage\":{\"prompt_tokens\":1249,\"completion_tokens\":326,\"total_tokens\":1575,\"cost\":0.0016953,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1246,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.0016953,\"upstream_inference_prompt_cost\":0.0000653,\"upstream_inference_completions_cost\":0.00163},\"completion_tokens_details\":{\"reasoning_tokens\":0,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:22:06.675Z",
+   "costUsd": 0.002879,
+   "durationMs": 2396,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ]
+}

@@ -1,0 +1,45 @@
+{
+ "name": "kimi-k3-1-pro",
+ "answer": 8,
+ "status": "reply",
+ "modelAsked": "moonshotai/kimi-k3.1-pro",
+ "modelReported": "moonshotai/kimi-k3.1-pro",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:19:39.308Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1333,
+ "tokensOut": 804,
+ "price": {
+  "inPerMillion": 0.3,
+  "outPerMillion": 8
+ },
+ "costUsd": 0.0105908,
+ "costIsUpperBound": false,
+ "durationMs": 5681,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n{\"id\":\"gen-1798766379-rVUQhDb3m8tiCvfdpYg4\",\"object\":\"chat.completion\",\"created\":1798766379,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"Reka\",\"system_fingerprint\":\"vllm-0.1.dev24218+g78e9a0c28-tp8-bec8db60\",\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-trailkeepers\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.6, \\\"scent\\\": 1.1, \\\"sense_distance\\\": 0.5 },\\n  \\\"start\\\": { \\\"outside\\\": 0.58 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"store_per_ant < 0.4\\\"], \\\"do\\\": { \\\"outside\\\": 0.28 }, \\\"for\\\": 20, \\\"why\\\": \\\"Conserve food and protect nursing when reserves are dangerously low.\\\" },\\n    { \\\"if\\\": [\\\"losses > 0.8\\\"], \\\"do\\\": { \\\"outside\\\": 0.35 }, \\\"for\\\": 25, \\\"why\\\": \\\"Reduce exposure and hunger deaths during sudden losses.\\\" },\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.18\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 15, \\\"why\\\": \\\"Keep enough nurses home to sustain population growth.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant > 1\\\", \\\"income_per_ant < 0.7\\\"], \\\"do\\\": { \\\"outside\\\": 0.72 }, \\\"for\\\": 20, \\\"why\\\": \\\"Spend safe reserves on wider searching when deliveries become scarce.\\\" }\\n  ],\\n  \\\"why\\\": \\\"Moderately fast, trail-laying ants exploit discovered heaps without sacrificing too many starting adults. Adaptive outside shares favor efficient gathering in good times, then conserve reserves and prioritize brood care through famine or disruption.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"I'll respond with JSON only. Should devise robust strategy. Should consider body costs unknown. I'll optimize. Should think mechanics. Should choose speed scent sense, outside rules.\\n\\nI want competitive food population longevity. Default 100 adults. Body cost high fewer initial ants. A body perhaps speed 0.65 scent 1 sense 0.5. Start outside perhaps .65. Rules reserve nurses hungry larvae > .15 lower outside .35; low stores reduce outside .25; losses reduce outside; high store boost .75. Required: robust across all worlds.\\n\\nAnt meals expensive, outside hungry faster. Food income, survival. The colony should stay dynamic. Rules read top. Start .55/.6. Rule losses > 0.5 -> .35 for 20. hungry larvae > .18 -> .35. store_per_ant < .35 -> .25. income high + store high -> .7 perhaps. Rules maximum 4. High food stores allow eggs, nurses. Start .55.\\n\\nCould body speed .65 scent 1 sense .5. Is default body unknown .5/1/.5. Improvement perhaps speed .7, scent 1.2, sense .55. Costs could result fewer ants. Population score counts average; cheaper better. Speed .55 scent 1 sense .45 perhaps efficient. Strategy intended winner. A moderate body is required. Since speed trip count linearly likely good; scent useful exploitation. Sense avoids search. Many sims cost model perhaps cost=4+ speed^2 etc. I should decide.\\n\\nRules:\\nif store_per_ant < 0.45 outside .25 for 15 conserve energy, nurse. But too few gather leads death. Rule losses > 1 outside .35 for 20. Hungry larvae > .2 outside .35 for 15. store_per_ant >1.2 and income_per_ant < .5 -> outside .75 for 20 intensify search. Default .6. Ordering starvation first. In famine low store .25 preserves. More ants at home nurse. Once store > etc.\\n\\nLongevity improved avoid losses. Rule losses > .5 .3 25. Low store .3. Hungry larvae .4. Good.\\n\\nPerhaps \\\"outside .55\\\" efficient. Body 0.6 speed 1 scent .55 sense. Respond concise.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I'll respond with JSON only. Should devise robust strategy. Should consider body costs unknown. I'll optimize. Should think mechanics. Should choose speed scent sense, outside rules.\\n\\nI want competitive food population longevity. Default 100 adults. Body cost high fewer initial ants. A body perhaps speed 0.65 scent 1 sense 0.5. Start outside perhaps .65. Rules reserve nurses hungry larvae > .15 lower outside .35; low stores reduce outside .25; losses reduce outside; high store boost .75. Required: robust across all worlds.\\n\\nAnt meals expensive, outside hungry faster. Food income, survival. The colony should stay dynamic. Rules read top. Start .55/.6. Rule losses > 0.5 -> .35 for 20. hungry larvae > .18 -> .35. store_per_ant < .35 -> .25. income high + store high -> .7 perhaps. Rules maximum 4. High food stores allow eggs, nurses. Start .55.\\n\\nCould body speed .65 scent 1 sense .5. Is default body unknown .5/1/.5. Improvement perhaps speed .7, scent 1.2, sense .55. Costs could result fewer ants. Population score counts average; cheaper better. Speed .55 scent 1 sense .45 perhaps efficient. Strategy intended winner. A moderate body is required. Since speed trip count linearly likely good; scent useful exploitation. Sense avoids search. Many sims cost model perhaps cost=4+ speed^2 etc. I should decide.\\n\\nRules:\\nif store_per_ant < 0.45 outside .25 for 15 conserve energy, nurse. But too few gather leads death. Rule losses > 1 outside .35 for 20. Hungry larvae > .2 outside .35 for 15. store_per_ant >1.2 and income_per_ant < .5 -> outside .75 for 20 intensify search. Default .6. Ordering starvation first. In famine low store .25 preserves. More ants at home nurse. Once store > etc.\\n\\nLongevity improved avoid losses. Rule losses > .5 .3 25. Low store .3. Hungry larvae .4. Good.\\n\\nPerhaps \\\"outside .55\\\" efficient. Body 0.6 speed 1 scent .55 sense. Respond concise.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1333,\"completion_tokens\":804,\"total_tokens\":2137,\"cost\":0.0105908,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":64,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.0105908,\"upstream_inference_prompt_cost\":0.0025508,\"upstream_inference_completions_cost\":0.00804},\"completion_tokens_details\":{\"reasoning_tokens\":471,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:19:39.308Z",
+   "costUsd": 0.0105908,
+   "durationMs": 5681,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ]
+}

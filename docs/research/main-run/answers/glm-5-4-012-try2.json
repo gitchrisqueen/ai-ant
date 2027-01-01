@@ -1,0 +1,93 @@
+{
+ "name": "glm-5-4",
+ "answer": 12,
+ "status": "reply",
+ "modelAsked": "z-ai/glm-5.4",
+ "modelReported": "z-ai/glm-5.4",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T03:44:37.218Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1621,
+ "tokensOut": 288,
+ "price": {
+  "inPerMillion": 1.4,
+  "outPerMillion": 4.4
+ },
+ "costUsd": 0.0035365999999999996,
+ "costIsUpperBound": false,
+ "durationMs": 1953,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798775077-JPDvSnpo2tqH4BiL4OeU\",\"object\":\"chat.completion\",\"created\":1798775077,\"model\":\"z-ai/glm-5.4\",\"provider\":\"Wafer\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-harvester-v2\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.7, \\\"scent\\\": 1.2, \\\"sense_distance\\\": 0.7 },\\n  \\\"start\\\": { \\\"outside\\\": 0.6 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.55\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 15, \\\"why\\\": \\\"Larvae are starving, keep more nurses at home.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant < 0.4\\\", \\\"store_per_ant < 0.8\\\"], \\\"do\\\": { \\\"outside\\\": 0.45 }, \\\"for\\\": 20, \\\"why\\\": \\\"Little food coming in and low stores, reduce costly searching.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant > 2.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.7 }, \\\"for\\\": 20, \\\"why\\\": \\\"Rich stores, send more ants out to gather while food lasts.\\\" }\\n  ],\\n  \\\"why\\\": \\\"Faster ants with good sense make more trips and find heaps sooner, keeping food income and colony size high while rules guard larvae and low stores.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"Slightly improve: raise speed/sense, adjust outside. Keep similar, tweak.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"Slightly improve: raise speed/sense, adjust outside. Keep similar, tweak.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1621,\"completion_tokens\":288,\"total_tokens\":1909,\"cost\":0.00190552,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1216,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.00190552,\"upstream_inference_prompt_cost\":0.00075352,\"upstream_inference_completions_cost\":0.001152},\"completion_tokens_details\":{\"reasoning_tokens\":18,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T03:44:37.218Z",
+   "costUsd": 0.0035365999999999996,
+   "durationMs": 1953,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 2,
+ "shown": {
+  "practice": 984.9935530602133,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 939. Far side: 1017. Two routes: 961. Feast and famine: 1022. Average: 985.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 942.6861838871199,
+ "practiceWorlds": {
+  "meadow": 866.5771873656673,
+  "far-side": 1029.0859792253402,
+  "two-routes": 916.9994790892353,
+  "feast": 958.0820898682372
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

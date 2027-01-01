@@ -1,0 +1,45 @@
+{
+ "name": "gpt-6-1-terra",
+ "answer": 9,
+ "status": "reply",
+ "modelAsked": "openai/gpt-6.1-terra",
+ "modelReported": "openai/gpt-6.1-terra",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:20:27.040Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1249,
+ "tokensOut": 347,
+ "price": {
+  "inPerMillion": 1,
+  "outPerMillion": 5
+ },
+ "costUsd": 0.002984,
+ "costIsUpperBound": false,
+ "durationMs": 2560,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798766427-0sbGp2tBHUve11306HG0\",\"object\":\"chat.completion\",\"created\":1798766427,\"model\":\"openai/gpt-6.1-terra\",\"provider\":\"Azure\",\"system_fingerprint\":null,\"service_tier\":\"default\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"completed\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"Balanced foragers\\\",\\n  \\\"body\\\": {\\n    \\\"speed\\\": 0.7,\\n    \\\"scent\\\": 0.8,\\n    \\\"sense_distance\\\": 0.85\\n  },\\n  \\\"start\\\": {\\n    \\\"outside\\\": 0.65\\n  },\\n  \\\"nest\\\": [\\n    {\\n      \\\"if\\\": [\\\"losses > 2\\\"],\\n      \\\"do\\\": {\\\"outside\\\": 0.4},\\n      \\\"for\\\": 20,\\n      \\\"why\\\": \\\"Keep more ants near meals when preventable deaths rise.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"hungry_larvae > 0.25\\\"],\\n      \\\"do\\\": {\\\"outside\\\": 0.4},\\n      \\\"for\\\": 15,\\n      \\\"why\\\": \\\"Reserve nurses when larvae are waiting.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"store_per_ant < 0.8\\\", \\\"income_per_ant > 0.5\\\"],\\n      \\\"do\\\": {\\\"outside\\\": 0.75},\\n      \\\"for\\\": 10,\\n      \\\"why\\\": \\\"Gather more when stores are low and food is coming in.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"store_per_ant < 0.5\\\", \\\"income_per_ant < 0.5\\\"],\\n      \\\"do\\\": {\\\"outside\\\": 0.5},\\n      \\\"for\\\": 15,\\n      \\\"why\\\": \\\"Limit exposure when food is scarce and trips are unproductive.\\\"\\n    }\\n  ],\\n  \\\"why\\\": \\\"Moderate speed and scent support repeat trips without making ants excessively expensive. Wide sensing helps discover scattered food and routes, while nursing and survival take priority during stress.\\\"\\n}\",\"refusal\":null,\"reasoning\":null}}],\"usage\":{\"prompt_tokens\":1249,\"completion_tokens\":347,\"total_tokens\":1596,\"cost\":0.0018003,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1246,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.0018003,\"upstream_inference_prompt_cost\":0.0000653,\"upstream_inference_completions_cost\":0.001735},\"completion_tokens_details\":{\"reasoning_tokens\":0,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:20:27.040Z",
+   "costUsd": 0.002984,
+   "durationMs": 2560,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ]
+}

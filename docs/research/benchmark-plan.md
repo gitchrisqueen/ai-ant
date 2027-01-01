@@ -1,9 +1,9 @@
 # The benchmark: can a model write the rules in advance?
 
-Status on 2026-12-31 (UTC): **[the pilot](pilot.md) passed.** The best and the worst of its 30 answers differ by 16.5%, and
-the line was 10%. The gap lies between the models: no model's own ten answers differ by 10%. [The plan for the
-main run](main-run-plan.md) is written before its first answer. What the Arena measures is settled: see
-[the thesis](thesis.md). The [guide](../../arena/bench/README.md) has the commands.
+Status on 2027-01-01 (UTC): **[the main run](main-run.md) is done. None of the three claims holds for all four models.**
+Claim 1 passes for none, claim 2 for three, and claim 3 for two. [Its plan](main-run-plan.md) was written before its first
+answer. Before it, [the pilot](pilot.md) passed: the best and the worst of 30 answers differ by 16.5%, and the line was 10%.
+What the Arena measures is settled: see [the thesis](thesis.md). The [guide](../../arena/bench/README.md) has the commands.
 The work is in the issues of the milestone [Benchmark](https://github.com/gitchrisqueen/ai-ant/milestone/3).
 
 ## The question
@@ -88,7 +88,7 @@ often be "not separated". The table says so where it is true.
 | 1. Compare | Issues 102 and 103 | A second run gives the same files, byte for byte | Fix that first |
 | 2. Pilot | Issue 104 | The best and the worst accepted answer differ by at least 10%, and the cost is known | Publish the pilot, and stop |
 | 3. Main run | Issue 105 | Each claim has an answer, either way | If the plan changes after a result was seen: new seeds and a new run |
-| 4. Release | An archived version with a DOI ([issue 106](https://github.com/gitchrisqueen/ai-ant/issues/106)) | One person outside the project repeats a number | Fix that before anything else |
+| 4. Release | An archived version with a DOI, when version 1.0 is out | One person outside the project repeats a number | Fix that before anything else |
 
 ## Limits
 
@@ -100,7 +100,7 @@ often be "not separated". The table says so where it is true.
 
 ## What exists already
 
-The general idea is not new. These were looked at on 2026-12-30, most of them only by their abstract.
+The general idea is not new. These were looked at on 2026-12-30 and 2027-01-01, most of them only by their abstract.
 
 | Work | What it does | What is different here |
 |---|---|---|
@@ -108,8 +108,12 @@ The general idea is not new. These were looked at on 2026-12-30, most of them on
 | [CATArena](https://arxiv.org/abs/2510.26852) | Models write programs for games and improve them over rounds | A crowd, and one blind answer as the main case |
 | [Will Systems of LLM Agents Cooperate](https://arxiv.org/abs/2501.16173) | Models write a whole strategy for a repeated prisoner's dilemma | Space, and hundreds of ants |
 | [SwarmBench](https://arxiv.org/abs/2505.04364) | Models act as the single agents of a swarm | The model decides once, not at every step |
+| [LLM-Foraging](https://arxiv.org/abs/2605.01461) | A model makes choices for each robot of a swarm that collects things, while it runs | The model decides once, before the start |
+| [Multi-Agent Systems Powered by LLMs](https://arxiv.org/abs/2503.03800) | Prompts to a model take the place of the program of simulated ants | No ant asks a model anything |
+| [Evolving Interpretable Constitutions](https://arxiv.org/abs/2602.00755) | A model writes rules for agents in a grid world, once or in a long search | The agents are not models, and the first blind answer is the main case |
 
 We found no benchmark in which a model writes a small readable rule list for a whole simulated colony, once and blind.
-That is the result of one search, not proof. The search is repeated before anything is published.
+That is the result of two searches, not proof. The second one was on 2027-01-01, before the main run was published. It added the
+last three rows.
 
 Why seeds, ranges and paired rounds are used the way they are is in [benchmark.md](benchmark.md).

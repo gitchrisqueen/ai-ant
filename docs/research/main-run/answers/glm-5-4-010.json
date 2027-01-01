@@ -1,0 +1,45 @@
+{
+ "name": "glm-5-4",
+ "answer": 10,
+ "status": "reply",
+ "modelAsked": "z-ai/glm-5.4",
+ "modelReported": "z-ai/glm-5.4",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:21:14.107Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1255,
+ "tokensOut": 290,
+ "price": {
+  "inPerMillion": 1.4,
+  "outPerMillion": 4.4
+ },
+ "costUsd": 0.003033,
+ "costIsUpperBound": false,
+ "durationMs": 814,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798766474-ncgDOfssQo1CDrOjhcQu\",\"object\":\"chat.completion\",\"created\":1798766474,\"model\":\"z-ai/glm-5.4\",\"provider\":\"Modal\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-harvesters\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.7, \\\"scent\\\": 1.2, \\\"sense_distance\\\": 0.6 },\\n  \\\"start\\\": { \\\"outside\\\": 0.6 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.4\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 15, \\\"why\\\": \\\"Keep more ants home as nurses when many larvae wait.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.75 }, \\\"for\\\": 20, \\\"why\\\": \\\"Push more foragers out when the store runs low.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant > 2.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.5 }, \\\"for\\\": 15, \\\"why\\\": \\\"With plenty stored, shift ants back to nursing to raise more brood.\\\" }\\n  ],\\n  \\\"why\\\": \\\"A balanced body with good scent makes food easy to share across all worlds, while rules swing between nursing and foraging based on the food store and larval hunger.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"Balanced strategy: moderate speed, decent scent, sense. Rules: keep nurses when larvae hungry, gather more when store low.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"Balanced strategy: moderate speed, decent scent, sense. Rules: keep nurses when larvae hungry, gather more when store low.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1255,\"completion_tokens\":290,\"total_tokens\":1545,\"cost\":0.00164676,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1216,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.00164676,\"upstream_inference_prompt_cost\":0.00037076,\"upstream_inference_completions_cost\":0.001276},\"completion_tokens_details\":{\"reasoning_tokens\":27,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:21:14.107Z",
+   "costUsd": 0.003033,
+   "durationMs": 814,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ]
+}

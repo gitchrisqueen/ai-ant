@@ -1,0 +1,33 @@
+1. Close to a search
+                       value    95% range        strict range     verdict
+glm-5-4                -6.4%    -8.7 to -4.2     -10.0 to -2.8    FAIL
+gpt-6-1-terra          -13.1%   -15.2 to -11.0   -16.5 to -9.8    FAIL
+kimi-k3-1-pro          -9.4%    -11.5 to -7.2    -12.8 to -5.9    FAIL
+qwen3-8-2-4t           -100.0%  -100.0 to -100.0 -100.0 to -100.0 FAIL
+passes for 0 of 4 models
+
+2. The rules matter
+                       value    95% range        strict range     verdict
+glm-5-4                +14.6%   +12.6 to +16.7   +11.3 to +18.0   PASS
+gpt-6-1-terra          +19.5%   +18.4 to +20.6   +17.8 to +21.2   PASS
+kimi-k3-1-pro          +16.8%   +13.8 to +19.8   +12.0 to +21.6   PASS
+qwen3-8-2-4t           +0.0%    +0.0 to +0.0     +0.0 to +0.0     FAIL
+passes for 3 of 4 models
+
+3. Trying helps
+                       value    95% range        strict range     verdict
+glm-5-4                +3.7%    +1.7 to +5.7     +0.5 to +6.8     PASS
+gpt-6-1-terra          +3.9%    +1.9 to +5.8     +0.7 to +7.0     PASS
+kimi-k3-1-pro          +1.7%    +0.5 to +2.8     -0.2 to +3.5     FAIL
+qwen3-8-2-4t           +0.0%    +0.0 to +0.0     +0.0 to +0.0     FAIL
+passes for 2 of 4 models
+
+Control of claim 3: the tries against the best of four blind answers
+                       value    95% range        strict range     verdict
+glm-5-4                -0.3%    -2.3 to +1.8     -3.5 to +3.0     not more than four draws
+gpt-6-1-terra          +1.3%    -0.3 to +2.9     -1.2 to +3.9     not more than four draws
+kimi-k3-1-pro          -2.4%    -4.5 to -0.4     -5.7 to +0.8     not read: claim 3 fails
+qwen3-8-2-4t           +0.0%    +0.0 to +0.0     +0.0 to +0.0     not read: claim 3 fails
+
+Refused blind replies, counted as 0: glm-5-4 0, gpt-6-1-terra 0, kimi-k3-1-pro 0, qwen3-8-2-4t 15
+This is no ranking of models.

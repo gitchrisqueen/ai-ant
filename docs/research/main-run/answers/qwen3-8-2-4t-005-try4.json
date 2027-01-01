@@ -1,0 +1,93 @@
+{
+ "name": "qwen3-8-2-4t",
+ "answer": 5,
+ "status": "reply",
+ "modelAsked": "qwen/qwen3.8-2.4t-a95b",
+ "modelReported": "qwen/qwen3.8-2.4t-a95b",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T02:32:45.317Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2551,
+ "tokensOut": 1357,
+ "price": {
+  "inPerMillion": 2,
+  "outPerMillion": 6
+ },
+ "costUsd": 0.013244,
+ "costIsUpperBound": false,
+ "durationMs": 15457,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n\n         \n\n         \n\n         \n{\"id\":\"gen-1798770765-UAKS1jpyHrp75VJAF0hr\",\"object\":\"chat.completion\",\"created\":1798770765,\"model\":\"qwen/qwen3.8-2.4t-a95b\",\"provider\":\"Fireworks\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"trailblazers\\\",\\\"body\\\":{\\\"speed\\\":0.55,\\\"scent\\\":1.3,\\\"sense_distance\\\":0.6},\\\"start\\\":{\\\"outside\\\":0.5},\\\"nest\\\":[{\\\"if\\\":[\\\"hungry_larvae > 0.35\\\"],\\\"do\\\":{\\\"outside\\\":0.3},\\\"for\\\":15,\\\"why\\\":\\\"Pull foragers home to nurse starving larvae and prevent brood death.\\\"},{\\\"if\\\":[\\\"store_per_ant > 2.0\\\"],\\\"do\\\":{\\\"outside\\\":0.7},\\\"for\\\":10,\\\"why\\\":\\\"Rich reserves allow more foragers to maximize food collection.\\\"},{\\\"if\\\":[\\\"income_per_ant < 0.6\\\"],\\\"do\\\":{\\\"outside\\\":0.65},\\\"for\\\":15,\\\"why\\\":\\\"Low income means food is scarce or routes changed; send more ants to explore and lay new trails.\\\"},{\\\"if\\\":[\\\"losses > 3\\\"],\\\"do\\\":{\\\"outside\\\":0.35},\\\"for\\\":20,\\\"why\\\":\\\"High premature deaths signal danger; conserve adults by reducing outside exposure.\\\"}],\\\"why\\\":\\\"Higher scent and sense help find food through gaps in Two Routes and at distance in Far side. Rules push exploration when income drops and protect larvae and adults when needed.\\\"}\",\"refusal\":null,\"reasoning\":\"The first attempt scored 1064 average, the second scored 1040. Let me try to improve. The weak point in both was \\\"Two routes\\\" (950 and 897). \\n\\nLet me think about what works better:\\n- First attempt: speed 0.55, scent 1.2, sense 0.5, start outside 0.5 → avg 1064\\n- Second attempt: speed 0.45, scent 1.0, sense 0.55, start outside 0.55 → avg 1040\\n\\nThe first was better overall. Let me try to improve on it, especially for Two Routes.\\n\\nTwo Routes has walls with gaps, and the near gap closes after 80-120 seconds. This means ants need to find the far gap. Higher sense_distance and scent would help here. Maybe slightly higher speed too.\\n\\nLet me try:\\n- Keep speed around 0.5-0.6 for decent trip rates\\n- Keep scent high (1.2-1.5) for trail reinforcement through gaps\\n- Increase sense_distance a bit more to help find food through gaps\\n- Maybe adjust rules to be more aggressive about foraging when income drops (which happens when the near gap closes)\\n\\nFor Feast and famine, the cycle is 25s plenty then 50-80s famine. We need to stockpile during plenty and conserve during famine.\\n\\nLet me try a slightly different approach:\\n- speed: 0.5 (balanced)\\n- scent: 1.4 (stronger trails help in Two Routes and Far side)\\n- sense_distance: 0.6 (helps find food at distance, useful in Two Routes)\\n- start outside: 0.55\\n\\nRules:\\n1. If hungry_larvae high → pull home to nurse\\n2. If store_per_ant high → push out to forage more\\n3. If income low → push out more (helps when gap closes in Two Routes)\\n4. If losses high → pull home\\n\\nActually, let me reconsider. The issue with Two Routes might be that when the near gap closes, income drops and ants need to find the far gap. Higher sense and scent should help. But also, maybe I should have a rule that pushes outside more when income drops (to explore for new routes).\\n\\nLet me try:\\n- speed: 0.5\\n- scent: 1.3\\n- sense_distance: 0.6\\n- start outside: 0.55\\n\\nRules focused on:\\n1. Protect larvae (hungry_larvae > 0.35 → outside 0.3)\\n2. When income drops, push more out to explore (income_per_ant < 0.8 → outside 0.7) - this helps in Two Routes when gap closes and in Feast/famine when famine hits\\n3. When store is high, push out (store_per_ant > 2.5 → outside 0.75)\\n4. When losses high, pull back (losses > 3 → outside 0.35)\\n\\nWait, but in Feast and famine during famine, pushing more out when income is low might waste food since ants outside get hungry twice as fast. Maybe I need to be more careful.\\n\\nActually, let me reconsider the scoring. The score includes:\\n1. Food brought home\\n2. Number of adults (averaged over round)\\n3. Share of dead adults that reached old age\\n\\nSo keeping adults alive matters. During famine, maybe pulling ants home is better since they eat less at home.\\n\\nLet me think about this differently. The key insight for Feast and famine: during plenty, maximize foraging. During famine, minimize exposure (ants outside get hungry 2x faster).\\n\\nFor Two Routes: when the near gap closes, income will drop. We need ants to find the far gap. Higher scent and sense help. But we also don't want to waste too many ants outside.\\n\\nMaybe a better approach:\\n1. hungry_larvae > 0.35 → outside 0.3 (nurse priority)\\n2. store_per_ant > 2.0 → outside 0.7 (rich, push out)\\n3. income_per_ant < 0.5 AND store_per_ant > 1.0 → outside 0.65 (income dropping but we have reserves, explore more)\\n4. losses > 3 → outside 0.35 (conserve)\\n\\nHmm, but I can only have 1 or 2 conditions per rule. Let me keep it simpler.\\n\\nActually, let me go back closer to the first attempt which scored better, but tweak for Two Routes:\\n\\nFirst attempt had: speed 0.55, scent 1.2, sense 0.5, start 0.5 → 1064 avg (Two Routes: 950)\\n\\nLet me try: speed 0.55, scent 1.3, sense 0.6, start 0.5\\n\\nAnd adjust rules to push more when income drops (helps Two Routes find far gap).\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"The first attempt scored 1064 average, the second scored 1040. Let me try to improve. The weak point in both was \\\"Two routes\\\" (950 and 897). \\n\\nLet me think about what works better:\\n- First attempt: speed 0.55, scent 1.2, sense 0.5, start outside 0.5 → avg 1064\\n- Second attempt: speed 0.45, scent 1.0, sense 0.55, start outside 0.55 → avg 1040\\n\\nThe first was better overall. Let me try to improve on it, especially for Two Routes.\\n\\nTwo Routes has walls with gaps, and the near gap closes after 80-120 seconds. This means ants need to find the far gap. Higher sense_distance and scent would help here. Maybe slightly higher speed too.\\n\\nLet me try:\\n- Keep speed around 0.5-0.6 for decent trip rates\\n- Keep scent high (1.2-1.5) for trail reinforcement through gaps\\n- Increase sense_distance a bit more to help find food through gaps\\n- Maybe adjust rules to be more aggressive about foraging when income drops (which happens when the near gap closes)\\n\\nFor Feast and famine, the cycle is 25s plenty then 50-80s famine. We need to stockpile during plenty and conserve during famine.\\n\\nLet me try a slightly different approach:\\n- speed: 0.5 (balanced)\\n- scent: 1.4 (stronger trails help in Two Routes and Far side)\\n- sense_distance: 0.6 (helps find food at distance, useful in Two Routes)\\n- start outside: 0.55\\n\\nRules:\\n1. If hungry_larvae high → pull home to nurse\\n2. If store_per_ant high → push out to forage more\\n3. If income low → push out more (helps when gap closes in Two Routes)\\n4. If losses high → pull home\\n\\nActually, let me reconsider. The issue with Two Routes might be that when the near gap closes, income drops and ants need to find the far gap. Higher sense and scent should help. But also, maybe I should have a rule that pushes outside more when income drops (to explore for new routes).\\n\\nLet me try:\\n- speed: 0.5\\n- scent: 1.3\\n- sense_distance: 0.6\\n- start outside: 0.55\\n\\nRules focused on:\\n1. Protect larvae (hungry_larvae > 0.35 → outside 0.3)\\n2. When income drops, push more out to explore (income_per_ant < 0.8 → outside 0.7) - this helps in Two Routes when gap closes and in Feast/famine when famine hits\\n3. When store is high, push out (store_per_ant > 2.5 → outside 0.75)\\n4. When losses high, pull back (losses > 3 → outside 0.35)\\n\\nWait, but in Feast and famine during famine, pushing more out when income is low might waste food since ants outside get hungry twice as fast. Maybe I need to be more careful.\\n\\nActually, let me reconsider the scoring. The score includes:\\n1. Food brought home\\n2. Number of adults (averaged over round)\\n3. Share of dead adults that reached old age\\n\\nSo keeping adults alive matters. During famine, maybe pulling ants home is better since they eat less at home.\\n\\nLet me think about this differently. The key insight for Feast and famine: during plenty, maximize foraging. During famine, minimize exposure (ants outside get hungry 2x faster).\\n\\nFor Two Routes: when the near gap closes, income will drop. We need ants to find the far gap. Higher scent and sense help. But we also don't want to waste too many ants outside.\\n\\nMaybe a better approach:\\n1. hungry_larvae > 0.35 → outside 0.3 (nurse priority)\\n2. store_per_ant > 2.0 → outside 0.7 (rich, push out)\\n3. income_per_ant < 0.5 AND store_per_ant > 1.0 → outside 0.65 (income dropping but we have reserves, explore more)\\n4. losses > 3 → outside 0.35 (conserve)\\n\\nHmm, but I can only have 1 or 2 conditions per rule. Let me keep it simpler.\\n\\nActually, let me go back closer to the first attempt which scored better, but tweak for Two Routes:\\n\\nFirst attempt had: speed 0.55, scent 1.2, sense 0.5, start 0.5 → 1064 avg (Two Routes: 950)\\n\\nLet me try: speed 0.55, scent 1.3, sense 0.6, start 0.5\\n\\nAnd adjust rules to push more when income drops (helps Two Routes find far gap).\\n\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2551,\"completion_tokens\":1357,\"total_tokens\":3908,\"cost\":0.00944475,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":2171,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.00944475,\"upstream_inference_prompt_cost\":0.00130275,\"upstream_inference_completions_cost\":0.008142},\"completion_tokens_details\":{\"reasoning_tokens\":1105,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T02:32:45.317Z",
+   "costUsd": 0.013244,
+   "durationMs": 15457,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 4,
+ "shown": {
+  "practice": 1039.5880371686967,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 1085. Far side: 1083. Two routes: 897. Feast and famine: 1093. Average: 1040.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 1014.7513113176284,
+ "practiceWorlds": {
+  "meadow": 1023.171007354913,
+  "far-side": 1050.370650721436,
+  "two-routes": 923.0341859018122,
+  "feast": 1062.4294012923524
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

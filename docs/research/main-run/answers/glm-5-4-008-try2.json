@@ -1,0 +1,93 @@
+{
+ "name": "glm-5-4",
+ "answer": 8,
+ "status": "reply",
+ "modelAsked": "z-ai/glm-5.4",
+ "modelReported": "z-ai/glm-5.4",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T02:58:08.730Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1667,
+ "tokensOut": 343,
+ "price": {
+  "inPerMillion": 1.4,
+  "outPerMillion": 4.4
+ },
+ "costUsd": 0.003843,
+ "costIsUpperBound": false,
+ "durationMs": 1551,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798772288-Ki19DOYJep4xrjbizbFJ\",\"object\":\"chat.completion\",\"created\":1798772288,\"model\":\"z-ai/glm-5.4\",\"provider\":\"Wafer\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"trail-runners\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.65, \\\"scent\\\": 1.4, \\\"sense_distance\\\": 0.7 },\\n  \\\"start\\\": { \\\"outside\\\": 0.6 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.45\\\"], \\\"do\\\": { \\\"outside\\\": 0.35 }, \\\"for\\\": 15, \\\"why\\\": \\\"Bring ants home to nurse waiting larvae so they do not die.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.4\\\"], \\\"do\\\": { \\\"outside\\\": 0.7 }, \\\"for\\\": 20, \\\"why\\\": \\\"Low food stores mean more foragers are needed to feed the colony.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant > 3\\\"], \\\"do\\\": { \\\"outside\\\": 0.45 }, \\\"for\\\": 20, \\\"why\\\": \\\"When food flows in well, keep more ants inside to cut meal costs.\\\" },\\n    { \\\"if\\\": [\\\"losses > 2\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 15, \\\"why\\\": \\\"Heavy losses suggest danger outside; keep more ants safely at home.\\\" }\\n  ],\\n  \\\"why\\\": \\\"Stronger scent and sense help ants find and keep trails to distant heaps, especially in Two routes and Far side. Slightly more foragers boost income while the rules protect larvae and stores.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"Slightly above average; improve Two routes. Keep mostly, maybe raise scent/sense, adjust outside. Try modest tweaks.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"Slightly above average; improve Two routes. Keep mostly, maybe raise scent/sense, adjust outside. Try modest tweaks.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1667,\"completion_tokens\":343,\"total_tokens\":2010,\"cost\":0.00218072,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1216,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.00218072,\"upstream_inference_prompt_cost\":0.00080872,\"upstream_inference_completions_cost\":0.001372},\"completion_tokens_details\":{\"reasoning_tokens\":26,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T02:58:08.730Z",
+   "costUsd": 0.003843,
+   "durationMs": 1551,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 2,
+ "shown": {
+  "practice": 1034.391892620194,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 1014. Far side: 1111. Two routes: 957. Feast and famine: 1056. Average: 1034.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 974.3837946050976,
+ "practiceWorlds": {
+  "meadow": 917.2693109768755,
+  "far-side": 1023.2705575188903,
+  "two-routes": 961.5395347177472,
+  "feast": 995.4557752068782
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

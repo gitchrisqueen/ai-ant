@@ -1,0 +1,34 @@
+[
+ {
+  "name": "kimi-k3-1-pro",
+  "id": "moonshotai/kimi-k3.1-pro",
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "keyEnv": "AI_ANT_PILOT_KEY",
+  "priceInPerMillion": 0.3,
+  "priceOutPerMillion": 8
+ },
+ {
+  "name": "glm-5-4",
+  "id": "z-ai/glm-5.4",
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "keyEnv": "AI_ANT_PILOT_KEY",
+  "priceInPerMillion": 1.4,
+  "priceOutPerMillion": 4.4
+ },
+ {
+  "name": "gpt-6-1-terra",
+  "id": "openai/gpt-6.1-terra",
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "keyEnv": "AI_ANT_PILOT_KEY",
+  "priceInPerMillion": 1,
+  "priceOutPerMillion": 5
+ },
+ {
+  "name": "qwen3-8-2-4t",
+  "id": "qwen/qwen3.8-2.4t-a95b",
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "keyEnv": "AI_ANT_PILOT_KEY",
+  "priceInPerMillion": 2,
+  "priceOutPerMillion": 6
+ }
+]

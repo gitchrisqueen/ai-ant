@@ -1,0 +1,45 @@
+{
+ "name": "glm-5-4",
+ "answer": 2,
+ "status": "reply",
+ "modelAsked": "z-ai/glm-5.4",
+ "modelReported": "z-ai/glm-5.4",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:16:19.225Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1255,
+ "tokensOut": 324,
+ "price": {
+  "inPerMillion": 1.4,
+  "outPerMillion": 4.4
+ },
+ "costUsd": 0.0031826000000000003,
+ "costIsUpperBound": false,
+ "durationMs": 1420,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798766179-pocClWpRtV7kCZD1ZqOL\",\"object\":\"chat.completion\",\"created\":1798766179,\"model\":\"z-ai/glm-5.4\",\"provider\":\"Parasail\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-gatherers\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.6, \\\"scent\\\": 1.2, \\\"sense_distance\\\": 0.6 },\\n  \\\"start\\\": { \\\"outside\\\": 0.6 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.4\\\", \\\"store_per_ant > 0.8\\\"], \\\"do\\\": { \\\"outside\\\": 0.35 }, \\\"for\\\": 10, \\\"why\\\": \\\"Keep more nurses home when many larvae wait and food is not scarce.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.75 }, \\\"for\\\": 15, \\\"why\\\": \\\"Push most ants out to search when the store runs low.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant < 0.3\\\"], \\\"do\\\": { \\\"outside\\\": 0.7 }, \\\"for\\\": 20, \\\"why\\\": \\\"Search harder when little food is coming in.\\\" },\\n    { \\\"if\\\": [\\\"losses > 2\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 20, \\\"why\\\": \\\"Pull ants in when many die early, to protect the colony.\\\" }\\n  ],\\n  \\\"why\\\": \\\"A strong scent trail and good speed make foragers efficient, while rules shift ants between nursing and searching based on the store, income, larvae need and losses.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"Produce balanced strategy JSON.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"Produce balanced strategy JSON.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1255,\"completion_tokens\":324,\"total_tokens\":1579,\"cost\":0.0031826,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.0031826,\"upstream_inference_prompt_cost\":0.001757,\"upstream_inference_completions_cost\":0.0014256},\"completion_tokens_details\":{\"reasoning_tokens\":7,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:16:19.225Z",
+   "costUsd": 0.0031826000000000003,
+   "durationMs": 1420,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ]
+}

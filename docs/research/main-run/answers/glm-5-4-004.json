@@ -1,0 +1,45 @@
+{
+ "name": "glm-5-4",
+ "answer": 4,
+ "status": "reply",
+ "modelAsked": "z-ai/glm-5.4",
+ "modelReported": "z-ai/glm-5.4",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:17:41.928Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1255,
+ "tokensOut": 327,
+ "price": {
+  "inPerMillion": 1.4,
+  "outPerMillion": 4.4
+ },
+ "costUsd": 0.0031958000000000004,
+ "costIsUpperBound": false,
+ "durationMs": 1419,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798766262-SeBTw5p8sf6hkbq44mNX\",\"object\":\"chat.completion\",\"created\":1798766262,\"model\":\"z-ai/glm-5.4\",\"provider\":\"Reka\",\"system_fingerprint\":\"vllm-0.17.2rc1.dev11545+gd523fb57c.d20261224-tp4-0e9b80a9\",\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-harvesters\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.75, \\\"scent\\\": 1.5, \\\"sense_distance\\\": 0.6 },\\n  \\\"start\\\": { \\\"outside\\\": 0.55 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.3\\\"], \\\"do\\\": { \\\"outside\\\": 0.35 }, \\\"for\\\": 20, \\\"why\\\": \\\"Too many larvae waiting, keep more nurses at home.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant > 2.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 20, \\\"why\\\": \\\"Store is rich, save food with fewer foragers.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant < 0.4\\\", \\\"store_per_ant < 1\\\"], \\\"do\\\": { \\\"outside\\\": 0.7 }, \\\"for\\\": 25, \\\"why\\\": \\\"Income low and store thin, push more ants out to find food.\\\" },\\n    { \\\"if\\\": [\\\"losses > 2\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 15, \\\"why\\\": \\\"Danger outside, reduce exposure until losses stop.\\\" }\\n  ],\\n  \\\"why\\\": \\\"Strong scent and sense help ants share food locations in all worlds, while moderate speed keeps costs and hunger manageable. Rules shift workers between nursing and foraging based on food, larvae and danger.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"Produce a sensible JSON strategy.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"Produce a sensible JSON strategy.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1255,\"completion_tokens\":327,\"total_tokens\":1582,\"cost\":0.00280616,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":8,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.00280616,\"upstream_inference_prompt_cost\":0.00149816,\"upstream_inference_completions_cost\":0.001308},\"completion_tokens_details\":{\"reasoning_tokens\":7,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:17:41.928Z",
+   "costUsd": 0.0031958000000000004,
+   "durationMs": 1419,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ]
+}

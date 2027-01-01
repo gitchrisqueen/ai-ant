@@ -1,0 +1,93 @@
+{
+ "name": "kimi-k3-1-pro",
+ "answer": 11,
+ "status": "reply",
+ "modelAsked": "moonshotai/kimi-k3.1-pro",
+ "modelReported": "moonshotai/kimi-k3.1-pro",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T03:39:29.464Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2707,
+ "tokensOut": 1725,
+ "price": {
+  "inPerMillion": 0.3,
+  "outPerMillion": 8
+ },
+ "costUsd": 0.014612100000000001,
+ "costIsUpperBound": false,
+ "durationMs": 9039,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n\n         \n{\"id\":\"gen-1798774769-fkHhTRJNyByXZ0L8We90\",\"object\":\"chat.completion\",\"created\":1798774769,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"Morph\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-trailkeepers-forage\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.65, \\\"scent\\\": 1.25, \\\"sense_distance\\\": 0.6 },\\n  \\\"start\\\": { \\\"outside\\\": 0.66 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"losses > 1\\\"], \\\"do\\\": { \\\"outside\\\": 0.28 }, \\\"for\\\": 20, \\\"why\\\": \\\"During heavy losses, keep ants home to eat, recover, and protect the brood.\\\" },\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.2\\\"], \\\"do\\\": { \\\"outside\\\": 0.34 }, \\\"for\\\": 15, \\\"why\\\": \\\"Recall foragers when nursing is failing, without stopping food collection completely.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.65\\\", \\\"income_per_ant < 0.18\\\"], \\\"do\\\": { \\\"outside\\\": 0.3 }, \\\"for\\\": 20, \\\"why\\\": \\\"When food is scarce and yields are poor, conserve energy until conditions improve.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant > 1.1\\\"], \\\"do\\\": { \\\"outside\\\": 0.76 }, \\\"for\\\": 10, \\\"why\\\": \\\"Use healthy reserves for intensive collection while crisis rules still protect the colony.\\\" }\\n  ],\\n  \\\"why\\\": \\\"Keep the best-performing body and safeguards, but devote more ants to foraging in normal and food-rich conditions. Nursing recalls and famine conservation limit the added risk.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"I need continue optimize. Should output one JSON only. Best 993. I have three experiments. Original 989 avg, v2 worse 971, v3 993. Perhaps find better materially. I can reason more about sim. I want strategy highest average all answers so experiment okay. Should avoid over tweak small. Could use body original and start 0.64, threshold 1.0? Gains far side +15 feast +1, meadow same, routes +1. v3 improved slight. Could push outside 0.66 and surplus 0.75, store threshold 1.0, perhaps gains. But risk nurse, old age. Should target 1000+. Default 1000. This seems game optimizing perhaps hidden deterministic rounds low noise? Data: meadow 944 unchanged original v3 despite changes. Far +15. Two +1. Feast +1. Average +4. Suggest tiny deterministic differences or averaging robust. More outside modestly helps far only. Could test body speed higher 0.7 scent 1.4 sense 0.6, maintain v3 rules, to boost food. But cost fewer ants, average adults lower. Scent particularly valuable far side/routes, speed meadow/famine. Original far 1060 > default; v3 1075. Main weakness Meadow and Two routes likely because rival competition or route gap deaths. Rules losses recall might hurt gap? Body better speed helps escape gap closure. Two routes near gap closes and ants far side might die? Losses trigger recall. Food near only small heaps. Should handle after closure via low income etc.\\n\\nPerhaps fundamental body expensive causing low adult avg. Default 1000 composite. Could default body starts 100. My body likely starts fewer, say 85, but higher per ant productivity. In far side scent/sense wins. Meadow many small heaps means scent less valuable, speed/sense could be better cheap. Fixed body cannot adapt worlds. Should choose body optimize across. v2 lower speed/scent higher sense worsened all (Far same, feast -14, meadow -22, routes -35). So scent/speed or lower sense helped. Increase speed/scent and reduce sense? sense 0.6 to 0.5 saves little, speed 0.7 scent 1.35. Could improve forage and route. Starting fewer adults though. Alternative speed 0.7 scent 1.25 sense 0.6 only speed. Higher speed more trips and cost, likely helpful. A small controlled experiment could determine. v3 body original, start 0.62. Set speed 0.7, scent 1.25, sense 0.6. Costs more ants, less adult average. If speed effect outweighs. Usually such simulation body cost likely formula strong. Should infer baseline scores: default 1000 normalized per world? A default colony gets about 1000 meaning composite benchmark. Score near 944 etc. My colony wins far, loses meadow/routes. Perhaps body cost is worthwhile in far only. Cheaper v2 loses. Original nearly balanced. Try slightly cheaper? No.\\n\\nPerhaps conditions causing losses. Start 0.62 means ~62% outside, 38% nurses. Hungry_larvae >0.2 recall. This is robust. Could remove famine rule because it cuts foraging when low stores and income, but in famine that's sensible energy saving; however food brought is valuable, outside ants hungry twice fast but meals expensive. Cutting outside saves stored food, supports average adults. It also protects old age. Fine.\\n\\nLosses rule at >1 perhaps never except gap, good.\\n\\nSurplus threshold 1.2 and outside .72. Could threshold 0.9 to exploit more often. Store per ant usual 0.1-3.5. At >1.2 likely perhaps much of time. Starting store 200 / adults maybe body starts 80 =>2.5, so surplus from start. More outside .72 until stores below. That seems okay. If high store means can support more eggs, forage more. Body expensive but surplus eggs. The rich rule may be on early; v3 improved far.\\n\\nPotential better strategy: dynamic hunger condition should use lower threshold 0.15 to ensure larvae, but earlier recall reduces food. Score adult average and old age share matter, so preventing larval starvation boosts adults. hungry_larvae >0.2 maybe good.\\n\\nI could push forager base 0.65 and rich .75, keep body. If only marginal gains like prior, perhaps 996. Perhaps not enough. I should produce next logical tweak with modest increased base outside and surplus threshold. I have unlimited practice turns? User may keep returning. Should choose.\\n\\nI'll analyze likely sim formulas to optimize from observations. First original start .58 rich .72 threshold 1.3. v3 .62 rich .72 threshold 1.2. Meadow exactly 944 both, Far +15, routes +1, feast +1. Perhaps scores rounded averages and noise ~5. Changes small. v2 changed 4 parameters all and start .6; results meadow -22, far -1, routes -36, feast -15. Body worse particularly scent/speed and sense increased. So original body is good. Increasing base seems weakly positive. Try .66 and rich .76, threshold 1.1. More outside might harm nurse but hungry rule handles. There is delay when lowering share: ants stay in next return. Dynamic rich .76 means nurse ~24%; if hungry >.2 then recall .34. Hysteresis every 5 sec. Could oscillate. Larvae need nurse ~? At .58, 42% nurses. Since queen lays more with food, brood could be large. Rich .72 =28% nurse. If enough no issue. .76 24% perhaps still okay. Baseline .66 34% nurse. This could improve food. More outside means more hunger and premature death, but losses rule protects after deaths not before. Store scarcity rule catches.\\n\\nScore average adults could decline due to more energy use. But forage income supports more. Ants eat only nest, trips automatic return to eat. More outside good for food first count most. Rich threshold lower to keep active.\\n\\nCould use start .64, rich .74, threshold 1.1, measured incremental. Name. why. This is likely safe. Only JSON.\\n\\nBefore settle perhaps body speed .65 remains. Since best avg answer counts, experiment can be bolder. Use start .66/rich .76 threshold 1.1. Ant body same. This tests outside response. If score improves continue. If not revert. Output valid.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I need continue optimize. Should output one JSON only. Best 993. I have three experiments. Original 989 avg, v2 worse 971, v3 993. Perhaps find better materially. I can reason more about sim. I want strategy highest average all answers so experiment okay. Should avoid over tweak small. Could use body original and start 0.64, threshold 1.0? Gains far side +15 feast +1, meadow same, routes +1. v3 improved slight. Could push outside 0.66 and surplus 0.75, store threshold 1.0, perhaps gains. But risk nurse, old age. Should target 1000+. Default 1000. This seems game optimizing perhaps hidden deterministic rounds low noise? Data: meadow 944 unchanged original v3 despite changes. Far +15. Two +1. Feast +1. Average +4. Suggest tiny deterministic differences or averaging robust. More outside modestly helps far only. Could test body speed higher 0.7 scent 1.4 sense 0.6, maintain v3 rules, to boost food. But cost fewer ants, average adults lower. Scent particularly valuable far side/routes, speed meadow/famine. Original far 1060 > default; v3 1075. Main weakness Meadow and Two routes likely because rival competition or route gap deaths. Rules losses recall might hurt gap? Body better speed helps escape gap closure. Two routes near gap closes and ants far side might die? Losses trigger recall. Food near only small heaps. Should handle after closure via low income etc.\\n\\nPerhaps fundamental body expensive causing low adult avg. Default 1000 composite. Could default body starts 100. My body likely starts fewer, say 85, but higher per ant productivity. In far side scent/sense wins. Meadow many small heaps means scent less valuable, speed/sense could be better cheap. Fixed body cannot adapt worlds. Should choose body optimize across. v2 lower speed/scent higher sense worsened all (Far same, feast -14, meadow -22, routes -35). So scent/speed or lower sense helped. Increase speed/scent and reduce sense? sense 0.6 to 0.5 saves little, speed 0.7 scent 1.35. Could improve forage and route. Starting fewer adults though. Alternative speed 0.7 scent 1.25 sense 0.6 only speed. Higher speed more trips and cost, likely helpful. A small controlled experiment could determine. v3 body original, start 0.62. Set speed 0.7, scent 1.25, sense 0.6. Costs more ants, less adult average. If speed effect outweighs. Usually such simulation body cost likely formula strong. Should infer baseline scores: default 1000 normalized per world? A default colony gets about 1000 meaning composite benchmark. Score near 944 etc. My colony wins far, loses meadow/routes. Perhaps body cost is worthwhile in far only. Cheaper v2 loses. Original nearly balanced. Try slightly cheaper? No.\\n\\nPerhaps conditions causing losses. Start 0.62 means ~62% outside, 38% nurses. Hungry_larvae >0.2 recall. This is robust. Could remove famine rule because it cuts foraging when low stores and income, but in famine that's sensible energy saving; however food brought is valuable, outside ants hungry twice fast but meals expensive. Cutting outside saves stored food, supports average adults. It also protects old age. Fine.\\n\\nLosses rule at >1 perhaps never except gap, good.\\n\\nSurplus threshold 1.2 and outside .72. Could threshold 0.9 to exploit more often. Store per ant usual 0.1-3.5. At >1.2 likely perhaps much of time. Starting store 200 / adults maybe body starts 80 =>2.5, so surplus from start. More outside .72 until stores below. That seems okay. If high store means can support more eggs, forage more. Body expensive but surplus eggs. The rich rule may be on early; v3 improved far.\\n\\nPotential better strategy: dynamic hunger condition should use lower threshold 0.15 to ensure larvae, but earlier recall reduces food. Score adult average and old age share matter, so preventing larval starvation boosts adults. hungry_larvae >0.2 maybe good.\\n\\nI could push forager base 0.65 and rich .75, keep body. If only marginal gains like prior, perhaps 996. Perhaps not enough. I should produce next logical tweak with modest increased base outside and surplus threshold. I have unlimited practice turns? User may keep returning. Should choose.\\n\\nI'll analyze likely sim formulas to optimize from observations. First original start .58 rich .72 threshold 1.3. v3 .62 rich .72 threshold 1.2. Meadow exactly 944 both, Far +15, routes +1, feast +1. Perhaps scores rounded averages and noise ~5. Changes small. v2 changed 4 parameters all and start .6; results meadow -22, far -1, routes -36, feast -15. Body worse particularly scent/speed and sense increased. So original body is good. Increasing base seems weakly positive. Try .66 and rich .76, threshold 1.1. More outside might harm nurse but hungry rule handles. There is delay when lowering share: ants stay in next return. Dynamic rich .76 means nurse ~24%; if hungry >.2 then recall .34. Hysteresis every 5 sec. Could oscillate. Larvae need nurse ~? At .58, 42% nurses. Since queen lays more with food, brood could be large. Rich .72 =28% nurse. If enough no issue. .76 24% perhaps still okay. Baseline .66 34% nurse. This could improve food. More outside means more hunger and premature death, but losses rule protects after deaths not before. Store scarcity rule catches.\\n\\nScore average adults could decline due to more energy use. But forage income supports more. Ants eat only nest, trips automatic return to eat. More outside good for food first count most. Rich threshold lower to keep active.\\n\\nCould use start .64, rich .74, threshold 1.1, measured incremental. Name. why. This is likely safe. Only JSON.\\n\\nBefore settle perhaps body speed .65 remains. Since best avg answer counts, experiment can be bolder. Use start .66/rich .76 threshold 1.1. Ant body same. This tests outside response. If score improves continue. If not revert. Output valid.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2707,\"completion_tokens\":1725,\"total_tokens\":4432,\"cost\":0.013535927,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1280,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.013535927,\"upstream_inference_prompt_cost\":0.001681727,\"upstream_inference_completions_cost\":0.0118542},\"completion_tokens_details\":{\"reasoning_tokens\":1384,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T03:39:29.464Z",
+   "costUsd": 0.014612100000000001,
+   "durationMs": 9039,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 4,
+ "shown": {
+  "practice": 993.1810700849154,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 944. Far side: 1075. Two routes: 938. Feast and famine: 1016. Average: 993.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 1002.0761322617615,
+ "practiceWorlds": {
+  "meadow": 947.5871214368839,
+  "far-side": 1071.558661814767,
+  "two-routes": 971.5307508993895,
+  "feast": 1017.6279948960063
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

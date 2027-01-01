@@ -1,0 +1,45 @@
+{
+ "name": "kimi-k3-1-pro",
+ "answer": 4,
+ "status": "reply",
+ "modelAsked": "moonshotai/kimi-k3.1-pro",
+ "modelReported": "moonshotai/kimi-k3.1-pro",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:17:35.832Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1333,
+ "tokensOut": 854,
+ "price": {
+  "inPerMillion": 0.3,
+  "outPerMillion": 8
+ },
+ "costUsd": 0.011206,
+ "costIsUpperBound": false,
+ "durationMs": 6092,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n{\"id\":\"gen-1798766255-8hZ94WzSrrLV9Ekae0kw\",\"object\":\"chat.completion\",\"created\":1798766255,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"Parasail\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-trail\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.7, \\\"scent\\\": 1.3, \\\"sense_distance\\\": 0.6 },\\n  \\\"start\\\": { \\\"outside\\\": 0.72 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.16\\\"], \\\"do\\\": { \\\"outside\\\": 0.3 }, \\\"for\\\": 15, \\\"why\\\": \\\"Recall foragers promptly so waiting larvae receive nurses.\\\" },\\n    { \\\"if\\\": [\\\"losses > 0.8\\\"], \\\"do\\\": { \\\"outside\\\": 0.3 }, \\\"for\\\": 25, \\\"why\\\": \\\"Limit exposure and food consumption when adults are dying early.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.55\\\"], \\\"do\\\": { \\\"outside\\\": 0.45 }, \\\"for\\\": 15, \\\"why\\\": \\\"Conserve scarce stores while retaining enough foragers to recover.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant > 1.2\\\", \\\"store_per_ant > 1\\\"], \\\"do\\\": { \\\"outside\\\": 0.88 }, \\\"for\\\": 20, \\\"why\\\": \\\"Exploit strong food periods aggressively while reserves remain safe.\\\" }\\n  ],\\n  \\\"why\\\": \\\"Strong trails and good mobility exploit both nearby heaps and distant sources without making ants excessively expensive. A high foraging baseline earns food, while larval hunger, losses, and low reserves trigger temporary restraint.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"I should craft one JSON strategy optimal robust. Should reason mechanics. Required: body speed scent sense outside. Rules responsive hunger larvae store income losses. I'll respond with JSON only.\\n\\nI should understand tradeoffs. Want high speed scent sensing balanced cost. Default body starts 100. More expensive fewer. Queen eggs based stored. Adults nursing. outside around .7? Starvation rules.\\n\\nPotential strategy speed .8 scent 1.2 sense .7 start .7. High body costs fewer starting ants but productivity. Body all same. Should minimize food cost and maximize average adults. likely speed .7 scent 1.3 sense .6. Rules:\\nif hungry_larvae > .18 outside .25 for 15\\nif store_per_ant < .45 outside .3? This would nurse and avoid hunger but no income. During famine, reducing outside saves food, good.\\nif store_per_ant > 1.6 and income_per_ant < .4 outside .85? Maximize explore? \\nlosses >1 outside .25 for 20.\\nStore rich and larvae okay default .72.\\nRule order losses first? hungry larvae first. Low store reduce outside .35. But low store can need foragers, especially initial store_per_ant=2 with 100. Feeding expensive. .4 threshold.\\nFeast famine: when income high and store high .8; famine low income .55 not too low because forage crumbs. Could dynamic .85 high income to exploit short feast, with store >1 condition. income high newest. first rule if income_per_ant >1.2 and store_per_ant >1 outside .85 for 25. Could starve larvae? hungry rule above.\\nStarvation losses >.5 -> .25 for 20.\\nhungry >.15 -> .3.\\nlow store <.55 -> .4 for 15.\\nDefault .72.\\n\\nScent high important Far side, two routes. Speed 0.8, scent 1.4, sense .7 might too costly. Default starting 100, cost perhaps speed base etc. Better body raises food to raise, initial fewer. In 4 min, efficient colony growth. Average adults rewards cheap ants. Speed .65 scent1.25 sense .55. Typical competition tasks expected choose balanced. Can use omitted? required body given fields perhaps all. I want compelling.\\n\\nCould prioritize cheap: speed .6 scent1.1 sense .5. Start .7. Rules robust. Food and adults first. High scent ensures exploitation. Sense .6. Speed .7.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I should craft one JSON strategy optimal robust. Should reason mechanics. Required: body speed scent sense outside. Rules responsive hunger larvae store income losses. I'll respond with JSON only.\\n\\nI should understand tradeoffs. Want high speed scent sensing balanced cost. Default body starts 100. More expensive fewer. Queen eggs based stored. Adults nursing. outside around .7? Starvation rules.\\n\\nPotential strategy speed .8 scent 1.2 sense .7 start .7. High body costs fewer starting ants but productivity. Body all same. Should minimize food cost and maximize average adults. likely speed .7 scent 1.3 sense .6. Rules:\\nif hungry_larvae > .18 outside .25 for 15\\nif store_per_ant < .45 outside .3? This would nurse and avoid hunger but no income. During famine, reducing outside saves food, good.\\nif store_per_ant > 1.6 and income_per_ant < .4 outside .85? Maximize explore? \\nlosses >1 outside .25 for 20.\\nStore rich and larvae okay default .72.\\nRule order losses first? hungry larvae first. Low store reduce outside .35. But low store can need foragers, especially initial store_per_ant=2 with 100. Feeding expensive. .4 threshold.\\nFeast famine: when income high and store high .8; famine low income .55 not too low because forage crumbs. Could dynamic .85 high income to exploit short feast, with store >1 condition. income high newest. first rule if income_per_ant >1.2 and store_per_ant >1 outside .85 for 25. Could starve larvae? hungry rule above.\\nStarvation losses >.5 -> .25 for 20.\\nhungry >.15 -> .3.\\nlow store <.55 -> .4 for 15.\\nDefault .72.\\n\\nScent high important Far side, two routes. Speed 0.8, scent 1.4, sense .7 might too costly. Default starting 100, cost perhaps speed base etc. Better body raises food to raise, initial fewer. In 4 min, efficient colony growth. Average adults rewards cheap ants. Speed .65 scent1.25 sense .55. Typical competition tasks expected choose balanced. Can use omitted? required body given fields perhaps all. I want compelling.\\n\\nCould prioritize cheap: speed .6 scent1.1 sense .5. Start .7. Rules robust. Food and adults first. High scent ensures exploitation. Sense .6. Speed .7.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1333,\"completion_tokens\":854,\"total_tokens\":2187,\"cost\":0.011206,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.011206,\"upstream_inference_prompt_cost\":0.002666,\"upstream_inference_completions_cost\":0.00854},\"completion_tokens_details\":{\"reasoning_tokens\":523,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:17:35.832Z",
+   "costUsd": 0.011206,
+   "durationMs": 6092,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ]
+}

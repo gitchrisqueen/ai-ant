@@ -1,0 +1,93 @@
+{
+ "name": "qwen3-8-2-4t",
+ "answer": 1,
+ "status": "reply",
+ "modelAsked": "qwen/qwen3.8-2.4t-a95b",
+ "modelReported": "qwen/qwen3.8-2.4t-a95b",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:46:45.509Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2397,
+ "tokensOut": 841,
+ "price": {
+  "inPerMillion": 2,
+  "outPerMillion": 6
+ },
+ "costUsd": 0.00984,
+ "costIsUpperBound": false,
+ "durationMs": 7093,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n\n         \n{\"id\":\"gen-1798768005-BQtVxvduHGE267WrKj4C\",\"object\":\"chat.completion\",\"created\":1798768005,\"model\":\"qwen/qwen3.8-2.4t-a95b\",\"provider\":\"Fireworks\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"trailblazers-v3\\\",\\\"body\\\":{\\\"speed\\\":0.5,\\\"scent\\\":1.3,\\\"sense_distance\\\":0.55},\\\"start\\\":{\\\"outside\\\":0.65},\\\"nest\\\":[{\\\"if\\\":[\\\"losses > 3\\\"],\\\"do\\\":{\\\"outside\\\":0.4},\\\"for\\\":15,\\\"why\\\":\\\"High early deaths, pull foragers home to preserve colony\\\"},{\\\"if\\\":[\\\"hungry_larvae > 0.5\\\"],\\\"do\\\":{\\\"outside\\\":0.45},\\\"for\\\":10,\\\"why\\\":\\\"Too many larvae waiting, shift to nursing\\\"},{\\\"if\\\":[\\\"store_per_ant > 2.5\\\"],\\\"do\\\":{\\\"outside\\\":0.75},\\\"for\\\":10,\\\"why\\\":\\\"Stores healthy, push more foragers to maximize income\\\"},{\\\"if\\\":[\\\"store_per_ant < 0.4\\\"],\\\"do\\\":{\\\"outside\\\":0.5},\\\"for\\\":10,\\\"why\\\":\\\"Low stores, reduce foraging to conserve food\\\"}],\\\"why\\\":\\\"Cheaper body allows more starting ants for scattered food. Strong scent builds efficient trails. Aggressive starting forage with adaptive pullback.\\\"}\",\"refusal\":null,\"reasoning\":\"Let me analyze the results so far:\\n- v1: Meadow 958, Far side 1043, Two routes 978, Feast and famine 1078, Average 1015\\n- v2: Meadow 955, Far side 1100, Two routes 968, Feast and famine 1060, Average 1021\\n\\nv2 improved on Far side significantly (1100 vs 1043) but got slightly worse on Meadow and Two routes.\\n\\nThe weak points are Meadow and Two routes. Let me think about what could help:\\n\\nMeadow: many small heaps around each nest, new ones every 8 seconds. This means food is close and scattered. Higher sense_distance might help find nearby small heaps. Lower speed might be fine since food is close. Strong scent helps mark trails to these small heaps.\\n\\nTwo routes: walls with gaps, one big heap in middle. After 80-120 seconds the near gap closes. This requires good trail following (scent) and possibly higher sense_distance to find the gap. The challenge is navigating to the middle heap.\\n\\nFar side: big heaps along one edge. Good scent trails are crucial here since food is far. Speed helps make more trips.\\n\\nFeast and famine: alternating abundance and scarcity. Need to maximize during feast and conserve during famine.\\n\\nLet me try:\\n- Higher scent (1.4) to help with trail finding in Two routes and Far side\\n- Moderate speed (0.5) to keep costs down and have more ants\\n- Higher sense_distance (0.65) to help find small heaps in Meadow and gaps in Two routes\\n- Start outside at 0.6 for good foraging\\n- Rules that adapt to feast/famine cycles and larva needs\\n\\nActually, let me think about the cost tradeoff. The default body starts with 100 ants and 200 food. If I make ants more expensive, I start with fewer. That could hurt in Meadow where there are many small heaps nearby (need many ants to cover them).\\n\\nLet me try a slightly cheaper body to get more starting ants:\\n- speed 0.5 (moderate)\\n- scent 1.3 (good trails)\\n- sense_distance 0.55 (decent sensing)\\n\\nThis should be slightly cheaper than my v2, giving more starting ants for Meadow coverage while still having good scent for Far side and Two routes.\\n\\nFor rules, let me focus on:\\n1. Responding to hungry larvae (nursing)\\n2. Pushing more out when income is good\\n3. Maybe responding to low stores\\n\\nLet me also try starting outside at 0.65 to be more aggressive on foraging from the start, since the main weakness seems to be food collection in Meadow and Two routes.\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"Let me analyze the results so far:\\n- v1: Meadow 958, Far side 1043, Two routes 978, Feast and famine 1078, Average 1015\\n- v2: Meadow 955, Far side 1100, Two routes 968, Feast and famine 1060, Average 1021\\n\\nv2 improved on Far side significantly (1100 vs 1043) but got slightly worse on Meadow and Two routes.\\n\\nThe weak points are Meadow and Two routes. Let me think about what could help:\\n\\nMeadow: many small heaps around each nest, new ones every 8 seconds. This means food is close and scattered. Higher sense_distance might help find nearby small heaps. Lower speed might be fine since food is close. Strong scent helps mark trails to these small heaps.\\n\\nTwo routes: walls with gaps, one big heap in middle. After 80-120 seconds the near gap closes. This requires good trail following (scent) and possibly higher sense_distance to find the gap. The challenge is navigating to the middle heap.\\n\\nFar side: big heaps along one edge. Good scent trails are crucial here since food is far. Speed helps make more trips.\\n\\nFeast and famine: alternating abundance and scarcity. Need to maximize during feast and conserve during famine.\\n\\nLet me try:\\n- Higher scent (1.4) to help with trail finding in Two routes and Far side\\n- Moderate speed (0.5) to keep costs down and have more ants\\n- Higher sense_distance (0.65) to help find small heaps in Meadow and gaps in Two routes\\n- Start outside at 0.6 for good foraging\\n- Rules that adapt to feast/famine cycles and larva needs\\n\\nActually, let me think about the cost tradeoff. The default body starts with 100 ants and 200 food. If I make ants more expensive, I start with fewer. That could hurt in Meadow where there are many small heaps nearby (need many ants to cover them).\\n\\nLet me try a slightly cheaper body to get more starting ants:\\n- speed 0.5 (moderate)\\n- scent 1.3 (good trails)\\n- sense_distance 0.55 (decent sensing)\\n\\nThis should be slightly cheaper than my v2, giving more starting ants for Meadow coverage while still having good scent for Far side and Two routes.\\n\\nFor rules, let me focus on:\\n1. Responding to hungry larvae (nursing)\\n2. Pushing more out when income is good\\n3. Maybe responding to low stores\\n\\nLet me also try starting outside at 0.65 to be more aggressive on foraging from the start, since the main weakness seems to be food collection in Meadow and Two routes.\\n\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2397,\"completion_tokens\":841,\"total_tokens\":3238,\"cost\":0.006179,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":2092,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.006179,\"upstream_inference_prompt_cost\":0.001133,\"upstream_inference_completions_cost\":0.005046},\"completion_tokens_details\":{\"reasoning_tokens\":613,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:46:45.509Z",
+   "costUsd": 0.00984,
+   "durationMs": 7093,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 4,
+ "shown": {
+  "practice": 1020.9063574656919,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 955. Far side: 1100. Two routes: 968. Feast and famine: 1060. Average: 1021.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 981.8345202387341,
+ "practiceWorlds": {
+  "meadow": 908.6621136919292,
+  "far-side": 1072.8101605083318,
+  "two-routes": 944.7391468302354,
+  "feast": 1001.1266599244408
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

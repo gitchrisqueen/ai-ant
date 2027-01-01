@@ -1,0 +1,93 @@
+{
+ "name": "qwen3-8-2-4t",
+ "answer": 1,
+ "status": "reply",
+ "modelAsked": "qwen/qwen3.8-2.4t-a95b",
+ "modelReported": "qwen/qwen3.8-2.4t-a95b",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:38:59.501Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1754,
+ "tokensOut": 272,
+ "price": {
+  "inPerMillion": 2,
+  "outPerMillion": 6
+ },
+ "costUsd": 0.00514,
+ "costIsUpperBound": false,
+ "durationMs": 2228,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798767539-z0QoivEihvUcV0EHN0Uy\",\"object\":\"chat.completion\",\"created\":1798767539,\"model\":\"qwen/qwen3.8-2.4t-a95b\",\"provider\":\"Fireworks\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"trailblazers\\\",\\\"body\\\":{\\\"speed\\\":0.6,\\\"scent\\\":1.2,\\\"sense_distance\\\":0.5},\\\"start\\\":{\\\"outside\\\":0.55},\\\"nest\\\":[{\\\"if\\\":[\\\"losses > 2\\\"],\\\"do\\\":{\\\"outside\\\":0.3},\\\"for\\\":15,\\\"why\\\":\\\"Ants dying young, recall foragers to prevent further losses\\\"},{\\\"if\\\":[\\\"hungry_larvae > 0.45\\\"],\\\"do\\\":{\\\"outside\\\":0.35},\\\"for\\\":10,\\\"why\\\":\\\"Larvae starving, shift workers to nursing\\\"},{\\\"if\\\":[\\\"income_per_ant > 2\\\"],\\\"do\\\":{\\\"outside\\\":0.65},\\\"for\\\":10,\\\"why\\\":\\\"Good food flow, push more foragers to maximize income\\\"},{\\\"if\\\":[\\\"store_per_ant < 0.5\\\"],\\\"do\\\":{\\\"outside\\\":0.4},\\\"for\\\":10,\\\"why\\\":\\\"Low stores, conserve ants at home to avoid starvation\\\"}],\\\"why\\\":\\\"Balanced body with strong scent for efficient trail networks. Adaptive rules respond to crises and opportunities across all world types.\\\"}\",\"refusal\":null,\"reasoning\":\"The user says my previous answer was refused because it wasn't valid JSON. The issue is likely that I wrapped it in markdown code blocks (```json ... ```). I need to reply with just the raw JSON object and nothing else.\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"The user says my previous answer was refused because it wasn't valid JSON. The issue is likely that I wrapped it in markdown code blocks (```json ... ```). I need to reply with just the raw JSON object and nothing else.\\n\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1754,\"completion_tokens\":272,\"total_tokens\":2026,\"cost\":0.00272675,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1379,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.00272675,\"upstream_inference_prompt_cost\":0.00109475,\"upstream_inference_completions_cost\":0.001632},\"completion_tokens_details\":{\"reasoning_tokens\":48,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:38:59.501Z",
+   "costUsd": 0.00514,
+   "durationMs": 2228,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 2,
+ "shown": {
+  "practice": 0,
+  "message": "The checker refused your setup: not JSON. It scores 0.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 1014.6533112737349,
+ "practiceWorlds": {
+  "meadow": 958.4742737049033,
+  "far-side": 1043.3549328359622,
+  "two-routes": 978.404450558266,
+  "feast": 1078.379587995808
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

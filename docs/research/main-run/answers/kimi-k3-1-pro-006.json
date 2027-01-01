@@ -1,0 +1,45 @@
+{
+ "name": "kimi-k3-1-pro",
+ "answer": 6,
+ "status": "reply",
+ "modelAsked": "moonshotai/kimi-k3.1-pro",
+ "modelReported": "moonshotai/kimi-k3.1-pro",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:18:15.956Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1330,
+ "tokensOut": 806,
+ "price": {
+  "inPerMillion": 0.3,
+  "outPerMillion": 8
+ },
+ "costUsd": 0.008576,
+ "costIsUpperBound": false,
+ "durationMs": 4844,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n{\"id\":\"gen-1798766296-BECeL0sAkjALeZu3OdZa\",\"object\":\"chat.completion\",\"created\":1798766296,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"PrimaLabs\",\"system_fingerprint\":null,\"service_tier\":\"priority\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-trailkeepers\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.7, \\\"scent\\\": 1.35, \\\"sense_distance\\\": 0.65 },\\n  \\\"start\\\": { \\\"outside\\\": 0.65 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"losses > 1\\\"], \\\"do\\\": { \\\"outside\\\": 0.3 }, \\\"for\\\": 20, \\\"why\\\": \\\"Cut exposure and hunger when adults are dying prematurely.\\\" },\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.22\\\"], \\\"do\\\": { \\\"outside\\\": 0.35 }, \\\"for\\\": 15, \\\"why\\\": \\\"Keep returning foragers home until larvae are reliably nursed.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.65\\\"], \\\"do\\\": { \\\"outside\\\": 0.25 }, \\\"for\\\": 20, \\\"why\\\": \\\"Conserve scarce food by reducing costly outdoor activity.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant > 1.2\\\", \\\"store_per_ant > 1.2\\\"], \\\"do\\\": { \\\"outside\\\": 0.8 }, \\\"for\\\": 15, \\\"why\\\": \\\"Exploit productive trails while reserves can support extra foraging.\\\" }\\n  ],\\n  \\\"why\\\": \\\"Strong trails and good mobility support efficient foraging in every terrain. The colony normally balances nursing and collection, then protects brood and reserves during hardship while intensifying foraging only when income and stores are healthy.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"I'll produce JSON strategy only. Should reason optimize robust. Should decide body etc rules. Perhaps simulate mentally. Goal food adults old age. Body all ants. Likely speed high, scent ~1.4, sense ~0.5. Outside adapt based hungry larvae, store, income losses. Make sure to avoid starvation. Starting 200 food 100 adults. Adults eat expensive meals. Outside high improves food but nurses shortage. Start .65 or .7. Rules larvae > .18 lower outside .35; stores low .35 reduce outside .2? If ants stay in they get hungrier less but more eat? Outside faster hunger; lower good conserve. High income can .8. losses >1 lower outside .35. Top priority. I require robust two routes gap closure -> income low triggers high outside perhaps? Rules with income low store sufficient to .8. Feast famine store low reduce. Could body speed .75 scent 1.2 sense .65 costs high fewer initial ants. Average adults count depends cheap ants. Speed .65 scent 1.15 sense .55 balanced.\\n\\nOnly valid JSON. Why clear. Start .65. Rules:\\nlosses > 1 => outside .3 for 20 prevent attrition\\nhungry_larvae > .22 => .35 for 15 nursing\\nstore_per_ant < .65 => .25 for 20 conserve food but risk no foraging. If stores low more foragers needed, but outside hunger expensive and starving. At .25 income eventually. At 0.65 food/adult, 100 adult 65 food. conserve.\\nincome_per_ant > 1.2 AND store_per_ant > 1.2 => .8 for 15 exploit\\nFallback .65.\\n\\nCould low income with high store .75 to rebuild trails? default .65 okay.\\n\\nSense distance important scent. Speed .7 scent 1.4 sense .65. Better body costs food to raise and initial smaller; cost unknown. Default .5 1 .5. Improvement moderate. High scent might crucial in far side. .7 1.35 .65.\\n\\nI want adults survival old age; lower premature loss by low stores. At low store .25 fewer outside but nurses abundant and less hunger. Good.\\n\\nStart .68 perhaps.\\n\\nRespond only JSON.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I'll produce JSON strategy only. Should reason optimize robust. Should decide body etc rules. Perhaps simulate mentally. Goal food adults old age. Body all ants. Likely speed high, scent ~1.4, sense ~0.5. Outside adapt based hungry larvae, store, income losses. Make sure to avoid starvation. Starting 200 food 100 adults. Adults eat expensive meals. Outside high improves food but nurses shortage. Start .65 or .7. Rules larvae > .18 lower outside .35; stores low .35 reduce outside .2? If ants stay in they get hungrier less but more eat? Outside faster hunger; lower good conserve. High income can .8. losses >1 lower outside .35. Top priority. I require robust two routes gap closure -> income low triggers high outside perhaps? Rules with income low store sufficient to .8. Feast famine store low reduce. Could body speed .75 scent 1.2 sense .65 costs high fewer initial ants. Average adults count depends cheap ants. Speed .65 scent 1.15 sense .55 balanced.\\n\\nOnly valid JSON. Why clear. Start .65. Rules:\\nlosses > 1 => outside .3 for 20 prevent attrition\\nhungry_larvae > .22 => .35 for 15 nursing\\nstore_per_ant < .65 => .25 for 20 conserve food but risk no foraging. If stores low more foragers needed, but outside hunger expensive and starving. At .25 income eventually. At 0.65 food/adult, 100 adult 65 food. conserve.\\nincome_per_ant > 1.2 AND store_per_ant > 1.2 => .8 for 15 exploit\\nFallback .65.\\n\\nCould low income with high store .75 to rebuild trails? default .65 okay.\\n\\nSense distance important scent. Speed .7 scent 1.4 sense .65. Better body costs food to raise and initial smaller; cost unknown. Default .5 1 .5. Improvement moderate. High scent might crucial in far side. .7 1.35 .65.\\n\\nI want adults survival old age; lower premature loss by low stores. At low store .25 fewer outside but nurses abundant and less hunger. Good.\\n\\nStart .68 perhaps.\\n\\nRespond only JSON.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1330,\"completion_tokens\":806,\"total_tokens\":2136,\"cost\":0.008576,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.008576,\"upstream_inference_prompt_cost\":0.002128,\"upstream_inference_completions_cost\":0.006448},\"completion_tokens_details\":{\"reasoning_tokens\":471,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:18:15.956Z",
+   "costUsd": 0.008576,
+   "durationMs": 4844,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ]
+}
