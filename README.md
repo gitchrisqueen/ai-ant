@@ -7,6 +7,7 @@ change the world under them.
 **[simulation](https://gitchrisqueen.github.io/ai-ant/simulation/)**. No sign-up.
 
 [![ci](https://img.shields.io/github/actions/workflow/status/gitchrisqueen/ai-ant/ci.yml?branch=main&label=ci)](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml)
+[![JavaScript coverage](https://img.shields.io/codecov/c/github/gitchrisqueen/ai-ant?label=JavaScript%20coverage)](https://codecov.io/gh/gitchrisqueen/ai-ant)
 [![release](https://img.shields.io/github/v/release/gitchrisqueen/ai-ant?label=release)](https://github.com/gitchrisqueen/ai-ant/releases)
 [![live site](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgitchrisqueen.github.io%2Fai-ant%2Fsimulation%2Fversion.json&query=%24.version&label=live%20site&prefix=v)](https://gitchrisqueen.github.io/ai-ant/simulation/)
 [![arena entries](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgitchrisqueen%2Fai-ant%2Fmain%2Farena%2Fleague%2Fstandings.json&query=%24.rows.length&label=arena%20entries)](arena/league/STANDINGS.md)

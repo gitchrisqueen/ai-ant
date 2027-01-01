@@ -1,0 +1,6 @@
+# Codecov only records the coverage of main. No comments on pull requests and no status checks.
+comment: false
+coverage:
+  status:
+    project: off
+    patch: off
