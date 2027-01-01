@@ -3232,3 +3232,17 @@ body:has(#link-status:not(:empty)) {
   line-height: 14px;
   color: var(--muted);
 }
+
+/* With new nests (key 45) the charts speak of nests, not of colonies A and B */
+.nest-legend,
+.by-nest .colony-legend {
+  display: none;
+}
+
+.by-nest .nest-legend {
+  display: block;
+}
+
+.nest-kinds select {
+  max-width: 100%;
+}

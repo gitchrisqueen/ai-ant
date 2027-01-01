@@ -41,6 +41,8 @@ import { BEETLE_INPUT, createFightWatch, WAR_KEY } from "./fights.js";
 import { createVisitControls, LIVING_VISITS, visitKeys, visitsOf } from "./visits.js";
 import { COLONY_COLORS, createColonyList, foundingKeys, foundingOf, readColonies, FOUNDING_KEY } from "./founding.js";
 import { keysNow, pickLiveKeys, visitSends, LIVE_KEYS } from "./live-keys.js";
+import { createNestScent } from "./nest-scent.js";
+import { createNestKinds, familyBrain } from "./nest-kinds.js";
 import { createNestNames } from "./nest-names.js";
 import { createFamilyPanel } from "./family-view.js";
 import { mountAiSetup } from "./ai-setup.js";
@@ -377,18 +379,21 @@ async function boot() {
     if (!w) return;
     state.lastAntCount = w.readAnts(antsBuf);
     state.lastThingCount = w.readThings(thingsBuf);
+    state.colonyRows = readColonies(w);
     // Hidden scent channels are not copied.
     const food = state.scentMode === "both" || state.scentMode === "food";
     const home = state.scentMode === "both" || state.scentMode === "home";
     if (food) w.readField(0, 0, field0Food);
     if (home) w.readField(0, 1, field0Home);
-    if (state.colonies === 2) {
+    // With one start colony, a daughter may take the second place
+    state.secondScent = state.colonies === 2 || Boolean(state.colonyRows?.some((nest) => nest.slot === 1));
+    if (state.secondScent) {
       if (food) w.readField(1, 0, field1Food);
       if (home) w.readField(1, 1, field1Home);
     }
+    state.nestScent = readNestScent(w, state.colonyRows, food, home);
     spiders.sync(w, state.worldTick);
     fights.sync(w);
-    state.colonyRows = readColonies(w);
     familyPanel.sample(w, state.worldTick, state.colonyRows);
     // An empty slot writes nothing, so what an earlier colony left there goes, and the clock stays right
     if (state.colonyRows) {
@@ -417,6 +422,8 @@ async function boot() {
     state.lastSampleTick = tick;
     state.history.push({
       tick,
+      // With new nests the chart has one line for each
+      nests: state.colonyRows?.map(({ number, slot, ants }) => ({ number, slot, ants })),
       pop0: stats0[1],
       pop1: state.colonies === 2 ? stats1[1] : 0,
       food0: stats0[5],
@@ -518,9 +525,13 @@ async function boot() {
 
   // What kind of ants each colony has (charts.js reads and draws them)
   const kinds = createKinds(document.getElementById("kind-rows"), maxAntsCap);
+  const readNestScent = createNestScent();
+  const nestKinds = createNestKinds(document.getElementById("kind-rows"), () => updateKinds(true));
   function updateKinds(force = false) {
     const brains = [state.brain0, state.brain1].slice(0, state.colonies);
-    const frame = { world: state.world, ants: antsBuf, count: state.lastAntCount, brains };
+    const colors = COLONY_COLORS[theme === "dark" ? "dark" : "light"];
+    const pair = nestKinds(state.colonyRows, [state.brain0, state.brain1], colors);
+    const frame = { world: state.world, ants: antsBuf, count: state.lastAntCount, brains, pair };
     kinds.update(frame, { open: chartsSection.open, force });
   }
   // The stand-in has no queen and its workers breed, so there is no mark and the bars can move
@@ -855,8 +866,9 @@ async function boot() {
     inspEmpty.textContent = INSPECT_HINT; // a dead ant's message ends with the next live one
     inspDetail.classList.remove("hidden");
     inspId.textContent = `#${rec.id}`;
-    const brainKind = rec.colony === 0 ? state.brain0 : state.brain1;
     const nest = state.colonyRows?.find((c) => c.slot === rec.colony);
+    const own = rec.colony === 0 ? state.brain0 : state.brain1;
+    const brainKind = nest ? familyBrain(nest, [state.brain0, state.brain1]) : own;
     const who = nest ? `Nest ${nest.number}` : rec.colony === 0 ? "Colony A" : "Colony B";
     inspColony.textContent = `${who} · ${brainKind === 1 ? "Network" : "Rules"}`;
     inspState.textContent = rec.state === 1 ? "Carrying food" : rec.state === 2 ? "Inside nest" : rec.state === 3 ? "Moving to a new nest" : "Searching";
@@ -2841,7 +2853,8 @@ async function boot() {
       field0Home,
       field1Food,
       field1Home,
-      hasColony1: state.colonies === 2,
+      hasColony1: state.secondScent,
+      nestScent: state.nestScent,
       colonies: state.colonyRows,
       things: thingsBuf,
       thingCount: state.lastThingCount,
