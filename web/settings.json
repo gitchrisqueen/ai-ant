@@ -31,7 +31,7 @@
   "First spider on its own": "The number of seconds before a spider comes on its own, at the edge of the field. It is a whole number. At 0, none comes. It counts from when it is set. Living Colony starts with 180.",
   "Time to the next spider": "The number of seconds from one spider that comes on its own to the next. It is a whole number. At 0, only the first comes. Living Colony starts with 240.",
   "Two harvests": "At 0, there is one food. At 1 or 2, there are two kinds of food and one of them makes ants ill. A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. The page chooses 1 or 2 and does not tell you which. A change works at once. Half of the stored food then counts as the other food.",
-  "Colonies at war": "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. An ant searching inside the other nest can carry food away from it. With one colony this does nothing. At 0, they all get well. Nests that come from the same first nest never fight.",
+  "Colonies at war": "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. An ant searching inside the other nest can carry food away from it. With one colony this does nothing. At 0, they all get well. Nests from the same first nest never fight.",
   "Beetle": "It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it: each one slows it, and with 8 of them on it, it cannot eat. It bites the ants that hold it. Its numbers are choices of the model.",
   "A strong nest starts a new nest": "At 2, a nest with 300 adults and 150 food can get a new queen. She goes out with one of every five ants and starts a new nest. There can be 8 nests. At 0, no new nest starts, and the nests there stay.",
   "tick": "One step of the simulation. 30 ticks are one simulated second. The clock beside it shows minutes and seconds.",
@@ -1192,7 +1192,7 @@
    "kind": "world",
    "engine": "key 40",
    "linkValues": [],
-   "means": "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. An ant searching inside the other nest can carry food away from it. With one colony this does nothing. At 0, they all get well. Nests that come from the same first nest never fight.",
+   "means": "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. An ant searching inside the other nest can carry food away from it. With one colony this does nothing. At 0, they all get well. Nests from the same first nest never fight.",
    "range": [
     0,
     1

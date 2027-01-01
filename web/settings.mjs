@@ -184,7 +184,7 @@ export const SETTINGS = Object.freeze([
     means: "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an "
       + "ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. "
       + "An ant searching inside the other nest can carry food away from it. "
-      + "With one colony this does nothing. At 0, they all get well. Nests that come from the same first nest never fight.",
+      + "With one colony this does nothing. At 0, they all get well. Nests from the same first nest never fight.",
     watch: "Look at ants of the two colonies when they meet. See Fight deaths for each colony.",
     works: ["outside"],
     known: "Not measured: the measured runs have one colony, and war needs two.",
