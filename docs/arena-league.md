@@ -1,6 +1,8 @@
 # Arena league: design
 
-Status: proposal, 2026-12-28. A small first part is built and differs from this design: see [`arena/league/`](../arena/league/README.md). The rest is not. To send an entry, follow [CONTRIBUTING.md](../CONTRIBUTING.md#arena-entries). Numbers are **measured** on an 8-core x86_64 machine, **simulated** (a model, not real entries), an **estimate**, or linked. Both scores and the entry format are defined in [`arena-scoring.md`](arena-scoring.md).
+Status on 2027-01-01: proposal of 2026-12-28. A small first part is built and differs from this design: see [`arena/league/`](../arena/league/README.md). The rest is not. To send an entry, follow [CONTRIBUTING.md](../CONTRIBUTING.md#arena-entries). Numbers are **measured** on an 8-core x86_64 machine, **simulated** (a model, not real entries), an **estimate**, or linked. Both scores and the entry format are defined in [`arena-scoring.md`](arena-scoring.md).
+
+What is built: the lane check is `node arena/league/league.mjs check <base> <head>`, not `lane.mjs`. The match, the five tasks and the standings are built. `standings.json` and `STANDINGS.md` sit in `arena/league/` on `main`, and a maintainer runs them by hand. Not built: the daily timer, the budget, the `league-data` branch, `league.yml`, hidden worlds and early stopping.
 
 ## What limits runs today
 
@@ -53,7 +55,7 @@ flowchart LR
 
 ## 1. Lanes
 
-`blood` is one job and keeps its name. Its first step runs `arena/league/lane.mjs`, taken from the merge commit's first parent, which is `main`; the later steps ask that step which lane this is. It compares the two commits with rename detection off and prints only fixed codes.
+`blood` is one job and keeps its name. Its first step runs `arena/league/league.mjs check` (this text first said `lane.mjs`), taken from the merge commit's first parent, which is `main`; the later steps ask that step which lane this is. It compares the two commits with rename detection off and prints only fixed codes.
 
 | Pull request | Result |
 |---|---|
@@ -127,7 +129,7 @@ Simulated: this wrongly stops 1% of true top-ten entries, 6% with strong circles
 
 ### Rules for both scores
 
-- **Fewer than 10 entries.** The five shipped baselines fill free places, marked "house", and leave as real entries arrive. While a place is free, no entry has to beat number 10.
+- **Fewer than 10 entries.** The six shipped baselines fill free places, marked "house", and leave as real entries arrive. While a place is free, no entry has to beat number 10.
 - **Near-copies.** Ignore values the chosen brain does not use. If the rest is within 2% of another person's ranked entry, refuse it. If it is the author's own, it replaces the old one. One person holds at most 2 places.
 - **Trying again.** A new version needs a real change (the same 2% rule) and 3 days. The row shows the number of tries.
 

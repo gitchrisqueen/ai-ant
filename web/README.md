@@ -28,10 +28,13 @@ A new world has one queen in each colony: she lays every egg and workers never b
 | `engine.js` | Loads the engine, or the stand-in when there is no module |
 | `standin.js` | JavaScript stand-in with the same exports. It does not reproduce the engine's hashes |
 | `recording.js`, `runlog.js`, `pending.js`, `link-notice.js` | Saving, reading and checking a recorded run, and what a shared link says |
+| `settings.json` | Every setting in one file, for AI assistants |
+| `strategy-rules.txt` | Every field and condition of a strategy entry |
 | `settings.mjs`, `settings-guide.js`, `settings-measured.js` | The list of all settings, the measured numbers, and the guide made from both |
 | `glossary.js` | The words the page uses, in one place |
 | `ai-setup.js` | Copies the instructions for an AI assistant and uses its answer |
 | `agent-tools.js` | Page tools for an AI agent in the browser ([docs/webmcp.md](../docs/webmcp.md)) |
+| `arena-tasks.js` | The five timed tasks of the league and their goals |
 | `standings.js` | The league table in the Arena view |
 | `usage.js` | Counts a few actions and errors ([docs/usage-data.md](../docs/usage-data.md)) |
 | `strategist-apply.js` | Applies a strategist's answer and records the commands that took effect |

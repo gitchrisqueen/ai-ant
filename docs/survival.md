@@ -1,5 +1,7 @@
 # Why colonies die out, and the rule that fixes it
 
+Status on 2027-01-01: built. The rule in section 2 is in the engine, and section 1 describes the engine before it. The Arena default is now 5,000 ants.
+
 2026-12-28, engine `9169076`. All numbers are measured, in a throwaway copy of the engine.
 
 ## 1. Cause: the world stops making food
@@ -69,4 +71,4 @@ The `inherit` test (`inherit-selection`) has since been removed: it never passed
 
 - Hashes change, so old recordings won't replay.
 - The Arena gives two colonies 1,000 places together, which they will now fill. Raise `maxAnts` to 5,000, or the ceiling decides matches.
-- The test at `core/engine_tests.blood:466` adds 0.125 food and must expect a refusal.
+- The test at `core/engine_tests.blood:416` adds 0.125 food and must expect a refusal.

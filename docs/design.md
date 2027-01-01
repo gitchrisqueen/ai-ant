@@ -10,9 +10,9 @@ Written 2026-12-28 against engine `93035fa`; the engine is the same in `9169076`
 
 1. **Evolution happens between colonies, in stages.** First "Valleys": ten small colonies live one season, and the three with the most food found the next ten. Later, real queens and males, with a winter that kills colonies that can't pay their food bill. Breeding from the best workers goes away.
 2. **Only genes are inherited.** Genes are traits and network weights. What an ant learns dies with it. What a colony knows (trails, stored food) stays in its nest. The page shows three separate labels.
-3. **Next mechanisms, in order:** job switching, no-entry scent, weather, brood care, alarm scent, enemies.
+3. **Next mechanisms, in order:** job switching, no-entry scent, weather, brood care, alarm scent, enemies. *Status 2027-01-01: built are nurses for brood, the spider, the beetle and war. Job switching failed its test. No-entry scent, weather and alarm scent are not built.*
 4. **One brain interface, three compute classes.** Brains that are data run inside the engine. Visitors' compiled code comes later, in a sandbox. Language models only steer a colony slowly, and every command is recorded.
-5. **The Arena ranks on worlds nobody could know in advance.** Entries are frozen, then a public random number published later makes the seeds. A ranking says "did better in these worlds, under these limits", never "is smarter".
+5. **The Arena ranks on worlds nobody could know in advance.** Entries are frozen, then a public random number published later makes the seeds. A ranking says "did better in these worlds, under these limits", never "is smarter". *Status 2027-01-01: not built. Today the Arena uses public, fixed worlds and seeds.*
 
 ## 1. Evolution
 
@@ -184,7 +184,7 @@ Classes never share a table. The table of pairs is published too, because A can 
 
 9. New export `ant_set_queen(handle: u64, colony: u32, genes: [f32]) -> bool` takes 216 numbers: two queen sets and one male set. Every egg comes from them. Remove key 9 and *Parents*; the random control moves to the choice of colonies.
 
-**Settle now:** the contract says keys 4 and 7 don't change egg laying, but the engine still multiplies laying by both (`core/step.blood:619-626`).
+**Settle now:** the contract says keys 4 and 7 don't change egg laying, but the engine still multiplies laying by both (`core/step.blood:619-626`). *Status 2027-01-01: settled. Laying is set by the store alone (`core/step.blood:765`).*
 
 ## Not confirmed
 

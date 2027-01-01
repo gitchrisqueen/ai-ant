@@ -4,6 +4,19 @@ Status: proposal, 2026-12-28. **The formula and its shape are ready to agree. It
 
 Those numbers come from an engine where workers bred by default. One queen is the default now, so the constants must be fitted again. The descriptions of example setups that "breed" were written for that engine too.
 
+
+**Status on 2027-01-01.** The rest of this file is the proposal of 2026-12-28. What is built and what is not:
+
+| Part | State |
+|---|---|
+| Formula `food^0.4 x size^0.4 x lives^0.2` | Built in `web/arena-rounds.js`, used in the page's four rounds |
+| Match length | Built as 7,200 ticks in four worlds. The 9,000 ticks and 70 worlds below are not built |
+| Format 2 entries and nest rules | Built in `arena/scoring/rules.mjs`. The page and CLI use it |
+| Stats 20 to 22 (old-age deaths, sum of adults) | Built in `core/main.blood` |
+| Heap below 1 food disappears | Built. The crumb fault below is fixed |
+| Ant limit per colony | Not built. The limit is still shared |
+| `refit.mjs` and season constants | A prototype that no page or CLI uses |
+
 ## 1. Decisions
 
 1. **Formula.** Each world gives a score from three goals: food brought home, colony size over time, and the share of ants that reach old age. They are multiplied, not added.
@@ -204,14 +217,14 @@ Two weak points remain. **Lives is a soft brake:** `wide:15` loses more than hal
 
 ### An engine fault found on the way
 
-The contract says a heap below 1 food disappears. The engine removes it only at 0 (`core/step.blood:470` and `:487`), so each heap leaves a crumb no ant can take. After 16 crumbs, no new food ever appears.
+The contract says a heap below 1 food disappears. The engine used to remove it only at 0, so each heap left a crumb no ant could take. After 16 crumbs, no new food ever appeared.
 
 | Default world, 20 minutes | 16 crumbs | Colony |
 |---|---|---|
 | Engine as it is, seeds 1 and 2 | Minutes 5.4 and 5.2 | Dead at minutes 12.3 and 11.9 |
 | Crumbs removed, nothing else changed | Never | Alive, steady near 1,180 ants |
 
-The fault is confirmed and being fixed. All my scoring trials remove crumbs, as the contract asks.
+The fault is fixed: the engine removes a heap below 1 (`core/step.blood:562`). My scoring trials removed crumbs by hand, as the contract asks.
 
 ## 8. Refit with one command
 

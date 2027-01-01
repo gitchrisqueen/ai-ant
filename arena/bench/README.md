@@ -8,7 +8,7 @@ Commands for testing how well a model writes an ant colony setup:
 - `tries.mjs` does the rest of [the main run](#the-main-run).
 
 The question and the rules are in [the plan](../../docs/research/benchmark-plan.md). [The
-pilot](../../docs/research/pilot.md) passed its line; the main run comes next.
+pilot](../../docs/research/pilot.md) passed its line. The main run is done (2027-01-01): none of the three claims holds for all four models. See [the result](../../docs/research/main-run.md).
 
 ## The idea
 
@@ -139,10 +139,9 @@ This repository is public. A model may have learned from it during training: the
 best rule lists that the search found and the answers of other models. Such a model is not blind. Hidden seeds change
 where the food lies, not which setup is strong, so they help only in part.
 
-[The plan](../../docs/research/benchmark-plan.md) says that the report names which models had web access, and that one
-repeat uses changed constants. It does not say which constants, by how much, or how the result is judged. It does not
-mention the saved setups in the repository, and it has no test of whether a model has seen them. The runner does
-nothing about this.
+[The benchmark plan](../../docs/research/benchmark-plan.md) says that the report names which models had web access, and that one repeat uses changed constants.
+[The main-run plan](../../docs/research/main-run-plan.md#the-repeat-with-changed-constants) settled the constant: meal price 0.5 in place of 1.
+Neither plan tests whether a model has seen the saved setups in the repository. The runner does nothing about this.
 
 ## The main run
 

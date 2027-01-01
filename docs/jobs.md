@@ -8,7 +8,7 @@ This is a proposal for [issue 22](https://github.com/gitchrisqueen/ai-ant/issues
 
 **Model** means a small throwaway simulation outside the engine, not kept in the repo. Other numbers are design choices.
 
-**Answer from 2026-12-28, before the test: jobs yes, born bodies not yet.** Each ant should pick its job from its age, its senses and its own threshold. Big ants, at a fair price, did not pay for themselves against the planned spider. In the model the best colony had none.
+**Answer from 2026-12-28, before the test: jobs yes, born bodies not yet.** Each ant should pick its job from its age, its senses and its own threshold. Big ants, at a fair price, did not pay for themselves against the spider. In the model the best colony had none.
 
 ## 1. Evidence
 
@@ -88,7 +88,7 @@ Two forms, so a visitor can tell them apart. These are the numbers I tested and 
 - **Gene 70, big share; gene 71, stay-home threshold**, 0 to 1. The engine uses neither today. Gene 67 is the [reaction to foreign scent](foreign-scent.md). Founders start at 0.5 ± 0.08 for gene 71, and 0.2 ± 0.08 for gene 70. Format 1 entries get 0.5 and 0.
 - **Inheritance** needs nothing beyond the queen rules in [`inheritance-and-lab.md`](inheritance-and-lab.md), which are the engine's only inheritance rule: a worker's value is `(cell + M) / 2`.
 - **Brains version 2:** input 19 (carriers returning) stays, and spare input 23 becomes the ant's own age. Output "urge to leave" replaces `urge - own + 0.5`. Until then the engine applies section 2 to every brain.
-- **Key 18, job switching (failed, not in the engine); key 19, body sizes:** 0 or 1, whole world, default 0, only before the first step. The engine has keys 1 to 9. Other proposals claim 10 to 17. With key 18 on, key 5 does nothing.
+- **Key 18, job switching (failed, not in the engine); key 19, body sizes:** 0 or 1, whole world, default 0, only before the first step. Keys 18 and 19 are still free in the engine. Check `docs/contract.md` before using them. With key 18 on, key 5 does nothing.
 - **Off means off.** Personal draws come from ids, never from the world's random stream.
 - **Reading it:** `ant_read_jobs(handle: u64, mut out: [u8]) -> u32`, per ant: 0 nest, 1 outside; +8 big. The page shows a count of each.
 
@@ -104,14 +104,14 @@ Two forms, so a visitor can tell them apart. These are the numbers I tested and 
 | **Off** | Keys 18 and 19 at 0: positions match the old engine for 9,000 ticks, 10 of 10 |
 | **Price** (size) | No enemies, same food budget: a colony with gene 70 at 1 delivers less than one at 0 |
 | **Worth it** (size) | Nest attacks on: some mix with big ants ends with more food than none. With attacks off, it doesn't. **If this fails, size is dropped** |
-| **Mix shifts** (size) | Valleys (proposed in [`design.md`](design.md), not built), 12 generations, gene 70 from 0.2, no enemies: its average ends lower than with random parents. With key 19 off, gene 70 does nothing, so the two don't differ in a steady direction |
+| **Mix shifts** (size) | Valleys (a script, not on the page; its rule failed, see [`design.md`](design.md)), 12 generations, gene 70 from 0.2, no enemies: its average ends lower than with random parents. With key 19 off, gene 70 does nothing, so the two don't differ in a steady direction |
 
 **Can selection be shown?** Downward, probably. In the model without enemies, gene 70 fell from 0.2 to between 0.01 and 0.03, against 0.06 to 0.39 with random parents: lower in 10 of 10. That model has no luck in foraging, so the engine will be less clear. Upward, not yet: with spiders it also ended below random parents, in 9 of 10 runs at 100 ants. Inside one colony it can't be shown at all, because one queen lays every egg.
 
 ## 6. Build order
 
 1. **Job switching, key 18**: tried on 2026-12-29 and failed. Do not build it again from section 2. First write a new "off" case and a new pass rule, and explain why the colony without food kept its store.
-2. **Spider, alarm, beetle**, as in `docs/defence.md`, with identical bodies.
+2. **Spider, alarm, beetle**, as in `docs/defence.md`, with identical bodies. The spider and beetle are built. Alarm scent is not.
 3. **Repeat the size model** with the beetle and raids as built. Go on only if big ants pay.
 4. **Body sizes, key 19**, then drawing them, then the size mix as an Arena setting.
 

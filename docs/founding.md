@@ -127,7 +127,7 @@ After the hour, 741 to 1,211 ants lived in 5 to 8 nests, and 14 to 21 queens had
 
 The first step is built with **key 45** (14 was taken) and longer records. [`contract.md`](contract.md#founding-key-45) says what the engine does; the list below is the design as written.
 
-1. **Setting, key 14**, whole world: founding. 0 off, 1 alone, 2 with workers, 3 both. Engine default 0; the page sets 2. (`docs/defence.md` uses 10 to 13.)
+1. **Setting, key 14**, whole world: founding. 0 off, 1 alone, 2 with workers, 3 both. Built as key 45 instead of key 14 ([`contract.md`](contract.md#founding-key-45)). Engine default 0; the page leaves it off until the visitor ticks the founding box. (`docs/defence.md` uses 10 to 13.)
 2. **Colonies:** `ant_new` still starts 1 or 2. The world has 8 slots.
 3. **One tick, step 4:** "Each colony's scent fades and spreads every 4th tick, when `(tick + slot) mod 4 = 0`: `keep⁴`, and 0.108 to each neighbour. New scent is added every tick." Hashes change.
 4. **Ant state 3:** moving to a new nest.

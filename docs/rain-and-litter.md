@@ -25,7 +25,7 @@ These habits were shaped over a very long time. Copying one in as a rule would s
 - **Setting, key 20**, whole world, only before the first step: 0 off (default), 1 on, 2 on with chance pushes (the control). At 0, positions and hashes must match the old engine.
 - **Storage:** two short lists of their own, so the 256 things and the wall grid stay as they are. Chance directions come from the seed, leaf and tick, never from the world's random stream.
 - **Cost:** no saved measurement.
-- **Brain:** no new inputs, outputs or genes. Ants can't sense a leaf, grip it or drop it. The spare output of version 2 stays free for a later grip. Its spare input does not: [`jobs.md`](jobs.md) proposes to use it for age.
+- **Brain:** no new inputs, outputs or genes. Ants can't sense a leaf, grip it or drop it. The spare output of version 2 stays free for a later grip. Its spare input does not: [`jobs.md`](jobs.md) once proposed to use it for age; that test failed.
 
 ## 3. The test that decides
 
@@ -70,7 +70,7 @@ The engine runs kinds 0 (rules) and 1 (small network) today. Kinds 2 to 4 are pr
 
 **How long?** In a simple grid world, simulated agents did evolve to bridge a river with stones: 68 to 94% of runs in the simplest setting, fewer in harder ones, after 500,000 rounds of three trials ([Barnes 2021](https://www.mn.uio.no/ifi/english/people/aca/kyrrehg/publications/barnes-acsos2021.pdf)). They were told where stones were and whether a bridge was half built. In a 3D version, 10% of 20 runs reliably solved the first bridge level after a million rounds ([Stanton 2015](https://publications.aston.ac.uk/id/eprint/44174/1/978_0_262_33027_5_ch063.pdf)).
 
-The Valleys design, not built, plans a generation of ten colonies every 4 seconds at 16× speed. At that pace 1.5 million trials take about 7 days for one line, before any control. Ants could need more or fewer, but this does not fit a browser visit. It would have to run offline, with the page showing the result.
+The Valleys design is not on the page, and its script failed its rule. It planned a generation of ten colonies every 4 seconds at 16× speed. At that pace 1.5 million trials take about 7 days for one line, before any control. Ants could need more or fewer, but this does not fit a browser visit. It would have to run offline, with the page showing the result.
 
 ## 5. Not now
 

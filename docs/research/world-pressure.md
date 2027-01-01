@@ -1,3 +1,5 @@
+Status on 2027-01-01: the bundle test kept only prices, and the Arena keeps today's worlds ([bundle.md](bundle.md)). Issues 104 to 106 are done ([pilot.md](pilot.md), [main-run.md](main-run.md)). Of the build order below, step 2 was not built.
+
 # Do the world's pressures work together?
 
 Exploratory, 2026-12-31 (UTC, as every date here). The owner's idea: features that failed or gained little alone may, together, make a world that

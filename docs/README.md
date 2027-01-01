@@ -40,7 +40,7 @@ new nests and the family tree among them. The [specification](contract.md) says 
 | [`rain-and-litter.md`](rain-and-litter.md) | Leaves and puddles: measured, and not added |
 | [`nest-water.md`](nest-water.md) | Water and falling tunnels in the nest: studied, and not built |
 | [`arena-scoring.md`](arena-scoring.md) | How the Arena scores, and entries that decide |
-| [`arena-league.md`](arena-league.md) | A shared ranking, with one ranking by time for each of five tasks |
+| [`arena-league.md`](arena-league.md) | A shared ranking, with one ranking by time for each of five tasks. The first part is built: see [`arena/league/README.md`](../arena/league/README.md) |
 | [`research/nest-space.md`](research/nest-space.md) | Room in the nest. Walking and places for food are built, off by default. Limits for brood failed |
 | [`research/nest-network.md`](research/nest-network.md) | Do ants that pass food and directions on in the nest help the colony? Tested in a model: no |
 | [`research/world-pressure.md`](research/world-pressure.md) | Do the pressures of a world make it harder together than alone? A pilot: no. With a design for a world with a hidden rule |

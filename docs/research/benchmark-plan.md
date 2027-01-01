@@ -4,7 +4,7 @@ Status on 2027-01-01 (UTC): **[the main run](main-run.md) is done. None of the t
 Claim 1 passes for none, claim 2 for three, and claim 3 for two. [Its plan](main-run-plan.md) was written before its first
 answer. Before it, [the pilot](pilot.md) passed: the best and the worst of 30 answers differ by 16.5%, and the line was 10%.
 What the Arena measures is settled: see [the thesis](thesis.md). The [guide](../../arena/bench/README.md) has the commands.
-The work is in the issues of the milestone [Benchmark](https://github.com/gitchrisqueen/ai-ant/milestone/3).
+All issues of the milestone [Benchmark](https://github.com/gitchrisqueen/ai-ant/milestone/3) are closed.
 
 ## The question
 

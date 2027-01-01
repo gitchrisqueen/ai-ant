@@ -1,6 +1,6 @@
 # Inheritance and lab
 
-**Status:** partly built. One queen is built and is the default. Valleys, Random parents and the experiment page are not.
+**Status:** partly built. Built: one queen (the default), founding with workers, queen replacement and the family tree. Not built: Valleys, Random parents, the experiment page, more queens or mates, and winter.
 
 2026-12-28. **Measured**: run on the engine or a throwaway copy. **Model**: a calculation outside it. Other numbers are choices. New nests on one map have their own design, [`founding.md`](founding.md).
 
@@ -58,7 +58,7 @@ The Arena asks **"who is best?"**. The lab asks **"what does this change do, and
 
 | | Way | State |
 |---|---|---|
-| 1 | **Rules**: if-then sentences | Nest rules run today; the page has no editor |
+| 1 | **Rules**: if-then sentences | If-then rules (format 2) run in matches; the page takes a pasted answer but has no editor |
 | 2 | **Network**: paste genes trained elsewhere | Works now, brain kind 1 |
 | 3 | **Program**: 64 steps, no loops | `design.md` stage 8 |
 | 4 | **Language model in the page** | Removed (history below; see `research/browser-ai.md`) |
@@ -116,7 +116,7 @@ Each is shown with a plain sentence and compared with the same colony with one r
 | 4 | **A nest splits**, dead queens replaced | Tests in `founding.md` |
 | 5 | **Your own program**, random-choice control | A 20-line sample steers a colony. Late, wrong or huge answers change nothing. No request before Connect |
 | 6 | **Lone queens, keys 15 and 16, family tree** | With key 3 at 0, every worker gene is the average of one queen set and one mate. Four mates spread sisters wider than one in 9 of 10 |
-| 7 | **Agent tools** | An agent repeats the example without reading the code |
+| 7 | **Agent tools** | An agent repeats the example without reading the code. Partly built: five page tools exist ([`webmcp.md`](webmcp.md)), the lab example does not |
 | 8 | **Valleys** as a lab question | `design.md` stage 1 test |
 | 9 | **Winter** | Nests that can't pay shrink or die; others live |
 

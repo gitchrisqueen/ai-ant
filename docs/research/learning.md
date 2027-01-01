@@ -2,7 +2,7 @@
 
 Research notes on decision methods, multilevel selection, experimental controls, and the version 2 brain contract.
 
-**Number labels used throughout:** `[measured]` = timed on an 8-core x86_64 machine (Node.js v22.23.4, single-threaded JS `Float32Array`, 5,000 ants); `[quoted]` = taken directly from an opened source; `[contract]` = taken from `docs/contract.md`; `[derived]` = arithmetic from architecture dimensions. Unmarked sizes, budgets, and thresholds in Sections 2–4 are proposed design constants. Actual compiled Blood v0.0.25 WebAssembly timings are **unverified** because `core/brain.blood` is not on this branch yet.
+**Number labels used throughout:** `[measured]` = timed on an 8-core x86_64 machine (Node.js v22.23.4, single-threaded JS `Float32Array`, 5,000 ants); `[quoted]` = taken directly from an opened source; `[contract]` = taken from `docs/contract.md`; `[derived]` = arithmetic from architecture dimensions. Unmarked sizes, budgets, and thresholds in Sections 2–4 are proposed design constants. Actual compiled Blood v0.0.25 WebAssembly timings are **unverified** because the timings were not repeated in compiled Blood. `core/brain.blood` is on `main` now.
 
 ---
 
@@ -192,7 +192,7 @@ pub fn inherit_colony_v2(
 | | 5 | `action_mode` (`< 0` drop/yield, `>= 0` normal/pickup) | `f32`, `[-1, 1]` | 4 B |
 | `ant_genes` (`96` × `f32` = `384 B`) | 0..7 | v1 physical & rule traits (preserved for backwards compat) | `f32`, `[0, 1]` | 32 B |
 | | 8..66 | v1 tiny MLP weights (preserved for `kind = 1`) | `f32`, `[-4, 4]` | 236 B |
-| | 67..71 | `67` is the reaction to foreign scent, -1 to 1 ([#83](https://github.com/gitchrisqueen/ai-ant/issues/83)). The others are spare, always 0. `68` is a candidate for how far an ant wanders from the nest, only if [#82](https://github.com/gitchrisqueen/ai-ant/issues/82) shows it is needed. `69` is a candidate for the reaction to danger, only if a later step of [#18](https://github.com/gitchrisqueen/ai-ant/issues/18) needs it. `70` and `71` have no plan. A spare gene gets a meaning only when its rule has passed a pass test. | `f32` | 20 B |
+| | 67..71 | `67` is the reaction to foreign scent, -1 to 1 ([#83](https://github.com/gitchrisqueen/ai-ant/issues/83)). The others are spare, always 0. `68` is still unused: [#82](https://github.com/gitchrisqueen/ai-ant/issues/82) closed without needing it. `69` is a candidate for the reaction to danger, only if a later step of [#18](https://github.com/gitchrisqueen/ai-ant/issues/18) needs it. `70` and `71` have no plan. A spare gene gets a meaning only when its rule has passed a pass test. | `f32` | 20 B |
 | | 72..93 | Reserved for small per-ant extensions / biases | `f32`, `[-4, 4]` | 88 B |
 | | 94, 95 | `lineage_id`, `species_id` (bitcast `u32` tags, not mutated continuously) | `u32` in `f32` slot (or parallel `u32` engine array) | 8 B |
 

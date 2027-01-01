@@ -108,7 +108,7 @@ What ants **do** inherit vs. how they pass information across time:
 
 **How the simulation should show this honestly:**
 1. **Separate the two labels in the UI:** call genes (`0..67`) **Colony DNA (instincts evolved across generations)** and call scent trails + nestmate sharing **Colony Memory (shared in the world and between nestmates)**.
-2. **Say what one queen does not show** (as required by `docs/contract.md`): one queen lays every egg and workers never breed, so nothing evolves inside one colony. Queen and male colony lineages, in Step 2 below, are not built.
+2. **Say what one queen does not show** (as required by `docs/contract.md`): one queen lays every egg and workers never breed, so nothing evolves inside one colony. Queen and male lineages are built with key 45, and the page shows the family tree. Lone queens are not built.
 
 ---
 
@@ -152,6 +152,8 @@ Real immature proportions are roughly `~22–25%` egg, `~45%` larva, `~30%` pupa
 - **Adult worker lifespan:** `120 s` (`3,600` ticks, range `90–150 s`), shortened by starvation or low energy.
 
 ### Next three steps after the prototype (in order)
+
+Status on 2027-01-01: step 1 was tried and failed ([`jobs.md`](../jobs.md)). Step 2 is built except lone queens. Step 3 is built as war and the beetle only; alarm scent and corpse removal are not.
 
 1. **First — Local task switching, reserve workers, and crowding feedback:**
    Replace the fixed external fraction (`key 5`) with an inactive nest reserve whose workers leave when returning-forager contact rate rises or active foragers are lost, and add crowding negative feedback (`obs[9]`) that suppresses trail laying at congested food patches.

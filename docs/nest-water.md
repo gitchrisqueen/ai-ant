@@ -4,7 +4,7 @@
 Collapse needs a width limit, and we found no measured one.
 **The strongest argument against this:** the owner asked for both by name, and water is cheap, easy to see and did the model colony no harm.
 
-This is a decision for [issue 30](https://github.com/gitchrisqueen/ai-ant/issues/30), written on 2026-12-30. Nothing here is built.
+This is a decision for [issue 30](https://github.com/gitchrisqueen/ai-ant/issues/30), written on 2026-12-30. Nothing here is built. Issue 30 is closed as parked.
 
 - **Model** means [`nest-water-model.mjs`](research/nest-water-model.mjs) ([results](research/nest-water-results.txt)). It adds water to the [model of issue 29](research/nest-space-model.mjs), whose digging gave the engine's nests cell for cell. Its field above ground is only fitted. It is not the engine.
 - **Chosen** means that we made the number up. **Cited** means that a source says it.
