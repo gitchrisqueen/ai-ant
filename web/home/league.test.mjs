@@ -1,14 +1,15 @@
 // The home page's league table, built from arena/league/standings.json.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { entriesNote, readStandings, taskRows } from "./build-home.mjs";
+import { entriesNote, leagueValues, taskRows } from "./build-home.mjs";
 
-const standings = readStandings(fileURLToPath(new URL("../../arena/league/standings.json", import.meta.url)));
+const real = fileURLToPath(new URL("../../arena/league/standings.json", import.meta.url));
+const standings = JSON.parse(readFileSync(real, "utf8"));
 
 test("every task shows all its first places, and only those", () => {
   const rows = taskRows(standings).split("\n");
@@ -32,22 +33,37 @@ test("a visitor's setup keeps its sender's name, and its text cannot become mark
   assert.ok(!html.includes("<b>"));
 });
 
-test("a broken league file, or an entry without an owner, never stops the site", (t) => {
+test("a broken league file never stops the site", (t) => {
   const warn = t.mock.method(console, "warn", () => {});
   const dir = mkdtempSync(join(tmpdir(), "ai-ant-league-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, "standings.json");
-  const empty = { date: "", rows: [], tasks: [] };
-  assert.deepEqual(readStandings(file), empty);
-  for (const text of ["", "null", "{}", '{"date":"2027-01-01","rows":[],"tasks":{}}']) {
+  const broken = ["", "null", "{}", '{"date":"x","rows":[null],"tasks":[null]}', '{"date":1,"rows":[],"tasks":[]}',
+    '{"date":"x","rows":[],"tasks":[{"id":"haul","rows":[{"place":1,"seconds":1}]}]}'];
+  const empty = leagueValues(file); // no such file
+  for (const text of broken) {
     writeFileSync(file, text);
-    assert.deepEqual(readStandings(file), empty, text);
+    assert.deepEqual(leagueValues(file), empty, text);
   }
-  assert.equal(warn.mock.callCount(), 5);
-  assert.equal(taskRows(empty).match(/nobody yet/g).length, 5);
-  assert.equal(entriesNote(empty), "No setup is in it yet.");
-  const tasks = standings.tasks.map((task) => ({ ...task, rows: [{ entry: "solo", place: 1, seconds: 9 }] }));
-  assert.ok(taskRows({ tasks }).includes("<td>solo</td><td>9</td>"));
+  assert.equal(warn.mock.callCount(), 1 + broken.length);
+  assert.equal(empty.TASK_ROWS.match(/nobody yet/g).length, 5);
+  assert.equal(empty.ENTRIES_NOTE, "No setup is in it yet.");
+  assert.equal(empty.LEAGUE_DATE, "");
+});
+
+test("the real league file is read without a warning", (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const values = leagueValues(real);
+  assert.equal(warn.mock.callCount(), 0);
+  assert.equal(values.LEAGUE_DATE, standings.date);
+  assert.ok(!values.TASK_ROWS.includes("nobody yet"));
+});
+
+test("an entry without an owner or without a name is shown as it is", () => {
+  for (const [entry, shown] of [["solo", "solo"], ["house/", "house"]]) {
+    const tasks = standings.tasks.map((task) => ({ ...task, rows: [{ entry, place: 1, seconds: 9 }] }));
+    assert.ok(taskRows({ tasks }).includes(`<td>${shown}</td><td>9</td>`), entry);
+  }
 });
 
 test("the note counts whose setups are in the league", () => {

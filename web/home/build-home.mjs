@@ -147,24 +147,13 @@ export function statusNote(stage, tests) {
 
 // "house/fast-scouts" is "Fast scouts" on the page; an entry from a visitor keeps the name of its sender.
 const entryName = (entry) => {
-  const [owner, name = owner] = String(entry).split("/");
+  const [owner, given] = entry.split("/");
+  const name = given || owner;
   const words = name.replaceAll("-", " ");
   if (name === owner) return words;
   return owner === "house" ? words[0].toUpperCase() + words.slice(1) : `${words} (${owner})`;
 };
 const plain = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-
-/** The league's standings. A file that is gone or broken gives an empty league: it must not stop the whole site. */
-export function readStandings(path) {
-  try {
-    const { date, rows, tasks } = JSON.parse(readFileSync(path, "utf8"));
-    if (typeof date === "string" && Array.isArray(rows) && Array.isArray(tasks)) return { date, rows, tasks };
-    console.warn(`Home page: ${path} has no date, rows or tasks, so the league table is empty`);
-  } catch (error) {
-    console.warn(`Home page: the league table is empty: ${error.message}`);
-  }
-  return { date: "", rows: [], tasks: [] };
-}
 
 /** One table row for each of the league's five tasks: what is timed, who is fastest, and the time. */
 export function taskRows({ tasks }) {
@@ -179,10 +168,24 @@ export function taskRows({ tasks }) {
 
 /** Who sent the setups so far. */
 export function entriesNote({ rows }) {
-  const ours = rows.filter((row) => String(row.entry).startsWith("house/")).length;
+  const ours = rows.filter((row) => row.entry.startsWith("house/")).length;
   if (rows.length === 0) return "No setup is in it yet.";
   if (ours === rows.length) return `All ${ours} setups in it are ours so far.`;
   return `${rows.length - ours} of its ${rows.length} setups came from visitors.`;
+}
+
+/**
+ * What the page says about the league. A file that is gone or broken, in any way, gives an empty table and a warning:
+ * it must not stop the whole site.
+ */
+export function leagueValues(path) {
+  const values = (s) => ({ TASK_ROWS: taskRows(s), ENTRIES_NOTE: entriesNote(s), LEAGUE_DATE: plain(s.date) });
+  try {
+    return values(JSON.parse(readFileSync(path, "utf8")));
+  } catch (error) {
+    console.warn(`Home page: the league table is empty: ${error.message}`);
+    return values({ date: "", rows: [], tasks: [] });
+  }
 }
 
 export function buildHome({ siteDir, root, homeDir = HERE, wasmBytes, commit, licence }) {
@@ -230,7 +233,6 @@ export function buildHome({ siteDir, root, homeDir = HERE, wasmBytes, commit, li
   const blob = `${REPO_URL}/blob/${commit || "main"}`;
   const step = stepTime(JSON.parse(read(root, "scenarios", "launch-bench.json")));
   const failing = tests.filter((t) => !t.pass);
-  const standings = readStandings(join(root, "arena", "league", "standings.json"));
 
   const values = {
     ...code,
@@ -267,9 +269,7 @@ export function buildHome({ siteDir, root, homeDir = HERE, wasmBytes, commit, li
       repoUrl: REPO_URL,
       blob,
     }),
-    TASK_ROWS: taskRows(standings),
-    ENTRIES_NOTE: entriesNote(standings),
-    LEAGUE_DATE: plain(standings.date),
+    ...leagueValues(join(root, "arena", "league", "standings.json")),
     GRAMMAR_COMMIT,
     COMPARE_W: compareW,
     COMPARE_H: compareH,
