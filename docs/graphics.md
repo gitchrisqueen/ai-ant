@@ -30,13 +30,13 @@ Ground is a map sheet, scent its ink, ants small lit specimens. The grid goes.
 | Queen | Hidden | Appears | 14 units long, big abdomen, slow pulse |
 | Egg, larva, pupa | Hidden | Pale dots | Oval; curved, ringed; capsule, dark end |
 | Food | Heap of grains | Separate grains | Lit grains |
-| Wall | Outlined slab | Cracks | Cracks, grit |
+| Wall | Fitted stones | Cracks | Cracks, grit |
 | Nest | Mound, ring, entrance | Roof fades, 2.5× to 4× | Cutaway |
 | Predator | Dark, 30 units wide | Legs, back mark | Joints, shine, shadow |
 
 - **Castes:** only workers and queens exist. The script takes head and body scale, so soldiers can follow.
 - **Food:** grain `i` sits at distance `2 * sqrt(i + 0.5)`, angle `i * 2.39996`. That fills the engine's radius with one grain per unit, up to 400. Each load removes the outermost grain. A 1.5-unit gap in ground colour separates neighbours.
-- **Walls:** all shadows, then all fills at the real radius, then an outline inside the edge, only on the arcs that no other wall covers. Overlaps merge. Cracks use world position.
+- **Walls** (`web/walls.js`): a row of fitted stones with a broken edge, within 1.5 units of the circles; the notch between two overlapping circles is filled. One pass stores the distance to all walls at half size, a second shades each pixel once. Stones, colours and edge are fixed to world positions, and Canvas 2D draws the same stones as polygons. In the dark theme the stones are dimmed to 80%.
 - **Cutaway:** the engine counts brood but gives no places. Draw up to 40 marks per stage in fixed places and 60 resting ants, captioned "Diagram: 60 of 325 resting ants shown".
 - **Ant farm:** with digging on, as every new colony on the page starts (`docs/contract.md`, "Digging"), the panel beside the field draws the slab itself: soil, heaps, tunnels and the ants in them. Under key 32 the food is real: the seeds in each cell are drawn from `ant_read_nest_food`, 0 to 8, an ant with a load holds a seed, and the store is a number beside the slab. Brood and the queen have no place in the soil: their rooms are drawings showing real counts, beside the slab or below it. Without key 32 food has a drawn room too.
 - **3D nest view:** flat stays the default. A visitor can switch the nest panel to a tilted 3D WebGL2 view (`web/farm3d.js`). It draws the same live tunnels, heaps, cell seeds, ants, carried seeds, soil grains, store number and drawn Brood and Queen rooms. The slab thickness is an illustration, and the page says so. Turn and tilt work by mouse, touch and keyboard, with a Reset button back to the start angle. It starts flat with reduced motion, draws nothing while flat or closed, and falls back to flat without a GPU or WebGL2, on context loss, on the stand-in or without digging.
@@ -167,7 +167,7 @@ Run it on the UHD 630 laptop, not on a machine without a graphics card.
 
 - **Reduced motion:** no blending, pulses, bursts or fades; legs hold one pose.
 - **Flashing:** at most twice a second.
-- **Contrast, calculated:** ants 8.1:1 or more on ground, 4.3:1 on full trails; walls 4.3:1. Light trail fills reach only 1.7:1, so contour lines carry them.
+- **Contrast, calculated:** ants 8.1:1 or more on ground, 4.3:1 on full trails; the stones of a wall 3:1 or more. Light trail fills reach only 1.7:1, so contour lines carry them.
 - **Colour blindness, simulated:** colonies stay far apart in all three types. Food and colony A come closest; edges and grains separate them.
 
 ## 7. Build order

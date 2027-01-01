@@ -24,6 +24,7 @@ const MODULES = [
   ["./food.js", "web/food.js", ["createFoodPass"]],
   ["./labels.js", "web/labels.js", ["createLabels"]],
   ["./ants.js", "web/ants.js", ["createAntPass"]],
+  ["./walls.js", "web/walls.js", ["createWallPass", "createWallLayer"]],
   ["./renderer.js", "web/renderer.js", ["createRenderer"]],
   ["./bench.js", "bench/bench.js", []],
 ];

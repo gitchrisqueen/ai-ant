@@ -2,7 +2,7 @@
 // Zero external assets: sprite ants (ants.js), ground and scent (ground.js), shapes for food, walls and nests.
 
 import { WORLD_W, WORLD_H, FIELD_W, FIELD_H, ANT_STRIDE, THING_STRIDE } from "./engine.js";
-import { createProgram, uniforms } from "./gl.js";
+import { createProgram } from "./gl.js";
 import { createAntPass } from "./ants.js";
 import { createGroundPass } from "./ground.js";
 import { createFoodPass, diamondReach, heapRadius, MAX_GRAINS } from "./food.js";
@@ -11,6 +11,7 @@ import { SECOND_FOOD } from "./harvest.js";
 import { createFightLayer } from "./fights.js";
 import { COLONY_COLORS } from "./founding.js";
 import { createSpiderLayer } from "./spider.js";
+import { createWallLayer, createWallPass } from "./walls.js";
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -40,7 +41,6 @@ export function writeDrawingQuality(storage, value) {
 export const WALL_STRIDE = 3; // x, y, radius
 export const ARC_STRIDE = 5; // x, y, radius, start, end
 export const WALL_OUTLINE = 1.2; // world units (docs/graphics.md)
-export const WALL_SHADOW = [1.8, 2.4]; // world units, down-right from top-left light
 const MAX_WALLS = 256, TAU = Math.PI * 2, EPS = 1e-6;
 
 export function wallOutlineWidth(radius, pxPerUnit, dpr = 1) {
@@ -62,7 +62,10 @@ export function packWalls(things, thingCount, out) {
   return n;
 }
 
-/** Exposed outer boundary arcs of the joined walls, packed as [x, y, radius, start, end]. */
+/**
+ * Exposed outer boundary arcs of the joined walls, packed as [x, y, radius, start, end]. The stones of walls.js
+ * do not use them; web/walls.test.mjs still does.
+ */
 export function wallArcs(walls, count) {
   const out = [];
   const cut = (gaps, s, e) => {
@@ -108,23 +111,34 @@ export function wallArcs(walls, count) {
 
 function createWallCache() {
   const walls = new Float32Array(MAX_WALLS * WALL_STRIDE), prev = new Float32Array(MAX_WALLS * WALL_STRIDE);
-  let count = 0, cached = -1, version = -1, arcs = new Float32Array(0);
+  let count = 0, cached = -1, version = -1, revision = 0;
   return {
     walls,
     get count() { return count; },
-    get arcs() { return arcs; },
+    get revision() { return revision; }, // goes up when the walls differ
     sync(things, thingCount, ver) {
-      if (ver === version) return false;
+      if (ver === version) return;
       version = ver;
       count = packWalls(things, thingCount, walls);
       let same = count === cached;
       for (let i = 0; same && i < count * WALL_STRIDE; i++) same = walls[i] === prev[i];
-      if (same) return false;
+      if (same) return;
       cached = count;
       prev.set(walls.subarray(0, count * WALL_STRIDE));
-      arcs = wallArcs(walls, count);
-      return true;
+      revision++;
     },
+  };
+}
+
+/** What both drawing paths need to draw the walls of one frame. */
+function wallScene(cache, frame, pal, pxPerUnit, dpr) {
+  cache.sync(frame.things, frame.thingCount, frame.version);
+  return {
+    walls: cache.walls, wallCount: cache.count, version: cache.revision,
+    view: frame.view, theme: frame.theme, pal, pxPerUnit: Math.max(pxPerUnit, 1e-4),
+    rim: wallOutlineWidth(24, pxPerUnit, dpr), // 24: the usual brush
+    detail: wallDetail(WORLD_W / frame.view.w),
+    shadows: frame.quality?.shadows !== false,
   };
 }
 
@@ -227,122 +241,6 @@ function hasGpu() {
 function rgbCss(c, a = 1) {
   return `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`;
 }
-
-// Walls: soft shadows, full-radius world-space fills, then inset outlines along exposed outer arcs.
-const WALL_VS = `#version 300 es
-precision highp float;
-layout(location = 0) in vec2 a_corner;
-layout(location = 1) in vec3 a_wall; // x, y, radius
-layout(location = 2) in vec2 a_arc;  // start, end (pass 2)
-uniform vec4 u_view;
-uniform float u_pass, u_outlineMin, u_aa; // 0 shadow, 1 fill, 2 outline
-out vec2 v_local, v_world;
-flat out vec4 v_geo; // dir.xy, arc.xy
-flat out vec3 v_dim; // radius, rc, halfT
-void main() {
-  vec2 center = a_wall.xy + (u_pass < 0.5 ? vec2(${WALL_SHADOW[0]}, ${WALL_SHADOW[1]}) : vec2(0.0));
-  float r = a_wall.z;
-  float outline = min(r * 0.35, u_outlineMin);
-  float cullPad = r + (u_pass < 0.5 ? 2.5 : u_pass < 1.5 ? u_aa + 1.0 : outline + u_aa + 1.0);
-  if (center.x + cullPad < u_view.x || center.x - cullPad > u_view.x + u_view.z ||
-      center.y + cullPad < u_view.y || center.y - cullPad > u_view.y + u_view.w) {
-    gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
-  }
-  vec2 local;
-  if (u_pass < 1.5) {
-    local = a_corner * cullPad;
-    v_geo = vec4(1.0, 0.0, -1.0, 0.0);
-    v_dim = vec3(r, r, 0.0);
-  } else {
-    float mid = 0.5 * (a_arc.x + a_arc.y), halfSpan = min(0.5 * (a_arc.y - a_arc.x), 3.1415926);
-    vec2 dir = vec2(cos(mid), sin(mid));
-    vec2 arc = halfSpan >= 3.14159 ? vec2(-1.0, 0.0) : vec2(cos(halfSpan), sin(halfSpan));
-    float halfT = outline * 0.5, pad = outline + u_aa + 1.0;
-    float yMax = (halfSpan >= 1.5707963 ? 1.0 : arc.y) * r + pad;
-    vec2 box = vec2(mix(r * arc.x - pad, r + pad, a_corner.x * 0.5 + 0.5), a_corner.y * yMax);
-    local = vec2(box.x * dir.x - box.y * dir.y, box.x * dir.y + box.y * dir.x);
-    v_geo = vec4(dir, arc);
-    v_dim = vec3(r, r - halfT, halfT);
-  }
-  vec2 wp = center + local;
-  v_local = local; v_world = wp;
-  gl_Position = vec4((wp.x - u_view.x) / u_view.z * 2.0 - 1.0, 1.0 - (wp.y - u_view.y) / u_view.w * 2.0, 0.0, 1.0);
-}`;
-
-const WALL_FS = `#version 300 es
-precision highp float;
-in vec2 v_local, v_world;
-flat in vec4 v_geo;
-flat in vec3 v_dim;
-uniform float u_pass, u_aa, u_px, u_shadowAlpha, u_crack, u_grit;
-uniform vec3 u_wall, u_wallOutline;
-out vec4 outColor;
-
-vec2 hash2(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.xx + p3.yz) * p3.zy);
-}
-float vnoise(vec2 p) {
-  vec2 i = floor(p), f = p - i;
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash2(i).x, hash2(i + vec2(1.0, 0.0)).x, f.x),
-    mix(hash2(i + vec2(0.0, 1.0)).x, hash2(i + vec2(1.0, 1.0)).x, f.x),
-    f.y
-  );
-}
-void main() {
-  if (u_pass < 0.5) {
-    float a = 1.0 - smoothstep(v_dim.x - 2.2, v_dim.x + 1.6, length(v_local));
-    if (a < 0.004) discard;
-    outColor = vec4(0.0, 0.0, 0.0, u_shadowAlpha * a); return;
-  }
-  if (u_pass > 1.5) {
-    vec2 q = vec2(dot(v_local, v_geo.xy), abs(dot(v_local, vec2(-v_geo.y, v_geo.x))));
-    float dArc = q.y * v_geo.z > q.x * v_geo.w ? length(q - v_geo.zw * v_dim.y) : abs(length(q) - v_dim.y);
-    float a = 1.0 - smoothstep(v_dim.z - u_aa, v_dim.z + u_aa, dArc);
-    if (a < 0.004) discard;
-    outColor = vec4(u_wallOutline, a); return;
-  }
-  float a = 1.0 - smoothstep(v_dim.x - u_aa, v_dim.x + u_aa, length(v_local));
-  if (a < 0.004) discard;
-  vec3 col = u_wall;
-  if (u_crack > 0.01) {
-    col *= 1.0 + (vnoise(v_world / 24.0) - 0.5) * 0.08 * u_crack;
-    vec2 warp = vec2(vnoise(v_world / 12.0 + 3.1), vnoise(v_world / 12.0 + 17.7)) - 0.5;
-    vec2 p = v_world / 20.0 + warp * 0.45, cell = floor(p), f = p - cell;
-    float d1 = 8.0, d2 = 8.0, id1 = 0.0;
-    vec2 r1 = vec2(0.0), r2 = vec2(0.0);
-    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-      vec2 g = vec2(float(i), float(j)), h = hash2(cell + g), r = g + 0.15 + 0.7 * h - f;
-      float dd = dot(r, r);
-      if (dd < d1) { d2 = d1; r2 = r1; d1 = dd; r1 = r; id1 = h.x; }
-      else if (dd < d2) { d2 = dd; r2 = r; }
-    }
-    col *= 1.0 + (id1 - 0.5) * 0.06 * u_crack;
-    vec2 diff = r2 - r1;
-    float len = length(diff);
-    vec2 dir = len > 1e-5 ? diff / len : vec2(1.0, 0.0);
-    float edge = dot(0.5 * (r1 + r2), dir) * 20.0;
-    float mask = smoothstep(0.28, 0.62, vnoise(v_world / 26.0 + 9.4)) * u_crack;
-    float width = max(0.32, 0.65 / u_px), feather = max(0.22, 0.85 / u_px);
-    float crack = (1.0 - smoothstep(width, width + feather, edge)) * mask;
-    float lit = smoothstep(0.0, 0.8, dot(dir, vec2(-0.6, -0.75)));
-    float lip = (1.0 - smoothstep(width + feather, width + feather + max(0.5, 1.2 / u_px), edge)) * (1.0 - crack) * lit * mask;
-    col = mix(col, u_wallOutline * 0.85, crack * 0.72) + vec3(0.06) * lip;
-  }
-  if (u_grit > 0.01) {
-    float g1 = vnoise(v_world * 0.45) - 0.5, g2 = vnoise(v_world * 1.35 + 41.2);
-    col *= 1.0 + (g1 * 0.08 + smoothstep(0.75, 0.93, g2) * 0.08 - smoothstep(0.77, 0.94, 1.0 - g2) * 0.07) * u_grit;
-  }
-  outColor = vec4(col, a);
-}`;
-
-const WALL_UNIFORMS = [
-  "u_view", "u_pass", "u_outlineMin", "u_aa", "u_px",
-  "u_wall", "u_wallOutline", "u_shadowAlpha", "u_crack", "u_grit",
-];
 
 const THING_VS = `#version 300 es
 precision highp float;
@@ -460,7 +358,6 @@ function createWebGL2Renderer(canvas, maxAnts) {
   const isSoftware = SOFTWARE.test(rendererInfo);
 
   // Programs
-  const wallProg = createProgram(gl, WALL_VS, WALL_FS);
   const thingProg = createProgram(gl, THING_VS, THING_FS);
   const overlayProg = createProgram(gl, OVERLAY_VS, OVERLAY_FS);
 
@@ -486,12 +383,7 @@ function createWebGL2Renderer(canvas, maxAnts) {
   };
 
   const wallCache = createWallCache();
-  const wallInstBuf = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, wallInstBuf);
-  gl.bufferData(gl.ARRAY_BUFFER, wallCache.walls.byteLength, gl.DYNAMIC_DRAW);
-  const wallVao = instVao(wallInstBuf, WALL_STRIDE, [[1, 3, 0]]);
-  const arcInstBuf = gl.createBuffer();
-  const arcVao = instVao(arcInstBuf, ARC_STRIDE, [[1, 3, 0], [2, 2, 3]]);
+  const wallPass = createWallPass(gl);
 
   // Nests VAO (packed nests only, uploaded only when nests change)
   const nestBuf = new Float32Array(MAX_WALLS * THING_STRIDE);
@@ -517,7 +409,6 @@ function createWebGL2Renderer(canvas, maxAnts) {
   let dpr = 1;
 
   // Cache uniform locations
-  const uWall = uniforms(gl, wallProg, WALL_UNIFORMS);
   const uThing = {
     view: gl.getUniformLocation(thingProg, "u_view"),
     px: gl.getUniformLocation(thingProg, "u_px"),
@@ -589,13 +480,8 @@ function createWebGL2Renderer(canvas, maxAnts) {
 
       gl.enable(gl.BLEND);
 
-      // 2. Upload walls and nests only when they differ
-      if (wallCache.sync(things, thingCount, frame.version) && wallCache.count > 0) {
-        gl.bindBuffer(gl.ARRAY_BUFFER, wallInstBuf);
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, wallCache.walls, 0, wallCache.count * WALL_STRIDE);
-        gl.bindBuffer(gl.ARRAY_BUFFER, arcInstBuf);
-        gl.bufferData(gl.ARRAY_BUFFER, wallCache.arcs, gl.DYNAMIC_DRAW);
-      }
+      // 2. Walls, then upload the nests only when they differ
+      wallPass.draw(wallScene(wallCache, frame, pal, pxPerUnit, dpr));
       if (changed) {
         let n = 0;
         for (let o = 0; o < thingCount * THING_STRIDE; o += THING_STRIDE) {
@@ -613,36 +499,6 @@ function createWebGL2Renderer(canvas, maxAnts) {
             gl.bindBuffer(gl.ARRAY_BUFFER, thingInstBuf);
             gl.bufferSubData(gl.ARRAY_BUFFER, 0, nestBuf, 0, nestCount * THING_STRIDE);
           }
-        }
-      }
-
-      if (wallCache.count > 0) {
-        const safePx = Math.max(pxPerUnit, 1e-4);
-        const { crack, grit } = wallDetail(zoom);
-        const arcCount = wallCache.arcs.length / ARC_STRIDE;
-        gl.useProgram(wallProg);
-        gl.uniform4f(uWall.u_view, view.x, view.y, view.w, view.h);
-        gl.uniform1f(uWall.u_outlineMin, Math.max(WALL_OUTLINE, (1.2 * dpr) / safePx));
-        gl.uniform1f(uWall.u_aa, 0.6 / safePx);
-        gl.uniform1f(uWall.u_px, safePx);
-        gl.uniform3fv(uWall.u_wall, pal.wall);
-        gl.uniform3fv(uWall.u_wallOutline, pal.wallOutline);
-        gl.uniform1f(uWall.u_shadowAlpha, pal.wallShadow);
-        gl.uniform1f(uWall.u_crack, crack);
-        gl.uniform1f(uWall.u_grit, grit);
-
-        // Soft shadows, full-radius fills, then inset outlines along exposed outer arcs
-        gl.bindVertexArray(wallVao);
-        if (frame.quality?.shadows !== false) {
-          gl.uniform1f(uWall.u_pass, 0);
-          gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, wallCache.count);
-        }
-        gl.uniform1f(uWall.u_pass, 1);
-        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, wallCache.count);
-        if (arcCount > 0) {
-          gl.bindVertexArray(arcVao);
-          gl.uniform1f(uWall.u_pass, 2);
-          gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, arcCount);
         }
       }
 
@@ -701,59 +557,8 @@ function createCanvas2DRenderer(canvas) {
   let composed = ""; // what the offscreen image currently shows
   let dpr = 1;
   const wallCache = createWallCache();
-  let shadowPath = null, fillPath = null, outlinePaths = [], outlineKey = "";
   const heaps = new Map();
-  const stoneTiles = new Map();
-
-  // World-space stone tile for Canvas 2D: tier 0 plain slab, tier 1 cracks, tier 2 cracks + grit.
-  function stonePattern(theme, pal, tier) {
-    if (tier === 0) return rgbCss(pal.wall, 1);
-    const key = `${theme} ${tier}`;
-    let pat = stoneTiles.get(key);
-    if (pat) return pat;
-    const size = 256, tile = document.createElement("canvas");
-    tile.width = tile.height = size;
-    const g = tile.getContext("2d");
-    g.fillStyle = rgbCss(pal.wall, 1);
-    g.fillRect(0, 0, size, size);
-    let seed = 21155;
-    const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
-    const wrap = (fn) => { for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) fn(ox, oy); };
-    for (let i = 0; i < 36; i++) {
-      const cx = rand() * size, cy = rand() * size, rx = (0.1 + rand() * 0.16) * size, ry = (0.08 + rand() * 0.14) * size, ang = rand() * Math.PI;
-      g.fillStyle = rand() < 0.5 ? "rgba(255,255,255,0.018)" : "rgba(0,0,0,0.022)";
-      wrap((ox, oy) => { g.beginPath(); g.ellipse(cx + ox, cy + oy, rx, ry, ang, 0, TAU); g.fill(); });
-    }
-    const step = size / 5;
-    const pts = Array.from({ length: 25 }, (_, k) => [((k % 5) + 0.15 + rand() * 0.7) * step, (Math.floor(k / 5) + 0.15 + rand() * 0.7) * step]);
-    const edges = [];
-    for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) for (const [di, dj] of [[1, 0], [0, 1]]) {
-      if (rand() < 0.32) continue;
-      const a = pts[j * 5 + i], b0 = pts[((j + dj) % 5) * 5 + ((i + di) % 5)];
-      const bx = b0[0] + (i + di >= 5 ? size : 0), by = b0[1] + (j + dj >= 5 ? size : 0);
-      edges.push([a[0], a[1], a[0] + (bx - a[0]) * 0.35 + (rand() - 0.5) * 10, a[1] + (by - a[1]) * 0.35 + (rand() - 0.5) * 10,
-        a[0] + (bx - a[0]) * 0.68 + (rand() - 0.5) * 10, a[1] + (by - a[1]) * 0.68 + (rand() - 0.5) * 10, bx, by]);
-    }
-    g.lineCap = g.lineJoin = "round";
-    for (const [dx, dy, color, width] of [[1.1, 1.1, "rgba(255,255,255,0.08)", 1.2], [0, 0, rgbCss(pal.wallOutline, 0.72), 1.3]]) {
-      g.strokeStyle = color; g.lineWidth = width; g.beginPath();
-      for (const [x0, y0, m1x, m1y, m2x, m2y, x1, y1] of edges) wrap((ox, oy) => {
-        g.moveTo(x0 + ox + dx, y0 + oy + dy); g.lineTo(m1x + ox + dx, m1y + oy + dy);
-        g.lineTo(m2x + ox + dx, m2y + oy + dy); g.lineTo(x1 + ox + dx, y1 + oy + dy);
-      });
-      g.stroke();
-    }
-    if (tier >= 2) {
-      for (let i = 0; i < 320; i++) {
-        g.fillStyle = rand() < 0.5 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.06)";
-        g.fillRect(rand() * size, rand() * size, 1 + rand() * 1.4, 1 + rand() * 1.4);
-      }
-    }
-    pat = ctx.createPattern(tile, "repeat") || rgbCss(pal.wall, 1);
-    if (pat?.setTransform && typeof DOMMatrix !== "undefined") pat.setTransform(new DOMMatrix().scale(0.5));
-    stoneTiles.set(key, pat);
-    return pat;
-  }
+  const wallLayer = createWallLayer();
 
   function heapSprite(grains, scale, theme, pal, second) {
     const key = `${grains} ${scale.toFixed(2)} ${theme} ${second}`;
@@ -892,44 +697,8 @@ function createCanvas2DRenderer(canvas) {
       ctx.scale(sx, sy);
       ctx.translate(-view.x, -view.y);
 
-      // 2. Walls (cached paths: joined shadow, full-radius stone fill, exposed outer arc outlines)
-      if (wallCache.sync(things, thingCount, frame.version)) {
-        shadowPath = new Path2D();
-        fillPath = new Path2D();
-        for (let i = 0; i < wallCache.count; i++) {
-          const x = wallCache.walls[i * 3], y = wallCache.walls[i * 3 + 1], r = wallCache.walls[i * 3 + 2];
-          shadowPath.moveTo(x + WALL_SHADOW[0] + r, y + WALL_SHADOW[1]);
-          shadowPath.arc(x + WALL_SHADOW[0], y + WALL_SHADOW[1], r, 0, TAU);
-          fillPath.moveTo(x + r, y);
-          fillPath.arc(x, y, r, 0, TAU);
-        }
-        outlineKey = "";
-      }
-      if (wallCache.count > 0) {
-        const nextScale = `${sx.toFixed(3)} ${dpr}`;
-        if (nextScale !== outlineKey) {
-          outlineKey = nextScale;
-          const byWidth = new Map();
-          const arcs = wallCache.arcs;
-          for (let o = 0; o < arcs.length; o += ARC_STRIDE) {
-            const x = arcs[o], y = arcs[o + 1], r = arcs[o + 2], start = arcs[o + 3], end = arcs[o + 4];
-            const width = wallOutlineWidth(r, sx, dpr), rc = r - width * 0.5, keyW = Math.round(width * 100);
-            let entry = byWidth.get(keyW);
-            if (!entry) byWidth.set(keyW, (entry = [width, new Path2D()]));
-            entry[1].moveTo(x + rc * Math.cos(start), y + rc * Math.sin(start));
-            entry[1].arc(x, y, rc, start, end);
-          }
-          outlinePaths = Array.from(byWidth.values());
-        }
-        const { crack, grit } = wallDetail(WORLD_W / view.w);
-        ctx.fillStyle = `rgba(0,0,0,${pal.wallShadow})`;
-        ctx.fill(shadowPath);
-        ctx.fillStyle = stonePattern(theme, pal, grit > 0 ? 2 : crack > 0 ? 1 : 0);
-        ctx.fill(fillPath);
-        ctx.strokeStyle = rgbCss(pal.wallOutline, 1);
-        ctx.lineCap = "round";
-        for (const [width, path] of outlinePaths) { ctx.lineWidth = width; ctx.stroke(path); }
-      }
+      // 2. Walls
+      wallLayer.draw(ctx, wallScene(wallCache, frame, pal, sx, dpr));
 
       // 3. Nests and food
       for (let i = 0; i < thingCount; i++) {
