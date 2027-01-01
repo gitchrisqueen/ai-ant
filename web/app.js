@@ -1163,9 +1163,11 @@ async function boot() {
   for (const type of ["input", "change"]) {
     // On the panel, so that the choice itself is already taken when this asks
     document.getElementById("settings").addEventListener(type, (ev) => {
-      if (!RESTART_CHOICES[ev.target.id]) return;
+      if (!Object.hasOwn(RESTART_CHOICES, ev.target.id)) return;
       touched.add(ev.target.id);
       showWaiting();
+      const said = restartNeededText.textContent || "No choice waits for a restart.";
+      if (sheetStatus.textContent !== said) sheetStatus.textContent = said; // not again for the same words
     });
   }
   byId("btn-restart-now").addEventListener("click", () => {

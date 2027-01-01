@@ -520,6 +520,7 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
 
 .restart-needed {
   display: flex;
+  flex-wrap: wrap;
   flex-basis: 100%;
   align-items: center;
   justify-content: space-between;
@@ -533,6 +534,7 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
 }
 
 .restart-needed p {
+  flex: 1 1 11em;
   margin: 0;
 }
 
@@ -622,8 +624,23 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   }
 }
 
+/* On an upright tablet the sheet begins at the foot of the field, and no half line shows between the two */
+@media (min-width: 641px) and (max-width: 1024px) {
+  .instruments {
+    height: max(46dvh, calc(100dvh - 62.5vw - 50px));
+  }
+
+  .workspace.has-settings {
+    padding-bottom: max(46dvh, calc(100dvh - 62.5vw - 50px));
+  }
+}
+
 /* On a phone the field is short, so the sheet can take all the room under it */
 @media (max-width: 640px) {
+  .instruments .status-line {
+    font-size: 16px;
+  }
+
   .instruments {
     height: max(46vh, calc(100vh - 290px));
     height: max(46dvh, calc(100dvh - 290px));

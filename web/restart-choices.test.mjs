@@ -68,3 +68,9 @@ for (const [hz, speed] of [[60, 1], [60, 4], [30, 1], [120, 16]]) {
     assert.ok(behind <= 2, `${behind.toFixed(2)} cells behind`);
   });
 }
+
+test("a choice that waits is also said aloud, in the region that Settings always has", () => {
+  const app = source("app.js");
+  assert.match(app, /const said = restartNeededText\.textContent \|\| "No choice waits for a restart\.";/);
+  assert.match(source("index.html"), /<p id="sheet-status" class="visually-hidden" role="status"><\/p>/);
+});
