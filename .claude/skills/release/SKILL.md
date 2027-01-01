@@ -16,6 +16,8 @@ It does not finish a release that stopped halfway. It reports it: see "A half-do
 
 ## First launch, in order
 
+*Status 2027-01-01: done. The repository is public, Pages is on and `v0.1.0` exists. Kept as a record.*
+
 The owner does each step, and waits for it to finish before the next.
 
 1. Merge the launch pull request. Wait for the `ci` run on `main` to succeed: without it nothing deploys.
@@ -50,7 +52,7 @@ The owner does each step, and waits for it to finish before the next.
    gh release view v0.1.0 --json assets --jq '.assets[].name'
    ```
 
-The play and home links in the README answer `404` until step 7 has succeeded. Share the repository after step 8.
+Before step 7 succeeded, the play and home links in the README answered `404`.
 
 ## Start a release run and watch it
 
@@ -266,7 +268,7 @@ addresses, that both pages carry that build's stamp, that the home page said it 
 paused and resumed, with no page error or failed request.
 
 **It does not prove** that the site still works later, or that every browser, screen or visitor sees the same.
-It does not check the Arena, the downloaded `ai-ant.html` or the look of a page. When the same
+It does not check the Arena (CI watches one match, in `web/arena-watch.test.mjs`), the downloaded `ai-ant.html` or the look of a page. When the same
 tag is deployed again, it cannot tell the new deploy from the old one. It does not run when `pages` was skipped
 or failed. The check comes from `main`, so an older tag is held to today's check. One exception: the home page
 of `v0.1.0` has no "ready" mark, so the mark is not required there. That page is still opened, and errors and
@@ -333,6 +335,8 @@ even while the repository is private. It is on when Settings, Pages, Source is *
 repository variable `PAGES_ENABLED` is `true`. The next release then deploys.
 `tools/release/check-site.mjs` refuses to publish a file that is not listed in `tools/release/published.txt`,
 a listed file that is missing, or a page that can load a model.
+
+*Status 2027-01-01: the repository is public, so the plan question is settled.*
 
 **Does the plan allow it?** GitHub's documentation says Pages works from private repositories on GitHub Pro,
 Team and Enterprise, and only from public ones on the Free plan
@@ -418,7 +422,8 @@ The next run releases a `fix:` or `revert:` commit. To not wait for it, release 
 
 ## Who watches this
 
-The repository owner. A failed scheduled run is red on the Actions tab, and GitHub notifies whoever last
+The repository owner. An outside watcher, `tools/watch/watch.mjs`, also checks the live site, `main` and unfinished
+releases (see `tools/watch/README.md`). A failed scheduled run is red on the Actions tab, and GitHub notifies whoever last
 changed the schedule line, or re-enabled the workflow, according to their notification settings
 ([GitHub's rule](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs)).
 

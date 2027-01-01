@@ -18,6 +18,8 @@ WebAssembly, a plain JavaScript page, an Arena where setups compete, and behavio
 | `docs/` | `contract.md` (specification), `research/` (sources) | everyone |
 | `tools/release/` | Release tooling and site checks | `.github/workflows/release.yml` |
 | `tools/gate/` | Merge gate, defaults check, browser check | CI, the merging agent |
+| `tools/watch/` | Outside watcher of the live site, `main` and releases | the maintainer's server |
+| `legacy/` | The 2009 Java source | [`docs/2009-behaviour.md`](docs/2009-behaviour.md) |
 | `.github/` | CI, releases, Dependabot | GitHub |
 
 ## Commands
@@ -133,8 +135,8 @@ ref does not count. The job summary names the head and the base. Check the branc
   The command is `tools/gate/verify-pr.sh <number> --recovery [--revert-depth N]`.
 - A pull request from a fork is never merged directly. It is read, then a maintainer makes it again on a
   branch of this repository and credits the author.
-- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: finishing a
-  half-done release, and an outside watcher.
+- [Issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) is closed. The outside watcher is built: `tools/watch/README.md`.
+  A half-done release is reported by `precheck`, not finished. A person finishes it.
 
 ## Before you say it is done
 
@@ -163,4 +165,4 @@ Read the file when its job comes up, whether or not your tool loads skills.
 - The scripted strategist does not load from `file://`. Use `./play`, which serves the page.
 - `./play` does not rebuild a site that already exists. Use `./play --rebuild` after a change.
 - Graft, a code index tool, is optional and local. Version 0.29.0 found no definitions in `.blood`
-  files, so it helps only with the JavaScript. Its `graft/` output is ignored by git.
+  files, so it helps only with the JavaScript. Newer versions were not tried. Its `graft/` output is ignored by git.
