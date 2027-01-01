@@ -305,11 +305,11 @@ priv fn found_fade(mut w: World) {
     }
 }
 
-// The strongest food scent of any other colony at (x, y).
+// The strongest food scent of any nest of the other side at (x, y). A nest of the same family is not foreign.
 priv fn found_foreign(w: World, own: u64, x: f32, y: f32) -> f32 {
     let best = 0.0f32
     for c in 0u64..SLOTS {
-        if c == own || !w.found.used[c] { continue }
+        if !w.found.used[c] || w.war.side[c] == w.war.side[own] { continue }
         let v = sample_scent(w, c * 2u64 * w.plane_len, x, y)
         if v > best { best = v }
     }

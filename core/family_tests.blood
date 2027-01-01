@@ -1,0 +1,172 @@
+namespace antcore
+
+// Nests of one family are friendly, and a new nest takes after its mother (docs/contract.md, "Founding").
+
+// The party of slot `c` is at home: its ants may leave it again.
+priv fn settle(mut w: World, c: u64) {
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_colony[i].to_u64() == c { w.ant_state[i] = STATE_NEST }
+    }
+    w.found.queen[c] = QUEEN_LAYING
+}
+
+// A split of the nest in slot `mother`, now.
+priv fn split_now(mut w: World, mother: u64) -> u64 {
+    let adults: [u32; 8] = [0u32; 8]
+    for i in 0u64..w.alive.to_u64() {
+        adults[w.ant_colony[i].to_u64()] += 1u32
+    }
+    let c = split(mut w, mother, adults)
+    if c < SLOTS { settle(mut w, c) }
+    c
+}
+
+// Puts one ant of each of the two slots side by side, outside, away from the rest, and asks who goes for whom.
+priv fn they_fight(mut w: World, a: u64, b: u64) -> bool {
+    let first = w.alive.to_u64()
+    let second = w.alive.to_u64()
+    for i in 0u64..w.alive.to_u64() {
+        w.ant_state[i] = STATE_NEST
+        if w.ant_colony[i].to_u64() == a { first = i }
+        if w.ant_colony[i].to_u64() == b { second = i }
+    }
+    for n in 0u64..w.spider.near.len() {
+        w.spider.near[n] = 0u16
+    }
+    let pair: [u64; 2] = [first, second]
+    for k in 0u64..2u64 {
+        let i = pair[k]
+        w.ant_state[i] = STATE_SEARCH
+        w.ant_x[i] = 500.0f32 + k.to_f32() * 2.0f32
+        w.ant_y[i] = 100.0f32
+        w.spider.near[near_cell(w, i)] += 1u16
+    }
+    war_tick(mut w)
+    w.war.intent[first] != WAR_NONE || w.war.intent[second] != WAR_NONE
+}
+
+// Mother 0 has daughter 2 and a later daughter 3, and daughter 2 has her own daughter 4.
+priv fn family_world(colonies: u32, late: bool) -> Option<World> {
+    let w = world_new(7u32, 1024u32, 640u32, 2000u32, colonies, 0u32, 0u32)?
+    if !late && !apply_set(mut w, 0u32, 45u32, 2.0f32) { return .None }
+    if !apply_set(mut w, 0u32, 8u32, 600.0f32) { return .None }
+    step_one_tick(mut w)
+    if late && !apply_set(mut w, 0u32, 45u32, 2.0f32) { return .None }
+    w.food_stored[0] = 900.0f64
+    let first = colonies.to_u64()
+    let daughter = split_now(mut w, 0u64)
+    let granddaughter = split_now(mut w, daughter)
+    let sister = split_now(mut w, 0u64)
+    if daughter != first || granddaughter != first + 1u64 || sister != first + 2u64 { return .None }
+    .Some(move w)
+}
+
+test "family: mother, daughters, granddaughter and sisters never fight, with war on before or after the splits" {
+    // War from the start, then war switched on after the splits, with key 45 from the start and switched on late.
+    for run in 0u32..3u32 {
+        let .Some(w) = family_world(2u32, run == 2u32) else { assert false; return }
+        assert apply_set(mut w, 0u32, 40u32, 1.0f32)
+        assert w.war.side[2] == w.war.side[0] && w.war.side[3] == w.war.side[0] && w.war.side[4] == w.war.side[0]
+        assert w.war.side[0] != w.war.side[1]
+        let family: [u64; 4] = [0u64, 2u64, 3u64, 4u64]
+        for i in 0u64..4u64 {
+            for j in i + 1u64..4u64 {
+                assert !they_fight(mut w, family[i], family[j])
+            }
+            assert they_fight(mut w, family[i], 1u64)
+        }
+        // A searching relative inside a nest takes nothing; one of the other side does.
+        // The daughters have not walked here: move their nests off their mother's.
+        for i in 1u64..4u64 {
+            w.nest_x[family[i]] = 60.0f32 * i.to_f32()
+            w.nest_y[family[i]] = 600.0f32
+        }
+        for i in 0u64..w.alive.to_u64() {
+            if w.ant_colony[i].to_u64() != 2u64 && w.ant_colony[i] != 1u8 { continue }
+            w.food_stored[0] = 500.0f64
+            w.ant_state[i] = STATE_SEARCH
+            w.ant_near_food[i] = -1i16
+            w.war.wound[i] = 0u16
+            w.ant_x[i] = w.nest_x[0]
+            w.ant_y[i] = w.nest_y[0]
+            war_raid(mut w, i)
+            assert (w.food_stored[0] < 500.0f64) == (w.ant_colony[i] == 1u8)
+        }
+    }
+}
+
+// Food scent of the nest in slot `c` at (x, y).
+priv fn put_scent(mut w: World, c: u64, x: u64, y: u64, v: f32) {
+    w.field[c * 2u64 * w.plane_len + (y / 4u64) * w.fw.to_u64() + x / 4u64] = v
+}
+
+test "family: only the other starting colony's food scent is foreign, with war off" {
+    for colonies in 1u32..3u32 {
+        let .Some(w) = family_world(colonies, false) else { assert false; return }
+        assert !w.war.on
+        for n in 0u64..w.field.len() {
+            w.field[n] = 0.0f32
+        }
+        let first = colonies.to_u64()
+        let family: [u64; 4] = [0u64, first, first + 1u64, first + 2u64]
+        for i in 0u64..4u64 {
+            put_scent(mut w, family[i], 200u64, 200u64, 0.5f32)
+        }
+        for i in 0u64..4u64 {
+            assert found_foreign(w, family[i], 200.0f32, 200.0f32) == 0.0f32
+        }
+        if colonies == 2u32 {
+            put_scent(mut w, 1u64, 200u64, 200u64, 0.25f32)
+            for i in 0u64..4u64 {
+                assert found_foreign(w, family[i], 200.0f32, 200.0f32) == 0.25f32
+            }
+            assert found_foreign(w, 1u64, 200.0f32, 200.0f32) == 0.5f32
+        }
+    }
+}
+
+// Gene `k` of the queen's set `set` (0 A, 1 B, 2 M) in slot `c`.
+priv fn queen_gene(w: World, c: u64, set: u64, k: u64) -> f32 {
+    w.queen_genes[c * QUEEN_FLOATS + set * GENES + k]
+}
+
+test "family: a new nest takes her mother's genes, brain and settings, and lays scent in its own planes" {
+    let .Some(w) = world_new(7u32, 1024u32, 640u32, 2000u32, 1u32, 1u32, 0u32) else { assert false; return }
+    // No mutation, so that every gene of an egg cell is one of the mother queen's two.
+    assert apply_set(mut w, 0u32, 3u32, 0.0f32) && apply_set(mut w, 0u32, 45u32, 2.0f32)
+    assert apply_set(mut w, 0u32, 5u32, 0.8f32) && apply_set(mut w, 0u32, 6u32, 1.5f32)
+    assert apply_set(mut w, 0u32, 7u32, 0.7f32) && apply_set(mut w, 0u32, 8u32, 400.0f32)
+    w.food_stored[0] = 500.0f64
+    w.found.round[0] = 0u32
+    step_one_tick(mut w)
+    w.found.raising[0] = 1u32
+    step_one_tick(mut w)
+    assert w.found.used[1] && w.found.mother[1] == w.found.number[0]
+    let differs = false
+    for k in 0u64..GENES {
+        let a = queen_gene(w, 1u64, 0u64, k)
+        assert a == queen_gene(w, 0u64, 0u64, k) || a == queen_gene(w, 0u64, 1u64, k)
+        assert queen_gene(w, 1u64, 1u64, k) == queen_gene(w, 0u64, 2u64, k)
+        if queen_gene(w, 0u64, 0u64, k) != queen_gene(w, 0u64, 1u64, k) { differs = true }
+    }
+    assert differs
+    assert colony_brain(w, 1u32) == 1u32
+    assert w.outside_share[1] == 0.8f32 && w.scent_strength[1] == 1.5f32 && w.brood_feed[1] == 0.7f32
+    for _ in 0u32..4000u32 {
+        step_one_tick(mut w)
+        if w.found.queen[1] == QUEEN_LAYING { break }
+    }
+    assert w.found.used[1] && w.found.queen[1] == QUEEN_LAYING
+    for _ in 0u32..900u32 {
+        step_one_tick(mut w)
+    }
+    let field = Vec.filled<u8>(w.plane_len, 0u8)
+    let laid = 0u32
+    for channel in 0u32..2u32 {
+        assert read_field_into(w, 1u32, channel, mut field[0u64..w.plane_len]) == w.plane_len.to_u32()
+        for n in 0u64..w.plane_len {
+            if field[n] > 0u8 { laid += 1u32 }
+        }
+    }
+    assert laid > 0u32
+}

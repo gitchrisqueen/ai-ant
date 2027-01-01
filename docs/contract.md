@@ -61,7 +61,7 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 | 6 | Pull toward scent |
 | 7 | How much trail to leave |
 | 8 to 66 | Network weights and biases, from -4 to 4: 40 + 4, then 12 + 3 |
-| 67 | Reaction to foreign scent, from -1 to 1: below 0 a searching ant turns away from the other colony's food scent, above 0 it turns towards it, at 0 it ignores it. Founders have 0 |
+| 67 | Reaction to foreign scent, from -1 to 1: below 0 a searching ant turns away from a foreign food scent, above 0 it turns towards it, at 0 it ignores it. Founders have 0 |
 | 68 to 71 | Unused, 0 |
 
 **Inputs (`obs`):**
@@ -81,7 +81,7 @@ pub fn inherit(mother: [f32], father: [f32], rate: f32, mut child: [f32], rand: 
 
 **Who applies which gene:** the engine applies 0 (top speed), 1 and 2 (sensing), 3 (largest turn per tick), 4 (wander), 5 (scent strength) and 67 (reaction to foreign scent, for both kinds). For kind 0, `decide` applies 6 and 7. Kind 1 uses genes 8 to 66 instead and ignores 6 and 7. The rules put gene 7 into output 2 as an amount. Nobody rolls dice for it. No gene is applied twice.
 
-**Foreign scent (gene 67).** It works for a searching ant that sees no food, in a world with two colonies. The engine reads the other colony's food scent at the ant's own left and right sensing points, as the last tick left it, and changes output 0 after `decide`: `turn = clamp(turn + 2.5 × gene 67 × (right - left), -1, 1)`. The brain gets no new input. So it changes only the direction the ant wants. The ant still turns within its own limit, and edges and walls steer after that: an ant that is turning away from one does not react, and an ant beside a wall still follows it. At 0 the engine does not read the foreign field, and `ant_hash` is that of an engine without the gene. Two parents with 0 give exactly 0. Any other value is inherited like genes 0 to 7, but between -1 and 1 and with random numbers of its own, so it moves no other draw. Workers never breed, so a colony whose founders have 0 stays at 0: only `ant_set_founder` gives another value. The starting value stays 0, because a colony that avoids brought home less than a neighbour that ignores ([`foreign-scent.md`](foreign-scent.md)). In the Arena the gene is reserved and must be 0. A page recording holds the seed, settings and commands, but no founder genes. So a world where `ant_set_founder` gave another value than 0 cannot be replayed from one: the replay would run with 0, miss the saved hash and be refused. The page itself never sets this gene. The page's JavaScript stand-in does not have this gene.
+**Foreign scent (gene 67).** It works for a searching ant that sees no food, in a world with two colonies or with key 45 at 2. With key 45 at 2, only nests of the other starting colony are foreign. A family's own nests never are, with war on or off. So a world that started with one colony has no foreign scent. The engine reads the foreign food scent at the ant's own left and right sensing points, as the last tick left it, and changes output 0 after `decide`: `turn = clamp(turn + 2.5 × gene 67 × (right - left), -1, 1)`. The brain gets no new input. So it changes only the direction the ant wants. The ant still turns within its own limit, and edges and walls steer after that: an ant that is turning away from one does not react, and an ant beside a wall still follows it. At 0 the engine does not read the foreign field, and `ant_hash` is that of an engine without the gene. Two parents with 0 give exactly 0. Any other value is inherited like genes 0 to 7, but between -1 and 1 and with random numbers of its own, so it moves no other draw. Workers never breed, so a colony whose founders have 0 stays at 0: only `ant_set_founder` gives another value. The starting value stays 0, because a colony that avoids brought home less than a neighbour that ignores ([`foreign-scent.md`](foreign-scent.md)). In the Arena the gene is reserved and must be 0. A page recording holds the seed, settings and commands, but no founder genes. So a world where `ant_set_founder` gave another value than 0 cannot be replayed from one: the replay would run with 0, miss the saved hash and be refused. The page itself never sets this gene. The page's JavaScript stand-in does not have this gene.
 
 **Outputs (`act`):** 0 is turn from -1 to 1, 1 is speed from 0 to 1, 2 is scent laid from 0 to 1.
 
@@ -384,7 +384,7 @@ Step 3 of [defence.md](defence.md). It lives in `core/beetle.blood` and shares t
 
 ## War and the beetle with new nests (key 45) and hunger (key 37)
 
-- **Sides.** Every colony is on the side of the starting colony it comes from. A daughter takes her mother's side, so mother, daughters and sisters never fight or raid each other. Rivals are the ants of the other side, in any of the 8 slots. In courage, "own colony" means the whole side.
+- **Sides.** Every colony is on the side of the starting colony it comes from. A daughter takes her mother's side, with war on or off. So mother, daughters, granddaughters and sisters never fight or raid each other. None of them is foreign to another's gene 67. Rivals are the ants of the other side, in any of the 8 slots. In courage, "own colony" means the whole side.
 - **Settings.** Keys 40 and 13 are for the whole world, so a new colony has them as its mother does.
 - **A party on the move** does not bite or run, as with a spider. It can be bitten. An injured ant stays with its party and can heal once it is in a nest.
 - **Raids** reach any nest of the other side. A queen still walking has no nest.
@@ -413,7 +413,7 @@ The design is [`founding.md`](founding.md). This is what is built: founding with
 - **Queen's life.** 10 to 15 minutes. Then a colony with 100 adults and 50 food pays 10 food and a daughter takes over: her A is an egg cell, her B the old M, and her M a male as above. A weaker colony lays no more.
 - **End of a nest.** A colony with no adult and no brood ends. Its nest thing and scent go, its whole food in store becomes a heap where the nest was, and the slot is free.
 - **Scent.** Each slot's two planes take their turn on the ticks where `(tick + slot) mod 4 = 0`: keep⁴ and 0.108 to each neighbour. New scent is added every tick.
-- **Gene 67** reacts to the strongest food scent of any other colony.
+- **Gene 67** reacts to the strongest food scent of any nest of the other side. Nests of one family are not foreign.
 - **Empty slot.** `ant_read_stats`, `ant_read_queen`, `ant_read_field` and the nest reads return 0 and write nothing.
 - **Switched on in a running world.** The world gets its 8 slots. Ants, scent and dug cells stay. The other 6 or 7 slots are empty.
 - The colonies of `ant_new` get numbers, a laying queen with a new life, and founding tick 0.
