@@ -261,3 +261,31 @@ export function createCheck(engine, saved, size) {
     },
   };
 }
+
+// The choices in Settings that only a restart brings in, by control: the name shown and the engine keys it sets
+const SPIDERS = { name: "Spiders", keys: [34, 35, 36] };
+export const RESTART_CHOICES = {
+  "check-harvest": { name: "Two harvests", keys: [38], onOff: true },
+  "check-war": { name: "War", keys: [40], onOff: true },
+  "check-founding": { name: "New nests", keys: [45], onOff: true },
+  "check-visits": SPIDERS, "slider-key-34": SPIDERS, "slider-key-35": SPIDERS, "slider-key-36": SPIDERS,
+};
+
+/**
+ * What to say about the touched controls: those whose choice the running colony does not have yet, or "".
+ * `running` holds the keys the colony started with, `wanted` those a restart would give it.
+ */
+export function waitingLine(touched, running, wanted) {
+  const names = new Set();
+  for (const id of touched) {
+    const { name, keys, onOff } = RESTART_CHOICES[id];
+    if (!onOff) {
+      if (keys.some((key) => running[key] !== wanted[key])) names.add(name);
+      continue;
+    }
+    // Key 38 is 1 or 2 when it is on, so only whether it is there counts
+    const on = Boolean(wanted[keys[0]]);
+    if (on !== Boolean(running[keys[0]])) names.add(`${name} ${on ? "on" : "off"}`);
+  }
+  return names.size ? `Waits for a restart: ${[...names].join(", ")}.` : "";
+}
