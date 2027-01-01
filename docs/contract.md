@@ -172,14 +172,14 @@ The JavaScript stand-in does not follow this rule: its ants still turn in one ti
 | 31 | Ants enter and leave the nest on foot (On foot, below), whole world, only before the first step, default 0; refused while key 21 is 0, and setting key 21 again puts it back to 0 | 0, 1 |
 | 32 | Food takes places in the nest (Places for food, below), whole world, only before the first step, default 0; refused while key 31 is 0. Every accepted call of key 31 or 32 starts the nest afresh, so setting key 21 or 31 again puts key 32 back to 0 | 0, 1 |
 | 25 | Meal price, whole world, only before the first step, default 0.25 (Meal price, below) | 0.25 to 1 |
-| 34 | How far a spider senses ants, in units, whole world, only before the first step, default 70 (The spider, below) | 10 to 300 |
-| 35 | Seconds until the first spider comes by itself, whole world, only before the first step, default 0: never | 0 to 3600, whole |
-| 36 | Seconds between later spiders that come by themselves, whole world, only before the first step, default 0: no more after the first | 0 to 3600, whole |
+| 34 | How far a spider senses ants, in units, whole world, at any time, default 70 (The spider, below) | 10 to 300 |
+| 35 | Seconds until the first spider comes by itself, whole world, at any time, default 0: never (The spider, below) | 0 to 3600, whole |
+| 36 | Seconds between later spiders that come by themselves, whole world, at any time, default 0: no more after the first | 0 to 3600, whole |
 | 37 | Hungry ants slow down and a short store shrinks every meal, whole world, only before the first step, default 0 (Hunger, below) | 0, 1 |
-| 38 | Two harvests, whole world, default 0: one food. At 1 food of kind 0 harms, at 2 kind 1 harms, at 3 neither does (Two harvests, below) | 0, 1, 2, 3 |
+| 38 | Two harvests, whole world, at any time, default 0: one food. At 1 food of kind 0 harms, at 2 kind 1 harms, at 3 neither does (Two harvests, below) | 0, 1, 2, 3 |
 | 39 | Reserved. No engine takes it | none |
-| 40 | War between the two colonies, whole world, only before the first step, default 0: peace (War, below) | 0, 1 |
-| 45 | New colonies (Founding, below), whole world, only before the first step, default 0: off; 2: a nest splits and a queen leaves with workers | 0, 2 |
+| 40 | War between the two colonies, whole world, at any time, default 0: peace (War, below) | 0, 1 |
+| 45 | New colonies (Founding, below), whole world, at any time, default 0: off; 2: a nest splits and a queen leaves with workers | 0, 2 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
 
@@ -344,12 +344,15 @@ Key 37, whole world, 0 or 1, default 0, only before the first step. At 0 nothing
 
 The rule is ours and simplified. Numbers and limits: [two-harvests.md](research/two-harvests.md).
 
-- **Kinds.** Every food heap, carried load and stored meal is of kind 0 or 1. At key 38 = 1 kind 0 harms, at 2 kind 1 harms, at 3 neither does. Before the first step the key takes 0 to 3; after it, it only changes between 1 and 2, which swaps the harmful food.
+- **Kinds.** Every food heap, carried load and stored meal is of kind 0 or 1. At key 38 = 1 kind 0 harms, at 2 kind 1 harms, at 3 neither does. The key takes 0 to 3 at any time. A change between 1 and 2 swaps the harmful food.
 - **Heaps.** The engine's own first heaps come in pairs, one near each nest, and the pairs take turns. New food (key 2) and tool 1 take turns too. Tools 7 and 8 name the kind. A dropped load keeps its kind and joins only a heap of that kind.
 - **Stores.** Half of each starting store is kind 1. A store counts both kinds. A grown ant's meal is of one kind, drawn with the two kinds' shares of the store, so an ant can't pick inside the nest. A kind with too little for the meal gives way to the other if that one has more. Brood takes both kinds by their shares and is not harmed.
 - **A harmful meal** fills 6 tenths of what a good meal fills and takes 300 ticks (10 s) of the ant's life.
 - **Old age.** With the key on, a death at the end of the life span counts as old age (stats 20) only if the ant lived 9 tenths of its own span.
-- **Books.** Heaps, loads and stores balance with added less eaten and lost, for each kind on its own. With key 38 at 0 the hash is that of an engine without it.
+- **Books.** Heaps, loads and stores balance with added less eaten and lost, for each kind on its own. With key 38 at 0 from the start, the hash is that of an engine without it.
+- **Switched on in a running world.** Half of each store becomes kind 1. Heaps and carried loads keep their kinds. The books of kind 1 start from what is there.
+- **Switched off in a running world.** The books go to zero. Ants keep the life they lost, and the meal and load counts stay.
+- **Hash after a change.** Once key 38 is set after the first step, `ant_hash` covers the harvest, also at 0.
 - **With hunger (key 37).** No rule of its own: the colony's share sets how full a meal is, and the meal is of one kind as above.
 - **With new nests (key 45).** Each nest's store has its own share of the two kinds. Food that moves between nests takes the store's shares with it: what a party carries out or brings back. A party on the move eats from the food it carries by the same meal rule. The food a queen costs is taken from both kinds by their shares. The store of a nest that ends lies on the ground as one heap of each kind.
 
@@ -363,7 +366,8 @@ Part of steps 3 and 5 of [defence.md](defence.md). It lives in `core/war.blood`.
 - **Out of reach.** Ants resting in the nest and the queen are never attacked.
 - **Raids.** A searching ant inside the rival's nest, with no heap in sight, takes 1 food from that store and turns round. A store of under 31 gives nothing, so a raid never takes it below 30.
 - `ant_read_moods` adds 8 for an injured ant. Stat 26 (`ant_read_stats` with room for 27) is the colony's ants that rivals have killed.
-- `ant_hash` covers war only with key 40 at 1: the key, the random stream, both counts, and each ant's healing ticks, fright and mood. With key 45 at 2 it covers all 8 counts and each slot's side.
+- **In a running world.** Key 40 switches war on or off at any time. Off, the fights stop at once. Wounds and frights run out as at peace. The counts of the dead stay.
+- `ant_hash` covers war with key 40 at 1, or once it is set after the first step. It covers the key, the random stream, both counts, and each ant's healing ticks, fright and mood. With key 45 at 2 it covers all 8 counts and each slot's side.
 
 ## The beetle
 
@@ -411,6 +415,12 @@ The design is [`founding.md`](founding.md). This is what is built: founding with
 - **Scent.** Each slot's two planes take their turn on the ticks where `(tick + slot) mod 4 = 0`: keep⁴ and 0.108 to each neighbour. New scent is added every tick.
 - **Gene 67** reacts to the strongest food scent of any other colony.
 - **Empty slot.** `ant_read_stats`, `ant_read_queen`, `ant_read_field` and the nest reads return 0 and write nothing.
+- **Switched on in a running world.** The world gets its 8 slots. Ants, scent and dug cells stay. The other 6 or 7 slots are empty.
+- The colonies of `ant_new` get numbers, a laying queen with a new life, and founding tick 0.
+- Their first round still counts from the start. A later world may raise a queen at once.
+- **Switched off in a running world.** Every nest stays and lives on. No queen is raised, no nest splits, and no queen dies of age.
+- A queen being raised is lost, and so is the food she cost. A walking queen finishes her walk. Empty nests still end.
+- **On again.** Queens may be raised again. Every laying queen gets a new life.
 - **Draws** for founding come from a stream of their own. With key 45 at 2, `ant_hash` also covers that stream, the slots, the queens, the walk, the path and the family record.
 
 ```
@@ -438,14 +448,14 @@ Step 1 of [defence.md](defence.md), made smaller. It lives in `core/spider.blood
 - The spider has 50 health, and each of at most 24 holders takes 1 a second. While held it stands and, every 2 s, strikes one of the ants in reach that would bite it (all of them, not only the 24 that hold), with a 90% chance of a kill. Not held, it goes for the nearest ant outside (of two equally near, the lower id) within its sensing range (key 34, default 70 units) at 2.4 units a tick and takes one within 6 units every 2 s; with no ant in range it wanders at 1.0. It does not walk into walls. If it is inside one (a release there, or a wall drawn over it), it only steps away from that wall's centre and into no other wall.
 - Each ant has one target, the nearest spider it sensed last: it steers by it and can bite only it.
 - A released spider strikes and eats nothing in its first second.
-- Visits (keys 35 and 36): with key 35 above 0, one spider comes by itself in the step after key 35 × 30 ticks. With key 36 above 0 too, another follows every key 36 × 30 ticks after that. It enters 2 units inside the edge of the field, at a place drawn from the spiders' stream, and faces the middle. A place inside a wall is drawn again, at most 8 times, then the visit is skipped. A visit is also skipped while 8 spiders are out. From then on it is a spider like any other. `ant_read_creatures` reports it: a spider that no release put there came by itself.
+- Visits (keys 35 and 36): with key 35 above 0, one spider comes by itself in the step after key 35 × 30 ticks. Those ticks count from when key 35 was set. With key 36 above 0 too, another follows every key 36 × 30 ticks after that. Set later, key 36 still counts from the time of the first visit. Key 35 at 0 stops the visits, and spiders on the field stay. It enters 2 units inside the edge of the field, at a place drawn from the spiders' stream, and faces the middle. A place inside a wall is drawn again, at most 8 times, then the visit is skipped. A visit is also skipped while 8 spiders are out. From then on it is a spider like any other. `ant_read_creatures` reports it: a spider that no release put there came by itself.
 - An ant that fights or flees ignores scent and food: it lays no scent and picks up no load. A load it already carries stays with it.
 - An ant senses a spider through a wall, but neither bites or eats through one.
 - When several things ask an ant to turn, the spider comes first, then the other colony's scent (gene 67, issue 83), then everything else; a wall or an edge comes before all of them.
 - A hunting spider whose direct step would enter a wall takes one step to the left or the right instead, drawn from its stream. There is no path search.
 - Killed, it is gone and leaves nothing. It also vanishes after 8 ants, after 90 s, or when under 35% health with under 6 holders.
 - With key 31 at 1 the ants the spider leaves alone are exactly those inside the nest (On foot, under Digging): it does not sense, strike or count them, they do not sense, bite or react to it, and an ant of state nest that is still outside is fair game. With key 31 at 0 it leaves alone the ants whose state is nest, as before.
-- A spider draws its random numbers from its own stream. `ant_hash` covers the spiders, key 13, and each ant's target, fright and mood once a spider has been released, or while key 13 is 0. Otherwise the hash is that of an engine without spiders: setting key 13 to 0 and back before the first step changes nothing. While key 34, 35 or 36 is not at its default, `ant_hash` also covers the three and the spiders' stream. With all three at default the hash is that of an engine without them.
+- A spider draws its random numbers from its own stream. `ant_hash` covers the spiders, key 13, and each ant's target, fright and mood once a spider has been released, or while key 13 is 0. Otherwise the hash is that of an engine without spiders: setting key 13 to 0 and back before the first step changes nothing. While key 34, 35 or 36 is not at its default, `ant_hash` also covers the three and the spiders' stream. It also does so once key 35 is set after the first step, and then covers that tick. Otherwise, with all three at default, the hash is that of an engine without them.
 
 ## Page
 

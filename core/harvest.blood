@@ -14,6 +14,8 @@ priv const HARM_FULL_LIFE: f32 = 0.9
 priv struct Harvest {
     // Key 38: 0 one food, 1 kind 0 harms, 2 kind 1 harms, 3 two kinds and neither harms.
     mode: u8
+    // Key 38 was set in a running world: the hash keeps covering the harvest, also at 0.
+    live: bool
     // Random numbers of its own, so that the rest of the world draws what it drew.
     rng: u32
     // The kind of the next heap that nobody named a kind for: they take turns.
@@ -37,6 +39,7 @@ priv struct Harvest {
 priv fn harvest_new(seed: u32, max_ants: u64) -> Harvest {
     Harvest {
         mode: 0u8
+        live: false
         rng: mix32(seed ^ 0x2B07_F00Du32)
         next: 0u8
         thing: Vec.filled<u8>(MAX_THINGS, 0u8)
@@ -57,22 +60,18 @@ priv fn harvest_harms(w: World, kind: u8) -> bool {
     (w.harvest.mode == 1u8 && kind == 0u8) || (w.harvest.mode == 2u8 && kind == 1u8)
 }
 
-// Key 38. From and to 0 only before the first step; between 1 and 2 at any time.
+// Key 38, at any tick. From or to 0 the books are opened or closed.
 priv fn harvest_set(mut w: World, value: f32) -> bool {
     if !(value == 0.0f32 || value == 1.0f32 || value == 2.0f32 || value == 3.0f32) { return false }
     let mode = value.to_u32().to_u8()
     let was = w.harvest.mode
-    if w.tick != 0u32 {
-        if !((was == 1u8 || was == 2u8) && (mode == 1u8 || mode == 2u8)) { return false }
-        w.harvest.mode = mode
-        return true
-    }
     w.harvest.mode = mode
-    if mode == 0u8 || was == 0u8 { harvest_open_books(mut w) }
+    if w.tick != 0u32 { w.harvest.live = true }
+    if (mode == 0u8) != (was == 0u8) || (w.tick == 0u32 && mode == 0u8) { harvest_open_books(mut w) }
     true
 }
 
-// Before the first step: half of each store is kind 1, and the books start from what is there.
+// Half of each store is kind 1, and the books start from what is there: stores, heaps and carried loads.
 priv fn harvest_open_books(mut w: World) {
     let added: f64 = 0.0f64
     for c in 0u64..w.colonies.to_u64() {
@@ -81,6 +80,9 @@ priv fn harvest_open_books(mut w: World) {
     }
     for t in 0u64..w.thing_count.to_u64() {
         if w.thing_kind[t] == THING_FOOD && w.harvest.thing[t] == 1u8 { added += w.thing_size[t].to_f64() }
+    }
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_state[i] == STATE_CARRY && w.harvest.load[i] == 1u8 { added += 1.0f64 }
     }
     w.harvest.added1 = if w.harvest.mode == 0u8 { 0.0f64 } else { added }
     w.harvest.eaten1 = 0.0f64

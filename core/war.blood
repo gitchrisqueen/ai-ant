@@ -23,6 +23,8 @@ priv const WAR_FLEE: u8 = 2
 
 priv struct War {
     on: bool
+    // Key 40 was set in a running world: war state may act later, so the hash keeps covering it.
+    live: bool
     // Per colony slot: which of the two starting colonies it comes from (rivals are of the other), and its ants
     // that rivals have killed.
     side: [u8; 8]
@@ -41,6 +43,7 @@ priv struct War {
 priv fn war_new(max_ants: u64, cells: u64) -> War {
     War {
         on: false
+        live: false
         side: [0u8, 1u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8]
         deaths: [0u32; 8]
         wound: Vec.filled<u16>(max_ants, 0u16)
@@ -53,9 +56,19 @@ priv fn war_new(max_ants: u64, cells: u64) -> War {
     }
 }
 
+// At any tick. Turned off, the fights stop, and wounds and frights run out as at peace.
 priv fn war_set(mut w: World, value: f32) -> bool {
-    if w.tick != 0u32 || (value != 0.0f32 && value != 1.0f32) { return false }
-    w.war.on = value == 1.0f32 && w.found.start == 2u32
+    if value != 0.0f32 && value != 1.0f32 { return false }
+    let on = value == 1.0f32 && w.found.start == 2u32
+    if w.war.on && !on {
+        for i in 0u64..w.war.intent.len() {
+            w.war.intent[i] = WAR_NONE
+        }
+        // The spiders' tick runs once more, which clears the moods and counts who is still hurt or frightened.
+        w.spider.frightened = w.tick != 0u32
+    }
+    w.war.on = on
+    if w.tick != 0u32 { w.war.live = true }
     true
 }
 

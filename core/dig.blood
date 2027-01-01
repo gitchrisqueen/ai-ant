@@ -146,18 +146,53 @@ priv fn dig_start(mut w: World, mode: u32) {
     w.dig.ant_flags = Vec.filled<u8>(cap, 0u8)
     w.dig.ant_mem = Vec.filled<u32>(cap, 0u32)
     for c in 0u64..colonies {
-        let base = c * NEST_CELLS
-        for i in 0u64..NEST_SURFACE * NEST_COLS {
-            w.dig.cell[base + i] = CELL_AIR
+        dig_fresh(mut w, c)
+    }
+}
+
+// The slab of slot `c` as a new world has it: air, soil and the starter shaft.
+priv fn dig_fresh(mut w: World, c: u64) {
+    let base = c * NEST_CELLS
+    for i in 0u64..NEST_SURFACE * NEST_COLS {
+        w.dig.cell[base + i] = CELL_AIR
+    }
+    for y in 0u64..5u64 {
+        for x in NEST_ENTRANCE - 1u64..NEST_ENTRANCE + 2u64 {
+            let i = base + (NEST_SURFACE + y) * NEST_COLS + x
+            w.dig.cell[i] = CELL_OPEN
+            w.dig.way[i] = y.to_u16()
         }
-        for y in 0u64..5u64 {
-            for x in NEST_ENTRANCE - 1u64..NEST_ENTRANCE + 2u64 {
-                let i = base + (NEST_SURFACE + y) * NEST_COLS + x
-                w.dig.cell[i] = CELL_OPEN
-                w.dig.way[i] = y.to_u16()
-            }
-        }
-        w.dig.rng[c] = mix32(w.seed ^ 0xD16D_16D1u32 ^ (if c == 0u64 { 0u32 } else { 0x9E37_79B9u32 }))
+    }
+    w.dig.rng[c] = mix32(w.seed ^ 0xD16D_16D1u32 ^ (if c == 0u64 { 0u32 } else { 0x9E37_79B9u32 }))
+}
+
+// Key 45 in a running world: slabs for all the slots. The first `had` keep what is in them.
+priv fn dig_grow(mut w: World, had: u64) {
+    let cells = SLOTS * NEST_CELLS
+    let cell = Vec.filled<u8>(cells, CELL_SOIL)
+    let way = Vec.filled<u16>(cells, WAY_FAR)
+    let dug_at = Vec.filled<u32>(cells, 0u32)
+    let occ = Vec.filled<u8>(cells, 0u8)
+    let food = Vec.filled<u8>(if w.dig.room { cells } else { 0u64 }, 0u8)
+    let pile = Vec.filled<u8>(SLOTS * NEST_COLS, 0u8)
+    for i in 0u64..had * NEST_CELLS {
+        cell[i] = w.dig.cell[i]
+        way[i] = w.dig.way[i]
+        dug_at[i] = w.dig.dug_at[i]
+        occ[i] = w.dig.occ[i]
+        if w.dig.room { food[i] = w.dig.food[i] }
+    }
+    for x in 0u64..had * NEST_COLS {
+        pile[x] = w.dig.pile[x]
+    }
+    w.dig.cell = cell
+    w.dig.way = way
+    w.dig.dug_at = dug_at
+    w.dig.occ = occ
+    w.dig.food = food
+    w.dig.pile = pile
+    for c in had..SLOTS {
+        dig_fresh(mut w, c)
     }
 }
 

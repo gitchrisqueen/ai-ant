@@ -44,6 +44,8 @@ priv struct Spiders {
     // Keys 35 and 36, in seconds: when the first spider comes by itself (0 never), and how often after (0 no more).
     first: u32
     every: u32
+    // The tick key 35 was set at: the first visit is counted from it.
+    base: u32
     // A beetle (core/beetle.blood) was released at some time.
     beetles: bool
     kind: [u8; 8]
@@ -76,6 +78,7 @@ priv fn spiders_new(seed: u32, max_ants: u64, cells: u64) -> Spiders {
         seek: SPIDER_SEEK
         first: 0u32
         every: 0u32
+        base: 0u32
         beetles: false
         kind: [0u8; 8]
         x: [0.0f32; 8]
@@ -102,35 +105,37 @@ priv fn spider_set_fight(mut w: World, value: f32) -> bool {
 }
 
 priv fn spider_set_seek(mut w: World, value: f32) -> bool {
-    if w.tick != 0u32 || value < SEEK_LOW || value > SEEK_HIGH { return false }
+    if value < SEEK_LOW || value > SEEK_HIGH { return false }
     w.spider.seek = value
     true
 }
 
-// Whole seconds from 0 to VISIT_SECONDS, only before the first step.
-priv fn visit_seconds_ok(w: World, value: f32) -> bool {
-    w.tick == 0u32 && value >= 0.0f32 && value <= VISIT_SECONDS && value == value.to_u32().to_f32()
+// Whole seconds from 0 to VISIT_SECONDS.
+priv fn visit_seconds_ok(value: f32) -> bool {
+    value >= 0.0f32 && value <= VISIT_SECONDS && value == value.to_u32().to_f32()
 }
 
 priv fn spider_set_first(mut w: World, value: f32) -> bool {
-    if !visit_seconds_ok(w, value) { return false }
+    if !visit_seconds_ok(value) { return false }
     w.spider.first = value.to_u32()
+    w.spider.base = w.tick
     true
 }
 
 priv fn spider_set_every(mut w: World, value: f32) -> bool {
-    if !visit_seconds_ok(w, value) { return false }
+    if !visit_seconds_ok(value) { return false }
     w.spider.every = value.to_u32()
     true
 }
 
-// A spider comes by itself at the edge of the field. The times follow from the tick alone. With 8 out, or
+// A spider comes by itself at the edge of the field. The times follow from the tick and the base tick. With 8 out, or
 // no free place in VISIT_TRIES draws, this visit is skipped.
 priv fn spider_visit(mut w: World) {
     if w.spider.first == 0u32 { return }
     let due = w.spider.first * 30u32
-    if w.tick < due { return }
-    let since = w.tick - due
+    let after = w.tick - w.spider.base
+    if after < due { return }
+    let since = after - due
     if since != 0u32 && (w.spider.every == 0u32 || since % (w.spider.every * 30u32) != 0u32) { return }
     if w.spider.count >= SPIDERS { return }
     // The four sides of a rectangle 2 units inside the field, as one line.
@@ -210,7 +215,7 @@ priv fn spider_remove(mut w: World, s: u64) {
 // The last ant moved into slot `idx`, which is free.
 priv fn spider_ant_moved(mut w: World, idx: u64, last: u64) {
     // Before the first spider there is nothing to keep.
-    if !w.spider.used && !w.war.on { return }
+    if !w.spider.used && !w.war.on && !w.war.live { return }
     w.spider.target[idx] = w.spider.target[last]
     w.spider.fright[idx] = w.spider.fright[last]
     w.spider.mood[idx] = w.spider.mood[last]
@@ -535,11 +540,14 @@ priv fn spider_hash(w: World, seed: u64) -> u64 {
 
 // Keys 34 to 36. The stream is hashed too: a visit with no free place draws from it and releases nothing.
 priv fn visit_hash(w: World, seed: u64) -> u64 {
-    if w.spider.seek == SPIDER_SEEK && w.spider.first == 0u32 && w.spider.every == 0u32 { return seed }
+    if w.spider.seek == SPIDER_SEEK && w.spider.first == 0u32 && w.spider.every == 0u32 && w.spider.base == 0u32 {
+        return seed
+    }
     let h = hash_u64(seed, 34u64)
     h = hash_f32(h, w.spider.seek)
     h = hash_u64(h, w.spider.first.to_u64())
     h = hash_u64(h, w.spider.every.to_u64())
+    if w.spider.base != 0u32 { h = hash_u64(h, w.spider.base.to_u64()) }
     hash_u64(h, w.spider.rng.to_u64())
 }
 

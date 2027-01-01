@@ -675,8 +675,8 @@ priv fn compute_hash(w: World) -> u64 {
     if w.spider.used || !w.spider.may_fight { h = spider_hash(w, h) }
     // Likewise keys 34 to 36 at their defaults.
     h = visit_hash(w, h)
-    // At peace, with nobody ever injured, the hash is that of an engine without war.
-    if w.war.on || w.spider.beetles { h = war_hash(w, h) }
+    // At peace from the start, with nobody ever injured, the hash is that of an engine without war.
+    if w.war.on || w.war.live || w.spider.beetles { h = war_hash(w, h) }
     // With key 23 off, the hash is that of an engine without body prices.
     if w.body_price { h = hash_u64(h, 23u64) }
     // Likewise key 24.
@@ -697,7 +697,7 @@ priv fn compute_hash(w: World) -> u64 {
         h = hash_f32(h, w.share[1])
     }
     // Likewise key 38.
-    if w.harvest.mode != 0u8 { h = harvest_hash(w, h) }
+    if w.harvest.mode != 0u8 || w.harvest.live { h = harvest_hash(w, h) }
     // Likewise key 45, with the shares of the other six slots when key 37 is on too.
     if w.found.mode != FOUND_OFF {
         h = found_hash(w, h)
