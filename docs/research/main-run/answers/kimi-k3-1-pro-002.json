@@ -1,0 +1,45 @@
+{
+ "name": "kimi-k3-1-pro",
+ "answer": 2,
+ "status": "reply",
+ "modelAsked": "moonshotai/kimi-k3.1-pro",
+ "modelReported": "moonshotai/kimi-k3.1-pro",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:16:12.438Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1333,
+ "tokensOut": 860,
+ "price": {
+  "inPerMillion": 0.3,
+  "outPerMillion": 8
+ },
+ "costUsd": 0.0076153,
+ "costIsUpperBound": false,
+ "durationMs": 6784,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n\n         \n{\"id\":\"gen-1798766172-PdEAXumSSdxSRudhYk2Z\",\"object\":\"chat.completion\",\"created\":1798766172,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"InferenceNet\",\"system_fingerprint\":\"inference.net\",\"service_tier\":\"priority\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"swift-trailkeepers\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.75, \\\"scent\\\": 1.25, \\\"sense_distance\\\": 0.65 },\\n  \\\"start\\\": { \\\"outside\\\": 0.65 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"losses > 1.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.25 }, \\\"for\\\": 25, \\\"why\\\": \\\"Cut exposure and food use when adults are dying early.\\\" },\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.12\\\"], \\\"do\\\": { \\\"outside\\\": 0.3 }, \\\"for\\\": 15, \\\"why\\\": \\\"Keep enough nurses home to protect the next generation.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.4\\\"], \\\"do\\\": { \\\"outside\\\": 0.35 }, \\\"for\\\": 15, \\\"why\\\": \\\"Conserve expensive meals during famine or poor foraging.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant > 1.2\\\", \\\"store_per_ant > 1\\\"], \\\"do\\\": { \\\"outside\\\": 0.8 }, \\\"for\\\": 15, \\\"why\\\": \\\"Exploit strong food flows while reserves can support extra foragers.\\\" }\\n  ],\\n  \\\"why\\\": \\\"Fast, trail-laying foragers exploit discoveries efficiently, while reserve, larval-care, and mortality checks prevent boom-and-bust starvation. The colony expands foraging during feasts and shelters its workforce during scarcity.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"I'll design the optimal strategy for the ant sim. I'll output one JSON only. I should think through the mechanics. Body costs unspecified, balance speed scent sense. Outside dynamic rules. Goal food population longevity share. Should robust all worlds. Should infer optimal values perhaps speed 0.75 scent 1.2 sense .65. Should prioritize body cost and starting numbers. 100 adults default 200 food. Ant expensive meals. Outside causes hunger. Should avoid starvation, larvae care. Dynamic outside high income/stores, low if larvae hungry. Rules top priority. I can use up to 4. A thoughtful policy.\\n\\nI should decide body. Speed 0.7 scent 1.4 sense_distance .65. Strong scent allows coordinated trails; sense distance helps find food and scent. High speed trips. Costs could drastically lower start numbers. Better body means higher food raising cost but start fixed budget means fewer. Probably moderate optimal. Speed .7 scent 1.3 sense .6.\\n\\nOutside start .65 or .7. Should have nurses enough. hungry_larvae > .12 -> outside .25 for 15. store_per_ant < .35 -> outside .3 (hunger, conserve; but no food in famine, outside consumes more). income_per_ant > 1.2 & store_per_ant > 1 -> outside .8. losses > 1.5 -> outside .25 for 20. Order losses, larvae, low store, high income. Start .6. With 4 rules. Potential rules interact: high income boost to .8. .65 baseline. During low food stores ants fewer outside, reducing foraging could delay recovery but prevents starvation. Feast famine: income high boost, stores high. Famine low stores outside low. Good.\\n\\nLarva hungry threshold perhaps .08 to protect population, outside .35. Ants don't return immediately, next return, so \\\"for\\\" 15. Losses due starvation, lower .2. store < .4 .35. Start .65. Adult average benefits not starving, longevity.\\n\\nOne concern default ants 100 and all same body. high scent perhaps redundant saturates, but critical for far side / routes. Sense 0.7. I'll choose speed .75 scent 1.25 sense .65. Could be overly expensive, starting numbers fewer; body costs each \\\"speed each ant costs more\\\", scent more, sense a little. Usually best specialization impossible all body same. High speed and scent synergy. Name.\\n\\nNo explanation required; output JSON only. Ensure condition names etc.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I'll design the optimal strategy for the ant sim. I'll output one JSON only. I should think through the mechanics. Body costs unspecified, balance speed scent sense. Outside dynamic rules. Goal food population longevity share. Should robust all worlds. Should infer optimal values perhaps speed 0.75 scent 1.2 sense .65. Should prioritize body cost and starting numbers. 100 adults default 200 food. Ant expensive meals. Outside causes hunger. Should avoid starvation, larvae care. Dynamic outside high income/stores, low if larvae hungry. Rules top priority. I can use up to 4. A thoughtful policy.\\n\\nI should decide body. Speed 0.7 scent 1.4 sense_distance .65. Strong scent allows coordinated trails; sense distance helps find food and scent. High speed trips. Costs could drastically lower start numbers. Better body means higher food raising cost but start fixed budget means fewer. Probably moderate optimal. Speed .7 scent 1.3 sense .6.\\n\\nOutside start .65 or .7. Should have nurses enough. hungry_larvae > .12 -> outside .25 for 15. store_per_ant < .35 -> outside .3 (hunger, conserve; but no food in famine, outside consumes more). income_per_ant > 1.2 & store_per_ant > 1 -> outside .8. losses > 1.5 -> outside .25 for 20. Order losses, larvae, low store, high income. Start .6. With 4 rules. Potential rules interact: high income boost to .8. .65 baseline. During low food stores ants fewer outside, reducing foraging could delay recovery but prevents starvation. Feast famine: income high boost, stores high. Famine low stores outside low. Good.\\n\\nLarva hungry threshold perhaps .08 to protect population, outside .35. Ants don't return immediately, next return, so \\\"for\\\" 15. Losses due starvation, lower .2. store < .4 .35. Start .65. Adult average benefits not starving, longevity.\\n\\nOne concern default ants 100 and all same body. high scent perhaps redundant saturates, but critical for far side / routes. Sense 0.7. I'll choose speed .75 scent 1.25 sense .65. Could be overly expensive, starting numbers fewer; body costs each \\\"speed each ant costs more\\\", scent more, sense a little. Usually best specialization impossible all body same. High speed and scent synergy. Name.\\n\\nNo explanation required; output JSON only. Ensure condition names etc.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1333,\"completion_tokens\":860,\"total_tokens\":2193,\"cost\":0.0076153,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.0076153,\"upstream_inference_prompt_cost\":0.0027993,\"upstream_inference_completions_cost\":0.004816},\"completion_tokens_details\":{\"reasoning_tokens\":521,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:16:12.438Z",
+   "costUsd": 0.0076153,
+   "durationMs": 6784,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ]
+}

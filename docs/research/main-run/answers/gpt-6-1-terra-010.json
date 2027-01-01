@@ -1,0 +1,45 @@
+{
+ "name": "gpt-6-1-terra",
+ "answer": 10,
+ "status": "reply",
+ "modelAsked": "openai/gpt-6.1-terra",
+ "modelReported": "openai/gpt-6.1-terra",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:21:14.926Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1249,
+ "tokensOut": 354,
+ "price": {
+  "inPerMillion": 1,
+  "outPerMillion": 5
+ },
+ "costUsd": 0.003019,
+ "costIsUpperBound": false,
+ "durationMs": 2748,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798766475-6UP79JRHkh0XAtrd3etN\",\"object\":\"chat.completion\",\"created\":1798766475,\"model\":\"openai/gpt-6.1-terra\",\"provider\":\"Azure\",\"system_fingerprint\":null,\"service_tier\":\"default\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"completed\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"Adaptable foragers\\\",\\n  \\\"body\\\": {\\n    \\\"speed\\\": 0.7,\\n    \\\"scent\\\": 0.8,\\n    \\\"sense_distance\\\": 0.9\\n  },\\n  \\\"start\\\": {\\n    \\\"outside\\\": 0.65\\n  },\\n  \\\"nest\\\": [\\n    {\\n      \\\"if\\\": [\\\"losses > 1\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.4 },\\n      \\\"for\\\": 20,\\n      \\\"why\\\": \\\"Reduce exposure when adults are dying prematurely.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"hungry_larvae > 0.2\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.45 },\\n      \\\"for\\\": 15,\\n      \\\"why\\\": \\\"Keep more returning ants in the nest to nurse.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"store_per_ant < 0.8\\\", \\\"income_per_ant > 0.5\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.75 },\\n      \\\"for\\\": 10,\\n      \\\"why\\\": \\\"Increase collection when stores are low and food is coming in.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"store_per_ant < 0.8\\\", \\\"income_per_ant < 0.5\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.5 },\\n      \\\"for\\\": 15,\\n      \\\"why\\\": \\\"Limit costly exposure when stores and income are both low.\\\"\\n    }\\n  ],\\n  \\\"why\\\": \\\"Fast, perceptive ants can exploit both nearby and distant food, while moderate scent supports shared trails. The rules balance nursing and foraging and respond to shortages or early deaths.\\\"\\n}\",\"refusal\":null,\"reasoning\":null}}],\"usage\":{\"prompt_tokens\":1249,\"completion_tokens\":354,\"total_tokens\":1603,\"cost\":0.0018353,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1246,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.0018353,\"upstream_inference_prompt_cost\":0.0000653,\"upstream_inference_completions_cost\":0.00177},\"completion_tokens_details\":{\"reasoning_tokens\":0,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:21:14.926Z",
+   "costUsd": 0.003019,
+   "durationMs": 2748,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ]
+}

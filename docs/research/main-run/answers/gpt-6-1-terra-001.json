@@ -1,0 +1,45 @@
+{
+ "name": "gpt-6-1-terra",
+ "answer": 1,
+ "status": "reply",
+ "modelAsked": "openai/gpt-6.1-terra",
+ "modelReported": "openai/gpt-6.1-terra",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:15:32.739Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1249,
+ "tokensOut": 418,
+ "price": {
+  "inPerMillion": 1,
+  "outPerMillion": 5
+ },
+ "costUsd": 0.0036505,
+ "costIsUpperBound": false,
+ "durationMs": 4019,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n{\"id\":\"gen-1798766132-gcAvgZaWZWDOJA1gc64L\",\"object\":\"chat.completion\",\"created\":1798766132,\"model\":\"openai/gpt-6.1-terra\",\"provider\":\"Azure\",\"system_fingerprint\":null,\"service_tier\":\"default\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"completed\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"Balanced trail\\\",\\n  \\\"body\\\": {\\n    \\\"speed\\\": 0.7,\\n    \\\"scent\\\": 0.7,\\n    \\\"sense_distance\\\": 0.8\\n  },\\n  \\\"start\\\": {\\n    \\\"outside\\\": 0.6\\n  },\\n  \\\"nest\\\": [\\n    {\\n      \\\"if\\\": [\\\"losses > 1\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.35 },\\n      \\\"for\\\": 20,\\n      \\\"why\\\": \\\"Keep returning ants home when adults are dying prematurely.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"hungry_larvae > 0.25\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.4 },\\n      \\\"for\\\": 15,\\n      \\\"why\\\": \\\"Increase nursing when larvae are waiting.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"store_per_ant < 1\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.75 },\\n      \\\"for\\\": 10,\\n      \\\"why\\\": \\\"Search harder when reserves are low.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"income_per_ant > 2\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.7 },\\n      \\\"for\\\": 10,\\n      \\\"why\\\": \\\"Exploit productive food sources while they last.\\\"\\n    }\\n  ],\\n  \\\"why\\\": \\\"Fast, perceptive ants with moderate trails can find and revisit food without maximizing body cost. The rules balance foraging against nursing and premature losses.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"**Evaluating strategy for resource management**\\n\\nI need to pick a sensible strategy that prioritizes nurses and manages losses. If reserves are low, it makes sense to increase resources outside unless losses are high. It seems that high larvae numbers should be manageable outdoors, and I’m considering speed and scent factors. The rules I have suggest that losses should stay above certain thresholds, and low stores could risk starvation. Overall, my default strategy is around 0.6 to balance everything.\",\"reasoning_details\":[{\"type\":\"reasoning.summary\",\"summary\":\"**Evaluating strategy for resource management**\\n\\nI need to pick a sensible strategy that prioritizes nurses and manages losses. If reserves are low, it makes sense to increase resources outside unless losses are high. It seems that high larvae numbers should be manageable outdoors, and I’m considering speed and scent factors. The rules I have suggest that losses should stay above certain thresholds, and low stores could risk starvation. Overall, my default strategy is around 0.6 to balance everything.\",\"format\":\"openai-responses-v1\",\"index\":0},{\"type\":\"reasoning.encrypted\",\"data\":\"[cut: 3055 characters, SHA-256 9da8ac06c92b093ce99196a142474e203007a39f7e2076ee9cfdcb670825fbfa]\",\"format\":\"azure-openai-responses-v1\",\"id\":\"rs_08a4f831ddec9581016b36fe35cd8087d1bb04ae051fb8260e\",\"index\":1}]}}],\"usage\":{\"prompt_tokens\":1249,\"completion_tokens\":418,\"total_tokens\":1667,\"cost\":0.0036505,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":1246,\"audio_tokens\":0,\"video_tokens\":0,\"cache_write_tokens_details\":{\"ttl_12h_tokens\":0,\"ttl_30m_tokens\":1246}},\"cost_details\":{\"upstream_inference_cost\":0.0036505,\"upstream_inference_prompt_cost\":0.0015605,\"upstream_inference_completions_cost\":0.00209},\"completion_tokens_details\":{\"reasoning_tokens\":102,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:15:32.739Z",
+   "costUsd": 0.0036505,
+   "durationMs": 4019,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ]
+}

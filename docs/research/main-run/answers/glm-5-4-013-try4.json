@@ -1,0 +1,93 @@
+{
+ "name": "glm-5-4",
+ "answer": 13,
+ "status": "reply",
+ "modelAsked": "z-ai/glm-5.4",
+ "modelReported": "z-ai/glm-5.4",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T04:04:37.073Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2477,
+ "tokensOut": 356,
+ "price": {
+  "inPerMillion": 1.4,
+  "outPerMillion": 4.4
+ },
+ "costUsd": 0.0050342,
+ "costIsUpperBound": false,
+ "durationMs": 1319,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798776277-IL1qovilCnJuzp29hig2\",\"object\":\"chat.completion\",\"created\":1798776277,\"model\":\"z-ai/glm-5.4\",\"provider\":\"Wafer\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"thrifty-trailers-v4\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.55, \\\"scent\\\": 1.5, \\\"sense_distance\\\": 0.5 },\\n  \\\"start\\\": { \\\"outside\\\": 0.55 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"store_per_ant < 0.4\\\"], \\\"do\\\": { \\\"outside\\\": 0.75 }, \\\"for\\\": 15, \\\"why\\\": \\\"Empty stores: nearly everyone must forage before the colony starves.\\\" },\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.35 }, \\\"for\\\": 20, \\\"why\\\": \\\"Too many unattended larvae: keep more nurses home so brood survives.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant > 2.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.35 }, \\\"for\\\": 25, \\\"why\\\": \\\"Rich stores: fewer ants outside saves expensive meals.\\\" },\\n    { \\\"if\\\": [\\\"losses > 2\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 15, \\\"why\\\": \\\"Danger outside: reduce exposure so fewer adults die early.\\\" }\\n  ],\\n  \\\"why\\\": \\\"Slightly cheaper, stronger-scent ants: more adults for the budget and better trail sharing, keeping the rule set that scored best.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"Best so far 1033. Try slight tweaks: lower base outside 0.5, faster? Or keep body, adjust rules. Try body speed 0.55, scent 1.5, sense 0.5.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"Best so far 1033. Try slight tweaks: lower base outside 0.5, faster? Or keep body, adjust rules. Try body speed 0.55, scent 1.5, sense 0.5.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2477,\"completion_tokens\":356,\"total_tokens\":2833,\"cost\":0.00207576,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":2368,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.00207576,\"upstream_inference_prompt_cost\":0.00065176,\"upstream_inference_completions_cost\":0.001424},\"completion_tokens_details\":{\"reasoning_tokens\":49,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T04:04:37.073Z",
+   "costUsd": 0.0050342,
+   "durationMs": 1319,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 4,
+ "shown": {
+  "practice": 1032.6397426236988,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 961. Far side: 1086. Two routes: 1018. Feast and famine: 1066. Average: 1033.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 1024.1830826787755,
+ "practiceWorlds": {
+  "meadow": 969.476233877541,
+  "far-side": 1083.2151890942534,
+  "two-routes": 1004.5796573971082,
+  "feast": 1039.461250346199
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

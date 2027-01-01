@@ -1,0 +1,93 @@
+{
+ "name": "glm-5-4",
+ "answer": 11,
+ "status": "reply",
+ "modelAsked": "z-ai/glm-5.4",
+ "modelReported": "z-ai/glm-5.4",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T03:40:28.307Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2403,
+ "tokensOut": 331,
+ "price": {
+  "inPerMillion": 1.4,
+  "outPerMillion": 4.4
+ },
+ "costUsd": 0.0048206,
+ "costIsUpperBound": false,
+ "durationMs": 1920,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798774828-LXVnQbTJq5WuIbtOSe2W\",\"object\":\"chat.completion\",\"created\":1798774828,\"model\":\"z-ai/glm-5.4\",\"provider\":\"Wafer\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-harvesters-v4\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.5, \\\"scent\\\": 1.2, \\\"sense_distance\\\": 0.55 },\\n  \\\"start\\\": { \\\"outside\\\": 0.65 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.35\\\"], \\\"do\\\": { \\\"outside\\\": 0.45 }, \\\"for\\\": 15, \\\"why\\\": \\\"Only pull ants back when many larvae truly wait.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.4\\\"], \\\"do\\\": { \\\"outside\\\": 0.75 }, \\\"for\\\": 20, \\\"why\\\": \\\"Near-empty stores: push almost everyone to search.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant > 3\\\"], \\\"do\\\": { \\\"outside\\\": 0.6 }, \\\"for\\\": 30, \\\"why\\\": \\\"Slight ease-off when food flows in fast, saving a few meals.\\\" }\\n  ],\\n  \\\"why\\\": \\\"Return to the best body so far, with slightly better sense to find the many small Meadow heaps sooner; same proven rules for larvae, stores and income.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"v2 was best (1009). Return to v2 with slight tweak: maybe reduce speed cut. Go back to v2 body but try slight variation: speed 0.5, outside start 0.65. Keep v2 essentially, maybe bump Meadow performance via sense_distance higher. I'll submit v2 with sense 0.55.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"v2 was best (1009). Return to v2 with slight tweak: maybe reduce speed cut. Go back to v2 body but try slight variation: speed 0.5, outside start 0.65. Keep v2 essentially, maybe bump Meadow performance via sense_distance higher. I'll submit v2 with sense 0.55.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2403,\"completion_tokens\":331,\"total_tokens\":2734,\"cost\":0.00226328,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1984,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.00226328,\"upstream_inference_prompt_cost\":0.00093928,\"upstream_inference_completions_cost\":0.001324},\"completion_tokens_details\":{\"reasoning_tokens\":72,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T03:40:28.307Z",
+   "costUsd": 0.0048206,
+   "durationMs": 1920,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 4,
+ "shown": {
+  "practice": 976.6676519508011,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 895. Far side: 1098. Two routes: 948. Feast and famine: 965. Average: 977.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 1000.2327158517081,
+ "practiceWorlds": {
+  "meadow": 912.6121957021295,
+  "far-side": 1115.342222390834,
+  "two-routes": 966.2254907538462,
+  "feast": 1006.7509545600232
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

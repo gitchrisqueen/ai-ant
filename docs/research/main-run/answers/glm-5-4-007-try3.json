@@ -1,0 +1,93 @@
+{
+ "name": "glm-5-4",
+ "answer": 7,
+ "status": "reply",
+ "modelAsked": "z-ai/glm-5.4",
+ "modelReported": "z-ai/glm-5.4",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T02:51:08.959Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2055,
+ "tokensOut": 317,
+ "price": {
+  "inPerMillion": 1.4,
+  "outPerMillion": 4.4
+ },
+ "costUsd": 0.0042718,
+ "costIsUpperBound": false,
+ "durationMs": 1373,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798771869-7fhoukDQFk3Wp9el7Eks\",\"object\":\"chat.completion\",\"created\":1798771869,\"model\":\"z-ai/glm-5.4\",\"provider\":\"Wafer\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-harvester-v3\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.6, \\\"scent\\\": 1.2, \\\"sense_distance\\\": 0.6 },\\n  \\\"start\\\": { \\\"outside\\\": 0.7 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.55\\\"], \\\"do\\\": { \\\"outside\\\": 0.45 }, \\\"for\\\": 10, \\\"why\\\": \\\"Many waiting larvae: keep more nurses home.\\\" },\\n    { \\\"if\\\": [\\\"losses > 3\\\"], \\\"do\\\": { \\\"outside\\\": 0.35 }, \\\"for\\\": 15, \\\"why\\\": \\\"Heavy deaths: pull foragers back to safety.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.4\\\"], \\\"do\\\": { \\\"outside\\\": 0.8 }, \\\"for\\\": 20, \\\"why\\\": \\\"Stores nearly empty: all-out foraging.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant > 3\\\"], \\\"do\\\": { \\\"outside\\\": 0.55 }, \\\"for\\\": 20, \\\"why\\\": \\\"Rich stores: shift some ants to nursing.\\\" }\\n  ],\\n  \\\"why\\\": \\\"A touch more sense helps ants spot the many small heaps in Meadow, and a higher default outside share raises food income while the rules still guard nursing and survival.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"Meadow weakest. Try a bit more sense for small heaps nearby, slightly higher outside default.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"Meadow weakest. Try a bit more sense for small heaps nearby, slightly higher outside default.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2055,\"completion_tokens\":317,\"total_tokens\":2372,\"cost\":0.00210328,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1664,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.00210328,\"upstream_inference_prompt_cost\":0.00083528,\"upstream_inference_completions_cost\":0.001268},\"completion_tokens_details\":{\"reasoning_tokens\":21,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T02:51:08.959Z",
+   "costUsd": 0.0042718,
+   "durationMs": 1373,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 3,
+ "shown": {
+  "practice": 1023.2751629236686,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 932. Far side: 1128. Two routes: 1004. Feast and famine: 1029. Average: 1023.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 971.1159946534781,
+ "practiceWorlds": {
+  "meadow": 879.3683522472044,
+  "far-side": 1105.0449575972389,
+  "two-routes": 937.544264062818,
+  "feast": 962.5064047066504
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

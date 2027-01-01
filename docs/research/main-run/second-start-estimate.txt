@@ -1,0 +1,7 @@
+The check of the cost after two blind answers of each model, 2027-01-01 01:16 UTC, as tries.mjs printed it.
+
+kimi-k3-1-pro: 2 blind answers, $0.0101 each, $0.6166 for the run
+glm-5-4: 2 blind answers, $0.0031 each, $0.2487 for the run
+gpt-6-1-terra: 2 blind answers, $0.0032 each, $0.2343 for the run
+qwen3-8-2-4t: 2 blind answers, $0.0221 each, $1.4166 for the run
+all models, 15 answers each: $2.5161. Not above $6.5500

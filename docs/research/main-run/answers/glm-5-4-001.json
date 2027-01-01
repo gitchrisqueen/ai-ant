@@ -1,0 +1,45 @@
+{
+ "name": "glm-5-4",
+ "answer": 1,
+ "status": "reply",
+ "modelAsked": "z-ai/glm-5.4",
+ "modelReported": "z-ai/glm-5.4",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:15:32.101Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1255,
+ "tokensOut": 284,
+ "price": {
+  "inPerMillion": 1.4,
+  "outPerMillion": 4.4
+ },
+ "costUsd": 0.0030066000000000003,
+ "costIsUpperBound": false,
+ "durationMs": 636,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798766132-VgKcPMpMbKq2Oq4MocCk\",\"object\":\"chat.completion\",\"created\":1798766132,\"model\":\"z-ai/glm-5.4\",\"provider\":\"Modal\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-forager\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.6, \\\"scent\\\": 1.2, \\\"sense_distance\\\": 0.5 },\\n  \\\"start\\\": { \\\"outside\\\": 0.65 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 15, \\\"why\\\": \\\"Keep ants home as nurses when many larvae wait.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.75 }, \\\"for\\\": 20, \\\"why\\\": \\\"Low food stores: send more ants out to gather.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant > 2.5\\\", \\\"income_per_ant > 2\\\"], \\\"do\\\": { \\\"outside\\\": 0.5 }, \\\"for\\\": 15, \\\"why\\\": \\\"Plenty of food: keep more ants home to nurse and save meals.\\\" }\\n  ],\\n  \\\"why\\\": \\\"A moderate body keeps costs low while scent and speed ensure steady gathering; rules shift ants between nursing and foraging based on colony state.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"Balanced strategy: moderate speed, decent scent, high outside, adjust when larvae hungry or stores low.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"Balanced strategy: moderate speed, decent scent, high outside, adjust when larvae hungry or stores low.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1255,\"completion_tokens\":284,\"total_tokens\":1539,\"cost\":0.0030066,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.0030066,\"upstream_inference_prompt_cost\":0.001757,\"upstream_inference_completions_cost\":0.0012496},\"completion_tokens_details\":{\"reasoning_tokens\":22,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:15:32.101Z",
+   "costUsd": 0.0030066000000000003,
+   "durationMs": 636,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ]
+}

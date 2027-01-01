@@ -1,0 +1,93 @@
+{
+ "name": "gpt-6-1-terra",
+ "answer": 5,
+ "status": "reply",
+ "modelAsked": "openai/gpt-6.1-terra",
+ "modelReported": "openai/gpt-6.1-terra",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T02:24:50.242Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1624,
+ "tokensOut": 337,
+ "price": {
+  "inPerMillion": 1,
+  "outPerMillion": 5
+ },
+ "costUsd": 0.003309,
+ "costIsUpperBound": false,
+ "durationMs": 3114,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798770290-TUJUClaWoISh0f8Jj9tg\",\"object\":\"chat.completion\",\"created\":1798770290,\"model\":\"openai/gpt-6.1-terra\",\"provider\":\"Azure\",\"system_fingerprint\":null,\"service_tier\":\"default\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"completed\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"lean trail foragers\\\",\\n  \\\"body\\\": {\\n    \\\"speed\\\": 0.5,\\n    \\\"scent\\\": 0.4,\\n    \\\"sense_distance\\\": 1\\n  },\\n  \\\"start\\\": {\\n    \\\"outside\\\": 0.7\\n  },\\n  \\\"nest\\\": [\\n    {\\n      \\\"if\\\": [\\\"losses > 2\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.4 },\\n      \\\"for\\\": 20,\\n      \\\"why\\\": \\\"Reduce exposure when adults are dying prematurely.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"hungry_larvae > 0.2\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.45 },\\n      \\\"for\\\": 15,\\n      \\\"why\\\": \\\"Keep returning ants home to nurse waiting larvae.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"store_per_ant < 0.8\\\", \\\"losses < 1\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.8 },\\n      \\\"for\\\": 10,\\n      \\\"why\\\": \\\"Increase foraging when reserves are low and losses are controlled.\\\"\\n    }\\n  ],\\n  \\\"why\\\": \\\"A cheaper body supports a larger starting population, while strong perception helps find scattered food and moderate scent preserves trail following. The rules balance foraging, nursing, and survival.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"**Evaluating cost adjustments**\\n\\nI need to adjust the costs related to the body and nursing. Right now, speed seems high, and scent is too expensive, while sense is comparatively cheap. I’m considering setting speed at .45, scent at .35, and sense at 1. For outside parameters, I think .7 could work. I'll also have to look into the rules around larvae thresholds at .2, losses, and low food availability, since cheaper options might yield better adult results.\",\"reasoning_details\":[{\"type\":\"reasoning.summary\",\"summary\":\"**Evaluating cost adjustments**\\n\\nI need to adjust the costs related to the body and nursing. Right now, speed seems high, and scent is too expensive, while sense is comparatively cheap. I’m considering setting speed at .45, scent at .35, and sense at 1. For outside parameters, I think .7 could work. I'll also have to look into the rules around larvae thresholds at .2, losses, and low food availability, since cheaper options might yield better adult results.\",\"format\":\"openai-responses-v1\",\"index\":0},{\"type\":\"reasoning.encrypted\",\"data\":\"[cut: 2479 characters, SHA-256 77b44a842e258011d5e41271fae4399ad7a01cceeed215523cc4b578e6cf3d00]\",\"format\":\"azure-openai-responses-v1\",\"id\":\"rs_0b118c2848b5141b016b370e73697487d1bb3e7e686dc869b3\",\"index\":1}]}}],\"usage\":{\"prompt_tokens\":1624,\"completion_tokens\":337,\"total_tokens\":1961,\"cost\":0.00221905,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1246,\"cache_write_tokens\":375,\"audio_tokens\":0,\"video_tokens\":0,\"cache_write_tokens_details\":{\"ttl_12h_tokens\":0,\"ttl_30m_tokens\":375}},\"cost_details\":{\"upstream_inference_cost\":0.00221905,\"upstream_inference_prompt_cost\":0.00053405,\"upstream_inference_completions_cost\":0.001685},\"completion_tokens_details\":{\"reasoning_tokens\":52,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T02:24:50.242Z",
+   "costUsd": 0.003309,
+   "durationMs": 3114,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 2,
+ "shown": {
+  "practice": 889.9058832373767,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 815. Far side: 1016. Two routes: 828. Feast and famine: 902. Average: 890.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 900.7357116984832,
+ "practiceWorlds": {
+  "meadow": 870.6014341083905,
+  "far-side": 1025.6652509839262,
+  "two-routes": 759.5169360851319,
+  "feast": 947.1592256164844
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

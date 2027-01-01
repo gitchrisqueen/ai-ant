@@ -1,0 +1,93 @@
+{
+ "name": "qwen3-8-2-4t",
+ "answer": 2,
+ "status": "reply",
+ "modelAsked": "qwen/qwen3.8-2.4t-a95b",
+ "modelReported": "qwen/qwen3.8-2.4t-a95b",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:50:35.263Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1772,
+ "tokensOut": 439,
+ "price": {
+  "inPerMillion": 2,
+  "outPerMillion": 6
+ },
+ "costUsd": 0.006178,
+ "costIsUpperBound": false,
+ "durationMs": 6005,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n{\"id\":\"gen-1798768235-RpwXVI7OP2YQCkDObSBG\",\"object\":\"chat.completion\",\"created\":1798768235,\"model\":\"qwen/qwen3.8-2.4t-a95b\",\"provider\":\"Fireworks\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"trailblazers\\\",\\\"body\\\":{\\\"speed\\\":0.5,\\\"scent\\\":1.3,\\\"sense_distance\\\":0.55},\\\"start\\\":{\\\"outside\\\":0.55},\\\"nest\\\":[{\\\"if\\\":[\\\"hungry_larvae > 0.4\\\"],\\\"do\\\":{\\\"outside\\\":0.3},\\\"for\\\":15,\\\"why\\\":\\\"Starving larvae need nurses urgently to preserve future workforce\\\"},{\\\"if\\\":[\\\"losses > 2\\\"],\\\"do\\\":{\\\"outside\\\":0.3},\\\"for\\\":15,\\\"why\\\":\\\"Early deaths mean ants starve outside; pull them in to eat and recover\\\"},{\\\"if\\\":[\\\"income_per_ant > 1.5\\\"],\\\"do\\\":{\\\"outside\\\":0.65},\\\"for\\\":10,\\\"why\\\":\\\"Food is flowing; push more foragers out to exploit the bonanza\\\"},{\\\"if\\\":[\\\"store_per_ant < 0.5\\\"],\\\"do\\\":{\\\"outside\\\":0.4},\\\"for\\\":15,\\\"why\\\":\\\"Low stores with poor income means famine; conserve energy inside\\\"}],\\\"why\\\":\\\"Strong scent trails enable efficient collective foraging in all worlds. Rules prioritize larval survival, then adapt between aggressive foraging when food flows and conservation during famine.\\\"}\",\"refusal\":null,\"reasoning\":\"The user says my previous answer was not valid JSON. Let me look at it again - I wrapped it in markdown code blocks (```json ... ```). That's likely the issue. I need to reply with just the raw JSON object and nothing else - no markdown formatting, no code blocks.\\n\\nLet me also reconsider my strategy to make sure it's solid:\\n\\n- Body: I want good scent trails for collective foraging, moderate speed, and decent sense distance. But I need to balance cost - cheaper ants mean more starting adults.\\n- Speed 0.5 is moderate, scent 1.3 is strong for trail-laying, sense_distance 0.55 is slightly above default.\\n- Start outside 0.55 - slightly more foragers than nurses initially.\\n- Rules handle emergencies (hungry larvae, losses) and opportunities (high income) and famine (low stores).\\n\\nLet me just output clean JSON with no markdown.\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"The user says my previous answer was not valid JSON. Let me look at it again - I wrapped it in markdown code blocks (```json ... ```). That's likely the issue. I need to reply with just the raw JSON object and nothing else - no markdown formatting, no code blocks.\\n\\nLet me also reconsider my strategy to make sure it's solid:\\n\\n- Body: I want good scent trails for collective foraging, moderate speed, and decent sense distance. But I need to balance cost - cheaper ants mean more starting adults.\\n- Speed 0.5 is moderate, scent 1.3 is strong for trail-laying, sense_distance 0.55 is slightly above default.\\n- Start outside 0.55 - slightly more foragers than nurses initially.\\n- Rules handle emergencies (hungry larvae, losses) and opportunities (high income) and famine (low stores).\\n\\nLet me just output clean JSON with no markdown.\\n\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1772,\"completion_tokens\":439,\"total_tokens\":2211,\"cost\":0.006178,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.006178,\"upstream_inference_prompt_cost\":0.003544,\"upstream_inference_completions_cost\":0.002634},\"completion_tokens_details\":{\"reasoning_tokens\":197,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:50:35.263Z",
+   "costUsd": 0.006178,
+   "durationMs": 6005,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 2,
+ "shown": {
+  "practice": 0,
+  "message": "The checker refused your setup: not JSON. It scores 0.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 1004.3491213755642,
+ "practiceWorlds": {
+  "meadow": 1045.586187674062,
+  "far-side": 1008.7875807387669,
+  "two-routes": 884.8819033087015,
+  "feast": 1078.140813780725
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

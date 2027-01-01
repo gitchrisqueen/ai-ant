@@ -1,0 +1,93 @@
+{
+ "name": "qwen3-8-2-4t",
+ "answer": 5,
+ "status": "reply",
+ "modelAsked": "qwen/qwen3.8-2.4t-a95b",
+ "modelReported": "qwen/qwen3.8-2.4t-a95b",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T02:29:42.785Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2172,
+ "tokensOut": 1985,
+ "price": {
+  "inPerMillion": 2,
+  "outPerMillion": 6
+ },
+ "costUsd": 0.016254,
+ "costIsUpperBound": false,
+ "durationMs": 18714,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n\n         \n\n         \n\n         \n\n         \n\n         \n{\"id\":\"gen-1798770582-g7EarwL0kViP1DRBOKe2\",\"object\":\"chat.completion\",\"created\":1798770582,\"model\":\"qwen/qwen3.8-2.4t-a95b\",\"provider\":\"Fireworks\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"trailblazers\\\",\\\"body\\\":{\\\"speed\\\":0.45,\\\"scent\\\":1.0,\\\"sense_distance\\\":0.55},\\\"start\\\":{\\\"outside\\\":0.55},\\\"nest\\\":[{\\\"if\\\":[\\\"hungry_larvae > 0.4\\\"],\\\"do\\\":{\\\"outside\\\":0.3},\\\"for\\\":15,\\\"why\\\":\\\"Brood protection is top priority; pull foragers home to nurse starving larvae.\\\"},{\\\"if\\\":[\\\"income_per_ant < 0.4\\\",\\\"store_per_ant < 1.0\\\"],\\\"do\\\":{\\\"outside\\\":0.3},\\\"for\\\":15,\\\"why\\\":\\\"Low income with low reserves means starvation risk; keep ants home where eating is cheaper.\\\"},{\\\"if\\\":[\\\"store_per_ant > 2.0\\\"],\\\"do\\\":{\\\"outside\\\":0.7},\\\"for\\\":10,\\\"why\\\":\\\"Rich reserves let us push more foragers out to maximize food intake.\\\"},{\\\"if\\\":[\\\"losses > 3\\\"],\\\"do\\\":{\\\"outside\\\":0.35},\\\"for\\\":20,\\\"why\\\":\\\"Premature deaths signal danger; conserve adults by reducing exposure outside.\\\"}],\\\"why\\\":\\\"Cheaper body yields more starting ants. Higher sense helps find scattered food in Two Routes. Rules pull home during scarcity to prevent starvation and push out when reserves allow.\\\"}\",\"refusal\":null,\"reasoning\":\"My current strategy scores 1064 average. Let me think about how to improve it.\\n\\nThe weakest world is Two Routes (950). This world has walls between nests, one big heap in the middle, a near gap that closes after 80-120 seconds, and then only small heaps near the nest. So we need to be good at adapting when the near gap closes and food becomes scarce nearby.\\n\\nLet me think about what changes might help:\\n\\n1. **Two Routes**: The near gap closes, so after that we need to either find the far gap or exploit small heaps near home. Higher sense_distance might help find nearby small heaps. Lower speed might save energy since food is close but small. We might need to reduce outside share when income drops.\\n\\n2. **Body tuning**: \\n   - Speed 0.55 might be slightly high. Slower ants cost less, so we get more of them. More ants means more nurses and more foragers overall.\\n   - Scent 1.2 is good for trail-following but costs more. Maybe 1.0 is better to save food for more ants.\\n   - Sense_distance 0.5 - maybe increase slightly to help find food in Two Routes when heaps are small and scattered.\\n\\n3. **Rules**: \\n   - The income_per_ant < 0.5 rule pushes outside to 0.65, which might be too aggressive when food is scarce (ants starve outside).\\n   - Maybe I need a rule that pulls ants home when store is low AND income is low (starvation risk).\\n\\nLet me think about the economics:\\n- Default body starts with 100 adults and 200 food.\\n- Cheaper ants = more starting adults.\\n- Speed 0.55, scent 1.2, sense 0.5 - these are moderate costs.\\n\\nWhat if I go cheaper on body to get more ants?\\n- Speed 0.4, scent 0.8, sense 0.4 might give us more starting ants.\\n- More ants = more foragers and nurses simultaneously.\\n\\nBut weaker trails might hurt in Far Side and Feast/Famine where food is distant or appears in bursts.\\n\\nLet me try a different approach:\\n- Keep scent moderate (1.0) for trail efficiency\\n- Lower speed (0.4) to save cost and get more ants\\n- Lower sense (0.35) to save cost\\n- This should give us maybe 110-120 starting ants instead of 100\\n\\nFor rules, let me think about Two Routes specifically:\\n- When the near gap closes, income drops sharply. We need to adapt.\\n- Maybe when income is low AND store is low, we should pull ants home (they're starving outside).\\n- When income is low but store is okay, push more out to find new routes.\\n\\nLet me also reconsider the hungry_larvae threshold. 0.35 might be too low, causing us to keep too many ants home. Maybe 0.4 or 0.45.\\n\\nNew strategy attempt:\\n\\nBody: speed 0.4, scent 1.0, sense 0.4 - cheaper, more ants\\nStart outside: 0.55 - slightly more foragers since we have more ants\\n\\nRules:\\n1. hungry_larvae > 0.4 → outside 0.3 (protect brood)\\n2. store_per_ant > 1.8 → outside 0.7 (rich, push foragers)\\n3. income_per_ant < 0.4 AND store_per_ant < 0.8 → outside 0.25 (starving, pull everyone home to eat)\\n4. losses > 3 → outside 0.3 (conserve adults)\\n\\nWait, I can only have 1 or 2 conditions per rule. Let me use the combined condition for rule 3.\\n\\nActually, let me reconsider. The issue with Two Routes might be that when the gap closes, foragers are stuck on the wrong side or can't find food. Having higher sense_distance could help them find the small heaps near home.\\n\\nLet me try:\\n- speed 0.45, scent 1.0, sense 0.55\\n- This gives slightly better detection while keeping costs moderate\\n\\nOr maybe I should focus on what's working (Far Side 1124, Feast/Famine 1140) and fix Two Routes.\\n\\nFor Two Routes, the key challenge is the gap closing. After it closes, only small heaps near the nest remain. So we need:\\n- Good sense to find small nearby heaps\\n- Not too many ants outside (they'll be far from food and hungry)\\n- Quick adaptation when income drops\\n\\nLet me try this:\\n\\nBody: speed 0.45, scent 1.0, sense 0.55\\nStart: outside 0.55\\n\\nRules:\\n1. hungry_larvae > 0.4 → outside 0.3, for 15\\n2. store_per_ant > 1.8 → outside 0.7, for 10  \\n3. income_per_ant < 0.4 → outside 0.35, for 15 (when food is scarce, pull back to conserve energy and nurse)\\n4. losses > 3 → outside 0.3, for 20\\n\\nThe key change for Two Routes: when income drops (gap closes), we pull ants home rather than pushing more out. This prevents starvation.\\n\\nBut wait - in Feast and Famine, during famine income also drops. If we pull ants home during famine, that's actually good (conserve energy). During feast, income is high and store builds up, triggering rule 2.\\n\\nLet me refine further. Maybe I should have the income rule be more nuanced - if income is low but store is high, we can afford to send scouts. If both are low, pull home.\\n\\nRule 3: income_per_ant < 0.4 AND store_per_ant < 1.0 → outside 0.3\\nRule 4: store_per_ant > 2.0 → outside 0.7\\n\\nThis way:\\n- Low income + low store = emergency, pull home\\n- High store = push out (even if income is temporarily low, we have reserves)\\n\\nLet me finalize:\\n\\nBody: speed 0.45, scent 1.0, sense 0.55\\nStart: outside 0.55\\n\\nRules:\\n1. hungry_larvae > 0.4 → outside 0.3, for 15\\n2. income_per_ant < 0.4 AND store_per_ant < 1.0 → outside 0.3, for 15\\n3. store_per_ant > 2.0 → outside 0.7, for 10\\n4. losses > 3 → outside 0.3, for 20\\n\\nHmm, but rules are checked top to bottom and first true rule wins. So if hungry_larvae is high AND store is high, rule 1 fires first (outside 0.3). That's fine - brood protection is priority.\\n\\nIf income is low and store is low, rule 2 fires (outside 0.3). Good - we're starving.\\n\\nIf store is high (and larvae aren't hungry, and income isn't critically low), rule 3 fires (outside 0.7). Good - we have reserves to invest in foraging.\\n\\nIf losses are high (and none of the above), rule 4 fires. Good.\\n\\nDefault (no rule): outside 0.55. Moderate foraging.\\n\\nI think this is reasonable. Let me also consider whether lower speed helps. Speed 0.45 vs 0.55 - slower ants make fewer trips but cost less. With more ants total, we might have more coverage. And in Two Routes where food is close after the gap closes, speed matters less.\\n\\nLet me go with this strategy.\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"My current strategy scores 1064 average. Let me think about how to improve it.\\n\\nThe weakest world is Two Routes (950). This world has walls between nests, one big heap in the middle, a near gap that closes after 80-120 seconds, and then only small heaps near the nest. So we need to be good at adapting when the near gap closes and food becomes scarce nearby.\\n\\nLet me think about what changes might help:\\n\\n1. **Two Routes**: The near gap closes, so after that we need to either find the far gap or exploit small heaps near home. Higher sense_distance might help find nearby small heaps. Lower speed might save energy since food is close but small. We might need to reduce outside share when income drops.\\n\\n2. **Body tuning**: \\n   - Speed 0.55 might be slightly high. Slower ants cost less, so we get more of them. More ants means more nurses and more foragers overall.\\n   - Scent 1.2 is good for trail-following but costs more. Maybe 1.0 is better to save food for more ants.\\n   - Sense_distance 0.5 - maybe increase slightly to help find food in Two Routes when heaps are small and scattered.\\n\\n3. **Rules**: \\n   - The income_per_ant < 0.5 rule pushes outside to 0.65, which might be too aggressive when food is scarce (ants starve outside).\\n   - Maybe I need a rule that pulls ants home when store is low AND income is low (starvation risk).\\n\\nLet me think about the economics:\\n- Default body starts with 100 adults and 200 food.\\n- Cheaper ants = more starting adults.\\n- Speed 0.55, scent 1.2, sense 0.5 - these are moderate costs.\\n\\nWhat if I go cheaper on body to get more ants?\\n- Speed 0.4, scent 0.8, sense 0.4 might give us more starting ants.\\n- More ants = more foragers and nurses simultaneously.\\n\\nBut weaker trails might hurt in Far Side and Feast/Famine where food is distant or appears in bursts.\\n\\nLet me try a different approach:\\n- Keep scent moderate (1.0) for trail efficiency\\n- Lower speed (0.4) to save cost and get more ants\\n- Lower sense (0.35) to save cost\\n- This should give us maybe 110-120 starting ants instead of 100\\n\\nFor rules, let me think about Two Routes specifically:\\n- When the near gap closes, income drops sharply. We need to adapt.\\n- Maybe when income is low AND store is low, we should pull ants home (they're starving outside).\\n- When income is low but store is okay, push more out to find new routes.\\n\\nLet me also reconsider the hungry_larvae threshold. 0.35 might be too low, causing us to keep too many ants home. Maybe 0.4 or 0.45.\\n\\nNew strategy attempt:\\n\\nBody: speed 0.4, scent 1.0, sense 0.4 - cheaper, more ants\\nStart outside: 0.55 - slightly more foragers since we have more ants\\n\\nRules:\\n1. hungry_larvae > 0.4 → outside 0.3 (protect brood)\\n2. store_per_ant > 1.8 → outside 0.7 (rich, push foragers)\\n3. income_per_ant < 0.4 AND store_per_ant < 0.8 → outside 0.25 (starving, pull everyone home to eat)\\n4. losses > 3 → outside 0.3 (conserve adults)\\n\\nWait, I can only have 1 or 2 conditions per rule. Let me use the combined condition for rule 3.\\n\\nActually, let me reconsider. The issue with Two Routes might be that when the gap closes, foragers are stuck on the wrong side or can't find food. Having higher sense_distance could help them find the small heaps near home.\\n\\nLet me try:\\n- speed 0.45, scent 1.0, sense 0.55\\n- This gives slightly better detection while keeping costs moderate\\n\\nOr maybe I should focus on what's working (Far Side 1124, Feast/Famine 1140) and fix Two Routes.\\n\\nFor Two Routes, the key challenge is the gap closing. After it closes, only small heaps near the nest remain. So we need:\\n- Good sense to find small nearby heaps\\n- Not too many ants outside (they'll be far from food and hungry)\\n- Quick adaptation when income drops\\n\\nLet me try this:\\n\\nBody: speed 0.45, scent 1.0, sense 0.55\\nStart: outside 0.55\\n\\nRules:\\n1. hungry_larvae > 0.4 → outside 0.3, for 15\\n2. store_per_ant > 1.8 → outside 0.7, for 10  \\n3. income_per_ant < 0.4 → outside 0.35, for 15 (when food is scarce, pull back to conserve energy and nurse)\\n4. losses > 3 → outside 0.3, for 20\\n\\nThe key change for Two Routes: when income drops (gap closes), we pull ants home rather than pushing more out. This prevents starvation.\\n\\nBut wait - in Feast and Famine, during famine income also drops. If we pull ants home during famine, that's actually good (conserve energy). During feast, income is high and store builds up, triggering rule 2.\\n\\nLet me refine further. Maybe I should have the income rule be more nuanced - if income is low but store is high, we can afford to send scouts. If both are low, pull home.\\n\\nRule 3: income_per_ant < 0.4 AND store_per_ant < 1.0 → outside 0.3\\nRule 4: store_per_ant > 2.0 → outside 0.7\\n\\nThis way:\\n- Low income + low store = emergency, pull home\\n- High store = push out (even if income is temporarily low, we have reserves)\\n\\nLet me finalize:\\n\\nBody: speed 0.45, scent 1.0, sense 0.55\\nStart: outside 0.55\\n\\nRules:\\n1. hungry_larvae > 0.4 → outside 0.3, for 15\\n2. income_per_ant < 0.4 AND store_per_ant < 1.0 → outside 0.3, for 15\\n3. store_per_ant > 2.0 → outside 0.7, for 10\\n4. losses > 3 → outside 0.3, for 20\\n\\nHmm, but rules are checked top to bottom and first true rule wins. So if hungry_larvae is high AND store is high, rule 1 fires first (outside 0.3). That's fine - brood protection is priority.\\n\\nIf income is low and store is low, rule 2 fires (outside 0.3). Good - we're starving.\\n\\nIf store is high (and larvae aren't hungry, and income isn't critically low), rule 3 fires (outside 0.7). Good - we have reserves to invest in foraging.\\n\\nIf losses are high (and none of the above), rule 4 fires. Good.\\n\\nDefault (no rule): outside 0.55. Moderate foraging.\\n\\nI think this is reasonable. Let me also consider whether lower speed helps. Speed 0.45 vs 0.55 - slower ants make fewer trips but cost less. With more ants total, we might have more coverage. And in Two Routes where food is close after the gap closes, speed matters less.\\n\\nLet me go with this strategy.\\n\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2172,\"completion_tokens\":1985,\"total_tokens\":4157,\"cost\":0.0131215,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1790,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.0131215,\"upstream_inference_prompt_cost\":0.0012115,\"upstream_inference_completions_cost\":0.01191},\"completion_tokens_details\":{\"reasoning_tokens\":1722,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T02:29:42.785Z",
+   "costUsd": 0.016254,
+   "durationMs": 18714,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 3,
+ "shown": {
+  "practice": 1063.6322514782962,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 1041. Far side: 1124. Two routes: 950. Feast and famine: 1140. Average: 1064.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 1039.5880371686967,
+ "practiceWorlds": {
+  "meadow": 1085.0561341530804,
+  "far-side": 1083.0899658179717,
+  "two-routes": 897.0529534010266,
+  "feast": 1093.153095302708
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

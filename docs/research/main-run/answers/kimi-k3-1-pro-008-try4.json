@@ -1,0 +1,93 @@
+{
+ "name": "kimi-k3-1-pro",
+ "answer": 8,
+ "status": "reply",
+ "modelAsked": "moonshotai/kimi-k3.1-pro",
+ "modelReported": "moonshotai/kimi-k3.1-pro",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T03:03:57.511Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2666,
+ "tokensOut": 1240,
+ "price": {
+  "inPerMillion": 0.3,
+  "outPerMillion": 8
+ },
+ "costUsd": 0.0107198,
+ "costIsUpperBound": false,
+ "durationMs": 5666,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n{\"id\":\"gen-1798772637-mDLflfspKmNhaoTIBi0Z\",\"object\":\"chat.completion\",\"created\":1798772637,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"Morph\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"frugal-trailkeepers\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.5, \\\"scent\\\": 1.1, \\\"sense_distance\\\": 0.5 },\\n  \\\"start\\\": { \\\"outside\\\": 0.56 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"store_per_ant < 0.4\\\"], \\\"do\\\": { \\\"outside\\\": 0.3 }, \\\"for\\\": 20, \\\"why\\\": \\\"Conserve food and reduce hunger deaths while retaining a core foraging force.\\\" },\\n    { \\\"if\\\": [\\\"losses > 0.8\\\"], \\\"do\\\": { \\\"outside\\\": 0.35 }, \\\"for\\\": 25, \\\"why\\\": \\\"Protect the colony from a cascade of losses during hard conditions.\\\" },\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.18\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 15, \\\"why\\\": \\\"Bring workers home before brood neglect damages future population.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant > 1\\\", \\\"income_per_ant < 0.7\\\"], \\\"do\\\": { \\\"outside\\\": 0.7 }, \\\"for\\\": 20, \\\"why\\\": \\\"Use safe reserves to search harder when food deliveries slow.\\\" }\\n  ],\\n  \\\"why\\\": \\\"A cheaper body preserves starting numbers and lowers replacement costs while strong scent keeps shared food sources productive. The proven reserve, loss, and brood responses remain unchanged to isolate the benefit of economical workers.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"Kimi needs to decide this next. Third avg996 improvement near baseline. Should optimize perhaps explore body/rules. I have practice scores only aggregate. Should maximize likely scoring robust. I can iterate. First 982, second 926, third 996. Should avoid overfitting. Should consider simulation details to derive better. I don't know exact body cost formulas, food mechanics, behavior. I can experiment one parameter at a time. Third speed .55 scent1.1 sense .5 start.56. First .6 1.1 .5 start.58. Improvement 14 from body slight lower speed and outside slight lower (rules same except why). Could try .5 speed, scent1.1 sense .5, start .54 or .56. Second worse could be higher body cost and/or rules changes, likely speed/scent/sense costs. I can try lower speed .5, scent .9? Should maintain.\\n\\nMetric includes food, avg adults, share old age. Rival only affects food competition. Should likely best default-ish or tweaks. Default gets 1000. Score 996 not beating. Should significant gain. Should understand sim: Body values perhaps default speed .5 scent1 sense.5. Outside default .5. I can infer cheaper ants start more, body costs. A better body expensive raising; initial adults inversely cost. Food 200 fixed. So very costly body lowers initial pop. Speed .68, scent .9, sense.65 cost higher speed/sense led lower performance. First 100 adults? unknown. Third perhaps starts 99 vs first97. Small effects produce ~1.4% difference plausible.\\n\\nRules adaptive may hurt. Outside threshold store_per_ant<0.4 likely famine only. Losses >.8 rare except famine. hungry larvae >.18 common triggers. Last rule rare income<.7 (usual .1-4.4). I could tune nursing more to increase adults. Start .56 vs .58 gives slight gain. Try .54 with speed .55 body. Or .5 speed. Should choose one change ideally to isolate. Since repeated answer allowed and best counts, can experiment. Best score third safe. I should aim higher. Perhaps tune body speed down to .5 while same outside .56 to see effect. If score improves, continue. Alternatively sense distance could help detection, .5 default. Scent 1.1 good trails.\\n\\nWorld performance: Meadow956 (weak), Far993, routes977, feast1056. Should meadow many heaps near each nest: speed/trails perhaps less valuable, more adults/nursing important. Outside ratio perhaps lower to reduce hunger. Far side benefits speed. Routes needs trails and speed. Feast cyclic needs higher foraging during feast, reserves management. Could try body speed .5 (cheaper more starting ants), scent1.2 perhaps stronger trails, sense .5, start .56. Strong scent helps Far/Routes and food; costs more. No evidence.\\n\\nCould consider strategy body speed .4, scent .8, sense .4 yields many adults, perhaps scoring population more and food per ant lower. But food is collected per ant; outside trips speed. Number tradeoff: if initial cost scales, cheaper more adults linearly, likely cost raising matters throughout. Food per ant expensive. High body efficiency perhaps. The fact third near 1000 and second 926 suggests body optimum near defaults.\\n\\nWhat does scoring likely normalized? Default about 1000. Metric weighted composite; old age share matters small. Body high cost causes initial fewer adults, score. Could use same body default but rules optimize. Should explore. I should try speed .5 scent1.1 sense .5 start .56. This isolates speed -0.05 from third. Likely either more adults and lower cost, slightly fewer trips. First .6 vs third .55 improved; trend suggests .5 may improve further. Second .68 worse strongly confirms lower speed better, though sense changed. So .5 sensible.\\n\\nCould reduce start outside further? Trend first .58 -> third .56 (with speed change) improved, but confounded. Lower speed means ants outside slower, hunger time greater, so reducing outside might help. However number nurses increase and fewer foragers. Hungry larvae rule reduces when needed. I can keep .56 to isolate. Perhaps body speed .5 exactly default and scent1.1. All else same. Response.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"Kimi needs to decide this next. Third avg996 improvement near baseline. Should optimize perhaps explore body/rules. I have practice scores only aggregate. Should maximize likely scoring robust. I can iterate. First 982, second 926, third 996. Should avoid overfitting. Should consider simulation details to derive better. I don't know exact body cost formulas, food mechanics, behavior. I can experiment one parameter at a time. Third speed .55 scent1.1 sense .5 start.56. First .6 1.1 .5 start.58. Improvement 14 from body slight lower speed and outside slight lower (rules same except why). Could try .5 speed, scent1.1 sense .5, start .54 or .56. Second worse could be higher body cost and/or rules changes, likely speed/scent/sense costs. I can try lower speed .5, scent .9? Should maintain.\\n\\nMetric includes food, avg adults, share old age. Rival only affects food competition. Should likely best default-ish or tweaks. Default gets 1000. Score 996 not beating. Should significant gain. Should understand sim: Body values perhaps default speed .5 scent1 sense.5. Outside default .5. I can infer cheaper ants start more, body costs. A better body expensive raising; initial adults inversely cost. Food 200 fixed. So very costly body lowers initial pop. Speed .68, scent .9, sense.65 cost higher speed/sense led lower performance. First 100 adults? unknown. Third perhaps starts 99 vs first97. Small effects produce ~1.4% difference plausible.\\n\\nRules adaptive may hurt. Outside threshold store_per_ant<0.4 likely famine only. Losses >.8 rare except famine. hungry larvae >.18 common triggers. Last rule rare income<.7 (usual .1-4.4). I could tune nursing more to increase adults. Start .56 vs .58 gives slight gain. Try .54 with speed .55 body. Or .5 speed. Should choose one change ideally to isolate. Since repeated answer allowed and best counts, can experiment. Best score third safe. I should aim higher. Perhaps tune body speed down to .5 while same outside .56 to see effect. If score improves, continue. Alternatively sense distance could help detection, .5 default. Scent 1.1 good trails.\\n\\nWorld performance: Meadow956 (weak), Far993, routes977, feast1056. Should meadow many heaps near each nest: speed/trails perhaps less valuable, more adults/nursing important. Outside ratio perhaps lower to reduce hunger. Far side benefits speed. Routes needs trails and speed. Feast cyclic needs higher foraging during feast, reserves management. Could try body speed .5 (cheaper more starting ants), scent1.2 perhaps stronger trails, sense .5, start .56. Strong scent helps Far/Routes and food; costs more. No evidence.\\n\\nCould consider strategy body speed .4, scent .8, sense .4 yields many adults, perhaps scoring population more and food per ant lower. But food is collected per ant; outside trips speed. Number tradeoff: if initial cost scales, cheaper more adults linearly, likely cost raising matters throughout. Food per ant expensive. High body efficiency perhaps. The fact third near 1000 and second 926 suggests body optimum near defaults.\\n\\nWhat does scoring likely normalized? Default about 1000. Metric weighted composite; old age share matters small. Body high cost causes initial fewer adults, score. Could use same body default but rules optimize. Should explore. I should try speed .5 scent1.1 sense .5 start .56. This isolates speed -0.05 from third. Likely either more adults and lower cost, slightly fewer trips. First .6 vs third .55 improved; trend suggests .5 may improve further. Second .68 worse strongly confirms lower speed better, though sense changed. So .5 sensible.\\n\\nCould reduce start outside further? Trend first .58 -> third .56 (with speed change) improved, but confounded. Lower speed means ants outside slower, hunger time greater, so reducing outside might help. However number nurses increase and fewer foragers. Hungry larvae rule reduces when needed. I can keep .56 to isolate. Perhaps body speed .5 exactly default and scent1.1. All else same. Response.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2666,\"completion_tokens\":1240,\"total_tokens\":3906,\"cost\":0.010159506,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1280,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.010159506,\"upstream_inference_prompt_cost\":0.001638226,\"upstream_inference_completions_cost\":0.00852128},\"completion_tokens_details\":{\"reasoning_tokens\":900,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T03:03:57.511Z",
+   "costUsd": 0.0107198,
+   "durationMs": 5666,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 4,
+ "shown": {
+  "practice": 995.5310366614389,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 956. Far side: 993. Two routes: 977. Feast and famine: 1056. Average: 996.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 1010.0557430960662,
+ "practiceWorlds": {
+  "meadow": 981.6628001867197,
+  "far-side": 1053.6761644181051,
+  "two-routes": 947.9282319066075,
+  "feast": 1056.955775872833
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

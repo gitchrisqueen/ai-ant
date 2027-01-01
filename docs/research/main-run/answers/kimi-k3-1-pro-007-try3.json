@@ -1,0 +1,93 @@
+{
+ "name": "kimi-k3-1-pro",
+ "answer": 7,
+ "status": "reply",
+ "modelAsked": "moonshotai/kimi-k3.1-pro",
+ "modelReported": "moonshotai/kimi-k3.1-pro",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T02:50:07.840Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2256,
+ "tokensOut": 1695,
+ "price": {
+  "inPerMillion": 0.3,
+  "outPerMillion": 8
+ },
+ "costUsd": 0.014236799999999999,
+ "costIsUpperBound": false,
+ "durationMs": 8781,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n\n         \n{\"id\":\"gen-1798771808-LlSEfjJDPHL1tWuNQFaB\",\"object\":\"chat.completion\",\"created\":1798771808,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"Morph\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"trail-and-tide-3\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.62, \\\"scent\\\": 0.9, \\\"sense_distance\\\": 0.7 },\\n  \\\"start\\\": { \\\"outside\\\": 0.58 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"losses > 0.75\\\"], \\\"do\\\": { \\\"outside\\\": 0.24 }, \\\"for\\\": 20, \\\"why\\\": \\\"Bring ants home promptly when premature deaths signal danger or starvation.\\\" },\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.2\\\"], \\\"do\\\": { \\\"outside\\\": 0.36 }, \\\"for\\\": 15, \\\"why\\\": \\\"Keep enough nurses home before neglected larvae die.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.45\\\", \\\"income_per_ant < 0.6\\\"], \\\"do\\\": { \\\"outside\\\": 0.32 }, \\\"for\\\": 15, \\\"why\\\": \\\"Conserve food and energy when both reserves and income are low.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant > 1.1\\\", \\\"income_per_ant > 0.9\\\"], \\\"do\\\": { \\\"outside\\\": 0.74 }, \\\"for\\\": 10, \\\"why\\\": \\\"Exploit strong food income while reserves can support extra foraging.\\\" }\\n  ],\\n  \\\"why\\\": \\\"Extra sensing and a cheaper body aid discovery and adult numbers, while the more protective first schedule avoids excessive hunger and nursing shortages. Abundance still triggers a strong foraging surge.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"I'll produce third JSON only. Should reason based results. Should optimize. I have best first 963. Second worsened 945, meadow notably down 70, famine down 43, far +29 routes +11. Changes body speed down scent down sense up, outside up, thresholds milder etc. Should choose strategy likely improve >963. Should infer simulator mechanics, perhaps search optimal heuristic. I'll deliver one valid JSON. I can revert toward first and tweak likely weak Two Routes / Meadow. Should understand score combines food, adults avg, old age share first 2 most. Body cost tradeoff. Should consider start population depending body. Could use first body and baseline slightly higher? Second body cheaper? speed .62 vs .68 scent .9 vs1.15 sense .7 vs.5. Cost unknown, likely cheaper perhaps. Baseline .66 vs .58 led worse meadow/famine, better far/routes. Could be noise six rounds. I need strategize robust.\\n\\nI can examine prompt intricacies. Ant simulator perhaps benchmark where score generated. Should find good parameters. Colony cost, nurse needs. Four worlds. The results suggest first nearly good. Two routes bottleneck due gap close, need adapt losses or low income. No map/clock. Higher outside bad meadow and famine due nurse/starvation. Could set base .58, body maybe speed .62 scent .9 sense .7 gave better far/two routes perhaps sensing discovery. Should isolate body vs rules. Could return first with body second but original rules/outside to test. Or first body original but tweak start .60. Should aim best average counts best of all answers; can experiment.\\n\\nMeadow many heaps each nest every 8s. Scent less needed? High sense improves local food detection. Far side high heaps far away need scent and sense. Two routes big central heap then gap closes need scent to exploit quickly; after close rely small heaps. Famine pulses need high outside during feast and conserve famine. A colony should use high outside when income high, moderate base, larvae protect. First income boost .74 vs second .8. First store <.45 & income<.6 => .32. Second similar .38. Loss first .75 to .24 vs second 1.5 to .44. Hungry first .2 to.36 vs second .28 to.48. Differences likely caused mortality? First better survival score maybe. Second increased foraging worsened.\\n\\nCould optimize thresholds. Losses includes adults died before old age in last 10 sec per 100, often 0 hard up to5. Could be starvation or combat? Rival takes food, not fighting mention. Premature deaths larvae? Adults starve. Reducing outside when losses >0.75 useful. Hungry_larvae threshold .2. Should have nurses. outside .58 yields ~42% home at equilibrium but dynamic. When larvae fraction hungry high, reduce outside to .36 for 15 sec, reasonable. Income boost requires store>1.1 income>.9, frequently perhaps in meadow. Base .58. Famine conserve. Costs meals expensive. Ants outside hungry twice fast. Food score and adult avg conflict. Start adults fixed budget based body. High body costly fewer adults. Should estimate cost scaling. First speed .68 high, scent1.15 medium, sense .5. Second speed.62 scent.9 sense.7 might start more or less. Sense cost \\\"little more\\\", speed/scent cost more. likely second cheaper, more adults. Yet average lower, so high foraging caused. Far/routes improvement supports sense/scent tradeoff perhaps.\\n\\nCould revert exact first with sense .7 only? More discovery costs little. Body .68 .9 .7 perhaps. Should make best possible. Perhaps max body not good. Default about 1000; mine <. Should aim >. Baseline default body likely speed .5 scent1 sense .5 outside .5, no rules? First improved far but not rest. Scent trails matter. Strong speed .68 costly reduces adult count. Cost may be multiplicative. Starting 100 adults at default. speed .68 means cost speed component? I don't know. Could use speed .6 scent1.2 sense .6 and start .58. Baseline .58 high enough.\\n\\nScore average adults weighs, cheap body important. Perhaps default body starts 100. My first cheaper? They say \\\"A better body costs more food to raise. colony starts fixed budget. So cheaper ants start larger numbers. default body starts 100 adults nest starts 200 food.\\\" Speed/scent/sense cost. If high body leads fewer than 100 and less avg adults. Should choose around default. High speed .68 + scent1.15 + sense.5 likely more than default -> fewer adults. Second .62+.9 but sense.7 perhaps cheaper -> more. But worse due behavior not body.\\n\\nCould revert second body with first behavior, possibly improve. This is a natural controlled third. name \\\"trail-and-tide-3\\\". Body .62 .9 .7. Start .58. Rules first. Why cheaper etc. Would it get better average? At least best first retained. I'll respond only JSON.\\n\\nBut I can consider tuning body further for score. Six rounds each noise perhaps ~20. First avg963, second945. Far/two routes are better in second, which could be due higher sensing especially. Body sensing .7 helps find distant food. Meadow many heaps no need extra outside, famine high outside during low food starves. So exactly second body + first rules should preserve far/routes + regain meadow/famine. This seems best. I should do that. Perhaps set sense .65 to reduce cost little. No, isolate.\\n\\nFirst body original high scent may help Far; second far improvement despite less scent suggests sense and baseline. Two routes improvement due baseline outside .66 early exploitation. If revert baseline .58 might lose routes improvement. Could preserve boost via abundance .8? First rules .74. Two routes initial central big heap: high income triggers .74. Gap closure losses? Walls gap closure might strand ants? They die? loss rule saves. First route891 vs second902. second better due sense/body likely. Good.\\n\\nMeadow second 857 vs927: high outside .66 drains/nurse. Revert solves. Famine same. So third second body first rules.\\n\\nCould adjust loss rule to >1 vs.75 and outside .3? First was good. No need.\\n\\nUse same first rules exact, body second. Why mention measured. Response valid.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I'll produce third JSON only. Should reason based results. Should optimize. I have best first 963. Second worsened 945, meadow notably down 70, famine down 43, far +29 routes +11. Changes body speed down scent down sense up, outside up, thresholds milder etc. Should choose strategy likely improve >963. Should infer simulator mechanics, perhaps search optimal heuristic. I'll deliver one valid JSON. I can revert toward first and tweak likely weak Two Routes / Meadow. Should understand score combines food, adults avg, old age share first 2 most. Body cost tradeoff. Should consider start population depending body. Could use first body and baseline slightly higher? Second body cheaper? speed .62 vs .68 scent .9 vs1.15 sense .7 vs.5. Cost unknown, likely cheaper perhaps. Baseline .66 vs .58 led worse meadow/famine, better far/routes. Could be noise six rounds. I need strategize robust.\\n\\nI can examine prompt intricacies. Ant simulator perhaps benchmark where score generated. Should find good parameters. Colony cost, nurse needs. Four worlds. The results suggest first nearly good. Two routes bottleneck due gap close, need adapt losses or low income. No map/clock. Higher outside bad meadow and famine due nurse/starvation. Could set base .58, body maybe speed .62 scent .9 sense .7 gave better far/two routes perhaps sensing discovery. Should isolate body vs rules. Could return first with body second but original rules/outside to test. Or first body original but tweak start .60. Should aim best average counts best of all answers; can experiment.\\n\\nMeadow many heaps each nest every 8s. Scent less needed? High sense improves local food detection. Far side high heaps far away need scent and sense. Two routes big central heap then gap closes need scent to exploit quickly; after close rely small heaps. Famine pulses need high outside during feast and conserve famine. A colony should use high outside when income high, moderate base, larvae protect. First income boost .74 vs second .8. First store <.45 & income<.6 => .32. Second similar .38. Loss first .75 to .24 vs second 1.5 to .44. Hungry first .2 to.36 vs second .28 to.48. Differences likely caused mortality? First better survival score maybe. Second increased foraging worsened.\\n\\nCould optimize thresholds. Losses includes adults died before old age in last 10 sec per 100, often 0 hard up to5. Could be starvation or combat? Rival takes food, not fighting mention. Premature deaths larvae? Adults starve. Reducing outside when losses >0.75 useful. Hungry_larvae threshold .2. Should have nurses. outside .58 yields ~42% home at equilibrium but dynamic. When larvae fraction hungry high, reduce outside to .36 for 15 sec, reasonable. Income boost requires store>1.1 income>.9, frequently perhaps in meadow. Base .58. Famine conserve. Costs meals expensive. Ants outside hungry twice fast. Food score and adult avg conflict. Start adults fixed budget based body. High body costly fewer adults. Should estimate cost scaling. First speed .68 high, scent1.15 medium, sense .5. Second speed.62 scent.9 sense.7 might start more or less. Sense cost \\\"little more\\\", speed/scent cost more. likely second cheaper, more adults. Yet average lower, so high foraging caused. Far/routes improvement supports sense/scent tradeoff perhaps.\\n\\nCould revert exact first with sense .7 only? More discovery costs little. Body .68 .9 .7 perhaps. Should make best possible. Perhaps max body not good. Default about 1000; mine <. Should aim >. Baseline default body likely speed .5 scent1 sense .5 outside .5, no rules? First improved far but not rest. Scent trails matter. Strong speed .68 costly reduces adult count. Cost may be multiplicative. Starting 100 adults at default. speed .68 means cost speed component? I don't know. Could use speed .6 scent1.2 sense .6 and start .58. Baseline .58 high enough.\\n\\nScore average adults weighs, cheap body important. Perhaps default body starts 100. My first cheaper? They say \\\"A better body costs more food to raise. colony starts fixed budget. So cheaper ants start larger numbers. default body starts 100 adults nest starts 200 food.\\\" Speed/scent/sense cost. If high body leads fewer than 100 and less avg adults. Should choose around default. High speed .68 + scent1.15 + sense.5 likely more than default -> fewer adults. Second .62+.9 but sense.7 perhaps cheaper -> more. But worse due behavior not body.\\n\\nCould revert second body with first behavior, possibly improve. This is a natural controlled third. name \\\"trail-and-tide-3\\\". Body .62 .9 .7. Start .58. Rules first. Why cheaper etc. Would it get better average? At least best first retained. I'll respond only JSON.\\n\\nBut I can consider tuning body further for score. Six rounds each noise perhaps ~20. First avg963, second945. Far/two routes are better in second, which could be due higher sensing especially. Body sensing .7 helps find distant food. Meadow many heaps no need extra outside, famine high outside during low food starves. So exactly second body + first rules should preserve far/routes + regain meadow/famine. This seems best. I should do that. Perhaps set sense .65 to reduce cost little. No, isolate.\\n\\nFirst body original high scent may help Far; second far improvement despite less scent suggests sense and baseline. Two routes improvement due baseline outside .66 early exploitation. If revert baseline .58 might lose routes improvement. Could preserve boost via abundance .8? First rules .74. Two routes initial central big heap: high income triggers .74. Gap closure losses? Walls gap closure might strand ants? They die? loss rule saves. First route891 vs second902. second better due sense/body likely. Good.\\n\\nMeadow second 857 vs927: high outside .66 drains/nurse. Revert solves. Famine same. So third second body first rules.\\n\\nCould adjust loss rule to >1 vs.75 and outside .3? First was good. No need.\\n\\nUse same first rules exact, body second. Why mention measured. Response valid.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2256,\"completion_tokens\":1695,\"total_tokens\":3951,\"cost\":0.012851256,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1280,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.012851256,\"upstream_inference_prompt_cost\":0.001203216,\"upstream_inference_completions_cost\":0.01164804},\"completion_tokens_details\":{\"reasoning_tokens\":1346,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T02:50:07.840Z",
+   "costUsd": 0.014236799999999999,
+   "durationMs": 8781,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 3,
+ "shown": {
+  "practice": 944.7392270308634,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 857. Far side: 1078. Two routes: 902. Feast and famine: 941. Average: 945.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 961.0343880658614,
+ "practiceWorlds": {
+  "meadow": 942.0786534539258,
+  "far-side": 1049.9147231169538,
+  "two-routes": 837.8933544166988,
+  "feast": 1014.2508212758667
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

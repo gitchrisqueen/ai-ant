@@ -1,0 +1,93 @@
+{
+ "name": "qwen3-8-2-4t",
+ "answer": 14,
+ "status": "reply",
+ "modelAsked": "qwen/qwen3.8-2.4t-a95b",
+ "modelReported": "qwen/qwen3.8-2.4t-a95b",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T04:14:12.046Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2169,
+ "tokensOut": 1446,
+ "price": {
+  "inPerMillion": 2,
+  "outPerMillion": 6
+ },
+ "costUsd": 0.013014,
+ "costIsUpperBound": false,
+ "durationMs": 8970,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n\n         \n{\"id\":\"gen-1798776852-kbogWiGKVkRMkqzcLWzX\",\"object\":\"chat.completion\",\"created\":1798776852,\"model\":\"qwen/qwen3.8-2.4t-a95b\",\"provider\":\"Fireworks\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"adaptive-foragers\\\",\\\"body\\\":{\\\"speed\\\":0.6,\\\"scent\\\":1.2,\\\"sense_distance\\\":0.65},\\\"start\\\":{\\\"outside\\\":0.65},\\\"nest\\\":[{\\\"if\\\":[\\\"store_per_ant < 0.5\\\"],\\\"do\\\":{\\\"outside\\\":0.9},\\\"for\\\":15,\\\"why\\\":\\\"Emergency: food nearly gone, send almost everyone to forage.\\\"},{\\\"if\\\":[\\\"hungry_larvae > 0.5\\\"],\\\"do\\\":{\\\"outside\\\":0.3},\\\"for\\\":15,\\\"why\\\":\\\"Larvae starving, pull foragers home to nurse.\\\"},{\\\"if\\\":[\\\"income_per_ant < 0.8\\\"],\\\"do\\\":{\\\"outside\\\":0.8},\\\"for\\\":15,\\\"why\\\":\\\"Income dropped, push more ants outside to find new sources.\\\"},{\\\"if\\\":[\\\"store_per_ant > 1.5\\\",\\\"income_per_ant > 2.0\\\"],\\\"do\\\":{\\\"outside\\\":0.45},\\\"for\\\":10,\\\"why\\\":\\\"Stores and income healthy, invest in nursing for colony growth.\\\"}],\\\"why\\\":\\\"Balanced body with good speed and scent for efficient foraging. Rules adapt to food scarcity, larval needs, income drops from gap closures or famine, and growth opportunities.\\\"}\",\"refusal\":null,\"reasoning\":\"My current strategy scored 988 on average. Let me analyze the weaknesses:\\n\\n1. Meadow: 977 - slightly below default. Many small heaps around each nest. Maybe I need more foragers or better scent to find nearby food quickly.\\n2. Far side: 1069 - good performance. Big heaps along one edge.\\n3. Two routes: 902 - significantly below default. This is the weakest. The near gap closes after 80-120 seconds, so I need to adapt quickly.\\n4. Feast and famine: 1003 - barely above default. Need to exploit feast periods better.\\n\\nLet me think about what to adjust:\\n\\nFor Two routes: The near gap closes, so ants need to find the far gap. Higher sense_distance might help them notice scent trails leading to the far gap. Also, maybe I should start with more foragers outside to establish trails quickly before the gap closes.\\n\\nFor Meadow: Many small heaps. Lower scent might be fine since food is nearby, but higher sense_distance helps notice nearby food. Maybe I should increase outside share since food is close to nest.\\n\\nFor Feast and famine: During feast, maximize foraging. During famine, conserve food. The store_per_ant rule should help here.\\n\\nLet me reconsider the body:\\n- speed: 0.65 might be too expensive, reducing starting colony size. Maybe 0.5-0.55 to get more ants.\\n- scent: 1.3 is good for trail-following but costs food. Maybe 1.0-1.2.\\n- sense_distance: 0.6 helps find food. Maybe increase to 0.7 for Two routes.\\n\\nActually, let me think about the tradeoff between body cost and starting numbers. The default starts with 100 ants. If I make ants more expensive, I start with fewer. That could hurt in early game.\\n\\nLet me try:\\n- speed: 0.55 (slightly above default to save costs)\\n- scent: 1.2 (good trail strength)\\n- sense_distance: 0.7 (better at finding food, especially useful in Two routes)\\n\\nFor rules:\\n1. Two routes problem: When the near gap closes, income drops. I should react by sending more ants out to find alternative routes. Maybe increase outside when income drops.\\n2. Feast and famine: During feast, max out foraging. During famine, pull back.\\n\\nLet me redesign:\\n- Start outside: 0.65 (aggressive early foraging)\\n- Rule 1: hungry_larvae > 0.5 → outside 0.3 (save larvae)\\n- Rule 2: store_per_ant < 0.5 → outside 0.9 (emergency foraging)\\n- Rule 3: income_per_ant < 0.8 → outside 0.8 (income dropped, send more out - helps in Two routes when gap closes and in famine)\\n- Rule 4: store_per_ant > 1.5 AND income_per_ant > 2.0 → outside 0.45 (plenty of food, nurse more)\\n\\nWait, rules are checked top to bottom and first match wins. So order matters.\\n\\nLet me think about priority:\\n1. Emergency: store very low → max foraging\\n2. Larvae starving → nurse more\\n3. Income dropping → forage more (Two routes adaptation, famine)\\n4. Doing well → nurse more for growth\\n\\nActually, maybe I should prioritize larvae over emergency foraging, since dead larvae means fewer future ants.\\n\\nLet me try:\\n1. hungry_larvae > 0.5 → outside 0.3\\n2. store_per_ant < 0.5 → outside 0.9\\n3. income_per_ant < 0.7 → outside 0.8\\n4. store_per_ant > 1.5 AND income_per_ant > 2.0 → outside 0.45\\n\\nHmm, but if larvae are hungry AND store is low, rule 1 fires first and reduces outside, which might make things worse. Let me reconsider.\\n\\nMaybe combine: if store is critically low, override larvae concern since we need food to survive.\\n\\nOrder:\\n1. store_per_ant < 0.5 → outside 0.9 (emergency, overrides everything)\\n2. hungry_larvae > 0.5 → outside 0.3 (save larvae when we can afford it)\\n3. income_per_ant < 0.8 → outside 0.8 (adapt to reduced income)\\n4. store_per_ant > 1.5 AND income_per_ant > 2.0 → outside 0.45 (growth phase)\\n\\nFor the body, let me try slightly cheaper to get more starting ants:\\n- speed: 0.5 (default-ish)\\n- scent: 1.1 \\n- sense_distance: 0.7\\n\\nActually, let me think more carefully. The default body presumably has speed 0.5, scent 1.0, sense_distance 0.5 and starts with 100 ants. If I increase these, I get fewer starting ants.\\n\\nMaybe I should try a more aggressive approach with slightly better body but focus on the rules being more adaptive.\\n\\nLet me try:\\n- speed: 0.6 (faster trips)\\n- scent: 1.2 (good trails)  \\n- sense_distance: 0.65 (better detection)\\n\\nAnd rules focused on adaptability, especially for Two routes.\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"My current strategy scored 988 on average. Let me analyze the weaknesses:\\n\\n1. Meadow: 977 - slightly below default. Many small heaps around each nest. Maybe I need more foragers or better scent to find nearby food quickly.\\n2. Far side: 1069 - good performance. Big heaps along one edge.\\n3. Two routes: 902 - significantly below default. This is the weakest. The near gap closes after 80-120 seconds, so I need to adapt quickly.\\n4. Feast and famine: 1003 - barely above default. Need to exploit feast periods better.\\n\\nLet me think about what to adjust:\\n\\nFor Two routes: The near gap closes, so ants need to find the far gap. Higher sense_distance might help them notice scent trails leading to the far gap. Also, maybe I should start with more foragers outside to establish trails quickly before the gap closes.\\n\\nFor Meadow: Many small heaps. Lower scent might be fine since food is nearby, but higher sense_distance helps notice nearby food. Maybe I should increase outside share since food is close to nest.\\n\\nFor Feast and famine: During feast, maximize foraging. During famine, conserve food. The store_per_ant rule should help here.\\n\\nLet me reconsider the body:\\n- speed: 0.65 might be too expensive, reducing starting colony size. Maybe 0.5-0.55 to get more ants.\\n- scent: 1.3 is good for trail-following but costs food. Maybe 1.0-1.2.\\n- sense_distance: 0.6 helps find food. Maybe increase to 0.7 for Two routes.\\n\\nActually, let me think about the tradeoff between body cost and starting numbers. The default starts with 100 ants. If I make ants more expensive, I start with fewer. That could hurt in early game.\\n\\nLet me try:\\n- speed: 0.55 (slightly above default to save costs)\\n- scent: 1.2 (good trail strength)\\n- sense_distance: 0.7 (better at finding food, especially useful in Two routes)\\n\\nFor rules:\\n1. Two routes problem: When the near gap closes, income drops. I should react by sending more ants out to find alternative routes. Maybe increase outside when income drops.\\n2. Feast and famine: During feast, max out foraging. During famine, pull back.\\n\\nLet me redesign:\\n- Start outside: 0.65 (aggressive early foraging)\\n- Rule 1: hungry_larvae > 0.5 → outside 0.3 (save larvae)\\n- Rule 2: store_per_ant < 0.5 → outside 0.9 (emergency foraging)\\n- Rule 3: income_per_ant < 0.8 → outside 0.8 (income dropped, send more out - helps in Two routes when gap closes and in famine)\\n- Rule 4: store_per_ant > 1.5 AND income_per_ant > 2.0 → outside 0.45 (plenty of food, nurse more)\\n\\nWait, rules are checked top to bottom and first match wins. So order matters.\\n\\nLet me think about priority:\\n1. Emergency: store very low → max foraging\\n2. Larvae starving → nurse more\\n3. Income dropping → forage more (Two routes adaptation, famine)\\n4. Doing well → nurse more for growth\\n\\nActually, maybe I should prioritize larvae over emergency foraging, since dead larvae means fewer future ants.\\n\\nLet me try:\\n1. hungry_larvae > 0.5 → outside 0.3\\n2. store_per_ant < 0.5 → outside 0.9\\n3. income_per_ant < 0.7 → outside 0.8\\n4. store_per_ant > 1.5 AND income_per_ant > 2.0 → outside 0.45\\n\\nHmm, but if larvae are hungry AND store is low, rule 1 fires first and reduces outside, which might make things worse. Let me reconsider.\\n\\nMaybe combine: if store is critically low, override larvae concern since we need food to survive.\\n\\nOrder:\\n1. store_per_ant < 0.5 → outside 0.9 (emergency, overrides everything)\\n2. hungry_larvae > 0.5 → outside 0.3 (save larvae when we can afford it)\\n3. income_per_ant < 0.8 → outside 0.8 (adapt to reduced income)\\n4. store_per_ant > 1.5 AND income_per_ant > 2.0 → outside 0.45 (growth phase)\\n\\nFor the body, let me try slightly cheaper to get more starting ants:\\n- speed: 0.5 (default-ish)\\n- scent: 1.1 \\n- sense_distance: 0.7\\n\\nActually, let me think more carefully. The default body presumably has speed 0.5, scent 1.0, sense_distance 0.5 and starts with 100 ants. If I increase these, I get fewer starting ants.\\n\\nMaybe I should try a more aggressive approach with slightly better body but focus on the rules being more adaptive.\\n\\nLet me try:\\n- speed: 0.6 (faster trips)\\n- scent: 1.2 (good trails)  \\n- sense_distance: 0.65 (better detection)\\n\\nAnd rules focused on adaptability, especially for Two routes.\\n\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2169,\"completion_tokens\":1446,\"total_tokens\":3615,\"cost\":0.0098815,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1790,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.0098815,\"upstream_inference_prompt_cost\":0.0012055,\"upstream_inference_completions_cost\":0.008676},\"completion_tokens_details\":{\"reasoning_tokens\":1190,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T04:14:12.046Z",
+   "costUsd": 0.013014,
+   "durationMs": 8970,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 3,
+ "shown": {
+  "practice": 988.0568952347589,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 977. Far side: 1069. Two routes: 902. Feast and famine: 1003. Average: 988.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 1018.5460526685393,
+ "practiceWorlds": {
+  "meadow": 984.7040988468848,
+  "far-side": 1085.026081897304,
+  "two-routes": 889.4067315623106,
+  "feast": 1115.0472983676586
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

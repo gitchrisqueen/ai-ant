@@ -1,0 +1,93 @@
+{
+ "name": "kimi-k3-1-pro",
+ "answer": 13,
+ "status": "reply",
+ "modelAsked": "moonshotai/kimi-k3.1-pro",
+ "modelReported": "moonshotai/kimi-k3.1-pro",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T04:03:40.729Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2694,
+ "tokensOut": 301,
+ "price": {
+  "inPerMillion": 0.3,
+  "outPerMillion": 8
+ },
+ "costUsd": 0.003736406,
+ "costIsUpperBound": false,
+ "durationMs": 3238,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798776221-aUXjpLFViVDicD55VIyO\",\"object\":\"chat.completion\",\"created\":1798776221,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"Morph\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"lean-efficient-foragers\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.48, \\\"scent\\\": 1, \\\"sense_distance\\\": 0.55 },\\n  \\\"start\\\": { \\\"outside\\\": 0.65 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.28\\\"], \\\"do\\\": { \\\"outside\\\": 0.42 }, \\\"for\\\": 10, \\\"why\\\": \\\"Keep enough nurses home to protect larvae without prolonged foraging cuts.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.6\\\", \\\"income_per_ant < 0.8\\\"], \\\"do\\\": { \\\"outside\\\": 0.3 }, \\\"for\\\": 10, \\\"why\\\": \\\"Conserve meals during genuine famine while retaining a scouting contingent.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant > 1.8\\\", \\\"store_per_ant > 1\\\"], \\\"do\\\": { \\\"outside\\\": 0.75 }, \\\"for\\\": 10, \\\"why\\\": \\\"Commit more workers only when strong income and reserves confirm abundance.\\\" }\\n  ],\\n  \\\"why\\\": \\\"Cheaper bodies buy more adults and better food efficiency, with strong trails guiding a smaller walking workforce. Most ants forage in normal conditions, while nursing and narrowly gated famine rules protect brood and reserves.\\\"\\n}\",\"refusal\":null,\"reasoning\":null}}],\"usage\":{\"prompt_tokens\":2694,\"completion_tokens\":301,\"total_tokens\":2995,\"cost\":0.003736406,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1280,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.003736406,\"upstream_inference_prompt_cost\":0.001667934,\"upstream_inference_completions_cost\":0.002068472},\"completion_tokens_details\":{\"reasoning_tokens\":0,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T04:03:40.729Z",
+   "costUsd": 0.003736406,
+   "durationMs": 3238,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 4,
+ "shown": {
+  "practice": 955.757542041906,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 897. Far side: 1048. Two routes: 911. Feast and famine: 967. Average: 956.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 1012.470440304152,
+ "practiceWorlds": {
+  "meadow": 958.5955565271406,
+  "far-side": 1039.2364414952028,
+  "two-routes": 992.5350280959022,
+  "feast": 1059.5147350983614
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

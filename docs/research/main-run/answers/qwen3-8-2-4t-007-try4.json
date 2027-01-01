@@ -1,0 +1,93 @@
+{
+ "name": "qwen3-8-2-4t",
+ "answer": 7,
+ "status": "reply",
+ "modelAsked": "qwen/qwen3.8-2.4t-a95b",
+ "modelReported": "qwen/qwen3.8-2.4t-a95b",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T02:56:04.304Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2562,
+ "tokensOut": 1323,
+ "price": {
+  "inPerMillion": 2,
+  "outPerMillion": 6
+ },
+ "costUsd": 0.013062,
+ "costIsUpperBound": false,
+ "durationMs": 6930,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n\n         \n{\"id\":\"gen-1798772164-cgKrT7AR63InpPmkh60C\",\"object\":\"chat.completion\",\"created\":1798772164,\"model\":\"qwen/qwen3.8-2.4t-a95b\",\"provider\":\"Fireworks\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"trailblazers\\\",\\\"body\\\":{\\\"speed\\\":0.55,\\\"scent\\\":1.3,\\\"sense_distance\\\":0.55},\\\"start\\\":{\\\"outside\\\":0.6},\\\"nest\\\":[{\\\"if\\\":[\\\"losses > 2.5\\\"],\\\"do\\\":{\\\"outside\\\":0.35},\\\"for\\\":25,\\\"why\\\":\\\"Pull foragers home when adults are dying young to conserve workforce and improve old-age ratio\\\"},{\\\"if\\\":[\\\"hungry_larvae > 0.4\\\"],\\\"do\\\":{\\\"outside\\\":0.4},\\\"for\\\":15,\\\"why\\\":\\\"Shift ants inside to nurse larvae before too many die waiting\\\"},{\\\"if\\\":[\\\"store_per_ant > 2.0\\\"],\\\"do\\\":{\\\"outside\\\":0.75},\\\"for\\\":20,\\\"why\\\":\\\"Reserves are high so send more foragers out to exploit food\\\"},{\\\"if\\\":[\\\"income_per_ant < 0.4\\\",\\\"store_per_ant < 0.8\\\"],\\\"do\\\":{\\\"outside\\\":0.7},\\\"for\\\":15,\\\"why\\\":\\\"Food is scarce and income is low so push more ants out to search\\\"}],\\\"why\\\":\\\"Strong scent trails help recruit to food quickly in all worlds. Rules keep a high foraging default but respond early to larvae hunger and losses to maintain adult population and longevity.\\\"}\",\"refusal\":null,\"reasoning\":\"Let me analyze the results so far:\\n\\nAttempt 1: Meadow: 969, Far side: 1078, Two routes: 1015, Feast and famine: 1065. Average: 1032.\\nAttempt 2: Meadow: 939, Far side: 1103, Two routes: 900, Feast and famine: 1049. Average: 998.\\n\\nAttempt 1 was better overall. The key differences:\\n- Attempt 1: speed 0.55, scent 1.3, sense 0.55, start outside 0.6\\n- Attempt 2: speed 0.5, scent 1.1, sense 0.65, start outside 0.65\\n\\nAttempt 1 did better in Meadow (969 vs 939), Two routes (1015 vs 900), and Feast and famine (1065 vs 1049). Attempt 2 only won Far side (1103 vs 1078).\\n\\nSo higher scent (1.3) and slightly higher speed (0.55) with moderate sense (0.55) seems to work better overall. The higher sense_distance in attempt 2 didn't help much.\\n\\nLet me think about what to try next. I want to keep the strengths of attempt 1 while maybe improving Meadow and Two routes.\\n\\nKey observations:\\n- Scent 1.3 seems important for trail following\\n- Speed 0.55 is good\\n- Sense 0.55 vs 0.65 - attempt 1 with 0.55 was better overall\\n- Start outside 0.6 vs 0.65 - attempt 1 with 0.6 was better\\n\\nFor Meadow (many small heaps around nest), maybe I need more balanced approach - not too aggressive on foraging since food is close.\\nFor Two routes (near gap closes), I need adaptability.\\nFor Far side (food on one edge), higher sense might help but scent is more important.\\n\\nLet me try something close to attempt 1 but with slight tweaks:\\n- Keep speed 0.55, scent 1.3\\n- Maybe try sense 0.5 or 0.6\\n- Start outside 0.6\\n- Adjust rules slightly\\n\\nActually, let me think about what might help Meadow specifically. Meadow has many small heaps around each nest. With scent 1.3, trails should form quickly. Maybe the issue is that with outside 0.6, not enough ants are nursing, or the rules are pulling ants inside too aggressively.\\n\\nFor Two routes, the near gap closes after 80-120 seconds. This means foragers need to find the far gap or the small heaps near the nest. Strong scent trails would help redirect.\\n\\nLet me try keeping attempt 1's body but adjusting rules to be less aggressive about pulling ants inside:\\n- Raise the hungry_larvae threshold\\n- Lower the losses threshold response time\\n- Maybe adjust store_per_ant thresholds\\n\\nLet me also consider: maybe slightly lower scent (1.2) with slightly higher speed (0.6) could help. More trips per ant might matter more than trail strength in some worlds.\\n\\nActually, let me try a variant of attempt 1 with:\\n- speed 0.6, scent 1.2, sense 0.5\\n- start outside 0.6\\n- Slightly adjusted rules\\n\\nOr maybe I should try to be closer to attempt 1 but tweak the rules to be less interventionist. The default colony probably has outside around 0.5, and attempt 1's 0.6 start was already good.\\n\\nLet me try:\\n- speed 0.55, scent 1.3, sense 0.5 (slightly lower sense than attempt 1)\\n- start outside 0.6\\n- Rules that are less aggressive about pulling inside\\n- Higher hungry_larvae threshold (0.5)\\n- Higher losses threshold (4)\\n- Keep store_per_ant and income rules similar\\n\\nActually, let me think more carefully. The score is a combination of food brought home, number of adults averaged, and share of dead adults reaching old age. \\n\\nFor maximizing adults, I need to make sure larvae are nursed well. For maximizing food, I need foragers. For old age deaths, I need ants not dying from starvation outside.\\n\\nMaybe the issue with attempt 2 was that outside 0.65 meant too many ants outside getting hungry and dying young.\\n\\nLet me try attempt 1's setup but with slightly tweaked rules:\\n- Keep body the same as attempt 1: speed 0.55, scent 1.3, sense 0.55\\n- Start outside 0.6\\n- Adjust rules to be slightly more conservative about sending ants out and more responsive to larvae\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"Let me analyze the results so far:\\n\\nAttempt 1: Meadow: 969, Far side: 1078, Two routes: 1015, Feast and famine: 1065. Average: 1032.\\nAttempt 2: Meadow: 939, Far side: 1103, Two routes: 900, Feast and famine: 1049. Average: 998.\\n\\nAttempt 1 was better overall. The key differences:\\n- Attempt 1: speed 0.55, scent 1.3, sense 0.55, start outside 0.6\\n- Attempt 2: speed 0.5, scent 1.1, sense 0.65, start outside 0.65\\n\\nAttempt 1 did better in Meadow (969 vs 939), Two routes (1015 vs 900), and Feast and famine (1065 vs 1049). Attempt 2 only won Far side (1103 vs 1078).\\n\\nSo higher scent (1.3) and slightly higher speed (0.55) with moderate sense (0.55) seems to work better overall. The higher sense_distance in attempt 2 didn't help much.\\n\\nLet me think about what to try next. I want to keep the strengths of attempt 1 while maybe improving Meadow and Two routes.\\n\\nKey observations:\\n- Scent 1.3 seems important for trail following\\n- Speed 0.55 is good\\n- Sense 0.55 vs 0.65 - attempt 1 with 0.55 was better overall\\n- Start outside 0.6 vs 0.65 - attempt 1 with 0.6 was better\\n\\nFor Meadow (many small heaps around nest), maybe I need more balanced approach - not too aggressive on foraging since food is close.\\nFor Two routes (near gap closes), I need adaptability.\\nFor Far side (food on one edge), higher sense might help but scent is more important.\\n\\nLet me try something close to attempt 1 but with slight tweaks:\\n- Keep speed 0.55, scent 1.3\\n- Maybe try sense 0.5 or 0.6\\n- Start outside 0.6\\n- Adjust rules slightly\\n\\nActually, let me think about what might help Meadow specifically. Meadow has many small heaps around each nest. With scent 1.3, trails should form quickly. Maybe the issue is that with outside 0.6, not enough ants are nursing, or the rules are pulling ants inside too aggressively.\\n\\nFor Two routes, the near gap closes after 80-120 seconds. This means foragers need to find the far gap or the small heaps near the nest. Strong scent trails would help redirect.\\n\\nLet me try keeping attempt 1's body but adjusting rules to be less aggressive about pulling ants inside:\\n- Raise the hungry_larvae threshold\\n- Lower the losses threshold response time\\n- Maybe adjust store_per_ant thresholds\\n\\nLet me also consider: maybe slightly lower scent (1.2) with slightly higher speed (0.6) could help. More trips per ant might matter more than trail strength in some worlds.\\n\\nActually, let me try a variant of attempt 1 with:\\n- speed 0.6, scent 1.2, sense 0.5\\n- start outside 0.6\\n- Slightly adjusted rules\\n\\nOr maybe I should try to be closer to attempt 1 but tweak the rules to be less interventionist. The default colony probably has outside around 0.5, and attempt 1's 0.6 start was already good.\\n\\nLet me try:\\n- speed 0.55, scent 1.3, sense 0.5 (slightly lower sense than attempt 1)\\n- start outside 0.6\\n- Rules that are less aggressive about pulling inside\\n- Higher hungry_larvae threshold (0.5)\\n- Higher losses threshold (4)\\n- Keep store_per_ant and income rules similar\\n\\nActually, let me think more carefully. The score is a combination of food brought home, number of adults averaged, and share of dead adults reaching old age. \\n\\nFor maximizing adults, I need to make sure larvae are nursed well. For maximizing food, I need foragers. For old age deaths, I need ants not dying from starvation outside.\\n\\nMaybe the issue with attempt 2 was that outside 0.65 meant too many ants outside getting hungry and dying young.\\n\\nLet me try attempt 1's setup but with slightly tweaked rules:\\n- Keep body the same as attempt 1: speed 0.55, scent 1.3, sense 0.55\\n- Start outside 0.6\\n- Adjust rules to be slightly more conservative about sending ants out and more responsive to larvae\\n\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2562,\"completion_tokens\":1323,\"total_tokens\":3885,\"cost\":0.009233,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":2188,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.009233,\"upstream_inference_prompt_cost\":0.001295,\"upstream_inference_completions_cost\":0.007938},\"completion_tokens_details\":{\"reasoning_tokens\":1062,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T02:56:04.304Z",
+   "costUsd": 0.013062,
+   "durationMs": 6930,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 4,
+ "shown": {
+  "practice": 997.7950058121261,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 939. Far side: 1103. Two routes: 900. Feast and famine: 1049. Average: 998.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 1005.8019381989744,
+ "practiceWorlds": {
+  "meadow": 934.8967220837413,
+  "far-side": 1080.6568623949804,
+  "two-routes": 979.7343927618364,
+  "feast": 1027.9197755553403
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

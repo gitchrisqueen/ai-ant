@@ -1,0 +1,45 @@
+{
+ "name": "kimi-k3-1-pro",
+ "answer": 5,
+ "status": "reply",
+ "modelAsked": "moonshotai/kimi-k3.1-pro",
+ "modelReported": "moonshotai/kimi-k3.1-pro",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:17:57.015Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1333,
+ "tokensOut": 962,
+ "price": {
+  "inPerMillion": 0.3,
+  "outPerMillion": 8
+ },
+ "costUsd": 0.0116717,
+ "costIsUpperBound": false,
+ "durationMs": 4325,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n{\"id\":\"gen-1798766277-WIb1JXKqbDXOrqBrihlY\",\"object\":\"chat.completion\",\"created\":1798766277,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"DigitalOcean\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-trail\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.65, \\\"scent\\\": 1.15, \\\"sense_distance\\\": 0.6 },\\n  \\\"start\\\": { \\\"outside\\\": 0.64 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"store_per_ant < 0.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.82 }, \\\"for\\\": 15, \\\"why\\\": \\\"Emergency foraging prevents empty stores from causing starvation.\\\" },\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.2\\\"], \\\"do\\\": { \\\"outside\\\": 0.32 }, \\\"for\\\": 15, \\\"why\\\": \\\"Recall workers to nurse waiting larvae before they die.\\\" },\\n    { \\\"if\\\": [\\\"losses > 1\\\"], \\\"do\\\": { \\\"outside\\\": 0.3 }, \\\"for\\\": 20, \\\"why\\\": \\\"Reduce exposure and outdoor hunger while deaths are elevated.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant > 1.25\\\", \\\"hungry_larvae < 0.12\\\"], \\\"do\\\": { \\\"outside\\\": 0.8 }, \\\"for\\\": 20, \\\"why\\\": \\\"Spend surplus safely on more trips, especially during feasts.\\\" }\\n  ],\\n  \\\"why\\\": \\\"Moderate speed and strong trails support repeatable harvesting without sacrificing too many starting adults. The colony normally balances nursing and foraging, recalls workers when larvae or adults are in danger, and forages hard when food is scarce or abundant.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"I should design strategy one JSON. I'll reason optimize. I'll set body balance speed scent sense, outside rules. I should output only JSON. Should infer sim. Goals food adults avg old-age share. Rival. Default body 100 adults budget. Should choose robust across worlds. Speed perhaps .7 scent 1.2 sense .6. Cost unknown. I'll preserve food meals. Rules respond hungry larvae lower outside, stores low perhaps high outside or low? Food constraints and meal expensive: low store per ant must gather, but starvation losses perhaps. High outside .7 base, hungry larvae reduce .35, low income and good stores perhaps reduce outside .45 to save energy, high stores + low hungry high outside. Rules order.\\n\\nRules every 5 sec first true. Start .68. Low hungry larvae store >1.2 -> .78 boost foraging. Hungry larvae > .18 -> .32. losses >1.2 -> .3. Store <.35 -> .75 emergency forage. Order emergency first, hungry second? If hungry and store low, more nurses but larvae die. Must balance.\\n\\nFeast famine: when income high, high outside. Rule income >1.3 and hungry_larvae <.12 -> .85, for 20 retains 20 into famine. Low store <.5 -> .8, hunger >.25 -> .25. Losses high -> .25.\\n\\nI must choose robust 4. Rule max 4. Could do:\\n1 hungry_larvae >0.22 ->0.3 for 15\\n2 losses >1 ->0.25 for 20\\n3 store_per_ant <0.55 ->0.82 for 15\\n4 store_per_ant >1.4 & hungry<.12 ->0.78 for 20\\nstart .62\\n\\nPotential low stores should outside high even hungry; first hungry .3 can doom. Rule store low first .82. Then hungry. Loss. High stores. Sense 0.7 robust far, trails scent 1.2. Speed .65. Starting fewer adults perhaps 60, but eggs grow. Cost body raises. Default 100 with speed .5 scent1 sense.5. Raising body means smaller pop count and average adults penalty. Better use near default or lower to get more adults. Body cost perhaps linear. Speed .55 scent 1.1 sense .6. Could lower sense .45 to save cost; food discovery crucial. Sense helps trails far. Typical winning strategies likely speed 0.75 scent 1.3 sense 0.65. More food eggs. The body costs more food to raise, initial fixed budget fewer adults. Adult count average matters. In four rounds stable. Efficient moderate .65 1.1 .55.\\n\\nStart outside .65 enough nurses. Hungry ratio default. If larvae >.2 reduce. Store per ant >1.5 high. Low food emergency .8. losses rule low .3.\\n\\nKimi will output. Ensure plain. Why one or two sentences.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I should design strategy one JSON. I'll reason optimize. I'll set body balance speed scent sense, outside rules. I should output only JSON. Should infer sim. Goals food adults avg old-age share. Rival. Default body 100 adults budget. Should choose robust across worlds. Speed perhaps .7 scent 1.2 sense .6. Cost unknown. I'll preserve food meals. Rules respond hungry larvae lower outside, stores low perhaps high outside or low? Food constraints and meal expensive: low store per ant must gather, but starvation losses perhaps. High outside .7 base, hungry larvae reduce .35, low income and good stores perhaps reduce outside .45 to save energy, high stores + low hungry high outside. Rules order.\\n\\nRules every 5 sec first true. Start .68. Low hungry larvae store >1.2 -> .78 boost foraging. Hungry larvae > .18 -> .32. losses >1.2 -> .3. Store <.35 -> .75 emergency forage. Order emergency first, hungry second? If hungry and store low, more nurses but larvae die. Must balance.\\n\\nFeast famine: when income high, high outside. Rule income >1.3 and hungry_larvae <.12 -> .85, for 20 retains 20 into famine. Low store <.5 -> .8, hunger >.25 -> .25. Losses high -> .25.\\n\\nI must choose robust 4. Rule max 4. Could do:\\n1 hungry_larvae >0.22 ->0.3 for 15\\n2 losses >1 ->0.25 for 20\\n3 store_per_ant <0.55 ->0.82 for 15\\n4 store_per_ant >1.4 & hungry<.12 ->0.78 for 20\\nstart .62\\n\\nPotential low stores should outside high even hungry; first hungry .3 can doom. Rule store low first .82. Then hungry. Loss. High stores. Sense 0.7 robust far, trails scent 1.2. Speed .65. Starting fewer adults perhaps 60, but eggs grow. Cost body raises. Default 100 with speed .5 scent1 sense.5. Raising body means smaller pop count and average adults penalty. Better use near default or lower to get more adults. Body cost perhaps linear. Speed .55 scent 1.1 sense .6. Could lower sense .45 to save cost; food discovery crucial. Sense helps trails far. Typical winning strategies likely speed 0.75 scent 1.3 sense 0.65. More food eggs. The body costs more food to raise, initial fixed budget fewer adults. Adult count average matters. In four rounds stable. Efficient moderate .65 1.1 .55.\\n\\nStart outside .65 enough nurses. Hungry ratio default. If larvae >.2 reduce. Store per ant >1.5 high. Low food emergency .8. losses rule low .3.\\n\\nKimi will output. Ensure plain. Why one or two sentences.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1333,\"completion_tokens\":962,\"total_tokens\":2295,\"cost\":0.0116717,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.0116717,\"upstream_inference_prompt_cost\":0.0025327,\"upstream_inference_completions_cost\":0.009139},\"completion_tokens_details\":{\"reasoning_tokens\":622,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:17:57.015Z",
+   "costUsd": 0.0116717,
+   "durationMs": 4325,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ]
+}

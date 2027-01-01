@@ -1,0 +1,45 @@
+{
+ "name": "glm-5-4",
+ "answer": 3,
+ "status": "reply",
+ "modelAsked": "z-ai/glm-5.4",
+ "modelReported": "z-ai/glm-5.4",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:17:17.152Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1255,
+ "tokensOut": 288,
+ "price": {
+  "inPerMillion": 1.4,
+  "outPerMillion": 4.4
+ },
+ "costUsd": 0.0030242,
+ "costIsUpperBound": false,
+ "durationMs": 1546,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798766237-X79hJkwknKdEOid3sR3k\",\"object\":\"chat.completion\",\"created\":1798766237,\"model\":\"z-ai/glm-5.4\",\"provider\":\"Doubleword\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-harvesters\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.7, \\\"scent\\\": 1.5, \\\"sense_distance\\\": 0.7 },\\n  \\\"start\\\": { \\\"outside\\\": 0.65 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"store_per_ant > 2\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 20, \\\"why\\\": \\\"Plenty stored: keep more nurses so larvae survive and the queen lays well.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.85 }, \\\"for\\\": 15, \\\"why\\\": \\\"Store nearly empty: send almost everyone out to find food fast.\\\" },\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.35 }, \\\"for\\\": 10, \\\"why\\\": \\\"Larvae waiting too long: pull ants home to nurse them.\\\" }\\n  ],\\n  \\\"why\\\": \\\"A strong but affordable body with good scent finds scattered and distant heaps, while rules shift ants between nursing and foraging as the store and larval hunger demand.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"Balanced strategy: moderate body cost, forage hard when income low, pull back when food scarce.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"Balanced strategy: moderate body cost, forage hard when income low, pull back when food scarce.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1255,\"completion_tokens\":288,\"total_tokens\":1543,\"cost\":0.00265821,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.00265821,\"upstream_inference_prompt_cost\":0.00154365,\"upstream_inference_completions_cost\":0.00111456},\"completion_tokens_details\":{\"reasoning_tokens\":21,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:17:17.152Z",
+   "costUsd": 0.0030242,
+   "durationMs": 1546,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ]
+}

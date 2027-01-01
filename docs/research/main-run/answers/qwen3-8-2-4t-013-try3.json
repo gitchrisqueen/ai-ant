@@ -1,0 +1,93 @@
+{
+ "name": "qwen3-8-2-4t",
+ "answer": 13,
+ "status": "reply",
+ "modelAsked": "qwen/qwen3.8-2.4t-a95b",
+ "modelReported": "qwen/qwen3.8-2.4t-a95b",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T04:02:34.889Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2181,
+ "tokensOut": 1894,
+ "price": {
+  "inPerMillion": 2,
+  "outPerMillion": 6
+ },
+ "costUsd": 0.015726,
+ "costIsUpperBound": false,
+ "durationMs": 17104,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n\n         \n\n         \n\n         \n\n         \n{\"id\":\"gen-1798776155-FOw8fxkWDugQeTqJ56t6\",\"object\":\"chat.completion\",\"created\":1798776155,\"model\":\"qwen/qwen3.8-2.4t-a95b\",\"provider\":\"Fireworks\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"trailblazers\\\",\\\"body\\\":{\\\"speed\\\":0.6,\\\"scent\\\":1.2,\\\"sense_distance\\\":0.6},\\\"start\\\":{\\\"outside\\\":0.55},\\\"nest\\\":[{\\\"if\\\":[\\\"hungry_larvae > 0.35\\\"],\\\"do\\\":{\\\"outside\\\":0.3},\\\"for\\\":15,\\\"why\\\":\\\"Nursing crisis: pull ants home to save larvae.\\\"},{\\\"if\\\":[\\\"store_per_ant < 0.4\\\"],\\\"do\\\":{\\\"outside\\\":0.35},\\\"for\\\":15,\\\"why\\\":\\\"Critical stores: conserve food by keeping ants home where hunger is slower.\\\"},{\\\"if\\\":[\\\"income_per_ant > 2.0\\\"],\\\"do\\\":{\\\"outside\\\":0.7},\\\"for\\\":10,\\\"why\\\":\\\"Feast: food flowing in, push more ants out to stockpile.\\\"},{\\\"if\\\":[\\\"income_per_ant < 1.0\\\"],\\\"do\\\":{\\\"outside\\\":0.65},\\\"for\\\":10,\\\"why\\\":\\\"Income dropped: send more ants out to find new food sources or routes.\\\"}],\\\"why\\\":\\\"Higher speed and sense help ants adapt when routes change in Two routes. Moderate scent builds trails without over-committing to stale paths. Rules balance feast gathering with famine conservation.\\\"}\",\"refusal\":null,\"reasoning\":\"Let me analyze the results:\\n- Meadow: 1029 (slightly above default)\\n- Far side: 1051 (good)\\n- Two routes: 964 (below default - problem area)\\n- Feast and famine: 1086 (best performance)\\n- Average: 1033\\n\\nThe weak point is Two routes. In Two routes, there are walls with a near gap and far gap. After 80-120 seconds the near gap closes. This means food sources change location mid-round. \\n\\nLet me think about what might help:\\n\\n1. Two routes: The near gap closes, so ants need to find the far gap. Higher sense_distance might help them discover new routes. Also, when the near gap closes, income will drop, so maybe I need to react faster to income drops.\\n\\n2. The scent of 1.3 is good for established trails but in Two routes when the gap closes, old trails become useless. Maybe slightly lower scent and higher sense_distance would help ants explore new paths.\\n\\n3. For Meadow, many small heaps around each nest - this is relatively straightforward.\\n\\n4. Let me think about body parameters:\\n   - speed 0.55: moderate. Maybe slightly higher speed helps in Two routes to find the far gap faster.\\n   - scent 1.3: good for stable worlds, but in Two routes when paths change, maybe 1.1-1.2 is better.\\n   - sense_distance 0.5: maybe increase to 0.6 to help discover new food sources and paths.\\n\\n5. For rules, in Two routes when the gap closes, income_per_ant will drop. My rule for store_per_ant < 0.5 and income_per_ant < 0.8 might trigger too late. Maybe I should have a rule that responds to income dropping alone.\\n\\n6. Starting outside at 0.6 might be too high initially - maybe 0.55 is better to ensure enough nurses early on.\\n\\nLet me try:\\n- speed: 0.6 (faster helps explore new routes)\\n- scent: 1.2 (slightly lower to allow more exploration when paths change)\\n- sense_distance: 0.6 (higher to notice food and paths from farther)\\n- start outside: 0.55\\n\\nRules:\\n1. hungry_larvae > 0.3 → outside 0.3 (keep, works well)\\n2. income_per_ant < 1.0 → outside 0.5 (respond to income drops faster, helps in Two routes when gap closes)\\n3. income_per_ant > 2.5 → outside 0.75 (feast mode)\\n4. store_per_ant < 0.5 → outside 0.35 (conserve when stores are very low)\\n\\nWait, let me reconsider. The issue with Two routes is that when the near gap closes, ants are stuck on the wrong side or can't find food. Higher sense_distance and speed help them find the far gap. Lower scent means they're less locked into the old trail.\\n\\nAlso, maybe I should have a rule that increases outside when stores are high (to maximize gathering) and decreases when income drops (to conserve).\\n\\nLet me refine:\\n- speed: 0.6\\n- scent: 1.1 (lower to allow re-exploration)\\n- sense_distance: 0.65 (higher to find new paths)\\n- start outside: 0.55\\n\\nRules:\\n1. hungry_larvae > 0.35 → outside 0.3, for 15\\n2. store_per_ant < 0.5 → outside 0.35, for 15 (conserve food when stores low)\\n3. income_per_ant > 2.0 → outside 0.7, for 10 (feast: push out more)\\n4. losses > 2 → outside 0.4, for 20\\n\\nActually, let me think more carefully. The score is based on food brought home, number of adults averaged, and share that reached old age. \\n\\nFor Two routes specifically, the challenge is adapting when the near gap closes. Ants need to find the far gap. Higher sense_distance helps them notice scent trails from the other side or food through the gap. Speed helps them cover more ground.\\n\\nLower scent might actually hurt because when the gap closes, you want ants to quickly establish a new trail to the far gap. But if scent is too high, they might keep following the old trail to the closed gap.\\n\\nActually, I think the issue might be different. When the near gap closes, ants that were using it need to find the far gap. If scent is high, they might keep going to the closed gap. Lower scent means they explore more randomly and might find the far gap.\\n\\nLet me try scent 1.0, sense_distance 0.65, speed 0.6.\\n\\nFor the rules, I think the key insight for Two routes is that when income drops (gap closes), we should send more ants out to explore (higher outside) rather than fewer. But we also need to be careful not to starve.\\n\\nHmm, but that contradicts the conserve-food logic. Let me think again...\\n\\nActually, when income drops in Two routes, the food is still there - it's just behind a different gap. So we want MORE ants out to find the new route, not fewer. The conserve rule should only trigger when stores are critically low.\\n\\nNew approach:\\n1. hungry_larvae > 0.35 → outside 0.3 (nursing crisis)\\n2. store_per_ant < 0.4 → outside 0.3 (critical conservation)\\n3. income_per_ant > 2.0 → outside 0.7 (feast)\\n4. income_per_ant < 1.0 → outside 0.65 (income dropped, send more out to find new sources)\\n\\nWait, but rule 4 might conflict with rule 2. Let me order them carefully. Rules are checked top to bottom, first true one wins.\\n\\n1. hungry_larvae > 0.35 → outside 0.3\\n2. store_per_ant < 0.4 → outside 0.3\\n3. income_per_ant > 2.0 → outside 0.7\\n4. income_per_ant < 1.0 → outside 0.65\\n\\nThis way, if stores are critically low, we conserve regardless of income. If income is good, we push out. If income drops but stores aren't critical, we push out to find new sources.\\n\\nActually, I realize the default outside is 0.55 (start value), so rule 4 with 0.65 is only slightly higher. Maybe I should make it 0.7 to really push exploration.\\n\\nLet me finalize:\\n- speed: 0.6, scent: 1.0, sense_distance: 0.65\\n- start: 0.55\\n- Rules as above\\n\\nActually, let me reconsider scent. In Far side, food is far away, so strong scent trails help a lot. In Meadow, food is nearby so scent matters less. In Feast and famine, scent helps during feast. In Two routes, moderate scent is needed.\\n\\nMaybe scent 1.2 is a good compromise. The Two routes issue might be more about sense_distance and speed.\\n\\nLet me go with:\\n- speed: 0.6\\n- scent: 1.2  \\n- sense_distance: 0.6\\n- start: 0.55\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"Let me analyze the results:\\n- Meadow: 1029 (slightly above default)\\n- Far side: 1051 (good)\\n- Two routes: 964 (below default - problem area)\\n- Feast and famine: 1086 (best performance)\\n- Average: 1033\\n\\nThe weak point is Two routes. In Two routes, there are walls with a near gap and far gap. After 80-120 seconds the near gap closes. This means food sources change location mid-round. \\n\\nLet me think about what might help:\\n\\n1. Two routes: The near gap closes, so ants need to find the far gap. Higher sense_distance might help them discover new routes. Also, when the near gap closes, income will drop, so maybe I need to react faster to income drops.\\n\\n2. The scent of 1.3 is good for established trails but in Two routes when the gap closes, old trails become useless. Maybe slightly lower scent and higher sense_distance would help ants explore new paths.\\n\\n3. For Meadow, many small heaps around each nest - this is relatively straightforward.\\n\\n4. Let me think about body parameters:\\n   - speed 0.55: moderate. Maybe slightly higher speed helps in Two routes to find the far gap faster.\\n   - scent 1.3: good for stable worlds, but in Two routes when paths change, maybe 1.1-1.2 is better.\\n   - sense_distance 0.5: maybe increase to 0.6 to help discover new food sources and paths.\\n\\n5. For rules, in Two routes when the gap closes, income_per_ant will drop. My rule for store_per_ant < 0.5 and income_per_ant < 0.8 might trigger too late. Maybe I should have a rule that responds to income dropping alone.\\n\\n6. Starting outside at 0.6 might be too high initially - maybe 0.55 is better to ensure enough nurses early on.\\n\\nLet me try:\\n- speed: 0.6 (faster helps explore new routes)\\n- scent: 1.2 (slightly lower to allow more exploration when paths change)\\n- sense_distance: 0.6 (higher to notice food and paths from farther)\\n- start outside: 0.55\\n\\nRules:\\n1. hungry_larvae > 0.3 → outside 0.3 (keep, works well)\\n2. income_per_ant < 1.0 → outside 0.5 (respond to income drops faster, helps in Two routes when gap closes)\\n3. income_per_ant > 2.5 → outside 0.75 (feast mode)\\n4. store_per_ant < 0.5 → outside 0.35 (conserve when stores are very low)\\n\\nWait, let me reconsider. The issue with Two routes is that when the near gap closes, ants are stuck on the wrong side or can't find food. Higher sense_distance and speed help them find the far gap. Lower scent means they're less locked into the old trail.\\n\\nAlso, maybe I should have a rule that increases outside when stores are high (to maximize gathering) and decreases when income drops (to conserve).\\n\\nLet me refine:\\n- speed: 0.6\\n- scent: 1.1 (lower to allow re-exploration)\\n- sense_distance: 0.65 (higher to find new paths)\\n- start outside: 0.55\\n\\nRules:\\n1. hungry_larvae > 0.35 → outside 0.3, for 15\\n2. store_per_ant < 0.5 → outside 0.35, for 15 (conserve food when stores low)\\n3. income_per_ant > 2.0 → outside 0.7, for 10 (feast: push out more)\\n4. losses > 2 → outside 0.4, for 20\\n\\nActually, let me think more carefully. The score is based on food brought home, number of adults averaged, and share that reached old age. \\n\\nFor Two routes specifically, the challenge is adapting when the near gap closes. Ants need to find the far gap. Higher sense_distance helps them notice scent trails from the other side or food through the gap. Speed helps them cover more ground.\\n\\nLower scent might actually hurt because when the gap closes, you want ants to quickly establish a new trail to the far gap. But if scent is too high, they might keep following the old trail to the closed gap.\\n\\nActually, I think the issue might be different. When the near gap closes, ants that were using it need to find the far gap. If scent is high, they might keep going to the closed gap. Lower scent means they explore more randomly and might find the far gap.\\n\\nLet me try scent 1.0, sense_distance 0.65, speed 0.6.\\n\\nFor the rules, I think the key insight for Two routes is that when income drops (gap closes), we should send more ants out to explore (higher outside) rather than fewer. But we also need to be careful not to starve.\\n\\nHmm, but that contradicts the conserve-food logic. Let me think again...\\n\\nActually, when income drops in Two routes, the food is still there - it's just behind a different gap. So we want MORE ants out to find the new route, not fewer. The conserve rule should only trigger when stores are critically low.\\n\\nNew approach:\\n1. hungry_larvae > 0.35 → outside 0.3 (nursing crisis)\\n2. store_per_ant < 0.4 → outside 0.3 (critical conservation)\\n3. income_per_ant > 2.0 → outside 0.7 (feast)\\n4. income_per_ant < 1.0 → outside 0.65 (income dropped, send more out to find new sources)\\n\\nWait, but rule 4 might conflict with rule 2. Let me order them carefully. Rules are checked top to bottom, first true one wins.\\n\\n1. hungry_larvae > 0.35 → outside 0.3\\n2. store_per_ant < 0.4 → outside 0.3\\n3. income_per_ant > 2.0 → outside 0.7\\n4. income_per_ant < 1.0 → outside 0.65\\n\\nThis way, if stores are critically low, we conserve regardless of income. If income is good, we push out. If income drops but stores aren't critical, we push out to find new sources.\\n\\nActually, I realize the default outside is 0.55 (start value), so rule 4 with 0.65 is only slightly higher. Maybe I should make it 0.7 to really push exploration.\\n\\nLet me finalize:\\n- speed: 0.6, scent: 1.0, sense_distance: 0.65\\n- start: 0.55\\n- Rules as above\\n\\nActually, let me reconsider scent. In Far side, food is far away, so strong scent trails help a lot. In Meadow, food is nearby so scent matters less. In Feast and famine, scent helps during feast. In Two routes, moderate scent is needed.\\n\\nMaybe scent 1.2 is a good compromise. The Two routes issue might be more about sense_distance and speed.\\n\\nLet me go with:\\n- speed: 0.6\\n- scent: 1.2  \\n- sense_distance: 0.6\\n- start: 0.55\\n\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2181,\"completion_tokens\":1894,\"total_tokens\":4075,\"cost\":0.01258475,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1795,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.01258475,\"upstream_inference_prompt_cost\":0.00122075,\"upstream_inference_completions_cost\":0.011364},\"completion_tokens_details\":{\"reasoning_tokens\":1640,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T04:02:34.889Z",
+   "costUsd": 0.015726,
+   "durationMs": 17104,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 3,
+ "shown": {
+  "practice": 1032.5278004360382,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 1029. Far side: 1051. Two routes: 964. Feast and famine: 1086. Average: 1033.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 980.4866354287768,
+ "practiceWorlds": {
+  "meadow": 1005.1078840931235,
+  "far-side": 994.463877509215,
+  "two-routes": 868.5667652086622,
+  "feast": 1053.8080149041068
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

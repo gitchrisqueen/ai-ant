@@ -1,0 +1,93 @@
+{
+ "name": "kimi-k3-1-pro",
+ "answer": 7,
+ "status": "reply",
+ "modelAsked": "moonshotai/kimi-k3.1-pro",
+ "modelReported": "moonshotai/kimi-k3.1-pro",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T02:46:02.161Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1789,
+ "tokensOut": 1976,
+ "price": {
+  "inPerMillion": 0.3,
+  "outPerMillion": 8
+ },
+ "costUsd": 0.0163447,
+ "costIsUpperBound": false,
+ "durationMs": 9219,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n\n         \n{\"id\":\"gen-1798771562-Hfxn6Ip0XjWErIjSZvLB\",\"object\":\"chat.completion\",\"created\":1798771562,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"Morph\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"trail-and-tide-2\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.62, \\\"scent\\\": 0.9, \\\"sense_distance\\\": 0.7 },\\n  \\\"start\\\": { \\\"outside\\\": 0.66 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"losses > 1.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.44 }, \\\"for\\\": 10, \\\"why\\\": \\\"Reduce exposure during heavy losses without cutting off food income.\\\" },\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.28\\\"], \\\"do\\\": { \\\"outside\\\": 0.48 }, \\\"for\\\": 10, \\\"why\\\": \\\"Add nurses when brood care slips while preserving a substantial foraging force.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.4\\\", \\\"income_per_ant < 0.55\\\"], \\\"do\\\": { \\\"outside\\\": 0.38 }, \\\"for\\\": 15, \\\"why\\\": \\\"Save energy through severe famine, but keep enough scouts seeking crumbs.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant > 0.9\\\", \\\"income_per_ant > 0.8\\\"], \\\"do\\\": { \\\"outside\\\": 0.8 }, \\\"for\\\": 10, \\\"why\\\": \\\"Exploit abundant food aggressively while reserves support the extra trips.\\\" }\\n  ],\\n  \\\"why\\\": \\\"A slightly cheaper body supports more adults, while extra sensing helps discover food. Higher baseline foraging suits small heaps and route changes; brief, moderate cutbacks protect brood and survival without causing a low-income spiral.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"I need improve strategy based practice. I'll output JSON only. Should analyze simulator dynamics, optimize. Original average 963 below default 1000. Should adjust. I have worlds scores. Far side good 1049, feast 984, Meadow 927, Two routes 891. Likely outside too low or body expensive. Should infer mechanics. I can design stronger strategy. Should consider goal food, adult average, old age. Watched outlive. Default body 100 adults 200 food. My body speed .68 scent1.15 sense .5 costs perhaps ~? Fewer starting ants. High foraging start .58; rules cause .36 if larvae hungry >.2 often; .74 when store/income high. Low rule both rare. Why low Meadow/two routes? Food nearby small heaps meadow, trails less valuable, more foragers might help; two routes near gap closes, losses? Could be high speed/scent cost and insufficient adults. Should choose cheaper body and higher outside. Default likely body speed .5 scent 1 sense .5 outside .5? My original cost higher means fewer adults. Food score perhaps dominated. Scores ~ food and population combined. Should use dynamic outside efficiently.\\n\\nI have one revision. Should maximize expected. Think typical challenge AI_ANT generated, optimization. Should derive likely cost formula. Body defaults perhaps speed .5 scent1 sense .5. My slight speed + scent cost = fewer adults, not enough benefit. Far side benefits scent/speed. Meadow/two routes suffer. Could lower scent .8, speed .6, sense .65 to detect food better. Or keep strong trail. Rule hungry_larvae >.2 setting .36 might excessively reduce foragers. Larvae hungry usually 0 to .7; if food abundant queen lays many eggs, nurse shortage. Should nurse enough but .36 outside means 64% nurse, likely too many. At .58 42% home; adequate usually. Lower outside worsens income and food. Hungry larvae can be managed .45 or .48 rather than .36. Losses .24 too low long 20 sec, could starve. Famine need outside perhaps high to find crumbs? Ants outside hungry twice fast, meals expensive. When no food, keeping home saves food but foragers needed. Low store and income at .32 sensible.\\n\\nGoal adult average: nurses important to prevent larvae death. But ants outside when hungry return, eat. Food stored more eggs. Could use hungry larvae threshold .3 and outside .44. Increase baseline .65. High income/store .78. Loss .3. Body perhaps .62 speed .9 scent .55 sense. Start more ants, maintain trails. Sense distance useful for discovery and open world, cheap. Scent 1.15 perhaps too expensive. Stronger trails vital Far side big heaps and Two routes central big heap, but score Two routes low perhaps dynamic not enough exploitation before gap closure. Speed helps trips. Higher sense helps find far food? \\\"notices food and scent from farther away\\\", cheap, perhaps .8 valuable. Set speed .65 scent .9 sense .8. Cost perhaps roughly default +.05? Starting 95. Foraging more.\\n\\nCould go aggressive .75 outside baseline; typical optimal outside around .65-.75. Nurses only needed for larvae. More outside more food, more adults. But hungry twice fast, expensive. At home ants still nurse. Food per ant high triggers queen laying many eggs, more larvae and need nurses. Rule can balance.\\n\\nI need respond only JSON. Should decide robust thresholds.\\n\\nOriginal scores: Meadow 927, Far side 1049, Two routes 891, Feast 984. Aggressiveness can improve meadow/two routes. Two routes losses when gap closes? Ants stuck far route perhaps die before old age, losses rule cuts outside. That's bad because should forage near small heaps after closure. Rule losses >.75 drops .24 for 20 sec repeatedly, locking at low outside during starvation. That likely explains low Two routes and Meadow? losses normally 0, in hard times up to 5. Once losses triggered, outside .24 → less income, more starvation,持续 losses. Death spiral. Perhaps remove losses rule or set moderate .5. Low store/income similarly .32 can death spiral. Better ensure foraging high under low income, unless famine conserve. Since condition low store & low income in famine, outside .32 saves food but food income crumbs. Yet repeated can keep low. For survival, okay. But losses should not heavily cut. Set losses >2 outside .48 for 10, just emergency.\\n\\nHungry larvae rule priority means if many brood, cut outside to .36. Can death spiral low food too. Set .46 and threshold .28. Base .66. Surplus .8. Famine low reserve low income .42 not .32. More foragers to get crumbs but higher food use. During famine, want home. .4 reasonable.\\n\\nBody cost: cheaper perhaps speed .6 scent .8 sense .65. Starting numbers more than original. Food throughput per ant lower but numbers higher. Scent .8 enough. Sense .65 improves acquisition. Far side might drop a bit but others gain. Alternative speed .75 scent .65 sense .65: fast, cheap trails. Speed each cost more, scent each cost more. Which yields best? Many small heaps Meadow trails not important, speed good. Far side big heaps trails important. Two routes big central heap, scent. Balanced .65,.9,.65.\\n\\nPerhaps old age share improved by less starvation. More population from cheap body. Name.\\n\\nRules:\\n1 losses > 1.5 outside .45 for 10 (safety without collapse)\\n2 hungry_larvae > .28 outside .46 for 10\\n3 store_per_ant < .4 & income_per_ant < .55 outside .4 for 15 (famine conserve)\\n4 store_per_ant > .9 & income_per_ant > .8 outside .78 for 10\\nstart .64\\n\\nOrdering issue high surplus rarely because store per ant usually 0.1-3.5, income 0.1-4.4. Fine.\\n\\nPerhaps hungry larvae > .2 frequent. At baseline .64 home 36%, vs original .58 home42. Nursing shortage more likely. Rule .46 gives54% nurses, adequate. Good.\\n\\nRules with losses priority can override larvae; .45 similar.\\n\\nCould omit losses entirely to avoid death spiral, but survival watched important. Keep threshold >1.5, .42. If high losses due to Two routes gap closure, .42 temporary, not .24. Fine.\\n\\nUse for 10 to avoid stale.\\n\\nBody speed .62 scent .9 sense .7. Costs perhaps original body 95? This body cheaper. More adults.\\n\\nMake sure numbers valid, JSON only. Could choose baseline .68 and rules. Which average likely >1000? Should estimate. +8-10% foraging might increase food ~10%, nursing loss modest. Original deficit 3.7%, likely enough. Body cost savings boost adults. Two routes gains from less conservative losses. Could reach >1000.\\n\\nPotential high outside leads more starvation and lower adult count. But larvae rule and losses moderate.\\n\\nFeast/famine: surplus .78 during feast; low .4 famine. Great. Meadow high .68 with small heaps. Far side .78 after trail income. Two routes .78 early central heap, gap closure losses temporary .45 then recover. Good.\\n\\nSet start .66. high .8. Loss .44. Larvae .48. Low .38. I want avoid conservative. Famine low .38 appropriate.\\n\\nOld age death share: premature starvation minimized by emergency.\\n\\nPerhaps body scent 1.0 for far side and two routes. Cost tradeoff. .9 okay.\\n\\nRespond.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"I need improve strategy based practice. I'll output JSON only. Should analyze simulator dynamics, optimize. Original average 963 below default 1000. Should adjust. I have worlds scores. Far side good 1049, feast 984, Meadow 927, Two routes 891. Likely outside too low or body expensive. Should infer mechanics. I can design stronger strategy. Should consider goal food, adult average, old age. Watched outlive. Default body 100 adults 200 food. My body speed .68 scent1.15 sense .5 costs perhaps ~? Fewer starting ants. High foraging start .58; rules cause .36 if larvae hungry >.2 often; .74 when store/income high. Low rule both rare. Why low Meadow/two routes? Food nearby small heaps meadow, trails less valuable, more foragers might help; two routes near gap closes, losses? Could be high speed/scent cost and insufficient adults. Should choose cheaper body and higher outside. Default likely body speed .5 scent 1 sense .5 outside .5? My original cost higher means fewer adults. Food score perhaps dominated. Scores ~ food and population combined. Should use dynamic outside efficiently.\\n\\nI have one revision. Should maximize expected. Think typical challenge AI_ANT generated, optimization. Should derive likely cost formula. Body defaults perhaps speed .5 scent1 sense .5. My slight speed + scent cost = fewer adults, not enough benefit. Far side benefits scent/speed. Meadow/two routes suffer. Could lower scent .8, speed .6, sense .65 to detect food better. Or keep strong trail. Rule hungry_larvae >.2 setting .36 might excessively reduce foragers. Larvae hungry usually 0 to .7; if food abundant queen lays many eggs, nurse shortage. Should nurse enough but .36 outside means 64% nurse, likely too many. At .58 42% home; adequate usually. Lower outside worsens income and food. Hungry larvae can be managed .45 or .48 rather than .36. Losses .24 too low long 20 sec, could starve. Famine need outside perhaps high to find crumbs? Ants outside hungry twice fast, meals expensive. When no food, keeping home saves food but foragers needed. Low store and income at .32 sensible.\\n\\nGoal adult average: nurses important to prevent larvae death. But ants outside when hungry return, eat. Food stored more eggs. Could use hungry larvae threshold .3 and outside .44. Increase baseline .65. High income/store .78. Loss .3. Body perhaps .62 speed .9 scent .55 sense. Start more ants, maintain trails. Sense distance useful for discovery and open world, cheap. Scent 1.15 perhaps too expensive. Stronger trails vital Far side big heaps and Two routes central big heap, but score Two routes low perhaps dynamic not enough exploitation before gap closure. Speed helps trips. Higher sense helps find far food? \\\"notices food and scent from farther away\\\", cheap, perhaps .8 valuable. Set speed .65 scent .9 sense .8. Cost perhaps roughly default +.05? Starting 95. Foraging more.\\n\\nCould go aggressive .75 outside baseline; typical optimal outside around .65-.75. Nurses only needed for larvae. More outside more food, more adults. But hungry twice fast, expensive. At home ants still nurse. Food per ant high triggers queen laying many eggs, more larvae and need nurses. Rule can balance.\\n\\nI need respond only JSON. Should decide robust thresholds.\\n\\nOriginal scores: Meadow 927, Far side 1049, Two routes 891, Feast 984. Aggressiveness can improve meadow/two routes. Two routes losses when gap closes? Ants stuck far route perhaps die before old age, losses rule cuts outside. That's bad because should forage near small heaps after closure. Rule losses >.75 drops .24 for 20 sec repeatedly, locking at low outside during starvation. That likely explains low Two routes and Meadow? losses normally 0, in hard times up to 5. Once losses triggered, outside .24 → less income, more starvation,持续 losses. Death spiral. Perhaps remove losses rule or set moderate .5. Low store/income similarly .32 can death spiral. Better ensure foraging high under low income, unless famine conserve. Since condition low store & low income in famine, outside .32 saves food but food income crumbs. Yet repeated can keep low. For survival, okay. But losses should not heavily cut. Set losses >2 outside .48 for 10, just emergency.\\n\\nHungry larvae rule priority means if many brood, cut outside to .36. Can death spiral low food too. Set .46 and threshold .28. Base .66. Surplus .8. Famine low reserve low income .42 not .32. More foragers to get crumbs but higher food use. During famine, want home. .4 reasonable.\\n\\nBody cost: cheaper perhaps speed .6 scent .8 sense .65. Starting numbers more than original. Food throughput per ant lower but numbers higher. Scent .8 enough. Sense .65 improves acquisition. Far side might drop a bit but others gain. Alternative speed .75 scent .65 sense .65: fast, cheap trails. Speed each cost more, scent each cost more. Which yields best? Many small heaps Meadow trails not important, speed good. Far side big heaps trails important. Two routes big central heap, scent. Balanced .65,.9,.65.\\n\\nPerhaps old age share improved by less starvation. More population from cheap body. Name.\\n\\nRules:\\n1 losses > 1.5 outside .45 for 10 (safety without collapse)\\n2 hungry_larvae > .28 outside .46 for 10\\n3 store_per_ant < .4 & income_per_ant < .55 outside .4 for 15 (famine conserve)\\n4 store_per_ant > .9 & income_per_ant > .8 outside .78 for 10\\nstart .64\\n\\nOrdering issue high surplus rarely because store per ant usually 0.1-3.5, income 0.1-4.4. Fine.\\n\\nPerhaps hungry larvae > .2 frequent. At baseline .64 home 36%, vs original .58 home42. Nursing shortage more likely. Rule .46 gives54% nurses, adequate. Good.\\n\\nRules with losses priority can override larvae; .45 similar.\\n\\nCould omit losses entirely to avoid death spiral, but survival watched important. Keep threshold >1.5, .42. If high losses due to Two routes gap closure, .42 temporary, not .24. Fine.\\n\\nUse for 10 to avoid stale.\\n\\nBody speed .62 scent .9 sense .7. Costs perhaps original body 95? This body cheaper. More adults.\\n\\nMake sure numbers valid, JSON only. Could choose baseline .68 and rules. Which average likely >1000? Should estimate. +8-10% foraging might increase food ~10%, nursing loss modest. Original deficit 3.7%, likely enough. Body cost savings boost adults. Two routes gains from less conservative losses. Could reach >1000.\\n\\nPotential high outside leads more starvation and lower adult count. But larvae rule and losses moderate.\\n\\nFeast/famine: surplus .78 during feast; low .4 famine. Great. Meadow high .68 with small heaps. Far side .78 after trail income. Two routes .78 early central heap, gap closure losses temporary .45 then recover. Good.\\n\\nSet start .66. high .8. Loss .44. Larvae .48. Low .38. I want avoid conservative. Famine low .38 appropriate.\\n\\nOld age death share: premature starvation minimized by emergency.\\n\\nPerhaps body scent 1.0 for far side and two routes. Cost tradeoff. .9 okay.\\n\\nRespond.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1789,\"completion_tokens\":1976,\"total_tokens\":3765,\"cost\":0.014286801,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1280,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.014286801,\"upstream_inference_prompt_cost\":0.000707729,\"upstream_inference_completions_cost\":0.013579072},\"completion_tokens_details\":{\"reasoning_tokens\":1621,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T02:46:02.161Z",
+   "costUsd": 0.0163447,
+   "durationMs": 9219,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 2,
+ "shown": {
+  "practice": 962.7490062645076,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 927. Far side: 1049. Two routes: 891. Feast and famine: 984. Average: 963.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 944.7392270308634,
+ "practiceWorlds": {
+  "meadow": 857.1576075880294,
+  "far-side": 1078.2852283142788,
+  "two-routes": 902.1479236517574,
+  "feast": 941.3661485693887
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

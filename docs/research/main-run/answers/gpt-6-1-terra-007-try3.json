@@ -1,0 +1,93 @@
+{
+ "name": "gpt-6-1-terra",
+ "answer": 7,
+ "status": "reply",
+ "modelAsked": "openai/gpt-6.1-terra",
+ "modelReported": "openai/gpt-6.1-terra",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T02:52:03.457Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2130,
+ "tokensOut": 430,
+ "price": {
+  "inPerMillion": 1,
+  "outPerMillion": 5
+ },
+ "costUsd": 0.00428,
+ "costIsUpperBound": false,
+ "durationMs": 3337,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798771923-Aa2oPfe1FyPyqLcoBGuw\",\"object\":\"chat.completion\",\"created\":1798771923,\"model\":\"openai/gpt-6.1-terra\",\"provider\":\"Azure\",\"system_fingerprint\":null,\"service_tier\":\"default\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"completed\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"Trail and forage\\\",\\n  \\\"body\\\": {\\n    \\\"speed\\\": 0.6,\\n    \\\"scent\\\": 0.8,\\n    \\\"sense_distance\\\": 0.8\\n  },\\n  \\\"start\\\": {\\n    \\\"outside\\\": 0.6\\n  },\\n  \\\"nest\\\": [\\n    {\\n      \\\"if\\\": [\\\"losses > 1.5\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.3 },\\n      \\\"for\\\": 15,\\n      \\\"why\\\": \\\"Reduce exposure when adults are dying prematurely.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"hungry_larvae > 0.2\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.35 },\\n      \\\"for\\\": 15,\\n      \\\"why\\\": \\\"Keep returning ants home to nurse waiting larvae.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"store_per_ant < 0.8\\\", \\\"income_per_ant > 0.8\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.75 },\\n      \\\"for\\\": 10,\\n      \\\"why\\\": \\\"Increase collection when stores are low and food is available.\\\"\\n    },\\n    {\\n      \\\"if\\\": [\\\"store_per_ant < 0.8\\\", \\\"income_per_ant < 0.8\\\"],\\n      \\\"do\\\": { \\\"outside\\\": 0.5 },\\n      \\\"for\\\": 10,\\n      \\\"why\\\": \\\"Limit exposure while retaining a search force.\\\"\\n    }\\n  ],\\n  \\\"why\\\": \\\"A moderate-cost body combines detection and trail following, while rules protect nurses and adjust foraging to food availability.\\\"\\n}\",\"refusal\":null,\"reasoning\":null,\"reasoning_details\":[{\"type\":\"reasoning.encrypted\",\"data\":\"[cut: 2883 characters, SHA-256 eb43beed3478d81f3e7a567a164f30b4c7b27264fd7a623bcc25679bf8e81520]\",\"format\":\"azure-openai-responses-v1\",\"id\":\"rs_0d737d6a5e863d9c016b3714d4734087d18c548948fe64d043\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2130,\"completion_tokens\":430,\"total_tokens\":2560,\"cost\":0.00278135,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1692,\"cache_write_tokens\":435,\"audio_tokens\":0,\"video_tokens\":0,\"cache_write_tokens_details\":{\"ttl_12h_tokens\":0,\"ttl_30m_tokens\":435}},\"cost_details\":{\"upstream_inference_cost\":0.00278135,\"upstream_inference_prompt_cost\":0.00063135,\"upstream_inference_completions_cost\":0.00215},\"completion_tokens_details\":{\"reasoning_tokens\":91,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T02:52:03.457Z",
+   "costUsd": 0.00428,
+   "durationMs": 3337,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 3,
+ "shown": {
+  "practice": 972.936375452905,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 979. Far side: 1097. Two routes: 777. Feast and famine: 1039. Average: 973.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 969.5239635220724,
+ "practiceWorlds": {
+  "meadow": 946.7867958977695,
+  "far-side": 1078.0149243739759,
+  "two-routes": 836.7542347342056,
+  "feast": 1016.5398990823396
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

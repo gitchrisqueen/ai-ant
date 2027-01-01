@@ -1,5 +1,7 @@
 # The main run of the benchmark: the plan
 
+**The run is done. [The result](main-run.md).** This plan stays as it was before the scores.
+
 Written on 2026-12-31 (UTC), before the first answer of the main run. It is the plan for
 [issue 105](https://github.com/gitchrisqueen/ai-ant/issues/105). The three claims and their lines are those of
 [the benchmark plan](benchmark-plan.md). They are not changed here.
@@ -369,7 +371,8 @@ tries, the check of the cost, the file for `verdict`, and the copy for the repos
 - **A model that is no longer offered**, or a service that would keep the text, is not noticed by the tools. The maintainer
   takes the model out by hand, and names the reserve on issue 105.
 
-There is no command yet for the numbers under [Also seen](#also-seen), apart from `compare.mjs`. They decide nothing.
+The numbers under [Also seen](#also-seen) come from `compare.mjs` and, since the result, from [`main-run-seen.mjs`](main-run-seen.mjs).
+They decide nothing.
 
 The file for `verdict`, shortened:
 

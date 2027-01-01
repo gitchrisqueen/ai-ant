@@ -1,0 +1,45 @@
+{
+ "name": "glm-5-4",
+ "answer": 5,
+ "status": "reply",
+ "modelAsked": "z-ai/glm-5.4",
+ "modelReported": "z-ai/glm-5.4",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:18:01.343Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1255,
+ "tokensOut": 338,
+ "price": {
+  "inPerMillion": 1.4,
+  "outPerMillion": 4.4
+ },
+ "costUsd": 0.0032441999999999996,
+ "costIsUpperBound": false,
+ "durationMs": 1713,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798766281-GxlbDsYmtGbcfSYdHsxJ\",\"object\":\"chat.completion\",\"created\":1798766281,\"model\":\"z-ai/glm-5.4\",\"provider\":\"Friendli\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"steady-harvesters\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.6, \\\"scent\\\": 1.2, \\\"sense_distance\\\": 0.6 },\\n  \\\"start\\\": { \\\"outside\\\": 0.55 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.3\\\"], \\\"do\\\": { \\\"outside\\\": 0.35 }, \\\"for\\\": 15, \\\"why\\\": \\\"Bring ants home to nurse larvae so they survive and grow the colony.\\\" },\\n    { \\\"if\\\": [\\\"store_per_ant < 0.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.7 }, \\\"for\\\": 20, \\\"why\\\": \\\"Food is low, so more ants must search to avoid starvation.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant > 2.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.45 }, \\\"for\\\": 20, \\\"why\\\": \\\"Plenty of income lets more ants stay home nursing and saving meals.\\\" },\\n    { \\\"if\\\": [\\\"losses > 2\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 25, \\\"why\\\": \\\"Heavy losses outside mean danger, so keep more ants safe at home.\\\" }\\n  ],\\n  \\\"why\\\": \\\"A moderate-speed, good-scent body finds food reliably without costing too much, while rules pull ants in to nurse larvae or avoid danger and push them out when food runs short.\\\"\\n}\",\"refusal\":null,\"reasoning\":\"Balanced strategy: moderate speed, strong scent, rules for hungry larvae and low food.\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"Balanced strategy: moderate speed, strong scent, rules for hungry larvae and low food.\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":1255,\"completion_tokens\":338,\"total_tokens\":1593,\"cost\":0.00275757,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.00275757,\"upstream_inference_prompt_cost\":0.00149345,\"upstream_inference_completions_cost\":0.00126412},\"completion_tokens_details\":{\"reasoning_tokens\":18,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:18:01.343Z",
+   "costUsd": 0.0032441999999999996,
+   "durationMs": 1713,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ]
+}

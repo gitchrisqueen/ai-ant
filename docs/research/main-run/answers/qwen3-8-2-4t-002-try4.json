@@ -1,0 +1,93 @@
+{
+ "name": "qwen3-8-2-4t",
+ "answer": 2,
+ "status": "reply",
+ "modelAsked": "qwen/qwen3.8-2.4t-a95b",
+ "modelReported": "qwen/qwen3.8-2.4t-a95b",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:58:05.181Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2483,
+ "tokensOut": 880,
+ "price": {
+  "inPerMillion": 2,
+  "outPerMillion": 6
+ },
+ "costUsd": 0.010246,
+ "costIsUpperBound": false,
+ "durationMs": 9076,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n\n         \n{\"id\":\"gen-1798768685-HMVwj8dT0xVxMbr411PB\",\"object\":\"chat.completion\",\"created\":1798768685,\"model\":\"qwen/qwen3.8-2.4t-a95b\",\"provider\":\"Fireworks\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"trailblazers\\\",\\\"body\\\":{\\\"speed\\\":0.6,\\\"scent\\\":1.2,\\\"sense_distance\\\":0.6},\\\"start\\\":{\\\"outside\\\":0.55},\\\"nest\\\":[{\\\"if\\\":[\\\"hungry_larvae > 0.4\\\"],\\\"do\\\":{\\\"outside\\\":0.3},\\\"for\\\":15,\\\"why\\\":\\\"Starving larvae need nurses to preserve future workforce\\\"},{\\\"if\\\":[\\\"income_per_ant < 0.5\\\"],\\\"do\\\":{\\\"outside\\\":0.75},\\\"for\\\":20,\\\"why\\\":\\\"Income collapsed, likely gap closed; flood explorers to find new route\\\"},{\\\"if\\\":[\\\"income_per_ant > 1.5\\\"],\\\"do\\\":{\\\"outside\\\":0.7},\\\"for\\\":10,\\\"why\\\":\\\"Food flowing; push more foragers to exploit it\\\"},{\\\"if\\\":[\\\"store_per_ant < 0.5\\\"],\\\"do\\\":{\\\"outside\\\":0.35},\\\"for\\\":15,\\\"why\\\":\\\"Low stores mean famine; conserve energy inside\\\"}],\\\"why\\\":\\\"Higher speed and sense help ants find the far gap when the near one closes in Two routes. Aggressive exploration on income drop is key to recovering from route changes.\\\"}\",\"refusal\":null,\"reasoning\":\"The average improved from 1004 to 1013. The weak point is still Two routes at 892. Let me think about what's happening there.\\n\\nTwo routes: walls stand between the nests, with one big heap in the middle. There is a near gap and a far gap. After 80 to 120 seconds the near gap closes. Near the nest there are only small heaps.\\n\\nThe problem is likely that when the near gap closes, ants are stuck on the wrong side or can't find the far gap. Higher sense_distance might help them find the far gap. Also, when income drops, we need to send more ants out to explore.\\n\\nLet me think about what might help Two routes specifically:\\n1. Higher sense_distance so ants can detect the far gap or food through it\\n2. When income drops (gap closed), push more ants outside to explore and find the far gap\\n3. Maybe higher speed helps ants cover more ground to find the far gap\\n\\nLet me also think about the other worlds:\\n- Meadow: 1018 - decent, small heaps around nest, new ones appear every 8s\\n- Far side: 1048 - good, big heaps on one edge\\n- Feast and famine: 1093 - good, cycles of plenty and scarcity\\n\\nFor Two routes, the key challenge is adapting when the near gap closes. I should:\\n- Increase sense_distance to help find the far gap\\n- Have a rule that when income drops significantly, increase outside to send explorers\\n- Maybe increase speed slightly\\n\\nLet me try:\\n- speed: 0.6 (faster helps cover ground to find far gap)\\n- scent: 1.2 (still good for trails but maybe slightly less since the route changes)\\n- sense_distance: 0.65 (helps detect food and paths from farther)\\n\\nFor rules, I want to be more aggressive about pushing ants out when income drops:\\n- When income_per_ant < 0.5, push outside to 0.75 to explore\\n- Keep the hungry larvae rule\\n- Keep the store rule\\n\\nActually, let me think more carefully. The issue with Two routes might be that:\\n1. Ants establish a trail to the near gap\\n2. Gap closes\\n3. Ants keep trying the near gap and die or waste time\\n4. They need to find the far gap\\n\\nHigher sense_distance and speed would help them find the far gap. Also, when income drops, sending MORE ants out (not fewer) would help because we need explorers to find the new route.\\n\\nLet me also reconsider the body costs. Higher speed and sense_distance cost more, meaning fewer starting ants. The default starts with 100 ants. If I make them more expensive, I might start with fewer.\\n\\nLet me try a balanced approach:\\n- speed: 0.6\\n- scent: 1.2  \\n- sense_distance: 0.6\\n\\nAnd rules that push exploration when income drops.\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"The average improved from 1004 to 1013. The weak point is still Two routes at 892. Let me think about what's happening there.\\n\\nTwo routes: walls stand between the nests, with one big heap in the middle. There is a near gap and a far gap. After 80 to 120 seconds the near gap closes. Near the nest there are only small heaps.\\n\\nThe problem is likely that when the near gap closes, ants are stuck on the wrong side or can't find the far gap. Higher sense_distance might help them find the far gap. Also, when income drops, we need to send more ants out to explore.\\n\\nLet me think about what might help Two routes specifically:\\n1. Higher sense_distance so ants can detect the far gap or food through it\\n2. When income drops (gap closed), push more ants outside to explore and find the far gap\\n3. Maybe higher speed helps ants cover more ground to find the far gap\\n\\nLet me also think about the other worlds:\\n- Meadow: 1018 - decent, small heaps around nest, new ones appear every 8s\\n- Far side: 1048 - good, big heaps on one edge\\n- Feast and famine: 1093 - good, cycles of plenty and scarcity\\n\\nFor Two routes, the key challenge is adapting when the near gap closes. I should:\\n- Increase sense_distance to help find the far gap\\n- Have a rule that when income drops significantly, increase outside to send explorers\\n- Maybe increase speed slightly\\n\\nLet me try:\\n- speed: 0.6 (faster helps cover ground to find far gap)\\n- scent: 1.2 (still good for trails but maybe slightly less since the route changes)\\n- sense_distance: 0.65 (helps detect food and paths from farther)\\n\\nFor rules, I want to be more aggressive about pushing ants out when income drops:\\n- When income_per_ant < 0.5, push outside to 0.75 to explore\\n- Keep the hungry larvae rule\\n- Keep the store rule\\n\\nActually, let me think more carefully. The issue with Two routes might be that:\\n1. Ants establish a trail to the near gap\\n2. Gap closes\\n3. Ants keep trying the near gap and die or waste time\\n4. They need to find the far gap\\n\\nHigher sense_distance and speed would help them find the far gap. Also, when income drops, sending MORE ants out (not fewer) would help because we need explorers to find the new route.\\n\\nLet me also reconsider the body costs. Higher speed and sense_distance cost more, meaning fewer starting ants. The default starts with 100 ants. If I make them more expensive, I might start with fewer.\\n\\nLet me try a balanced approach:\\n- speed: 0.6\\n- scent: 1.2  \\n- sense_distance: 0.6\\n\\nAnd rules that push exploration when income drops.\\n\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2483,\"completion_tokens\":880,\"total_tokens\":3363,\"cost\":0.00652025,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":2129,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.00652025,\"upstream_inference_prompt_cost\":0.00124025,\"upstream_inference_completions_cost\":0.00528},\"completion_tokens_details\":{\"reasoning_tokens\":643,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:58:05.181Z",
+   "costUsd": 0.010246,
+   "durationMs": 9076,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 4,
+ "shown": {
+  "practice": 1012.750383364886,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 1018. Far side: 1048. Two routes: 892. Feast and famine: 1093. Average: 1013.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 1005.6938683074377,
+ "practiceWorlds": {
+  "meadow": 994.5858675264772,
+  "far-side": 1051.3918807854566,
+  "two-routes": 906.3282050011964,
+  "feast": 1070.4695199166201
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}

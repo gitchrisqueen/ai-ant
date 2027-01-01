@@ -53,9 +53,10 @@ the model:
   still kept the old values. The note says why.
 - [All features of the world together](docs/research/bundle.md) did not make it hard enough to win with high numbers
   alone. That test missed its main line, so the Arena keeps its worlds.
-- [Can a language model write a colony's rules in advance?](docs/research/pilot.md) In a pilot, three models wrote 30
-  setups for worlds that were kept secret. The best and the worst differ by 16.5%. That is no ranking of models. The
-  [main run](docs/research/main-run-plan.md) has a plan, and it has not started.
+- [Can a language model write a colony's rules in advance?](docs/research/main-run.md) Four models gave 240 answers,
+  scored on worlds that were kept secret. We had written down three claims first, and none holds for all four models.
+  No model's first answers were shown to come close to a simple search. The report has every reply. It is no ranking of
+  models.
 - The [settings guide](docs/settings.md) says what was not measured.
 - Where real ants are known, the [research notes](docs/research/ants.md) give sources.
 

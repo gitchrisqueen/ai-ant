@@ -1,0 +1,12 @@
+The matches that were played for the main run, counted from the saved matches: one line for each match, with its processor time.
+The same colony in the same world is played once, also when two commands need it. Measured on a hot laptop on 2027-01-01.
+
+matches                    colonies x worlds    count  processor hours
+the 144 hidden worlds      327 x 144           47,088            90.64
+meal price 0.5             47 x 48              2,256             4.65
+the search for that price  490 x 4 + 20 x 8     2,120             4.32
+together                                       51,464            99.61
+the 24 practice worlds     222 x 24             5,328             3.95
+with practice                                  56,792           103.56
+
+The five tasks (times.jsonl) are not in this list. Their processor time was not measured.

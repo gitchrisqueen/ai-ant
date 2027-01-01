@@ -1,0 +1,45 @@
+{
+ "name": "glm-5-4",
+ "answer": 14,
+ "status": "reply",
+ "modelAsked": "z-ai/glm-5.4",
+ "modelReported": "z-ai/glm-5.4",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T01:23:23.703Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 1255,
+ "tokensOut": 308,
+ "price": {
+  "inPerMillion": 1.4,
+  "outPerMillion": 4.4
+ },
+ "costUsd": 0.0031122,
+ "costIsUpperBound": false,
+ "durationMs": 1731,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n{\"id\":\"gen-1798766603-00iqJAgnbFIdGZpMpDYP\",\"object\":\"chat.completion\",\"created\":1798766603,\"model\":\"z-ai/glm-5.4\",\"provider\":\"Friendli\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"format\\\": 2,\\n  \\\"name\\\": \\\"thrifty-trailers\\\",\\n  \\\"body\\\": { \\\"speed\\\": 0.55, \\\"scent\\\": 1.4, \\\"sense_distance\\\": 0.7 },\\n  \\\"start\\\": { \\\"outside\\\": 0.6 },\\n  \\\"nest\\\": [\\n    { \\\"if\\\": [\\\"store_per_ant < 0.5\\\"], \\\"do\\\": { \\\"outside\\\": 0.4 }, \\\"for\\\": 20, \\\"why\\\": \\\"Starving: keep ants home so fewer meals are eaten while foragers keep searching.\\\" },\\n    { \\\"if\\\": [\\\"hungry_larvae > 0.4\\\"], \\\"do\\\": { \\\"outside\\\": 0.3 }, \\\"for\\\": 15, \\\"why\\\": \\\"Larvae lack nurses, pull ants inside to raise more adults.\\\" },\\n    { \\\"if\\\": [\\\"losses > 2\\\"], \\\"do\\\": { \\\"outside\\\": 0.35 }, \\\"for\\\": 15, \\\"why\\\": \\\"Dying outside, reduce exposure.\\\" },\\n    { \\\"if\\\": [\\\"income_per_ant > 2\\\"], \\\"do\\\": { \\\"outside\\\": 0.7 }, \\\"for\\\": 25, \\\"why\\\": \\\"Food is flowing, keep many trips going while it lasts.\\\" }\\n  ],\\n  \\\"why\\\": \\\"A moderately fast, strong-scenting body finds food reliably and shares it, while rules keep the colony alive in famine and push harvesting in boom times.\\\"\\n}\",\"refusal\":null,\"reasoning\":null}}],\"usage\":{\"prompt_tokens\":1255,\"completion_tokens\":308,\"total_tokens\":1563,\"cost\":0.001467066,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1216,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.001467066,\"upstream_inference_prompt_cost\":0.000315146,\"upstream_inference_completions_cost\":0.00115192},\"completion_tokens_details\":{\"reasoning_tokens\":0,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T01:23:23.703Z",
+   "costUsd": 0.0031122,
+   "durationMs": 1731,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ]
+}

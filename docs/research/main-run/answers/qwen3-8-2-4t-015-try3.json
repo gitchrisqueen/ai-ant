@@ -1,0 +1,93 @@
+{
+ "name": "qwen3-8-2-4t",
+ "answer": 15,
+ "status": "reply",
+ "modelAsked": "qwen/qwen3.8-2.4t-a95b",
+ "modelReported": "qwen/qwen3.8-2.4t-a95b",
+ "modelMismatch": false,
+ "dateUtc": "2027-01-01T04:24:55.791Z",
+ "request": {
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "maxOutput": 16000,
+  "limitField": "max_tokens",
+  "stream": false,
+  "timeoutSeconds": 600,
+  "effort": "low"
+ },
+ "textFile": "web/strategy-rules.txt",
+ "textSha256": "d67e18036f9d0a44f7e904f0084b25679fe3da22961e922d9bc3b6b714069f96",
+ "tokensIn": 2133,
+ "tokensOut": 1194,
+ "price": {
+  "inPerMillion": 2,
+  "outPerMillion": 6
+ },
+ "costUsd": 0.01143,
+ "costIsUpperBound": false,
+ "durationMs": 6138,
+ "finishReason": "stop",
+ "accepted": true,
+ "checkerMessage": "accepted",
+ "fenced": false,
+ "keyRemoved": false,
+ "rawReply": "\n         \n\n         \n{\"id\":\"gen-1798777495-gJfDEUoffDYTZY8Knltr\",\"object\":\"chat.completion\",\"created\":1798777495,\"model\":\"qwen/qwen3.8-2.4t-a95b\",\"provider\":\"Fireworks\",\"system_fingerprint\":null,\"service_tier\":null,\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"format\\\":2,\\\"name\\\":\\\"trail-blazer\\\",\\\"body\\\":{\\\"speed\\\":0.5,\\\"scent\\\":1.5,\\\"sense_distance\\\":0.55},\\\"start\\\":{\\\"outside\\\":0.5},\\\"nest\\\":[{\\\"if\\\":[\\\"hungry_larvae > 0.45\\\"],\\\"do\\\":{\\\"outside\\\":0.25},\\\"for\\\":15,\\\"why\\\":\\\"Larvae starving; pull foragers home to nurse before they die.\\\"},{\\\"if\\\":[\\\"store_per_ant < 0.35\\\"],\\\"do\\\":{\\\"outside\\\":0.7},\\\"for\\\":10,\\\"why\\\":\\\"Reserves nearly empty; maximize foraging to avoid starvation.\\\"},{\\\"if\\\":[\\\"income_per_ant > 2.2\\\"],\\\"do\\\":{\\\"outside\\\":0.6},\\\"for\\\":10,\\\"why\\\":\\\"Strong food flow; add foragers to exploit the trail.\\\"},{\\\"if\\\":[\\\"losses > 2.5\\\"],\\\"do\\\":{\\\"outside\\\":0.3},\\\"for\\\":20,\\\"why\\\":\\\"Adults dying early; conserve population by keeping them home.\\\"}],\\\"why\\\":\\\"Very strong scent trails let fewer ants coordinate effectively across all worlds. Higher sense distance helps find trails and food. Rules balance nursing, foraging urgency, exploitation, and survival.\\\"}\",\"refusal\":null,\"reasoning\":\"The current strategy scored an average of 1112. Let me think about how to improve it.\\n\\nCurrent body: speed 0.5, scent 1.1, sense_distance 0.4\\nCurrent start outside: 0.55\\n\\nLet me think about what could be improved:\\n\\n1. Two routes scored lowest (1025). This world has walls with gaps, and the near gap closes after 80-120 seconds. Maybe higher sense_distance would help ants find the gaps and food sources.\\n\\n2. Meadow scored 1079 - many small heaps around each nest. Higher speed might help make more trips to nearby food.\\n\\n3. Far side scored 1177 - big heaps along one edge. Scent trails are probably very helpful here.\\n\\n4. Feast and famine scored 1166 - cycles of plenty and scarcity. Need to be adaptive.\\n\\nLet me think about adjustments:\\n\\n- Speed: Increasing speed means more trips but higher cost per ant. With 100 default ants and 200 starting food, I need to balance. Maybe 0.6 for faster trips.\\n- Scent: 1.1 seems good for trail coordination. Maybe push to 1.2-1.3 for better trail following.\\n- Sense_distance: 0.4 might be too low, especially for Two routes where finding gaps matters. Maybe 0.5.\\n- Outside: Starting at 0.55 seems reasonable. \\n\\nFor rules:\\n- The hungry_larvae rule at 0.5 threshold seems good\\n- store_per_ant < 0.4 for emergency foraging\\n- losses > 2 for protection\\n- income_per_ant > 2.0 for exploitation\\n\\nLet me try:\\n- Higher scent (1.3) for better trail coordination across all worlds\\n- Slightly higher speed (0.6) for more trips\\n- Slightly higher sense_distance (0.5) to help find food and trails\\n- Keep outside at 0.55 as base\\n\\nActually, let me think more carefully. The cost of each ant matters. Higher stats mean fewer starting ants. The default body gives 100 ants with 200 food. If I increase stats, I get fewer ants.\\n\\nSpeed 0.5, scent 1.1, sense_distance 0.4 gave 1112 average.\\n\\nLet me try being a bit more conservative on body costs but smarter with rules. Or maybe push scent higher since trail coordination is key across all worlds.\\n\\nLet me try:\\n- speed: 0.45 (slightly cheaper, still decent)\\n- scent: 1.4 (much stronger trails, key for coordination)\\n- sense_distance: 0.5 (better at finding food and following trails)\\n\\nWith rules:\\n- Start outside: 0.6 (more foragers by default since scent is strong)\\n- Hungry larvae > 0.4: pull back to 0.25 (more aggressive nursing)\\n- store_per_ant < 0.5: push to 0.75 (more aggressive foraging when low)\\n- income_per_ant > 2.5: push to 0.65 (capitalize on good finds)\\n- losses > 3: pull to 0.3 (protect adults)\\n\\nActually, let me think about this differently. The key insight is that scent trails are the main coordination mechanism. Higher scent means fewer ants needed to establish good trails. This could be very efficient.\\n\\nLet me try a different approach:\\n- speed: 0.5 (balanced)\\n- scent: 1.5 (very strong trails - fewer ants needed to maintain paths)\\n- sense_distance: 0.55 (notice trails and food from farther)\\n\\nThis means fewer starting ants but each one is more effective at trail-laying.\\n\\nRules:\\n- Start: 0.5 outside\\n- If hungry_larvae > 0.45, go to 0.25 for 15s\\n- If store_per_ant < 0.35, go to 0.7 for 10s  \\n- If income_per_ant > 2.2, go to 0.6 for 10s\\n- If losses > 2.5, go to 0.3 for 20s\\n\\nLet me go with this approach.\\n\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"The current strategy scored an average of 1112. Let me think about how to improve it.\\n\\nCurrent body: speed 0.5, scent 1.1, sense_distance 0.4\\nCurrent start outside: 0.55\\n\\nLet me think about what could be improved:\\n\\n1. Two routes scored lowest (1025). This world has walls with gaps, and the near gap closes after 80-120 seconds. Maybe higher sense_distance would help ants find the gaps and food sources.\\n\\n2. Meadow scored 1079 - many small heaps around each nest. Higher speed might help make more trips to nearby food.\\n\\n3. Far side scored 1177 - big heaps along one edge. Scent trails are probably very helpful here.\\n\\n4. Feast and famine scored 1166 - cycles of plenty and scarcity. Need to be adaptive.\\n\\nLet me think about adjustments:\\n\\n- Speed: Increasing speed means more trips but higher cost per ant. With 100 default ants and 200 starting food, I need to balance. Maybe 0.6 for faster trips.\\n- Scent: 1.1 seems good for trail coordination. Maybe push to 1.2-1.3 for better trail following.\\n- Sense_distance: 0.4 might be too low, especially for Two routes where finding gaps matters. Maybe 0.5.\\n- Outside: Starting at 0.55 seems reasonable. \\n\\nFor rules:\\n- The hungry_larvae rule at 0.5 threshold seems good\\n- store_per_ant < 0.4 for emergency foraging\\n- losses > 2 for protection\\n- income_per_ant > 2.0 for exploitation\\n\\nLet me try:\\n- Higher scent (1.3) for better trail coordination across all worlds\\n- Slightly higher speed (0.6) for more trips\\n- Slightly higher sense_distance (0.5) to help find food and trails\\n- Keep outside at 0.55 as base\\n\\nActually, let me think more carefully. The cost of each ant matters. Higher stats mean fewer starting ants. The default body gives 100 ants with 200 food. If I increase stats, I get fewer ants.\\n\\nSpeed 0.5, scent 1.1, sense_distance 0.4 gave 1112 average.\\n\\nLet me try being a bit more conservative on body costs but smarter with rules. Or maybe push scent higher since trail coordination is key across all worlds.\\n\\nLet me try:\\n- speed: 0.45 (slightly cheaper, still decent)\\n- scent: 1.4 (much stronger trails, key for coordination)\\n- sense_distance: 0.5 (better at finding food and following trails)\\n\\nWith rules:\\n- Start outside: 0.6 (more foragers by default since scent is strong)\\n- Hungry larvae > 0.4: pull back to 0.25 (more aggressive nursing)\\n- store_per_ant < 0.5: push to 0.75 (more aggressive foraging when low)\\n- income_per_ant > 2.5: push to 0.65 (capitalize on good finds)\\n- losses > 3: pull to 0.3 (protect adults)\\n\\nActually, let me think about this differently. The key insight is that scent trails are the main coordination mechanism. Higher scent means fewer ants needed to establish good trails. This could be very efficient.\\n\\nLet me try a different approach:\\n- speed: 0.5 (balanced)\\n- scent: 1.5 (very strong trails - fewer ants needed to maintain paths)\\n- sense_distance: 0.55 (notice trails and food from farther)\\n\\nThis means fewer starting ants but each one is more effective at trail-laying.\\n\\nRules:\\n- Start: 0.5 outside\\n- If hungry_larvae > 0.45, go to 0.25 for 15s\\n- If store_per_ant < 0.35, go to 0.7 for 10s  \\n- If income_per_ant > 2.2, go to 0.6 for 10s\\n- If losses > 2.5, go to 0.3 for 20s\\n\\nLet me go with this approach.\\n\",\"format\":\"unknown\",\"index\":0}]}}],\"usage\":{\"prompt_tokens\":2133,\"completion_tokens\":1194,\"total_tokens\":3327,\"cost\":0.0083325,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":1770,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.0083325,\"upstream_inference_prompt_cost\":0.0011685,\"upstream_inference_completions_cost\":0.007164},\"completion_tokens_details\":{\"reasoning_tokens\":945,\"image_tokens\":0,\"audio_tokens\":0}}}",
+ "attempts": [
+  {
+   "try": 1,
+   "dateUtc": "2027-01-01T04:24:55.791Z",
+   "costUsd": 0.01143,
+   "durationMs": 6138,
+   "status": "reply",
+   "http": 200,
+   "keyRemoved": false
+  }
+ ],
+ "try": 3,
+ "shown": {
+  "practice": 1111.733079064401,
+  "message": "Your setup played 24 practice rounds, six in each world. A default colony gets about 1,000. More is better.\nMeadow: 1079. Far side: 1177. Two routes: 1025. Feast and famine: 1166. Average: 1112.\nYou may answer again. Of all your answers, the one with the best average counts.\nReply with one JSON object and nothing else."
+ },
+ "practice": 1027.1410490257292,
+ "practiceWorlds": {
+  "meadow": 1053.06233748224,
+  "far-side": 1070.9423607702877,
+  "two-routes": 912.5062437937022,
+  "feast": 1072.0532540566876
+ },
+ "practiceFingerprint": "fe516212910fbcf4ac86fbc708dd7233e9cf9e3dce2661aeb3248b133104b6e6",
+ "practiceSeeds": {
+  "meadow": [
+   4117126806,
+   2875043624,
+   2691635140,
+   3441628381,
+   677268501,
+   4036884208
+  ],
+  "far-side": [
+   2212944004,
+   933979314,
+   3486823709,
+   863589269,
+   1032440756,
+   3166661286
+  ],
+  "two-routes": [
+   1481147206,
+   2419110951,
+   1133261117,
+   15191930,
+   3314136493,
+   2141397325
+  ],
+  "feast": [
+   4067258006,
+   3974894049,
+   745512977,
+   3430323396,
+   2868910773,
+   51904367
+  ]
+ },
+ "engineSha256": "39acf5011897e2d8fbd7b72437f8c4865afd846768641364b58e3f8ab4e0e886"
+}
