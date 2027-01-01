@@ -111,7 +111,8 @@ export function createHarvest(doc, { swap, restart }) {
      * 2 the second, 0 none) by thing and by ant, or nothing while there is one food.
      */
     look(world, { colonies, alive, nests, tick, worldEpoch, thingsBuf, thingCount, antsBuf, antCount }) {
-      const found = world.readHarvest(0, read) ? read[7] : 0;
+      // The world of a watched Arena match has no such read: it has one food
+      const found = world.readHarvest?.(0, read) ? read[7] : 0;
       if (worldEpoch !== epoch) note = "";
       if (worldEpoch !== epoch || found !== mode) {
         reply(note);
