@@ -1,0 +1,31 @@
+{
+  "what": "The calls of the stopped first start of the main run, and the calls that tried the thinking setting. None was scored.",
+  "billedUsdInAll": 0.448868,
+  "calls": [
+    {"part": "first start, no setting", "model": "z-ai/glm-5.4", "service": "Venice", "tokensIn": 1255, "tokensOut": 8480, "thinking": 8113, "finishReason": "stop", "replyCharacters": 1146, "billedUsd": 0.039069},
+    {"part": "first start, no setting", "model": "z-ai/glm-5.4", "service": "Wafer", "tokensIn": 1255, "tokensOut": 12365, "thinking": 12001, "finishReason": "stop", "replyCharacters": 1162, "billedUsd": 0.050966},
+    {"part": "first start, no setting", "model": "openai/gpt-6.1-terra", "service": "Azure", "tokensIn": 1249, "tokensOut": 829, "thinking": 485, "finishReason": "stop", "replyCharacters": 1072, "billedUsd": 0.0057055},
+    {"part": "first start, no setting", "model": "openai/gpt-6.1-terra", "service": "Azure", "tokensIn": 1249, "tokensOut": 810, "thinking": 468, "finishReason": "stop", "replyCharacters": 1064, "billedUsd": 0.0041153},
+    {"part": "first start, no setting", "model": "mistralai/mistral-large-4-0", "service": "Mistral", "tokensIn": 1284, "tokensOut": 16000, "thinking": 15999, "finishReason": "length", "replyCharacters": 0, "billedUsd": 0.0344988},
+    {"part": "first start, no setting", "model": "mistralai/mistral-large-4-0", "service": "Mistral", "tokensIn": 1284, "tokensOut": 16000, "thinking": 15999, "finishReason": "length", "replyCharacters": 0, "billedUsd": 0.03385368},
+    {"part": "first start, no setting", "model": "qwen/qwen3.8-2.4t-a95b", "service": "Modal", "tokensIn": 1392, "tokensOut": 15579, "thinking": 13464, "finishReason": "stop", "replyCharacters": 1055, "billedUsd": 0.096258},
+    {"part": "first start, no setting", "model": "qwen/qwen3.8-2.4t-a95b", "service": "Modal", "tokensIn": 1392, "tokensOut": 16000, "thinking": 13863, "finishReason": "length", "replyCharacters": 0, "billedUsd": 0.096432},
+    {"part": "trying the setting low", "model": "z-ai/glm-5.4", "service": "Modal", "tokensIn": 1255, "tokensOut": 332, "thinking": 9, "finishReason": "stop", "replyCharacters": 930, "billedUsd": 0.0032178},
+    {"part": "trying the setting low", "model": "openai/gpt-6.1-terra", "service": "Azure", "tokensIn": 1249, "tokensOut": 493, "thinking": 142, "finishReason": "stop", "replyCharacters": 1089, "billedUsd": 0.0040255},
+    {"part": "trying the setting low", "model": "moonshotai/kimi-k3.1-pro", "service": "Particle AI", "tokensIn": 1330, "tokensOut": 907, "thinking": 574, "finishReason": "stop", "replyCharacters": 1036, "billedUsd": 0.014139608},
+    {"part": "trying the setting low", "model": "mistralai/mistral-large-4-0", "service": "Mistral", "tokensIn": 1284, "tokensOut": 16000, "thinking": 15999, "finishReason": "length", "replyCharacters": 0, "billedUsd": 0.0344988},
+    {"part": "trying the setting low", "model": "qwen/qwen3.8-2.4t-a95b", "service": "Modal", "tokensIn": 1380, "tokensOut": 4888, "thinking": 4261, "finishReason": "stop", "replyCharacters": 827, "billedUsd": 0.032088}
+  ],
+  "settingsListedAtUtc": "2027-01-01T00:49Z",
+  "settingsListedBy": "https://openrouter.ai/api/v1/models, reasoning.supported_efforts",
+  "settingsListed": {
+    "mistralai/mistral-large-4-0": ["high", "none"],
+    "z-ai/glm-5.4": ["max", "high", "low"],
+    "openai/gpt-6.1-terra": ["max", "xhigh", "high", "medium", "low", "none"],
+    "qwen/qwen3.8-2.4t-a95b": ["xhigh", "medium", "low"],
+    "moonshotai/kimi-k3.1-pro": ["max", "high", "low", "none"],
+    "anthropic/claude-sonnet-5.6": ["max", "xhigh", "high", "medium", "low"],
+    "openai/gpt-6.1-sol": ["max", "xhigh", "high", "medium", "low"],
+    "anthropic/claude-opus-5.5": ["max", "xhigh", "high", "medium", "low"]
+  }
+}

@@ -83,8 +83,11 @@ export async function tries(args, env = process.env, log = console.log) {
   if (!blind.length) throw new Error("--dir holds no blind answer of these models: run ask.mjs first");
   const limits = [...new Set(blind.map((a) => a.record.request.maxOutput))];
   if (limits.length > 1) throw new Error("the blind answers have different output limits");
+  const efforts = [...new Set(blind.map((a) => a.record.request.effort))];
+  if (efforts.length > 1) throw new Error("the blind answers have different efforts");
   o.maxOutput = limits[0];
-  checkFolder(o.dir, models, o.textSha, o.maxOutput);
+  o.effort = efforts[0];
+  checkFolder(o.dir, models, o.textSha, o.maxOutput, o.effort);
   if (blind.some((a) => a.record.textSha256 !== o.textSha)) throw new Error("the blind answers are to another text");
 
   const seeds = seedsFromKey(key, USED_SEEDS, perWorld);

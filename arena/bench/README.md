@@ -78,7 +78,9 @@ node arena/bench/ask.mjs run --models ~/models.json --answers 10 --dir ~/pilot -
 node arena/bench/ask.mjs score --dir ~/pilot --key-file ~/bench.key --hours 4.5 --out ~/pilot-scores.json
 ```
 
-The `5` is an example. There is no default for `--max-usd`. The dry run calls nothing and writes nothing.
+The `5` is an example. There is no default for `--max-usd`. `--effort low` (or `medium`, `high`) says how long a model may
+think: it sends `"reasoning": {"effort": "low"}`, as OpenRouter wants it. Without it, the service decides. A folder takes one
+effort, and the tries use the one of the blind answers. The dry run calls nothing and writes nothing.
 
 ### What it costs at most
 
@@ -92,7 +94,8 @@ The pilot is 3 models with 10 answers each. With one call for each answer, it co
 `10 x (5,648 x price in + 8,000 x price out) / 1,000,000`. With both retries on every answer it is 3 times that.
 
 Before each call the command adds what the folder already counts as spent to the most this call can cost. If that is
-above `--max-usd`, it stops with exit code 4. A call with no token count is counted at its most. So is a call that
+above `--max-usd`, it stops with exit code 4. If a service reports a cost (`usage.cost`) above tokens times price, that cost
+counts. A call with no token count is counted at its most. So is a call that
 failed, except when the service refused the request (most HTTP 4xx codes). Then it counts 0 and the run stops.
 
 ### What is stored
@@ -166,18 +169,21 @@ The scoring takes about 37 processor hours. `--shard 0/2` and `--shard 1/2` shar
 3. Ask two blind answers of each model. Then check the cost of the whole run.
 
    ```bash
-   node arena/bench/ask.mjs run --models ~/models.json --dir ~/main --answers 2 --max-output 16000 --max-usd 7 --replace-failed
-   node arena/bench/tries.mjs estimate --models ~/models.json --dir ~/main --answers 15 --max-usd 7
+   node arena/bench/ask.mjs run --models ~/models.json --dir ~/main --answers 2 --max-output 16000 --effort low \
+     --max-usd 6.55 --replace-failed
+   node arena/bench/tries.mjs estimate --models ~/models.json --dir ~/main --answers 15 --max-usd 6.55
    ```
 
-   If the cost is above 7 dollars, use 10 in place of 15 from here on.
+   `6.55` is what is left of the 7 dollars after [the stopped first start](../../docs/research/main-run-plan.md#the-change-of-2027-01-01).
+   If the cost is above it, use 10 in place of 15 from here on.
 
 4. Ask the other blind answers. Then ask the three tries.
 
    ```bash
-   node arena/bench/ask.mjs run --models ~/models.json --dir ~/main --answers 15 --max-output 16000 --max-usd 7 --replace-failed
+   node arena/bench/ask.mjs run --models ~/models.json --dir ~/main --answers 15 --max-output 16000 --effort low \
+     --max-usd 6.55 --replace-failed
    node arena/bench/tries.mjs tries --models ~/models.json --dir ~/main --practice-key-file ~/practice.key \
-     --test-fingerprint <sha256> --per-world 6 --max-usd 7
+     --test-fingerprint <sha256> --per-world 6 --max-usd 6.55
    ```
 
 5. Only now use the test key. Score all answers, then the blind answers without rules.
