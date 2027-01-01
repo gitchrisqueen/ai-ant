@@ -4,7 +4,7 @@ AI_ANT began in 2009 as a Java applet. This page says what its source shows. The
 [`legacy/`](../legacy/README.md).
 
 **The simulation in this repository does not repeat this behaviour.** It follows [its own specification](contract.md).
-An exact replay of the 2009 program is separate work, in [issue 12](https://github.com/gitchrisqueen/ai-ant/issues/12).
+An exact replay of the 2009 program is not planned, because parts of its source were not recovered. See [issue 12](https://github.com/gitchrisqueen/ai-ant/issues/12).
 
 Only part of the source is here, so this page is not the whole program. See
 [What the source does not show](#what-the-source-does-not-show).

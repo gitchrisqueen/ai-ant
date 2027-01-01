@@ -1,3 +1,5 @@
+Status on 2027-01-01: the pilot and the main run are done ([main-run.md](main-run.md)). The clocks are not part of their claims.
+
 # What the Arena should claim
 
 2026-12-31 (UTC). Measured on tuning seeds first. Then tested once on 20 new seeds: **all seven lines passed.** Two of them

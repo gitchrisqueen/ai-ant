@@ -5,7 +5,7 @@ The engine and the ant brains, written in Blood and built to `build/ant.wasm` wi
 | File | What it holds |
 |---|---|
 | `main.blood` | The WebAssembly exports listed in the [contract](../docs/contract.md) |
-| `world.blood` | World state, seeded random numbers, start settings, hash |
+| `world.blood` | World state, seeded random numbers, start settings |
 | `step.blood` | One tick: sense, move, pick up, scent, life cycle |
 | `walls.blood` | Placing a wall: where it is refused, and where ants under it go |
 | `spider.blood` | The spider: what it does, and what each ant does about it |
@@ -18,7 +18,7 @@ The engine and the ant brains, written in Blood and built to `build/ant.wasm` wi
 | `found.blood` | New colonies: a nest splits and a queen leaves with workers (key 45, off by default) |
 | `brain.blood` | Decisions, starting genes and inheritance |
 | `dig.blood` | The nest layer: ants dig tunnels (key 21, off by default) |
-| `engine_tests.blood`, `brain_tests.blood` | Unit tests |
+| `*_tests.blood` (25 files) | Unit tests, run by `./dev test` |
 | `package.blood` | Package name and the exported symbol pattern |
 
 From the repository root:

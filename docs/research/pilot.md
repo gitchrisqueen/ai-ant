@@ -1,3 +1,5 @@
+Status on 2027-01-01: the benchmark went on to [its main run](main-run.md), which is done.
+
 # The benchmark pilot: do answers differ enough?
 
 2026-12-31 (UTC). **Yes. The best and the worst of 30 answers differ by 16.5%. The line was 10%.** So the benchmark goes on

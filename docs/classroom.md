@@ -36,7 +36,7 @@ you really read, next to the number.
 ## Set up (for every experiment)
 
 1. Open **Settings** and press **1 colony**.
-2. In **Settings**, open **Environment** and drag **New food appearing** to 0.
+2. In **Settings**, open **Environment** and drag **New food appearing** to 0. Then open **Spiders** and clear **Spiders come by themselves**. Without this, a spider comes at 3:00 of simulated time, the end of each experiment.
 3. In **Settings**, type the experiment's number in **Seed**. Press **Close** at the top of **Settings**, then **Restart**.
    Under the nest picture press **Restart without digging**, then **Pause** at once. The three tests run without
    digging, so your colony then lives by the same rules.

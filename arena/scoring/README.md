@@ -25,7 +25,7 @@ It writes `season.json` (the constants), `report.md` (checks, correlations, all 
 | `rules.mjs` | Checker for entry format 2, and the interpreter for its nest rules |
 | `examples/` | Three entries in format 2 |
 
-This is a prototype. The Arena page and `arena/cli.mjs` do not use it yet.
+The page and `arena/cli.mjs` use `rules.mjs`. The refit and trial scripts are a prototype that neither uses.
 
 ## Strategies (entry format 2)
 
