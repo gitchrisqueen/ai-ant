@@ -3066,7 +3066,7 @@ async function boot() {
     parked ??= { world: living, worldTick, run, replay, history, stratHistory, lastSampleTick, colonies, paused, speed, tool, brain0: state.brain0, brain1: state.brain1 };
     switchMode("living");
     setTool("inspect");
-    Object.assign(state, { watch: { restart }, world, worldTick: 0, run: createRunLog({}), replay: null, history: [], stratHistory: [], brain0, brain1, selectedAntId: -1 });
+    Object.assign(state, { watch: { restart }, world, worldTick: 0, run: createRunLog({ keys: {} }), replay: null, history: [], stratHistory: [], brain0, brain1, selectedAntId: -1 });
     document.body.classList.add("is-watching");
     markMode();
     showColonyCount(2);
