@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cellHash, keptStones, stoneSeed, stoneShape, wallSegments,
+import { PALETTES, SPRITE_COLORS } from "./renderer.js";
+import { cellHash, keptStones, stoneColor, stoneSeed, stoneShape, stoneTint, wallSegments,
   CELL_EDGE, CELLS_X, NOTCH, SEGMENT_STRIDE, STONE } from "./walls.js";
 
 const records = (buf) => Array.from({ length: buf.length / SEGMENT_STRIDE }, (_, i) =>
@@ -46,5 +47,21 @@ test("only stones with their middle inside a wall exist, and a small wall still 
   for (const [x, y] of [[300, 300], [0, 0], [1024, 640], [517, 233]]) {
     const small = seeds(keptStones(Float32Array.of(x, y, 8), 1));
     assert.ok(small.length >= 1 && small.every(([sx, sy]) => Math.hypot(sx - x, sy - y) < 2 * STONE));
+  }
+});
+
+test("every stone colour, before light and shade, has a contrast of 3.1:1 or more on the ground", () => {
+  const linear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const luminance = ([r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  for (const theme of ["light", "dark"]) {
+    const ground = luminance(SPRITE_COLORS[theme].ground), base = stoneColor(PALETTES[theme], theme);
+    let lowest = Infinity;
+    for (let j = 0; j < 40; j++) {
+      for (let i = 0; i < 64; i++) {
+        const stone = luminance(stoneTint(i, j).map((f, k) => Math.min(1, base[k] * f)));
+        lowest = Math.min(lowest, (Math.max(stone, ground) + 0.05) / (Math.min(stone, ground) + 0.05));
+      }
+    }
+    assert.ok(lowest >= 3.1, `${theme}: ${lowest.toFixed(2)}:1`);
   }
 });

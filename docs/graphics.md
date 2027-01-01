@@ -167,7 +167,7 @@ Run it on the UHD 630 laptop, not on a machine without a graphics card.
 
 - **Reduced motion:** no blending, pulses, bursts or fades; legs hold one pose.
 - **Flashing:** at most twice a second.
-- **Contrast, calculated:** ants 8.1:1 or more on ground, 4.3:1 on full trails; the stones of a wall 3:1 or more. Light trail fills reach only 1.7:1, so contour lines carry them.
+- **Contrast, calculated:** ants 8.1:1 or more on ground, 4.3:1 on full trails; the stones of a wall 3.1:1 or more, before light and shade (`web/wall-stones.test.mjs`). Light trail fills reach only 1.7:1, so contour lines carry them.
 - **Colour blindness, simulated:** colonies stay far apart in all three types. Food and colony A come closest; edges and grains separate them.
 
 ## 7. Build order

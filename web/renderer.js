@@ -154,7 +154,7 @@ function diamond(g, x, y, r) {
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
 // Theme palettes (calm nature documentary: warm mineral paper in light, deep forest loam in dark)
-const PALETTES = {
+export const PALETTES = {
   light: {
     bg: [0.953, 0.937, 0.902], // #f3efe6
     grid: [0.89, 0.865, 0.815],
@@ -207,7 +207,7 @@ const PALETTES = {
 
 // Colours from docs/graphics.md for the sprite ants and the scent. `rim` is the ground-coloured edge
 // around an ant, `mark` how solid the home marks are at the whole field.
-const SPRITE_COLORS = {
+export const SPRITE_COLORS = {
   light: {
     antA: hex("#7A2508"), antB: hex("#0A3A5E"), oval: hex("#CFE6F5"), ground: hex("#EFE7D8"),
     foodFill: hex("#C9B24A"), foodEdge: hex("#6B5E12"),

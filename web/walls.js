@@ -262,7 +262,7 @@ void main() {
 
 const jointColor = (outline) => outline.map((c) => c * 0.84);
 // In the dark the stones are dimmed, so that food and ants stay the bright things
-const stoneColor = (pal, theme) => pal.wall.map((c) => c * (theme === "dark" ? 0.8 : 1));
+export const stoneColor = (pal, theme) => pal.wall.map((c) => c * (theme === "dark" ? 0.8 : 1));
 
 /**
  * `draw` takes the walls as [x, y, radius] with a number that changes when they do. The distance image is
