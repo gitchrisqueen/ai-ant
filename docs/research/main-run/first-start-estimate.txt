@@ -1,0 +1,14 @@
+$ node arena/bench/tries.mjs estimate --models models.json --dir first-start --answers 15 --max-usd 7
+mistral-large-4-0: 2 blind answers, $0.0345 each, $2.1014 for the run
+glm-5-4: 2 blind answers, $0.0476 each, $2.9200 for the run
+gpt-6-1-terra: 2 blind answers, $0.0053 each, $0.3658 for the run
+qwen3-8-2-4t: 2 blind answers, $0.0975 each, $5.9413 for the run
+all models, 15 answers each: $11.3284. ABOVE $7.0000
+
+$ node arena/bench/tries.mjs estimate --models models.json --dir first-start --answers 10 --max-usd 7
+mistral-large-4-0: 2 blind answers, $0.0345 each, $1.4010 for the run
+glm-5-4: 2 blind answers, $0.0476 each, $1.9466 for the run
+gpt-6-1-terra: 2 blind answers, $0.0053 each, $0.2439 for the run
+qwen3-8-2-4t: 2 blind answers, $0.0975 each, $3.9608 for the run
+all models, 10 answers each: $7.5523. ABOVE $7.0000
+

@@ -26,7 +26,8 @@ If this plan changes after a score was seen, the run starts again with new keys 
 ## The change of 2027-01-01
 
 The run started with four models and no thinking setting, so each service used its own. After two blind answers of each
-model, the check of the cost gave about 11.33 dollars for 15 answers and about 7.55 for 10. Both are above the limit of 7.
+model, [the check of the cost](main-run/first-start-estimate.txt) gave about 11.33 dollars for 15 answers and about 7.55
+for 10. Both are above the limit of 7.
 
 The reason is long thinking. Three of the eight replies used all 16,000 tokens and held no text. Two were the two replies
 of `mistralai/mistral-large-4-0`, and one was of `qwen/qwen3.8-2.4t-a95b`. We then sent the text once more to each of five
@@ -43,11 +44,18 @@ models with the setting "low". [All 13 calls](main-run/first-start.json), and th
 So two things change:
 
 1. **Every model is asked with the setting "low"**, in the blind answers and in the tries.
-2. **A model runs only if the service lists "low" for it.** That leaves out `mistralai/mistral-large-4-0`. We also sent it
-   "none", and its service refused that. The next model in the order takes its place.
+2. **A model runs only if the service lists "low" for it.** That leaves out `mistralai/mistral-large-4-0`. The next model in
+   the order takes its place. We also tried to turn its thinking off. Mistral refused that, and its message said that the
+   model takes "low". But with "low" it used all 16,000 tokens, as before. The refused calls are in the same file.
+
+**What the second change does to the result.** Under the first plan, a reply that is cut at the limit stays and scores 0.
+So the empty replies of `mistralai/mistral-large-4-0` would have counted as 0. Now the model is out, and it gave no text in
+3 of 3 calls. So the run covers only models that take the setting "low" and can answer with it. It says nothing about how
+often a model can't answer at all. The rule itself stays: if one of the four now sends an empty reply, it scores 0.
 
 Nothing else changes: the claims, their lines, the numbers of answers and seeds, the worlds and both keys. All answers start
-again in a new folder. The 13 replies are published with the result and don't count.
+again in a new folder. The 13 replies are published with the result and don't count. Their SHA-256 are in the file now, before
+any score.
 
 **What was known when this was decided:** tokens, cost, and if the checker accepted a reply. No reply had played a match.
 The change has a price: the result is about these models with little thinking. With more thinking they may do better.
@@ -143,6 +151,10 @@ Two things stay weak:
 The row "tries are no better" shows why the control is needed. Claim 3 alone then passes by luck in up to 67% of the runs.
 
 The simulated runs use normal numbers. A refused reply, which scores 0, is not simulated, and it would widen the ranges.
+**The spread with the setting "low" is not known.** The pilot's models used the setting of their service, and so the
+simulation did too. With little thinking, answers may differ more or less, and tries may help more or less. Then the
+numbers of this table change, for claim 3 most of all, and so does the gap between 15 and 10 answers. We don't measure it
+first, because this plan is fixed before any score is seen. The report shows the spread that was found.
 The spread without rules comes from five answers of each model on 8 worlds, played for this plan
 ([data](main-run/pilot-extra.json)). It is a rough number. The simulation makes each try a new, independent answer.
 
@@ -378,7 +390,10 @@ Each list has 36 numbers in the real file, and `tries` has three entries. A refu
   claim 1 is easier to pass than "close to the best" sounds.
 - The nine candidates were picked by hand.
 - Scores are averaged over the four worlds as they are. A world with higher scores weighs a little more.
-- The number of answers was worked out from three models that are not in this run. Others may vary more.
+- The number of answers was worked out from three models that are not in this run, with the thinking setting of their service.
+  Others may vary more, and so may answers with little thinking.
+- A model that gave no text in 3 of 3 calls was left out before the run. The result covers models that take the setting "low"
+  and can answer with it.
 - One text, one task, one engine. A result says nothing about real ants, and nothing about a model in general.
 - Every model thinks with the setting "low". What that means differs from maker to maker. Their other settings are left alone.
 - A model may have read this repository. Hidden seeds do not change that.

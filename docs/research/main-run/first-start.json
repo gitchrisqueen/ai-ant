@@ -1,31 +1,36 @@
 {
   "what": "The calls of the stopped first start of the main run, and the calls that tried the thinking setting. None was scored.",
+  "hashes": "textSha256: the SHA-256 of the setup text, without white space at both ends. replySha256: of the whole reply body as it came. Published replies have their encrypted blocks cut, so check them with textSha256.",
   "billedUsdInAll": 0.448868,
   "calls": [
-    {"part": "first start, no setting", "model": "z-ai/glm-5.4", "service": "Venice", "tokensIn": 1255, "tokensOut": 8480, "thinking": 8113, "finishReason": "stop", "replyCharacters": 1146, "billedUsd": 0.039069},
-    {"part": "first start, no setting", "model": "z-ai/glm-5.4", "service": "Wafer", "tokensIn": 1255, "tokensOut": 12365, "thinking": 12001, "finishReason": "stop", "replyCharacters": 1162, "billedUsd": 0.050966},
-    {"part": "first start, no setting", "model": "openai/gpt-6.1-terra", "service": "Azure", "tokensIn": 1249, "tokensOut": 829, "thinking": 485, "finishReason": "stop", "replyCharacters": 1072, "billedUsd": 0.0057055},
-    {"part": "first start, no setting", "model": "openai/gpt-6.1-terra", "service": "Azure", "tokensIn": 1249, "tokensOut": 810, "thinking": 468, "finishReason": "stop", "replyCharacters": 1064, "billedUsd": 0.0041153},
-    {"part": "first start, no setting", "model": "mistralai/mistral-large-4-0", "service": "Mistral", "tokensIn": 1284, "tokensOut": 16000, "thinking": 15999, "finishReason": "length", "replyCharacters": 0, "billedUsd": 0.0344988},
-    {"part": "first start, no setting", "model": "mistralai/mistral-large-4-0", "service": "Mistral", "tokensIn": 1284, "tokensOut": 16000, "thinking": 15999, "finishReason": "length", "replyCharacters": 0, "billedUsd": 0.03385368},
-    {"part": "first start, no setting", "model": "qwen/qwen3.8-2.4t-a95b", "service": "Modal", "tokensIn": 1392, "tokensOut": 15579, "thinking": 13464, "finishReason": "stop", "replyCharacters": 1055, "billedUsd": 0.096258},
-    {"part": "first start, no setting", "model": "qwen/qwen3.8-2.4t-a95b", "service": "Modal", "tokensIn": 1392, "tokensOut": 16000, "thinking": 13863, "finishReason": "length", "replyCharacters": 0, "billedUsd": 0.096432},
-    {"part": "trying the setting low", "model": "z-ai/glm-5.4", "service": "Modal", "tokensIn": 1255, "tokensOut": 332, "thinking": 9, "finishReason": "stop", "replyCharacters": 930, "billedUsd": 0.0032178},
-    {"part": "trying the setting low", "model": "openai/gpt-6.1-terra", "service": "Azure", "tokensIn": 1249, "tokensOut": 493, "thinking": 142, "finishReason": "stop", "replyCharacters": 1089, "billedUsd": 0.0040255},
-    {"part": "trying the setting low", "model": "moonshotai/kimi-k3.1-pro", "service": "Particle AI", "tokensIn": 1330, "tokensOut": 907, "thinking": 574, "finishReason": "stop", "replyCharacters": 1036, "billedUsd": 0.014139608},
-    {"part": "trying the setting low", "model": "mistralai/mistral-large-4-0", "service": "Mistral", "tokensIn": 1284, "tokensOut": 16000, "thinking": 15999, "finishReason": "length", "replyCharacters": 0, "billedUsd": 0.0344988},
-    {"part": "trying the setting low", "model": "qwen/qwen3.8-2.4t-a95b", "service": "Modal", "tokensIn": 1380, "tokensOut": 4888, "thinking": 4261, "finishReason": "stop", "replyCharacters": 827, "billedUsd": 0.032088}
+    {"part":"first start, no setting","model":"z-ai/glm-5.4","service":"Venice","tokensIn":1255,"tokensOut":8480,"thinking":8113,"finishReason":"stop","replyCharacters":1146,"checkerAccepted":true,"billedUsd":0.039069,"textSha256":"dfe33b2c3f35ef4424d631ef14de9f0689736a586cd0bd3b339ad479305a9b95","replySha256":"e0b29dbf41114ba7fde908c9f34c10e7c103e7d09e07bea0c79bc292851f1b27"},
+    {"part":"first start, no setting","model":"z-ai/glm-5.4","service":"Wafer","tokensIn":1255,"tokensOut":12365,"thinking":12001,"finishReason":"stop","replyCharacters":1162,"checkerAccepted":false,"billedUsd":0.050966,"textSha256":"4e0dc5302fd413e12aaabc60b2a7729ecd2a51a0db4f2b9ff93e93e57b815d7e","replySha256":"c1f0709cf210a02f145daa3d032ad91ccd6961f0b11065974b216444fb279f0c"},
+    {"part":"first start, no setting","model":"openai/gpt-6.1-terra","service":"Azure","tokensIn":1249,"tokensOut":829,"thinking":485,"finishReason":"stop","replyCharacters":1072,"checkerAccepted":true,"billedUsd":0.0057055,"textSha256":"7a6c2ac08eeca36c647b223a4441e180f06e5909b84e2f532b20a22e684a549d","replySha256":"cbe3b191507899ad0c2fc3c2ad63c065666467ee26e1ff209105998064a8340e"},
+    {"part":"first start, no setting","model":"openai/gpt-6.1-terra","service":"Azure","tokensIn":1249,"tokensOut":810,"thinking":468,"finishReason":"stop","replyCharacters":1064,"checkerAccepted":true,"billedUsd":0.0041153,"textSha256":"252f75a5a44ad93b6d009fa82a433003d1d83a0c63f24a161d35a171d5b0f740","replySha256":"f6725842cac29bc5856c164a0d8ba80a366aef2013dbdd8b34ec7a17f1c8725b"},
+    {"part":"first start, no setting","model":"mistralai/mistral-large-4-0","service":"Mistral","tokensIn":1284,"tokensOut":16000,"thinking":15999,"finishReason":"length","replyCharacters":0,"checkerAccepted":false,"billedUsd":0.0344988,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","replySha256":"5e17367d1767d8bf3d3eee5dd9a83ffea6a29961444b562c713425671f177614"},
+    {"part":"first start, no setting","model":"mistralai/mistral-large-4-0","service":"Mistral","tokensIn":1284,"tokensOut":16000,"thinking":15999,"finishReason":"length","replyCharacters":0,"checkerAccepted":false,"billedUsd":0.03385368,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","replySha256":"ea7c2f8236666e2d5ebd1102c756ea3a378cf3d48f09c429c5a84479ffffda86"},
+    {"part":"first start, no setting","model":"qwen/qwen3.8-2.4t-a95b","service":"Modal","tokensIn":1392,"tokensOut":15579,"thinking":13464,"finishReason":"stop","replyCharacters":1055,"checkerAccepted":true,"billedUsd":0.096258,"textSha256":"f56c6affca2ee06a514b41d4a19415cb070032ebb866a8eb9b8568e10370fe22","replySha256":"86656b08138d0e77d503a0a1e19cff0d72719b9a5520f71a8c127d88487e92a0"},
+    {"part":"first start, no setting","model":"qwen/qwen3.8-2.4t-a95b","service":"Modal","tokensIn":1392,"tokensOut":16000,"thinking":13863,"finishReason":"length","replyCharacters":0,"checkerAccepted":false,"billedUsd":0.096432,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","replySha256":"dcdfab7908337392612f784b6afce7ad7f2f68d262881168184891342ce1bb90"},
+    {"part":"trying the setting low","model":"z-ai/glm-5.4","service":"Modal","tokensIn":1255,"tokensOut":332,"thinking":9,"finishReason":"stop","replyCharacters":930,"checkerAccepted":true,"billedUsd":0.0032178,"textSha256":"5a86793e879525363de8d68e64261141d637c880d2082ce44d1ccd240ab25c9e","replySha256":"658da1f92711553774a88300d9a4f73aaff66b8278e742756023d993b9a0566b"},
+    {"part":"trying the setting low","model":"openai/gpt-6.1-terra","service":"Azure","tokensIn":1249,"tokensOut":493,"thinking":142,"finishReason":"stop","replyCharacters":1089,"checkerAccepted":true,"billedUsd":0.0040255,"textSha256":"c4162edebf74d86f64a4e903cab79ded96c3b968a3556dc7319d730bab227e72","replySha256":"bb608fcc11210ba81442656c9cddcc1bf0263480a7aefc29b799e77781b05f0a"},
+    {"part":"trying the setting low","model":"moonshotai/kimi-k3.1-pro","service":"Particle AI","tokensIn":1330,"tokensOut":907,"thinking":574,"finishReason":"stop","replyCharacters":1036,"checkerAccepted":true,"billedUsd":0.014139608,"textSha256":"806c65b5ab980d81071966d7e8c96eb9a5369bdc79679c984d09afd613c4482e","replySha256":"cc0698bf1448e207ef0ac04efb20d45274b614e7e7b92460d1b6be093cab7755"},
+    {"part":"trying the setting low","model":"mistralai/mistral-large-4-0","service":"Mistral","tokensIn":1284,"tokensOut":16000,"thinking":15999,"finishReason":"length","replyCharacters":0,"checkerAccepted":false,"billedUsd":0.0344988,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","replySha256":"574fc70ab3d4b20cc3721edb30735aaa8f137fc882955bd0831e509571959e15"},
+    {"part":"trying the setting low","model":"qwen/qwen3.8-2.4t-a95b","service":"Modal","tokensIn":1380,"tokensOut":4888,"thinking":4261,"finishReason":"stop","replyCharacters":827,"checkerAccepted":false,"billedUsd":0.032088,"textSha256":"51f7b5d5dea1bd382713aa395d0f5e1f010de02bd2b7aad6b7ed1a55eb7af0a6","replySha256":"3b466a448b71201cd50c15452a8f1bb9f6a14e02db9570048b690c3063ca2c3b"}
+  ],
+  "refusedCalls": [
+    {"part":"trying to turn thinking off","model":"mistralai/mistral-large-4-0","service":"Mistral","sent":{"reasoning":{"effort":"none"}},"times":2,"aboutUtc":"2027-01-01T00:46Z","http":400,"message":"reasoning_effort none is not supported for this model, supported values: low, medium, high (shortened)","billedUsd":0},
+    {"part":"trying to turn thinking off","model":"mistralai/mistral-large-4-0","service":"Mistral","sent":{"reasoning":{"enabled":false}},"aboutUtc":"2027-01-01T00:46Z","http":400,"message":"the same message","billedUsd":0}
   ],
   "settingsListedAtUtc": "2027-01-01T00:49Z",
   "settingsListedBy": "https://openrouter.ai/api/v1/models, reasoning.supported_efforts",
   "settingsListed": {
-    "mistralai/mistral-large-4-0": ["high", "none"],
-    "z-ai/glm-5.4": ["max", "high", "low"],
-    "openai/gpt-6.1-terra": ["max", "xhigh", "high", "medium", "low", "none"],
-    "qwen/qwen3.8-2.4t-a95b": ["xhigh", "medium", "low"],
-    "moonshotai/kimi-k3.1-pro": ["max", "high", "low", "none"],
-    "anthropic/claude-sonnet-5.6": ["max", "xhigh", "high", "medium", "low"],
-    "openai/gpt-6.1-sol": ["max", "xhigh", "high", "medium", "low"],
-    "anthropic/claude-opus-5.5": ["max", "xhigh", "high", "medium", "low"]
+    "mistralai/mistral-large-4-0": ["high","none"],
+    "z-ai/glm-5.4": ["max","high","low"],
+    "openai/gpt-6.1-terra": ["max","xhigh","high","medium","low","none"],
+    "qwen/qwen3.8-2.4t-a95b": ["xhigh","medium","low"],
+    "moonshotai/kimi-k3.1-pro": ["max","high","low","none"],
+    "anthropic/claude-sonnet-5.6": ["max","xhigh","high","medium","low"],
+    "openai/gpt-6.1-sol": ["max","xhigh","high","medium","low"],
+    "anthropic/claude-opus-5.5": ["max","xhigh","high","medium","low"]
   }
 }
