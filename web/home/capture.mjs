@@ -97,7 +97,8 @@ async function beside(pngs, { width, gap = 20, quality = 0.8 }) {
       ctx.imageSmoothingQuality = "high";
       let x = 0;
       for (const img of pictures) {
-        ctx.drawImage(img, Math.round(x), 0, Math.round(img.naturalWidth * scale), Math.round(img.naturalHeight * scale));
+        const [w, h] = [img.naturalWidth * scale, img.naturalHeight * scale].map(Math.round);
+        ctx.drawImage(img, Math.round(x), 0, w, h);
         x += img.naturalWidth * scale + space;
       }
       return canvas.toDataURL("image/webp", q);
@@ -228,7 +229,8 @@ async function arena(theme) {
   await page.clock.runFor(500);
   const box = await page.locator("#arena-controls").boundingBox();
   const clip = { x: box.x - 8, y: box.y - 8, width: box.width + 16, height: (box.width + 16) * 0.75 };
-  save(`arena-${theme}.webp`, await encode(await page.screenshot({ clip, animations: "disabled" }), { width: 800, quality: 0.82 }));
+  const shot = await page.screenshot({ clip, animations: "disabled" });
+  save(`arena-${theme}.webp`, await encode(shot, { width: 800, quality: 0.82 }));
   await context.close();
 }
 
@@ -245,14 +247,16 @@ async function nest(theme) {
   await page.evaluate((ticks) => window.__AI_ANT__.freezeAt(1155, ticks), NEST_TICKS);
   // The nest view alone, large, without its zoom buttons
   const size = { width: 1000, height: 640 };
-  await page.addStyleTag({ content: `#nest-panel .nest-frame { position: fixed; inset: 0 auto auto 0; z-index: 9999; border: 0;
-    width: ${size.width}px; height: ${size.height}px; } #nest-panel .nest-zoom { display: none !important; }` });
+  await page.addStyleTag({ content: `#nest-panel .nest-zoom { display: none !important; }
+    #nest-panel .nest-frame { position: fixed; inset: 0 auto auto 0; z-index: 9999; border: 0;
+      width: ${size.width}px; height: ${size.height}px; }` });
   const views = [];
   for (const mode of ["Flat", "3D"]) {
     await page.locator("#nest-panel .nest-mode-btn", { hasText: mode }).click();
     await page.clock.runFor(4000);
     // Without the strip on the right, 190 pixels wide, which shows the rooms that are drawn from counts
-    views.push(await page.screenshot({ clip: { x: 0, y: 0, width: size.width - 190, height: size.height }, animations: "disabled" }));
+    const clip = { x: 0, y: 0, width: size.width - 190, height: size.height };
+    views.push(await page.screenshot({ clip, animations: "disabled" }));
   }
   report.push(`${theme} nest at tick ${(await info(page)).tick}`);
   save(`nest-flat-${theme}.webp`, await encode(views[0], { width: 1040, quality: 0.66 }));
