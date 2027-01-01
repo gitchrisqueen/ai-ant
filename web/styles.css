@@ -504,6 +504,7 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   top: 0;
   z-index: 2;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -515,6 +516,28 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
 .settings-head h2 {
   margin: 0;
   font: 600 17px var(--font-serif);
+}
+
+.restart-needed {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.restart-needed[hidden] {
+  display: none;
+}
+
+.restart-needed p {
+  margin: 0;
+}
+
+.restart-needed button {
+  flex: none;
 }
 
 .settings-foot {

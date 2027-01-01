@@ -466,9 +466,11 @@ export function createNestMotion() {
         return k;
       }
       if (tx !== toX[k] || ty !== toY[k]) {
-        // Walk to the new cell in about the time the last move took.
-        span[k] = still ? 0 : clamp(now - since[k], 0, 160);
-        since[k] = now;
+        // Walk to the new cell in about the time the last move took. The walk began at the last frame, not at this
+        // one: at 4x an ant has a new cell in every frame, and would begin again each time and never leave its place.
+        const began = now - dt;
+        span[k] = still ? 0 : clamp(began - since[k], 0, 160);
+        since[k] = began;
         fromX[k] = x[k];
         fromY[k] = y[k];
         toX[k] = tx;

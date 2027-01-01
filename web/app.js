@@ -26,7 +26,7 @@ import {
   howFar, keepFocus, leaveLink, sayCopied, clockTime, tabStops, linkReplay, moduleBuild, openShared, dropColonyLink,
   LINK_CHECKING, LINK_STOPPED, NO_ENGINE,
 } from "./link-notice.js";
-import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withLiving, withNest, MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS } from "./recording.js";
+import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, waitingLine, withLiving, withNest, MAX_FILE_BYTES, RESTART_CHOICES, SEED_MESSAGE, SETTINGS } from "./recording.js";
 import { createFedLines } from "./hunger.js";
 import { createRenderer, DRAWING_QUALITY, readDrawingQuality, writeDrawingQuality } from "./renderer.js";
 import { wipeNote } from "./settings-guide.js";
@@ -270,6 +270,23 @@ async function boot() {
   // "Restart without digging" and a replay say otherwise, and an Arena match never digs.
   const familyPanel = createFamilyPanel(document, maxAntsCap);
 
+  // The choices that only a restart brings in: what the visitor changed since the last one and still waits
+  const touched = new Set();
+  const restartNeeded = document.getElementById("restart-needed");
+  const restartNeededText = document.getElementById("restart-needed-text");
+  function showWaiting() {
+    const line = touched.size
+      ? waitingLine(touched, state.run.start.keys, {
+        ...visitKeys(state.visits),
+        ...harvest.keys(state.seed),
+        ...foundingKeys(state.founding),
+        ...(state.war ? { [WAR_KEY]: 1 } : {}),
+      })
+      : "";
+    restartNeeded.hidden = !line;
+    if (restartNeededText.textContent !== line) restartNeededText.textContent = line;
+  }
+
   function createFreshWorld(customStartAdults, dig = !loaded.isStandin) {
     // A recording's own start keys, or nothing for a new colony
     const saved = typeof dig === "object" ? dig : null;
@@ -316,6 +333,8 @@ async function boot() {
     warBox.checked = Boolean(war);
     fights.expect(w, { war: Boolean(war) && state.colonies === 2 });
     state.replay = null;
+    touched.clear();
+    showWaiting(); // a new colony has every choice
     showTips(); // a restart during a replay brings the first steps back
     // What was said about the last world goes with it. The stand-in's line says why loading is off, and stays.
     if (!loaded.isStandin) runStatus.textContent = "";
@@ -627,20 +646,17 @@ async function boot() {
   let sheetWants = false; // an ant opened it, and focus has yet to follow
 
   // A sheet covers the lower page, so focus goes into it and Tab stays there (see the key handlers below)
-  // While the sheet is open over the living view it is a dialog: the field and the top bar, all but the Settings
-  // button, take no input. `inert` changes nothing that is seen, and the field goes on being drawn.
+  // While the sheet is open over the living view it is a dialog: the field takes no input. The top bar does, so that
+  // Pause and the speeds work with Settings open. `inert` changes nothing that is seen, and the field is still drawn.
   let inerted = [];
   function syncSheet() {
     const modal = !settings.hidden && sheetScreen.matches && state.activeMode === "living";
     for (const el of inerted) el.inert = false;
-    inerted = modal
-      ? [...document.querySelectorAll(".stage-col, .brand, .mode-nav, .transport > :not(#btn-settings)")]
-      : [];
+    inerted = modal ? [document.querySelector(".stage-col")] : [];
     for (const el of inerted) el.inert = true;
-    for (const [name, value] of [["role", "dialog"], ["aria-modal", "true"]]) {
-      if (modal) settings.setAttribute(name, value);
-      else settings.removeAttribute(name);
-    }
+    // Not aria-modal: that would hide the top bar from a screen reader
+    if (modal) settings.setAttribute("role", "dialog");
+    else settings.removeAttribute("role");
   }
   sheetScreen.addEventListener("change", syncSheet);
 
@@ -685,8 +701,8 @@ async function boot() {
   document.getElementById("btn-settings-close").addEventListener("click", () => setSettings(false));
   window.addEventListener("keydown", (ev) => {
     if (ev.key !== "Tab" || settings.hidden || !sheetScreen.matches || state.activeMode !== "living") return;
-    // The notice is outside the sheet, and its Stop button must be reachable while a link is checked
-    const stops = tabStops(settings, document.getElementById("link-notice"));
+    // The top bar stays in use, and the notice's Stop button must be reachable while a link is checked
+    const stops = [...tabStops(settings, document.getElementById("link-notice")), ...tabStops(topbar)];
     const at = stops.indexOf(document.activeElement);
     // From the title or from outside, Tab goes to the first stop; past either end it goes round
     const next = at < 0 ? (ev.shiftKey ? stops.length - 1 : 0) : (at + (ev.shiftKey ? -1 : 1) + stops.length) % stops.length;
@@ -1144,6 +1160,21 @@ async function boot() {
     },
   });
   if (loaded.isStandin) harvest.disable();
+  for (const type of ["input", "change"]) {
+    // On the panel, so that the choice itself is already taken when this asks
+    document.getElementById("settings").addEventListener(type, (ev) => {
+      if (!RESTART_CHOICES[ev.target.id]) return;
+      touched.add(ev.target.id);
+      showWaiting();
+    });
+  }
+  byId("btn-restart-now").addEventListener("click", () => {
+    if (!takeSeed()) return;
+    settingsTitle.focus({ preventScroll: true }); // the button goes away with the restart
+    createFreshWorld();
+    sheetStatus.textContent = "";
+    requestAnimationFrame(() => (sheetStatus.textContent = "The colony restarted with your choices."));
+  });
   const visitsRestart = byId("btn-visits-restart");
   visitsRestart.addEventListener("click", () => {
     if (!takeSeed()) return;
@@ -2660,7 +2691,7 @@ async function boot() {
     if (ev.key !== "Escape" || ev.repeat || ev.defaultPrevented) return;
     const at = document.activeElement;
     // As a dialog the sheet is what Escape closes, wherever focus is
-    const inSheet = !settings.hidden && (settings.hasAttribute("aria-modal") || settings.contains(at) || at === btnSettings);
+    const inSheet = !settings.hidden && (inerted.length > 0 || settings.contains(at) || at === btnSettings);
     if (topbar.classList.contains("menu-open")) {
       setMenu(false);
       if (!at?.getClientRects().length) btnMenu.focus({ preventScroll: true });
@@ -2684,7 +2715,6 @@ async function boot() {
 
   // The order in the page is the order on the screen, so that Tab follows what the eye reads.
   // Desktop: field, nest, tools, colonies. Tablet: tools before the nest. Phone: the other tools come last.
-  // app.js moves parts of the top bar between widths, so the sheet's inert parts are set again afterwards
   function placeStage() {
     const [tools, nest, colonies, quickbar, matchFoot, harvestBar, frame] = ["#field-tools", "#nest-panel", "#colony-strip", "#quickbar",
       "#watch-foot", "#harvest-panel", ".stage-frame"]
