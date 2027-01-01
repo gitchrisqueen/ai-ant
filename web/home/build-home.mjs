@@ -147,26 +147,40 @@ export function statusNote(stage, tests) {
 
 // "house/fast-scouts" is "Fast scouts" on the page; an entry from a visitor keeps the name of its sender.
 const entryName = (entry) => {
-  const [owner, name] = entry.split("/");
+  const [owner, name = owner] = String(entry).split("/");
   const words = name.replaceAll("-", " ");
+  if (name === owner) return words;
   return owner === "house" ? words[0].toUpperCase() + words.slice(1) : `${words} (${owner})`;
 };
 const plain = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/** The league's standings. A file that is gone or broken gives an empty league: it must not stop the whole site. */
+export function readStandings(path) {
+  try {
+    const { date, rows, tasks } = JSON.parse(readFileSync(path, "utf8"));
+    if (typeof date === "string" && Array.isArray(rows) && Array.isArray(tasks)) return { date, rows, tasks };
+    console.warn(`Home page: ${path} has no date, rows or tasks, so the league table is empty`);
+  } catch (error) {
+    console.warn(`Home page: the league table is empty: ${error.message}`);
+  }
+  return { date: "", rows: [], tasks: [] };
+}
+
 /** One table row for each of the league's five tasks: what is timed, who is fastest, and the time. */
-export function taskRows(standings) {
+export function taskRows({ tasks }) {
   return TASKS.map(({ id, name, text }) => {
-    const first = standings.tasks.find((task) => task.id === id)?.rows.filter((row) => row.place === 1);
-    if (!first?.length) throw new Error(`Home page: the league has no first place for ${id}`);
-    const who = first.map((row) => plain(entryName(row.entry))).join("<br>");
-    const times = first.map((row) => row.seconds.toFixed(0)).join("<br>");
-    return `          <tr><th scope="row">${name}<span>${plain(text)}</span></th><td>${who}</td><td>${times}</td></tr>`;
+    const first = (tasks.find((task) => task.id === id)?.rows ?? []).filter((row) => row.place === 1);
+    const who = first.map((row) => plain(entryName(row.entry))).join("<br>") || "nobody yet";
+    const times = first.map((row) => Number(row.seconds).toFixed(0)).join("<br>");
+    const task = `<th scope="row">${plain(name)}<span>${plain(text)}</span></th>`;
+    return `          <tr>${task}<td>${who}</td><td>${times}</td></tr>`;
   }).join("\n");
 }
 
 /** Who sent the setups so far. */
 export function entriesNote({ rows }) {
-  const ours = rows.filter((row) => row.entry.startsWith("house/")).length;
+  const ours = rows.filter((row) => String(row.entry).startsWith("house/")).length;
+  if (rows.length === 0) return "No setup is in it yet.";
   if (ours === rows.length) return `All ${ours} setups in it are ours so far.`;
   return `${rows.length - ours} of its ${rows.length} setups came from visitors.`;
 }
@@ -216,7 +230,7 @@ export function buildHome({ siteDir, root, homeDir = HERE, wasmBytes, commit, li
   const blob = `${REPO_URL}/blob/${commit || "main"}`;
   const step = stepTime(JSON.parse(read(root, "scenarios", "launch-bench.json")));
   const failing = tests.filter((t) => !t.pass);
-  const standings = JSON.parse(read(root, "arena", "league", "standings.json"));
+  const standings = readStandings(join(root, "arena", "league", "standings.json"));
 
   const values = {
     ...code,
@@ -255,7 +269,7 @@ export function buildHome({ siteDir, root, homeDir = HERE, wasmBytes, commit, li
     }),
     TASK_ROWS: taskRows(standings),
     ENTRIES_NOTE: entriesNote(standings),
-    LEAGUE_DATE: standings.date,
+    LEAGUE_DATE: plain(standings.date),
     GRAMMAR_COMMIT,
     COMPARE_W: compareW,
     COMPARE_H: compareH,

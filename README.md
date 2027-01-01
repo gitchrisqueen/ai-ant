@@ -3,6 +3,9 @@
 **An ant colony you can poke, in your browser.** Ants find food and leave scent, others follow it, and you
 change the world under them.
 
+**[Open AI_ANT](https://gitchrisqueen.github.io/ai-ant/)** or go straight to the
+**[simulation](https://gitchrisqueen.github.io/ai-ant/simulation/)**. No sign-up.
+
 [![ci](https://img.shields.io/github/actions/workflow/status/gitchrisqueen/ai-ant/ci.yml?branch=main&label=ci)](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/gitchrisqueen/ai-ant?label=release)](https://github.com/gitchrisqueen/ai-ant/releases)
 [![live site](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgitchrisqueen.github.io%2Fai-ant%2Fsimulation%2Fversion.json&query=%24.version&label=live%20site&prefix=v)](https://gitchrisqueen.github.io/ai-ant/simulation/)
@@ -12,9 +15,6 @@ change the world under them.
 [![open issues](https://img.shields.io/github/issues/gitchrisqueen/ai-ant?label=open%20issues)](https://github.com/gitchrisqueen/ai-ant/issues)
 [![last commit](https://img.shields.io/github/last-commit/gitchrisqueen/ai-ant/main?label=last%20commit)](https://github.com/gitchrisqueen/ai-ant/commits/main)
 [![licence](https://img.shields.io/github/license/gitchrisqueen/ai-ant?label=licence)](LICENSE)
-
-**[Open AI_ANT](https://gitchrisqueen.github.io/ai-ant/)** or go straight to the
-**[simulation](https://gitchrisqueen.github.io/ai-ant/simulation/)**. No sign-up.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-light.webp">
