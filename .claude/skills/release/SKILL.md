@@ -16,6 +16,9 @@ It does not finish a release that stopped halfway. It reports it: see "A half-do
 
 ## First launch, in order
 
+*Status 2027-01-01: done. The repository is public, Pages is on and `v0.1.0` exists. Kept as a record: do not run
+these commands again.*
+
 The owner does each step, and waits for it to finish before the next.
 
 1. Merge the launch pull request. Wait for the `ci` run on `main` to succeed: without it nothing deploys.
@@ -50,7 +53,7 @@ The owner does each step, and waits for it to finish before the next.
    gh release view v0.1.0 --json assets --jq '.assets[].name'
    ```
 
-The play and home links in the README answer `404` until step 7 has succeeded. Share the repository after step 8.
+Before step 7 succeeded, the play and home links in the README answered `404`.
 
 ## Start a release run and watch it
 
@@ -231,8 +234,8 @@ In a run without a tag, an open `stop` issue holds this job too.
   with `ai-ant-site.tar.gz` attached. Any other tag fails in `precheck`. To go back further, delete that file
   from the bad release (`gh release delete-asset vX.Y.Z ai-ant-site.tar.gz`), after you saved a copy.
   When no release has that file, any tag may be deployed: building one again is then the only way back.
-- Still open in [issue 25](https://github.com/gitchrisqueen/ai-ant/issues/25) on the release side: the workflow
-  itself opens and closes no `stop` issue. A half-done release is finished by hand.
+- The workflow itself opens and closes no `stop` issue. The outside watcher opens one where it is installed with
+  `--act` (see `tools/watch/README.md`). `precheck` reports a half-done release, and a person finishes it.
 
 ## When the live check is red
 
@@ -266,7 +269,7 @@ addresses, that both pages carry that build's stamp, that the home page said it 
 paused and resumed, with no page error or failed request.
 
 **It does not prove** that the site still works later, or that every browser, screen or visitor sees the same.
-It does not check the Arena, the downloaded `ai-ant.html` or the look of a page. When the same
+It does not check the Arena (CI watches one match, in `web/arena-watch.test.mjs`), the downloaded `ai-ant.html` or the look of a page. When the same
 tag is deployed again, it cannot tell the new deploy from the old one. It does not run when `pages` was skipped
 or failed. The check comes from `main`, so an older tag is held to today's check. One exception: the home page
 of `v0.1.0` has no "ready" mark, so the mark is not required there. That page is still opened, and errors and
@@ -334,16 +337,6 @@ repository variable `PAGES_ENABLED` is `true`. The next release then deploys.
 `tools/release/check-site.mjs` refuses to publish a file that is not listed in `tools/release/published.txt`,
 a listed file that is missing, or a page that can load a model.
 
-**Does the plan allow it?** GitHub's documentation says Pages works from private repositories on GitHub Pro,
-Team and Enterprise, and only from public ones on the Free plan
-([plan note](https://github.com/github/docs/blob/main/data/reusables/gated-features/pages.md)).
-This repository has an active branch ruleset while private, which also needs a paid plan
-([ruleset note](https://github.com/github/docs/blob/main/data/reusables/gated-features/repo-rules.md)),
-so Pages should be available. That is an inference: the plan itself was not read, on 2026-12-28.
-Publishing a Pages site privately needs Enterprise Cloud
-([visibility](https://github.com/github/docs/blob/main/content/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site.md)),
-so expect this site to be public.
-
 ## Roll back the site
 
 A person or an agent starts this by hand, after they saw the site broken in a browser on another machine. It
@@ -354,7 +347,7 @@ works while a `stop` issue is open and while `RELEASES_PAUSED` is `true`. There 
   only if its site was deployed. Newer releases have it only if the live check passed too. See with
   `gh release view vOLDER --json assets --jq '.assets[].name'`.
 - **Rebuild** (`restore=false`): builds the tag again with the whole toolchain. Use it for a release without that
-  file. `v0.1.0` has none today. A rebuild that deploys and passes the live check also attaches it, and later
+  file. `v0.1.0` had none on 2027-01-01. A rebuild that deploys and passes the live check also attaches it, and later
   restores can use it.
 
 For both, the older tag's commit needs a successful `ci` run on `main` that GitHub still lists.
@@ -418,7 +411,8 @@ The next run releases a `fix:` or `revert:` commit. To not wait for it, release 
 
 ## Who watches this
 
-The repository owner. A failed scheduled run is red on the Actions tab, and GitHub notifies whoever last
+The repository owner. An outside watcher, `tools/watch/watch.mjs`, also checks the live site, `main` and unfinished
+releases (see `tools/watch/README.md`). A failed scheduled run is red on the Actions tab, and GitHub notifies whoever last
 changed the schedule line, or re-enabled the workflow, according to their notification settings
 ([GitHub's rule](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs)).
 

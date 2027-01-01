@@ -12,14 +12,13 @@ node scenarios/run.mjs --only reroute --no-bench   # one test
 node scenarios/run.mjs --quick --no-bench          # smoke run, about 20 s
 ```
 
-Names: `determinism`, `trail`, `reroute`, `switch`, `growth`, `shock`, `inherit-genes`, `survive`,
-`queen`. (`inherit-selection` was removed: it never passed, and one queen replaces that rule.)
+The list is in `scenarios/baseline.json`: 19 tests, from `determinism` to `body-price`. (`inherit-selection` was removed: it never passed, and one queen replaces that rule.)
 
 ## Reading the result
 
 - One line per test: `PASS` or `FAIL`, the measured numbers and the time. Exit code 1 means a failure.
 - Details and per-seed values are in `build/scenarios.json`. The pass rules are in `scenarios/scenarios.mjs`.
-- Without `--no-bench` it also times ticks and writes `build/bench.json`.
+- With `--bench` it also times ticks and writes `build/bench.json`.
 
 ## Rules
 
