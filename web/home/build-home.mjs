@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
+import { TASKS } from "../arena-tasks.js";
 import { createHighlighter } from "./highlight.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -144,6 +145,32 @@ export function statusNote(stage, tests) {
   return `${opening} ${fails}, and nothing here shows that colonies evolve.`;
 }
 
+// "house/fast-scouts" is "Fast scouts" on the page; an entry from a visitor keeps the name of its sender.
+const entryName = (entry) => {
+  const [owner, name] = entry.split("/");
+  const words = name.replaceAll("-", " ");
+  return owner === "house" ? words[0].toUpperCase() + words.slice(1) : `${words} (${owner})`;
+};
+const plain = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** One table row for each of the league's five tasks: what is timed, who is fastest, and the time. */
+export function taskRows(standings) {
+  return TASKS.map(({ id, name, text }) => {
+    const first = standings.tasks.find((task) => task.id === id)?.rows.filter((row) => row.place === 1);
+    if (!first?.length) throw new Error(`Home page: the league has no first place for ${id}`);
+    const who = first.map((row) => plain(entryName(row.entry))).join("<br>");
+    const times = first.map((row) => row.seconds.toFixed(0)).join("<br>");
+    return `          <tr><th scope="row">${name}<span>${plain(text)}</span></th><td>${who}</td><td>${times}</td></tr>`;
+  }).join("\n");
+}
+
+/** Who sent the setups so far. */
+export function entriesNote({ rows }) {
+  const ours = rows.filter((row) => row.entry.startsWith("house/")).length;
+  if (ours === rows.length) return `All ${ours} setups in it are ours so far.`;
+  return `${rows.length - ours} of its ${rows.length} setups came from visitors.`;
+}
+
 export function buildHome({ siteDir, root, homeDir = HERE, wasmBytes, commit, licence }) {
   const read = (...parts) => readFileSync(join(...parts), "utf8");
   const facts = JSON.parse(read(homeDir, "facts.json"));
@@ -189,6 +216,7 @@ export function buildHome({ siteDir, root, homeDir = HERE, wasmBytes, commit, li
   const blob = `${REPO_URL}/blob/${commit || "main"}`;
   const step = stepTime(JSON.parse(read(root, "scenarios", "launch-bench.json")));
   const failing = tests.filter((t) => !t.pass);
+  const standings = JSON.parse(read(root, "arena", "league", "standings.json"));
 
   const values = {
     ...code,
@@ -225,6 +253,9 @@ export function buildHome({ siteDir, root, homeDir = HERE, wasmBytes, commit, li
       repoUrl: REPO_URL,
       blob,
     }),
+    TASK_ROWS: taskRows(standings),
+    ENTRIES_NOTE: entriesNote(standings),
+    LEAGUE_DATE: standings.date,
     GRAMMAR_COMMIT,
     COMPARE_W: compareW,
     COMPARE_H: compareH,
