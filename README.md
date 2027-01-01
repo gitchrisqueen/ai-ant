@@ -19,7 +19,7 @@ change the world under them.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-light.webp">
-  <img src="docs/images/colony-dark.webp" alt="The field seen from above. Nest A has orange scent trails and nest B has blue dashed ones. Ants walk along them to yellow heaps of seeds. A short grey wall stands between the two nests.">
+  <img src="docs/images/colony-dark.webp" alt="The field seen from above. Nest A has orange scent trails and nest B has blue dashed ones. Ants walk along them to yellow heaps of seeds. A short wall of fitted grey rocks stands between the two nests.">
 </picture>
 
 Prototype. The engine is written in [Blood](https://github.com/anomalyco/blood), a pre-alpha language, and runs as
