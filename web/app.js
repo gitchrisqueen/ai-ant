@@ -26,7 +26,10 @@ import {
   howFar, keepFocus, leaveLink, sayCopied, clockTime, tabStops, linkReplay, moduleBuild, openShared, dropColonyLink,
   LINK_CHECKING, LINK_STOPPED, NO_ENGINE,
 } from "./link-notice.js";
-import { buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, waitingLine, withLiving, withNest, MAX_FILE_BYTES, RESTART_CHOICES, SEED_MESSAGE, SETTINGS } from "./recording.js";
+import {
+  buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withLiving, withNest,
+  MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS,
+} from "./recording.js";
 import { createFedLines } from "./hunger.js";
 import { createRenderer, DRAWING_QUALITY, readDrawingQuality, writeDrawingQuality } from "./renderer.js";
 import { wipeNote } from "./settings-guide.js";
@@ -35,15 +38,16 @@ import { showStandings } from "./standings.js";
 import { createColonyEnd } from "./colony-end.js";
 import { createSpiderWatch, NO_STANDIN } from "./spider.js";
 import { BEETLE_INPUT, createFightWatch, WAR_KEY } from "./fights.js";
-import { createVisitControls, LIVING_VISITS, pickVisitKeys, visitKeys, visitsOf } from "./visits.js";
-import { COLONY_COLORS, createColonyList, foundingKeys, foundingOf, readColonies } from "./founding.js";
+import { createVisitControls, LIVING_VISITS, visitKeys, visitsOf } from "./visits.js";
+import { COLONY_COLORS, createColonyList, foundingKeys, foundingOf, readColonies, FOUNDING_KEY } from "./founding.js";
+import { keysNow, pickLiveKeys, visitSends, LIVE_KEYS } from "./live-keys.js";
 import { createNestNames } from "./nest-names.js";
 import { createFamilyPanel } from "./family-view.js";
 import { mountAiSetup } from "./ai-setup.js";
 import { mountRounds } from "./arena-rounds.js";
 import { GENE_LABELS, drawPopulationChart, createKinds, drawRecoveryChart } from "./charts.js";
 import { createNestView } from "./nest.js";
-import { createHarvest, pickHarvestKeys, SECOND_FOOD } from "./harvest.js";
+import { createHarvest, harvestKeys, SECOND_FOOD } from "./harvest.js";
 import { usage } from "./usage.js";
 
 const TICK_MS = 1000 / 30;
@@ -187,11 +191,10 @@ async function boot() {
     // The engine's own defaults (core/world.blood). Keys 5 to 7 are set on colony A only, so any
     // other number here would start the two colonies unequal.
     keys: startKeys(),
-    visits: { ...LIVING_VISITS }, // the visitor's choice for a new colony: keys 34 to 36
-    fileVisits: null, // a recording's own keys 34 to 36 and 38, for the world it is about to make
-    war: false, // the visitor's choice for a new colony: key 40
-    fileWar: null, // a recording's own key 40, likewise
-    founding: false, // the visitor's choice for a new colony: key 45, a nest splits
+    // The visitor's choices, for this colony from the moment they are made and for each new one
+    visits: { ...LIVING_VISITS }, // keys 34 to 36
+    war: false, // key 40
+    founding: false, // key 45, a nest splits
     colonyRows: null, // the colonies that exist, in a world with key 45
     // Colony B's scent strength. Only a loaded recording can change it.
     scentB: 1.0,
@@ -269,32 +272,11 @@ async function boot() {
   // A new colony digs (keys 21, 31 and 32) from before its first step, whatever the last one did. The stand-in cannot.
   // "Restart without digging" and a replay say otherwise, and an Arena match never digs.
   const familyPanel = createFamilyPanel(document, maxAntsCap);
-
-  // The choices that only a restart brings in: what the visitor changed since the last one and still waits
-  const touched = new Set();
-  const restartNeeded = document.getElementById("restart-needed");
-  const restartNeededText = document.getElementById("restart-needed-text");
-  function showWaiting() {
-    const line = touched.size
-      ? waitingLine(touched, state.run.start.keys, {
-        ...visitKeys(state.visits),
-        ...harvest.keys(state.seed),
-        ...foundingKeys(state.founding),
-        ...(state.war ? { [WAR_KEY]: 1 } : {}),
-      })
-      : "";
-    restartNeeded.hidden = !line;
-    if (restartNeededText.textContent !== line) restartNeededText.textContent = line;
-  }
+  const REFUSED = "The simulation refused this change. The control is back as it was.";
 
   function createFreshWorld(customStartAdults, dig = !loaded.isStandin) {
     // A recording's own start keys, or nothing for a new colony
     const saved = typeof dig === "object" ? dig : null;
-    const fromFile = state.fileVisits; // for this one world
-    state.fileVisits = null;
-    // The stand-in has no war
-    const war = !loaded.isStandin && (state.fileWar ?? state.war);
-    state.fileWar = null;
     endFastStart();
     if (state.watch) return state.watch.restart(); // R restarts the match on the field
     // At boot there is no world yet, and the address may hold the link that is about to be opened
@@ -314,11 +296,13 @@ async function boot() {
       adults: customStartAdults ?? state.startAdults,
       keys: {
         ...(loaded.isStandin && !saved ? withNest(state.keys, dig) : withLiving(withNest(state.keys, dig), saved)),
-        ...(loaded.isStandin ? {} : {
-          ...(fromFile ?? { ...visitKeys(state.visits), ...harvest.keys(state.seed) }),
+        // The stand-in has none of these
+        ...(loaded.isStandin ? {} : saved ? pickLiveKeys(saved) : {
+          ...visitKeys(state.visits),
+          ...harvest.keys(state.seed),
           ...foundingKeys(state.founding),
+          ...(state.war ? { [WAR_KEY]: 1 } : {}),
         }),
-        ...(war ? { [WAR_KEY]: 1 } : {}),
       },
     };
     const w = buildWorld(engine, start, worldSize());
@@ -326,21 +310,14 @@ async function boot() {
       throw new Error("Engine failed to create world.");
     }
     state.dig = start.keys[21] === 1; // a file without the key was made without digging
-    const visits = fromFile ? visitsOf(fromFile) : state.visits;
-    visitControls.show(visits);
-    checkFounding.checked = state.founding;
-    spiders.expect(w, { visits: !loaded.isStandin && visits.on, range: visits.range });
-    warBox.checked = Boolean(war);
-    fights.expect(w, { war: Boolean(war) && state.colonies === 2 });
     state.replay = null;
-    touched.clear();
-    showWaiting(); // a new colony has every choice
     showTips(); // a restart during a replay brings the first steps back
     // What was said about the last world goes with it. The stand-in's line says why loading is off, and stays.
     if (!loaded.isStandin) runStatus.textContent = "";
     state.run = createRunLog(start);
     state.run.strategists = [];
     state.world = w;
+    showLive();
     state.scentB = 1.0;
     state.worldTick = 0;
     state.selectedAntId = -1;
@@ -1118,76 +1095,76 @@ async function boot() {
     said: document.getElementById("beetle-said"),
     maxAnts: maxAntsCap,
   });
-  const warBox = document.getElementById("check-war");
-  warBox.addEventListener("change", () => {
-    state.war = warBox.checked; // for the next colony: the engine takes key 40 only before the first step
-  });
   const byId = (id) => document.getElementById(id);
+  const warBox = byId("check-war");
+  const checkFounding = byId("check-founding");
   const visitInputs = {
     on: byId("check-visits"), first: byId("slider-key-35"), every: byId("slider-key-36"), range: byId("slider-key-34"),
   };
   const visitControls = createVisitControls(
     visitInputs,
     { first: byId("val-key-35"), every: byId("val-key-36"), range: byId("val-key-34") },
-    (choice) => {
-      state.visits = choice; // for the next colony: the engine takes these keys only before the first step
+    (choice, part) => {
+      const before = state.visits;
+      state.visits = choice; // first: while the spiders are off, the controls show the choice
+      if (setLive("visits-when", visitSends(part, choice))) return;
+      state.visits = before;
+      showLive();
     },
   );
-  // A nest splits (key 45): for the next colony, as the engine takes it only before the first step
-  const checkFounding = byId("check-founding");
-  const foundingRestart = byId("btn-founding-restart");
-  checkFounding.addEventListener("change", () => (state.founding = checkFounding.checked));
-  const warRestart = byId("btn-war-restart");
-  for (const button of [foundingRestart, warRestart]) {
-    button.addEventListener("click", () => {
-      if (!takeSeed()) return;
-      createFreshWorld();
-      sheetStatus.textContent = "";
-      requestAnimationFrame(() => (sheetStatus.textContent = "The colony restarted."));
-    });
-  }
-  if (loaded.isStandin) checkFounding.disabled = foundingRestart.disabled = true;
+  warBox.addEventListener("change", () => {
+    const on = warBox.checked;
+    if (setLive("war-when", [[WAR_KEY, Number(on)]])) state.war = on;
+  });
+  checkFounding.addEventListener("change", () => {
+    const on = checkFounding.checked;
+    if (setLive("founding-when", [[FOUNDING_KEY, foundingKeys(on)[FOUNDING_KEY] ?? 0]])) state.founding = on;
+  });
   const harvest = createHarvest(document, {
     swap: (mode) => {
       command({ type: "set", colony: 0, key: 38, value: mode });
       readAllBuffers();
     },
-    restart: () => {
-      if (!takeSeed()) return;
-      createFreshWorld();
-      sheetStatus.textContent = "";
-      requestAnimationFrame(() => (sheetStatus.textContent = "The colony restarted with this choice."));
-    },
-  });
-  if (loaded.isStandin) harvest.disable();
-  for (const type of ["input", "change"]) {
-    // On the panel, so that the choice itself is already taken when this asks
-    document.getElementById("settings").addEventListener(type, (ev) => {
-      if (!Object.hasOwn(RESTART_CHOICES, ev.target.id)) return;
-      touched.add(ev.target.id);
-      showWaiting();
-      const said = restartNeededText.textContent || "No choice waits for a restart.";
-      if (sheetStatus.textContent !== said) sheetStatus.textContent = said; // not again for the same words
-    });
-  }
-  byId("btn-restart-now").addEventListener("click", () => {
-    if (!takeSeed()) return;
-    settingsTitle.focus({ preventScroll: true }); // the button goes away with the restart
-    createFreshWorld();
-    sheetStatus.textContent = "";
-    requestAnimationFrame(() => (sheetStatus.textContent = "The colony restarted with your choices."));
-  });
-  const visitsRestart = byId("btn-visits-restart");
-  visitsRestart.addEventListener("click", () => {
-    if (!takeSeed()) return;
-    createFreshWorld();
-    sheetStatus.textContent = "";
-    requestAnimationFrame(() => (sheetStatus.textContent = "The colony restarted with these spiders."));
+    choose: (on) => setLive("harvest-when", [[38, harvestKeys({ on }, state.run.start.seed)[38] ?? 0]]),
   });
   if (loaded.isStandin) {
-    for (const control of [...Object.values(visitInputs), visitsRestart, warBox, warRestart]) control.disabled = true;
+    harvest.disable();
+    for (const control of [...Object.values(visitInputs), warBox, checkFounding]) control.disabled = true;
     for (const b of toolBtns) if (b.dataset.tool === "beetle" || b.dataset.tool === "spider") b.disabled = true;
     document.getElementById("spider-off").textContent = NO_STANDIN;
+  }
+
+  // The switches and what watches the world follow the keys it has now, also those a recording sets
+  function showLive() {
+    const keys = keysNow(state.run);
+    // The stand-in keeps the choice on its disabled controls
+    const visits = loaded.isStandin ? state.visits : visitsOf(keys);
+    const war = keys[WAR_KEY] === 1;
+    // While the spiders are off, their times stay as the visitor left them
+    visitControls.show(visits.on ? visits : { ...state.visits, on: false, range: visits.range });
+    warBox.checked = war;
+    checkFounding.checked = foundingOf(keys);
+    harvest.show(Boolean(keys[38]));
+    spiders.expect(state.world, { visits: !loaded.isStandin && visits.on, range: visits.range });
+    fights.expect(state.world, { war: war && state.colonies === 2 });
+  }
+
+  // What each line under a switch says, to put it back after a refusal
+  const switchLines = new Map();
+  /** Set the keys of a changed control in the running world. False if the engine refused one. */
+  function setLive(id, pairs) {
+    if (!state.world) return false;
+    const ok = pairs.every(([key, value]) => command({ type: "set", colony: 0, key, value }));
+    const line = byId(id);
+    if (!switchLines.has(id)) switchLines.set(id, line.textContent);
+    line.textContent = ok ? switchLines.get(id) : REFUSED;
+    byId("sheet-status").textContent = ok ? "" : REFUSED;
+    showLive();
+    readAllBuffers();
+    updateStatsUI();
+    updateKinds(true);
+    updateNest(true);
+    return ok;
   }
 
   // --- The camera: camera.js alone holds which part of the world is on screen ---
@@ -1693,7 +1670,8 @@ async function boot() {
       const ok = state.run.apply(state.world, entry.tick, entry);
       if (ok && entry.kind === 6) spiders.released(state.world, entry.tick);
       if (ok && entry.kind === BEETLE_INPUT) fights.released(state.world);
-      if (entry.type === "set" && entry.colony === 0) showKey(entry.key, entry.value);
+      if (entry.type === "set" && LIVE_KEYS.includes(entry.key)) showLive();
+      else if (entry.type === "set" && entry.colony === 0) showKey(entry.key, entry.value);
       else if (entry.type === "set" && entry.key === 6) state.scentB = entry.value;
       state.stale = true;
     };
@@ -1750,9 +1728,6 @@ async function boot() {
     for (const slot of stratSlots) stopColonyStrategist(slot.colIdx);
     showStart(saved.start);
     const address = location.href;
-    state.fileVisits = { ...pickVisitKeys(saved.start.keys), ...pickHarvestKeys(saved.start.keys) };
-    state.fileWar = saved.start.keys[WAR_KEY] === 1;
-    state.founding = foundingOf(saved.start.keys);
     createFreshWorld(saved.start.adults, saved.start.keys); // the keys the file holds, no others
     if (keepAddress) history.replaceState(null, "", address); // it still names this colony
     state.run.strategists = saved.strategists;

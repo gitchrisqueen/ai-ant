@@ -518,30 +518,6 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   font: 600 17px var(--font-serif);
 }
 
-.restart-needed {
-  display: flex;
-  flex-wrap: wrap;
-  flex-basis: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-}
-
-.restart-needed[hidden] {
-  display: none;
-}
-
-.restart-needed p {
-  flex: 1 1 11em;
-  margin: 0;
-}
-
-.restart-needed button {
-  flex: none;
-}
-
 .settings-foot {
   padding: 11px 14px;
 }

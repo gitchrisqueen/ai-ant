@@ -36,8 +36,7 @@ WebAssembly. Read [what is tested](#tests-and-checks), [what it cannot do](#limi
 - Live with spiders: one comes by itself after 3 minutes, then every 4. You can also release a spider or a beetle.
 - Look inside a nest, flat or in 3D, and watch the tunnels the ants dig.
 - Turn on, in Settings, **A strong nest splits** (new nests, with a family tree), **Colonies at war** or
-  **Two harvests** (one of two foods makes the colony ill). Each of them starts with a restart, and Settings says
-  which choice still waits for one.
+  **Two harvests** (one of two foods makes the colony ill). Each of them works at once in the running colony.
 - Watch two colony setups play in the Arena, over four rounds or in four worlds. The
   [league table](arena/league/STANDINGS.md) shows which one wins most. It also times each one at five tasks:
   haul, gather, grow, find a new way, and get through lean times.

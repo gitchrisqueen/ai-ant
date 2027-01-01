@@ -5,7 +5,7 @@
 import { NEST_RECORD_LEN, COLONY_SLOTS, STATS_LEN } from "./engine.js";
 import { FED_WORDS, fedState } from "./hunger.js";
 
-const FOUNDING_KEY = 45;
+export const FOUNDING_KEY = 45;
 const WITH_WORKERS = 2;
 
 /** By slot. The first two are colonies A and B of the rest of the page. None is yellow: that is food. */
