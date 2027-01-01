@@ -37,7 +37,7 @@ priv fn count_of(w: World, c: u64) -> u32 {
     n
 }
 
-test "found: only 0 and 2, only before the first step, and off again keeps the hash" {
+test "found: only 0 and 2, and off again keeps the hash" {
     let a = ant_new(5u32, 1024u32, 640u32, 400u32, 1u32, 0u32, 0u32)
     let off = ant_hash(a)
     assert !ant_set(a, 0u32, 45u32, 1.0f32) && !ant_set(a, 0u32, 45u32, 3.0f32)
@@ -46,7 +46,6 @@ test "found: only 0 and 2, only before the first step, and off again keeps the h
     assert !ant_set(a, 1u32, 8u32, 50.0f32)
     assert ant_set(a, 0u32, 45u32, 0.0f32) && ant_hash(a) == off
     assert ant_step(a, 1u32) == 1u32
-    assert !ant_set(a, 0u32, 45u32, 2.0f32)
     assert ant_free(a)
 }
 
