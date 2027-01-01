@@ -150,7 +150,7 @@ nothing about this.
 Build the engine first with `./dev wasm`. `models.json` and the folders stay outside the repository.
 There are 36 test seeds and 6 practice seeds for each world. `--per-world` sets each number.
 The scoring takes about 37 processor hours on an idle machine. [The run of 2027-01-01](../../docs/research/main-run.md)
-took about 104 on a hot laptop. `--shard 0/2` and `--shard 1/2` share that work.
+took about [104 on a hot laptop](../../docs/research/main-run/matches.txt), with the practice matches. `--shard 0/2` and `--shard 1/2` share that work.
 
 1. Make two keys. Put both fingerprints on the issue. Keep a copy of both keys in a password store: without the test key
    nothing can be scored.

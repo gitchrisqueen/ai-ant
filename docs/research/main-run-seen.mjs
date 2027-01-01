@@ -103,6 +103,11 @@ export function report() {
         spread(s).toFixed(1)];
     }));
 
+  const pilot = json("pilot/scores.json").answers.filter((a) => a.accepted);
+  const spreads = [...new Set(pilot.map((a) => a.name))].map((name) =>
+    spread(pilot.filter((a) => a.name === name).map((a) => total(a.scores))));
+  out.push(`The spread in the pilot, which the plan's simulation used: ${range(spreads)} (pilot/scores.json)`, "");
+
   const setup = (name) => compare.setups.find((s) => s.name === name).average.toFixed(1);
   add("Other setups on the same worlds", ["setup", "score here", "score on the 3 seeds of its search"], [
     ["everything at maximum", setup("everything-at-maximum"), ""],
@@ -149,7 +154,8 @@ export function report() {
     }));
 
   const times = readFileSync(here("main-run/times.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
-  add(`Mean seconds for each task, on the first ${TASK_SEEDS} seeds of its world (rounds that reached the goal)`,
+  out.push("In the next table, a round that missed its goal counts the time that was left in the match.", "");
+  add(`Mean seconds for each task, on the first ${TASK_SEEDS} seeds of its world (how many rounds reached the goal)`,
     ["model", ...TASKS.map((t) => t.name)],
     [...models, "default colony", "best fixed setup"].map((name) => [name, ...TASKS.map(({ id }) => {
       const runs = times.filter((t) => t.model === name).flatMap((t) => t[id]);
@@ -180,16 +186,26 @@ export function report() {
         show(found.close), show(found.rules)];
     }));
 
+  const usd = (x) => `$${x.toFixed(3)}`;
+  const counted = (list) => list.reduce((a, r) => a + r.costUsd, 0);
   const all = Object.values(saved).map((r) => ({ ...r, reply: JSON.parse(r.rawReply) }));
   add("What the service reports, for all 60 calls of a model",
-    ["model", "cost", "tokens out", "of them thinking", "most in one call", "answered by"],
+    ["model", "billed", "our count", "tokens out", "of them thinking", "most in one call", "answered by"],
     models.map((name) => {
       const mine = all.filter((r) => r.name === name);
       const sum = (pick) => mine.reduce((a, r) => a + pick(r.reply), 0);
-      return [name, `$${sum((r) => r.usage.cost).toFixed(3)}`, sum((r) => r.usage.completion_tokens),
+      return [name, usd(sum((r) => r.usage.cost)), usd(counted(mine)), sum((r) => r.usage.completion_tokens),
         sum((r) => r.usage.completion_tokens_details?.reasoning_tokens ?? 0),
         Math.max(...mine.map((r) => r.tokensOut)), [...new Set(mine.map((r) => r.reply.provider))].sort().join(", ")];
     }));
+  // Some calls of the first start were tests of the setting "low". Their files are the raw reply alone.
+  const first = readdirSync(here("main-run/not-counted")).map((f) => json(`main-run/not-counted/${f}`))
+    .map((r) => (r.rawReply ? JSON.parse(r.rawReply) : r));
+  const billed = (replies) => usd(replies.reduce((a, r) => a + r.usage.cost, 0));
+  out.push(`All ${all.length} calls: ${billed(all.map((r) => r.reply))} billed, ${usd(counted(all))} by our count.`,
+    `The ${first.length} calls of the first start: ${billed(first)} billed.`,
+    "Billed is usage.cost in the raw replies. Our count is costUsd in the same files: tokens times the price",
+    "in asked.json, or the bill if that is higher. The spending limit used our count.");
   return `${out.join("\n").trimEnd()}\n`;
 }
 

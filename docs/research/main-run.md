@@ -18,7 +18,8 @@ The lines, the models and the script were [fixed before the first answer](main-r
 ## What was done
 
 Four language models read [a text about the world](../../web/strategy-rules.txt). Each wrote 15 setups for an ant colony, blind:
-three body numbers, a share of ants outside, and up to four if-then rules. Then each colony ran alone in 144 hidden worlds.
+three body numbers, a share of ants outside, and up to four if-then rules. Then each colony ran alone in 144 hidden worlds:
+36 new versions of each of four kinds of world.
 After each first answer the model saw a score from 24 other worlds and could answer again, three times.
 That makes 60 calls for each model. Every model was set to think little.
 
@@ -81,7 +82,10 @@ first answers, which saw no score.
 | GPT-6.1 Terra | +1.3% | -0.3 to +2.9 | -1.2 to +3.9 | The same |
 
 So nobody may write that a model learned from its score here. The plan said before the run that this control is weak: a real
-gain of 3% for each try is missed in up to 66% of made-up runs.
+gain of 3% for each try is missed in up to 66% of made-up runs. Answers differed more here than in those runs, so the real
+number is probably higher.
+
+Kimi K3.1 Pro fails claim 3, so by the plan its control is not read. To hide nothing: it is -2.4%, strict range -5.7 to +0.8.
 
 ## The 15 refused replies
 
@@ -108,7 +112,7 @@ These numbers decide nothing. All of them are in [report.txt](main-run/report.tx
 
 - **The best fixed setup held up on new worlds.** On the three seeds of its search it scored 1,081.6, and here 1,065.9.
 - **First answers differ inside one model**, by 9.0 to 14.9% between the best and the worst. Their spread (standard deviation)
-  is 25.0 to 38.8 points. The plan's simulation used the pilot's 14.0 to 27.3. So the ranges here are wider than planned.
+  is 25.0 to 38.8 points. The plan's simulation used the spread of [the pilot](pilot/scores.json), 14.0 to 27.3. So the ranges here are wider than planned.
 - **No copies.** No first answer copies a setup that was in this repository. That does not prove that no model has read it.
 - **"Low" is not the same everywhere.** A model used between 27 and 2,122 thinking tokens for a call, on average.
 - **With another price for food, claim 1 looks the same.** The first answers were scored again in a world that is not in this
@@ -127,8 +131,8 @@ reached, the time left in the match counts. For Qwen3.8 2.4T the fence is cut.
 | *Default colony* | 85.3 | 147.3 | 146.4 | 81.4 | 151.8 |
 | *Best fixed setup* | 83.3 | 142.1 | 101.8 | 119.3 | 123.3 |
 
-**The best fixed setup grows its colony much faster than any model's answers do.** At "New way", where a path closes, it is
-the slowest on average. Most answers let more ants out and walk faster, and in these worlds a faster body costs more food. The reason
+**On average, the best fixed setup grows its colony faster than any model's answers do.** At "New way", where a path closes,
+it is the slowest. It played only 12 rounds of each task, and we worked out no ranges. Most answers let more ants out and walk faster, and in these worlds a faster body costs more food. The reason
 was not tested.
 
 ## This is no ranking of models
@@ -154,7 +158,10 @@ was not tested.
 No call failed, no model dropped out, and every service reported the model that was asked for.
 
 **Cost:** the service billed $2.03 for the 240 calls and $0.45 for the 13 calls of the first start. The limit was 7 dollars.
-The check after two blind answers of each model had said $2.52 for the whole run.
+This is the sum of `usage.cost` in the raw replies. Our own count, `costUsd` in the same files, says $2.46 for the 240 calls. It
+takes the price that we had noted for each model, or the bill if that is higher. The limit used it, and so did the number on
+the issue. By that count, [the check after two blind answers](main-run/second-start-estimate.txt) of each model had said $2.52
+for the whole run.
 
 ## Repeat it
 
@@ -177,8 +184,9 @@ node arena/bench/worlds.mjs verify --key-file docs/research/main-run/practice-ke
 ```
 
 The matches again. These are 51,464 matches and the five tasks. The matches took about 100 processor hours on a hot laptop.
-The 5,328 practice matches, which the models saw scores of, are not among them. Give a command `--shard 0/8` to `--shard 7/8` in eight terminals to share its work. A part that ends with
-exit code 3 waits for the others: start it again. Then run the command once without `--shard`.
+The 5,328 practice matches, which the models saw scores of, are not among them. With them it took about 104 hours
+([all counts](main-run/matches.txt)). Give a command `--shard 0/8` to `--shard 7/8` in eight terminals to share its work.
+A part that ends with exit code 3 waits for the others: start it again. Then run the command once without `--shard`.
 
 The engine must be `39acf501…` (`shasum -a 256 build/ant.wasm`). If it has changed since, go back to the commit of this page
 first: `git checkout $(git log -1 --format=%H -- docs/research/main-run/scores.json)`.
