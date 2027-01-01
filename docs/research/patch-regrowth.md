@@ -51,7 +51,9 @@ played. By our rule we do not look for a setting that passes.
 
 ## The main test, not run: the check stopped it
 
-It waits until hunger ([issue 156](https://github.com/gitchrisqueen/ai-ant/issues/156), key 37) has passed its own test and is on `main`. Key 37 is 1 in every match below.
+Status on 2027-01-01: hunger (key 37) is on `main`, and the plan stopped at its first check.
+
+It waited until hunger ([issue 156](https://github.com/gitchrisqueen/ai-ant/issues/156), key 37) had passed its own test and was on `main`. Key 37 is 1 in every match below.
 
 - **Four worlds:** rich and poor patches, each near the nest and far from it. Search and proof as in the [first study](gene-logic-plan.md), 8 new proof maps.
 - **Run A, growth on:** about 2.1 CPU hours. If a pass line fails, stop.

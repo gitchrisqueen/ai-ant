@@ -1,5 +1,7 @@
 # Competitive Benchmark and Sandbox Design
 
+Status on 2027-01-01: this is a design note of 2026-12-28. What runs today is in [arena-league.md](../arena-league.md) and [match-length.md](match-length.md). Section 3 is a plan, not the state.
+
 Research notes on fair head-to-head evaluation, uncertainty-aware rating, anti-cheating, non-deterministic AI handling, and safe WebAssembly execution for user-submitted brains.
 
 **Number labels used throughout:** `[measured]` = simulated on an 8-core x86_64 machine (Python 3.15.2); `[quoted]` = taken directly from an opened source; `[contract]` = taken from `docs/contract.md`; `[derived]` = arithmetic from match parameters. Unmarked caps, horizons, and thresholds in Sections 2–3 are proposed design constants.

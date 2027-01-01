@@ -7,4 +7,4 @@
 
 The maintainer may edit or remove comments, and block people who break these rules.
 
-To report a problem privately, open an issue that only asks for a private contact, and put no details in it.
+To report a problem privately, use **Report a vulnerability** on the Security tab, as [SECURITY.md](SECURITY.md) says.

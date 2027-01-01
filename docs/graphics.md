@@ -227,6 +227,6 @@ At `ab68a73`, AMD Radeon Pro 560X (Metal), WebGL2, 30 samples. Median millisecon
 
 The table is the light theme. Dark was similar; at 20,000 ants and density 2 it measured 15.04 / 15.91, 19.14 / 25.12 and 24.47 / 30.98.
 
-- Up to 5,000 ants, the page's limit, the new drawing was faster in every case.
+- Up to 5,000 ants, the Arena's limit, the new drawing was faster in every case. The colony tab now allows 20,000.
 - 1,000 ants at density 1 is under the 3 ms target of step 1.
 - It was slower only at 20,000 ants. No work on that is needed for the launch.

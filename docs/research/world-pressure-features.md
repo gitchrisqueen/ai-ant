@@ -2,7 +2,7 @@
 
 The lists behind [world-pressure.md](world-pressure.md), 2026-12-31. Verdicts are judgements unless a number is given.
 The numbers come from each feature's own note or issue.
-This is the state on that day. War, the beetle and new nests were built later.
+This is the state on that day. War, the beetle, new nests, hunger, spiders that come by themselves and two harvests were built later.
 
 ## Which feature goes where
 
@@ -11,10 +11,10 @@ This is the state on that day. War, the beetle and new nests were built later.
 | Body, nurses and meal price | Passed | **In** | Nothing |
 | Digging, food places | Passed | **On trial** | Cost everyone alike in the pilot |
 | One spider, by hand | Passed | **Out of the Arena** | Replaced by the next line |
-| Spiders that come by themselves ([153](https://github.com/gitchrisqueen/ai-ant/issues/153)) | Being built | **On trial** | First guess: first at 20 s, then every 20 s, range 100. Every 40 s near the nest was weak here |
-| Hunger ([156](https://github.com/gitchrisqueen/ai-ant/issues/156)) | Being built | **On trial from the start** | Its own test |
+| Spiders that come by themselves ([153](https://github.com/gitchrisqueen/ai-ant/issues/153)) | Built | **On trial** | First guess: first at 20 s, then every 20 s, range 100. Every 40 s near the nest was weak here |
+| Hunger ([156](https://github.com/gitchrisqueen/ai-ant/issues/156)) | Built | **On trial from the start** | Its own test |
 | Reaction to foreign scent | Passed | **Later** | A rival; alone it does nothing |
-| Best setup depends on the world | 4.8% and 2.2%, 5% needed | **In, as the question** | Two harvests is the next try |
+| Best setup depends on the world | 4.8% and 2.2%, 5% needed | **In, as the question** | Two harvests was tried and passed: see [two-harvests.md](two-harvests.md) |
 | Cold spells, seasons | Not built; cold is a key | **Cold out, seasons later** | It made "most ants" stronger |
 | Job switching | Badly built test (the "off" case refilled too) and a fault: a hungry colony kept its store | **Later** | Fix the fault, a new "off" case |
 | Two types of ant; queen chooses | Two bodies 2.7%, 3% needed; her choice 0.1% | **Types later, choice out** | A world where one body is not enough |
