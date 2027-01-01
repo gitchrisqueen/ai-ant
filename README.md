@@ -6,30 +6,45 @@ change the world under them.
 **[Open AI_ANT](https://gitchrisqueen.github.io/ai-ant/)** or go straight to the
 **[simulation](https://gitchrisqueen.github.io/ai-ant/simulation/)**. No sign-up.
 
+[![ci](https://img.shields.io/github/actions/workflow/status/gitchrisqueen/ai-ant/ci.yml?branch=main&label=ci)](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/gitchrisqueen/ai-ant?label=release)](https://github.com/gitchrisqueen/ai-ant/releases)
+[![live site](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgitchrisqueen.github.io%2Fai-ant%2Fsimulation%2Fversion.json&query=%24.version&label=live%20site&prefix=v)](https://gitchrisqueen.github.io/ai-ant/simulation/)
+[![arena entries](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgitchrisqueen%2Fai-ant%2Fmain%2Farena%2Fleague%2Fstandings.json&query=%24.rows.length&label=arena%20entries)](arena/league/STANDINGS.md)
+[![league matches](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgitchrisqueen%2Fai-ant%2Fmain%2Farena%2Fleague%2Fstandings.json&query=%24.match.played&label=league%20matches)](arena/league/STANDINGS.md)
+[![league leader](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgitchrisqueen%2Fai-ant%2Fmain%2Farena%2Fleague%2Fstandings.json&query=%24.rows%5B0%5D.entry&label=league%20leader)](arena/league/STANDINGS.md)
+[![open issues](https://img.shields.io/github/issues/gitchrisqueen/ai-ant?label=open%20issues)](https://github.com/gitchrisqueen/ai-ant/issues)
+[![last commit](https://img.shields.io/github/last-commit/gitchrisqueen/ai-ant/main?label=last%20commit)](https://github.com/gitchrisqueen/ai-ant/commits/main)
+[![licence](https://img.shields.io/github/license/gitchrisqueen/ai-ant?label=licence)](LICENSE)
+
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-light.webp">
-  <img src="docs/images/colony-dark.webp" alt="The field seen from above. Nest A has orange scent trails and nest B has blue dashed ones. Ants walk along them to yellow heaps of seeds. A short grey wall stands near nest A.">
+  <img src="docs/images/colony-dark.webp" alt="The field seen from above. Nest A has orange scent trails and nest B has blue dashed ones. Ants walk along them to yellow heaps of seeds. A short grey wall stands between the two nests.">
 </picture>
 
 Prototype. The engine is written in [Blood](https://github.com/anomalyco/blood), a pre-alpha language, and runs as
 WebAssembly. Read [what is tested](#tests-and-checks), [what it cannot do](#limits) and
 [how to contribute](CONTRIBUTING.md).
 
-[![ci](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gitchrisqueen/ai-ant/actions/workflows/ci.yml)
+**Testers wanted.** Play with it on your own phone or computer. If something breaks, looks wrong or is missing,
+[open an issue](https://github.com/gitchrisqueen/ai-ant/issues/new/choose). You need no code for that.
 
 ## What you can do
 
 - Add food and walls, erase them, remove ants and wipe scent. Click an ant to see its genes.
-- Release a spider or a beetle.
+- Run one colony or two, each with hand-written rules or a small neural network.
+- Live with spiders: one comes by itself after 3 minutes, then every 4. You can also release a spider or a beetle.
 - Look inside a nest, flat or in 3D, and watch the tunnels the ants dig.
 - Turn on, in Settings, **A strong nest splits** (new nests, with a family tree), **Colonies at war** or
-  **Two harvests** (one of two foods makes the colony ill).
-- Match two colony setups in the Arena. The [league table](arena/league/STANDINGS.md) shows which one wins most, and
-  which one hauls, gathers or grows fastest.
-  You can also [send your own setup to the league](CONTRIBUTING.md#arena-entries).
+  **Two harvests** (one of two foods makes the colony ill). Each of them starts with a restart, and Settings says
+  which choice still waits for one.
+- Watch two colony setups play in the Arena, over four rounds or in four worlds. The
+  [league table](arena/league/STANDINGS.md) shows which one wins most. It also times each one at five tasks:
+  haul, gather, grow, find a new way, and get through lean times.
+  You can [send your own setup to the league](CONTRIBUTING.md#arena-entries).
+- Copy a link that gives somebody else the same colony.
 - Let a scripted strategist steer a colony, save the recording and replay it.
 
-[What every setting does](docs/settings.md) starts with five to try first. An AI agent in the browser can use a few
+The page has a glossary. [What every setting does](docs/settings.md) starts with five to try first. An AI agent in the browser can use a few
 [page tools](docs/webmcp.md); few agents can today.
 
 <picture>
@@ -90,7 +105,7 @@ cd ai-ant
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/colony-close-light.webp">
-  <img src="docs/images/colony-close-dark.webp" alt="A close view of a blue scent trail between nest B and a heap of yellow seeds. Ants walk along it, some of them carrying a seed home.">
+  <img src="docs/images/colony-close-dark.webp" alt="A close view of nest B and its blue scent trails. Single ants walk along them, some carrying a yellow seed home.">
 </picture>
 
 ```mermaid
@@ -138,6 +153,16 @@ A behaviour test asks whether the colony does something, over several seeds. Its
 | inherit-genes | Do children get their parents' genes, changed only by mutation? |
 | survive | Does a colony live for 30 minutes, and die without food? |
 | queen | Does one queen lay every egg, while workers never breed? |
+| dig-size | Do larger groups dig larger nests, and then stop? |
+| dig-branches | Do many ants dig side tunnels, where a few do not? |
+| spider-group | Can 40 ants kill a spider, where 6 seldom can? |
+| full-map | Does new food still appear when walls fill the map? |
+| turn-at-edges | Do ants turn at edges and walls, and never get stuck? |
+| foreign-scent | Can a colony inherit whether to avoid a rival's scent? |
+| nurses | Does a colony do best with some ants inside and some outside? |
+| nest-walk | Can ants walk in and out of the nest without a large loss? |
+| nest-room | Does a dug nest hold food in its cells, and feed more ants? |
+| body-price | Does the best walking speed depend on how far the food is? |
 
 The [home page](https://gitchrisqueen.github.io/ai-ant/) shows which tests pass, with the date, the number of Blood
 tests and the size of the engine. [`baseline.json`](scenarios/baseline.json) holds the result CI expects from each
@@ -155,9 +180,11 @@ requests are handled.
 - It is a prototype. Blood is a pre-alpha language.
 - In each nest one queen lays every egg, and workers never breed. With new nests on, new queens take over or start
   nests. Nothing here shows that colonies change over generations. A queen founding alone is not built.
-- New nests, war and Two harvests are off until you turn them on. Scent and the nest view show nests 1 and 2.
+- Spiders are on in the Living Colony. New nests, war and Two harvests are off until you turn them on. Scent and the nest view show nests 1 and 2.
 - In the nest view, the ants dig the tunnels, walk their food down them and put it in cells. The walk takes time and a cell holds only so much, so digging changes what the colony does. The rooms for brood and the queen are drawings made from the live counts.
-- The automatic checks test the phone layout in browser emulation, not on a real phone.
+- The automatic checks test the phone layout in browser emulation, not on a real phone. By hand, version 0.20.0
+  passed [three checks on a real iPhone](https://github.com/gitchrisqueen/ai-ant/issues/3#issuecomment-8241265303) on
+  2026-12-31. Nobody has told us about an Android phone yet.
 - This grew from a Java program of 2009. The simulation does not repeat [what that program did](docs/2009-behaviour.md).
 
 ## Built with Blood
