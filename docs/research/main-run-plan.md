@@ -6,6 +6,9 @@ Written on 2026-12-31 (UTC), before the first answer of the main run. It is the 
 
 If this plan changes after a score was seen, the run starts again with new keys and new answers.
 
+**Changed on 2027-01-01 (UTC), before any answer was scored:** the thinking setting, and one of the four models.
+[What happened and what changed](#the-change-of-2027-01-01).
+
 ## In short
 
 | Point | Decision |
@@ -15,9 +18,47 @@ If this plan changes after a score was seen, the run starts again with new keys 
 | Calls | 60 for each model, 240 in all |
 | Worlds | 144 hidden test worlds (36 seeds for each of the four), and 24 other hidden worlds for practice |
 | Decision | Each claim for each model: 12 verdicts that share one 5% risk |
-| Cost | About 2 to 6 dollars. It stops at 7. The scoring takes about 37 processor hours |
+| Thinking | The setting "low" for every model |
+| Cost | About 2 to 6 dollars. It stops at 7, with the stopped first start. The scoring takes about 37 processor hours |
 | Script | [`main-run.mjs`](main-run.mjs), tested before the run |
-| Start | When the owner has released the money. [The tools](#the-tools) are built |
+| Start | The owner released the money on 2027-01-01 (UTC). The first start was stopped after eight answers |
+
+## The change of 2027-01-01
+
+The run started with four models and no thinking setting, so each service used its own. After two blind answers of each
+model, [the check of the cost](main-run/first-start-estimate.txt) gave about 11.33 dollars for 15 answers and about 7.55
+for 10. Both are above the limit of 7.
+
+The reason is long thinking. Three of the eight replies used all 16,000 tokens and held no text. Two were the two replies
+of `mistralai/mistral-large-4-0`, and one was of `qwen/qwen3.8-2.4t-a95b`. We then sent the text once more to each of five
+models with the setting "low". [All 13 calls](main-run/first-start.json), and the settings that the service lists:
+
+| Model | Output tokens, no setting | Output tokens, "low" | Does the service list "low"? |
+|---|---|---|---|
+| `mistralai/mistral-large-4-0` | 16,000 and 16,000, no text | 16,000, no text | no: only "high" and "none" |
+| `z-ai/glm-5.4` | 8,480 and 12,365 | 332 | yes |
+| `openai/gpt-6.1-terra` | 829 and 810 | 493 | yes |
+| `qwen/qwen3.8-2.4t-a95b` | 15,579, and 16,000 with no text | 4,888 | yes |
+| `moonshotai/kimi-k3.1-pro` | not asked | 907 | yes |
+
+So two things change:
+
+1. **Every model is asked with the setting "low"**, in the blind answers and in the tries.
+2. **A model runs only if the service lists "low" for it.** That leaves out `mistralai/mistral-large-4-0`. The next model in
+   the order takes its place. We also tried to turn its thinking off. Mistral refused that, and its message said that the
+   model takes "low". But with "low" it used all 16,000 tokens, as before. The refused calls are in the same file.
+
+**What the second change does to the result.** Under the first plan, a reply that is cut at the limit stays and scores 0.
+So the empty replies of `mistralai/mistral-large-4-0` would have counted as 0. Now the model is out, and it gave no text in
+3 of 3 calls. So the run covers only models that take the setting "low" and can answer with it. It says nothing about how
+often a model can't answer at all. The rule itself stays: if one of the four now sends an empty reply, it scores 0.
+
+Nothing else changes: the claims, their lines, the numbers of answers and seeds, the worlds and both keys. All answers start
+again in a new folder. The 13 replies are published with the result and don't count. Their SHA-256 are in the file now, before
+any score.
+
+**What was known when this was decided:** tokens, cost, and if the checker accepted a reply. No reply had played a match.
+The change has a price: the result is about these models with little thinking. With more thinking they may do better.
 
 ## The models
 
@@ -27,18 +68,20 @@ If this plan changes after a score was seen, the run starts again with new keys 
 2. One of the nine is left out, because it went past the output limit [in the pilot](pilot.md#what-was-changed-on-the-way):
    `x-ai/grok-4.7`.
 3. The other eight are ordered by the price of output on 2026-12-31 (UTC). Equal prices: by the input price, then by the ID.
-4. The first model of each maker runs, until there are four.
+4. A model is left out if the service does not list the thinking setting "low" for it. That is `mistralai/mistral-large-4-0`.
+   This step was [added on 2027-01-01](#the-change-of-2027-01-01).
+5. The first model of each maker runs, until there are four.
 
-From step 3 on, only makers and prices count. No score plays a part.
+From step 3 on, only makers, prices and that setting count. No score plays a part.
 
 | Order | Model | Dollars for a million tokens, in and out | Part |
 |---|---|---|---|
-| 1 | `mistralai/mistral-large-4-0` | 0.70 and 2.10 | runs |
+| 1 | `mistralai/mistral-large-4-0` | 0.70 and 2.10 | out: no setting "low" |
 | 2 | `z-ai/glm-5.4` | 1.40 and 4.40 | runs |
 | 3 | `openai/gpt-6.1-terra` | 1 and 5 | runs |
 | 4 | `qwen/qwen3.8-2.4t-a95b` | 2 and 6 | runs |
-| 5 | `moonshotai/kimi-k3.1-pro` | 0.30 and 8 | first reserve |
-| 6 | `anthropic/claude-sonnet-5.6` | 2 and 10 | second reserve |
+| 5 | `moonshotai/kimi-k3.1-pro` | 0.30 and 8 | runs |
+| 6 | `anthropic/claude-sonnet-5.6` | 2 and 10 | first reserve |
 | 7 | `openai/gpt-6.1-sol` | 2 and 10 | reserve, only if no other OpenAI model is in |
 | 8 | `anthropic/claude-opus-5.5` | 4 and 20 | reserve, only if no other Anthropic model is in |
 
@@ -46,7 +89,7 @@ The prices are from the service's [public list](https://openrouter.ai/api/v1/mod
 [prices of that day](main-run/models.json) are saved. The order stays, even if a price changes. Several services offer most
 of these models, some for less and some for more than this price. The [stop line](#calls-and-cost) counts the real cost.
 
-None of the four was in the pilot. So nobody has seen a score of theirs.
+The first reserve was in the pilot. None of the four was, so nobody has seen a score of theirs.
 The rule has a price: the result is about cheaper models. It says nothing about the dearer ones.
 
 No Claude model is among the four. That is a second, good effect of the rule, and not its reason: the text was
@@ -108,6 +151,10 @@ Two things stay weak:
 The row "tries are no better" shows why the control is needed. Claim 3 alone then passes by luck in up to 67% of the runs.
 
 The simulated runs use normal numbers. A refused reply, which scores 0, is not simulated, and it would widen the ranges.
+**The spread with the setting "low" is not known.** The pilot's models used the setting of their service, and so the
+simulation did too. With little thinking, answers may differ more or less, and tries may help more or less. Then the
+numbers of this table change, for claim 3 most of all, and so does the gap between 15 and 10 answers. We don't measure it
+first, because this plan is fixed before any score is seen. The report shows the spread that was found.
 The spread without rules comes from five answers of each model on 8 worlds, played for this plan
 ([data](main-run/pilot-extra.json)). It is a rough number. The simulation makes each try a new, independent answer.
 
@@ -239,17 +286,21 @@ Each model: 15 blind answers and 45 tries, 60 calls. Four models: 240 calls. Ret
 The input is worked out from the pilot: 1,761 tokens for the text (the highest count there), and 500 more for each earlier
 answer with its message. The 500 is an estimate. The output is the open question, because a model may think for long.
 
-| Mean output of a call | Mistral | GLM | GPT | Qwen | All |
+| Mean output of a call | Kimi | GLM | GPT | Qwen | All |
 |---|---|---|---|---|---|
-| 794 tokens, the pilot's mean | $0.21 | $0.42 | $0.39 | $0.59 | **$1.60** |
-| 3,000 tokens | $0.48 | $1.00 | $1.05 | $1.38 | **$3.92** |
-| 5,000 tokens | $0.74 | $1.53 | $1.65 | $2.10 | **$6.02** |
-| 16,000 tokens, the limit | $2.12 | $4.43 | $4.95 | $6.06 | $17.57 |
+| 794 tokens, the pilot's mean | $0.43 | $0.42 | $0.39 | $0.59 | **$1.82** |
+| 3,000 tokens | $1.49 | $1.00 | $1.05 | $1.38 | **$4.92** |
+| 5,000 tokens | $2.45 | $1.53 | $1.65 | $2.10 | **$7.73** |
+| 16,000 tokens, the limit | $7.73 | $4.43 | $4.95 | $6.06 | $23.17 |
 
-- **The stop line is 7 dollars** for all calls of this run together. The pilot's API key pays for them. Its limit
+These are list prices. A service can charge more: the one Kimi reply cost 1.4 cents, and its list price gives 0.8.
+So the tool counts the cost that the service reports, if that is higher.
+
+- **The stop line is 7 dollars** for all calls of this run together. The 13 calls of the first start cost 0.45 of them, so
+  6.55 are left. The pilot's API key pays for them. Its limit
   is 8 dollars, and the pilot used 0.56 of it. That is the sum of `usage.cost` in its [31 saved replies](pilot/).
 - **A check after two blind answers of each model:** their mean cost, and 500 more input tokens for each earlier answer,
-  give the cost of the whole run. If that is above 7 dollars, every model gets 10 blind answers and 30 tries, not 15 and 45. No score is looked at for this.
+  give the cost of the whole run. If that is above 6.55 dollars, every model gets 10 blind answers and 30 tries, not 15 and 45. No score is looked at for this.
 - **If the line is reached later,** the run stops. The calls go round by answer number, so all models are about even. Then
   the first 10 chains of each model count, if they are complete. If they are not, there is no verdict until there is money.
 - **Processor time:** about 37 hours in all, at 2.8 seconds for a match, as in the 216 matches above. A busy laptop needs
@@ -339,7 +390,10 @@ Each list has 36 numbers in the real file, and `tries` has three entries. A refu
   claim 1 is easier to pass than "close to the best" sounds.
 - The nine candidates were picked by hand.
 - Scores are averaged over the four worlds as they are. A world with higher scores weighs a little more.
-- The number of answers was worked out from three models that are not in this run. Others may vary more.
+- The number of answers was worked out from three models that are not in this run, with the thinking setting of their service.
+  Others may vary more, and so may answers with little thinking.
+- A model that gave no text in 3 of 3 calls was left out before the run. The result covers models that take the setting "low"
+  and can answer with it.
 - One text, one task, one engine. A result says nothing about real ants, and nothing about a model in general.
-- The makers' other settings, such as how long a model thinks, are left alone.
+- Every model thinks with the setting "low". What that means differs from maker to maker. Their other settings are left alone.
 - A model may have read this repository. Hidden seeds do not change that.

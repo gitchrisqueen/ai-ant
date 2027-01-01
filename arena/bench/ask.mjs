@@ -2,6 +2,7 @@
 // Asks each model once for a colony setup, keeps every raw reply, and scores the setups (issue 104).
 //   node arena/bench/ask.mjs run --models <file.json> --answers <n> --dir <folder> --max-usd <dollars> [--dry-run]
 //     [--max-output 8000] [--timeout 600] [--retry-wait 5] [--replace-failed]
+//     [--effort low]
 //   node arena/bench/ask.mjs score --dir <folder> [--key <hex> | --key-file <file>] [--matches build/bench]
 //     [--shard 0/1] [--hours 4.5] [--out <file>] [--per-world 12] [--tries] [--without-rules] [--meal 1]
 //     [--fixed <search result>]                            (score needs ./dev wasm first)
@@ -35,6 +36,8 @@ const MEAL = 1; // key 25, as in compare.mjs; the two commands can share one --m
 export const INPUT_MARGIN = 1000;
 export const RETRIES = 2; // only when no answer came back
 export const MAX_FAILED = 5; // answers of one model without a reply; one more and the model is out
+// How long a model may think. Without it, the service decides.
+export const EFFORTS = ["low", "medium", "high"];
 const DIFFER = 10; // percent of the best answer (docs/research/benchmark-plan.md, stage 2)
 
 const MODEL_FIELDS = ["name", "id", "url", "keyEnv", "priceInPerMillion", "priceOutPerMillion", "limitField"];
@@ -128,14 +131,15 @@ export function spentIn(dir) {
   }, 0);
 }
 
-/** One folder holds answers to one text, with one output limit, and one model per name. */
-export function checkFolder(dir, models, textSha, maxOutput) {
+/** One folder holds answers to one text, with one output limit and one effort, and one model per name. */
+export function checkFolder(dir, models, textSha, maxOutput, effort) {
   if (!existsSync(dir)) return;
   for (const file of readdirSync(dir).filter((f) => SENT_FILE.test(f))) {
     const sent = readJson(join(dir, file));
     const model = models.find((m) => m.slug === sent.slug);
     if (sent.textSha256 !== textSha) throw new Error(`${dir} holds calls with another text; use another --dir`);
     if (sent.request.maxOutput !== maxOutput) throw new Error(`${dir} holds calls with another --max-output`);
+    if (sent.request.effort !== effort) throw new Error(`${dir} holds calls with another --effort`);
     if (model && (sent.modelAsked !== model.id || sent.request.url !== model.url)) {
       throw new Error(`${dir} holds another model ID or address under the name ${model.name}`);
     }
@@ -247,6 +251,8 @@ export function readReply(raw) {
     finishReason: typeof choice?.finish_reason === "string" ? choice.finish_reason : null,
     tokensIn,
     tokensOut,
+    // What the service says it billed, in dollars. Not every service does.
+    billedUsd: Number.isFinite(usage?.cost) && usage.cost >= 0 ? usage.cost : null,
   };
 }
 
@@ -264,9 +270,10 @@ export async function answer(model, index, o, turn = {}) {
     messages,
     [model.limitField]: o.maxOutput,
     stream: false,
+    ...(o.effort && { reasoning: { effort: o.effort } }),
   };
   const request = { url: model.url, maxOutput: o.maxOutput, limitField: model.limitField, stream: false,
-    timeoutSeconds: o.seconds };
+    timeoutSeconds: o.seconds, ...(o.effort && { effort: o.effort }) };
   const price = { inPerMillion: model.priceInPerMillion, outPerMillion: model.priceOutPerMillion };
   const max = maxCallCost(model, bytes, o.maxOutput);
   const attempts = [];
@@ -301,7 +308,9 @@ export async function answer(model, index, o, turn = {}) {
     const seen = sent.status === "reply" ? readReply(sent.rawReply) : {};
     const known = seen.tokensIn != null && seen.tokensOut != null;
     // A refused request is not billed. Anything else without a token count may have cost the most.
-    const costUsd = sent.refused ? 0 : known ? costOf(model, seen.tokensIn, seen.tokensOut) : max;
+    // A service can charge more than the price in the model list: the higher of the two counts.
+    const costUsd = sent.refused ? 0
+      : Math.max(known ? costOf(model, seen.tokensIn, seen.tokensOut) : max, seen.billedUsd ?? 0);
     const { answered, refused, ...rest } = sent;
     const attempt = { try: n, dateUtc: date, costUsd, ...rest };
     writeNew(join(o.dir, `${name}.try${n}.end.json`), attempt);
@@ -373,20 +382,23 @@ export async function run(args, env = process.env, log = console.log) {
   const count = whole(args.answers, "--answers", 1, 999);
   const maxUsd = positive(args["max-usd"], "--max-usd");
   const maxOutput = whole(args["max-output"] ?? 8000, "--max-output", 1, 200_000);
+  const { effort } = args;
+  if (effort !== undefined && !EFFORTS.includes(effort)) throw new Error(`--effort is ${EFFORTS.join(", ")}`);
   const seconds = positive(args.timeout ?? 600, "--timeout");
   const retryWait = Number(args["retry-wait"] ?? 5);
   if (!(retryWait >= 0)) throw new Error("--retry-wait is 0 or more seconds");
   const bytes = readFileSync(TEXT_URL);
-  const o = { dir: args.dir, maxUsd, maxOutput, seconds, retryWait, log, keys: {},
+  const o = { dir: args.dir, maxUsd, maxOutput, effort, seconds, retryWait, log, keys: {},
     text: bytes.toString("utf8"), textBytes: bytes.length, textSha: sha256(bytes) };
-  checkFolder(o.dir, models, o.textSha, maxOutput);
+  checkFolder(o.dir, models, o.textSha, maxOutput, effort);
   const replace = Boolean(args["replace-failed"]);
 
   const missing = (m) => Array.from({ length: count }, (_, i) => i + 1)
     .filter((i) => !existsSync(join(o.dir, `${m.slug}-${pad(i)}.json`))).length;
   const spent = spentIn(o.dir);
   log(`text ${TEXT_FILE}: ${o.textBytes} bytes, SHA-256 ${o.textSha}`);
-  log(`input at most ${o.textBytes + INPUT_MARGIN} tokens (bytes + ${INPUT_MARGIN}), output at most ${maxOutput}`);
+  log(`input at most ${o.textBytes + INPUT_MARGIN} tokens (bytes + ${INPUT_MARGIN}), output at most ${maxOutput}`
+    + `${effort ? `, effort ${effort}` : ""}`);
   let once = 0;
   for (const m of models) {
     const n = missing(m), max = maxCallCost(m, o.textBytes, maxOutput);
@@ -565,10 +577,11 @@ async function main() {
   const option = { type: "string" };
   const { values: args, positionals } = parseArgs({
     allowPositionals: true,
-    options: { models: option, answers: option, dir: option, "max-usd": option, "max-output": option, timeout: option,
-      "retry-wait": option, "dry-run": { type: "boolean" }, key: option, "key-file": option, matches: option,
-      shard: option, hours: option, out: option, "per-world": option, worlds: option, meal: option, fixed: option,
-      "replace-failed": { type: "boolean" }, tries: { type: "boolean" }, "without-rules": { type: "boolean" } },
+    options: { models: option, answers: option, dir: option, "max-usd": option, "max-output": option, effort: option,
+      timeout: option, "retry-wait": option, "dry-run": { type: "boolean" }, key: option, "key-file": option,
+      matches: option, shard: option, hours: option, out: option, "per-world": option, worlds: option, meal: option,
+      fixed: option, "replace-failed": { type: "boolean" }, tries: { type: "boolean" },
+      "without-rules": { type: "boolean" } },
   });
   if (positionals[0] === "run") await run(args);
   else if (positionals[0] === "score") await scoreAnswers(args);
