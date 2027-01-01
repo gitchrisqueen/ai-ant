@@ -84,7 +84,7 @@ The colony and nest pictures show seed 201 at tick 5,300, with one wall drawn by
 | File in `images/` | What the page shows | Size in pixels |
 |---|---|---|
 | `colony-light.webp`, `colony-dark.webp` | The field only: the default start with two colonies, trails to food and a short wall near nest A | 1600 × 1000 |
-| `colony-close-light.webp`, `colony-close-dark.webp` | The same world, zoomed in on one trail between a heap and nest B | 1600 × 1000 |
+| `colony-close-light.webp`, `colony-close-dark.webp` | The same world at the closest zoom: single ants at nest A | 1600 × 1000 |
 | `nest-light.webp`, `nest-dark.webp` | Nest A of the same world, flat and in 3D, side by side | 1966 × 722 |
 | `social-preview.png` | The default start, dark, with the title. [`capture.mjs`](../web/home/capture.mjs) makes it | 1280 × 640 |
 

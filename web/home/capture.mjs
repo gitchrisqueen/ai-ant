@@ -109,8 +109,11 @@ async function beside(pngs, { width, gap = 20, quality = 0.8 }) {
 }
 
 const info = (page) => page.evaluate(() => window.__AI_ANT__.getInfo());
-const untilTick = (page, tick) =>
-  page.waitForFunction((n) => window.__AI_ANT__.getInfo().tick >= n, tick, { timeout: 600_000, polling: 250 });
+// The page's clock is stepped by hand, so the light and the dark pictures show nearly the same
+// moment of one run.
+async function untilTick(page, tick) {
+  while ((await info(page)).tick < tick) await page.clock.runFor(20);
+}
 
 async function open(theme, density = 1.25) {
   const context = await browser.newContext({
@@ -126,6 +129,8 @@ async function open(theme, density = 1.25) {
   if (theme === "light") report.push(`drawn by: ${rendererInfo}`);
   if (isStandin) throw new Error("This page runs the stand-in, not the engine. Build it with ./dev site.");
   if (backend !== "webgl2") throw new Error(`Expected the WebGL2 renderer, got ${backend}.`);
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  await page.click("#btn-restart");
   return { context, page };
 }
 
@@ -160,16 +165,36 @@ async function zoom(page, px, py, factor) {
   const fixed = (p) => (p - 0.5 / factor) / (1 - 1 / factor);
   await page.mouse.move(...(await at(page, fixed(px), fixed(py))));
   await page.keyboard.down("Control");
-  // The page takes at most 120 pixels from one turn of the wheel
-  for (let left = 100 * Math.log(factor); left > 0; left -= 100) await page.mouse.wheel(0, -Math.min(left, 100));
+  // The page takes at most 120 pixels from one turn of the wheel, and Chrome adds up the turns of one
+  // frame. So each turn waits until the page shows the zoom of the one before. Chrome also divides a turn
+  // by the density of the screen.
+  const density = await page.evaluate(() => devicePixelRatio);
+  const turns = Math.ceil(Math.log(factor));
+  const shown = () => page.locator("#zoom-level").textContent();
+  for (let i = 0; i < turns; i++) {
+    const before = await shown();
+    await page.mouse.wheel(0, (-100 * density * Math.log(factor)) / turns);
+    for (let tries = 0; (await shown()) === before; tries++) {
+      if (tries > 50) throw new Error("The wheel did not zoom.");
+      await page.clock.runFor(20);
+    }
+  }
   await page.keyboard.up("Control");
+  if (Math.abs(parseFloat(await shown()) - factor) > 0.1) throw new Error(`Zoom is ${await shown()}, not ${factor}.`);
   await page.mouse.move(2, 2);
   await page.addStyleTag({ content: "#overview, #field-cursor { display: none !important; }" });
   await page.clock.runFor(500);
 }
 
+// Where the closest picture looks: ants with seeds beside colony A's nest.
+const CLOSE = [0.262, 0.508];
+
 // Where the first picture and the recording look: colony B's nest and its trails.
-const heroView = (page) => zoom(page, 0.75, 0.56, 2.1);
+const heroView = (page) => zoom(page, 0.76, 0.5, 2.1);
+
+// A box with a little of the page round it. The page shows its three small pictures in a 6:5 box, and encode()
+// fills what is missing with the colour of the corner.
+const around = ({ x, y, width, height }) => ({ x: x - 4, y: y - 4, width: width + 8, height: height + 8 });
 
 const shot = (page, selector) => page.locator(selector).screenshot({ animations: "disabled" });
 
@@ -190,47 +215,53 @@ async function stills(theme) {
   // The first picture stays under 60 kB: less quality, never fewer pixels.
   let large;
   for (const quality of [0.72, 0.64, 0.56, 0.48]) {
-    large = await encode(hero, { width: 1280, quality });
+    large = await encode(hero, { width: 1480, quality });
     if (large.length < 60_000) break;
   }
   save(`hero-${theme}.webp`, large);
   save(`hero-${theme}-860.webp`, await encode(hero, { width: 860, quality: 0.72 }));
 
-  // Closer still, for the zoom example.
+  // As close as the page goes, at colony A's nest: single ants, where the first picture shows colony B's trails.
   await page.click("#btn-zoom-reset");
-  await zoom(page, 0.73, 0.66, 4.5);
+  await zoom(page, ...CLOSE, 8);
   const close = await shot(page, "#colony-canvas");
   save(`close-${theme}.webp`, await encode(close, { width: 800, quality: 0.72 }));
   save(`colony-close-${theme}.webp`, await encode(close, { width: 1600, quality: 0.72 }), IMAGES);
 
-  // Colony A's card down to colony B's first counts, in a window narrow enough for the text to stay
-  // readable on a phone. The page shows this picture in a 4:3 box, so it is taken in that shape.
+  // Both colonies' cards, whole, in a window narrow enough for the text to stay readable on a phone.
   await page.click("#btn-settings");
-  await page.setViewportSize({ width: 300, height: 1000 });
+  await page.setViewportSize({ width: 372, height: 1000 });
   await page.clock.runFor(500);
   const cards = page.locator(".colony-block");
   await cards.first().scrollIntoViewIfNeeded();
-  const [a, b] = [await cards.nth(0).boundingBox(), await cards.nth(1).locator(".colony-head").boundingBox()];
-  const clip = { x: a.x, y: a.y, width: a.width, height: a.width * 0.75 };
-  report.push(`compare: card ${a.width}x${a.height}, colony B's row ends at ${b.y + b.height - a.y} of ${clip.height}`);
-  if (b.y + b.height > clip.y + clip.height) throw new Error("Colony B's brain is outside the compare picture.");
-  save(`compare-${theme}.webp`, await encode(await page.screenshot({ clip, animations: "disabled" }), { quality: 0.86 }));
+  const [a, b] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()];
+  const clip = around({ x: a.x, y: a.y, width: a.width, height: b.y + b.height - a.y });
+  report.push(`compare: both cards with their edge ${clip.width}x${clip.height}`);
+  const both = await page.screenshot({ clip, animations: "disabled" });
+  save(`compare-${theme}.webp`, await encode(both, { shape: 6 / 5, quality: 0.86 }));
   await context.close();
 }
 
-// The top of the Arena's own panel: what the two colonies run on, the world, and the buttons that start a match.
+// A match of the Arena's two example setups, one minute and twenty seconds in: the scores and the field.
 async function arena(theme) {
   const { context, page } = await open(theme, 2);
   await page.click('[data-mode="arena"]');
   await page.locator("#arena-controls").waitFor({ state: "visible" });
-  // A narrow window and no paragraphs: on the page this picture is 300 pixels wide or less
-  await page.setViewportSize({ width: 380, height: 1000 });
-  await page.addStyleTag({ content: "#arena-controls p { display: none !important; }" });
+  await page.click("#btn-arena-watch");
+  await page.waitForFunction(() => document.body.classList.contains("is-watching"), null, { polling: 100 });
+  await page.click('[data-speed="16"]');
+  await untilTick(page, 2400);
+  await page.click("#btn-pause");
+  // A narrow window: on the page this picture is about 330 pixels wide
+  await page.setViewportSize({ width: 440, height: 1000 });
   await page.clock.runFor(500);
-  const box = await page.locator("#arena-controls").boundingBox();
-  const clip = { x: box.x - 8, y: box.y - 8, width: box.width + 16, height: (box.width + 16) * 0.75 };
-  const shot = await page.screenshot({ clip, animations: "disabled" });
-  save(`arena-${theme}.webp`, await encode(shot, { width: 800, quality: 0.82 }));
+  await page.locator("#watch-bar").scrollIntoViewIfNeeded();
+  const bar = await page.locator("#watch-bar").boundingBox();
+  const field = await page.locator("#colony-canvas").boundingBox();
+  const clip = around({ x: bar.x, y: bar.y, width: bar.width, height: field.y + field.height - bar.y });
+  report.push(`${theme} arena at tick ${(await info(page)).tick}: ${clip.width}x${clip.height}`);
+  const match = await page.screenshot({ clip, animations: "disabled" });
+  save(`arena-${theme}.webp`, await encode(match, { shape: 6 / 5, quality: 0.8 }));
   await context.close();
 }
 
@@ -274,11 +305,11 @@ async function trouble(theme) {
   await page.mouse.click(...(await at(page, TROUBLE[0], TROUBLE[1])));
   await page.click('.tool-btn[data-tool="inspect"]');
   await page.click('[data-speed="1"]');
-  await untilTick(page, (await info(page)).tick + 45);
+  await untilTick(page, (await info(page)).tick + 80);
   await page.click("#btn-pause");
   await zoom(page, TROUBLE[0], TROUBLE[1], 3.5);
   report.push(`${theme} spider at tick ${(await info(page)).tick}`);
-  save(`trouble-${theme}.webp`, await encode(await shot(page, "#colony-canvas"), { width: 800, quality: 0.72 }));
+  save(`trouble-${theme}.webp`, await encode(await shot(page, "#colony-canvas"), { width: 1480, quality: 0.6 }));
   await context.close();
 }
 const TROUBLE = [0.27, 0.35];

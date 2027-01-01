@@ -125,7 +125,7 @@ p, li, dd, figcaption, summary { max-width: 56ch; text-wrap: pretty; }
 }
 .labelled-label.at-nest { left: 23%; top: 50%; transform: translate(-100%, -50%); }
 .labelled-label.at-wall { left: 52.5%; top: 59%; transform: translate(0, -50%); }
-.labelled-label.at-scent { left: 69.5%; top: 70.5%; transform: translate(-100%, -50%); }
+.labelled-label.at-scent { left: 72%; top: 70.5%; transform: translate(-100%, -50%); }
 .labelled-label.at-food { left: 69.2%; top: 85.5%; transform: translate(-100%, -50%); }
 @media (max-width: 639px) {
   .labelled-label { font-size: 0.75rem; padding: 1px 5px; }
@@ -226,7 +226,7 @@ footer p { margin: 0 auto 0.25rem; }
 @media (min-width: 640px) {
   .cards { grid-template-columns: repeat(3, 1fr); align-items: start; }
   /* The three pictures share one shape, so their captions line up. */
-  .card picture img { aspect-ratio: 4 / 3; object-fit: cover; object-position: top; }
+  .card picture img { aspect-ratio: 6 / 5; object-fit: cover; }
   .pair > div { grid-template-columns: 1fr 1fr; }
   .facts { max-width: 56ch; }
   .shot figcaption { padding-left: 0; padding-right: 0; }
