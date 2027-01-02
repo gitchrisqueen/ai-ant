@@ -470,7 +470,8 @@ const OURS = {
 const EVERYDAY = new Set(`
 can could
 exactly others ran setting tell
-ate body dies grows taking walks
+ate body choice dies drops drown falls grows itself measurement rain shower something spoil suffers take taking until
+walks water yet
 after beetle fills harmful harms harvests ill kinds large life live makes meal s shortens war
 address against ai alone answer author away a’s be behave better between bites bodies bold bolder born cannot care
 cares carried changed choices clock code colony’s colours comparison control costly dark data decide demonstration
