@@ -790,10 +790,16 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
 
   const shownName = () => (byNest ? `Nest ${number}` : selected ? "Colony B" : "Colony A");
 
+  // A polite status for a visitor's choice, not for one of the running world. The pressed button shows it already.
+  function saysPicked(nest) {
+    ended.textContent = nest ? `Showing nest ${nest}.` : "";
+    ended.className = "nest-mode-status visually-hidden";
+  }
+
   function pickNest(next) {
     number = next;
     nestRows = null; // look again
-    ended.textContent = `Showing nest ${next}.`; // a polite status: said when the visitor chooses, not while it runs
+    saysPicked(next);
     redrawNow();
   }
 
@@ -826,8 +832,10 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     const next = nestToShow(nests, number, asked ?? (number ? null : selected));
     if (world !== nestWorld) ended.textContent = ""; // a new world has ended nothing yet
     const gone = number && world === nestWorld && !nests.some((nest) => nest.number === number);
-    if (gone) ended.textContent = endedText(number, next?.number);
-    else if (asked !== null) ended.textContent = next ? `Showing nest ${next.number}.` : "";
+    if (gone) {
+      ended.textContent = endedText(number, next?.number);
+      ended.className = "nest-mode-status";
+    } else if (asked !== null) saysPicked(next?.number);
     asked = null;
     nestRows = nests;
     nestWorld = world;
