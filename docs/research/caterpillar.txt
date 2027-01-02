@@ -1,5 +1,5 @@
 Caterpillars, pass lines 1 to 6. Seeds 301 302 303 304 305 306 307 308 309 310 311 312 313 314 315 316 317 318 319 320.
-Module SHA-256: 7aaf9a57f2d2b22cacae8b8a1b753f670972e1c357e8bf3788e71cc2772e9b07
+Module SHA-256: 9e7695d9911b1bbdaea02fa1f53425e8fbb042a63cdd5b10508ec0d438fc5b76
 
 plain: default colony, 10 minutes, a caterpillar every 3 minutes
 seed	inside	crossed	bodies	unequal	eaten	ants	brood	delivered	from bodies	without	less

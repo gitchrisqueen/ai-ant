@@ -137,7 +137,12 @@ priv fn solid_at(w: World, x: f32, y: f32, pad: f32) -> bool {
 
 // What the path a-b runs into, the nearest to a: (something, its middle). With `any`, the first will do.
 priv fn solid_block(w: World, ax: f32, ay: f32, bx: f32, by: f32, any: bool) -> (bool, f32, f32) {
-    let wi = blocking_wall(w, ax, ay, bx, by, any)
+    // Both ends unflagged means no wall is near.
+    let wi = if wall_cell_at(w, ax, ay) || wall_cell_at(w, bx, by) {
+        blocking_wall(w, ax, ay, bx, by, any)
+    } else {
+        -1i32
+    }
     let (hit, qx, qy, gap) = body_hit(w, ax, ay, bx, by, WALL_SKIN, 0u32, any)
     if wi < 0i32 { return (hit, qx, qy) }
     let ti = wi.to_u64()

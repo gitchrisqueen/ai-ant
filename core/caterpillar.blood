@@ -59,6 +59,8 @@ priv struct Cats {
     len: [u64; 4]
     eaten: [u32; 4]
     eaten1: [u32; 4]
+    // By ant: pushed by the step being made.
+    moved: Vec<u8>
     px: Vec<f32>
     py: Vec<f32>
     corner: Vec<u8>
@@ -103,6 +105,7 @@ priv fn cats_new(seed: u32) -> Cats {
         len: [0u64; 4]
         eaten: [0u32; 4]
         eaten1: [0u32; 4]
+        moved: Vec.filled<u8>(MAX_ANTS_LIMIT.to_u64(), 0u8)
         px: Vec.filled<f32>(CATS * CAT_PATH, 0.0f32)
         py: Vec.filled<f32>(CATS * CAT_PATH, 0.0f32)
         corner: Vec.filled<u8>(CATS * CAT_PATH, 0u8)
@@ -186,7 +189,13 @@ priv fn body_hit(w: World, ax: f32, ay: f32, bx: f32, by: f32, pad: f32, skip: u
             let cy = w.cats.ay[i]
             let dx = w.cats.bx[i]
             let dy = w.cats.by[i]
-            if gap2(ax, ay, bx, by, cx, cy, dx, dy) >= reach * reach { continue }
+            // Most capsules of a long body are far: their boxes show it cheaply.
+            if (cx < low_x - reach && dx < low_x - reach) || (cx > high_x + reach && dx > high_x + reach)
+                || (cy < low_y - reach && dy < low_y - reach) || (cy > high_y + reach && dy > high_y + reach)
+                || gap2(ax, ay, bx, by, cx, cy, dx, dy) >= reach * reach
+            {
+                continue
+            }
             let (d2, x, y) = near_on(ax, ay, cx, cy, dx, dy)
             let room = d2.sqrt() - reach
             if !hit || room < gap {
@@ -352,19 +361,30 @@ priv fn cat_place(w: World, i: u64, qx: f32, qy: f32, ax: f32, ay: f32, bx: f32,
 // Moves every ant out of the tube round the path a-b. False, with nobody moved, if one cannot be.
 priv fn cat_push(mut w: World, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
     let near = CAT_BODY + WALL_SKIN
-    let alive = w.alive.to_u64()
-    for i in 0u64..alive {
-        // Kept in per-tick scratch, so that a refusal moves nobody.
-        w.ant_act_scent[i] = w.ant_x[i]
-        w.dep_amt[i] = w.ant_y[i]
-        let (d2, qx, qy) = near_on(w.ant_x[i], w.ant_y[i], ax, ay, bx, by)
+    let low_x = (if ax < bx { ax } else { bx }) - near
+    let high_x = (if ax < bx { bx } else { ax }) + near
+    let low_y = (if ay < by { ay } else { by }) - near
+    let high_y = (if ay < by { by } else { ay }) + near
+    // The places are kept in per-tick scratch, so that a refusal moves nobody. The first and the last ant moved.
+    let first = w.alive.to_u64()
+    let last = 0u64
+    for i in 0u64..w.alive.to_u64() {
+        let x = w.ant_x[i]
+        let y = w.ant_y[i]
+        w.cats.moved[i] = 0u8
+        if x < low_x || x > high_x || y < low_y || y > high_y { continue }
+        let (d2, qx, qy) = near_on(x, y, ax, ay, bx, by)
         if d2 >= near * near { continue }
         let (found, nx, ny) = cat_place(w, i, qx, qy, ax, ay, bx, by)
         if !found { return false }
         w.ant_act_scent[i] = nx
         w.dep_amt[i] = ny
+        w.cats.moved[i] = 1u8
+        if i < first { first = i }
+        last = i + 1u64
     }
-    for i in 0u64..alive {
+    for i in first..last {
+        if w.cats.moved[i] == 0u8 { continue }
         w.ant_x[i] = w.ant_act_scent[i]
         w.ant_y[i] = w.dep_amt[i]
     }

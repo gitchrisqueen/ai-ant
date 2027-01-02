@@ -10,8 +10,8 @@ import { loadEngine } from "../../scenarios/host.mjs";
 const path = process.env.AI_ANT_WASM || fileURLToPath(new URL("../../build/ant.wasm", import.meta.url));
 const engine = await loadEngine(readFileSync(path));
 const HEAPS = [[150, 120], [874, 120], [150, 520], [874, 520]];
-// The cap counts brood too: 1,300 gives about 1,000 adult ants.
-const WARM = 7200, GROW = 900, TIMED = 1500, ANTS_CAP = 1300;
+// The cap counts brood too: 1,550 gives about 1,000 adult ants.
+const WARM = 7200, GROW = 900, TIMED = 1500, ANTS_CAP = 1550;
 const records = new Float32Array(8 * 400), stats = new Float32Array(20);
 
 function run(seed, caterpillars) {

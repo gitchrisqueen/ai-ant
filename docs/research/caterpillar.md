@@ -39,7 +39,7 @@ node docs/research/caterpillar-run.mjs --report part.jsonl --write
 ## Result
 
 Engine built from this change, module SHA-256
-`7aaf9a57f2d2b22cacae8b8a1b753f670972e1c357e8bf3788e71cc2772e9b07`, seeds 301 to 320
+`9e7695d9911b1bbdaea02fa1f53425e8fbb042a63cdd5b10508ec0d438fc5b76`, seeds 301 to 320
 ([`caterpillar.txt`](caterpillar.txt)).
 
 | Line | Result | Numbers |
@@ -56,12 +56,22 @@ Engine built from this change, module SHA-256
 Line 7: the existing Blood tests pass unchanged. In five set-ups (walls, spider and beetle; two harvests; digging and
 visits; war; new nests) `ant_hash` equalled that of the module built from `main` at `3ff8092`.
 
-Line 8: a Blood test runs one seed and input list twice and compares the hashes.
+Line 8: a Blood test runs one seed and input list twice and compares the hashes. Also, the 60 runs on the test seeds
+were done twice, before and after a speed-up that changes no result, and all 60 rows were alike.
 
 ## Cost
 
 [`caterpillar-cost.mjs`](caterpillar-cost.mjs) times a tick with about 1,000 ants, with and without 4 caterpillars of
 28 parts. The limit of the issue's task is 15% more.
+
+| Seed | Ants, without and with | ms a tick without | with | more |
+|---|---|---|---|---|
+| 1 | 845, 838 | 0.465 | 0.508 | 9.3% |
+| 2 | 1,134, 1,133 | 0.474 | 0.490 | 3.3% |
+| 3 | 818, 818 | 0.447 | 0.453 | 1.3% |
+
+Over the three seeds: 4.7% more. Measured on a shared Linux server, the fastest of 5 runs each. The first version cost
+18.7% on seed 1. Most of that went with a cheap box test for each piece of a body before the exact one.
 
 ## Tuning
 
