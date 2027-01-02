@@ -1,0 +1,415 @@
+namespace antcore
+
+// Key 51 and input 12 (docs/contract.md, Rain). The pass lines are measured by docs/research/rain-run.mjs.
+
+// A shower over the entrance of nest 0 of this world.
+priv fn rain_on_nest(mut w: World) -> bool {
+    let x = w.nest_x[0]
+    let y = w.nest_y[0]
+    rain_release(mut w, x, y)
+}
+
+// Every count of water agrees with the cells, and no water lies in soil.
+priv fn rain_exact(w: World) -> bool {
+    for c in 0u64..w.colonies.to_u64() {
+        let full = 0u32
+        for i in c * NEST_CELLS..(c + 1u64) * NEST_CELLS {
+            if w.dig.water[i] == 0u8 { continue }
+            full += 1u32
+            if w.dig.cell[i] != CELL_OPEN { return false }
+        }
+        if full != w.dig.full[c] { return false }
+        if w.dig.poured[c] != w.dig.waiting[c] + full + w.dig.soaked[c] { return false }
+    }
+    true
+}
+
+test "rain: key 51 takes whole seconds from 0 to 3600, and 0 leaves no trace" {
+    let a = ant_new(5u32, 256u32, 160u32, 100u32, 2u32, 0u32, 0u32)
+    let dry = ant_hash(a)
+    assert !ant_set(a, 0u32, 51u32, 3601.0f32)
+    assert !ant_set(a, 0u32, 51u32, -1.0f32)
+    assert !ant_set(a, 0u32, 51u32, 1.5f32)
+    assert ant_set(a, 0u32, 51u32, 0.0f32)
+    assert ant_hash(a) == dry
+    assert ant_set(a, 0u32, 51u32, 3600.0f32)
+    assert ant_hash(a) != dry
+    assert ant_set(a, 0u32, 51u32, 0.0f32)
+    assert ant_hash(a) == dry
+    assert ant_step(a, 30u32) == 30u32
+    assert ant_set(a, 0u32, 51u32, 60.0f32)
+    assert ant_free(a)
+}
+
+test "rain: input 12 is refused beside the field and while a shower falls" {
+    let a = ant_new(5u32, 256u32, 160u32, 100u32, 1u32, 0u32, 0u32)
+    let dry = ant_hash(a)
+    assert !ant_input(a, 12u32, -1.0f32, 80.0f32, 1.0f32)
+    assert !ant_input(a, 12u32, 257.0f32, 80.0f32, 1.0f32)
+    assert ant_hash(a) == dry
+    assert ant_input(a, 12u32, 20.0f32, 20.0f32, 1.0f32)
+    assert !ant_input(a, 12u32, 200.0f32, 100.0f32, 1.0f32)
+    assert ant_step(a, 299u32) == 299u32
+    assert !ant_input(a, 12u32, 200.0f32, 100.0f32, 1.0f32)
+    assert ant_step(a, 1u32) == 300u32
+    assert ant_input(a, 12u32, 200.0f32, 100.0f32, 1.0f32)
+    assert ant_free(a)
+}
+
+test "rain: the read gives the shower and its splashes, and nothing after the last splash" {
+    let a = ant_new(5u32, 1024u32, 640u32, 100u32, 1u32, 0u32, 0u32)
+    let out: [f32; 256] = [0.0f32; 256]
+    assert ant_read_rain(a, mut out[0u64..256u64]) == 0u32
+    assert ant_input(a, 12u32, 300.0f32, 300.0f32, 1.0f32)
+    assert ant_read_rain(a, mut out[0u64..256u64]) == 1u32
+    assert out[0] == 300.0f32 && out[1] == 300.0f32 && out[2] == 90.0f32 && out[3] == 1.0f32
+    assert ant_step(a, 30u32) == 30u32
+    assert ant_read_rain(a, mut out[0u64..256u64]) == 16u32
+    assert out[3] == 0.9f32
+    for s in 1u64..16u64 {
+        let dx = out[s * 4u64] - 300.0f32
+        let dy = out[s * 4u64 + 1u64] - 300.0f32
+        assert dx * dx + dy * dy <= 97.0f32 * 97.0f32
+        assert out[s * 4u64 + 2u64] == 5.0f32
+        assert out[s * 4u64 + 3u64] > 0.0f32 && out[s * 4u64 + 3u64] <= 1.0f32
+    }
+    assert ant_step(a, 270u32) == 300u32
+    assert ant_read_rain(a, mut out[0u64..256u64]) == 16u32
+    assert out[3] == 0.0f32
+    assert ant_step(a, 14u32) == 314u32
+    assert ant_read_rain(a, mut out[0u64..256u64]) == 2u32
+    assert ant_step(a, 1u32) == 315u32
+    assert ant_read_rain(a, mut out[0u64..256u64]) == 0u32
+    // Too little room: what fits is written. No room: nothing.
+    assert ant_read_rain(a, mut out[0u64..3u64]) == 0u32
+    assert ant_free(a)
+}
+
+test "rain: a drop kills an ant on the field, its load falls as food, and an ant inside is spared" {
+    let h = falls_world(1u32, 1u32, 0.0f32, 0.0f32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    let before = w.alive
+    // All ants lie at one place: half of them carry, and the first is inside.
+    for i in 0u64..before.to_u64() {
+        w.ant_x[i] = 40.0f32
+        w.ant_y[i] = 40.0f32
+        w.ant_state[i] = STATE_SEARCH
+        w.dig.ant_flags[i] = 0u8
+    }
+    w.dig.ant_flags[0] = NEST_IN_GRID
+    w.ant_state[1] = STATE_CARRY
+    w.food_added += 1.0f64
+    assert rain_release(mut w, 40.0f32, 40.0f32)
+    let t = 0u32
+    while t < 300u32 {
+        rain_tick(mut w)
+        w.tick += 1u32
+        t += 1u32
+    }
+    // 300 drops in a patch of radius 90: whether one fell here is up to the seed, so count what it did.
+    assert w.rain.hit[0] == before - w.alive
+    assert w.rain.hit[0] == 0u32 || w.alive == 1u32
+    assert w.rain.hit[0] > 0u32
+    test_assert_food_balances(w)
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "rain: an ant in a dry cell never steps into a full one, and one in a full cell may leave" (seed: u64) {
+    let h = falls_world(seed.to_u32() + 1u32, 1u32, 0.0f32, 0.0f32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    rain_open(mut w)
+    for i in 52u64 * NEST_COLS..54u64 * NEST_COLS {
+        if w.dig.cell[i] == CELL_OPEN { w.dig.water[i] = 1u8 }
+    }
+    let _ = falls_place(mut w, 96u64, 51u64)
+    for state in 0u32..3u32 {
+        for _ in 0u32..100u32 {
+            let _ = dig_ant(mut w.dig, 0u64, 0u64, 0u32, if state == 0u32 { STATE_CARRY } else { STATE_NEST })
+            if w.dig.ant_flags[0] & NEST_IN_GRID == 0u8 || w.dig.ant_flags[0] & NEST_ON_SURFACE != 0u8 { break }
+            assert w.dig.water[falls_cell(w.dig, 0u64, 0u64)] == 0u8
+        }
+        let _ = falls_place(mut w, 96u64, 51u64)
+    }
+    let wet = falls_place(mut w, 96u64, 53u64)
+    let moved = false
+    for _ in 0u32..40u32 {
+        let _ = dig_ant(mut w.dig, 0u64, 0u64, 0u32, STATE_NEST)
+        moved = moved || falls_cell(w.dig, 0u64, 0u64) != wet
+    }
+    assert moved
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "rain: water goes to the lowest cells first, and soaks away to the last cell" {
+    let h = falls_world(2u32, 1u32, 0.0f32, 0.0f32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    falls_empty(mut w)
+    rain_open(mut w)
+    w.dig.waiting[0] = 10u32
+    w.dig.poured[0] = 10u32
+    for _ in 0u32..60u32 {
+        rain_flow(mut w, 0u64)
+        assert rain_exact(w)
+    }
+    assert w.dig.waiting[0] == 0u32
+    for i in 0u64..53u64 * NEST_COLS { assert w.dig.water[i] == 0u8 }
+    for _ in 0u32..20000u32 { rain_flow(mut w, 0u64) }
+    assert rain_exact(w)
+    assert w.dig.full[0] == 0u32 && w.dig.soaked[0] == 10u32
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "rain: loads under water are destroyed and booked as lost" (seed: u64) {
+    let h = falls_world(3u32, 1u32, (seed % 4u64).to_f32(), 0.0f32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    rain_open(mut w)
+    w.dig.waiting[0] = 90u32
+    w.dig.poured[0] = 90u32
+    for _ in 0u32..900u32 {
+        rain_flow(mut w, 0u64)
+        falls_tick(mut w)
+        assert falls_counted(w)
+        assert rain_exact(w)
+    }
+    assert w.rain.spoiled[0] > 0u32
+    assert w.food_lost == w.rain.spoiled[0].to_f64()
+    test_assert_food_balances(w)
+    assert room_sound(w)
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "rain: brood dies while the nest is under water, and the queen lives" {
+    let h = falls_world(4u32, 1u32, 0.0f32, 0.0f32)
+    assert ant_step(h, 1200u32) == 1200u32
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    rain_open(mut w)
+    let brood = w.brood_count
+    let queen = w.queen_genes[0]
+    assert brood > 10u32
+    for _ in 0u32..50u32 { rain_brood(mut w, 0u64) }
+    assert w.brood_count == brood
+    w.dig.full[0] = rain_open_cells(w.dig, 0u64)
+    for _ in 0u32..400u32 { rain_brood(mut w, 0u64) }
+    assert w.brood_count < brood
+    assert w.rain.brood[0] == brood - w.brood_count
+    assert w.queen_genes[0] == queen
+    w.dig.full[0] = 0u32
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "rain: an ant drowns after 150 ticks in full cells without a break" {
+    let h = falls_world(5u32, 1u32, 0.0f32, 0.0f32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    rain_open(mut w)
+    for i in 1u64..w.alive.to_u64() { w.dig.ant_flags[i] = 0u8 }
+    let cell = falls_place(mut w, 96u64, 53u64)
+    w.dig.water[cell] = 1u8
+    let before = w.alive
+    for _ in 0u32..149u32 { rain_drown(mut w) }
+    assert w.alive == before
+    w.dig.water[cell] = 0u8
+    rain_drown(mut w)
+    w.dig.water[cell] = 1u8
+    for _ in 0u32..149u32 { rain_drown(mut w) }
+    assert w.alive == before
+    rain_drown(mut w)
+    assert w.alive == before - 1u32
+    assert w.rain.drowned[0] == 1u32
+    // The ant that took its slot starts dry.
+    assert w.dig.wet_for[0] == 0u16
+    w.dig.water[cell] = 0u8
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "rain: a flooded world keeps every book, and no step allocates" (seed: u64) {
+    let h = falls_world(seed.to_u32() + 1u32, 2u32, (seed % 4u64).to_f32(), ((seed % 2u64) * 2u64).to_f32())
+    assert h != 0u64
+    assert ant_set(h, 0u32, 51u32, 20.0f32)
+    for _ in 0u32..30u32 {
+        assert ant_step(h, 100u32) != 0u32
+        let taken = std.hot.try_box_take<World>(h)
+        assert taken is .Some
+        let .Some(w) = move taken else { return }
+        let _ = rain_on_nest(mut w)
+        test_assert_food_balances(w)
+        assert room_sound(w)
+        assert falls_counted(w)
+        assert rain_exact(w)
+        dig_step_no_alloc(mut w)
+        std.hot.box_put<World>(h, move w)
+    }
+    let out: [u32; 32] = [0u32; 32]
+    assert ant_read_rain_counts(h, mut out[0u64..32u64]) >= 2u32
+    assert ant_read_rain_counts(h, mut out[0u64..7u64]) == 0u32
+    assert ant_free(h)
+}
+
+test "rain: a nest that ants do not dig takes no water" {
+    let a = ant_new(5u32, 256u32, 160u32, 100u32, 1u32, 0u32, 0u32)
+    assert ant_input(a, 12u32, 128.0f32, 80.0f32, 1.0f32)
+    assert ant_step(a, 300u32) == 300u32
+    let out = Vec.filled<u8>(NEST_CELLS, 0u8)
+    assert ant_read_nest_water(a, 0u32, mut out[0u64..NEST_CELLS]) == 0u32
+    assert ant_free(a)
+}
+
+test "rain: the order of the keys does not matter, and the nest may grow in a wet world" {
+    let a = ant_new(8u32, 256u32, 160u32, 400u32, 1u32, 0u32, 0u32)
+    assert ant_set(a, 0u32, 51u32, 20.0f32)
+    assert ant_set(a, 0u32, 21u32, 1.0f32) && ant_set(a, 0u32, 31u32, 1.0f32) && ant_set(a, 0u32, 32u32, 1.0f32)
+    let b = ant_new(8u32, 256u32, 160u32, 400u32, 1u32, 0u32, 0u32)
+    assert ant_set(b, 0u32, 21u32, 1.0f32) && ant_set(b, 0u32, 31u32, 1.0f32) && ant_set(b, 0u32, 32u32, 1.0f32)
+    assert ant_set(b, 0u32, 51u32, 20.0f32)
+    assert ant_step(a, 900u32) == ant_step(b, 900u32)
+    assert ant_hash(a) == ant_hash(b)
+    let taken = std.hot.try_box_take<World>(a)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    w.rain.left = 0u32
+    assert rain_on_nest(mut w)
+    std.hot.box_put<World>(a, move w)
+    assert ant_step(a, 400u32) == 1300u32
+    assert ant_set(a, 0u32, 45u32, 2.0f32)
+    assert ant_step(a, 400u32) == 1700u32
+    let again = std.hot.try_box_take<World>(a)
+    assert again is .Some
+    let .Some(v) = move again else { return }
+    assert v.dig.poured[0] > 0u32
+    assert rain_exact(v)
+    std.hot.box_put<World>(a, move v)
+    assert ant_free(a) && ant_free(b)
+}
+
+test "rain: the same seed gives the same world, and batched steps equal single steps" {
+    let a = falls_world(11u32, 2u32, 0.0f32, 0.0f32)
+    let b = falls_world(11u32, 2u32, 0.0f32, 0.0f32)
+    assert ant_set(a, 0u32, 51u32, 15.0f32) && ant_set(b, 0u32, 51u32, 15.0f32)
+    assert ant_step(a, 1800u32) == 1800u32
+    for _ in 0u32..1800u32 { let _ = ant_step(b, 1u32) }
+    assert ant_hash(a) == ant_hash(b)
+    assert ant_free(a) && ant_free(b)
+}
+
+test "rain: the shower drifts 40 to 80 units, never more than half a unit a tick, and stays on the field" (seed: u64) {
+    let made = world_new(seed.to_u32() + 1u32, 1024u32, 640u32, 10u32, 1u32, 0u32, 0u32)
+    assert made is .Some
+    let .Some(w) = move made else { return }
+    assert rain_release(mut w, 500.0f32, 300.0f32)
+    while w.rain.left > 0u32 {
+        let ox = w.rain.x
+        let oy = w.rain.y
+        rain_tick(mut w)
+        let dx = w.rain.x - ox
+        let dy = w.rain.y - oy
+        assert dx * dx + dy * dy <= 0.25f32
+        w.tick += 1u32
+    }
+    let fx = w.rain.x - 500.0f32
+    let fy = w.rain.y - 300.0f32
+    assert fx * fx + fy * fy >= 1600.0f32 && fx * fx + fy * fy <= 6400.0f32
+    assert rain_release(mut w, 0.0f32, 640.0f32)
+    while w.rain.left > 0u32 {
+        rain_tick(mut w)
+        assert w.rain.x >= 0.0f32 && w.rain.y <= 640.0f32
+        w.tick += 1u32
+    }
+}
+
+test "rain: drops wash away the scent of every colony in the patch, and none outside it" {
+    let made = world_new(9u32, 1024u32, 640u32, 10u32, 2u32, 0u32, 0u32)
+    assert made is .Some
+    let .Some(w) = move made else { return }
+    for i in 0u64..w.plane_len * 4u64 { w.field[i] = 1.0f32 }
+    assert rain_release(mut w, 500.0f32, 300.0f32)
+    let under = Vec.filled<bool>(w.plane_len, false)
+    while w.rain.left > 0u32 {
+        rain_tick(mut w)
+        w.tick += 1u32
+        for gy in 0u32..w.fh {
+            for gx in 0u32..w.fw {
+                let dx = gx.to_f32() * 4.0f32 + 2.0f32 - w.rain.x
+                let dy = gy.to_f32() * 4.0f32 + 2.0f32 - w.rain.y
+                if dx * dx + dy * dy <= 8100.0f32 { under[gy.to_u64() * w.fw.to_u64() + gx.to_u64()] = true }
+            }
+        }
+    }
+    let path = 0u32
+    let left = 0u32
+    for i in 0u64..w.plane_len {
+        for p in 0u64..4u64 {
+            let there = w.field[p * w.plane_len + i] > 0.0f32
+            if !under[i] { assert there }
+            if under[i] { path += 1u32 }
+            if under[i] && there { left += 1u32 }
+        }
+    }
+    assert left * 10u32 < path
+}
+
+test "rain: a nest reaches as far as its widest tunnel, and never less than its circle" (seed: u64) {
+    let h = falls_world(seed.to_u32() + 1u32, 2u32, 0.0f32, 0.0f32)
+    assert ant_nest_reach(h, 0u32) == 24.0f32
+    assert ant_nest_reach(h, 2u32) == 0.0f32
+    for _ in 0u32..8u32 {
+        assert ant_step(h, 900u32) != 0u32
+        let taken = std.hot.try_box_take<World>(h)
+        assert taken is .Some
+        let .Some(w) = move taken else { return }
+        for c in 0u64..2u64 {
+            let wide = 0u64
+            for i in NEST_SURFACE * NEST_COLS..NEST_CELLS {
+                if w.dig.cell[c * NEST_CELLS + i] != CELL_OPEN { continue }
+                let x = i % NEST_COLS
+                let side = if x < 96u64 { 96u64 - x } else { x - 96u64 }
+                if side > wide { wide = side }
+            }
+            assert w.dig.wide[c].to_u64() == wide
+            assert dig_reach(w, c) == (if wide < 12u64 { 24.0f32 } else { wide.to_f32() * 2.0f32 })
+        }
+        std.hot.box_put<World>(h, move w)
+    }
+    assert ant_free(h)
+    let plain = ant_new(5u32, 256u32, 160u32, 100u32, 1u32, 0u32, 0u32)
+    assert ant_nest_reach(plain, 0u32) == 24.0f32
+    assert ant_free(plain)
+}
+
+test "rain: water that seeps in takes the highest open cell of its column, and solid soil keeps it" {
+    let h = falls_world(2u32, 1u32, 0.0f32, 0.0f32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    rain_open(mut w)
+    // 12 units to the left is column 90, and the first room begins in row 49.
+    rain_seep(mut w, 0u64, 12.0f32, true)
+    assert w.dig.water[49u64 * NEST_COLS + 90u64] == 1u8
+    assert w.dig.poured[0] == 1u32
+    rain_seep(mut w, 0u64, 12.0f32, false)
+    assert w.dig.water[49u64 * NEST_COLS + 102u64] == 1u8
+    // Full already, or no open cell at all.
+    rain_seep(mut w, 0u64, 12.0f32, false)
+    rain_seep(mut w, 0u64, 22.0f32, true)
+    rain_seep(mut w, 0u64, 500.0f32, true)
+    assert w.dig.poured[0] == 2u32
+    assert rain_exact(w)
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}

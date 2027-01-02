@@ -1,0 +1,258 @@
+namespace antcore
+
+// Key 50 (docs/contract.md, Falling food): loads in the nest fall, ants carry them to the end of a way, and a
+// hungry ant walks to the food and eats there. With the key off nothing here runs.
+
+// The step map to the food is renewed at most this often, in ticks, and only when food or cells changed.
+priv const FOOD_MAP_EVERY: u32 = 8
+// Flags of one ant: it found the end of a way full, and it is hungry.
+priv const NEST_TURNED: u8 = 32
+priv const NEST_HUNGRY: u8 = 64
+// No cell with food in reach.
+priv const NO_FOOD: u64 = 0xFFFF_FFFF
+
+// Switches the falling on, in a nest that has places for food. The first food lies at the bottom of the room.
+priv fn falls_start(mut w: World) {
+    let cells = w.colonies.to_u64() * NEST_CELLS
+    w.dig.falls = true
+    w.dig.to_food = Vec.filled<u16>(cells, WAY_FAR)
+    w.dig.queue = Vec.filled<u32>(NEST_CELLS, 0u32)
+    for c in 0u64..w.colonies.to_u64() {
+        for i in c * NEST_CELLS..(c + 1u64) * NEST_CELLS {
+            w.dig.food[i] = 0u8
+        }
+        falls_put(mut w.dig, c, 200u32)
+        falls_map(mut w.dig, c)
+    }
+}
+
+// Key 50, before the first step. Every accepted call starts the nest afresh, as with keys 31 and 32.
+priv fn falls_set(mut w: World, value: f32) -> bool {
+    if w.tick != 0u32 || !w.dig.room || !(value == 0.0f32 || value == 1.0f32) { return false }
+    let mode = w.dig.mode
+    dig_start(mut w, mode)
+    w.dig.walk = true
+    dig_room(mut w)
+    if value == 1.0f32 { falls_start(mut w) }
+    true
+}
+
+// Key 45 in a running world: room for all the slots. The first `had` keep their maps.
+priv fn falls_grow(mut g: Dig, had: u64) {
+    let map = Vec.filled<u16>(SLOTS * NEST_CELLS, WAY_FAR)
+    for i in 0u64..had * NEST_CELLS {
+        map[i] = g.to_food[i]
+    }
+    g.to_food = map
+}
+
+// Something changed in this nest: loads may fall, and the map to the food is old.
+priv fn falls_wake(mut g: Dig, c: u64) {
+    g.awake[c] = true
+    g.old_map[c] = true
+}
+
+// Puts loads into the first room from the bottom row up, where there is still space.
+priv fn falls_put(mut g: Dig, c: u64, loads: u32) {
+    let rest = loads
+    for k in 0u64..5u64 {
+        for x in 89u64..104u64 {
+            let i = c * NEST_CELLS + (53u64 - k) * NEST_COLS + x
+            while rest > 0u32 && g.food[i] < FOOD_ROOM {
+                g.food[i] += 1u8
+                g.loads[c] += 1u32
+                rest -= 1u32
+            }
+        }
+    }
+    falls_wake(mut g, c)
+}
+
+// Key 45: food came into this store without an ant. The room gets the loads that are missing, so that the last
+// part of a load has a place too, or nobody could eat it.
+priv fn falls_match(mut w: World, c: u64) {
+    let want = w.food_stored[c].to_u32()
+    if want.to_f64() < w.food_stored[c] { want += 1u32 }
+    if want > w.dig.loads[c] { falls_put(mut w.dig, c, want - w.dig.loads[c]) }
+}
+
+// One pass from the bottom row up. A load goes to the open cell below it, else to one diagonally below, if
+// there is room. So it falls one cell a tick, and what stays behind has no room under it.
+priv fn falls_pass(mut g: Dig, c: u64, tick: u32) {
+    let moved = false
+    let base = c * NEST_CELLS
+    for k in 0u64..NEST_ROWS - 1u64 - NEST_SURFACE {
+        let y = NEST_ROWS - 2u64 - k
+        let row = base + y * NEST_COLS
+        for x in 1u64..NEST_COLS - 1u64 {
+            let i = row + x
+            if g.food[i] == 0u8 { continue }
+            let under = i + NEST_COLS
+            // Which of the two diagonals comes first changes with the place and the tick.
+            let first = if ((x + y) ^ tick.to_u64()) & 1u64 == 0u64 { under - 1u64 } else { under + 1u64 }
+            let to: [u64; 3] = [under, first, 2u64 * under - first]
+            for t in 0u64..3u64 {
+                let j = to[t]
+                while g.food[i] > 0u8 && g.cell[j] == CELL_OPEN && g.food[j] < FOOD_ROOM {
+                    g.food[i] -= 1u8
+                    g.food[j] += 1u8
+                    moved = true
+                }
+            }
+        }
+    }
+    g.awake[c] = moved
+    if moved { g.old_map[c] = true }
+}
+
+// Steps from every open cell to the nearest food, counted outward from the cells that hold some.
+priv fn falls_map(mut g: Dig, c: u64) {
+    let base = c * NEST_CELLS
+    let tail = 0u64
+    for i in base..base + NEST_CELLS {
+        g.to_food[i] = WAY_FAR
+        if g.food[i] > 0u8 {
+            g.to_food[i] = 0u16
+            g.queue[tail] = i.to_u32()
+            tail += 1u64
+        }
+    }
+    let head = 0u64
+    while head < tail {
+        let i = g.queue[head].to_u64()
+        head += 1u64
+        let next = g.to_food[i] + 1u16
+        for d in 0u32..8u32 {
+            let j = dig_next(i, d)
+            if g.cell[j] == CELL_OPEN && g.to_food[j] == WAY_FAR {
+                g.to_food[j] = next
+                g.queue[tail] = j.to_u32()
+                tail += 1u64
+            }
+        }
+    }
+    g.old_map[c] = false
+}
+
+// The cell with food that an ant in cell `i` can eat from: its own, or one beside it, the lowest first.
+priv fn falls_reach(g: Dig, i: u64) -> u64 {
+    if g.food[i] > 0u8 { return i }
+    let order: [u32; 8] = [4u32, 3u32, 5u32, 2u32, 6u32, 1u32, 7u32, 0u32]
+    for k in 0u64..8u64 {
+        let j = dig_next(i, order[k])
+        if g.food[j] > 0u8 { return j }
+    }
+    NO_FOOD
+}
+
+// The cell of an ant that is in the slab and not on the heap.
+priv fn falls_cell(g: Dig, slot: u64, c: u64) -> u64 {
+    c * NEST_CELLS + g.ant_row[slot].to_u64() * NEST_COLS + g.ant_col[slot].to_u64()
+}
+
+// May this ant eat here? An ant in the slab only at food. A party on the move carries its own.
+priv fn falls_may_eat(w: World, i: u64, c: u64) -> bool {
+    let flags = w.dig.ant_flags[i]
+    if flags & NEST_IN_GRID == 0u8 { return true }
+    if flags & NEST_ON_SURFACE != 0u8 { return false }
+    falls_reach(w.dig, falls_cell(w.dig, i, c)) != NO_FOOD
+}
+
+// The ant has eaten from the store: a load too many leaves the place where it stands.
+priv fn falls_ate(mut w: World, i: u64, c: u64) {
+    if w.dig.ant_flags[i] & NEST_IN_GRID == 0u8 { return }
+    while w.dig.loads[c] > 0u32 && (w.dig.loads[c] - 1u32).to_f64() >= w.food_stored[c] {
+        let j = falls_reach(w.dig, falls_cell(w.dig, i, c))
+        // Nothing left in reach: the rest goes as the food of the brood does.
+        if j == NO_FOOD { return }
+        w.dig.food[j] -= 1u8
+        w.dig.loads[c] -= 1u32
+        falls_wake(mut w.dig, c)
+    }
+}
+
+// What brood, queens, healing ants and raiders took from the store leaves drawn cells, as without this key.
+priv fn falls_follow(mut w: World, c: u64) {
+    let stored = w.food_stored[c]
+    let loads = w.dig.loads[c]
+    if loads == 0u32 || (loads - 1u32).to_f64() < stored { return }
+    dig_eaten(mut w.dig, c, stored)
+    while loads > 0u32 && (loads - 1u32).to_f64() >= stored { loads -= 1u32 }
+    w.dig.loads[c] = loads
+    falls_wake(mut w.dig, c)
+}
+
+// Marks ant `i` as hungry, or not, before its move: it would eat if it stood at food.
+priv fn falls_feel(mut w: World, i: u64, c: u64) {
+    let flags = w.dig.ant_flags[i]
+    let e = w.ant_energy[i]
+    let hungry = !w.dig.held && e < 0.7f32 && e < w.share[c] && w.food_stored[c] > 0.0f64
+        && w.ant_state[i] != STATE_CARRY && flags & NEST_GRAIN == 0u8
+    w.dig.ant_flags[i] = if hungry { flags | NEST_HUNGRY } else { flags & (255u8 ^ NEST_HUNGRY) }
+}
+
+// The part of a move that this key adds, for an ant in cell `i`. True if the move is done.
+// An ant with a load goes to a cell farther from the entrance. Where there is none it puts the load down, and
+// if that cell is full it turns, walks on and uses the first cell with room. A hungry ant goes to a cell with
+// fewer steps to the food. Both squeeze past others, so neither stands still behind a crowd.
+priv fn falls_move(mut g: Dig, slot: u64, c: u64, i: u64, state: u8) -> bool {
+    let flags = g.ant_flags[slot]
+    let go = 8u32
+    if state == STATE_CARRY {
+        if flags & NEST_TURNED != 0u8 { return false }
+        let found = 0u32
+        for d in 0u32..8u32 {
+            let j = dig_next(i, d)
+            if g.cell[j] != CELL_OPEN || g.way[j] <= g.way[i] || rain_stops(g, i, j) { continue }
+            found += 1u32
+            if dig_rand(mut g, c) % found == 0u32 { go = d }
+        }
+        if go == 8u32 {
+            if g.food[i] >= FOOD_ROOM { g.ant_flags[slot] = flags | NEST_TURNED }
+            return false
+        }
+        dig_move(mut g, slot, i, go)
+        return true
+    }
+    if flags & NEST_HUNGRY == 0u8 { return false }
+    // At the food it stands until it has eaten.
+    if falls_reach(g, i) != NO_FOOD { return true }
+    let best = g.to_food[i]
+    let ties = 0u32
+    for d in 0u32..8u32 {
+        let j = dig_next(i, d)
+        if g.cell[j] != CELL_OPEN || rain_stops(g, i, j) { continue }
+        let far = g.to_food[j]
+        if far > best || far >= g.to_food[i] { continue }
+        if far < best { ties = 0u32 }
+        best = far
+        ties += 1u32
+        if dig_rand(mut g, c) % ties == 0u32 { go = d }
+    }
+    if go == 8u32 { return false }
+    dig_move(mut g, slot, i, go)
+    true
+}
+
+// The last thing in a tick, after ants have dug, eaten and put loads down.
+priv fn falls_tick(mut w: World) {
+    if !w.dig.falls { return }
+    for c in 0u64..w.colonies.to_u64() {
+        if found_empty(w, c.to_u32()) { continue }
+        if w.dig.awake[c] { falls_pass(mut w.dig, c, w.tick) }
+        if w.dig.old_map[c] && (w.tick + c.to_u32()) % FOOD_MAP_EVERY == 0u32 { falls_map(mut w.dig, c) }
+    }
+}
+
+priv fn falls_hash(w: World, start: u64) -> u64 {
+    let h = hash_u64(start, 50u64)
+    for c in 0u64..w.colonies.to_u64() {
+        h = hash_u64(h, w.dig.loads[c].to_u64())
+        h = hash_u64(h, if w.dig.awake[c] { 1u64 } else { 0u64 })
+        h = hash_u64(h, if w.dig.old_map[c] { 1u64 } else { 0u64 })
+    }
+    for i in 0u64..w.dig.to_food.len() {
+        h = hash_u64(h, w.dig.to_food[i].to_u64())
+    }
+    h
+}
