@@ -246,61 +246,85 @@ function rgbCss(c, a = 1) {
 const THING_VS = `#version 300 es
 precision highp float;
 layout(location = 0) in vec2 a_corner;
-layout(location = 1) in vec4 a_thing0; // kind, x, y, size
+layout(location = 1) in vec4 a_thing0; // baseRadius, x, y, reach
 layout(location = 2) in float a_colony;
 
 uniform vec4 u_view;
 out vec2 v_local;
+out float v_baseR;
 out float v_radius;
 out float v_colony;
 
 void main() {
-  float kind = a_thing0.x;
+  float baseR = a_thing0.x;
   float radius = a_thing0.w;
-  float pad = radius + 2.0;
+  float pad = radius + 4.0;
   vec2 worldPos = a_thing0.yz + a_corner * pad;
   vec2 clip = vec2(
     (worldPos.x - u_view.x) / u_view.z * 2.0 - 1.0,
     1.0 - (worldPos.y - u_view.y) / u_view.w * 2.0
   );
   v_local = a_corner * pad;
+  v_baseR = baseR;
   v_radius = radius;
   v_colony = a_colony;
-  // Food is drawn in food.js, walls in wallProg; only nests stay here
-  gl_Position = kind < 2.5 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(clip, 0.0, 1.0);
+  gl_Position = vec4(clip, 0.0, 1.0);
 }`;
 
 const THING_FS = `#version 300 es
 precision highp float;
 in vec2 v_local;
+in float v_baseR;
 in float v_radius;
 in float v_colony;
 
 uniform vec3 u_nestFill;
 uniform vec3 u_nestCore;
 uniform vec3 u_cols[8];
-uniform float u_pulse;
+uniform float u_tintAlpha;
 uniform float u_px; // world units per unit of the unzoomed view
 out vec4 outColor;
 
+vec4 over(vec4 src, vec4 dst) {
+  float a = src.a + dst.a * (1.0 - src.a);
+  vec3 c = (src.rgb * src.a + dst.rgb * dst.a * (1.0 - src.a)) / max(a, 1e-4);
+  return vec4(c, a);
+}
+
 void main() {
   float d = length(v_local);
-  float aa = 1.2 * u_px;
+  float aa = max(0.8, 1.2 * u_px);
+  float outerMask = 1.0 - smoothstep(v_radius - aa, v_radius + aa, d);
+  if (outerMask < 0.004) discard;
 
-  // Nest: concentric earthen mound with colony-coded ring
   vec3 rimCol = u_cols[int(v_colony + 0.5)];
-  float outerAlpha = 1.0 - smoothstep(v_radius - aa, v_radius + aa, d);
-  if (outerAlpha < 0.01) discard;
-  vec3 col = u_nestFill;
-  // Rim ring
-  float ring = smoothstep(v_radius * 0.68, v_radius * 0.80, d) * (1.0 - smoothstep(v_radius * 0.90, v_radius, d));
-  // Every second ring is broken, so neighbours differ without colour; the number tells the rest
-  if (mod(v_colony, 2.0) > 0.5) ring *= step(fract(atan(v_local.y, v_local.x) * 8.0 / 6.2831853), 0.68);
-  col = mix(col, rimCol, ring * (0.72 + 0.12 * u_pulse));
-  // Inner dark chamber entrance
-  float core = 1.0 - smoothstep(v_radius * 0.24, v_radius * 0.42, d);
-  col = mix(col, u_nestCore, core * 0.85);
-  outColor = vec4(col, outerAlpha * 0.96);
+  float tNorm = clamp(d / max(v_radius, 1.0), 0.0, 1.0);
+  // Light translucent tint so trails, food and ants stay readable at both r=24 and r=150
+  float tintA = mix(u_tintAlpha * 0.65, u_tintAlpha * 1.35, tNorm * tNorm) * outerMask;
+  vec4 outC = vec4(rimCol, tintA);
+
+  // Subtle earthen collar around the fixed-size entrance opening
+  float openR = v_baseR * 0.34;
+  float collarR = v_baseR * 0.52;
+  float collarA = (1.0 - smoothstep(openR * 0.9, collarR, d)) * 0.65;
+  outC = over(vec4(u_nestFill, collarA), outC);
+
+  // Clear outer edge of fixed visual thickness; odd slots dashed with consistent dash length
+  float ringW = max(2.2, 1.8 * u_px);
+  float ring = smoothstep(v_radius - ringW - aa, v_radius - ringW + aa, d) * outerMask;
+  if (mod(v_colony, 2.0) > 0.5) {
+    float dashes = max(8.0, floor(v_radius * 0.34 + 0.5));
+    float ang = (atan(v_local.y, v_local.x) + 3.14159265) / 6.2831853;
+    ring *= step(fract(ang * dashes), 0.64);
+  }
+  outC = over(vec4(rimCol, ring * 0.82), outC);
+
+  // Dark entrance opening keeps its original size regardless of tunnel reach
+  float coreA = (1.0 - smoothstep(openR * 0.72, openR * 1.12, d)) * 0.90;
+  outC = over(vec4(u_nestCore, coreA), outC);
+
+  if (outC.a < 0.004) discard;
+  outColor = outC;
 }`;
 
 const OVERLAY_VS = `#version 300 es
@@ -417,7 +441,7 @@ function createWebGL2Renderer(canvas, maxAnts) {
     nestFill: gl.getUniformLocation(thingProg, "u_nestFill"),
     nestCore: gl.getUniformLocation(thingProg, "u_nestCore"),
     cols: gl.getUniformLocation(thingProg, "u_cols"),
-    pulse: gl.getUniformLocation(thingProg, "u_pulse"),
+    tintAlpha: gl.getUniformLocation(thingProg, "u_tintAlpha"),
   };
 
   const uOverlay = {
@@ -483,29 +507,34 @@ function createWebGL2Renderer(canvas, maxAnts) {
       gl.enable(gl.BLEND);
       nestScent.draw(frame, pxPerUnit, zoom);
 
-      // 2. Walls, then upload the nests only when they differ
-      wallPass.draw(wallScene(wallCache, frame, pal, pxPerUnit, dpr));
-      if (changed) {
-        let n = 0;
-        for (let o = 0; o < thingCount * THING_STRIDE; o += THING_STRIDE) {
-          if (things[o] !== 3) continue;
-          nestBuf.set(things.subarray(o, o + THING_STRIDE), n * THING_STRIDE);
-          n++;
-        }
-        nestCount = n;
-        let diff = nestCount !== nestUploaded;
-        for (let i = 0; !diff && i < nestCount * THING_STRIDE; i++) diff = nestBuf[i] !== nestPrev[i];
-        if (diff) {
-          nestUploaded = nestCount;
-          nestPrev.set(nestBuf.subarray(0, nestCount * THING_STRIDE));
-          if (nestCount > 0) {
-            gl.bindBuffer(gl.ARRAY_BUFFER, thingInstBuf);
-            gl.bufferSubData(gl.ARRAY_BUFFER, 0, nestBuf, 0, nestCount * THING_STRIDE);
-          }
+      // 2. Nests (underground reach circles) before walls, food and ants
+      const reaches = frame.nestReaches;
+      let n = 0;
+      for (let o = 0; o < thingCount * THING_STRIDE; o += THING_STRIDE) {
+        if (things[o] !== 3) continue;
+        const slot = Math.round(things[o + 4]);
+        const baseR = things[o + 3];
+        const reach = reaches && slot >= 0 && slot < reaches.length && reaches[slot] > baseR ? reaches[slot] : baseR;
+        const dst = n * THING_STRIDE;
+        nestBuf[dst] = baseR;
+        nestBuf[dst + 1] = things[o + 1];
+        nestBuf[dst + 2] = things[o + 2];
+        nestBuf[dst + 3] = reach;
+        nestBuf[dst + 4] = things[o + 4];
+        n++;
+      }
+      nestCount = n;
+      let diff = nestCount !== nestUploaded;
+      for (let i = 0; !diff && i < nestCount * THING_STRIDE; i++) diff = nestBuf[i] !== nestPrev[i];
+      if (diff) {
+        nestUploaded = nestCount;
+        nestPrev.set(nestBuf.subarray(0, nestCount * THING_STRIDE));
+        if (nestCount > 0) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, thingInstBuf);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, nestBuf, 0, nestCount * THING_STRIDE);
         }
       }
 
-      // 3. Nests pass
       if (nestCount > 0) {
         gl.useProgram(thingProg);
         gl.bindVertexArray(thingVao);
@@ -514,10 +543,12 @@ function createWebGL2Renderer(canvas, maxAnts) {
         gl.uniform3fv(uThing.nestFill, pal.nestFill);
         gl.uniform3fv(uThing.nestCore, pal.nestCore);
         gl.uniform3fv(uThing.cols, pal.colsFlat);
-        gl.uniform1f(uThing.pulse, reducedMotion ? 0 : Math.sin(timeSec * 2.2) * 0.5 + 0.5);
+        gl.uniform1f(uThing.tintAlpha, theme === "dark" ? 0.13 : 0.10);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, nestCount);
       }
 
+      // 3. Walls and food heaps on top of the underground reach circle
+      wallPass.draw(wallScene(wallCache, frame, pal, pxPerUnit, dpr));
       food.draw(frame, colors, pxPerUnit);
 
       // 4. Ants
@@ -702,55 +733,77 @@ function createCanvas2DRenderer(canvas) {
       ctx.scale(sx, sy);
       ctx.translate(-view.x, -view.y);
 
-      // 2. Walls
+      // 2. Nests (underground reach circles) before walls, food and ants
+      const reaches = frame.nestReaches;
+      const tintA = theme === "dark" ? 0.13 : 0.10;
+      const ringW = Math.max(2.2, 1.8 / sx);
+      for (let i = 0; i < thingCount; i++) {
+        const o = i * THING_STRIDE;
+        if (things[o] !== 3) continue;
+        const x = things[o + 1];
+        const y = things[o + 2];
+        const baseR = things[o + 3];
+        const colony = Math.round(things[o + 4]);
+        const reach = reaches && colony >= 0 && colony < reaches.length && reaches[colony] > baseR
+          ? reaches[colony] : baseR;
+        ctx.fillStyle = rgbCss(pal.cols[colony], tintA);
+        ctx.beginPath();
+        ctx.arc(x, y, reach, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = rgbCss(pal.cols[colony], 0.82);
+        ctx.lineWidth = ringW;
+        ctx.setLineDash(colony % 2 ? [11, 6] : []);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = rgbCss(pal.nestFill, 0.55);
+        ctx.beginPath();
+        ctx.arc(x, y, baseR * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = rgbCss(pal.nestCore, 0.9);
+        ctx.beginPath();
+        ctx.arc(x, y, baseR * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 3a. Walls
       wallLayer.draw(ctx, wallScene(wallCache, frame, pal, sx, dpr));
 
-      // 3. Nests and food
+      // 3b. Food heaps
       for (let i = 0; i < thingCount; i++) {
         const o = i * THING_STRIDE;
         const kind = things[o];
+        const colony = things[o + 4];
+        if (kind !== 1 || colony === -3) continue;
         const x = things[o + 1];
         const y = things[o + 2];
         const size = things[o + 3];
-        const colony = things[o + 4];
-        if (kind === 1 && colony !== -3) {
-          const heap = heapSprite(Math.min(MAX_GRAINS, Math.floor(size)), sx, theme, pal, frame.thingKinds?.[i] === 2);
-          const half = heapRadius(size) * (frame.thingKinds?.[i] === 2 ? 1.25 : 1) + 3;
-          ctx.drawImage(heap, x - half, y - half, half * 2, half * 2);
-        } else if (kind === 3) {
-          ctx.fillStyle = rgbCss(pal.nestFill, 0.96);
-          ctx.beginPath();
-          ctx.arc(x, y, size, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = rgbCss(pal.cols[colony], 0.85);
-          ctx.lineWidth = 3;
-          ctx.setLineDash(colony % 2 ? [(size * Math.PI) / 6, (size * Math.PI) / 12] : []);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.fillStyle = rgbCss(pal.nestCore, 0.85);
-          ctx.beginPath();
-          ctx.arc(x, y, size * 0.34, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        const heap = heapSprite(Math.min(MAX_GRAINS, Math.floor(size)), sx, theme, pal, frame.thingKinds?.[i] === 2);
+        const half = heapRadius(size) * (frame.thingKinds?.[i] === 2 ? 1.25 : 1) + 3;
+        ctx.drawImage(heap, x - half, y - half, half * 2, half * 2);
       }
 
-      // 3. Ants
+      // 4. Outside ants (ants inside a nest are never drawn on the field)
       const solid = pal.cols.map((c) => rgbCss(c, 0.95));
-      const dim = pal.cols.map((c) => rgbCss(c, 0.42));
       const morselCss = rgbCss(pal.morsel, 1);
       const scale = antCount > 2500 ? 0.85 : 1.15;
+      const moods = frame.fights?.moods ?? null;
+      const moodCount = frame.fights?.moodCount ?? 0;
 
       for (let i = 0; i < antCount; i++) {
         const o = i * ANT_STRIDE;
+        const state = Math.round(ants[o + 3]);
+        if (state === 2) {
+          const m = moods && i < moodCount ? moods[i] & 7 : 0;
+          if (m !== 1 && m !== 2) continue;
+        }
         const x = ants[o];
         const y = ants[o + 1];
         const heading = ants[o + 2];
-        const state = ants[o + 3];
         const colony = ants[o + 4];
         const cos = Math.cos(heading) * scale;
         const sin = Math.sin(heading) * scale;
 
-        ctx.fillStyle = state === 2 ? dim[colony] : solid[colony];
+        ctx.fillStyle = solid[colony];
         // Directional teardrop / body silhouette
         ctx.beginPath();
         ctx.moveTo(x + cos * 3.2, y + sin * 3.2);

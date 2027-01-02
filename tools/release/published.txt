@@ -99,6 +99,8 @@ simulation/strategist/scripted.js
 simulation/strategy-rules.txt
 simulation/stroke.js
 simulation/styles.css
+simulation/surface-draw.js
+simulation/surface.js
 simulation/usage.js
 simulation/version.json
 simulation/walls.js
