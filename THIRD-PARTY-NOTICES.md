@@ -8,7 +8,7 @@ together with parts of the Blood library and runtime. Both notices below use the
   Copyright (c) 2005-2020 Rich Felker, et al. Source: <https://musl.libc.org/>
 
 Blood lists the other third-party works in its library in its own
-[notices](https://github.com/anomalyco/blood/blob/main/THIRD-PARTY-NOTICES.md).
+[notices](https://github.com/anomalyco/blood/blob/v0.0.25/THIRD-PARTY-NOTICES.md).
 
 ## MIT License
 

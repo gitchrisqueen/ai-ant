@@ -72,7 +72,10 @@ test("a refused Two harvests choice is not kept for the next colony", () => {
 });
 
 test("a file may hold a command for each of these keys in mid-run", () => {
-  const commands = [set(34, 120), set(35, 60), set(36, 0), set(38, 1), set(40, 1), set(45, 2), set(45, 0)];
+  // A key that this page does not take in mid-run yet is left out; each one it takes needs a command here.
+  const commands = [
+    set(34, 120), set(35, 60), set(36, 0), set(38, 1), set(40, 1), set(45, 2), set(45, 0), set(49, 180), set(51, 240),
+  ].filter((c) => LIVE_KEYS.includes(c.key));
   const read = file(commands);
   assert.equal(read.error, undefined);
   assert.deepEqual(read.saved.commands, commands);

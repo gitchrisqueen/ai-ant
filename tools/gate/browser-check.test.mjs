@@ -124,6 +124,57 @@ test("browser check: a clock that stands still", { skip }, async () => {
   assert.match(await problemsOf("still", page({ extra: "paused = true;" })), /tick count does not rise/);
 });
 
+// A stand-in Arena: the tab loads a module and a file when it is opened, and shows its controls when they came.
+const arenaTab = ({ module = "./arena.js", file = "./standings.json", late = 0 } = {}) => `
+document.body.insertAdjacentHTML("beforeend", '<button data-mode="arena">Arena</button><section id="view-arena" hidden>'
+  + '<p id="arena-status">Loading</p><div id="arena-controls" hidden><button id="btn-arena-run">Run</button></div>'
+  + '<button id="btn-back-living-arena">Back</button></section>');
+document.querySelector("button[data-mode=arena]").onclick = async () => {
+  document.getElementById("view-arena").hidden = false;
+  fetch(${JSON.stringify(file)});
+  try {
+    await import(${JSON.stringify(module)});
+  } catch {
+    document.getElementById("arena-status").textContent = "Arena is coming next";
+    return;
+  }
+  await new Promise((done) => setTimeout(done, ${late}));
+  document.getElementById("arena-controls").hidden = false;
+};
+document.getElementById("btn-back-living-arena").onclick = () => {
+  document.getElementById("view-arena").hidden = true;
+};`;
+
+test("browser check: the Arena must open", { skip, concurrency: AT_ONCE }, async (t) => {
+  const site = async (name, options, files = { "arena.js": "export {};", "standings.json": "{}" }) => {
+    const folder = join(temp, name);
+    write(folder, "index.html", HOME);
+    write(folder, "simulation/s.wasm", WASM);
+    write(folder, "simulation/index.html", page({ extra: arenaTab(options) }));
+    write(folder, "simulation/version.json", '{"version":"dev","commit":"abc1234"}');
+    for (const [file, text] of Object.entries(files)) write(folder, `simulation/${file}`, text);
+    const server = await serve(folder);
+    try {
+      return (await check(server.url, { commit: "abc1234" })).join("\n");
+    } finally {
+      server.close();
+    }
+  };
+  await together(t, {
+    good: async () => assert.equal(await site("arena-good", {}), ""),
+    slow: async () => assert.equal(await site("arena-slow", { late: 3000 }), ""),
+    "no module": async () => {
+      const found = await site("arena-no-module", {}, { "standings.json": "{}" });
+      assert.match(found, /the Arena did not open.*the page says: Arena is coming next/);
+    },
+    "no standings": async () => {
+      const found = await site("arena-no-standings", {}, { "arena.js": "export {};" });
+      assert.match(found, /request failed: 404 .*standings\.json/);
+    },
+    "older version": async () => assert.equal(await problemsOf("arena-none", page()), ""),
+  });
+});
+
 test("browser check: cleanup does not wait for ever on a pipe that stays open", async () => {
   // The helper leaves the process group and keeps Chrome's stderr open.
   write(temp, "stuck-chrome", "#!/bin/sh\nsetsid sleep 25 &\nsleep 1\nexit 1\n");
