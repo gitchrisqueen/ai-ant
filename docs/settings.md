@@ -949,7 +949,7 @@ The reach of the wall and erasing tools, in field units. The field is 1024 by 64
 
 ### Arena worlds
 
-Fixed places for a match. Each has its own food, and some have more, such as walls. The page shows what each has.
+Fixed places for a match. Each has its own food. One or more also have walls. The page shows what each has.
 
 - **Id:** `arena-world`
 - **Applies to:** One Arena match. Only before the first step.

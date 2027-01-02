@@ -1785,8 +1785,8 @@ async function boot() {
       cursor.y = clamp(cursor.y + arrow[1] * step, 0, camera.world.h);
       revealCursor();
       // One press, one of it
-      const single = ["spider", "beetle", "caterpillar", "rain"].includes(state.tool);
-      if (enterHeld && state.tool !== "inspect" && !single) {
+      if (enterHeld && state.tool !== "inspect" && state.tool !== "spider"
+        && state.tool !== "beetle" && state.tool !== "caterpillar" && state.tool !== "rain") {
         // A long step would leave gaps in a wall, so fill the way there. Food is placed once.
         const parts = state.tool === "food" ? 1 : Math.ceil(step / state.brushValue);
         for (let i = 1; i < parts; i++) {
