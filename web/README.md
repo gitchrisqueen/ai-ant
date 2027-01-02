@@ -20,6 +20,8 @@ A new world has one queen in each colony: she lays every egg and workers never b
 | `spider.js`, `visits.js` | The spider on the page, and the spiders that come by themselves |
 | `fights.js` | The beetle, colonies at war and injured ants |
 | `caterpillar.js` | The caterpillar: its drawing, its line on the field and its switch in Settings |
+| `rain.js` | Rain and falling food: what the engine reports, the drawing, the counts and the switches |
+| `surface.js`, `surface-draw.js` | How far a nest's ring reaches, which ants are inside, and the ground above the nest |
 | `founding.js`, `family.js`, `family-view.js`, `nest-names.js` | A nest that splits, the family tree of nests, and what the nests are called |
 | `hunger.js`, `harvest.js` | How fed a colony is, in words, and the panel of Two harvests |
 | `nest.js`, `farm.js` | The panel for one nest, and the ant farm it draws while the ants dig, which every new colony does |

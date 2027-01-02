@@ -36,7 +36,9 @@ WebAssembly. Read [what is tested](#tests-and-checks), [what it cannot do](#limi
 - Live with spiders: one comes by itself after 3 minutes, then every 4. You can also release a spider or a beetle.
 - Live with caterpillars: one comes every 3 minutes, eats the food, grows longer and blocks the way. When it dies, the ants
   eat its body.
-- Look inside a nest, flat or in 3D, and watch the tunnels the ants dig.
+- Live with rain: a shower comes every 4 minutes. It can kill ants outside, wipes out scent and runs into nests.
+- Look inside a nest, flat or in 3D, and watch the tunnels the ants dig. Food falls down them. The ground above shows
+  what is near the entrance: food, creatures, ants and rain. On the field, a ring shows how far the tunnels reach.
 - Turn on, in Settings, **A strong nest splits** (new nests, with a family tree), **Colonies at war** or
   **Two harvests** (one of two foods makes the colony ill). Each of them works at once in the running colony.
 - Watch two colony setups play in the Arena, over four rounds or in four worlds. The
