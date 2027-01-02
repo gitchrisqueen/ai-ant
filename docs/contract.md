@@ -485,7 +485,7 @@ that of an engine without it. The rule is ours. Its numbers are choices, not bio
   numbers from its own stream.
 - It turns by at most 0.08 radians a step. Stopped, it turns 0.2 radians a tick to one side until it can step, then
   walks straight on for 30 ticks.
-- Within 1 unit of touching a heap it eats 1 load every 15 ticks.
+- Within 1 unit of touching a heap it eats 1 load every 2 ticks.
 - It has 4 parts and one more for every 6 loads eaten, at most 28. Parts are circles of radius 6, 8 units apart along
   the path of the head. A new part appears at the tail: until the body has walked that long, it lies on the end.
 - It lives 3,600 ticks (2 minutes), moving or not. It does not eat in the tick it dies.

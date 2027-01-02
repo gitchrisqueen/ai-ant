@@ -89,7 +89,7 @@ test "caterpillar: refused in or touching a wall or a body, near a nest, and whe
     assert !apply_input(mut w, 11u32, 250.0f32, 280.0f32, 1.0f32)
 }
 
-test "caterpillar: it walks to the nearest heap, eats 1 load in 15 ticks and grows a part for every 6" {
+test "caterpillar: it walks to the nearest heap, eats 1 load every 2 ticks and grows a part for every 6" {
     let out = Vec.filled<f32>(1024u64, 0.0f32)
     let .Some(w) = test_cat_world(3u32, false) else {
         assert false
@@ -102,23 +102,20 @@ test "caterpillar: it walks to the nearest heap, eats 1 load in 15 ticks and gro
     assert w.tick == 20u32
     assert read_caterpillars_into(w, mut out) == 4u32
     assert out[2] > 69.9f32 && out[2] < 70.1f32 && out[6] == 0.0f32
-    // 40 apart from the middle at its first meal: the heap's radius 40 and its own 6 reach from x = 104.
-    test_cat_run(mut w, 69u32)
-    assert w.tick == 89u32
-    assert read_caterpillars_into(w, mut out) == 4u32 && out[6] == 0.0f32
-    test_cat_run(mut w, 14u32)
-    assert w.tick == 103u32
-    assert read_caterpillars_into(w, mut out) == 4u32 && out[6] == 1.0f32
-    test_cat_run(mut w, 15u32)
-    assert w.tick == 118u32
+    // It walks to the heap, and there eats 1 load every 2 ticks.
+    while w.tick < 200u32 && out[6] == 0.0f32 {
+        test_cat_run(mut w, 1u32)
+        assert read_caterpillars_into(w, mut out) == 4u32
+    }
+    assert out[6] == 1.0f32
+    // 2 ticks later, or 3 if the heap shrank out of reach and it stepped closer.
+    test_cat_run(mut w, 3u32)
     assert read_caterpillars_into(w, mut out) == 4u32 && out[6] == 2.0f32
-    test_cat_run(mut w, 150u32)
-    assert w.tick == 268u32
+    test_cat_run(mut w, 20u32)
     // 12 loads: 6 parts, once the tail has stayed long enough.
     let grown = read_caterpillars_into(w, mut out)
     assert out[6] >= 11.0f32 && grown == 4u32 + out[6].to_u32() / 6u32
-    test_cat_run(mut w, 2700u32)
-    assert w.tick == 2968u32
+    test_cat_run(mut w, 600u32)
     // The 28th part needs 144 loads, and no 29th follows.
     assert read_caterpillars_into(w, mut out) == 28u32 && out[6] > 150.0f32
 }
@@ -151,8 +148,8 @@ test "caterpillar: it dies after 3,600 ticks and its body holds what it ate, spl
         if loads < low { low = loads }
         if loads > high { high = loads }
     }
-    // 1 load may go at the very tick it dies.
-    assert food >= eaten && food <= eaten + 1.0f32
+    // It does not eat in the tick it dies.
+    assert food == eaten
     assert high - low <= 1.0f32
     // The parts are food things of colony -3, beside the heap.
     let count = read_things_into(w, mut things)

@@ -23,7 +23,8 @@
 //   closed  no new food, six more heaps of 200, a caterpillar every 30 s for 5 minutes: lines 1, 2, 3.
 //           What was ever there is then in heaps and bodies, in jaws, inside caterpillars, or delivered, and
 //           what was delivered is what is stored or was eaten. So the count is exact, in whole loads.
-//   body    one heap of 400 next to the nest and one caterpillar at it, for 10 minutes: line 4.
+//   body    one heap of 2,500 next to the nest and one caterpillar at it, for 10 minutes: line 4. The heap
+//           outlasts the caterpillar, so the body lies next to the nest.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -245,7 +246,7 @@ const JOBS = {
     // A way round the nest that follows from the seed.
     const angle = (seed * 2.399963) % (2 * Math.PI);
     const at = (d) => [nest.x + Math.cos(angle) * d, nest.y + Math.sin(angle) * d];
-    if (!world.input(1, ...at(130), 400)) throw new Error("heap refused");
+    if (!world.input(1, ...at(130), 2500)) throw new Error("heap refused");
     if (!world.input(11, ...at(185), 1)) throw new Error("caterpillar refused");
     let gone = null, walked = null;
     const spots = [];

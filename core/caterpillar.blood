@@ -15,7 +15,7 @@ priv const CAT_RADIUS: f32 = 6.0
 // A living body blocks as a tube of this radius round its path. The part circles lie inside it.
 priv const CAT_BODY: f32 = 6.25
 priv const CAT_LIFE: u32 = 3600u32
-priv const CAT_BITE: u32 = 15u32
+priv const CAT_BITE: u32 = 2u32
 // A head keeps this far from the middle of a nest: the entrance, a part and 6 units.
 priv const CAT_RING: f32 = NEST_RADIUS + CAT_RADIUS + 6.0
 // The most it turns in a step, and how long it walks straight on after something stopped it.
