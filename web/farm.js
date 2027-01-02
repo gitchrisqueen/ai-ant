@@ -538,7 +538,7 @@ function cardColours(doc, T) {
   return { fill: read("--panel", T.ring), text: read("--ink", T.ringEdge), edge: read("--border", T.ringEdge) };
 }
 
-function drawRooms(ctx, doc, colony, rooms, theme, dpr) {
+export function drawRooms(ctx, doc, colony, rooms, theme, dpr) {
   const T = THEMES[theme], b = colony.index;
   const x0 = rooms.x * dpr, y0 = rooms.y * dpr, w = rooms.w * dpr, h = rooms.h * dpr;
   ctx.fillStyle = `rgb(${T.soil[1]})`;
@@ -546,18 +546,33 @@ function drawRooms(ctx, doc, colony, rooms, theme, dpr) {
   // A bar, as in a toy farm, parts the rooms from the soil the ants dig.
   ctx.fillStyle = T.line;
   ctx.fillRect(x0, y0, rooms.upright ? 4 * dpr : w, rooms.upright ? h : 4 * dpr);
-  const font = (rooms.upright ? rooms.w < 130 : rooms.w < 420) ? 16 : 14;
+  let font = (rooms.upright ? rooms.w < 130 : rooms.w < 420) ? 16 : 14;
   const labels = roomLabels(colony);
+
   const card = cardColours(doc, T);
   const cw = rooms.upright ? w : w / 3, ch = rooms.upright ? h / 3 : h;
   const unit = dpr * Math.min(1.5, Math.max(1, Math.min(cw, ch) / (dpr * 80)));
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `600 ${font * dpr}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  const face = (size) => `600 ${size * dpr}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
   // With food in the nest's cells the store is a number here: the seeds themselves lie in the tunnels.
   const counted = Boolean(colony.nest?.food);
   // In a row the number takes only its own width, up to four digits, and the two rooms left share the rest.
-  const slim = counted && !rooms.upright ? Math.min(cw, ctx.measureText("Food 8888")?.width + 24 * dpr || cw) : 0;
+  const slimAt = () => {
+    if (!counted || rooms.upright) return 0;
+    return Math.min(cw, ctx.measureText("Food 8888")?.width + 24 * dpr || cw);
+  };
+  // A name that does not fit its room gets a smaller font, down to 10 px, so that it stays inside its card
+  const fits = () => {
+    const slimmed = slimAt();
+    return labels.every((text, room) => {
+      const wide = !slimmed ? cw : room === 0 && counted ? slimmed : (w - slimmed) / 2;
+      return !(ctx.measureText(text)?.width + 12 * dpr > wide - 4 * dpr);
+    });
+  };
+  ctx.font = face(font);
+  while (font > 10 && !fits()) ctx.font = face(--font);
+  const slim = slimAt();
   for (let room = 0; room < 3; room++) {
     const label = (font + 6) * dpr;
     const plain = room === 0 && counted;

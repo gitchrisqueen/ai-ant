@@ -8,6 +8,9 @@ A shared ranking of entries made by other people is in [`league/`](league/README
 
 ## Quick start
 
+To enter the league, follow [the steps in CONTRIBUTING.md](../CONTRIBUTING.md#arena-entries).
+Keep your own files in `build/`, for example `build/my-colony.json`. A file in `arena/entries/` plays as a shipped setup.
+
 ### 1. Make an entry
 
 An entry is a single JSON file (at most 16 KB, valid UTF-8 without NUL bytes or duplicate keys, plain data only — no code runs). The machine-readable schema is published in [entry.schema.json](entry.schema.json), though JSON Schema cannot express the file size limit, valid UTF-8 without NUL bytes, or the ban on duplicate keys, so passing the schema alone does not mean a file is accepted — run `node arena/cli.mjs check` to verify it:
@@ -18,7 +21,6 @@ An entry is a single JSON file (at most 16 KB, valid UTF-8 without NUL bytes or 
   "name": "my-colony",
   "author": "your-name",
   "brain": 0,
-  "genes": [0.6, 0.7, 0.55, 0.65, 0.25, 0.75, 0.8, 0.75, 0, ...],
   "settings": { "5": 0.75, "6": 1.2, "7": 0.55 },
   "notes": "One plain sentence describing the idea behind this entry."
 }
@@ -70,8 +72,8 @@ with `everything-at-maximum`; its saved answers go in [test/ai-answers](test/ai-
 ### 2. Check an entry
 
 ```bash
-node arena/cli.mjs check arena/entries/my-colony.json
-node arena/cli.mjs check --json arena/entries/my-colony.json
+node arena/cli.mjs check build/my-colony.json
+node arena/cli.mjs check --json build/my-colony.json
 node arena/cli.mjs check --json -- --file-starting-with-dashes.json
 ```
 
@@ -108,7 +110,7 @@ Pass `--module <path>` to target a specific `.wasm` or JS engine, or `--fake` to
 ### 4. Tune an entry (without reporting the training score)
 
 ```bash
-node arena/tune.mjs --brain 0 --steps 12 --out arena/entries/my-tuned.json
+node arena/tune.mjs --brain 0 --steps 12 --out build/my-tuned.json
 ```
 
 `tune.mjs` optimizes on `--train-seeds` only, enforces that `--test-seeds` are strictly disjoint, and reports the **held-out test seed result** (with a paired bootstrap 95% confidence interval against the starting baseline) as the result.

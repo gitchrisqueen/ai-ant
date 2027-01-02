@@ -175,6 +175,7 @@ export function createFamilyPanel(doc, maxAnts) {
         chosen = 0;
         status.textContent = "";
         bars.clear();
+        delete svg.dataset.key; // the drawing is gone, so the same look must draw again
         svg.replaceChildren();
         list.replaceChildren();
       }
