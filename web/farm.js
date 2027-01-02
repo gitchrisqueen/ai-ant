@@ -6,6 +6,7 @@
 import { createCamera, createFollow, followView, isTwoFingerDrag } from "./camera.js";
 import { drawBeetle } from "./fights.js";
 import { SHEETS } from "./sheets.js";
+import { drawWater } from "./rain.js";
 import { drawFood, drawSeed, HAS_FOOD, ON_HEAP, ROOM_CELLS } from "./nest-food.js";
 import { SECOND_FOOD, SECOND_KIND } from "./harvest.js";
 import { COLONY_COLORS } from "./founding.js";
@@ -836,6 +837,7 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
   ctx.beginPath();
   ctx.rect(0, 0, sw, sh);
   ctx.clip();
+  if (nest.water) drawWater(ctx, nest.water, view, ppc, theme, holeX, holeY); // under food and ants
   if (nest.food) drawFood(ctx, nest.food, view, ppc, dpr, holeX, holeY);
   drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr);
   drawTroubles(ctx, farm, nest, theme, ppc, dpr, (x, y) => [(x - view.x) * ppc, (y - view.y) * ppc]);

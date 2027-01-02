@@ -5,6 +5,7 @@
 import { createProgram, uniforms } from "./gl.js";
 import { SHEETS } from "./sheets.js";
 import { NEST_COLS, NEST_ROWS, NEST_ANT_STRIDE, SURFACE, CELL, THEMES, noise, holeX, holeY, smoothTop } from "./farm.js";
+import { createWaterPass } from "./rain.js";
 import { HAS_FOOD, ON_HEAP, PILE, SEED_EDGE, SEED_FILL } from "./nest-food.js";
 import { SECOND_FOOD, SECOND_KIND } from "./harvest.js";
 
@@ -1080,7 +1081,7 @@ export function createFarm3DRenderer(canvas, { onReady, onLost, onRestored } = {
         gl.bufferData(gl.ARRAY_BUFFER, verts, gl.DYNAMIC_DRAW);
       }
       // Rebuild food seed instances only when food cells or tunnel floor depth change.
-      const foodKey = nest.food ? `${nest.key}:${nest.soilVersion}:${v.seedZ.toFixed(2)}` : "";
+      const foodKey = nest.food ? `${nest.key}:${nest.soilVersion}:${nest.foodVersion}:${v.seedZ.toFixed(2)}` : "";
       if (foodKey !== uploadedFoodKey) {
         uploadedFoodKey = foodKey;
         if (nest.food) {
@@ -1183,6 +1184,13 @@ export function createFarm3DRenderer(canvas, { onReady, onLost, onRestored } = {
 
       gl.enable(gl.BLEND);
       gl.depthMask(false);
+      if (nest.water) { // under food and ants
+        res.water ??= createWaterPass(gl);
+        res.water.draw({
+          water: nest.water, key: `${nest.key}:${nest.waterVersion}`, matrix: v.mvp, depth: v.seedZ - 0.05,
+          theme: colony.dark ? "dark" : "light", atX: holeX, atY: holeY,
+        });
+      }
       if (seedCount > 0 || n > 0) {
         gl.useProgram(res.antProg);
         gl.uniformMatrix4fv(res.uAnt.u_mvp, false, v.mvp);
