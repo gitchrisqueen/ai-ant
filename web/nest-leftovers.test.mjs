@@ -1,9 +1,11 @@
-// "Nest 2 has ended" is a line about one world: a restarted world, where nest 2 lives, does not keep it.
+// The nest view with new nests: "Nest 2 has ended" is a line about one world, and a restarted world, where nest 2
+// lives, does not keep it. The row says which nest is shown when the visitor changes it, and never otherwise.
 import test from "node:test";
 import assert from "node:assert/strict";
 
 import { CELL, NEST_CELLS, NEST_COLS, SURFACE } from "./farm.js";
 import { createNestView } from "./nest.js";
+import { nestName } from "./nest-picker.js";
 
 const nest = (number, slot, more = {}) => ({ number, slot, walking: false, queenless: false, ...more });
 
@@ -90,4 +92,55 @@ test("the line about an ended nest goes when the world is another one", () => {
   v.update({ world: digging() }); // a restart: nest 2 lives again
   assert.equal(said(), undefined);
   assert.equal(v.labels().length, 8);
+});
+
+test("a polite status says which nest is shown when the visitor changes it, and not while it runs", () => {
+  const v = view();
+  const status = () => v.panel.children.map((node) => node.textContent).find((text) => text.startsWith("Showing"));
+  v.update();
+  v.update();
+  assert.equal(status(), undefined, "nothing is said for the first nest, or while the simulation runs");
+  v.row()[4].fire("click");
+  assert.equal(status(), "Showing nest 5.");
+  v.update();
+  assert.equal(status(), "Showing nest 5.");
+  v.made.show(6); // a press on a nest of the field
+  v.update();
+  assert.equal(status(), "Showing nest 7.");
+});
+
+test("each button names its nest and its shape in words, once", () => {
+  assert.equal(nestName(1, 0), "Nest 1");
+  assert.equal(nestName(2, 1), "Nest 2");
+  assert.equal(nestName(9, 2), "Nest 9, circle");
+  assert.equal(nestName(4, 5), "Nest 4, diamond");
+  assert.equal(nestName(8, 7), "Nest 8, two upright lines");
+  const v = view();
+  v.update();
+  const names = v.row().map((button) => button.getAttribute("aria-label"));
+  assert.equal(names[3], "Nest 4, triangle");
+  assert.equal(names[6], "Nest 7, two flat lines");
+  assert.ok(names.every((name) => !/[○△□◇=‖]/.test(name)), "the symbol is not read out as well");
+  assert.equal(v.byClass("nest-row").getAttribute("aria-label"), "Nest to show");
+});
+
+test("the button of the nest shown is scrolled clear of the fade at the ends of the row", () => {
+  const v = view();
+  v.update();
+  const row = v.byClass("nest-row");
+  // A row 120 px wide of buttons 40 px wide, with more on both sides
+  Object.assign(row, { clientWidth: 120, scrollWidth: 400 });
+  v.row().forEach((button, i) => Object.assign(button, { offsetLeft: i * 44, offsetWidth: 40 }));
+  const fade = 24;
+  let dark = false;
+  for (const i of [1, 3, 5, 6]) {
+    v.row()[i].fire("click");
+    v.update({ isDark: dark, nests: v.nests.map((n) => ({ ...n })) });
+    row.scrollLeft = v.row()[i].offsetLeft - 5; // the visitor drags the row, so that the nest lies under the fade
+    v.update({ isDark: (dark = !dark), nests: v.nests.map((n) => ({ ...n })) });
+    const left = v.row()[i].offsetLeft - row.scrollLeft;
+    const more = (name) => row.classList.contains(name);
+    assert.ok(left >= (more("more-left") ? fade : 0), `nest ${i + 1} is not under the left fade`);
+    assert.ok(left + 40 <= 120 - (more("more-right") ? fade : 0), `nest ${i + 1} is not under the right fade`);
+  }
 });

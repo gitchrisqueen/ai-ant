@@ -28,7 +28,7 @@ import {
 } from "./link-notice.js";
 import {
   buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withLiving, withNest,
-  MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS,
+  MAX_FILE_BYTES, MAX_TICKS, SEED_MESSAGE, SETTINGS,
 } from "./recording.js";
 import { createFedLines } from "./hunger.js";
 import { createRenderer, DRAWING_QUALITY, readDrawingQuality, writeDrawingQuality } from "./renderer.js";
@@ -1718,7 +1718,10 @@ async function boot() {
     link.download = `ai-ant-seed-${saved.start.seed}-tick-${saved.endTick}.json`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    runStatus.textContent = `Saved ${saved.commands.length} commands up to tick ${saved.endTick}.`;
+    const tooLong = saved.endTick > MAX_TICKS
+      ? " This run is over 10 simulated hours, so the file cannot be loaded again."
+      : "";
+    runStatus.textContent = `Saved ${saved.commands.length} commands up to tick ${saved.endTick}.${tooLong}`;
   });
 
   // Show a recording's start settings in the controls
@@ -2436,11 +2439,13 @@ async function boot() {
             }
           };
 
+          const hadFocus = document.activeElement === btnArenaRun; // a disabled button drops the focus
           btnArenaRun.disabled = btnArenaWatch.disabled = true;
           const counted = usage.match([entryA, entryB]);
           let ended = false;
           arenaRounds.wait(true);
           btnArenaCancel.classList.remove("hidden");
+          if (hadFocus) btnArenaCancel.focus({ preventScroll: true });
           arenaOutput.classList.remove("hidden");
           arenaOutput.textContent = "Running match…";
           arenaProgress.textContent = `Running: 0% of ${ticks} ticks`;

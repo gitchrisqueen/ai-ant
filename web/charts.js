@@ -72,6 +72,9 @@ function drawLine(ctx, series, getter, maxVal, w, h, pad, color, dashed = false)
   ctx.restore();
 }
 
+const POP_LABEL = "Population and stored food over time";
+const POP_LABEL_NESTS = "Ants alive over time, one line for each nest";
+
 export function drawPopulationChart(canvas, history, hasColony1, isDark) {
   if (!canvas) return;
   const { ctx, w, h } = setupCanvas(canvas);
@@ -82,6 +85,8 @@ export function drawPopulationChart(canvas, history, hasColony1, isDark) {
   drawGrid(ctx, w, h, pad, isDark);
   const byNest = history.some((s) => s.nests);
   canvas.closest?.("details")?.classList.toggle("by-nest", byNest);
+  // The picture says what it shows: with new nests it is the ants of each nest, and no food
+  canvas.setAttribute?.("aria-label", byNest ? POP_LABEL_NESTS : POP_LABEL);
   if (byNest) return drawNestLines(ctx, history, w, h, pad, isDark);
 
   let maxPop = 50;
@@ -100,7 +105,7 @@ export function drawPopulationChart(canvas, history, hasColony1, isDark) {
   const col1 = isDark ? "#8fd3ff" : "#0a3a5e";
   // Food is gold, as on the field: darker for colony A, lighter for B
   const food0Col = isDark ? "#d8c65a" : "#6b5e12";
-  const food1Col = isDark ? "#9f9242" : "#a8901c";
+  const food1Col = isDark ? "#9f9242" : "#8f7a14";
 
   // Food stored (dashed)
   drawLine(ctx, history, (s) => s.food0, maxFood, w, h, pad, food0Col, true);

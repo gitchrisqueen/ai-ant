@@ -793,7 +793,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   function pickNest(next) {
     number = next;
     nestRows = null; // look again
-    ended.textContent = "";
+    ended.textContent = `Showing nest ${next}.`; // a polite status: said when the visitor chooses, not while it runs
     redrawNow();
   }
 
@@ -827,7 +827,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     if (world !== nestWorld) ended.textContent = ""; // a new world has ended nothing yet
     const gone = number && world === nestWorld && !nests.some((nest) => nest.number === number);
     if (gone) ended.textContent = endedText(number, next?.number);
-    else if (asked !== null) ended.textContent = "";
+    else if (asked !== null) ended.textContent = next ? `Showing nest ${next.number}.` : "";
     asked = null;
     nestRows = nests;
     nestWorld = world;

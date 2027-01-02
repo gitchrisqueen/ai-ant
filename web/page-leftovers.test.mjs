@@ -60,7 +60,8 @@ test("the kinds of the things are read for every thing the engine can hold", () 
   };
   const panel = createHarvest(doc, { swap() {}, restart() {} });
   const { things } = panel.look(world, {
-    colonies: 1, alive: [100], tick: 30, worldEpoch: 1, thingCount: MAX_THINGS, antCount: 0, antsBuf: new Float32Array(0),
+    colonies: 1, alive: [100], tick: 30, worldEpoch: 1, thingCount: MAX_THINGS, antCount: 0,
+    antsBuf: new Float32Array(0),
   });
   assert.equal(things.length, MAX_THINGS);
   assert.equal(asked, MAX_THINGS, "no kind is cut off at 512");
