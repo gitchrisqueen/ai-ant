@@ -349,3 +349,27 @@ test "caterpillar: the head does not move onto a walking queen" {
     assert !cat_clear_of_creatures(w, 100.0f32, 80.0f32, 118.0f32, 80.0f32)
     assert cat_clear_of_creatures(w, 100.0f32, 80.0f32, 110.0f32, 80.0f32)
 }
+
+test "caterpillar: a walking queen does not dig in beside a body at 60 s, but as soon as it is gone" {
+    let .Some(w) = walking(1024u32, 640u32) else {
+        assert false
+        return
+    }
+    let _ = walk_for(mut w, 200u32)
+    let x = w.found.qx[1]
+    let y = w.found.qy[1]
+    assert pen(mut w, x, y) == 24u32
+    w.cats.used = true
+    // Every place in the pen is within 30 of one of them.
+    assert add_thing(mut w, THING_FOOD, x + 14.0f32, y, 3.0f32, FOOD_BODY)
+    assert add_thing(mut w, THING_FOOD, x - 14.0f32, y, 3.0f32, FOOD_BODY)
+    assert add_thing(mut w, THING_FOOD, x, y + 14.0f32, 3.0f32, FOOD_BODY)
+    assert add_thing(mut w, THING_FOOD, x, y - 14.0f32, 3.0f32, FOOD_BODY)
+    rebuild_thing_grids(mut w)
+    let _ = walk_for(mut w, 1900u32)
+    assert w.found.queen[1] == QUEEN_WALKING
+    assert apply_input(mut w, 3u32, x, y, 100.0f32)
+    rebuild_thing_grids(mut w)
+    let since = walk_for(mut w, 2000u32)
+    assert w.found.queen[1] == QUEEN_LAYING && since == 1901u32
+}
