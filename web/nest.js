@@ -44,6 +44,7 @@ export const DIG_OFF = "Restart without digging";
 // Said before the press, under the button.
 export const DIG_HINT = "This starts the colony again from the beginning. With digging, ants walk their food into the nest, so the field changes too.";
 export const SOIL_INTERVAL_MS = 250; // the soil is read at most 4 times a second
+const CELLS_INTERVAL_MS = 50; // falling food and water, at most 20 times a second
 export const SPOKEN_INTERVAL_MS = 4000;
 const SETTLE_MS = 300; // the longest an ant takes to reach its cell and turn
 
@@ -632,6 +633,9 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   let soilKey = 0;
   let soilMs = -Infinity;
   let foodRead = null;
+  let waterRead = null;
+  let cellsMs = -Infinity;
+  let cellsVersion = -1;
   let hungry = null; // the line under the picture when there is no room for food
   const foodWatch = createFoodWatch();
   let said = -1; // the world and colony the line has been spoken for
@@ -1082,10 +1086,44 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
 
   // Reads the soil when it is due, and says whether this world's ants dig. An engine without the reads, the
   // stand-in and a world with key 21 at 0 all give nothing.
-  function readSoil(world, now) {
+  // Falling food and water move faster than the digging: they are read again whenever the world has moved on
+  function readCells(world, now) {
+    const hasFood = world.readNestFood?.(selected, foodRead) === NEST_CELLS;
+    let fed = hasFood !== Boolean(nest.food);
+    for (let i = 0; hasFood && i < NEST_CELLS && !fed; i++) fed = nest.food[i] !== foodRead[i];
+    if (fed) {
+      nest.food = hasFood ? (nest.food ?? new Uint8Array(NEST_CELLS)) : null;
+      nest.food?.set(foodRead);
+      nest.foodVersion++;
+      dirty = true;
+    }
+    let full = 0;
+    if (world.readNestWater) {
+      waterRead ??= new Uint8Array(NEST_CELLS);
+      full = world.readNestWater(selected, waterRead);
+    }
+    let moved = Boolean(full) !== Boolean(nest.water);
+    for (let i = 0; full && i < NEST_CELLS && !moved; i++) moved = nest.water[i] !== waterRead[i];
+    if (moved) {
+      nest.water = full ? (nest.water ?? new Uint8Array(NEST_CELLS)) : null;
+      nest.water?.set(waterRead);
+      nest.waterVersion++;
+      dirty = true;
+    }
+    cellsMs = now;
+    return hasFood;
+  }
+
+  function readSoil(world, now, liquid, version) {
     if (typeof world?.readNest !== "function") return false;
     const other = world !== soilWorld || selected !== soilColony || number !== soilNumber;
-    if (!other && now - soilMs < SOIL_INTERVAL_MS) return nest !== null;
+    if (!other && now - soilMs < SOIL_INTERVAL_MS) {
+      if (nest && (liquid || nest.water) && version !== cellsVersion && now - cellsMs >= CELLS_INTERVAL_MS) {
+        cellsVersion = version;
+        readCells(world, now);
+      }
+      return nest !== null;
+    }
     soil ??= new Uint8Array(NEST_CELLS);
     soilRead ??= new Uint8Array(NEST_CELLS);
     soilWorld = world;
@@ -1097,17 +1135,14 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       return false;
     }
     foodRead ??= new Uint8Array(NEST_CELLS);
-    const hasFood = world.readNestFood?.(selected, foodRead) === NEST_CELLS;
     let changed = other || nest === null;
     for (let i = 0; i < NEST_CELLS && !changed; i++) changed = soil[i] !== soilRead[i];
-    nest ??= { key: 0, soil, soilVersion: 0, digVersion: 0, ants: new Float32Array(NEST_ANTS_MAX * NEST_ANT_STRIDE), antCount: 0, now: 0, reducedMotion: false, selectedId: -1 };
-    let fed = hasFood !== Boolean(nest.food);
-    for (let i = 0; hasFood && i < NEST_CELLS && !fed; i++) fed = nest.food[i] !== foodRead[i];
-    if (fed) {
-      nest.food = hasFood ? (nest.food ?? new Uint8Array(NEST_CELLS)) : null;
-      nest.food?.set(foodRead);
-      nest.soilVersion++; // the picture is drawn again
-    }
+    nest ??= {
+      key: 0, soil, soilVersion: 0, digVersion: 0, foodVersion: 0, water: null, waterVersion: 0,
+      ants: new Float32Array(NEST_ANTS_MAX * NEST_ANT_STRIDE), antCount: 0, now: 0,
+      reducedMotion: false, selectedId: -1,
+    };
+    const hasFood = readCells(world, now);
     if (other) {
       foodWatch.reset();
       showHungry(false);
@@ -1147,6 +1182,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     nest.selectedHere = chosen > 0 && selectedColony === selected; // it is alive and of this colony
     const wanted = follow ? follow.wanted : true;
     const changed = force || dirty || wanted !== seen.wanted || version === undefined || version !== seen.version || nest.soilVersion !== seen.soil
+      || nest.foodVersion !== seen.food || nest.waterVersion !== seen.water
       || chosen !== seen.selected || isDark !== seen.dark || reduced !== seen.reduced
       || mode !== seen.mode || state3d.targetYaw !== seen.yaw || state3d.targetPitch !== seen.pitch;
     dirty = false;
@@ -1168,6 +1204,8 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     seen.version = version;
     seen.wanted = wanted;
     seen.soil = nest.soilVersion;
+    seen.food = nest.foodVersion;
+    seen.water = nest.waterVersion;
     seen.selected = chosen;
     seen.dark = isDark;
     seen.reduced = reduced;
@@ -1236,7 +1274,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       picks[1].hidden = !hasColony1;
       if (!hasColony1) pick(0);
     }
-    setFarm(readSoil(world, now));
+    setFarm(readSoil(world, now, state.liquid, version));
     if (farm) return drawFarmFrame(state);
     const mustDraw = force || dirty;
     if (!mustDraw && now - lastDrawMs < REDRAW_INTERVAL_MS) return false;
