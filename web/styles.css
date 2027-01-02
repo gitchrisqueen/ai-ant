@@ -376,8 +376,10 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   gap: 8px 10px;
 }
 
+/* Two rows on purpose: the tools, then the brush, the switches and the zoom */
 .field-tools .tool-grid {
   display: flex;
+  flex: 1 0 100%;
   flex-wrap: wrap;
   gap: 5px;
 }
@@ -2134,6 +2136,30 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
 
 .stage-frame > #spider-status:not(:empty) + #beetle-status:not(:empty) + #caterpillar-status {
   bottom: 88px;
+}
+
+/* On a phone the field is small: one short line each, so the notes leave it free */
+@media (max-width: 640px) {
+  .stage-frame > #caterpillar-status,
+  .stage-frame > #beetle-status,
+  .stage-frame > #spider-status {
+    left: 4px;
+    bottom: 4px;
+    max-width: calc(100% - 8px);
+    padding: 1px 5px;
+    font-size: 12px;
+    -webkit-line-clamp: 1;
+  }
+
+  .stage-frame > #spider-status:not(:empty) + #beetle-status,
+  .stage-frame > #spider-status:not(:empty) ~ #caterpillar-status,
+  .stage-frame > #beetle-status:not(:empty) ~ #caterpillar-status {
+    bottom: 26px;
+  }
+
+  .stage-frame > #spider-status:not(:empty) + #beetle-status:not(:empty) + #caterpillar-status {
+    bottom: 48px;
+  }
 }
 
 .visually-hidden {
