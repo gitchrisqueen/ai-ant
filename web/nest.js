@@ -9,6 +9,8 @@ import {
   createFarm3DRenderer,
   pickAnt3D,
   projectPoint,
+  projectSurface,
+  surfaceClip3D,
   unprojectToPlane,
   NOTE_3D,
   FALLBACK_NO_WEBGL,
@@ -25,25 +27,30 @@ import { createNestPicker, endedText, nestToShow } from "./nest-picker.js";
 import { drawBeetle, nestTroubles } from "./fights.js";
 import { usage } from "./usage.js";
 import { SECOND_KIND } from "./harvest.js";
+import { collectSurface, findNestPosition } from "./surface.js";
 
 export const MAX_MARKS = 40;
 export const REDRAW_INTERVAL_MS = 250; // at most 4 redraws per second
 export const STORAGE_KEY = "ai-ant:nest-view-open";
 // What stands under the picture is true for the picture shown.
-export const STARTING_NOTE = "The ants are starting to dig from a short starter shaft. The three rooms are drawings showing real counts.";
+export const STARTING_NOTE = "Ants dig from a starter shaft. Above is a real strip of the field. Rooms show counts.";
 export const TUNNEL_CELLS_DUG = 20; // dug beyond the shaft before the picture speaks of tunnels
 export const NOTE = "A picture drawn from the live counts. The ants do not dig in this run.";
 export const OFFER_NOTE = "This run has no digging, so the picture is drawn from the live counts.";
-export const FARM_NOTE = "The ants dug these tunnels from a short starter shaft. The three rooms are drawings showing real counts.";
+export const FARM_NOTE = "Ants dug these tunnels from a starter shaft. "
+  + "Above is a real strip of the field. Rooms show counts.";
 // The same two, for a nest whose food lies in cells.
-export const FOOD_STARTING_NOTE = "The shaft and first room were there at the start. Seeds are real. Brood and Queen are drawn.";
-export const FOOD_NOTE = "Tunnels, ants and food seeds are real. Brood and Queen are drawn rooms showing real counts.";
+export const FOOD_STARTING_NOTE = "The shaft and first room are at the start. "
+  + "Seeds and surface are real. Brood and Queen are drawn.";
+export const FOOD_NOTE = "Tunnels, ants, seeds and the surface strip are real. "
+  + "Brood and Queen are drawn rooms showing counts.";
 export const GONE_NOTE = "This colony has died out. The queen in the picture is only a drawing.";
 export const DIG_ON = "Restart and let the ants dig";
 export const DIG_OFF = "Restart without digging";
 // Said before the press, under the button.
 export const DIG_HINT = "This starts the colony again from the beginning. With digging, ants walk their food into the nest, so the field changes too.";
 export const SOIL_INTERVAL_MS = 250; // the soil is read at most 4 times a second
+const CELLS_INTERVAL_MS = 50; // falling food and water, at most 20 times a second
 export const SPOKEN_INTERVAL_MS = 4000;
 const SETTLE_MS = 300; // the longest an ant takes to reach its cell and turn
 
@@ -632,6 +639,9 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   let soilKey = 0;
   let soilMs = -Infinity;
   let foodRead = null;
+  let waterRead = null;
+  let cellsMs = -Infinity;
+  let cellsVersion = -1;
   let hungry = null; // the line under the picture when there is no room for food
   const foodWatch = createFoodWatch();
   let said = -1; // the world and colony the line has been spoken for
@@ -639,7 +649,12 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   let lastFrame = null;
   let halted = false; // the engine faulted: nothing more is read
   // What the last farm picture was drawn from, to leave a colony that stands still alone.
-  const seen = { version: undefined, soil: -1, selected: -1, dark: false, reduced: false, mode: "flat", yaw: 0, pitch: 0, moving: false, changedMs: -Infinity };
+  const seen = {
+    version: undefined, soil: -1, selected: -1, dark: false, reduced: false, mode: "flat",
+    yaw: 0, pitch: 0, moving: false, changedMs: -Infinity, surfaceVersion: undefined, surfaceColony: -1,
+  };
+  const surfaceData = { items: [], rain: null };
+  let surfaceTimeSec = 0;
   const size = { width: 0, height: 0, dpr: 1 };
   const shown = {
     index: 0, dark: false, alive: 0, eggs: 0, larvae: 0, pupae: 0, stored: 0, atHome: 0, queenless: false, nest: null,
@@ -961,7 +976,11 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
         const v3 = renderer3d.lastView;
         return v3 && projectPoint(v3.mvp, x, -y, onTop ? v3.antSurfaceZ : v3.antTunnelZ);
       };
-      return { ok: true, moving: easing || Boolean(res.moving), at };
+      const sw = Math.max(1, Math.round(slab.w * dpr));
+      const sh = Math.max(1, Math.round(slab.h * dpr));
+      const surfaceAt = (cellX, depth) => projectSurface(renderer3d.lastView, cellX, depth, sw, sh);
+      const surfaceClip = () => surfaceClip3D(renderer3d.lastView, sw, sh);
+      return { ok: true, moving: easing || Boolean(res.moving), at, surfaceAt, surfaceClip };
     };
     if (typeof IntersectionObserver === "function") {
       try {
@@ -1091,10 +1110,44 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
 
   // Reads the soil when it is due, and says whether this world's ants dig. An engine without the reads, the
   // stand-in and a world with key 21 at 0 all give nothing.
-  function readSoil(world, now) {
+  // Falling food and water move faster than the digging: they are read again whenever the world has moved on
+  function readCells(world, now) {
+    const hasFood = world.readNestFood?.(selected, foodRead) === NEST_CELLS;
+    let fed = hasFood !== Boolean(nest.food);
+    for (let i = 0; hasFood && i < NEST_CELLS && !fed; i++) fed = nest.food[i] !== foodRead[i];
+    if (fed) {
+      nest.food = hasFood ? (nest.food ?? new Uint8Array(NEST_CELLS)) : null;
+      nest.food?.set(foodRead);
+      nest.foodVersion++;
+      dirty = true;
+    }
+    let full = 0;
+    if (world.readNestWater) {
+      waterRead ??= new Uint8Array(NEST_CELLS);
+      full = world.readNestWater(selected, waterRead);
+    }
+    let moved = Boolean(full) !== Boolean(nest.water);
+    for (let i = 0; full && i < NEST_CELLS && !moved; i++) moved = nest.water[i] !== waterRead[i];
+    if (moved) {
+      nest.water = full ? (nest.water ?? new Uint8Array(NEST_CELLS)) : null;
+      nest.water?.set(waterRead);
+      nest.waterVersion++;
+      dirty = true;
+    }
+    cellsMs = now;
+    return hasFood;
+  }
+
+  function readSoil(world, now, liquid, version) {
     if (typeof world?.readNest !== "function") return false;
     const other = world !== soilWorld || selected !== soilColony || number !== soilNumber;
-    if (!other && now - soilMs < SOIL_INTERVAL_MS) return nest !== null;
+    if (!other && now - soilMs < SOIL_INTERVAL_MS) {
+      if (nest && (liquid || nest.water) && version !== cellsVersion && now - cellsMs >= CELLS_INTERVAL_MS) {
+        cellsVersion = version;
+        readCells(world, now);
+      }
+      return nest !== null;
+    }
     soil ??= new Uint8Array(NEST_CELLS);
     soilRead ??= new Uint8Array(NEST_CELLS);
     soilWorld = world;
@@ -1106,17 +1159,14 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       return false;
     }
     foodRead ??= new Uint8Array(NEST_CELLS);
-    const hasFood = world.readNestFood?.(selected, foodRead) === NEST_CELLS;
     let changed = other || nest === null;
     for (let i = 0; i < NEST_CELLS && !changed; i++) changed = soil[i] !== soilRead[i];
-    nest ??= { key: 0, soil, soilVersion: 0, digVersion: 0, ants: new Float32Array(NEST_ANTS_MAX * NEST_ANT_STRIDE), antCount: 0, now: 0, reducedMotion: false, selectedId: -1 };
-    let fed = hasFood !== Boolean(nest.food);
-    for (let i = 0; hasFood && i < NEST_CELLS && !fed; i++) fed = nest.food[i] !== foodRead[i];
-    if (fed) {
-      nest.food = hasFood ? (nest.food ?? new Uint8Array(NEST_CELLS)) : null;
-      nest.food?.set(foodRead);
-      nest.soilVersion++; // the picture is drawn again
-    }
+    nest ??= {
+      key: 0, soil, soilVersion: 0, digVersion: 0, foodVersion: 0, water: null, waterVersion: 0,
+      ants: new Float32Array(NEST_ANTS_MAX * NEST_ANT_STRIDE), antCount: 0, now: 0,
+      reducedMotion: false, selectedId: -1,
+    };
+    const hasFood = readCells(world, now);
     if (other) {
       foodWatch.reset();
       showHungry(false);
@@ -1156,6 +1206,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     nest.selectedHere = chosen > 0 && selectedColony === selected; // it is alive and of this colony
     const wanted = follow ? follow.wanted : true;
     const changed = force || dirty || wanted !== seen.wanted || version === undefined || version !== seen.version || nest.soilVersion !== seen.soil
+      || nest.foodVersion !== seen.food || nest.waterVersion !== seen.water
       || chosen !== seen.selected || isDark !== seen.dark || reduced !== seen.reduced
       || mode !== seen.mode || state3d.targetYaw !== seen.yaw || state3d.targetPitch !== seen.pitch;
     dirty = false;
@@ -1177,6 +1228,8 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     seen.version = version;
     seen.wanted = wanted;
     seen.soil = nest.soilVersion;
+    seen.food = nest.foodVersion;
+    seen.water = nest.waterVersion;
     seen.selected = chosen;
     seen.dark = isDark;
     seen.reduced = reduced;
@@ -1190,6 +1243,30 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
         if (secondLoads.has(nest.ants[o])) nest.ants[o + 4] |= SECOND_KIND;
       }
     }
+    if (!lastFrame.paused) surfaceTimeSec = now * 0.001;
+    // Collect the surface strip only while the nest view is open, reusing the page's buffers.
+    const surfaceStale = force || version === undefined
+      || version !== seen.surfaceVersion || selected !== seen.surfaceColony;
+    if (surfaceStale) {
+      seen.surfaceVersion = version;
+      seen.surfaceColony = selected;
+      const nestPos = findNestPosition(lastFrame.things, lastFrame.thingCount, selected);
+      nest.surface = nestPos ? collectSurface({
+        nestPos,
+        things: lastFrame.things,
+        thingCount: lastFrame.thingCount,
+        thingKinds: lastFrame.thingKinds,
+        ants: antsBuf,
+        antCount,
+        antKinds: lastFrame.antKinds,
+        spiders: lastFrame.spiders,
+        fights: lastFrame.fights,
+        caterpillars: lastFrame.caterpillars,
+        rain: lastFrame.rain,
+      }, surfaceData) : null;
+    }
+    nest.surfaceTimeSec = surfaceTimeSec;
+    nest.paused = Boolean(lastFrame.paused);
     const troubles = troublesOf(lastFrame);
     nest.beetle = troubles.beetle;
     nest.hurt = troubles.hurt;
@@ -1245,7 +1322,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       picks[1].hidden = !hasColony1;
       if (!hasColony1) pick(0);
     }
-    setFarm(readSoil(world, now));
+    setFarm(readSoil(world, now, state.liquid, version));
     if (farm) return drawFarmFrame(state);
     const mustDraw = force || dirty;
     if (!mustDraw && now - lastDrawMs < REDRAW_INTERVAL_MS) return false;

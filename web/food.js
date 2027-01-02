@@ -40,7 +40,8 @@ export function layHeaps(things, thingCount, kinds) {
   for (let t = 0; t < thingCount; t++) {
     const o = t * THING_STRIDE;
     const amount = things[o + 3];
-    if (things[o] !== 1 || amount < 1) continue;
+    // Dead caterpillar parts read as kind 1 with colony -3: drawn by caterpillar.js, not as seed heaps.
+    if (things[o] !== 1 || amount < 1 || things[o + 4] === -3) continue;
     const x = things[o + 1];
     const y = things[o + 2];
     const radius = heapRadius(amount);
@@ -198,7 +199,9 @@ export function createFoodPass(gl, seedSheet) {
         version = frame.version;
         let key = "";
         for (let o = 0; o < thingCount * THING_STRIDE; o += THING_STRIDE) {
-          if (things[o] === 1) key += `${things[o + 1]},${things[o + 2]},${Math.floor(things[o + 3])};`;
+          if (things[o] === 1 && things[o + 4] !== -3) {
+            key += `${things[o + 1]},${things[o + 2]},${Math.floor(things[o + 3])};`;
+          }
         }
         key += kindKey(thingKinds, thingCount, things);
         // Heaps change far less often than ticks pass

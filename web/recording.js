@@ -37,6 +37,11 @@ export const SETTINGS = {
   40: { lo: 0, hi: 1, whole: true, missing: 0 },
   // A nest splits (founding.js). The engine takes 0 and 2.
   45: { lo: 0, hi: 2, whole: true, missing: 0 },
+  // Caterpillars that come by themselves (caterpillar.js). Whole seconds, 0 for never.
+  49: { lo: 0, hi: 3600, whole: true, missing: 0 },
+  // Food falls in the nest, and the seconds between showers (rain.js).
+  50: { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true },
+  51: { lo: 0, hi: 3600, whole: true, missing: 0 },
 };
 
 /** The settings a new world starts with. Digging is not among them: it is the visitor's choice, added below. */
@@ -134,12 +139,13 @@ function commandError(c, start, size) {
     return whole(c.colony, 0, start.colonies - 1) && ok ? null : "has a setting out of range";
   }
   if (c.type === "input") {
-    // A spider or a beetle (input 10) takes any value the engine takes: above 0 and finite as a 32-bit float.
-    const animal = c.kind === 6 || c.kind === 10;
+    // A spider (6), beetle (10) or caterpillar (11) takes any value above 0 and finite as a 32-bit float.
+    const animal = c.kind === 6 || c.kind === 10 || c.kind === 11;
     const value = animal
       ? typeof c.value === "number" && Math.fround(c.value) > 0 && Number.isFinite(Math.fround(c.value))
       : within(c.value, 0, 1000);
-    const ok = (whole(c.kind, 1, 8) || c.kind === 10) && within(c.x, 0, size.width) && within(c.y, 0, size.height) && value;
+    const known = whole(c.kind, 1, 8) || c.kind === 10 || c.kind === 11 || c.kind === 12;
+    const ok = known && within(c.x, 0, size.width) && within(c.y, 0, size.height) && value;
     return ok ? null : "has a value out of range";
   }
   return "is of an unknown kind";

@@ -24,6 +24,8 @@ export const MAX_WALLS = 256;
 export const MAX_HEAPS = 256;
 // Walls, food heaps, 64 dropped loads and two nests, each with its own limit.
 export const MAX_THINGS = MAX_WALLS + MAX_HEAPS + 64 + 2;
+// One limit for thing buffers on the page: MAX_THINGS plus room for dead caterpillar parts.
+export const THING_BUFFER_LEN = MAX_THINGS + 512;
 
 function decodeBase64(b64) {
   const bin = atob(b64);
@@ -37,7 +39,7 @@ function decodeBase64(b64) {
 async function tryImportHost() {
   // 1. Inline bundle hook (used by self-contained build/ai-ant.html when scenarios/host.mjs was present at build time)
   if (typeof globalThis !== "undefined" && typeof globalThis.__AI_ANT_HOST_LOAD_ENGINE__ === "function") {
-    return globalThis.__AI_ANT_HOST_LOAD_ENGINE__;
+    return { loadEngine: globalThis.__AI_ANT_HOST_LOAD_ENGINE__, maxThings: THING_BUFFER_LEN };
   }
   // 2. Try ./host.mjs (build/site/) then ../scenarios/host.mjs (repo checkout)
   if (typeof location !== "undefined" && (location.protocol === "http:" || location.protocol === "https:")) {
@@ -45,7 +47,7 @@ async function tryImportHost() {
       try {
         const mod = await import(candidate);
         if (mod && typeof mod.loadEngine === "function") {
-          return mod.loadEngine;
+          return { loadEngine: mod.loadEngine, maxThings: Math.max(THING_BUFFER_LEN, mod.MAX_THINGS || 0) };
         }
       } catch {
         // Try next path
@@ -84,18 +86,26 @@ async function tryLoadWasmBytes() {
 }
 
 export async function initEngine() {
-  const hostLoadEngine = await tryImportHost();
-  const wasmPayload = hostLoadEngine ? await tryLoadWasmBytes() : null;
+  const host = await tryImportHost();
+  const wasmPayload = host ? await tryLoadWasmBytes() : null;
 
-  if (hostLoadEngine && wasmPayload) {
+  if (host && wasmPayload) {
     try {
-      const engine = await hostLoadEngine(wasmPayload.bytes);
+      const engine = await host.loadEngine(wasmPayload.bytes);
       if (engine && typeof engine.create === "function") {
+        const hasCaterpillars = Boolean(
+          engine.module instanceof WebAssembly.Module
+          && WebAssembly.Module.exports(engine.module).some(
+            (e) => e.name === "ant_read_caterpillars" && e.kind === "function",
+          ),
+        );
         return {
           engine,
           isStandin: false,
           wasmBytes: wasmPayload.bytes.byteLength,
           moduleBytes: wasmPayload.bytes,
+          maxThings: host.maxThings,
+          hasCaterpillars,
           source: wasmPayload.source,
         };
       }
@@ -109,6 +119,8 @@ export async function initEngine() {
     engine,
     isStandin: true,
     wasmBytes: 0,
+    maxThings: THING_BUFFER_LEN,
+    hasCaterpillars: false,
     source: "standin",
   };
 }

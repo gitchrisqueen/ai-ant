@@ -281,17 +281,22 @@ export function createAntPass(gl, maxAnts) {
     seedSheet: () => textures.small,
     draw(frame, pal, pxPerUnit, zoom) {
       const { ants, antCount, view, reducedMotion } = frame;
+      const moods = frame.fights?.moods ?? null;
+      const moodCount = frame.fights?.moodCount ?? 0;
       const length = antLength(zoom, antCount, pxPerUnit);
       const fresh = frame.version !== version;
       if (fresh) {
         version = frame.version;
-        motion.update(ants, antCount, frame.tick ?? frame.version, frame.epoch ?? 0, length);
+        motion.update(
+          ants, antCount, frame.tick ?? frame.version, frame.epoch ?? 0, length,
+          moods, moodCount, frame.things, frame.thingCount ?? 0,
+        );
       }
-      // Resting ants are under the nest roof until the view comes close. Until the roof is drawn
-      // (build step 4) a heap of half-faded ants reads as a smudge, so they start at 3x, not 2.5x
-      const rest = Math.min(1, Math.max(0, zoom - 3));
-      const selected = frame.selectedAnt ? frame.selectedAnt.id >>> 0 : -1;
-      const key = `${version} ${view.x} ${view.y} ${view.w} ${view.h} ${length} ${selected} ${rest > 0}`;
+      // Ants inside the nest are never drawn on the field (issue 233); only outside ants are packed.
+      const rest = 0;
+      const sel = frame.selectedAnt;
+      const selected = sel && !sel.inside && !(sel.state === 2 && !sel.calledOut) ? (sel.id >>> 0) : -1;
+      const key = `${version} ${view.x} ${view.y} ${view.w} ${view.h} ${length} ${selected}`;
       if (key !== packedFor) {
         packedFor = key;
         if (antCount * PACKED > data.length) {
@@ -299,7 +304,7 @@ export function createAntPass(gl, maxAnts) {
           gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
           gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
         }
-        n = motion.pack(ants, antCount, view, length * 1.5, selected, rest > 0, data, frame.antKinds);
+        n = motion.pack(ants, antCount, view, length * 1.5, selected, false, data, frame.antKinds, moods, moodCount);
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * PACKED);
       }

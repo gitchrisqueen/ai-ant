@@ -5,6 +5,7 @@
 import { createProgram, uniforms } from "./gl.js";
 import { SHEETS } from "./sheets.js";
 import { NEST_COLS, NEST_ROWS, NEST_ANT_STRIDE, SURFACE, CELL, THEMES, noise, holeX, holeY, smoothTop } from "./farm.js";
+import { createWaterPass } from "./rain.js";
 import { HAS_FOOD, ON_HEAP, PILE, SEED_EDGE, SEED_FILL } from "./nest-food.js";
 import { SECOND_FOOD, SECOND_KIND } from "./harvest.js";
 
@@ -221,6 +222,40 @@ export function computeFarm3DView(farm, slabAspect, angles) {
 /** Whether an ant at cell position (ax, ay) lies inside the drawn slab bounds. */
 export function antInsideSlab(ax, ay, v) {
   return ax >= v.sx0 && ax <= v.sx1 && ay >= v.glassTop && ay <= v.sy1;
+}
+
+/**
+ * Project a surface item at (cellX, depth in [-1 front .. +1 back]) onto the top ground plane
+ * of the 3D slab (y = -SURFACE). Returns pixel coordinates, local perspective scale and bounds flag.
+ */
+export function projectSurface(v, cellX, depth, sw, sh) {
+  if (!v) return null;
+  const inside = cellX >= v.sx0 - 1 && cellX <= v.sx1 + 1;
+  const z = -depth * v.halfD * 0.85;
+  const p0 = projectPoint(v.mvp, cellX, -SURFACE, z);
+  const p1 = projectPoint(v.mvp, cellX, -SURFACE + 1, z);
+  if (!p0 || !p1) return null;
+  const ppc = Math.max(1, (p0.fy - p1.fy) * sh);
+  return { x: p0.fx * sw, y: p0.fy * sh, ppc, ndcZ: p0.ndcZ, inside };
+}
+
+/**
+ * Screen-space clip bounds above the slab's front top soil rim, so surface items stand on top
+ * of the ground and never cover the carved 3D tunnels.
+ */
+export function surfaceClip3D(v, sw, sh) {
+  if (!v) return null;
+  const fl = projectPoint(v.mvp, v.sx0, -SURFACE, v.halfD);
+  const fr = projectPoint(v.mvp, v.sx1, -SURFACE, v.halfD);
+  const bl = projectPoint(v.mvp, v.sx0, -SURFACE, -v.halfD);
+  const br = projectPoint(v.mvp, v.sx1, -SURFACE, -v.halfD);
+  if (!fl || !fr || !bl || !br) return null;
+  return {
+    leftX: Math.min(fl.fx, bl.fx) * sw,
+    rightX: Math.max(fr.fx, br.fx) * sw,
+    frontLeftY: fl.fy * sh,
+    frontRightY: fr.fy * sh,
+  };
 }
 
 /** Find the nest ant nearest to (fx, fy) using exact 3D projection. */
@@ -1080,7 +1115,7 @@ export function createFarm3DRenderer(canvas, { onReady, onLost, onRestored } = {
         gl.bufferData(gl.ARRAY_BUFFER, verts, gl.DYNAMIC_DRAW);
       }
       // Rebuild food seed instances only when food cells or tunnel floor depth change.
-      const foodKey = nest.food ? `${nest.key}:${nest.soilVersion}:${v.seedZ.toFixed(2)}` : "";
+      const foodKey = nest.food ? `${nest.key}:${nest.soilVersion}:${nest.foodVersion}:${v.seedZ.toFixed(2)}` : "";
       if (foodKey !== uploadedFoodKey) {
         uploadedFoodKey = foodKey;
         if (nest.food) {
@@ -1183,6 +1218,13 @@ export function createFarm3DRenderer(canvas, { onReady, onLost, onRestored } = {
 
       gl.enable(gl.BLEND);
       gl.depthMask(false);
+      if (nest.water) { // under food and ants
+        res.water ??= createWaterPass(gl);
+        res.water.draw({
+          water: nest.water, key: `${nest.key}:${nest.waterVersion}`, matrix: v.mvp, depth: v.seedZ - 0.05,
+          theme: colony.dark ? "dark" : "light", atX: holeX, atY: holeY,
+        });
+      }
       if (seedCount > 0 || n > 0) {
         gl.useProgram(res.antProg);
         gl.uniformMatrix4fv(res.uAnt.u_mvp, false, v.mvp);

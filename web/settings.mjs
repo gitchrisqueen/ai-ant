@@ -122,6 +122,25 @@ export const SETTINGS = Object.freeze([
     works: ["walking", "digging"],
   },
   {
+    id: "food-falls", term: "food-falls", name: "Food falls", kind: "world", key: 50,
+    range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
+    needs: "food-places", controls: ["check-falls"],
+    means: "At 1, food in the nest falls until it lies on something. It is off at 0. "
+      + "The page starts new colonies with it on.",
+    watch: "Look at the food in the nest view.",
+    works: ["food-places", "rain-every"],
+  },
+  {
+    id: "rain-every", term: "rain-every", name: "Rain by itself", kind: "world", key: 51,
+    range: [0, 3600], start: 0, step: 1, outside: "refused", scope: WORLD, when: ANY,
+    controls: ["check-rain"],
+    means: "The number of seconds from one shower to the next. At 0 no shower comes by itself. "
+      + "The page starts new colonies with 240. The numbers of the rain are our choice, not a measurement. "
+      + "The brood has no place in the nest yet. So it suffers by how much of the nest is under water.",
+    watch: "Look at the shower on the field, and at the water in the nest view.",
+    works: ["rain"],
+  },
+  {
     id: "spider-fight", term: "spider-fight", name: "Ants may fight", kind: "world", key: 13,
     range: [0, 1], choices: [0, 1], start: 1, step: 1, outside: "refused", scope: WORLD, when: START,
     set: "The page has no control for it. A recording can hold it, at its first step.",
@@ -197,6 +216,15 @@ export const SETTINGS = Object.freeze([
       + "and starts a new nest. There can be 8 nests. At 0, no new nest starts, and the nests there stay.",
     watch: "Look for ants that follow a queen.",
     works: ["start-ants", "new-food"],
+  },
+  {
+    id: "caterpillar-every", term: "caterpillar-every", name: "Time between caterpillars", kind: "world", key: 49,
+    range: [0, 3600], start: 0, step: 1, outside: "refused", scope: WORLD, when: ANY,
+    controls: ["check-caterpillars", "slider-key-49"],
+    means: "The number of seconds from one caterpillar that comes on its own to the next. "
+      + "It is a whole number. At 0, none comes. Living Colony starts with 180.",
+    watch: "Count how often a caterpillar comes.",
+    works: ["caterpillar", "new-food"],
   },
   {
     id: "outside", term: "outside", name: "Share outside nest", kind: "colony", key: 5,
@@ -421,6 +449,25 @@ export const SETTINGS = Object.freeze([
       + "Its numbers are choices of the model.",
     watch: "Look at the nest it goes to, and read the text on the field.",
     works: ["spider-fight", "walking"],
+  },
+  {
+    id: "caterpillar", term: "caterpillar", name: "Caterpillar", kind: "tool", input: 11,
+    range: null, above: 0, start: null, scope: WORLD, when: ANY,
+    controls: ["caterpillar"],
+    means: "It walks over the field, eats food and grows longer. Ants walk around it. "
+      + "When it dies, its body holds the food it ate, and ants carry that food home.",
+    watch: "Look at ants walking around it, and taking food from its body after it dies.",
+    works: ["caterpillar-every", "new-food"],
+  },
+  {
+    id: "rain", term: "rain", name: "Rain", kind: "tool", input: 12,
+    range: null, above: 0, start: null, scope: WORLD, when: ANY,
+    controls: ["rain"],
+    means: "A shower falls where you click. Drops can kill ants outside. Water can run into a nest. "
+      + "It can drown ants, spoil food and take brood. It is refused while another shower falls. "
+      + "The numbers of the rain are our choice.",
+    watch: "Look at the field, the nest view and the counts of the colony.",
+    works: ["rain-every", "walking"],
   },
   {
     id: "brush", term: "brush", name: "Brush size / food amount", kind: "tool",

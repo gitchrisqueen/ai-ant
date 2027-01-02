@@ -7,7 +7,7 @@
   "Pairs of settings.",
   "Values between the tested ones.",
   "Two colonies, other field sizes and longer runs.",
-  "These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Slow with little energy, Two harvests, Colonies at war, A strong nest starts a new nest, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Beetle, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark."
+  "These entries: Who breeds, Food falls, Rain by itself, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Slow with little energy, Two harvests, Colonies at war, A strong nest starts a new nest, Time between caterpillars, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Beetle, Caterpillar, Rain, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark."
  ],
  "tryThisFirst": [
   "New food appearing",
@@ -25,6 +25,9 @@
   "Seed": "A whole number from 1 to 4294967295 that sets all the world’s chance. The same seed, settings and actions give the same run.",
   "Number of colonies": "One colony or two in the same world. Two colonies share the food.",
   "Ants at the start": "How many adult ants each colony has at the start. The most ants allowed also limits it.",
+  "Rain": "A shower falls where you click. Drops can kill ants outside. Water can run into a nest. It can drown ants, spoil food and take brood. It is refused while another shower falls. The numbers of the rain are our choice.",
+  "Rain by itself": "The number of seconds from one shower to the next. At 0 no shower comes by itself. The page starts new colonies with 240. The numbers of the rain are our choice, not a measurement. The brood has no place in the nest yet. So it suffers by how much of the nest is under water.",
+  "Food falls": "At 1, food in the nest falls until it lies on something. It is off at 0. The page starts new colonies with it on.",
   "Spider": "A hunter of ants. An ant that senses one runs, or fights if it is bold enough. Ants are bolder with others of their colony near, and near home. Enough ants kill it. Its numbers are choices of the model.",
   "Ants may fight": "At 1, a bold ant that senses a spider bites it. At 0, every ant that senses a spider runs.",
   "How far a spider senses": "How far away a spider senses an ant and goes for it, in field units. The field is 1024 by 640. An ant senses a spider from 24 units away. This setting does not change that.",
@@ -33,6 +36,8 @@
   "Two harvests": "At 0, there is one food. At 1 or 2, there are two kinds of food and one of them makes ants ill. A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. The page chooses 1 or 2 and does not tell you which. A change works at once. Half of the stored food then counts as the other food.",
   "Colonies at war": "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. An ant searching inside the other nest can carry food away from it. With one colony this does nothing. At 0, they all get well. Nests from the same first nest never fight.",
   "Beetle": "It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it: each one slows it, and with 8 of them on it, it cannot eat. It bites the ants that hold it. Its numbers are choices of the model.",
+  "Caterpillar": "It walks over the field, eats food and grows longer. Ants walk around it. When it dies, its body holds the food it ate, and ants carry that food home.",
+  "Time between caterpillars": "The number of seconds from one caterpillar that comes on its own to the next. It is a whole number. At 0, none comes. Living Colony starts with 180.",
   "A strong nest starts a new nest": "At 2, a nest with 300 adults and 150 food can get a new queen. She goes out with one of every five ants and starts a new nest. There can be 8 nests. At 0, no new nest starts, and the nests there stay.",
   "tick": "One step of the simulation. 30 ticks are one simulated second. The clock beside it shows minutes and seconds.",
   "Family tree of nests": "One bar for each nest there has been, with its number on it. A bar starts where the nest left its mother nest. It is as thick as the number of ants. A ring marks a new queen. A cross marks the end.",
@@ -41,6 +46,7 @@
   "Delivered": "Loads of food the colony’s ants have brought into the nest since this world started. It only goes up.",
   "Stored": "Units of food in the nest now. Adults and larvae eat from it, and the queen lays faster when there is more.",
   "Food in the nest": "When the ants dig, every unit of stored food is a seed in a cell of the nest, at most 8 to a cell. Ants walk each load down to a cell with room. When there is none they keep searching, and the colony has to dig.",
+  "Nest circle": "The circle on the field shows how far the nest tunnels reach. Its dark middle is the opening.",
   "Gen (avg/max)": "Generation: the average of living adults, then the highest ever hatched. With one queen every ant is 0, so the page hides it. In the JavaScript stand-in workers breed, and it is shown once it is above 0.",
   "Colony A tuning (foragers, scent, brood)": "Three settings for colony A only: how many ants go out, how strong their scent is, and how much food the larvae get.",
   "Share outside nest": "The share of living adults the colony tries to keep out looking for food, from 0 to 1. A tired ant rests only when it happens to reach the nest.",
@@ -996,6 +1002,69 @@
    }
   },
   {
+   "id": "food-falls",
+   "name": "Food falls",
+   "term": "food-falls",
+   "kind": "world",
+   "engine": "key 50",
+   "linkValues": [],
+   "means": "At 1, food in the nest falls until it lies on something. It is off at 0. The page starts new colonies with it on.",
+   "range": [
+    0,
+    1
+   ],
+   "start": 0,
+   "rangeText": "0 to 1. It starts at 0.",
+   "outside": "A value outside is refused.",
+   "howToSet": null,
+   "needs": "Set these on first, in this order: Digging, then Walking in and out, then Places for food.",
+   "appliesTo": "The whole world",
+   "when": "Only before the first step",
+   "up": "Not measured.",
+   "down": "Not measured.",
+   "compared": null,
+   "costs": "Not measured.",
+   "watch": "Look at the food in the nest view.",
+   "worksWith": [
+    "Places for food",
+    "Rain by itself"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "rain-every",
+   "name": "Rain by itself",
+   "term": "rain-every",
+   "kind": "world",
+   "engine": "key 51",
+   "linkValues": [],
+   "means": "The number of seconds from one shower to the next. At 0 no shower comes by itself. The page starts new colonies with 240. The numbers of the rain are our choice, not a measurement. The brood has no place in the nest yet. So it suffers by how much of the nest is under water.",
+   "range": [
+    0,
+    3600
+   ],
+   "start": 0,
+   "rangeText": "0 to 3600. It starts at 0.",
+   "outside": "A value outside is refused.",
+   "howToSet": null,
+   "needs": null,
+   "appliesTo": "The whole world",
+   "when": "At any time",
+   "up": "Not measured.",
+   "down": "Not measured.",
+   "compared": null,
+   "costs": "Not measured.",
+   "watch": "Look at the shower on the field, and at the water in the nest view.",
+   "worksWith": [
+    "Rain"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
    "id": "spider-fight",
    "name": "Ants may fight",
    "term": "spider-fight",
@@ -1242,6 +1311,38 @@
    "watch": "Look for ants that follow a queen.",
    "worksWith": [
     "Ants at the start",
+    "New food appearing"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "caterpillar-every",
+   "name": "Time between caterpillars",
+   "term": "caterpillar-every",
+   "kind": "world",
+   "engine": "key 49",
+   "linkValues": [],
+   "means": "The number of seconds from one caterpillar that comes on its own to the next. It is a whole number. At 0, none comes. Living Colony starts with 180.",
+   "range": [
+    0,
+    3600
+   ],
+   "start": 0,
+   "rangeText": "0 to 3600. It starts at 0.",
+   "outside": "A value outside is refused.",
+   "howToSet": null,
+   "needs": null,
+   "appliesTo": "The whole world",
+   "when": "At any time",
+   "up": "Not measured.",
+   "down": "Not measured.",
+   "compared": null,
+   "costs": "Not measured.",
+   "watch": "Count how often a caterpillar comes.",
+   "worksWith": [
+    "Caterpillar",
     "New food appearing"
    ],
    "howWeKnow": "Not measured.",
@@ -2622,6 +2723,64 @@
    "watch": "Look at the nest it goes to, and read the text on the field.",
    "worksWith": [
     "Ants may fight",
+    "Walking in and out"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "caterpillar",
+   "name": "Caterpillar",
+   "term": "caterpillar",
+   "kind": "tool",
+   "engine": "tool 11",
+   "linkValues": [],
+   "means": "It walks over the field, eats food and grows longer. Ants walk around it. When it dies, its body holds the food it ate, and ants carry that food home.",
+   "range": null,
+   "start": null,
+   "rangeText": "No number to set. Each click puts one on the field.",
+   "outside": null,
+   "howToSet": null,
+   "needs": null,
+   "appliesTo": "The whole world",
+   "when": "At any time",
+   "up": null,
+   "down": null,
+   "compared": null,
+   "costs": null,
+   "watch": "Look at ants walking around it, and taking food from its body after it dies.",
+   "worksWith": [
+    "Time between caterpillars",
+    "New food appearing"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "rain",
+   "name": "Rain",
+   "term": "rain",
+   "kind": "tool",
+   "engine": "tool 12",
+   "linkValues": [],
+   "means": "A shower falls where you click. Drops can kill ants outside. Water can run into a nest. It can drown ants, spoil food and take brood. It is refused while another shower falls. The numbers of the rain are our choice.",
+   "range": null,
+   "start": null,
+   "rangeText": "No number to set. Each click puts one on the field.",
+   "outside": null,
+   "howToSet": null,
+   "needs": null,
+   "appliesTo": "The whole world",
+   "when": "At any time",
+   "up": null,
+   "down": null,
+   "compared": null,
+   "costs": null,
+   "watch": "Look at the field, the nest view and the counts of the colony.",
+   "worksWith": [
+    "Rain by itself",
     "Walking in and out"
    ],
    "howWeKnow": "Not measured.",
