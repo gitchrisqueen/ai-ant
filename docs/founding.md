@@ -48,16 +48,20 @@ One species does both: *Myrmecina graminicola*. In the lab, 59% of its lone quee
 
 ## 3. Choosing a place
 
-One queen, one test every 2 seconds as she walks away from home:
+One queen, one test every 2 seconds as she walks away from home. Built for founding with workers:
 
-```
-bad  = nest within 200, wall or edge within 40, any alarm scent,
-       or any colony's food or home scent above 0.05
-good = not bad
-dig if good and (food within 150, or this is her third good spot)
-```
+| Time on the walk | She digs when |
+|---|---|
+| Under 30 s | The place is good, and food is within 150 or this is her third good place |
+| From 30 s | No nest within 200, no wall or edge within 40, no spider within 100. Scent does not count |
+| From 45 s | The same, with no nest within 100 |
+| At 60 s | Where she stands |
 
-After 60 s she digs at her last good spot. If there was none, a lone queen dies, and a group walks home.
+A good place has no nest within 200, no wall or edge within 40, no spider within 100 and no scent above 0.05 of any colony.
+
+Every walk ends in a nest, unless the whole group dies. An ant lives 90 to 150 s, and the old walk took up to 120 s: after 60 s without a good place, the group walked back to its mother.
+
+The design for a lone queen is not built: with no good place after 60 s, she dies.
 
 Young *Messor* queens avoid ground visited by workers of their species ([Kawecki 1992](https://doi.org/10.1007/BF01240535), search extract only). I found no evidence that queens look for food; that rule is ours.
 

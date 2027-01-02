@@ -50,6 +50,10 @@ new nests and the family tree among them. The [specification](contract.md) says 
 | [`research/gene-logic.md`](research/gene-logic.md) | Do the numbers of a setup need each other, and does an inherited "if" help? Measured: hardly, and not enough. Near and far food need different setups for a colony alone, but not enough in duels |
 | [`research/patch-regrowth.md`](research/patch-regrowth.md) | Food patches that regrow more slowly the harder they are used: a plan, stopped by its first check |
 | [`research/recovery.md`](research/recovery.md) | Is a wiped trail or a dropped wall worth a button in "break the colony"? Measured: no |
+| [`research/wall-overlap-run.mjs`](research/wall-overlap-run.mjs) | Counts ants inside walls: a queen penned in, and walls between a nest and a beetle |
+| [`research/wall-overlap.txt`](research/wall-overlap.txt) | Its result before and after the fix of issue 232, seeds 2301 to 2320 |
+| [`research/queen-walk-run.mjs`](research/queen-walk-run.mjs) | Follows every walk of a new queen: nest, home or died out, how long, and how many ants lived |
+| [`research/queen-walk.txt`](research/queen-walk.txt) | Its result before and after the change of issue 240, seeds 101 to 120, and the eight pass lines |
 | [`research/fights-run.mjs`](research/fights-run.mjs) | The pass lines for war and the beetle, measured |
 | [`research/fights.txt`](research/fights.txt) | Its result on the test seeds 1 to 20 |
 | [`research/fights.md`](research/fights.md) | The seven lines and the battle tick times, with engine and command |

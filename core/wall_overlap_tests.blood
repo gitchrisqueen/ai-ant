@@ -1,0 +1,93 @@
+namespace antcore
+
+// No ant ends up inside a wall (docs/contract.md, "Walls"): under a nest that a queen digs among walls, and on
+// the way from the nest to a beetle.
+
+priv fn inside_walls(w: World) -> u32 {
+    let n = 0u32
+    for i in 0u64..w.alive.to_u64() {
+        for t in 0u64..w.thing_count.to_u64() {
+            if w.thing_kind[t] != THING_WALL { continue }
+            let dx = w.ant_x[i] - w.thing_x[t]
+            let dy = w.ant_y[i] - w.thing_y[t]
+            if dx * dx + dy * dy < w.thing_size[t] * w.thing_size[t] {
+                n += 1u32
+                break
+            }
+        }
+    }
+    n
+}
+
+// Walls that add_wall would have refused over nest `c`.
+priv fn walls_over(w: World, c: u64) -> u32 {
+    let n = 0u32
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] != THING_WALL { continue }
+        let dx = w.thing_x[t] - w.nest_x[c]
+        let dy = w.thing_y[t] - w.nest_y[c]
+        let gap = w.thing_size[t] + NEST_RADIUS
+        if dx * dx + dy * dy < gap * gap { n += 1u32 }
+    }
+    n
+}
+
+// 24 walls of radius 9 at 45 units round (x, y).
+priv fn pen(mut w: World, x: f32, y: f32) -> u32 {
+    let n = 0u32
+    for k in 0u32..24u32 {
+        let ti = trig_index(k.to_f32() * std.f32.TAU / 24.0f32)
+        if add_wall(mut w, x + w.cos_lut[ti] * 45.0f32, y + w.sin_lut[ti] * 45.0f32, 9.0f32) { n += 1u32 }
+    }
+    n
+}
+
+test "walls: a queen penned in on the walk digs a nest that no wall overlaps, and no ant is in a wall" {
+    let .Some(w) = world_new(7u32, 1024u32, 640u32, 2000u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    assert apply_set(mut w, 0u32, 45u32, 2.0f32) && apply_set(mut w, 0u32, 8u32, 400.0f32)
+    w.food_stored[0] = 500.0f64
+    w.found.round[0] = 0u32
+    step_one_tick(mut w)
+    w.found.raising[0] = 1u32
+    step_one_tick(mut w)
+    assert w.found.used[1] && w.found.queen[1] == QUEEN_WALKING
+    for _ in 0u32..200u32 { step_one_tick(mut w) }
+    assert w.found.queen[1] == QUEEN_WALKING
+    assert pen(mut w, w.found.qx[1], w.found.qy[1]) == 24u32
+    let worst = 0u32
+    for _ in 0u32..4000u32 {
+        step_one_tick(mut w)
+        let n = inside_walls(w)
+        if n > worst { worst = n }
+    }
+    assert w.found.used[1] && w.found.queen[1] == QUEEN_LAYING
+    assert walls_over(w, 1u64) == 0u32
+    assert worst == 0u32
+}
+
+test "walls: a resting ant does not go through a wall to a beetle" {
+    let .Some(w) = world_new(9u32, 512u32, 320u32, 400u32, 1u32, 0u32, 0u32) else {
+        assert false
+        return
+    }
+    let x = w.nest_x[0]
+    let y = w.nest_y[0]
+    assert add_wall(mut w, x + 30.0f32, y, 4.0f32)
+    assert beetle_release(mut w, x + 40.0f32, y)
+    rebuild_thing_grids(mut w)
+    w.ant_state[0] = STATE_NEST
+    w.ant_x[0] = x + 18.0f32
+    w.ant_y[0] = y
+    // Company enough to be brave.
+    w.spider.may_fight = true
+    w.spider.near[near_cell(w, 0u64)] = 40u16
+    assert beetle_call(mut w, 0u64, 2.0f32)
+    // The first step ends short of the wall.
+    assert w.ant_x[0] > x + 18.0f32
+    for _ in 0u32..20u32 { let _ = beetle_call(mut w, 0u64, 2.0f32) }
+    assert w.ant_x[0] < x + 26.0f32
+    assert inside_walls(w) == 0u32
+}

@@ -377,7 +377,7 @@ Step 3 of [defence.md](defence.md). It lives in `core/beetle.blood` and shares t
 - In `ant_read_creatures` its kind is 2, health is of 200, and the last float is the brood it has eaten.
 - It walks 0.9 units a tick to the nearest nest with 100 or more adults, less 12% for every ant holding it, at least 15%. With no such nest it wanders. It does not walk into walls.
 - At the nest it eats one egg, larva or pupa a second, unless 8 or more hold it.
-- Ants with courage of 0.8 or more hold it, at most 16, and each takes 1 health a second. Ants resting in the nest that sense it (24 units) go for it too. With key 13 at 0 no ant goes for it.
+- Ants with courage of 0.8 or more hold it, at most 16, and each takes 1 health a second. Ants resting in the nest that sense it (24 units) go for it too, but not through a wall: one with a wall in the way stays where it is. With key 13 at 0 no ant goes for it.
 - Once a second it strikes one of the ants that would bite it, with a 90% chance, and injures it (War, above).
 - It leaves after 40 brood, after 60 s, or under 30% health with under 8 holders. It leaves no body as food.
 - `ant_hash` covers it, and the injuries, once a beetle has been released.
@@ -408,7 +408,15 @@ The design is [`founding.md`](founding.md). This is what is built: founding with
 - **Leaving.** A fifth of the adults, at least 40, follow her with 1 food each: those in the nest first, then those within 150 units, then others. Ants with a load stay. They are at most the store, and at most half the colony; with fewer than 40 she waits. The mother's store falls by the number that left, and that food is the new colony's store. It gets their count as its births.
 - **Ant state 3:** on the move. It follows the queen's path, lays no scent, does not fight or flee a spider, and eats from the food the party carries. With key 37 on, a party is under the same hunger rule as any colony: its share comes from the food it carries, and a hungry ant in it walks more slowly. A new colony lays no egg until it has dug in.
 - **Her queen's genes.** Her A is an egg cell of the mother queen and her B is the mother's M. Her M is an egg cell of the queen of another colony, drawn by number of adults, or a founder draw if there is none.
-- **The walk.** She moves at 0.8 units a tick times the temperature rate. Every 2 s she looks: no nest within 200, no wall or edge within 40, no spider within 100, and no scent above 0.05 at her place. A good place with food within 150, or the third good place, is where she digs. After 60 s she goes back to her last good place. With none, the group walks home and joins its mother, food and all. If the mother's nest is gone, she digs where she is.
+- **The walk.** She moves at 0.8 units a tick times the temperature rate. She roams until she digs. Every 2 s
+  she looks, and the rule gets easier with time. Digging in removes every wall that would overlap the new nest.
+  Ticks count from the start of the walk, 30 a second.
+  - Below 900: a good place has no nest within 200, no wall or edge within 40, no spider within 100, and no scent
+    above 0.05 at her place. A good place with food within 150, or the third good place, is where she digs.
+  - From 900: she digs at the first place with no nest within 200, no wall or edge within 40 and no spider
+    within 100. Scent does not count.
+  - From 1350: the same, with no nest within 100.
+  - At 1800: she digs where she stands.
 - **Digging in.** The nest thing appears. With key 21 on, it starts with the starter shaft, and with key 32 the food lies in the room. Ants within reach of the nest become nest ants and follow key 5 as any ant does. An ant that has not arrived 10 s later searches from where it is.
 - **Queen's life.** 10 to 15 minutes. Then a colony with 100 adults and 50 food pays 10 food and a daughter takes over: her A is an egg cell, her B the old M, and her M a male as above. A weaker colony lays no more.
 - **End of a nest.** A colony with no adult and no brood ends. Its nest thing and scent go, its whole food in store becomes a heap where the nest was, and the slot is free.
