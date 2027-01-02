@@ -56,6 +56,8 @@ new nests and the family tree among them. The [specification](contract.md) says 
 | [`research/caterpillar-cost.mjs`](research/caterpillar-cost.mjs) | Tick time with four full caterpillars |
 | [`research/wall-overlap-run.mjs`](research/wall-overlap-run.mjs) | Counts ants inside walls: a queen penned in, and walls between a nest and a beetle |
 | [`research/wall-overlap.txt`](research/wall-overlap.txt) | Its result before and after the fix of issue 232, seeds 2301 to 2320 |
+| [`research/queen-walk-run.mjs`](research/queen-walk-run.mjs) | Follows every walk of a new queen: nest, home or died out, how long, and how many ants lived |
+| [`research/queen-walk.txt`](research/queen-walk.txt) | Its result before and after the change of issue 240, seeds 101 to 120, and the eight pass lines |
 | [`research/fights-run.mjs`](research/fights-run.mjs) | The pass lines for war and the beetle, measured |
 | [`research/fights.txt`](research/fights.txt) | Its result on the test seeds 1 to 20 |
 | [`research/fights.md`](research/fights.md) | The seven lines and the battle tick times, with engine and command |

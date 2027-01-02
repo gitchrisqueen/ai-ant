@@ -414,14 +414,14 @@ The design is [`founding.md`](founding.md). This is what is built: founding with
 - **Ant state 3:** on the move. It follows the queen's path, lays no scent, does not fight or flee a spider, and eats from the food the party carries. With key 37 on, a party is under the same hunger rule as any colony: its share comes from the food it carries, and a hungry ant in it walks more slowly. A new colony lays no egg until it has dug in.
 - **Her queen's genes.** Her A is an egg cell of the mother queen and her B is the mother's M. Her M is an egg cell of the queen of another colony, drawn by number of adults, or a founder draw if there is none.
 - **The walk.** She moves at 0.8 units a tick times the temperature rate. She roams until she digs. Every 2 s
-  she looks, and the rule gets easier with time. Ticks count from the start of the walk, 30 a second.
+  she looks, and the rule gets easier with time. Digging in removes every wall that would overlap the new nest.
+  Ticks count from the start of the walk, 30 a second.
   - Below 900: a good place has no nest within 200, no wall or edge within 40, no spider within 100, and no scent
     above 0.05 at her place. A good place with food within 150, or the third good place, is where she digs.
   - From 900: she digs at the first place with no nest within 200, no wall or edge within 40 and no spider
     within 100. Scent does not count.
   - From 1350: the same, with no nest within 100.
   - At 1800: she digs where she stands.
-  Digging in removes every wall that would overlap the new nest.
 - **Digging in.** The nest thing appears. With key 21 on, it starts with the starter shaft, and with key 32 the food lies in the room. Ants within reach of the nest become nest ants and follow key 5 as any ant does. An ant that has not arrived 10 s later searches from where it is.
 - **Queen's life.** 10 to 15 minutes. Then a colony with 100 adults and 50 food pays 10 food and a daughter takes over: her A is an egg cell, her B the old M, and her M a male as above. A weaker colony lays no more.
 - **End of a nest.** A colony with no adult and no brood ends. Its nest thing and scent go, its whole food in store becomes a heap where the nest was, and the slot is free.
