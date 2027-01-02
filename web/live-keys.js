@@ -1,7 +1,7 @@
-// The settings that change in a running colony (docs/contract.md, keys 34 to 36, 38, 40 and 45): what the world
+// The settings that change in a running colony (docs/contract.md, keys 34 to 36, 38, 40, 45 and 49): what the world
 // has now, and what a changed control sends to it. Each one is a command, so a recording holds it.
 
-export const LIVE_KEYS = [34, 35, 36, 38, 40, 45];
+export const LIVE_KEYS = [34, 35, 36, 38, 40, 45, 49];
 
 /** These keys alone, of `keys`, as they are. */
 export function pickLiveKeys(keys) {
