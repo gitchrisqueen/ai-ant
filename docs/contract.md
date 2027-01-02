@@ -517,7 +517,7 @@ Key 51 and input 12, in `core/rain.blood`. All numbers here are our choice, not 
 
 **What the page may not say:** that ants know about rain, flee from it or plan for it. No rule does that.
 
-[The eleven pass lines, measured](research/rain.txt).
+[The eleven pass lines, measured](research/rain.txt). In the same 20 worlds, rain spoiled more food with key 50 than without it: 19,730 loads against 13,361, and more in every world, although less food lay in store. So food at the end of a way is not safer from rain. A likely reason, not tested: water runs down to the same low cells as the food.
 
 ## Page
 

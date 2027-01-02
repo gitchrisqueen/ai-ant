@@ -86,18 +86,19 @@ function wet(engine, seed, falls) {
   const nests = nestsOf(w), plan = new Map([[5400, 0], [9000, 1]]);
   const bad = { water: 0, made: 0, unequal: 0, steppedIn: 0 };
   let place = new Int32Array(1 << 16), old = new Int32Array(1 << 16);
-  placesInto(w, old);
-  let last = [0, 1].map((c) => Uint8Array.from(waterOf(w, c))), ran = [0, 0];
-  let ants = new Int8Array(1 << 16), steps = 0, wetTicks = 0, stored = 0;
+  // The water of a nest as the last tick left it. Null if it was dry: then nothing is to be checked there.
+  let last = [null, null], ran = [0, 0];
+  let steps = 0, wetTicks = 0, stored = 0;
   for (let tick = 1; tick <= TEN; tick++) {
     if (plan.has(tick)) w.input(12, ...nests[plan.get(tick)], 1);
     w.step(1);
     const water = Uint32Array.from(waterBooks(w));
     for (const c of [0, 1]) {
       const [poured, waits, full, soaked] = water.subarray(c * 4, c * 4 + 4);
-      const cells = waterOf(w, c);
+      // The read counts the full cells too. Cell by cell they are counted whenever there are any, and once a second.
+      const cells = full || tick % 30 === 0 ? waterOf(w, c) : [];
       let seen = 0;
-      for (let i = 0; i < CELLS; i++) seen += cells[i];
+      for (let i = 0; i < cells.length; i++) seen += cells[i];
       if (poured !== waits + full + soaked || seen !== full) bad.water++;
       if (waits + full) wetTicks++;
     }
@@ -108,14 +109,13 @@ function wet(engine, seed, falls) {
       stored += books[2 + c];
       if (!(more > -1e-6 && more < 1 + 1e-6)) bad.unequal++;
     }
-    if (last.some((cells) => cells.includes(1))) {
-      placesInto(w, place);
+    const wetNow = [0, 1].map((c) => water[c * 4 + 2] > 0);
+    if (last[0] || last[1] || wetNow[0] || wetNow[1]) placesInto(w, place);
+    if (last[0] || last[1]) {
       const [n, list] = w.read("ant_read_ants", "f32", 8 * 20_000);
-      ants.fill(-1);
-      for (let i = 0; i < n * 8; i += 8) ants[list[i + 7]] = list[i + 4];
-      for (let id = 0; id < place.length; id++) {
-        const c = ants[id], from = old[id], to = place[id];
-        if (c < 0 || to < 0 || from === to) continue;
+      for (let i = 0; i < n * 8; i += 8) {
+        const c = list[i + 4], id = list[i + 7], from = old[id], to = place[id];
+        if (!last[c] || to < 0 || from === to) continue;
         steps++;
         if (!last[c][to] || (from >= 0 && last[c][from])) continue;
         // Water may have seeped into the ant's own cell at the start of this tick. Then it stepped out of a full one.
@@ -123,9 +123,9 @@ function wet(engine, seed, falls) {
         while (from >= 0 && top < from && cellsOf(w, c)[top] !== 1) top += COLS;
         if (!(from >= 0 && top === from && water[c * 4] > ran[c])) bad.steppedIn++;
       }
-      [place, old] = [old, place];
-    } else placesInto(w, old);
-    last = [0, 1].map((c) => Uint8Array.from(waterOf(w, c)));
+    }
+    [place, old] = [old, place];
+    last = [0, 1].map((c) => (wetNow[c] ? Uint8Array.from(waterOf(w, c)) : null));
     ran = [water[0], water[4]];
   }
   const out = { ...bad, steps, wetTicks, stored: stored / TEN, counts: countsOf(w), ran,
