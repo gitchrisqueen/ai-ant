@@ -279,9 +279,11 @@ priv fn found_set(mut w: World, value: f32) -> bool {
         let dig = w.dig.mode
         let walk = w.dig.walk
         let room = w.dig.room
+        let falls = w.dig.falls
         dig_start(mut w, dig)
         w.dig.walk = walk
         if room { dig_room(mut w) }
+        if falls { falls_start(mut w) }
     }
     true
 }
@@ -384,6 +386,10 @@ priv fn found_follow(mut w: World, i: u64, temp_rate: f32) {
 // Puts `loads` loads into the room of slot `c`, where there is still space (key 32).
 priv fn found_dig_load(mut w: World, c: u64, loads: u32) {
     if !w.dig.room { return }
+    if w.dig.falls {
+        falls_match(mut w, c)
+        return
+    }
     let base = c * NEST_CELLS
     let rest = loads
     for y in 49u64..54u64 {
@@ -422,6 +428,7 @@ priv fn found_dig_nest(mut w: World, c: u64, loads: u32) {
     w.dig.dug[c] = 0u32
     w.dig.gone[c] = 0u32
     w.dig.walkers[c] = 0u32
+    w.dig.loads[c] = 0u32
     if w.dig.room {
         for y in 49u64..54u64 {
             for x in 89u64..104u64 {

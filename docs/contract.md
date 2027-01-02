@@ -179,6 +179,7 @@ The JavaScript stand-in does not follow this rule: its ants still turn in one ti
 | 38 | Two harvests, whole world, at any time, default 0: one food. At 1 food of kind 0 harms, at 2 kind 1 harms, at 3 neither does (Two harvests, below) | 0, 1, 2, 3 |
 | 39 | Reserved. No engine takes it | none |
 | 40 | War between the two colonies, whole world, at any time, default 0: peace (War, below) | 0, 1 |
+| 50 | Food falls in the nest and ants walk to it (Falling food, below), whole world, only before the first step, default 0; refused while key 32 is 0. Every accepted call of key 31, 32 or 50 starts the nest afresh, so setting key 21, 31 or 32 again puts key 50 back to 0 | 0, 1 |
 | 45 | New colonies (Founding, below), whole world, at any time, default 0: off; 2: a nest splits and a queen leaves with workers | 0, 2 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
@@ -220,12 +221,24 @@ Cells dug are always the grains in the heaps, carried away and in jaws together.
 - **Cells.** A cell holds 0 to 8 loads. Ants walk over food as over an empty cell.
 - **At the start** the nest also has a first room, rows 49 to 53, columns 89 to 103: 75 open cells under the shaft. The step count of a cell there is `4 + max(row - 48, |column - 96| - 1)`. The 200 loads of the store lie in columns 89 to 93, 8 in each cell. The room does not count as dug and gives no grains.
 - **An ant with a load** walks as under key 31. It unloads in the first cell 5 or more steps from the entrance that holds under 8 loads: the cell gets 1 more, and the store and food delivered go up by 1. Without such a cell it walks on, for as long as it lives.
-- **Eating** is unchanged: any ant inside and any larva eats from the store, wherever it is. Then, before the ants get in and move, each colony takes loads away while it has more than the store rounded up. Each time it draws one of its cells with food, all with the same chance, from the nest's own numbers.
+- **Eating** is unchanged (not under key 50, below): any ant inside and any larva eats from the store, wherever it is. Then, before the ants get in and move, each colony takes loads away while it has more than the store rounded up. Each time it draws one of its cells with food, all with the same chance, from the nest's own numbers.
 - **Load of an ant that dies or is removed inside.** It is dropped on the field at the nest, as for an ant outside. It is not stored and does not count as delivered.
 - **Unchanged.** The queen, eggs, brood, newborn ants, laying and digging. A dug cell starts empty.
 - **On the page.** The nest view draws the loads of each cell as seeds, a seed in the jaws of an ant with a load, and the store as a number. It says "No room for food. The ants must dig." when, over the last 300 ticks, an ant with a load searched more than 100 ticks on average (ants with a load inside, over loads delivered a tick), or nothing was delivered while ants carried inside, and at least half of the places are taken. A place is 1 load in an open cell beyond the starter shaft. The second condition is there because a long search alone also happens in a crowded nest with places to spare. The numbers are ours.
 - **Read.** `ant_read_nest_food(handle, colony, out)` writes 24,576 bytes, the loads of each cell in the order of `ant_read_nest`, and returns that count. It returns 0 and writes nothing if key 32 is 0, or the handle or colony is wrong, or the slice is shorter.
 - **Hash.** It adds 32 after the 31, then the loads of every cell.
+
+**Falling food (key 50).** Without it a load stays in the cell where it was put, and an ant inside eats wherever it stands. The rule is ours and simplified. It lives in `core/falls.blood`. At 1:
+
+- **Falls.** At the end of every tick, from the bottom row up, the loads of a cell go to the open cell below it, else to one diagonally below, as far as those have room. So a load falls one cell a tick, and at most 8 loads lie in a cell as before. It rests on soil or on full cells. When ants dig the floor away it falls again.
+- **The first food.** The 200 loads lie at the bottom of the first room: row 53 full, and 10 cells of row 52. The food of a new nest (key 45) is put there from the bottom row up too. A part of a load takes a place.
+- **An ant with a load** steps to a cell next to it with a larger step count to the entrance, each such cell with the same chance. Where there is none, 5 or more steps from the entrance, it puts the load down. If that cell holds 8 loads, the ant turns: it walks on like an ant without a task and uses the first cell with room. It senses only the cells next to it, so it finds the end of a way, not always the farthest one.
+- **A hungry ant** is one inside that would eat if it stood at food: energy under 0.7 and under the colony's share, and food in the store. Unless it has a load or a grain, each of its moves goes to a cell with fewer steps to the nearest food. These step counts are made like those to the entrance. They are renewed at most every 8 ticks, and only when food or cells changed.
+- **Eating.** An ant inside eats only if its own cell or one of the 8 around it holds food. The meal and its price are unchanged. If the store then has a load less, that load leaves a cell in the ant's reach: its own first, then the lowest.
+- **Nobody blocks the shaft.** An ant with a load and a hungry ant squeeze past others, as an ant with a grain does.
+- **Waiting outside.** An ant that finds no room in the top cells still waits on the field, pays the outside rate and cannot eat, as under key 31.
+- **Unchanged.** The queen and the brood have no place in the nest. They eat from the store, and the load that is then too many leaves a drawn cell, as under key 32. So does food that healing ants, a new queen and raiders take. Loads have no kind of their own under key 38: which kind a meal is, the store decides.
+- **Hash.** With key 50 at 0 nothing here runs and the hash is that of an engine without it. At 1 it adds 50, the loads of each nest, whether loads may still fall and whether the step counts are old, and the step counts.
 
 **Reads:** `ant_read_nest` writes 24,576 bytes, 128 rows of 192 from the top: 0 soil, 1 open, 2 air, 3 loose soil. It returns that count. It returns 0 and writes nothing if the handle or colony is wrong, key 21 is 0, or the slice is shorter. `ant_read_nest_ants` writes 5 floats per ant in the slab: id, column, row, direction (0 is up, then clockwise in eighths), flags (1 has a grain, 2 on the heap, 4 has food, under key 31 only). It returns how many whole records it wrote.
 

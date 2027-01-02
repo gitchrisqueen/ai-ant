@@ -624,6 +624,7 @@ priv fn step_one_tick(mut w: World) {
 
     dig_step(mut w)
     found_tick(mut w, temp_rate)
+    falls_tick(mut w)
 
     w.tick += 1u32
 }
@@ -689,12 +690,15 @@ priv fn step_lifecycle(
         // Refill energy in nest: a full tank costs 0.25 food, or what key 25 says.
         // With key 37 a meal fills only up to the colony's share.
         let fill = w.share[cu]
-        if !held && in_nest && e < 0.7f32 && e < fill && w.food_stored[cu] > 0.0f64 && w.harvest.mode != 0u8 {
+        // With key 50 an ant in the nest eats only at food.
+        let eats = !held && in_nest && e < 0.7f32 && e < fill && w.food_stored[cu] > 0.0f64
+            && (!w.dig.falls || falls_may_eat(w, i, cu))
+        if eats && w.harvest.mode != 0u8 {
             // Key 38: the meal is of one kind, and a harmful one fills less and takes some of the ant's life.
             let (fed, lost) = harvest_meal(mut w, i, cu, e, fill)
             e = fed
             age += lost
-        } else if !held && in_nest && e < 0.7f32 && e < fill && w.food_stored[cu] > 0.0f64 {
+        } else if eats {
             let need = fill - (if e < 0.0f32 { 0.0f32 } else { e })
             let cost = need.to_f64() * w.meal.to_f64()
             if w.food_stored[cu] >= cost {
@@ -708,6 +712,8 @@ priv fn step_lifecycle(
                 w.food_stored[cu] = 0.0f64
             }
         }
+
+        if eats && w.dig.falls { falls_ate(mut w, i, cu) }
 
         // An injured ant heals while it rests inside.
         if !held && (if w.dig.walk { inside } else { st == STATE_NEST }) { war_heal(mut w, i, cu) }

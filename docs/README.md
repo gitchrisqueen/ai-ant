@@ -54,6 +54,8 @@ new nests and the family tree among them. The [specification](contract.md) says 
 | [`research/fights.txt`](research/fights.txt) | Its result on the test seeds 1 to 20 |
 | [`research/fights.md`](research/fights.md) | The seven lines and the battle tick times, with engine and command |
 | [`research/fights-battle.mjs`](research/fights-battle.mjs) | Tick time in one large battle |
+| [`research/food-falls-run.mjs`](research/food-falls-run.mjs) | The seven pass lines for food that falls in the nest (key 50), measured |
+| [`research/food-falls.txt`](research/food-falls.txt) | Its result on seeds 1 to 20, every number |
 | [`research/rules-table.md`](research/rules-table.md) | Which rule each behaviour needs. The claim that every rule is needed failed |
 | [`research/two-harvests.md`](research/two-harvests.md) | A food that harms: what it costs a fixed plan |
 | [`research/thesis.md`](research/thesis.md) | What the Arena should claim: no setup is best at everything. Time to reach goals against the end score, measured |

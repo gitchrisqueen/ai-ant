@@ -76,6 +76,14 @@ priv struct Dig {
     room: bool
     // Loads in each cell. Empty without key 32.
     food: Vec<u8>
+    // Key 50 (core/falls.blood): food falls. Loads per nest, steps from each cell to the food, the cells still to
+    // look at while those are counted, and the nests where loads may fall or that count is old.
+    falls: bool
+    loads: [u32; 8]
+    to_food: Vec<u16>
+    queue: Vec<u32>
+    awake: [bool; 8]
+    old_map: [bool; 8]
 
     // One slab per colony.
     cell: Vec<u8>
@@ -108,6 +116,12 @@ priv fn dig_off() -> Dig {
         walk: false
         room: false
         food: Vec.filled<u8>(0u64, 0u8)
+        falls: false
+        loads: [0u32; 8]
+        to_food: Vec.filled<u16>(0u64, 0u16)
+        queue: Vec.filled<u32>(0u64, 0u32)
+        awake: [false; 8]
+        old_map: [false; 8]
         cell: Vec.filled<u8>(0u64, 0u8)
         way: Vec.filled<u16>(0u64, 0u16)
         dug_at: Vec.filled<u32>(0u64, 0u32)
@@ -191,6 +205,7 @@ priv fn dig_grow(mut w: World, had: u64) {
     w.dig.occ = occ
     w.dig.food = food
     w.dig.pile = pile
+    if w.dig.falls { falls_grow(mut w.dig, had) }
     for c in had..SLOTS {
         dig_fresh(mut w, c)
     }
@@ -312,6 +327,7 @@ priv fn dig_bite(mut g: Dig, slot: u64, c: u64, i: u64, now: u32) {
     }
     g.way[i] = if m < WAY_FAR { m + 1u16 } else { WAY_FAR }
     g.ant_flags[slot] = g.ant_flags[slot] | NEST_GRAIN
+    if g.falls { falls_wake(mut g, c) }
 }
 
 priv fn dig_height(g: Dig, c: u64, x: i64) -> i64 {
@@ -505,6 +521,9 @@ priv fn dig_ant(mut g: Dig, slot: u64, c: u64, now: u32, state: u8) -> u32 {
     }
     if best.to_u32() + 1u32 < own.to_u32() { g.way[i] = best + 1u16 }
 
+    // Key 50: an ant with a load, or a hungry one, may have a way of its own.
+    if g.falls && falls_move(mut g, slot, c, i, state) { return MOVE_STAYS }
+
     // Deep enough: the load is put down.
     if state == STATE_CARRY {
         if !g.room {
@@ -579,7 +598,7 @@ priv fn dig_step(mut w: World) {
     if w.dig.mode == DIG_OFF { return }
     if w.dig.room {
         for c in 0u64..w.colonies.to_u64() {
-            dig_eaten(mut w.dig, c, w.food_stored[c])
+            if w.dig.falls { falls_follow(mut w, c) } else { dig_eaten(mut w.dig, c, w.food_stored[c]) }
         }
     }
     let alive = w.alive.to_u64()
@@ -615,11 +634,17 @@ priv fn dig_step(mut w: World) {
         {
             continue
         }
+        if w.dig.falls { falls_feel(mut w, i, c) }
         let did = dig_ant(mut w.dig, i, c, now, w.ant_state[i])
         if did == MOVE_UNLOADS {
             w.food_stored[c] += 1.0f64
             w.total_delivered[c] += 1.0f64
             harvest_store(mut w, c, w.harvest.load[i])
+            if w.dig.falls {
+                w.dig.loads[c] += 1u32
+                w.dig.ant_flags[i] = w.dig.ant_flags[i] & (255u8 ^ NEST_TURNED)
+                falls_wake(mut w.dig, c)
+            }
             if outside[c] > (total[c].to_f32() * w.outside_share[c] + 0.5f32).to_u32() {
                 w.ant_state[i] = STATE_NEST
                 outside[c] -= 1u32
@@ -651,6 +676,7 @@ priv fn dig_hash(w: World, start: u64) -> u64 {
         for i in 0u64..w.colonies.to_u64() * NEST_CELLS {
             h = hash_u64(h, w.dig.food[i].to_u64())
         }
+        if w.dig.falls { h = falls_hash(w, h) }
     }
     for c in 0u64..w.colonies.to_u64() {
         h = hash_u64(h, w.dig.rng[c].to_u64())

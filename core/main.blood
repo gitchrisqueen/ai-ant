@@ -544,6 +544,9 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
     if key == 38u32 {
         return harvest_set(mut w, value)
     }
+    if key == 50u32 {
+        return falls_set(mut w, value)
+    }
     false
 }
 

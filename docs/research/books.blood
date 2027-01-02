@@ -1,0 +1,36 @@
+namespace antcore
+
+// Not part of the product. The measurements of docs/research build a second module from core/ and this file, to
+// read the food books that the product keeps to itself. The world it runs is the same: same source, same hash.
+
+// Food that lies in heaps, is carried or is stored; then what was added less eaten and lost; then for each
+// colony its store and the loads in its cells. 18 numbers.
+@export("ant_read_books")
+pub fn ant_read_books(handle: u64, mut out: [f64]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    if out.len() < 18u64 { return 0u32 }
+    let held: f64 = 0.0f64
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] == THING_FOOD { held += w.thing_size[t].to_f64() }
+    }
+    for i in 0u64..w.alive.to_u64() {
+        if w.ant_state[i] == STATE_CARRY { held += 1.0f64 }
+    }
+    for c in 0u64..8u64 {
+        out[2u64 + c] = 0.0f64
+        out[10u64 + c] = 0.0f64
+    }
+    for c in 0u64..w.colonies.to_u64() {
+        held += w.food_stored[c]
+        out[2u64 + c] = w.food_stored[c]
+        let loads = 0u32
+        if w.dig.room {
+            for i in c * NEST_CELLS..(c + 1u64) * NEST_CELLS { loads += w.dig.food[i].to_u32() }
+        }
+        out[10u64 + c] = loads.to_f64()
+    }
+    out[0] = held
+    out[1] = w.food_added - w.food_eaten - w.food_lost
+    18u32
+}

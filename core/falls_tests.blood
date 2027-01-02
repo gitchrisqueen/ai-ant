@@ -1,0 +1,338 @@
+namespace antcore
+
+// Key 50 (docs/contract.md, Falling food). The pass lines are measured by docs/research/food-falls-run.mjs.
+
+// A world of `colonies` with falling food and these extra keys. 0 if it was not made.
+priv fn falls_world(seed: u32, colonies: u32, harvest: f32, found: f32) -> u64 {
+    let .Some(w) = world_new(seed, 256u32, 160u32, 400u32, colonies, 0u32, 0u32) else { return 0u64 }
+    let ok = apply_set(mut w, 0u32, 21u32, 1.0f32) && apply_set(mut w, 0u32, 31u32, 1.0f32)
+    ok = ok && apply_set(mut w, 0u32, 32u32, 1.0f32) && apply_set(mut w, 0u32, 50u32, 1.0f32)
+    ok = ok && apply_set(mut w, 0u32, 38u32, harvest) && apply_set(mut w, 0u32, 45u32, found)
+    if !ok { return 0u64 }
+    match std.hot.try_box_new<World>(move w) {
+        .Ok(h) => h,
+        .Err(_) => 0u64,
+    }
+}
+
+// Puts ant 0 alone into the slab of nest 0, at this cell.
+priv fn falls_place(mut w: World, x: u64, y: u64) -> u64 {
+    for i in 0u64..NEST_CELLS { w.dig.occ[i] = 0u8 }
+    let i = y * NEST_COLS + x
+    w.dig.ant_col[0] = x.to_u8()
+    w.dig.ant_row[0] = y.to_u8()
+    w.dig.ant_flags[0] = NEST_IN_GRID
+    w.dig.occ[i] = 1u8
+    w.dig.walkers[0] = 1u32
+    i
+}
+
+priv fn falls_empty(mut w: World) {
+    for i in 0u64..NEST_CELLS { w.dig.food[i] = 0u8 }
+    w.dig.loads[0] = 0u32
+}
+
+// The counts of loads agree with the cells.
+priv fn falls_counted(w: World) -> bool {
+    for c in 0u64..w.colonies.to_u64() {
+        let n = 0u32
+        for i in c * NEST_CELLS..(c + 1u64) * NEST_CELLS { n += w.dig.food[i].to_u32() }
+        if n != w.dig.loads[c] { return false }
+    }
+    true
+}
+
+// Loads over an open cell with room, in nest `c`.
+priv fn falls_hanging(w: World, c: u64) -> u32 {
+    let n = 0u32
+    for y in NEST_SURFACE..NEST_ROWS - 1u64 {
+        for x in 1u64..NEST_COLS - 1u64 {
+            let i = (c * NEST_ROWS + y) * NEST_COLS + x
+            if w.dig.food[i] == 0u8 { continue }
+            for k in 0u64..3u64 {
+                let j = i + NEST_COLS - 1u64 + k
+                if w.dig.cell[j] == CELL_OPEN && w.dig.food[j] < FOOD_ROOM {
+                    n += 1u32
+                    break
+                }
+            }
+        }
+    }
+    n
+}
+
+test "falls: key 50 needs keys 31 and 32, takes 0 and 1 before the first step, and off keeps the hash" {
+    let a = ant_new(5u32, 256u32, 160u32, 100u32, 2u32, 0u32, 0u32)
+    assert !ant_set(a, 0u32, 50u32, 1.0f32)
+    assert ant_set(a, 0u32, 21u32, 1.0f32)
+    assert !ant_set(a, 0u32, 50u32, 1.0f32)
+    assert ant_set(a, 0u32, 31u32, 1.0f32)
+    assert !ant_set(a, 0u32, 50u32, 1.0f32)
+    assert ant_set(a, 0u32, 32u32, 1.0f32)
+    let rooms = ant_hash(a)
+    assert !ant_set(a, 0u32, 50u32, 2.0f32)
+    assert ant_set(a, 0u32, 50u32, 0.0f32)
+    assert ant_hash(a) == rooms
+    assert ant_set(a, 0u32, 50u32, 1.0f32)
+    let falling = ant_hash(a)
+    assert falling != rooms
+    assert ant_set(a, 0u32, 50u32, 1.0f32)
+    assert ant_hash(a) == falling
+    assert ant_set(a, 0u32, 32u32, 1.0f32)
+    assert ant_hash(a) == rooms
+    assert ant_step(a, 1u32) == 1u32
+    assert !ant_set(a, 0u32, 50u32, 1.0f32)
+    assert !ant_set(a, 0u32, 50u32, 0.0f32)
+    assert ant_free(a)
+}
+
+test "falls: keys 45 and 50 give the same world in either order" {
+    let a = falls_world(3u32, 1u32, 0.0f32, 2.0f32)
+    let b = ant_new(3u32, 256u32, 160u32, 400u32, 1u32, 0u32, 0u32)
+    assert ant_set(b, 0u32, 45u32, 2.0f32)
+    assert ant_set(b, 0u32, 21u32, 1.0f32) && ant_set(b, 0u32, 31u32, 1.0f32)
+    assert ant_set(b, 0u32, 32u32, 1.0f32) && ant_set(b, 0u32, 50u32, 1.0f32)
+    assert ant_step(a, 600u32) == ant_step(b, 600u32)
+    assert ant_hash(a) == ant_hash(b)
+    assert ant_free(a) && ant_free(b)
+}
+
+test "falls: the first food lies at the bottom of the first room" {
+    let h = falls_world(1u32, 2u32, 0.0f32, 0.0f32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    assert room_sound(w)
+    assert falls_counted(w)
+    for c in 0u64..2u64 {
+        assert w.dig.loads[c] == 200u32
+        assert falls_hanging(w, c) == 0u32
+        for x in 89u64..104u64 {
+            assert w.dig.food[(c * NEST_ROWS + 53u64) * NEST_COLS + x] == 8u8
+            assert w.dig.food[(c * NEST_ROWS + 51u64) * NEST_COLS + x] == 0u8
+        }
+    }
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "falls: a load falls one cell a tick, rests on soil, and falls again when the floor is dug away" {
+    let h = falls_world(1u32, 1u32, 0.0f32, 0.0f32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    falls_empty(mut w)
+    let top = 49u64 * NEST_COLS + 96u64
+    w.dig.food[top] = 3u8
+    falls_pass(mut w.dig, 0u64, 0u32)
+    assert w.dig.food[top] == 0u8 && w.dig.food[top + NEST_COLS] == 3u8
+    assert w.dig.awake[0]
+    for t in 1u32..4u32 { falls_pass(mut w.dig, 0u64, t) }
+    let floor = 53u64 * NEST_COLS + 96u64
+    assert w.dig.food[floor] == 3u8
+    falls_pass(mut w.dig, 0u64, 4u32)
+    assert w.dig.food[floor] == 3u8 && !w.dig.awake[0]
+    // An ant digs the cell diagonally below: the nest wakes, and the loads go there.
+    dig_bite(mut w.dig, 0u64, 0u64, floor + NEST_COLS + 1u64, 0u32)
+    assert w.dig.awake[0]
+    falls_pass(mut w.dig, 0u64, 5u32)
+    assert w.dig.food[floor] == 0u8 && w.dig.food[floor + NEST_COLS + 1u64] == 3u8
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "falls: after a pass only loads that came in it have room under them" (seed: u64) {
+    let h = falls_world(1u32, 1u32, 0.0f32, 0.0f32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    falls_empty(mut w)
+    let r = seed.to_u32() + 1u32
+    let before = Vec.filled<u8>(NEST_CELLS, 0u8)
+    for t in 0u32..60u32 {
+        if t < 40u32 {
+            r = world_rng_next(r)
+            let i = (49u64 + (r % 3u32).to_u64()) * NEST_COLS + 89u64 + ((r >> 8u32) % 15u32).to_u64()
+            w.dig.food[i] = FOOD_ROOM
+        }
+        for i in 0u64..NEST_CELLS { before[i] = w.dig.food[i] }
+        falls_pass(mut w.dig, 0u64, t)
+        for y in 49u64..54u64 {
+            for x in 89u64..104u64 {
+                let i = y * NEST_COLS + x
+                let over = before[i - NEST_COLS - 1u64] + before[i - NEST_COLS] + before[i - NEST_COLS + 1u64]
+                for k in 0u64..3u64 {
+                    let j = i + NEST_COLS - 1u64 + k
+                    if w.dig.food[i] > 0u8 && w.dig.cell[j] == CELL_OPEN && w.dig.food[j] < FOOD_ROOM {
+                        assert w.dig.food[i] <= over
+                    }
+                }
+            }
+        }
+    }
+    assert falls_hanging(w, 0u64) == 0u32
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "falls: an ant with a load goes farther in, and puts it down where the way ends" (seed: u64) {
+    let h = falls_world(seed.to_u32() + 1u32, 1u32, 0.0f32, 0.0f32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    falls_empty(mut w)
+    let i = falls_place(mut w, 96u64, 44u64)
+    let steps = 0u32
+    while dig_ant(mut w.dig, 0u64, 0u64, 0u32, STATE_CARRY) == MOVE_STAYS {
+        let j = falls_cell(w.dig, 0u64, 0u64)
+        assert w.dig.way[j] > w.dig.way[i]
+        i = j
+        steps += 1u32
+        assert steps < 20u32
+    }
+    assert w.dig.food[i] == 1u8
+    for d in 0u32..8u32 {
+        let j = dig_next(i, d)
+        assert w.dig.cell[j] != CELL_OPEN || w.dig.way[j] <= w.dig.way[i]
+    }
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "falls: at a full end an ant turns, and uses the first cell with room" {
+    let h = falls_world(2u32, 1u32, 0.0f32, 0.0f32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    falls_empty(mut w)
+    let corner = falls_place(mut w, 89u64, 53u64)
+    w.dig.food[corner] = FOOD_ROOM
+    assert dig_ant(mut w.dig, 0u64, 0u64, 0u32, STATE_CARRY) == MOVE_STAYS
+    assert w.dig.ant_flags[0] & NEST_TURNED != 0u8
+    assert dig_ant(mut w.dig, 0u64, 0u64, 0u32, STATE_CARRY) == MOVE_UNLOADS
+    assert w.dig.food[corner] == FOOD_ROOM
+    assert w.dig.food[falls_cell(w.dig, 0u64, 0u64)] == 1u8
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "falls: a hungry ant walks to the food, also past others, and stops there" {
+    let h = falls_world(2u32, 1u32, 0.0f32, 0.0f32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    falls_empty(mut w)
+    w.dig.food[53u64 * NEST_COLS + 89u64] = 1u8
+    w.dig.loads[0] = 1u32
+    falls_map(mut w.dig, 0u64)
+    let i = falls_place(mut w, 96u64, 44u64)
+    let steps = w.dig.to_food[i]
+    assert steps == 10u16
+    // Every other cell is as full as an ant without a task accepts.
+    for j in NEST_SURFACE * NEST_COLS..NEST_CELLS {
+        if j != i && w.dig.cell[j] == CELL_OPEN { w.dig.occ[j] = DIG_ROOM }
+    }
+    w.ant_state[0] = STATE_NEST
+    w.ant_energy[0] = 0.5f32
+    for k in 1u16..steps {
+        falls_feel(mut w, 0u64, 0u64)
+        assert dig_ant(mut w.dig, 0u64, 0u64, 0u32, STATE_NEST) == MOVE_STAYS
+        assert w.dig.to_food[falls_cell(w.dig, 0u64, 0u64)] == steps - k
+    }
+    let there = falls_cell(w.dig, 0u64, 0u64)
+    let _ = dig_ant(mut w.dig, 0u64, 0u64, 0u32, STATE_NEST)
+    assert falls_cell(w.dig, 0u64, 0u64) == there
+    assert falls_may_eat(w, 0u64, 0u64)
+    // Fed, it is no longer hungry.
+    w.ant_energy[0] = 1.0f32
+    falls_feel(mut w, 0u64, 0u64)
+    assert w.dig.ant_flags[0] & NEST_HUNGRY == 0u8
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "falls: an ant eats only at food, and the load it ends is the one there" {
+    let h = falls_world(2u32, 1u32, 0.0f32, 0.0f32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    falls_empty(mut w)
+    let near = 53u64 * NEST_COLS + 89u64
+    let other = 53u64 * NEST_COLS + 103u64
+    w.dig.food[near] = 1u8
+    w.dig.food[other] = 1u8
+    w.dig.loads[0] = 2u32
+    w.food_stored[0] = 1.1f64
+    let _ = falls_place(mut w, 96u64, 44u64)
+    assert !falls_may_eat(w, 0u64, 0u64)
+    let _ = falls_place(mut w, 91u64, 52u64)
+    assert !falls_may_eat(w, 0u64, 0u64)
+    let _ = falls_place(mut w, 90u64, 52u64)
+    assert falls_may_eat(w, 0u64, 0u64)
+    w.food_stored[0] = 0.9f64
+    falls_ate(mut w, 0u64, 0u64)
+    assert w.dig.food[near] == 0u8 && w.dig.food[other] == 1u8
+    assert w.dig.loads[0] == 1u32
+    // On the heap there is no food.
+    w.dig.ant_flags[0] = NEST_IN_GRID | NEST_ON_SURFACE
+    assert !falls_may_eat(w, 0u64, 0u64)
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "falls: food, cells and counts add up, with one food and with two" (seed: u64) {
+    let h = falls_world(seed.to_u32() + 1u32, 2u32, (seed % 4u64).to_f32(), 0.0f32)
+    assert h != 0u64
+    for _ in 0u32..30u32 {
+        assert ant_step(h, 100u32) != 0u32
+        let taken = std.hot.try_box_take<World>(h)
+        assert taken is .Some
+        let .Some(w) = move taken else { return }
+        test_assert_food_balances(w)
+        assert room_sound(w)
+        assert falls_counted(w)
+        dig_step_no_alloc(mut w)
+        std.hot.box_put<World>(h, move w)
+    }
+    assert ant_free(h)
+}
+
+test "falls: a new nest gets its food at the bottom of its room" {
+    let h = falls_world(4u32, 1u32, 0.0f32, 2.0f32)
+    let taken = std.hot.try_box_take<World>(h)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    w.found.used[3] = true
+    w.found.number[3] = 9u32
+    w.food_stored[3] = 46.3f64
+    found_dig_nest(mut w, 3u64, 46u32)
+    assert falls_counted(w)
+    assert w.dig.loads[3] == 47u32
+    assert falls_hanging(w, 3u64) == 0u32
+    assert w.dig.food[(3u64 * NEST_ROWS + 53u64) * NEST_COLS + 89u64] == 8u8
+    std.hot.box_put<World>(h, move w)
+    assert ant_free(h)
+}
+
+test "falls: key 45 switched on in a running world keeps the food and the maps" {
+    let a = falls_world(6u32, 1u32, 0.0f32, 0.0f32)
+    assert ant_step(a, 900u32) == 900u32
+    assert ant_set(a, 0u32, 45u32, 2.0f32)
+    assert ant_step(a, 900u32) == 1800u32
+    let taken = std.hot.try_box_take<World>(a)
+    assert taken is .Some
+    let .Some(w) = move taken else { return }
+    assert falls_counted(w)
+    test_assert_food_balances(w)
+    std.hot.box_put<World>(a, move w)
+    assert ant_free(a)
+}
+
+test "falls: the same seed gives the same world, and batched steps equal single steps" {
+    let a = falls_world(11u32, 2u32, 0.0f32, 0.0f32)
+    let b = falls_world(11u32, 2u32, 0.0f32, 0.0f32)
+    assert ant_step(a, 900u32) == 900u32
+    for _ in 0u32..900u32 { let _ = ant_step(b, 1u32) }
+    assert ant_hash(a) == ant_hash(b)
+    assert ant_free(a) && ant_free(b)
+}
