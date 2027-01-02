@@ -19,7 +19,9 @@ import {
 
 import { isDead } from "./colony-end.js";
 import { CELL_LOADS, createFoodWatch, HAS_FOOD, NO_ROOM_TEXT, ROOM_CELLS } from "./nest-food.js";
-import { ANT_STRIDE } from "./engine.js";
+import { ANT_STRIDE, COLONY_SLOTS, STATS_LEN } from "./engine.js";
+import { COLONY_COLORS } from "./founding.js";
+import { createNestPicker, endedText, nestToShow } from "./nest-picker.js";
 import { drawBeetle, nestTroubles } from "./fights.js";
 import { usage } from "./usage.js";
 import { SECOND_KIND } from "./harvest.js";
@@ -144,15 +146,13 @@ export function writeSavedOpen(storage, open) {
 }
 
 export function countAntsAtHome(antsBuf, antCount, out = [0, 0]) {
-  out[0] = 0;
-  out[1] = 0;
+  out.fill(0);
   if (!antsBuf || !antCount) return out;
   const limit = Math.min(antCount, Math.floor(antsBuf.length / ANT_STRIDE));
   for (let i = 0, o = 0; i < limit; i++, o += ANT_STRIDE) {
     if (Math.round(antsBuf[o + 3]) === 2) {
       const col = Math.round(antsBuf[o + 4]);
-      if (col === 0) out[0]++;
-      else if (col === 1) out[1]++;
+      if (col < out.length) out[col]++;
     }
   }
   return out;
@@ -193,11 +193,18 @@ export function formatNestSummary(label, colony) {
     `${colony.larvae} ${plural(colony.larvae, "larva", "larvae")}, ` +
     `${colony.pupae} ${plural(colony.pupae, "pupa", "pupae")}, ` +
     `${colony.atHome} ${plural(colony.atHome, "ant", "ants")} in the nest.${troubleWords(colony)}`;
+  const nest = label.startsWith("Nest") ? label : `${label} nest`;
   if (colony.alive === 0) {
     const prefix = colony.eggs + colony.larvae + colony.pupae === 0 ? "empty (no adults or brood)" : "no living adults";
-    return `${label} nest: ${prefix}; ${counts}`;
+    return `${nest}: ${prefix}; ${counts}`;
   }
-  return `${label} nest: ${counts}`;
+  return `${nest}: ${counts}`;
+}
+
+// By nest place. The first two are colonies A and B, in the colours of this picture.
+function colonyColor(index, pal) {
+  if (index < 2) return index === 1 ? pal.colB : pal.colA;
+  return COLONY_COLORS[pal === PALETTES.dark ? "dark" : "light"][index];
 }
 
 function boxPx(box, w, h) {
@@ -226,7 +233,7 @@ function chamberPath(ctx, b) {
 }
 
 function drawBackdrop(ctx, w, h, boxes, colonyIndex, pal) {
-  const colColor = colonyIndex === 1 ? pal.colB : pal.colA;
+  const colColor = colonyColor(colonyIndex, pal);
   const surfY = Math.round(h * 0.11);
 
   ctx.fillStyle = pal.surface;
@@ -379,7 +386,7 @@ function drawRestingAnts(ctx, box, shown, color, ovalColor, isColonyB) {
 function drawQueen(ctx, box, colonyIndex, pal) {
   const cx = box.x + box.w * 0.5;
   const cy = box.y + box.h * 0.63;
-  const colColor = colonyIndex === 1 ? pal.colB : pal.colA;
+  const colColor = colonyColor(colonyIndex, pal);
   const scale = Math.min(1.15, Math.max(0.75, box.w / 112));
   ctx.save();
   ctx.translate(cx, cy);
@@ -473,7 +480,7 @@ function drawChamberCount(ctx, box, markPlan, pal) {
 
 export function drawNestCrossSection(ctx, w, h, colonyIndex, colony, isDark) {
   const pal = isDark ? PALETTES.dark : PALETTES.light;
-  const colColor = colonyIndex === 1 ? pal.colB : pal.colA;
+  const colColor = colonyColor(colonyIndex, pal);
   const plan = {
     atHome: planChamberMarks(colony.atHome),
     food: planChamberMarks(colony.stored),
@@ -502,7 +509,7 @@ export function drawNestCrossSection(ctx, w, h, colonyIndex, colony, isDark) {
   drawOvals(ctx, boxes.food, SLOTS.food, plan.food.shown, 2.6, 1.7, pal.foodFill, pal.foodEdge, 0.8);
   drawChamberCount(ctx, boxes.food, plan.food, pal);
 
-  drawQueen(ctx, boxes.queen, colonyIndex, pal);
+  if (!colony.queenless) drawQueen(ctx, boxes.queen, colonyIndex, pal);
 
   drawOvals(ctx, boxes.eggs, SLOTS.eggs, plan.eggs.shown, 1.9, 1.15, pal.eggFill, pal.eggEdge, 0.7);
   drawChamberCount(ctx, boxes.eggs, plan.eggs, pal);
@@ -572,6 +579,16 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   let canvas3d = null;
   let frame = null;
   let picks = null;
+  let pickGroup = null; // the two buttons for colonies A and B
+  // With new nests (key 45): the row that picks one, its nest by number, and the line that says it has ended.
+  let nestPicker = null;
+  let byNest = false;
+  let number = 0;
+  let asked = null; // the nest place pressed on the field, until the next picture
+  let nestRows = null;
+  let anyOpen = false; // some nest has an inside
+  let nestWorld = null;
+  let ended = null;
   let modeBtns = null;
   let selected = 0;
   let mode = "flat"; // Flat stays the default
@@ -593,7 +610,9 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   let lastStateKey = "";
   let lastSeen = "";
   let lastSummary = "";
-  const homeCounts = [0, 0];
+  const homeCounts = new Array(COLONY_SLOTS).fill(0);
+  let stats = null; // the counts of the nest shown
+  const ownStats = new Float32Array(STATS_LEN);
   // The farm. Every buffer is made once, when a world first digs.
   let farm = false; // the last frame drew the farm
   let controls = null;
@@ -609,6 +628,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   let nest = null;
   let soilWorld = null;
   let soilColony = -1;
+  let soilNumber = 0;
   let soilKey = 0;
   let soilMs = -Infinity;
   let foodRead = null;
@@ -621,7 +641,9 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   // What the last farm picture was drawn from, to leave a colony that stands still alone.
   const seen = { version: undefined, soil: -1, selected: -1, dark: false, reduced: false, mode: "flat", yaw: 0, pitch: 0, moving: false, changedMs: -Infinity };
   const size = { width: 0, height: 0, dpr: 1 };
-  const shown = { index: 0, dark: false, alive: 0, eggs: 0, larvae: 0, pupae: 0, stored: 0, atHome: 0, nest: null };
+  const shown = {
+    index: 0, dark: false, alive: 0, eggs: 0, larvae: 0, pupae: 0, stored: 0, atHome: 0, queenless: false, nest: null,
+  };
 
   function setModeStatus(text) {
     if (modeStatus && modeStatus.textContent !== text) modeStatus.textContent = text;
@@ -762,8 +784,63 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   function pick(index) {
     selected = index;
     picks.forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
-    frame.className = `nest-frame ${index === 0 ? "col-a" : "col-b"}${farm ? " is-farm" : ""}`;
+    frame.className = `nest-frame ${index === 1 ? "col-b" : "col-a"}${farm ? " is-farm" : ""}`;
     dirty = true;
+  }
+
+  const shownName = () => (byNest ? `Nest ${number}` : selected ? "Colony B" : "Colony A");
+
+  function pickNest(next) {
+    number = next;
+    nestRows = null; // look again
+    ended.textContent = "";
+    redrawNow();
+  }
+
+  // The row for the nests stands in the place of the two buttons, and is made when the first world has it.
+  function showNestRow(on) {
+    byNest = on;
+    pickGroup.hidden = on;
+    if (on && !nestPicker) {
+      nestPicker = createNestPicker(doc, pickNest);
+      pickGroup.before(nestPicker.element);
+      ended = el(doc, "p", "nest-mode-status", "");
+      ended.setAttribute("role", "status");
+      frame.after(ended);
+    }
+    nestPicker.element.hidden = !on;
+    if (on) return;
+    number = 0;
+    nestRows = lastHasColony1 = null;
+    ended.textContent = "";
+    frame.style.borderLeftColor = "";
+    shown.queenless = false;
+    pick(selected === 1 ? 1 : 0);
+  }
+
+  // Keeps to one nest by its number: a later nest can take over the place of one that ended. Says whether there
+  // is a nest to draw.
+  function chooseNest({ nests, world, isDark }) {
+    if (!byNest) showNestRow(true);
+    if (nests === nestRows && asked === null && isDark === shown.dark) return anyOpen;
+    const next = nestToShow(nests, number, asked ?? (number ? null : selected));
+    const gone = number && world === nestWorld && !nests.some((nest) => nest.number === number);
+    if (gone) ended.textContent = endedText(number, next?.number);
+    else if (asked !== null) ended.textContent = "";
+    asked = null;
+    nestRows = nests;
+    nestWorld = world;
+    shown.dark = isDark;
+    nestPicker.update(nests, next?.number ?? 0, isDark);
+    anyOpen = next !== null;
+    if (!anyOpen) return false;
+    shown.queenless = next.queenless;
+    if (next.number !== number || next.slot !== selected) {
+      number = next.number;
+      pick(next.slot);
+    }
+    frame.style.borderLeftColor = COLONY_COLORS[isDark ? "dark" : "light"][selected];
+    return true;
   }
 
   function ensureBuilt() {
@@ -779,6 +856,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       return button;
     });
     group.append(...picks);
+    pickGroup = group;
     const modeGroup = el(doc, "div", "speed-group nest-mode-switch");
     modeGroup.setAttribute("role", "group");
     modeGroup.setAttribute("aria-label", "Nest view style");
@@ -1006,12 +1084,13 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   // stand-in and a world with key 21 at 0 all give nothing.
   function readSoil(world, now) {
     if (typeof world?.readNest !== "function") return false;
-    if (world === soilWorld && selected === soilColony && now - soilMs < SOIL_INTERVAL_MS) return nest !== null;
+    const other = world !== soilWorld || selected !== soilColony || number !== soilNumber;
+    if (!other && now - soilMs < SOIL_INTERVAL_MS) return nest !== null;
     soil ??= new Uint8Array(NEST_CELLS);
     soilRead ??= new Uint8Array(NEST_CELLS);
-    const other = world !== soilWorld || selected !== soilColony;
     soilWorld = world;
     soilColony = selected;
+    soilNumber = number;
     soilMs = now;
     if (world.readNest(selected, soilRead) !== NEST_CELLS) {
       nest = null;
@@ -1047,7 +1126,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     return true;
   }
 
-  function drawFarmFrame({ now, world, stats0, stats1, antsBuf, antCount, isDark,
+  function drawFarmFrame({ now, world, antsBuf, antCount, isDark,
     reducedMotion, selectedId, selectedColony, version,
     maxDpr = 2, force, secondLoads }) {
     const due = force || dirty || now - lastDrawMs >= REDRAW_INTERVAL_MS;
@@ -1059,7 +1138,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
       size.height = Math.max(72, Math.round(rect.height));
       size.dpr = Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, maxDpr);
       countAntsAtHome(antsBuf, antCount, homeCounts);
-      Object.assign(shown, readColonyNest(selected ? stats1 : stats0, homeCounts[selected]), troubleCounts(lastFrame));
+      Object.assign(shown, readColonyNest(stats, homeCounts[selected]), troubleCounts(lastFrame));
     }
     const reduced = Boolean(reducedMotion);
     lastReduced = reduced;
@@ -1077,7 +1156,8 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     shown.nest = nest;
     if (now - spokenMs >= SPOKEN_INTERVAL_MS) {
       spokenMs = now;
-      const summary = `${formatNestSummary(selected ? "Colony B" : "Colony A", shown)} ${formatFarmSize(measureNest(soil), Boolean(nest.food))}`;
+      const dugText = formatFarmSize(measureNest(soil), Boolean(nest.food));
+      const summary = `${formatNestSummary(shownName(), shown)} ${dugText}${shown.queenless ? " No queen." : ""}`;
       if (summary !== lastSummary) {
         lastSummary = summary;
         canvas.setAttribute("aria-label", summary);
@@ -1108,7 +1188,6 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     nest.reducedMotion = reduced;
     nest.selectedId = chosen;
     if (nest.food) {
-      const stats = selected ? stats1 : stats0;
       let carriers = 0;
       for (let o = 0; o < nest.antCount * NEST_ANT_STRIDE; o += NEST_ANT_STRIDE) if (nest.ants[o + 4] & HAS_FOOD) carriers++;
       let loads = 0;
@@ -1139,12 +1218,20 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
   function drawFrame(state) {
     const { now, world, stats0, stats1, antsBuf, antCount, hasColony1, isDark, version, force = false } = state;
     lastFrame = state;
-    const stats = selected ? stats1 : stats0;
+    if (state.nests) {
+      if (!chooseNest(state)) return false;
+      world.readStats(selected, ownStats);
+      stats = ownStats;
+    } else {
+      if (byNest) showNestRow(false);
+      asked = null;
+      stats = selected ? stats1 : stats0;
+    }
     gone = stats[0] > 0 && isDead(stats); // at tick 0 the first ants may still be to come
     lastStandin = Boolean(state.isStandin);
     lastReduced = Boolean(state.reducedMotion);
     showDig(state.canDig, state.digging);
-    if (hasColony1 !== lastHasColony1) {
+    if (!byNest && hasColony1 !== lastHasColony1) {
       lastHasColony1 = hasColony1;
       picks[1].hidden = !hasColony1;
       if (!hasColony1) pick(0);
@@ -1162,10 +1249,11 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
 
     countAntsAtHome(antsBuf, antCount, homeCounts);
     const colony = {
-      index: selected, dark: isDark, ...readColonyNest(selected ? stats1 : stats0, homeCounts[selected]), ...troubleCounts(state),
+      index: selected, dark: isDark, queenless: shown.queenless,
+      ...readColonyNest(stats, homeCounts[selected]), ...troubleCounts(state),
     };
     // The counts in words, for those who do not see the picture
-    const summary = formatNestSummary(selected ? "Colony B" : "Colony A", colony);
+    const summary = formatNestSummary(shownName(), colony);
     if (summary !== lastSummary) {
       lastSummary = summary;
       canvas.setAttribute("aria-label", summary);
@@ -1197,11 +1285,12 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     isOpen: () => open,
     is3d: () => open && mode === "3d",
     toggle: () => setOpen(!open),
-    /** Open the panel on one colony, as a click on its nest does. */
+    /** Open the panel on one nest, as a click on it does. `index` is its place, 0 to 7. */
     show(index) {
       const already = open;
       setOpen(true);
-      if (open) pick(index === 1 && lastHasColony1 !== false ? 1 : 0);
+      asked = index; // for a world with new nests, at the next picture
+      if (open && !byNest) pick(index === 1 && lastHasColony1 !== false ? 1 : 0);
       if (already) reveal(); // a press on a nest, with the open panel out of sight
     },
     invalidate: () => { dirty = true; },

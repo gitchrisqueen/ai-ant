@@ -8,6 +8,7 @@ import { drawBeetle } from "./fights.js";
 import { SHEETS } from "./sheets.js";
 import { drawFood, drawSeed, HAS_FOOD, ON_HEAP, ROOM_CELLS } from "./nest-food.js";
 import { SECOND_FOOD, SECOND_KIND } from "./harvest.js";
+import { COLONY_COLORS } from "./founding.js";
 
 // docs/contract.md, "Digging": 192 by 128 cells, rows from the top, the soil starts at row 44.
 export const NEST_COLS = 192;
@@ -34,18 +35,24 @@ const CHECK_MS = 1000; // between two looks at the pictures kept off screen
 const TAU = Math.PI * 2;
 const SLOTS = 65536;
 
+// The ants of the nests after the first two, in the colour of their nest. Tunnels are dark in both themes, so the
+// ants in them are light. Only colony B has a spot.
+const laterAnts = (theme) => COLONY_COLORS[theme].slice(2).map((colour) => [colour, colour]);
+
 export const THEMES = {
   light: {
     skyTop: "#e4dccb", skyLow: "#f4ecdb", soil: [[186, 143, 94], [154, 111, 70], [122, 85, 55]], pebble: "#d4b689", pebbleDark: "#6f4b2f",
     loose: "#c99d68", looseDark: "#a87b4c", grain: "#e6c794", grainDark: "#8d643d", line: "#6a4a2e", grass: "#7d8a4a",
     halo: "rgba(70,40,18,0.30)", wall: "#6d4a2e", open: "#2f2016", ring: "#fffaf0", ringEdge: "#24211b",
-    tunnelAnt: [["#ee8d55", "#ffd9bd"], ["#62b8f2", "#e3f4ff"]], surfaceAnt: [["#5e1b05", "#c9632f"], ["#082f4d", "#cfe6f5"]],
+    tunnelAnt: [["#ee8d55", "#ffd9bd"], ["#62b8f2", "#e3f4ff"], ...laterAnts("dark")],
+    surfaceAnt: [["#5e1b05", "#c9632f"], ["#082f4d", "#cfe6f5"], ...laterAnts("light")],
   },
   dark: {
     skyTop: "#0f1312", skyLow: "#1d221f", soil: [[108, 81, 56], [86, 63, 44], [66, 49, 36]], pebble: "#8a7052", pebbleDark: "#35271c",
     loose: "#86684a", looseDark: "#6b5139", grain: "#c5a375", grainDark: "#4e3a28", line: "#9a7a55", grass: "#53643c",
     halo: "rgba(0,0,0,0.34)", wall: "#33261c", open: "#0d0a08", ring: "#e8e4d8", ringEdge: "#000000",
-    tunnelAnt: [["#ffb27a", "#ffe3cc"], ["#8fd3ff", "#0a3a5e"]], surfaceAnt: [["#ffb27a", "#ffe3cc"], ["#8fd3ff", "#0a3a5e"]],
+    tunnelAnt: [["#ffb27a", "#ffe3cc"], ["#8fd3ff", "#0a3a5e"], ...laterAnts("dark")],
+    surfaceAnt: [["#ffb27a", "#ffe3cc"], ["#8fd3ff", "#0a3a5e"], ...laterAnts("dark")],
   },
 };
 
@@ -504,7 +511,8 @@ export function farmLayout(width, height) {
 const count = (n) => Math.max(0, Math.round(n || 0));
 
 export function roomLabels(colony) {
-  return [`Food ${count(colony.stored)}`, `Brood ${count(colony.eggs) + count(colony.larvae) + count(colony.pupae)}`, "Queen"];
+  return [`Food ${count(colony.stored)}`, `Brood ${count(colony.eggs) + count(colony.larvae) + count(colony.pupae)}`,
+    colony.queenless ? "No queen" : "Queen"];
 }
 
 // Place `i` of `of` in a room, spread evenly, the same every time.
@@ -531,7 +539,7 @@ function cardColours(doc, T) {
 }
 
 function drawRooms(ctx, doc, colony, rooms, theme, dpr) {
-  const T = THEMES[theme], b = colony.index === 1 ? 1 : 0;
+  const T = THEMES[theme], b = colony.index;
   const x0 = rooms.x * dpr, y0 = rooms.y * dpr, w = rooms.w * dpr, h = rooms.h * dpr;
   ctx.fillStyle = `rgb(${T.soil[1]})`;
   ctx.fillRect(x0, y0, w, h);
@@ -582,7 +590,7 @@ function drawRooms(ctx, doc, colony, rooms, theme, dpr) {
         else if (at < eggs + larvae) oval(ctx, x, y, 4.2 * unit, 2.2 * unit, a, "#f2e5cb", "#8a7a55");
         else oval(ctx, x, y, 4 * unit, 2.6 * unit, a, "#cdb187", "#6c5d47");
       }
-    } else if (room === 2) {
+    } else if (room === 2 && !colony.queenless) {
       const length = Math.min(rx * 1.45, ry * 2.1);
       const sheet = antSheet(doc, T.tunnelAnt[b][0], T.tunnelAnt[b][1], b === 1);
       ctx.save();
@@ -824,7 +832,7 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
 
 function drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr) {
   const T = THEMES[theme], { motion, view } = farm, { ants, antCount } = nest;
-  const b = index === 1 ? 1 : 0;
+  const b = index;
   const under = antSheet(doc, T.tunnelAnt[b][0], T.tunnelAnt[b][1], b === 1);
   const over = antSheet(doc, T.surfaceAnt[b][0], T.surfaceAnt[b][1], b === 1);
   const length = Math.max(ANT_CELLS * ppc, ANT_MIN_PX * dpr); // device pixels

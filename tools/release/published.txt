@@ -70,6 +70,7 @@ simulation/motion.js
 simulation/nest-food.js
 simulation/nest-kinds.js
 simulation/nest-names.js
+simulation/nest-picker.js
 simulation/nest-scent.js
 simulation/nest.js
 simulation/pending.js

@@ -615,6 +615,7 @@ async function boot() {
       fights: fights.view(state.world),
       maxDpr: DRAWING_QUALITY[drawingQuality].maxDpr,
       hasColony1: state.colonies === 2,
+      nests: state.colonyRows,
       isDark: theme === "dark",
       force,
     });
@@ -1326,7 +1327,7 @@ async function boot() {
     if (state.tool === "inspect") {
       const nest = nestLabelAt(wx, wy);
       if (nest) {
-        if (nest.colony < 2) showNest(nest.colony);
+        showNest(nest.colony);
         camera.zoomAt(0.5, 0.5, 4 / camera.zoom);
         follow.letGo();
         centreOn(nest.x, nest.y);
@@ -1336,7 +1337,7 @@ async function boot() {
       // The middle of a nest has its door: it opens the panel on that nest.
       const door = nests().find((n) => Math.hypot(wx - n.x, wy - n.y) <= n.r / 2);
       if (door) {
-        if (door.colony < 2) showNest(door.colony);
+        showNest(door.colony);
         return "door";
       }
       const id = pickAntAt(wx, wy);
