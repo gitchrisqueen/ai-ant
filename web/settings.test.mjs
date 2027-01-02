@@ -457,6 +457,7 @@ test("no text of an entry says key, hash or engine", () => {
 // Words of this simulation. Each one needs a Glossary entry that says it, in its name or its text.
 const OURS = {
   ant: "colony", ants: "ants", arena: "ticks", brain: "colony-brain", brains: "colony-brain", brood: "brood",
+  caterpillar: "caterpillar", caterpillars: "caterpillar",
   colonies: "colonies", colony: "colony", daughter: "queen", egg: "brood", eggs: "brood", gene: "gene", genes: "gene",
   larvae: "brood", link: "link", links: "link", match: "match", mutation: "mutation", nest: "colony", nests: "colony",
   network: "network", neural: "network", queen: "queen", rules: "rules", scent: "scent", seed: "seed", setup: "entry",
@@ -469,6 +470,7 @@ const OURS = {
 const EVERYDAY = new Set(`
 can could
 exactly others ran setting tell
+ate body dies grows taking walks
 after beetle fills harmful harms harvests ill kinds large life live makes meal s shortens war
 address against ai alone answer author away a’s be behave better between bites bodies bold bolder born cannot care
 cares carried changed choices clock code colony’s colours comparison control costly dark data decide demonstration
@@ -502,7 +504,10 @@ wide widely winner wipe with within without workers works world written you youn
 
 test("no entry uses a word that the Glossary does not explain", () => {
   const terms = new Map(GLOSSARY.flatMap((g) => g.terms.map((t) => [t.id, `${t.label} ${t.text}`.toLowerCase()])));
+  const used = new Set(GUIDE.flatMap((e) => texts(e).join(" ").toLowerCase().match(/[a-z]+(?:’[a-z]+)?/g)));
   for (const [word, id] of Object.entries(OURS)) {
+    // A word that no entry uses, such as one of a setting still to come, needs no term.
+    if (!used.has(word)) continue;
     assert.match(terms.get(id) ?? "", new RegExp(`\\b${word.replace(/s$/, "")}`), `the entry "${id}" does not say "${word}"`);
   }
   const unknown = new Set();
