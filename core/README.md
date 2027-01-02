@@ -18,7 +18,7 @@ The engine and the ant brains, written in Blood and built to `build/ant.wasm` wi
 | `found.blood` | New colonies: a nest splits and a queen leaves with workers (key 45, off by default) |
 | `brain.blood` | Decisions, starting genes and inheritance |
 | `dig.blood` | The nest layer: ants dig tunnels (key 21, off by default) |
-| `*_tests.blood` (25 files) | Unit tests, run by `./dev test` |
+| `*_tests.blood` | Unit tests, run by `./dev test` |
 | `package.blood` | Package name and the exported symbol pattern |
 
 From the repository root:
