@@ -7,6 +7,8 @@ namespace antcore
 priv const NEST_COLS: u64 = 192
 priv const NEST_ROWS: u64 = 128
 priv const NEST_CELLS: u64 = 24_576
+// Units of the field that one column of the slab stands for.
+priv const REACH_PER_CELL: f32 = 2.0
 // Rows above this one are air, the rest is soil.
 priv const NEST_SURFACE: u64 = 44
 // The column of the entrance.
@@ -84,6 +86,17 @@ priv struct Dig {
     queue: Vec<u32>
     awake: [bool; 8]
     old_map: [bool; 8]
+    // Rain (core/rain.blood): cells full of water, and the ticks each ant has been in such cells. Then the water of
+    // each nest: cells' worth that waits outside, that ran in, that soaked away, and the full cells.
+    rains: bool
+    water: Vec<u8>
+    wet_for: Vec<u16>
+    waiting: [u32; 8]
+    poured: [u32; 8]
+    soaked: [u32; 8]
+    full: [u32; 8]
+    // How many columns the nest goes to the side of the entrance, for its reach on the field.
+    wide: [u32; 8]
 
     // One slab per colony.
     cell: Vec<u8>
@@ -122,6 +135,14 @@ priv fn dig_off() -> Dig {
         queue: Vec.filled<u32>(0u64, 0u32)
         awake: [false; 8]
         old_map: [false; 8]
+        rains: false
+        water: Vec.filled<u8>(0u64, 0u8)
+        wet_for: Vec.filled<u16>(0u64, 0u16)
+        waiting: [0u32; 8]
+        poured: [0u32; 8]
+        soaked: [0u32; 8]
+        full: [0u32; 8]
+        wide: [0u32; 8]
         cell: Vec.filled<u8>(0u64, 0u8)
         way: Vec.filled<u16>(0u64, 0u16)
         dug_at: Vec.filled<u32>(0u64, 0u32)
@@ -162,6 +183,7 @@ priv fn dig_start(mut w: World, mode: u32) {
     for c in 0u64..colonies {
         dig_fresh(mut w, c)
     }
+    rain_fit(mut w)
 }
 
 // The slab of slot `c` as a new world has it: air, soil and the starter shaft.
@@ -177,6 +199,7 @@ priv fn dig_fresh(mut w: World, c: u64) {
             w.dig.way[i] = y.to_u16()
         }
     }
+    w.dig.wide[c] = 1u32
     w.dig.rng[c] = mix32(w.seed ^ 0xD16D_16D1u32 ^ (if c == 0u64 { 0u32 } else { 0x9E37_79B9u32 }))
 }
 
@@ -206,6 +229,7 @@ priv fn dig_grow(mut w: World, had: u64) {
     w.dig.food = food
     w.dig.pile = pile
     if w.dig.falls { falls_grow(mut w.dig, had) }
+    if w.dig.rains { rain_grow(mut w.dig, had) }
     for c in had..SLOTS {
         dig_fresh(mut w, c)
     }
@@ -218,6 +242,7 @@ priv fn dig_room(mut w: World) {
     w.dig.room = true
     w.dig.food = Vec.filled<u8>(colonies * NEST_CELLS, 0u8)
     for c in 0u64..colonies {
+        w.dig.wide[c] = 7u32
         let base = c * NEST_CELLS
         for y in 49u64..54u64 {
             for x in 89u64..104u64 {
@@ -328,6 +353,17 @@ priv fn dig_bite(mut g: Dig, slot: u64, c: u64, i: u64, now: u32) {
     g.way[i] = if m < WAY_FAR { m + 1u16 } else { WAY_FAR }
     g.ant_flags[slot] = g.ant_flags[slot] | NEST_GRAIN
     if g.falls { falls_wake(mut g, c) }
+    let x = (i % NEST_COLS).to_u32()
+    let side = if x < 96u32 { 96u32 - x } else { x - 96u32 }
+    if side > g.wide[c] { g.wide[c] = side }
+}
+
+// How far a nest reaches on the field: as far as its tunnels go to the side, and never less than its circle.
+// Nothing but rain uses it: not walking, walls, food or other nests.
+priv fn dig_reach(w: World, c: u64) -> f32 {
+    if w.dig.mode == DIG_OFF { return NEST_RADIUS }
+    let reach = w.dig.wide[c].to_f32() * REACH_PER_CELL
+    if reach < NEST_RADIUS { NEST_RADIUS } else { reach }
 }
 
 priv fn dig_height(g: Dig, c: u64, x: i64) -> i64 {
@@ -384,7 +420,7 @@ priv fn dig_enter(mut g: Dig, slot: u64, c: u64) {
     let dir = 3u32 + dig_rand(mut g, c) % 3u32
     let i = c * NEST_CELLS + y * NEST_COLS + x
     // A cell counts its ants in one byte.
-    if g.occ[i] == 255u8 { return }
+    if g.occ[i] == 255u8 || (g.rains && g.water[i] != 0u8) { return }
     g.occ[i] += 1u8
     g.walkers[c] += 1u32
     g.ant_col[slot] = x.to_u8()
@@ -398,7 +434,7 @@ priv fn dig_enter(mut g: Dig, slot: u64, c: u64) {
 priv fn dig_arrive(mut g: Dig, slot: u64, c: u64) {
     let x = NEST_ENTRANCE - 1u64 + (dig_rand(mut g, c) % 3u32).to_u64()
     let i = c * NEST_CELLS + NEST_SURFACE * NEST_COLS + x
-    if g.occ[i] >= DIG_ROOM || g.walkers[c] >= NEST_WALKERS { return }
+    if g.occ[i] >= DIG_ROOM || g.walkers[c] >= NEST_WALKERS || (g.rains && g.water[i] != 0u8) { return }
     g.occ[i] += 1u8
     g.walkers[c] += 1u32
     g.ant_col[slot] = x.to_u8()
@@ -431,7 +467,9 @@ priv fn dig_remove(mut g: Dig, idx: u64, c: u64, last: u64) {
         g.ant_dir[idx] = g.ant_dir[last]
         g.ant_flags[idx] = g.ant_flags[last]
         g.ant_mem[idx] = g.ant_mem[last]
+        if g.rains { g.wet_for[idx] = g.wet_for[last] }
     }
+    if g.rains { g.wet_for[last] = 0u16 }
     g.ant_flags[last] = 0u8
 }
 
@@ -467,7 +505,7 @@ priv fn dig_surface(mut g: Dig, slot: u64, c: u64) {
     if x >= 95i64 && x <= 97i64 {
         let i = c * NEST_CELLS + NEST_SURFACE * NEST_COLS + x.to_u64()
         // No room: it waits where it is and tries again on its next move.
-        if g.occ[i] >= DIG_ROOM { return }
+        if g.occ[i] >= DIG_ROOM || (g.rains && g.water[i] != 0u8) { return }
         g.occ[i] += 1u8
         g.ant_row[slot] = NEST_SURFACE.to_u8()
         g.ant_dir[slot] = 4u8
@@ -544,7 +582,8 @@ priv fn dig_ant(mut g: Dig, slot: u64, c: u64, now: u32, state: u8) -> u32 {
             return MOVE_STAYS
         }
         if out_dir == 8u32 { out_dir = 0u32 }
-        if g.cell[dig_next(i, out_dir)] == CELL_OPEN { dig_move(mut g, slot, i, out_dir) }
+        let j = dig_next(i, out_dir)
+        if g.cell[j] == CELL_OPEN && !rain_stops(g, i, j) { dig_move(mut g, slot, i, out_dir) }
         return MOVE_STAYS
     }
 
@@ -584,7 +623,7 @@ priv fn dig_ant(mut g: Dig, slot: u64, c: u64, now: u32, state: u8) -> u32 {
         let e = (want + turn) & 7u32
         let j = dig_next(i, e)
         // An ant with a load squeezes past, as one with a grain does.
-        if g.cell[j] == CELL_OPEN && (state == STATE_CARRY || g.occ[j] < DIG_ROOM) {
+        if g.cell[j] == CELL_OPEN && (state == STATE_CARRY || g.occ[j] < DIG_ROOM) && !rain_stops(g, i, j) {
             dig_move(mut g, slot, i, e)
             return MOVE_STAYS
         }

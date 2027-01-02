@@ -44,6 +44,7 @@ function wrap(e, handle, open, slots) {
     step: (n = 1) => e.ant_step(handle, n) >>> 0,
     set: (colony, key, value) => e.ant_set(handle, colony, key, value) !== 0,
     input: (kind, x, y, value) => e.ant_input(handle, kind, x, y, value) !== 0,
+    reach: (colony) => e.ant_nest_reach(handle, colony),
     hash: () => BigInt.asUintN(64, e.ant_hash(handle)),
     free: () => e.ant_free(handle) !== 0,
     /** The same world in a second instance, its memory copied byte for byte. */

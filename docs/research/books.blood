@@ -34,3 +34,29 @@ pub fn ant_read_books(handle: u64, mut out: [f64]) -> u32 {
     out[1] = w.food_added - w.food_eaten - w.food_lost
     18u32
 }
+
+// The water of each colony: ran in, waits outside, stands in cells, soaked away. 32 numbers.
+@export("ant_read_water_books")
+pub fn ant_read_water_books(handle: u64, mut out: [u32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    if out.len() < 32u64 { return 0u32 }
+    for c in 0u64..8u64 {
+        out[c * 4u64] = w.dig.poured[c]
+        out[c * 4u64 + 1u64] = w.dig.waiting[c]
+        out[c * 4u64 + 2u64] = w.dig.full[c]
+        out[c * 4u64 + 3u64] = w.dig.soaked[c]
+    }
+    32u32
+}
+
+// The scent as the engine holds it: food scent and home scent of each colony, cell by cell.
+@export("ant_read_scent")
+pub fn ant_read_scent(handle: u64, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let n = w.plane_len * 2u64 * w.colonies.to_u64()
+    if out.len() < n { return 0u32 }
+    for i in 0u64..n { out[i] = w.field[i] }
+    n.to_u32()
+}

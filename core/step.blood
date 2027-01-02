@@ -135,6 +135,7 @@ priv fn step_one_tick(mut w: World) {
     spider_tick(mut w)
     // Then the rivals bite.
     war_tick(mut w)
+    rain_tick(mut w)
 
     if w.things_dirty {
         rebuild_thing_grids(mut w)
@@ -623,6 +624,7 @@ priv fn step_one_tick(mut w: World) {
     }
 
     dig_step(mut w)
+    rain_nests(mut w)
     found_tick(mut w, temp_rate)
     falls_tick(mut w)
 

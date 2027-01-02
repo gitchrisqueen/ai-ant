@@ -203,7 +203,7 @@ priv fn falls_move(mut g: Dig, slot: u64, c: u64, i: u64, state: u8) -> bool {
         let found = 0u32
         for d in 0u32..8u32 {
             let j = dig_next(i, d)
-            if g.cell[j] != CELL_OPEN || g.way[j] <= g.way[i] { continue }
+            if g.cell[j] != CELL_OPEN || g.way[j] <= g.way[i] || rain_stops(g, i, j) { continue }
             found += 1u32
             if dig_rand(mut g, c) % found == 0u32 { go = d }
         }
@@ -221,7 +221,7 @@ priv fn falls_move(mut g: Dig, slot: u64, c: u64, i: u64, state: u8) -> bool {
     let ties = 0u32
     for d in 0u32..8u32 {
         let j = dig_next(i, d)
-        if g.cell[j] != CELL_OPEN { continue }
+        if g.cell[j] != CELL_OPEN || rain_stops(g, i, j) { continue }
         let far = g.to_food[j]
         if far > best || far >= g.to_food[i] { continue }
         if far < best { ties = 0u32 }

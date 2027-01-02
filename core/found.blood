@@ -429,6 +429,7 @@ priv fn found_dig_nest(mut w: World, c: u64, loads: u32) {
     w.dig.gone[c] = 0u32
     w.dig.walkers[c] = 0u32
     w.dig.loads[c] = 0u32
+    w.dig.wide[c] = if w.dig.room { 7u32 } else { 1u32 }
     if w.dig.room {
         for y in 49u64..54u64 {
             for x in 89u64..104u64 {
@@ -594,6 +595,7 @@ priv fn split(mut w: World, mother: u64, adults: [u32; 8]) -> u64 {
     }
     let carried = gone.to_f64()
     harvest_new_nest(mut w, c)
+    rain_new_nest(mut w, c)
     harvest_move(mut w, mother, c, carried)
     w.food_stored[mother] -= carried
     w.food_stored[c] = carried
