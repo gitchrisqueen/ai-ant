@@ -3006,6 +3006,9 @@ async function boot() {
           step(ticks) {
             state.worldTick = state.watch ? Number(state.world.step(ticks)) : comparison.step(ticks);
             state.stale = true;
+            // The creatures that an Arena world sent in, each to the module that draws it
+            const drawn = { spider: spiders, beetle: fights, caterpillar: caterpillars };
+            for (const kind of state.world.arrivals?.() ?? []) drawn[kind]?.released(state.world, state.worldTick);
             spiders.tick(state.world, state.worldTick);
             fights.tick(state.world);
             caterpillars.tick(state.world, state.worldTick);
@@ -3258,7 +3261,8 @@ async function boot() {
     updateKinds(true);
   }
 
-  // `size` is given for a world smaller than the field: the view and the cursor then stay inside it.
+  // `size` is given for a world smaller than the field: the view and the cursor then stay inside it. Its `war` says
+  // whether the two colonies fight.
   function showMatch(world, [brain0, brain1], restart, size) {
     pending.cancel();
     comparison.stop(MATCH);
@@ -3270,6 +3274,7 @@ async function boot() {
     document.body.classList.add("is-watching");
     markMode();
     showColonyCount(2);
+    fights.expect(world, { war: Boolean(size?.war) });
     camera.resize(size?.width, size?.height);
     Object.assign(cursor, { x: camera.world.w / 2, y: camera.world.h / 2 });
     redrawAll();

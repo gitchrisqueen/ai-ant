@@ -1823,6 +1823,10 @@ body:not(.is-watching) .watch-only {
   align-items: center;
   gap: 8px;
 }
+.arena-worlds-pick select {
+  min-width: 0;
+  max-width: 100%;
+}
 .arena-worlds-pick label {
   font-weight: 600;
 }
