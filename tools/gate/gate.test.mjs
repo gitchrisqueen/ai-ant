@@ -557,8 +557,12 @@ test("the gate refuses a weakened, deleted or renamed test beside product code",
   assert.throws(() => sortChanges([{ path: "core/a.blood" }, { path: "core/x_tests.blood", status: "M" }]), /existing test/);
 });
 
-test("the gate refuses tracked build output and names that are not UTF-8", () => {
+test("the gate refuses tracked build output", () => {
   assert.match(gate({ files: { "build/scenarios.json": "{}\n" } }), /tracked file under build/);
+});
+
+const apfs = process.platform === "darwin" && "APFS cannot hold names that are not UTF-8";
+test("the gate refuses names that are not UTF-8", { skip: apfs }, () => {
   const odd = () => writeFileSync(Buffer.concat([Buffer.from(`${work}/web/`), Buffer.from([0xff])]), "");
   assert.match(gate({ make: odd }), /not UTF-8/);
 });
