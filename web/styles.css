@@ -376,8 +376,10 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   gap: 8px 10px;
 }
 
+/* Two rows on purpose: the tools, then the brush, the switches and the zoom */
 .field-tools .tool-grid {
   display: flex;
+  flex: 1 0 100%;
   flex-wrap: wrap;
   gap: 5px;
 }
@@ -2092,12 +2094,14 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
 }
 
 #spider-off:empty,
+.stage-frame > #caterpillar-status:empty,
 .stage-frame > #beetle-status:empty,
 .stage-frame > #spider-status:empty {
   display: none;
 }
 
 /* What the spider does, on the field: bottom left, clear of the overview at the bottom right */
+.stage-frame > #caterpillar-status,
 .stage-frame > #beetle-status,
 .stage-frame > #spider-status {
   position: absolute;
@@ -2123,6 +2127,39 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
 /* With both lines out, the beetle's sits above the spider's, which takes at most two lines */
 .stage-frame > #spider-status:not(:empty) + #beetle-status {
   bottom: 48px;
+}
+
+.stage-frame > #spider-status:not(:empty) ~ #caterpillar-status,
+.stage-frame > #beetle-status:not(:empty) ~ #caterpillar-status {
+  bottom: 48px;
+}
+
+.stage-frame > #spider-status:not(:empty) + #beetle-status:not(:empty) + #caterpillar-status {
+  bottom: 88px;
+}
+
+/* On a phone the field is small: one short line each, so the notes leave it free */
+@media (max-width: 640px) {
+  .stage-frame > #caterpillar-status,
+  .stage-frame > #beetle-status,
+  .stage-frame > #spider-status {
+    left: 4px;
+    bottom: 4px;
+    max-width: calc(100% - 8px);
+    padding: 1px 5px;
+    font-size: 12px;
+    -webkit-line-clamp: 1;
+  }
+
+  .stage-frame > #spider-status:not(:empty) + #beetle-status,
+  .stage-frame > #spider-status:not(:empty) ~ #caterpillar-status,
+  .stage-frame > #beetle-status:not(:empty) ~ #caterpillar-status {
+    bottom: 26px;
+  }
+
+  .stage-frame > #spider-status:not(:empty) + #beetle-status:not(:empty) + #caterpillar-status {
+    bottom: 48px;
+  }
 }
 
 .visually-hidden {

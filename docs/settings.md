@@ -45,7 +45,7 @@ How fast scent disappears, from 0 (never) to 1. At the starting 0.04 it halves i
 - **Costs:** No trade-off showed in these runs.
 - **Watch for:** Look at how long the trails stay on the field.
 - **Works together with:** Scent strength, New food appearing
-- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Real ant trails also fade, over about half an hour. Source: https://doi.org/10.1371/journal.pone.0044501
+- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Real ant trails also fade. In one real ant species they stay for 40 minutes or more. Source: https://doi.org/10.1371/journal.pone.0044501
 
 | Run | Ants alive | Food brought home | Deaths |
 |---|---|---|---|
@@ -402,6 +402,21 @@ At 2, a nest with 300 adults and 150 food can get a new queen. She goes out with
 - **Costs:** Not measured.
 - **Watch for:** Look for ants that follow a queen.
 - **Works together with:** Ants at the start, New food appearing
+- **How we know:** Not measured.
+
+### Time between caterpillars
+
+The number of seconds from one caterpillar that comes on its own to the next. It is a whole number. At 0, none comes. Living Colony starts with 180.
+
+- **Id:** `caterpillar-every`, key 49
+- **Range:** 0 to 3600. It starts at 0.
+- **Outside the range:** A value outside is refused.
+- **Applies to:** The whole world. At any time.
+- **Turn it up:** Not measured.
+- **Turn it down:** Not measured.
+- **Costs:** Not measured.
+- **Watch for:** Count how often a caterpillar comes.
+- **Works together with:** Caterpillar, New food appearing
 - **How we know:** Not measured.
 
 ## Colony settings
@@ -862,6 +877,17 @@ It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it
 - **Works together with:** Ants may fight, Walking in and out
 - **How we know:** Not measured.
 
+### Caterpillar
+
+It walks over the field, eats food and grows longer. Ants walk around it. After 2 minutes it dies. Its body holds the food it ate, and ants can carry that food home. At most 4 are alive. Its numbers are choices of the model.
+
+- **Id:** `caterpillar`, tool 11
+- **Range:** No number to set. Each click puts one on the field.
+- **Applies to:** The whole world. At any time.
+- **Watch for:** Look at ants walking around it, and taking food from its body after it dies.
+- **Works together with:** Time between caterpillars, New food appearing
+- **How we know:** Not measured.
+
 ### Brush size / food amount
 
 The reach of the wall and erasing tools, in field units. The field is 1024 by 640. A food click adds four times this number.
@@ -1040,7 +1066,7 @@ Simulation file (SHA-256): `84b44c405bf09e45fc29bd1ac090597c14e615351f2970b10c7e
 - Pairs of settings.
 - Values between the tested ones.
 - Two colonies, other field sizes and longer runs.
-- These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Slow with little energy, Two harvests, Colonies at war, A strong nest starts a new nest, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Beetle, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
+- These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Slow with little energy, Two harvests, Colonies at war, A strong nest starts a new nest, Time between caterpillars, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Beetle, Caterpillar, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
 
 ## Pass test with AI assistants
 

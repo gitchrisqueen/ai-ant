@@ -314,7 +314,7 @@ priv fn found_foreign(w: World, own: u64, x: f32, y: f32) -> f32 {
 
 priv fn open_step(w: World, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
     bx >= 4.0f32 && by >= 4.0f32 && bx <= w.w_f - 4.0f32 && by <= w.h_f - 4.0f32
-        && (w.wall_count == 0u32 || !path_blocked(w, ax, ay, bx, by))
+        && ((w.wall_count == 0u32 && w.cats.groups == 0u64) || !path_blocked(w, ax, ay, bx, by))
 }
 
 // A step of `far` from (x, y) towards `heading`, turning aside from walls and edges. (heading, x, y),
@@ -654,6 +654,7 @@ priv fn good_ground(w: World, c: u64, apart: f32, scent: bool) -> bool {
         let r = w.thing_size[ti] + WALL_APART
         if dx * dx + dy * dy < r * r { return false }
     }
+    if body_in_way(w, x, y, x, y, WALL_APART) { return false }
     for s in 0u64..w.spider.count {
         let dx = x - w.spider.x[s]
         let dy = y - w.spider.y[s]
@@ -753,7 +754,8 @@ priv fn walk_queen(mut w: World, c: u64, temp_rate: f32) {
         w.found.path[point] = nx
         w.found.path[point + 1u64] = ny
     }
-    if since >= WALK_TICKS {
+    // No nest is dug where a caterpillar body is in the way: she walks on until she is clear of it.
+    if since >= WALK_TICKS && !body_in_way(w, nx, ny, nx, ny, NEST_RADIUS + CAT_RADIUS) {
         dig_in(mut w, c, nx, ny)
         return
     }

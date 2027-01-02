@@ -22,8 +22,8 @@ export const GENES_LEN = 72;
 // site. web/limits.test.mjs holds them equal.
 export const MAX_WALLS = 256;
 export const MAX_HEAPS = 256;
-// Walls, food heaps, 64 dropped loads and two nests, each with its own limit.
-export const MAX_THINGS = MAX_WALLS + MAX_HEAPS + 64 + 2;
+// Walls, food heaps, 64 dropped loads, 256 parts of dead caterpillars and two nests, each with its own limit.
+export const MAX_THINGS = MAX_WALLS + MAX_HEAPS + 64 + 256 + 2;
 
 function decodeBase64(b64) {
   const bin = atob(b64);
@@ -91,11 +91,18 @@ export async function initEngine() {
     try {
       const engine = await hostLoadEngine(wasmPayload.bytes);
       if (engine && typeof engine.create === "function") {
+        const hasCaterpillars = Boolean(
+          engine.module instanceof WebAssembly.Module
+          && WebAssembly.Module.exports(engine.module).some(
+            (e) => e.name === "ant_read_caterpillars" && e.kind === "function",
+          ),
+        );
         return {
           engine,
           isStandin: false,
           wasmBytes: wasmPayload.bytes.byteLength,
           moduleBytes: wasmPayload.bytes,
+          hasCaterpillars,
           source: wasmPayload.source,
         };
       }
@@ -109,6 +116,7 @@ export async function initEngine() {
     engine,
     isStandin: true,
     wasmBytes: 0,
+    hasCaterpillars: false,
     source: "standin",
   };
 }

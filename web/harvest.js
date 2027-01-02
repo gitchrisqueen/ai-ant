@@ -73,7 +73,7 @@ export function createHarvest(doc, { swap, choose }) {
   const lines = [byId("harvest-line-0"), byId("harvest-line-1")];
   const read = new Float32Array(9);
   const shares = new Map();
-  let things = new Uint8Array(512);
+  let things = new Uint8Array(1024);
   let ants = new Uint8Array(1024);
   const secondLoads = new Set();
   let mode = 0, epoch = -1, note = ""; // what the answer line says when the rule has changed
@@ -141,8 +141,8 @@ export function createHarvest(doc, { swap, choose }) {
       say(lines[0], nests ? said.join("\n") : said[0] ?? "");
       say(lines[1], nests ? "" : said[1] ?? "");
       lines[1].classList.toggle("hidden", Boolean(nests) || colonies < 2);
-      if (antCount > ants.length) ants = new Uint8Array(antCount * 2);
       if (thingCount > things.length) things = new Uint8Array(thingCount * 2);
+      if (antCount > ants.length) ants = new Uint8Array(antCount * 2);
       things.fill(0);
       ants.fill(0);
       world.readKinds(0, things.subarray(0, thingCount));
@@ -157,6 +157,8 @@ export function createHarvest(doc, { swap, choose }) {
 export function kindKey(kinds, thingCount, things) {
   if (!kinds) return "";
   let key = "";
-  for (let t = 0; t < thingCount; t++) if (things[t * THING_STRIDE] === 1) key += kinds[t];
+  for (let t = 0; t < thingCount; t++) {
+    if (things[t * THING_STRIDE] === 1 && things[t * THING_STRIDE + 4] !== -3) key += kinds[t];
+  }
   return key;
 }

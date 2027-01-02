@@ -65,7 +65,7 @@ priv fn try_place(w: World, c: Cluster, mut p: Push, x: f32, y: f32) {
     let ndy = y - p.ny
     let nr = p.nr + WALL_SKIN
     if ndx * ndx + ndy * ndy < nr * nr { return }
-    if cluster_blocked(w, c, p.ax, p.ay, x, y) { return }
+    if cluster_blocked(w, c, p.ax, p.ay, x, y) || body_in_way(w, p.ax, p.ay, x, y, WALL_SKIN) { return }
     p.found = true
     p.best = d
     p.x = x
@@ -256,6 +256,8 @@ priv fn add_wall(mut w: World, x: f32, y: f32, r: f32) -> bool {
     if w.things_dirty {
         rebuild_thing_grids(mut w)
     }
+    // No wall over a caterpillar, alive or dead.
+    if body_in_way(w, x, y, x, y, r) { return false }
 
     // Find every place first (kept in per-tick scratch), so a refusal moves nobody.
     let alive = w.alive.to_u64()

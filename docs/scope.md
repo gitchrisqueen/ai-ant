@@ -43,5 +43,10 @@ The owner changed the order on 2026-12-29: every open issue is worked on, the pa
 
 6. **Pressures of the world, chosen on 2026-12-31.** [Two harvests](research/world-pressure.md#the-design-two-harvests): one of two foods harms the colony, and ants find out by eating it ([issue 169](https://github.com/gitchrisqueen/ai-ant/issues/169)). Beside it, fights between colonies and one more predator ([issue 18](https://github.com/gitchrisqueen/ai-ant/issues/18)). Then the bundle test ([issue 170](https://github.com/gitchrisqueen/ai-ant/issues/170)) with hunger ([issue 156](https://github.com/gitchrisqueen/ai-ant/issues/156)) and spiders. All of them are built. In the engine each is off until you turn it on. Living Colony turns spiders on, and the page has no switch for hunger. [The bundle test](research/bundle.md) missed its main line: only prices earned a place in the Arena.
 7. **The benchmark** has had [its main run](research/main-run.md): none of its three claims holds for all four models. The Arena ranks each of five tasks by time, and a match by the end score: see [the thesis](research/thesis.md). The Arena league opens with today's worlds.
+8. **Asked for by the owner on 2027-01-02.** Caterpillars eat the ants' food, block the way, and leave a body that the
+   ants carry home ([issue 223](https://github.com/gitchrisqueen/ai-ant/issues/223)). Built and measured: see [the eight lines](research/caterpillar.md). In the
+   engine they are off until you turn them on. Next are food that falls down the shaft ([issue 226](https://github.com/gitchrisqueen/ai-ant/issues/226)), rain
+   ([issue 227](https://github.com/gitchrisqueen/ai-ant/issues/227)), and ants that carry bad food out ([issue 235](https://github.com/gitchrisqueen/ai-ant/issues/235)). Each has its own pass lines,
+   written down before the first run.
 
 Pages, the Arena and the documentation add no rule to the engine, so they can be worked on at the same time.

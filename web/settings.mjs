@@ -32,7 +32,7 @@ export const SETTINGS = Object.freeze([
     means: "How fast scent disappears, from 0 (never) to 1. At the starting 0.04 it halves in about 29 seconds.",
     watch: "Look at how long the trails stay on the field.",
     works: ["scent-strength", "new-food"],
-    paper: { says: "Real ant trails also fade, over about half an hour.", doi: "10.1371/journal.pone.0044501" },
+    paper: { says: "Real ant trails also fade. In one real ant species they stay for 40 minutes or more.", doi: "10.1371/journal.pone.0044501" },
   },
   {
     id: "new-food", term: "new-food", name: "New food appearing", kind: "world", key: 2,
@@ -197,6 +197,15 @@ export const SETTINGS = Object.freeze([
       + "and starts a new nest. There can be 8 nests. At 0, no new nest starts, and the nests there stay.",
     watch: "Look for ants that follow a queen.",
     works: ["start-ants", "new-food"],
+  },
+  {
+    id: "caterpillar-every", term: "caterpillar-every", name: "Time between caterpillars", kind: "world", key: 49,
+    range: [0, 3600], start: 0, step: 1, outside: "refused", scope: WORLD, when: ANY,
+    controls: ["check-caterpillars", "slider-key-49"],
+    means: "The number of seconds from one caterpillar that comes on its own to the next. "
+      + "It is a whole number. At 0, none comes. Living Colony starts with 180.",
+    watch: "Count how often a caterpillar comes.",
+    works: ["caterpillar", "new-food"],
   },
   {
     id: "outside", term: "outside", name: "Share outside nest", kind: "colony", key: 5,
@@ -421,6 +430,16 @@ export const SETTINGS = Object.freeze([
       + "Its numbers are choices of the model.",
     watch: "Look at the nest it goes to, and read the text on the field.",
     works: ["spider-fight", "walking"],
+  },
+  {
+    id: "caterpillar", term: "caterpillar", name: "Caterpillar", kind: "tool", input: 11,
+    range: null, above: 0, start: null, scope: WORLD, when: ANY,
+    controls: ["caterpillar"],
+    means: "It walks over the field, eats food and grows longer. Ants walk around it. After 2 minutes it dies. "
+      + "Its body holds the food it ate, and ants can carry that food home. At most 4 are alive. "
+      + "Its numbers are choices of the model.",
+    watch: "Look at ants walking around it, and taking food from its body after it dies.",
+    works: ["caterpillar-every", "new-food"],
   },
   {
     id: "brush", term: "brush", name: "Brush size / food amount", kind: "tool",
