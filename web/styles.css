@@ -2554,6 +2554,58 @@ button.term-link:hover:not(:disabled) {
   padding: 4px 8px;
 }
 
+.nest-switch[hidden],
+.nest-picker[hidden] {
+  display: none;
+}
+
+/* With new nests: one line of buttons beside Flat and 3D. It takes the room that is left and scrolls sideways. */
+.nest-picker {
+  display: flex;
+  flex: 1 1 160px; /* in a narrower panel, Flat and 3D go to the next line */
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.nest-row {
+  position: relative; /* the buttons are measured from here */
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  padding: 3px; /* room for the focus ring */
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.nest-row::-webkit-scrollbar {
+  display: none;
+}
+
+.nest-row.more-left {
+  mask-image: linear-gradient(to right, transparent, #000 24px);
+}
+
+.nest-row.more-right {
+  mask-image: linear-gradient(to left, transparent, #000 24px);
+}
+
+.nest-row.more-left.more-right {
+  mask-image: linear-gradient(to right, transparent, #000 24px calc(100% - 24px), transparent);
+}
+
+.nest-row button {
+  flex: none;
+  min-width: 36px;
+  min-height: 30px;
+  padding: 3px 7px;
+  border-bottom-width: 4px;
+  font: 12px var(--font-mono);
+  white-space: nowrap;
+}
+
 .nest-3d-note,
 .nest-mode-status {
   margin: 0;
@@ -2859,11 +2911,16 @@ button.term-link:hover:not(:disabled) {
   }
 
   .nest-switch button,
+  .nest-row button,
   .nest-mode-switch button,
   .nest-close,
   .nest-dig,
   .nest-retry {
     min-height: 44px;
+  }
+
+  .nest-row button {
+    min-width: 44px;
   }
 
   .nest-mode-switch button,

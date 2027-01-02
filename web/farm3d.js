@@ -1057,7 +1057,7 @@ export function createFarm3DRenderer(canvas, { onReady, onLost, onRestored } = {
 
       const { nest, heights, motion, crowd } = farm;
       const P = colony.dark ? PALETTES.dark : PALETTES.light;
-      const b = colony.index === 1 ? 1 : 0, isDark = colony.dark ? 1 : 0;
+      const b = colony.index, isDark = colony.dark ? 1 : 0;
       const v = computeFarm3DView(farm, slabW / Math.max(1, slabH), angles);
       lastView = v;
 
@@ -1207,7 +1207,7 @@ export function createFarm3DRenderer(canvas, { onReady, onLost, onRestored } = {
             gl.bindTexture(gl.TEXTURE_2D, closeTex);
             gl.uniform1i(res.uAnt.u_close, 1);
           }
-          gl.uniform1f(res.uAnt.u_colonyB, b);
+          gl.uniform1f(res.uAnt.u_colonyB, b === 1 ? 1 : 0);
           res.vec3s(res.uAnt, {
             u_tunnelBase: P.tunnelAnt[b][0], u_tunnelSpot: P.tunnelAnt[b][1],
             u_surfBase: P.surfaceAnt[b][0], u_surfSpot: P.surfaceAnt[b][1],

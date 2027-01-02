@@ -180,7 +180,7 @@ requests are handled.
 - It is a prototype. Blood is a pre-alpha language.
 - In each nest one queen lays every egg, and workers never breed. With new nests on, new queens take over or start
   nests. Nothing here shows that colonies change over generations. A queen founding alone is not built.
-- Spiders are on in the Living Colony. New nests, war and Two harvests are off until you turn them on. Scent and the nest view show nests 1 and 2.
+- Spiders are on in the Living Colony. New nests, war and Two harvests are off until you turn them on. The nest view shows one nest at a time, and you pick which.
 - In the nest view, the ants dig the tunnels, walk their food down them and put it in cells. The walk takes time and a cell holds only so much, so digging changes what the colony does. The rooms for brood and the queen are drawings made from the live counts.
 - The automatic checks test the phone layout in browser emulation, not on a real phone. By hand, version 0.20.0
   passed [three checks on a real iPhone](https://github.com/gitchrisqueen/ai-ant/issues/3#issuecomment-8241265303) on
