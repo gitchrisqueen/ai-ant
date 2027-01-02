@@ -50,6 +50,10 @@ new nests and the family tree among them. The [specification](contract.md) says 
 | [`research/gene-logic.md`](research/gene-logic.md) | Do the numbers of a setup need each other, and does an inherited "if" help? Measured: hardly, and not enough. Near and far food need different setups for a colony alone, but not enough in duels |
 | [`research/patch-regrowth.md`](research/patch-regrowth.md) | Food patches that regrow more slowly the harder they are used: a plan, stopped by its first check |
 | [`research/recovery.md`](research/recovery.md) | Is a wiped trail or a dropped wall worth a button in "break the colony"? Measured: no |
+| [`research/caterpillar-run.mjs`](research/caterpillar-run.mjs) | The pass lines for caterpillars, measured |
+| [`research/caterpillar.txt`](research/caterpillar.txt) | Its result on the test seeds 301 to 320 |
+| [`research/caterpillar.md`](research/caterpillar.md) | The eight lines, the result and the limits |
+| [`research/caterpillar-cost.mjs`](research/caterpillar-cost.mjs) | Tick time with four full caterpillars |
 | [`research/fights-run.mjs`](research/fights-run.mjs) | The pass lines for war and the beetle, measured |
 | [`research/fights.txt`](research/fights.txt) | Its result on the test seeds 1 to 20 |
 | [`research/fights.md`](research/fights.md) | The seven lines and the battle tick times, with engine and command |

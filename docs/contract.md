@@ -507,7 +507,7 @@ that of an engine without it. The rule is ours. Its numbers are choices, not bio
   head ever covers new ground.
 - The head never moves onto an ant. Ants in its way are pushed to the nearest free place they can reach in a straight
   line. If one can't be moved, the head waits and turns. It never enters a wall, a body, its own body behind the
-  nearest 24 units, a spider, or the 36 units round a nest.
+  nearest 24 units, a spider, a beetle, a walking queen, or the 36 units round a nest.
 - A wall over a body is refused. A spider is not released into one. New food does not appear at one. A new nest is not
   dug where one is in the way.
 - The erase tool removes dead parts like food, and a living caterpillar whole when it touches any part. Removing ants
