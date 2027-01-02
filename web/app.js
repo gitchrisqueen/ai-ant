@@ -396,17 +396,15 @@ async function boot() {
     fights.sync(w);
     familyPanel.sample(w, state.worldTick, state.colonyRows);
     // An empty slot writes nothing, so what an earlier colony left there goes, and the clock stays right
-    if (state.colonyRows) {
-      stats0.fill(0);
-      stats1.fill(0);
-      stats0[0] = state.worldTick;
-    }
+    stats0.fill(0);
+    stats1.fill(0);
+    stats0[0] = state.worldTick;
     w.readStats(0, stats0);
     if (state.colonies === 2) {
       w.readStats(1, stats1);
     }
     // With key 45 the first colony may die while its daughters live
-    colonyEnd.check(w, state.colonies, !state.watch && !state.replay && !state.colonyRows);
+    colonyEnd.check(w, state.colonies, !state.watch && !state.replay && !state.colonyRows, state.worldTick);
     state.kinds = harvest.look(w, {
       colonies: state.colonies, alive: [stats0[1], stats1[1]], nests: state.colonyRows,
       tick: state.worldTick, worldEpoch: state.worldEpoch,
@@ -2811,7 +2809,9 @@ async function boot() {
             spiders.tick(state.world, state.worldTick);
             fights.tick(state.world);
             // Nothing runs after the end of the last colony
-            if (colonyEnd.check(state.world, state.colonies, !state.watch && !state.replay)) return false;
+            if (colonyEnd.check(state.world, state.colonies, !state.watch && !state.replay, state.worldTick)) {
+              return false;
+            }
             if (performance.now() - simStart < MAX_FRAME_SIM_MS) return true;
             // Machine is behind: drop remaining accumulated ticks rather than freezing
             accumulatorMs = 0;

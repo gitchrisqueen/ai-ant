@@ -2,6 +2,7 @@
 // steps, and when it is freed. No DOM here, so the page and the tests use the same steps.
 
 import { isDead } from "./colony-end.js";
+import { COLONY_SLOTS, NEST_RECORD_LEN } from "./engine.js";
 import { COMPARE_SECONDS, createFoodMeter, ENOUGH_FOOD, ENOUGH_OUTSIDE, planCut, SECOND } from "./recovery.js";
 
 export const IDLE = 
@@ -52,23 +53,37 @@ export function createComparison({ apply, say = () => {} }) {
   let atCut = 0; // food brought home when the copy was taken, the same for both
 
   const meter = () => meters.get(world) ?? meters.set(world, createFoodMeter()).get(world);
+  const nestsBuf = new Float32Array(COLONY_SLOTS * NEST_RECORD_LEN);
+  const tallies = new WeakMap(); // by world: what each nest had brought home at the last look
+  // The places to read: every living nest by its number (key 45), else the start colonies
+  const places = (of) => {
+    const count = of.readNests?.(nestsBuf) ?? 0;
+    if (!count) return Array.from({ length: colonies }, (_, slot) => ({ slot, key: `place ${slot}` }));
+    return Array.from({ length: count }, (_, i) => {
+      const at = i * NEST_RECORD_LEN;
+      return { slot: nestsBuf[at], key: nestsBuf[at + 1], nests: true };
+    });
+  };
+  // One entry per living nest. An ended nest's place is empty and writes nothing.
+  const look = (of) => places(of).flatMap(({ slot, key, nests }) => {
+    if (of.readStats(slot, stats) === 0) return [];
+    return [{ key, nests, delivered: stats[10], dead: isDead(stats) }];
+  });
+  // Food brought home by every nest there has been, counted by nest number: only increases are added, so the
+  // food of a nest that ended stays in, and a place that a new nest took does not make it fall.
   const delivered = (of) => {
-    let total = 0;
-    for (let colony = 0; colony < colonies; colony++) {
-      of.readStats(colony, stats);
-      total += stats[10];
+    const tally = tallies.get(of) ?? tallies.set(of, { last: new Map(), sum: 0, nests: false }).get(of);
+    for (const { key, nests, delivered: food } of look(of)) {
+      tally.sum += Math.max(0, food - (tally.last.get(key) ?? 0));
+      tally.last.set(key, food);
+      tally.nests ||= Boolean(nests);
     }
-    return total;
+    return tally.sum;
   };
-  // How many of the colonies have no ant and no brood left
-  const dead = (of) => {
-    let n = 0;
-    for (let colony = 0; colony < colonies; colony++) {
-      of.readStats(colony, stats);
-      if (isDead(stats)) n++;
-    }
-    return n;
-  };
+  // How many of the nests have no ant and no brood left
+  const dead = (of) => look(of).filter((nest) => nest.dead).length;
+  // Whether every nest is gone or has no ant and no brood left
+  const allDead = (of) => look(of).every((nest) => nest.dead);
   const outside = () => {
     const count = world.readAnts(ants);
     let n = 0;
@@ -96,14 +111,14 @@ export function createComparison({ apply, say = () => {} }) {
    * this tick. Returns whether it did. `changed` is for a death that the visitor's own change made.
    */
   function died(changed = false) {
-    if (!(asked || twin) || dead(world) < colonies) return false;
+    if (!(asked || twin) || !allDead(world)) return false;
     if (!twin) {
       stop(DIED_BEFORE);
       return true;
     }
     const mine = delivered(world) - atCut;
     const left = delivered(twin) - atCut;
-    const too = dead(twin) === colonies ? " The untouched copy died out too." : "";
+    const too = allDead(twin) ? " The untouched copy died out too." : "";
     const how = changed ? "You then changed the colony, and your ants died out" : "Your ants died out";
     stop();
     say(`${removed} ${how}, so the comparison ended early. After the removal they brought home ${mine} food and the untouched copy ${left}.${too}`);
@@ -135,6 +150,8 @@ export function createComparison({ apply, say = () => {} }) {
     try {
       const before = outside();
       atCut = delivered(world);
+      const taken0 = tallies.get(world);
+      tallies.set(twin, { ...taken0, last: new Map(taken0.last) }); // the copy goes on from the same count
       let taken = true;
       cutting = true;
       for (const command of plan.commands) taken = apply(command, tick) && taken;
@@ -168,10 +185,13 @@ export function createComparison({ apply, say = () => {} }) {
     const answer = twin && meter().result();
     if (!answer) return;
     const gone = dead(twin);
+    const every = allDead(twin);
     free();
-    const totals = `In ${COMPARE_SECONDS / 60} minutes your ants${colonies > 1 ? " (both colonies)" : ""} brought home ${answer.mine} food, the untouched copy ${answer.left}.`;
+    const who = tallies.get(world)?.nests ? " (all nests)" : colonies > 1 ? " (both colonies)" : "";
+    const totals = `In ${COMPARE_SECONDS / 60} minutes your ants${who} brought home ${answer.mine} food, ` +
+      `the untouched copy ${answer.left}.`;
     // A copy with a dead colony is no measure, so neither is called better
-    const said = gone ? (gone === colonies ? COPY_GONE : COPY_PARTLY) : verdict(answer.mine, answer.left);
+    const said = gone || every ? (every ? COPY_GONE : COPY_PARTLY) : verdict(answer.mine, answer.left);
     say(`${removed} ${totals} ${said} ${DRIFT}`);
   }
 

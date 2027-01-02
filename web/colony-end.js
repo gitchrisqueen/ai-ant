@@ -2,6 +2,8 @@
 // A colony is dead with no living ant and no egg, larva or pupa. Brood still counts as alive, because the
 // engine develops and hatches it with no adult (core/step.blood). Read from the engine's stats only.
 
+import { readColonies } from "./founding.js";
+
 // Places in the stats record (core/main.blood, read_stats_into)
 const TICK = 0, ALIVE = 1, EGGS = 2, LARVAE = 3, PUPAE = 4, STORED = 5;
 const NAMES = ["Colony A", "Colony B"];
@@ -38,8 +40,8 @@ export function colonyEndText(deaths, formatTime) {
 /**
  * box, text, button: the notice. status: a live region that is always in the page. field: the canvas.
  * loop: one frame of the page. It asks for the next one with next().
- * check(world, colonies, live) reads the colonies and returns whether everything has stopped. `live` is false
- * for a match or a replay, which run to their own end.
+ * check(world, colonies, live, tick) reads the colonies and returns whether everything has stopped. `live` is false
+ * for a match or a replay, which run to their own end. `tick` is the world's tick: an empty place writes no stats.
  */
 export function createColonyEnd({
   box, text, button, status, field, events, loop, formatTime, statsLength,
@@ -70,13 +72,23 @@ export function createColonyEnd({
   field.addEventListener("pointerleave", () => { if (stopped) frame(); });
   button.addEventListener("click", () => onRestart());
 
-  function check(world, colonies, live = true) {
+  function check(world, colonies, live = true, worldTick = undefined) {
     let known = worlds.get(world);
-    if (!known) worlds.set(world, (known = { born: [], deaths: [], said: "" }));
+    if (!known) worlds.set(world, (known = { born: [], deaths: [], stored: [], said: "" }));
     const deaths = [];
     for (let colony = 0; live && colony < colonies; colony++) {
-      world.readStats(colony, stats);
+      if (world.readStats(colony, stats) === 0) {
+        // An empty place writes nothing (key 45). Another nest lives: the world goes on. None is left: it is over.
+        if (readColonies(world)) {
+          deaths.push(known.deaths[colony] ?? null);
+          continue;
+        }
+        stats.fill(0);
+        stats[STORED] = known.stored[colony] ?? 0;
+        stats[TICK] = worldTick ?? 0;
+      }
       const tick = Math.round(stats[TICK]);
+      known.stored[colony] = stats[STORED];
       if (!isDead(stats)) {
         known.born[colony] = true;
         known.deaths[colony] = null;

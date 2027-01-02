@@ -824,6 +824,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
     if (!byNest) showNestRow(true);
     if (nests === nestRows && asked === null && isDark === shown.dark) return anyOpen;
     const next = nestToShow(nests, number, asked ?? (number ? null : selected));
+    if (world !== nestWorld) ended.textContent = ""; // a new world has ended nothing yet
     const gone = number && world === nestWorld && !nests.some((nest) => nest.number === number);
     if (gone) ended.textContent = endedText(number, next?.number);
     else if (asked !== null) ended.textContent = "";

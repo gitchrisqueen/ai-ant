@@ -1,7 +1,7 @@
 // Two harvests (engine key 38, docs/contract.md): the switch in Settings, the panel under the field
 // and the kind of every heap and load for the pictures. Which food harms is said only when the visitor asks.
 
-import { ANT_STRIDE, THING_STRIDE } from "./engine.js";
+import { ANT_STRIDE, MAX_THINGS, THING_STRIDE } from "./engine.js";
 
 const HARVEST_KEY = 38;
 const FIRST_FOOD_INPUT = 7; // input kind 7 adds the first food, 8 the second
@@ -73,7 +73,7 @@ export function createHarvest(doc, { swap, choose }) {
   const lines = [byId("harvest-line-0"), byId("harvest-line-1")];
   const read = new Float32Array(9);
   const shares = new Map();
-  const things = new Uint8Array(512);
+  const things = new Uint8Array(MAX_THINGS);
   let ants = new Uint8Array(1024);
   const secondLoads = new Set();
   let mode = 0, epoch = -1, note = ""; // what the answer line says when the rule has changed
