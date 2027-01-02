@@ -480,7 +480,8 @@ export const SETTINGS = Object.freeze([
   {
     id: "arena-world", term: "arena-world", name: "Arena worlds", kind: "arena",
     range: null, start: null, scope: "One Arena match", when: START, controls: ["arena-world"],
-    means: "Fixed places for a match. Each has its own food. One or more also have walls. The page shows what each has.",
+    means: "Fixed places for a match. Each has its own food. One or more also have walls. "
+      + "The page shows what each has.",
     watch: "Play the same two colonies in another world.",
     works: ["rounds", "seed"],
   },
