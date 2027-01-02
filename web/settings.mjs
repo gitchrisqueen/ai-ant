@@ -181,9 +181,9 @@ export const SETTINGS = Object.freeze([
     id: "caterpillar-every", term: "caterpillar-every", name: "Time between caterpillars", kind: "world", key: 49,
     range: [0, 3600], start: 0, step: 1, outside: "refused", scope: WORLD, when: ANY,
     set: ONLY_PROGRAM,
-    means: "The number of seconds between caterpillars that come on their own, at the edge of the field. "
-      + "It is a whole number. At 0, none comes.",
-    watch: "Count how often a caterpillar comes.",
+    means: "The number of seconds between caterpillars that appear on their own, at the edge of the field. "
+      + "It is a whole number. At 0, none appears.",
+    watch: "Count how often a caterpillar appears.",
     works: ["caterpillar"],
   },
   {
@@ -435,10 +435,10 @@ export const SETTINGS = Object.freeze([
     id: "caterpillar", term: "caterpillar", name: "Caterpillar", kind: "tool", input: 11,
     range: null, above: 0, start: null, scope: WORLD, when: ANY,
     set: ONLY_PROGRAM,
-    means: "It eats the food on the field and grows. It lives 2 minutes. Then it leaves a body that holds the food "
-      + "it ate, which ants can carry home. Alive or dead, its body is a wall for ants. At most 4 are alive. "
+    means: "It eats the food on the field and gets longer. After 2 minutes it stops. What is left holds "
+      + "its food, and ants can carry it home. Alive or not, it is a wall for ants. At most 4 are alive. "
       + "Its numbers are choices of the model.",
-    watch: "Look at how ants walk round it, and what they do with the body.",
+    watch: "Look at how ants walk round it, and what they do when it stops.",
     works: ["caterpillar-every"],
   },
   {

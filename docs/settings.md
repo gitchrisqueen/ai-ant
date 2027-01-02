@@ -376,7 +376,7 @@ At 0, there is one food. At 1 or 2, there are two kinds of food and one of them 
 
 ### Time between caterpillars
 
-The number of seconds between caterpillars that come on their own, at the edge of the field. It is a whole number. At 0, none comes.
+The number of seconds between caterpillars that appear on their own, at the edge of the field. It is a whole number. At 0, none appears.
 
 - **Id:** `caterpillar-every`, key 49
 - **Range:** 0 to 3600. It starts at 0.
@@ -386,7 +386,7 @@ The number of seconds between caterpillars that come on their own, at the edge o
 - **Turn it up:** Not measured.
 - **Turn it down:** Not measured.
 - **Costs:** Not measured.
-- **Watch for:** Count how often a caterpillar comes.
+- **Watch for:** Count how often a caterpillar appears.
 - **Works together with:** Caterpillar
 - **How we know:** Not measured.
 
@@ -880,13 +880,13 @@ It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it
 
 ### Caterpillar
 
-It eats the food on the field and grows. It lives 2 minutes. Then it leaves a body that holds the food it ate, which ants can carry home. Alive or dead, its body is a wall for ants. At most 4 are alive. Its numbers are choices of the model.
+It eats the food on the field and gets longer. After 2 minutes it stops. What is left holds its food, and ants can carry it home. Alive or not, it is a wall for ants. At most 4 are alive. Its numbers are choices of the model.
 
 - **Id:** `caterpillar`, tool 11
 - **Range:** No number to set. Each click puts one on the field.
 - **Applies to:** The whole world. At any time.
 - **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
-- **Watch for:** Look at how ants walk round it, and what they do with the body.
+- **Watch for:** Look at how ants walk round it, and what they do when it stops.
 - **Works together with:** Time between caterpillars
 - **How we know:** Not measured.
 

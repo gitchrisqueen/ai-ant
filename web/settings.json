@@ -33,6 +33,8 @@
   "Two harvests": "At 0, there is one food. At 1 or 2, there are two kinds of food and one of them makes ants ill. A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. The page chooses 1 or 2 and does not tell you which. A change works at once. Half of the stored food then counts as the other food.",
   "Colonies at war": "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. An ant searching inside the other nest can carry food away from it. With one colony this does nothing. At 0, they all get well. Nests from the same first nest never fight.",
   "Beetle": "It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it: each one slows it, and with 8 of them on it, it cannot eat. It bites the ants that hold it. Its numbers are choices of the model.",
+  "Caterpillar": "It eats the food on the field and gets longer. After 2 minutes it stops. What is left holds its food, and ants can carry it home. Alive or not, it is a wall for ants. At most 4 are alive. Its numbers are choices of the model.",
+  "Time between caterpillars": "The number of seconds between caterpillars that appear on their own, at the edge of the field. It is a whole number. At 0, none appears.",
   "A strong nest starts a new nest": "At 2, a nest with 300 adults and 150 food can get a new queen. She goes out with one of every five ants and starts a new nest. There can be 8 nests. At 0, no new nest starts, and the nests there stay.",
   "tick": "One step of the simulation. 30 ticks are one simulated second. The clock beside it shows minutes and seconds.",
   "Family tree of nests": "One bar for each nest there has been, with its number on it. A bar starts where the nest left its mother nest. It is as thick as the number of ants. A ring marks a new queen. A cross marks the end.",
@@ -1192,7 +1194,7 @@
    "kind": "world",
    "engine": "key 49",
    "linkValues": [],
-   "means": "The number of seconds between caterpillars that come on their own, at the edge of the field. It is a whole number. At 0, none comes.",
+   "means": "The number of seconds between caterpillars that appear on their own, at the edge of the field. It is a whole number. At 0, none appears.",
    "range": [
     0,
     3600
@@ -1208,7 +1210,7 @@
    "down": "Not measured.",
    "compared": null,
    "costs": "Not measured.",
-   "watch": "Count how often a caterpillar comes.",
+   "watch": "Count how often a caterpillar appears.",
    "worksWith": [
     "Caterpillar"
    ],
@@ -2666,7 +2668,7 @@
    "kind": "tool",
    "engine": "tool 11",
    "linkValues": [],
-   "means": "It eats the food on the field and grows. It lives 2 minutes. Then it leaves a body that holds the food it ate, which ants can carry home. Alive or dead, its body is a wall for ants. At most 4 are alive. Its numbers are choices of the model.",
+   "means": "It eats the food on the field and gets longer. After 2 minutes it stops. What is left holds its food, and ants can carry it home. Alive or not, it is a wall for ants. At most 4 are alive. Its numbers are choices of the model.",
    "range": null,
    "start": null,
    "rangeText": "No number to set. Each click puts one on the field.",
@@ -2679,7 +2681,7 @@
    "down": null,
    "compared": null,
    "costs": null,
-   "watch": "Look at how ants walk round it, and what they do with the body.",
+   "watch": "Look at how ants walk round it, and what they do when it stops.",
    "worksWith": [
     "Time between caterpillars"
    ],
