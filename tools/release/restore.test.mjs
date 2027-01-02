@@ -22,6 +22,9 @@ const attachScript = scriptOf("assets", "Attach the files to the GitHub Release"
 const restoreScript = scriptOf("restore", "Fetch the site of that release and check its digest");
 const packLine = job("build").match(/tar -czf ai-ant-site\.tar\.gz .*/)[0];
 const SITE = "ai-ant-site.tar.gz";
+// The workflow lists an archive with `tar -tzif`, and only GNU tar has -i. macOS has bsdtar: these cases fail there.
+const gnuTar = /GNU tar/.test(spawnSync("tar", ["--version"], { encoding: "utf8" }).stdout ?? "");
+const needsGnuTar = { skip: !gnuTar && "needs GNU tar: macOS bsdtar has no -i" };
 
 // Releases live in $STORE/<tag>/. As on GitHub, the digest of an asset is recorded when it is uploaded.
 const FAKE_GH = `#!/usr/bin/env node
@@ -129,7 +132,7 @@ function world({ pages = "success", live = "success", draft = false } = {}) {
   return { attach, restore, release, store, built };
 }
 
-test("a planted good release is restored byte for byte", () => {
+test("a planted good release is restored byte for byte", needsGnuTar, () => {
   const { restore, built, release, attach } = world();
   const result = restore();
   assert.ok(result.deploys, result.output);
@@ -230,7 +233,7 @@ for (const [name, python] of [
   ["an absolute path", 'add(archive, "/escaped", data=b"x")'],
   ["a named pipe", 'add(archive, "pipe", tarfile.FIFOTYPE)'],
 ]) {
-  test(`an archive with ${name} and a matching digest is refused before anything is unpacked`, () => {
+  test(`an archive with ${name} and a matching digest is refused before anything is unpacked`, needsGnuTar, () => {
     const planted = world();
     replaceSite(planted, python);
     const result = planted.restore();
@@ -240,7 +243,7 @@ for (const [name, python] of [
   });
 }
 
-test("an archive of plain files and folders, made the same way, passes", () => {
+test("an archive of plain files and folders, made the same way, passes", needsGnuTar, () => {
   const planted = world();
   const version = '{"version":"0.2.0"}';
   const named = `add(archive, "./simulation/version.json", data=b'${version}')`;
@@ -293,7 +296,7 @@ for (const [name, python, message] of [
   ["5,001 members", 'for n in range(5000):\n    add(archive, str(n))', /more than 5,000 members/],
   ["over 200 MB unpacked", 'add(archive, "big", data=bytes(200_000_000))', /more than 200 MB unpacked/],
 ]) {
-  test(`an archive with ${name} is refused before anything is unpacked`, () => {
+  test(`an archive with ${name} is refused before anything is unpacked`, needsGnuTar, () => {
     const planted = world();
     replaceSite(planted, python);
     const result = planted.restore();

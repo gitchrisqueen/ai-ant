@@ -298,6 +298,26 @@ async function simulation(page, url, expect, problems) {
   if ((await info()).tick !== paused) report("Pause did not stop the clock");
   await press();
   if (!(await rises(paused))) report("Resume did not start the clock again");
+  await arena(page, report);
+}
+
+// The Arena loads its own files when its tab opens, so a release can break it unseen. Opens it, waits until its
+// controls are shown and the run button works, then goes back. Not for a version without the tab or that button.
+// The run button can sit in a closed fold, so the controls are asked if they are shown, not the button.
+const ARENA_TAB = 'document.querySelector("button[data-mode=arena]")';
+const ARENA_READY = `(() => {
+  const run = document.getElementById("btn-arena-run");
+  return Boolean(run && !run.disabled && document.getElementById("arena-controls").checkVisibility());
+})()`;
+async function arena(page, report) {
+  if (!(await page.evaluate(`Boolean(${ARENA_TAB} && document.getElementById("btn-arena-run"))`))) return;
+  await page.evaluate(`${ARENA_TAB}.click()`);
+  // Its module, setups and standings come over the network: a slow line needs time, a missing file does not get better.
+  if (!(await page.until(() => page.evaluate(ARENA_READY), 20_000))) {
+    const said = await page.evaluate('document.getElementById("arena-status")?.textContent.trim() ?? ""');
+    report(`the Arena did not open: its controls were not shown within 20 s${said ? ` (the page says: ${said})` : ""}`);
+  }
+  await page.evaluate('document.getElementById("btn-back-living-arena")?.click()');
 }
 
 /**
