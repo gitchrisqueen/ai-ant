@@ -76,6 +76,9 @@ Over the three seeds: 4.7% more on a shared Linux server and 6.3% more on a MacB
 of 5 runs each. The first version cost 18.7% on seed 1. Most of that went with a cheap box test for each piece of a
 body before the exact one.
 
+The page in Chrome on that MacBook Pro, 1440 × 900, about 670 ants: 60 frames a second with and without four
+caterpillars. A frame took 1.97 and 1.80 ms of work with them, 0.48 and 0.43 ms without, over 8 seconds each.
+
 ## Tuning
 
 Seeds 101 to 120 were for this. One number of the rules was changed: a bite takes 2 ticks, not 15. At 15 ticks a
