@@ -685,7 +685,29 @@ priv fn food_close(w: World, x: f32, y: f32) -> bool {
     false
 }
 
+// Walls under a new nest go: the ones add_wall would refuse over it. The grids are rebuilt at once, for the
+// queens still to walk this tick.
+priv fn clear_ground(mut w: World, x: f32, y: f32) {
+    let removed = false
+    let t = 0u64
+    while t < w.thing_count.to_u64() {
+        if w.thing_kind[t] == THING_WALL {
+            let dx = w.thing_x[t] - x
+            let dy = w.thing_y[t] - y
+            let gap = w.thing_size[t] + NEST_RADIUS
+            if dx * dx + dy * dy < gap * gap {
+                remove_thing_at(mut w, t)
+                removed = true
+                continue
+            }
+        }
+        t += 1u64
+    }
+    if removed { rebuild_thing_grids(mut w) }
+}
+
 priv fn dig_in(mut w: World, c: u64, x: f32, y: f32) {
+    clear_ground(mut w, x, y)
     w.nest_x[c] = x
     w.nest_y[c] = y
     w.found.queen[c] = QUEEN_LAYING
