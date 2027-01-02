@@ -45,7 +45,7 @@ How fast scent disappears, from 0 (never) to 1. At the starting 0.04 it halves i
 - **Costs:** No trade-off showed in these runs.
 - **Watch for:** Look at how long the trails stay on the field.
 - **Works together with:** Scent strength, New food appearing
-- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Real ant trails also fade, over about half an hour. Source: https://doi.org/10.1371/journal.pone.0044501
+- **How we know:** Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Real ant trails also fade. In one real ant species they stay for 40 minutes or more. Source: https://doi.org/10.1371/journal.pone.0044501
 
 | Run | Ants alive | Food brought home | Deaths |
 |---|---|---|---|
@@ -879,7 +879,7 @@ It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it
 
 ### Caterpillar
 
-It walks over the field, eats food and grows longer. Ants walk around it. When it dies, its body holds the food it ate, and ants carry that food home.
+It walks over the field, eats food and grows longer. Ants walk around it. After 2 minutes it dies. Its body holds the food it ate, and ants can carry that food home. At most 4 are alive. Its numbers are choices of the model.
 
 - **Id:** `caterpillar`, tool 11
 - **Range:** No number to set. Each click puts one on the field.

@@ -33,7 +33,7 @@
   "Two harvests": "At 0, there is one food. At 1 or 2, there are two kinds of food and one of them makes ants ill. A harmful meal fills less and shortens the ant's life. At 3, there are two kinds and neither harms. The page chooses 1 or 2 and does not tell you which. A change works at once. Half of the stored food then counts as the other food.",
   "Colonies at war": "At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. An ant searching inside the other nest can carry food away from it. With one colony this does nothing. At 0, they all get well. Nests from the same first nest never fight.",
   "Beetle": "It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it: each one slows it, and with 8 of them on it, it cannot eat. It bites the ants that hold it. Its numbers are choices of the model.",
-  "Caterpillar": "It walks over the field, eats food and grows longer. Ants walk around it. When it dies, its body holds the food it ate, and ants carry that food home.",
+  "Caterpillar": "It walks over the field, eats food and grows longer. Ants walk around it. After 2 minutes it dies. Its body holds the food it ate, and ants can carry that food home. At most 4 are alive. Its numbers are choices of the model.",
   "Time between caterpillars": "The number of seconds from one caterpillar that comes on its own to the next. It is a whole number. At 0, none comes. Living Colony starts with 180.",
   "A strong nest starts a new nest": "At 2, a nest with 300 adults and 150 food can get a new queen. She goes out with one of every five ants and starts a new nest. There can be 8 nests. At 0, no new nest starts, and the nests there stay.",
   "tick": "One step of the simulation. 30 ticks are one simulated second. The clock beside it shows minutes and seconds.",
@@ -139,7 +139,7 @@
     "Scent strength",
     "New food appearing"
    ],
-   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Real ant trails also fade, over about half an hour. Source: https://doi.org/10.1371/journal.pone.0044501",
+   "howWeKnow": "Measured with 10 seeds: one colony, a small field, 10 simulated minutes. Real ant trails also fade. In one real ant species they stay for 40 minutes or more. Source: https://doi.org/10.1371/journal.pone.0044501",
    "lowAgainstHigh": "no clear effect",
    "measured": {
     "low": {
@@ -2669,7 +2669,7 @@
    "kind": "tool",
    "engine": "tool 11",
    "linkValues": [],
-   "means": "It walks over the field, eats food and grows longer. Ants walk around it. When it dies, its body holds the food it ate, and ants carry that food home.",
+   "means": "It walks over the field, eats food and grows longer. Ants walk around it. After 2 minutes it dies. Its body holds the food it ate, and ants can carry that food home. At most 4 are alive. Its numbers are choices of the model.",
    "range": null,
    "start": null,
    "rangeText": "No number to set. Each click puts one on the field.",

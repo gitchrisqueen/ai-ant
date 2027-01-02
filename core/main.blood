@@ -60,6 +60,14 @@ pub fn ant_read_creatures(handle: u64, mut out: [f32]) -> u32 {
     read_creatures_into(w, mut out[0u64..len])
 }
 
+@export("ant_read_caterpillars")
+pub fn ant_read_caterpillars(handle: u64, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
+    defer { std.hot.box_put<World>(handle, move w) }
+    let len = out.len()
+    read_caterpillars_into(w, mut out[0u64..len])
+}
+
 @export("ant_read_nests")
 pub fn ant_read_nests(handle: u64, mut out: [f32]) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(handle) else { return 0u32 }
@@ -356,14 +364,15 @@ priv fn apply_input(mut w: World, kind: u32, x: f32, y: f32, value: f32) -> bool
         return add_wall(mut w, cx, cy, clamp_f32(value, 4.0f32, 200.0f32))
     }
     if kind == 3u32 {
-        // Erase walls and food within radius `value` (never erase nests).
+        // Erase walls and food within radius `value` (never erase nests), and caterpillars.
+        cat_erase(mut w, cx, cy, value)
         let i: u64 = 0u64
         while i < w.thing_count.to_u64() {
             let tk = w.thing_kind[i]
             if tk == THING_FOOD || tk == THING_WALL {
                 let dx = w.thing_x[i] - cx
                 let dy = w.thing_y[i] - cy
-                let tr = if tk == THING_FOOD { food_radius(w.thing_size[i]) } else { w.thing_size[i] }
+                let tr = if tk == THING_FOOD { thing_food_radius(w, i) } else { w.thing_size[i] }
                 let reach = value + tr
                 if dx * dx + dy * dy <= reach * reach {
                     remove_thing_at(mut w, i)
@@ -372,6 +381,8 @@ priv fn apply_input(mut w: World, kind: u32, x: f32, y: f32, value: f32) -> bool
             }
             i += 1u64
         }
+        // The bodies as they block, without what has gone.
+        if w.cats.used { rebuild_thing_grids(mut w) }
         return true
     }
     if kind == 4u32 {
@@ -424,6 +435,9 @@ priv fn apply_input(mut w: World, kind: u32, x: f32, y: f32, value: f32) -> bool
     }
     if kind == 10u32 {
         return beetle_release(mut w, cx, cy)
+    }
+    if kind == 11u32 {
+        return cat_release(mut w, cx, cy)
     }
     false
 }
@@ -516,6 +530,9 @@ priv fn apply_set(mut w: World, colony: u32, key: u32, value: f32) -> bool {
     }
     if key == 36u32 {
         return spider_set_every(mut w, value)
+    }
+    if key == 49u32 {
+        return cat_set_every(mut w, value)
     }
     if key == 45u32 {
         return found_set(mut w, value)
@@ -698,6 +715,8 @@ priv fn compute_hash(w: World) -> u64 {
     }
     // Likewise key 38.
     if w.harvest.mode != 0u8 || w.harvest.live { h = harvest_hash(w, h) }
+    // With no caterpillar ever and key 49 never set, the hash is that of an engine without them.
+    h = cat_hash(w, h)
     // Likewise key 45, with the shares of the other six slots when key 37 is on too.
     if w.found.mode != FOUND_OFF {
         h = found_hash(w, h)

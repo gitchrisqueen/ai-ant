@@ -13,7 +13,7 @@ import {
   GENES_LEN,
   MAX_HEAPS,
   MAX_WALLS,
-  THING_BUFFER_LEN,
+  MAX_THINGS,
 } from "./engine.js";
 import { applyActions } from "./strategist-apply.js";
 import { createCamera, createFollow, followView, isTwoFingerDrag, MAX_ZOOM } from "./camera.js";
@@ -28,7 +28,7 @@ import {
 } from "./link-notice.js";
 import {
   buildWorld, createCheck, decodeColonyLink, encodeColonyLink, parseSeed, readRecording, startKeys, withLiving, withNest,
-  MAX_FILE_BYTES, SEED_MESSAGE, SETTINGS,
+  MAX_FILE_BYTES, MAX_TICKS, SEED_MESSAGE, SETTINGS,
 } from "./recording.js";
 import { createFedLines } from "./hunger.js";
 import { createRenderer, DRAWING_QUALITY, readDrawingQuality, writeDrawingQuality } from "./renderer.js";
@@ -142,7 +142,7 @@ async function boot() {
 
   // Allocate read buffers ONCE (zero per-frame allocations)
   const antsBuf = new Float32Array(maxAntsCap * ANT_STRIDE);
-  let thingsBuf = new Float32Array((loaded.maxThings || THING_BUFFER_LEN) * THING_STRIDE);
+  let thingsBuf = new Float32Array(MAX_THINGS * THING_STRIDE);
   const field0Food = new Uint8Array(FIELD_W * FIELD_H);
   const field0Home = new Uint8Array(FIELD_W * FIELD_H);
   const field1Food = new Uint8Array(FIELD_W * FIELD_H);
@@ -213,6 +213,7 @@ async function boot() {
     war: false, // key 40
     founding: false, // key 45, a nest splits
     colonyRows: null, // the colonies that exist, in a world with key 45
+    nestsEpoch: -1, // the last world that had them
     // Colony B's scent strength. Only a loaded recording can change it.
     scentB: 1.0,
     dig: true, // what the world on screen does, for the nest panel's button
@@ -401,6 +402,7 @@ async function boot() {
       state.lastThingCount = w.readThings(thingsBuf);
     }
     state.colonyRows = readColonies(w);
+    if (state.colonyRows) state.nestsEpoch = state.worldEpoch;
     // Hidden scent channels are not copied.
     const food = state.scentMode === "both" || state.scentMode === "food";
     const home = state.scentMode === "both" || state.scentMode === "home";
@@ -418,17 +420,15 @@ async function boot() {
     caterpillars.sync(w, state.worldTick, focusPoint());
     familyPanel.sample(w, state.worldTick, state.colonyRows);
     // An empty slot writes nothing, so what an earlier colony left there goes, and the clock stays right
-    if (state.colonyRows) {
-      stats0.fill(0);
-      stats1.fill(0);
-      stats0[0] = state.worldTick;
-    }
+    stats0.fill(0);
+    stats1.fill(0);
+    stats0[0] = stats1[0] = state.worldTick;
     w.readStats(0, stats0);
     if (state.colonies === 2) {
       w.readStats(1, stats1);
     }
     // With key 45 the first colony may die while its daughters live
-    colonyEnd.check(w, state.colonies, !state.watch && !state.replay && !state.colonyRows);
+    colonyEnd.check(w, state.colonies, !state.watch && !state.replay && !state.colonyRows, state.worldTick);
     state.kinds = harvest.look(w, {
       colonies: state.colonies, alive: [stats0[1], stats1[1]], nests: state.colonyRows,
       tick: state.worldTick, worldEpoch: state.worldEpoch,
@@ -504,7 +504,9 @@ async function boot() {
     colonyList.update(state.colonyRows, theme, fedWorld, fights.war(state.world) ? state.world : null);
     nestNames.update(state.colonyRows);
     familyPanel.update(state.colonyRows, [state.brain0, state.brain1], theme);
-    document.getElementById("colony-strip").hidden = Boolean(state.colonyRows);
+    // With New nests on, the list of nests stands in its place. With the last nest gone there are no numbers.
+    const nestsGone = Boolean(colonyEnd?.stopped) && state.nestsEpoch === state.worldEpoch;
+    document.getElementById("colony-strip").hidden = Boolean(state.colonyRows) || nestsGone;
     fedLines.update(state.world, state.run?.start.keys[37] === 1);
     const tick = Math.round(stats0[0]);
     metricTime.textContent = `${clockTime(tick)} (tick ${tick})`;
@@ -1833,7 +1835,10 @@ async function boot() {
     link.download = `ai-ant-seed-${saved.start.seed}-tick-${saved.endTick}.json`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    runStatus.textContent = `Saved ${saved.commands.length} commands up to tick ${saved.endTick}.`;
+    const tooLong = saved.endTick > MAX_TICKS
+      ? " This run is over 10 simulated hours, so the file cannot be loaded again."
+      : "";
+    runStatus.textContent = `Saved ${saved.commands.length} commands up to tick ${saved.endTick}.${tooLong}`;
   });
 
   // Show a recording's start settings in the controls
@@ -2551,11 +2556,13 @@ async function boot() {
             }
           };
 
+          const hadFocus = document.activeElement === btnArenaRun; // a disabled button drops the focus
           btnArenaRun.disabled = btnArenaWatch.disabled = true;
           const counted = usage.match([entryA, entryB]);
           let ended = false;
           arenaRounds.wait(true);
           btnArenaCancel.classList.remove("hidden");
+          if (hadFocus) btnArenaCancel.focus({ preventScroll: true });
           arenaOutput.classList.remove("hidden");
           arenaOutput.textContent = "Running match…";
           arenaProgress.textContent = `Running: 0% of ${ticks} ticks`;
@@ -2925,7 +2932,9 @@ async function boot() {
             fights.tick(state.world);
             caterpillars.tick(state.world, state.worldTick);
             // Nothing runs after the end of the last colony
-            if (colonyEnd.check(state.world, state.colonies, !state.watch && !state.replay)) return false;
+            if (colonyEnd.check(state.world, state.colonies, !state.watch && !state.replay, state.worldTick)) {
+              return false;
+            }
             if (performance.now() - simStart < MAX_FRAME_SIM_MS) return true;
             // Machine is behind: drop remaining accumulated ticks rather than freezing
             accumulatorMs = 0;

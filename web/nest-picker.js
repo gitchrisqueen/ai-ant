@@ -4,6 +4,18 @@
 
 import { COLONY_COLORS, NEST_SHAPES } from "./founding.js";
 
+// The fade at each end of the row, in pixels (styles.css, .nest-row)
+const FADE = 24;
+/** What a screen reader says for each shape (founding.js, NEST_SHAPES), by nest place. */
+export const SHAPE_WORDS = Object.freeze([
+  "", "", "circle", "triangle", "square", "diamond", "two flat lines", "two upright lines",
+]);
+
+/** The name of a nest's button. The shape is said as a word, and once: the name stands in place of the text. */
+export const nestName = (number, slot) => {
+  return SHAPE_WORDS[slot] ? `Nest ${number}, ${SHAPE_WORDS[slot]}` : `Nest ${number}`;
+};
+
 /** The nests that have an inside, by number. A queen still walking has none yet. */
 export const openNests = (nests) => nests.filter((nest) => !nest.walking).sort((a, b) => a.number - b.number);
 
@@ -54,6 +66,19 @@ export function createNestPicker(doc, onPick) {
     showEnds();
   }
 
+  // The fade dims what lies under it, so the nest shown is never left there
+  function clearOfFade(button) {
+    for (let again = 0; again < 2; again++) {
+      const left = button.offsetLeft - row.scrollLeft, right = left + button.offsetWidth;
+      const from = row.classList.contains("more-left") ? FADE : 0;
+      const to = row.clientWidth - (row.classList.contains("more-right") ? FADE : 0);
+      if (left < from) row.scrollLeft -= from - left;
+      else if (right > to) row.scrollLeft += right - to;
+      else return;
+      showEnds();
+    }
+  }
+
   // A plain wheel moves the row while there is more that way, then the page again
   row.addEventListener("wheel", (ev) => {
     if (ev.ctrlKey || ev.metaKey || Math.abs(ev.deltaX) >= Math.abs(ev.deltaY)) return;
@@ -81,7 +106,6 @@ export function createNestPicker(doc, onPick) {
     const button = doc.createElement("button");
     button.type = "button";
     button.setAttribute("role", "radio");
-    button.setAttribute("aria-label", `Nest ${number}`);
     button.addEventListener("click", () => onPick(number));
     buttons.set(number, button);
     return button;
@@ -105,6 +129,7 @@ export function createNestPicker(doc, onPick) {
         if (row.children[i] !== button) row.insertBefore(button, row.children[i] ?? null);
         const shape = NEST_SHAPES[nest.slot];
         button.textContent = shape ? `${nest.number} ${shape}` : String(nest.number);
+        button.setAttribute("aria-label", nestName(nest.number, nest.slot));
         button.style.borderBottomColor = COLONY_COLORS[dark ? "dark" : "light"][nest.slot];
         button.setAttribute("aria-checked", String(nest.number === number));
         button.classList.toggle("is-active", nest.number === number);
@@ -113,6 +138,7 @@ export function createNestPicker(doc, onPick) {
       const now = buttons.get(number);
       if (now && number !== chosen) centre(now);
       else showEnds();
+      if (now) clearOfFade(now);
       chosen = number;
       if (held && !row.contains(doc.activeElement)) now?.focus({ preventScroll: true });
     },

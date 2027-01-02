@@ -160,8 +160,13 @@ priv fn beetle_call(mut w: World, i: u64, top: f32) -> bool {
     let toward = wrap_tau((w.spider.y[best] - w.ant_y[i]).atan2(w.spider.x[best] - w.ant_x[i]))
     let step = clamp_f32(best_d2.sqrt() - 4.0f32, 0.0f32, 1.3f32 * top)
     let t = trig_index(toward)
-    w.ant_x[i] = clamp_f32(w.ant_x[i] + w.cos_lut[t] * step, 2.0f32, w.w_f - 2.0f32)
-    w.ant_y[i] = clamp_f32(w.ant_y[i] + w.sin_lut[t] * step, 2.0f32, w.h_f - 2.0f32)
+    let nx = clamp_f32(w.ant_x[i] + w.cos_lut[t] * step, 2.0f32, w.w_f - 2.0f32)
+    let ny = clamp_f32(w.ant_y[i] + w.sin_lut[t] * step, 2.0f32, w.h_f - 2.0f32)
+    // A wall or a caterpillar body in the way: it stays where it is.
+    if !path_blocked(w, w.ant_x[i], w.ant_y[i], nx, ny) {
+        w.ant_x[i] = nx
+        w.ant_y[i] = ny
+    }
     w.ant_heading[i] = toward
     w.ant_dir_x[i] = w.cos_lut[t]
     w.ant_dir_y[i] = w.sin_lut[t]

@@ -6,7 +6,7 @@ import { createReplay, runCommand } from "./runlog.js";
 export const MAX_SEED = 4294967295;
 export const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_COMMANDS = 100000;
-const MAX_TICKS = 30 * 60 * 60 * 10; // ten simulated hours
+export const MAX_TICKS = 30 * 60 * 60 * 10; // ten simulated hours
 // Every setting a run may hold, for its start and for its commands. `start`: what a new world has. `slider`:
 // the page has a slider for it. `whole`: whole numbers only. `first`: set only before the first step.
 // `missing`: the value of a file without the key, which is the engine's own. `startOnly`: never a command.

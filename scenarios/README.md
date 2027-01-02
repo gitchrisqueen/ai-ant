@@ -8,7 +8,7 @@ The behaviour tests, the speed benchmark, and the one WebAssembly loader.
 | `scenarios.mjs` | The behaviour tests and their pass rules |
 | `lib.mjs` | Shared measurements and world setup |
 | `run.mjs` | Runs the tests and the benchmark |
-| `launch-results-v9.json` | The full run behind the root README's table: rules version 9, 10 seeds |
+| `launch-results-v9.json` | A saved full run from an older engine: rules version 9, 10 seeds |
 | `launch-bench.json` | The step-time run the home page quotes |
 | `valleys.mjs` | The Valleys experiment: choosing whole colonies, with a random-parent control. CI does not run it |
 | `valleys-results.json` | The full Valleys run on the one-queen engine: the rule failed |

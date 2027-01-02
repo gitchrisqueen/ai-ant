@@ -1,0 +1,798 @@
+namespace antcore
+
+// Caterpillars (docs/contract.md, "The caterpillar"): they eat the heaps, grow, and leave a body of food.
+// A body is a wall for everything that walks. With none released and key 49 at 0, nothing here runs.
+
+priv const CATS: u64 = 4
+priv const CAT_PARTS: u64 = 28
+priv const CAT_START_PARTS: u64 = 4
+priv const CAT_LOADS_A_PART: u32 = 6u32
+// The head walks CAT_STEP a tick and keeps the places it was at: 16 of them are the 8 units between parts.
+priv const CAT_STEP: f32 = 0.5
+priv const CAT_GAP: u64 = 16
+priv const CAT_PATH: u64 = 512
+priv const CAT_RADIUS: f32 = 6.0
+// A living body blocks as a tube of this radius round its path. The part circles lie inside it.
+priv const CAT_BODY: f32 = 6.25
+priv const CAT_LIFE: u32 = 3600u32
+priv const CAT_BITE: u32 = 2u32
+// A head keeps this far from the middle of a nest: the entrance, a part and 6 units.
+priv const CAT_RING: f32 = NEST_RADIUS + CAT_RADIUS + 6.0
+// The most it turns in a step, and how long it walks straight on after something stopped it.
+priv const CAT_TURN: f32 = 0.08
+priv const CAT_HOLD: u32 = 30u32
+priv const CAT_SWING: f32 = 0.2
+// The tube's middle line has a corner at least this often, in steps, and at every sharp turn.
+priv const CAT_CORNER: u32 = 6u32
+// How far past the tube a pushed ant is put.
+priv const CAT_CLEAR: f32 = 0.35
+// Dead parts have a limit of their own. A release keeps room for every living one to die.
+priv const MAX_BODY_PARTS: u64 = 256
+priv const CAT_CAPSULES: u64 = CATS * CAT_PATH + MAX_BODY_PARTS
+priv const CAT_GROUPS: u64 = CATS + MAX_BODY_PARTS
+
+priv struct Cats {
+    // One was released at some time.
+    used: bool
+    // Key 49: seconds between those that come by themselves (0 never), and the tick it was set at.
+    every: u32
+    base: u32
+    // Random numbers of their own.
+    rng: u32
+    // The number of the next one.
+    next: u32
+    count: u64
+    // Things that are parts of dead bodies.
+    parts: u32
+    // By slot: its number (0 for a free slot), age, ticks at the heap, ticks left of walking straight on,
+    // the side it turns to, the heading, the heading of its last step, steps since the last corner, the place
+    // of the head in its path, the body's length in steps, and the loads it ate, all and of kind 1.
+    number: [u32; 4]
+    age: [u32; 4]
+    wait: [u32; 4]
+    hold: [u32; 4]
+    side: [f32; 4]
+    heading: [f32; 4]
+    went: [f32; 4]
+    run: [u32; 4]
+    at: [u64; 4]
+    len: [u64; 4]
+    eaten: [u32; 4]
+    eaten1: [u32; 4]
+    // By ant: pushed by the step being made.
+    moved: Vec<u8>
+    px: Vec<f32>
+    py: Vec<f32>
+    corner: Vec<u8>
+    // By thing: whose body a dead part is, and which part it was.
+    thing_number: Vec<u32>
+    thing_part: Vec<u8>
+    // The bodies as they block: groups of capsules (a segment and a radius), each with a box round it.
+    groups: u64
+    capsules: u64
+    group_number: Vec<u32>
+    group_first: Vec<i32>
+    group_radius: Vec<f32>
+    min_x: Vec<f32>
+    max_x: Vec<f32>
+    min_y: Vec<f32>
+    max_y: Vec<f32>
+    ax: Vec<f32>
+    ay: Vec<f32>
+    bx: Vec<f32>
+    by: Vec<f32>
+    next_capsule: Vec<i32>
+}
+
+priv fn cats_new(seed: u32) -> Cats {
+    Cats {
+        used: false
+        every: 0u32
+        base: 0u32
+        rng: mix32(seed ^ 0xCA7E_9B11u32)
+        next: 1u32
+        count: 0u64
+        parts: 0u32
+        number: [0u32; 4]
+        age: [0u32; 4]
+        wait: [0u32; 4]
+        hold: [0u32; 4]
+        side: [1.0f32; 4]
+        heading: [0.0f32; 4]
+        went: [0.0f32; 4]
+        run: [0u32; 4]
+        at: [0u64; 4]
+        len: [0u64; 4]
+        eaten: [0u32; 4]
+        eaten1: [0u32; 4]
+        moved: Vec.filled<u8>(MAX_ANTS_LIMIT.to_u64(), 0u8)
+        px: Vec.filled<f32>(CATS * CAT_PATH, 0.0f32)
+        py: Vec.filled<f32>(CATS * CAT_PATH, 0.0f32)
+        corner: Vec.filled<u8>(CATS * CAT_PATH, 0u8)
+        thing_number: Vec.filled<u32>(MAX_THINGS, 0u32)
+        thing_part: Vec.filled<u8>(MAX_THINGS, 0u8)
+        groups: 0u64
+        capsules: 0u64
+        group_number: Vec.filled<u32>(CAT_GROUPS, 0u32)
+        group_first: Vec.filled<i32>(CAT_GROUPS, -1i32)
+        group_radius: Vec.filled<f32>(CAT_GROUPS, 0.0f32)
+        min_x: Vec.filled<f32>(CAT_GROUPS, 0.0f32)
+        max_x: Vec.filled<f32>(CAT_GROUPS, 0.0f32)
+        min_y: Vec.filled<f32>(CAT_GROUPS, 0.0f32)
+        max_y: Vec.filled<f32>(CAT_GROUPS, 0.0f32)
+        ax: Vec.filled<f32>(CAT_CAPSULES, 0.0f32)
+        ay: Vec.filled<f32>(CAT_CAPSULES, 0.0f32)
+        bx: Vec.filled<f32>(CAT_CAPSULES, 0.0f32)
+        by: Vec.filled<f32>(CAT_CAPSULES, 0.0f32)
+        next_capsule: Vec.filled<i32>(CAT_CAPSULES, -1i32)
+    }
+}
+
+// ---- Geometry ----
+
+// The point of the segment a-b nearest to p: (distance squared, x, y).
+priv fn near_on(px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32) -> (f32, f32, f32) {
+    let dx = bx - ax
+    let dy = by - ay
+    let len2 = dx * dx + dy * dy
+    let t = if len2 > 0.0f32 { clamp_f32(((px - ax) * dx + (py - ay) * dy) / len2, 0.0f32, 1.0f32) } else { 0.0f32 }
+    let qx = ax + t * dx
+    let qy = ay + t * dy
+    let ex = px - qx
+    let ey = py - qy
+    (ex * ex + ey * ey, qx, qy)
+}
+
+// The distance squared between the path a-b and the segment c-d.
+priv fn gap2(ax: f32, ay: f32, bx: f32, by: f32, cx: f32, cy: f32, dx: f32, dy: f32) -> f32 {
+    let (best, _, _) = near_on(ax, ay, cx, cy, dx, dy)
+    if ax == bx && ay == by { return best }
+    let a_side = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx)
+    let b_side = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx)
+    let c_side = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+    let d_side = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax)
+    if a_side * b_side < 0.0f32 && c_side * d_side < 0.0f32 { return 0.0f32 }
+    let (e, _, _) = near_on(bx, by, cx, cy, dx, dy)
+    if e < best { best = e }
+    let (f, _, _) = near_on(cx, cy, ax, ay, bx, by)
+    if f < best { best = f }
+    let (g, _, _) = near_on(dx, dy, ax, ay, bx, by)
+    if g < best { best = g }
+    best
+}
+
+// The body nearest to a, of those the path a-b comes nearer to than their radius and `pad`: (hit, the point of
+// its middle line nearest to a, the room left from a). With `any`, the first will do. `skip` is a caterpillar
+// whose body is left out (0 none).
+priv fn body_hit(w: World, ax: f32, ay: f32, bx: f32, by: f32, pad: f32, skip: u32, any: bool) -> (bool, f32, f32, f32) {
+    let hit = false
+    let qx = 0.0f32
+    let qy = 0.0f32
+    let gap = 0.0f32
+    let low_x = if ax < bx { ax } else { bx }
+    let high_x = if ax < bx { bx } else { ax }
+    let low_y = if ay < by { ay } else { by }
+    let high_y = if ay < by { by } else { ay }
+    for g in 0u64..w.cats.groups {
+        let reach = w.cats.group_radius[g] + pad
+        if low_x > w.cats.max_x[g] + reach || high_x < w.cats.min_x[g] - reach
+            || low_y > w.cats.max_y[g] + reach || high_y < w.cats.min_y[g] - reach
+            || (skip != 0u32 && w.cats.group_number[g] == skip)
+        {
+            continue
+        }
+        let k = w.cats.group_first[g]
+        while k >= 0i32 {
+            let i = k.to_u64()
+            k = w.cats.next_capsule[i]
+            let cx = w.cats.ax[i]
+            let cy = w.cats.ay[i]
+            let dx = w.cats.bx[i]
+            let dy = w.cats.by[i]
+            // Most capsules of a long body are far: their boxes show it cheaply.
+            if (cx < low_x - reach && dx < low_x - reach) || (cx > high_x + reach && dx > high_x + reach)
+                || (cy < low_y - reach && dy < low_y - reach) || (cy > high_y + reach && dy > high_y + reach)
+                || gap2(ax, ay, bx, by, cx, cy, dx, dy) >= reach * reach
+            {
+                continue
+            }
+            let (d2, x, y) = near_on(ax, ay, cx, cy, dx, dy)
+            let room = d2.sqrt() - reach
+            if !hit || room < gap {
+                hit = true
+                qx = x
+                qy = y
+                gap = room
+            }
+            if any { return (hit, qx, qy, gap) }
+        }
+    }
+    (hit, qx, qy, gap)
+}
+
+// True if the path a-b comes within `pad` of the outside of any body.
+priv fn body_in_way(w: World, ax: f32, ay: f32, bx: f32, by: f32, pad: f32) -> bool {
+    if w.cats.groups == 0u64 { return false }
+    let (hit, _, _, _) = body_hit(w, ax, ay, bx, by, pad, 0u32, true)
+    hit
+}
+
+priv fn body_group(mut w: World, number: u32, radius: f32) -> u64 {
+    let g = w.cats.groups
+    w.cats.group_number[g] = number
+    w.cats.group_first[g] = -1i32
+    w.cats.group_radius[g] = radius
+    w.cats.min_x[g] = 1.0e9f32
+    w.cats.max_x[g] = -1.0e9f32
+    w.cats.min_y[g] = 1.0e9f32
+    w.cats.max_y[g] = -1.0e9f32
+    w.cats.groups = g + 1u64
+    g
+}
+
+priv fn body_box(mut w: World, g: u64, x: f32, y: f32) {
+    if x < w.cats.min_x[g] { w.cats.min_x[g] = x }
+    if x > w.cats.max_x[g] { w.cats.max_x[g] = x }
+    if y < w.cats.min_y[g] { w.cats.min_y[g] = y }
+    if y > w.cats.max_y[g] { w.cats.max_y[g] = y }
+}
+
+priv fn body_capsule(mut w: World, g: u64, ax: f32, ay: f32, bx: f32, by: f32) {
+    let i = w.cats.capsules
+    w.cats.ax[i] = ax
+    w.cats.ay[i] = ay
+    w.cats.bx[i] = bx
+    w.cats.by[i] = by
+    w.cats.next_capsule[i] = w.cats.group_first[g]
+    w.cats.group_first[g] = i.to_i32()
+    w.cats.capsules = i + 1u64
+    body_box(mut w, g, ax, ay)
+    body_box(mut w, g, bx, by)
+}
+
+// The place in slot `c`'s path that the head was at `back` steps ago.
+priv fn cat_point(w: World, c: u64, back: u64) -> u64 {
+    c * CAT_PATH + (w.cats.at[c] + CAT_PATH - back) % CAT_PATH
+}
+
+// Makes the shapes again: a tube from each living head back to the corner at or behind its tail, and a circle
+// for each dead part. Only the head segment of a tube ever covers new ground.
+priv fn bodies_rebuild(mut w: World) {
+    w.cats.groups = 0u64
+    w.cats.capsules = 0u64
+    for c in 0u64..CATS {
+        if w.cats.number[c] == 0u32 { continue }
+        let g = body_group(mut w, w.cats.number[c], CAT_BODY)
+        let head = cat_point(w, c, 0u64)
+        let x = w.cats.px[head]
+        let y = w.cats.py[head]
+        for back in 1u64..CAT_PATH {
+            let p = cat_point(w, c, back)
+            if w.cats.corner[p] == 0u8 { continue }
+            let nx = w.cats.px[p]
+            let ny = w.cats.py[p]
+            body_capsule(mut w, g, x, y, nx, ny)
+            x = nx
+            y = ny
+            if back >= w.cats.len[c] { break }
+        }
+    }
+    if w.cats.parts == 0u32 { return }
+    let first = w.cats.groups
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_colony[t] != FOOD_BODY { continue }
+        let number = w.cats.thing_number[t]
+        let g = first
+        while g < w.cats.groups && w.cats.group_number[g] != number { g += 1u64 }
+        if g == w.cats.groups { let _ = body_group(mut w, number, CAT_RADIUS) }
+        body_capsule(mut w, g, w.thing_x[t], w.thing_y[t], w.thing_x[t], w.thing_y[t])
+    }
+}
+
+// ---- Where a caterpillar may go ----
+
+// Inside the field, clear of walls and of other bodies, and outside the ring of every nest.
+priv fn cat_ground(w: World, x: f32, y: f32, own: u32) -> bool {
+    if !(x >= CAT_RADIUS && y >= CAT_RADIUS && x <= w.w_f - CAT_RADIUS && y <= w.h_f - CAT_RADIUS) { return false }
+    for wi in 0u64..w.wall_count.to_u64() {
+        let ti = w.wall_indices[wi].to_u64()
+        let dx = x - w.thing_x[ti]
+        let dy = y - w.thing_y[ti]
+        let rr = w.thing_size[ti] + CAT_RADIUS + WALL_SKIN
+        if dx * dx + dy * dy <= rr * rr { return false }
+    }
+    for c in 0u64..w.colonies.to_u64() {
+        let dx = x - w.nest_x[c]
+        let dy = y - w.nest_y[c]
+        if dx * dx + dy * dy <= CAT_RING * CAT_RING { return false }
+    }
+    let (hit, _, _, _) = body_hit(w, x, y, x, y, CAT_RADIUS + WALL_SKIN, own, true)
+    !hit
+}
+
+// The head does not run into its own body. The nearest 24 units behind it are its neck.
+priv fn cat_clear_of_self(w: World, c: u64, x: f32, y: f32) -> bool {
+    let back = 3u64 * CAT_GAP
+    while back <= w.cats.len[c] {
+        let p = cat_point(w, c, back)
+        let dx = x - w.cats.px[p]
+        let dy = y - w.cats.py[p]
+        if dx * dx + dy * dy < 4.0f32 * CAT_RADIUS * CAT_RADIUS { return false }
+        back += 4u64
+    }
+    true
+}
+
+// No spider, beetle or walking queen where the tube would cover the path a-b.
+priv fn cat_clear_of_creatures(w: World, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
+    let reach = CAT_BODY + WALL_SKIN
+    for s in 0u64..w.spider.count {
+        let (d2, _, _) = near_on(w.spider.x[s], w.spider.y[s], ax, ay, bx, by)
+        if d2 < reach * reach { return false }
+    }
+    for c in 0u64..w.colonies.to_u64() {
+        if w.found.queen[c] != QUEEN_WALKING { continue }
+        let (d2, _, _) = near_on(w.found.qx[c], w.found.qy[c], ax, ay, bx, by)
+        if d2 < reach * reach { return false }
+    }
+    true
+}
+
+// A place for ant `i`, which the path a-b is about to cover at (qx, qy): outside the tube, and reached in a
+// straight line past no wall or body. The nearest is straight away from (qx, qy); then further round it.
+priv fn cat_place(w: World, i: u64, qx: f32, qy: f32, ax: f32, ay: f32, bx: f32, by: f32) -> (bool, f32, f32) {
+    let x = w.ant_x[i]
+    let y = w.ant_y[i]
+    let away = wrap_tau((y - qy).atan2(x - qx))
+    let near = CAT_BODY + WALL_SKIN
+    for k in 0u32..32u32 {
+        let turn = ((k + 1u32) / 2u32).to_f32() * (std.f32.TAU / 32.0f32)
+        let t = trig_index(wrap_tau(if k % 2u32 == 1u32 { away + turn } else { away - turn }))
+        let nx = qx + w.cos_lut[t] * (CAT_BODY + CAT_CLEAR)
+        let ny = qy + w.sin_lut[t] * (CAT_BODY + CAT_CLEAR)
+        if !(nx >= 2.0f32 && nx <= w.w_f - 2.0f32 && ny >= 2.0f32 && ny <= w.h_f - 2.0f32) { continue }
+        let (d2, _, _) = near_on(nx, ny, ax, ay, bx, by)
+        if d2 < near * near || path_blocked(w, x, y, nx, ny) { continue }
+        return (true, nx, ny)
+    }
+    (false, x, y)
+}
+
+// Moves every ant out of the tube round the path a-b. False, with nobody moved, if one cannot be.
+priv fn cat_push(mut w: World, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
+    let near = CAT_BODY + WALL_SKIN
+    let low_x = (if ax < bx { ax } else { bx }) - near
+    let high_x = (if ax < bx { bx } else { ax }) + near
+    let low_y = (if ay < by { ay } else { by }) - near
+    let high_y = (if ay < by { by } else { ay }) + near
+    // The places are kept in per-tick scratch, so that a refusal moves nobody. The first and the last ant moved.
+    let first = w.alive.to_u64()
+    let last = 0u64
+    for i in 0u64..w.alive.to_u64() {
+        let x = w.ant_x[i]
+        let y = w.ant_y[i]
+        w.cats.moved[i] = 0u8
+        if x < low_x || x > high_x || y < low_y || y > high_y { continue }
+        let (d2, qx, qy) = near_on(x, y, ax, ay, bx, by)
+        if d2 >= near * near { continue }
+        let (found, nx, ny) = cat_place(w, i, qx, qy, ax, ay, bx, by)
+        if !found { return false }
+        w.ant_act_scent[i] = nx
+        w.dep_amt[i] = ny
+        w.cats.moved[i] = 1u8
+        if i < first { first = i }
+        last = i + 1u64
+    }
+    for i in first..last {
+        if w.cats.moved[i] == 0u8 { continue }
+        w.ant_x[i] = w.ant_act_scent[i]
+        w.ant_y[i] = w.dep_amt[i]
+    }
+    true
+}
+
+// ---- Coming ----
+
+// The nearest heap with a load, or -1. Dropped loads count and dead bodies do not. Of two equally near, the
+// place, size and kind decide, never the slot.
+priv fn cat_food(w: World, x: f32, y: f32) -> i32 {
+    let best = -1i32
+    let best_d2 = 0.0f32
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] != THING_FOOD || w.thing_colony[t] == FOOD_BODY || w.thing_size[t] < 1.0f32 { continue }
+        let dx = w.thing_x[t] - x
+        let dy = w.thing_y[t] - y
+        let d2 = dx * dx + dy * dy
+        let nearer = best < 0i32 || d2 < best_d2
+        if !nearer && d2 == best_d2 {
+            let b = best.to_u64()
+            nearer = wall_before(w, t.to_u16(), b.to_u16())
+                || (!wall_before(w, b.to_u16(), t.to_u16()) && w.harvest.thing[t] < w.harvest.thing[b])
+        }
+        if nearer {
+            best = t.to_i32()
+            best_d2 = d2
+        }
+    }
+    best
+}
+
+// A caterpillar of 4 parts with its head at (x, y), facing `heading`, its tail straight behind. False, with
+// nothing changed, if there is no room for it.
+priv fn cat_lay(mut w: World, x: f32, y: f32, heading: f32) -> bool {
+    let c = 0u64
+    while c < CATS && w.cats.number[c] != 0u32 { c += 1u64 }
+    if c == CATS { return false }
+    let steps = (CAT_START_PARTS - 1u64) * CAT_GAP
+    let t = trig_index(heading)
+    let ux = w.cos_lut[t] * CAT_STEP
+    let uy = w.sin_lut[t] * CAT_STEP
+    let tx = x - ux * steps.to_f32()
+    let ty = y - uy * steps.to_f32()
+    for i in 0u64..steps + 1u64 {
+        if !cat_ground(w, tx + ux * i.to_f32(), ty + uy * i.to_f32(), 0u32) { return false }
+    }
+    if !cat_clear_of_creatures(w, tx, ty, x, y) || !cat_push(mut w, tx, ty, x, y) { return false }
+    for i in 0u64..CAT_PATH {
+        let p = c * CAT_PATH + i
+        w.cats.px[p] = if i < steps { tx + ux * i.to_f32() } else { x }
+        w.cats.py[p] = if i < steps { ty + uy * i.to_f32() } else { y }
+        w.cats.corner[p] = if i <= steps && i.to_u32() % CAT_CORNER == 0u32 { 1u8 } else { 0u8 }
+    }
+    w.cats.number[c] = w.cats.next
+    w.cats.next += 1u32
+    w.cats.count += 1u64
+    w.cats.used = true
+    w.cats.age[c] = 0u32
+    w.cats.wait[c] = 0u32
+    w.cats.hold[c] = 0u32
+    w.cats.side[c] = 1.0f32
+    w.cats.heading[c] = heading
+    w.cats.went[c] = heading
+    w.cats.run[c] = steps.to_u32() % CAT_CORNER
+    w.cats.at[c] = steps
+    w.cats.len[c] = steps
+    w.cats.eaten[c] = 0u32
+    w.cats.eaten1[c] = 0u32
+    bodies_rebuild(mut w)
+    true
+}
+
+// A release keeps room for the parts of every living one and of this one.
+priv fn cat_room(w: World) -> bool {
+    w.cats.count < CATS && w.cats.parts.to_u64() + (w.cats.count + 1u64) * CAT_PARTS <= MAX_BODY_PARTS
+}
+
+// Visitor input 11. It faces the nearest heap, or the middle, or the next way round that has room.
+priv fn cat_release(mut w: World, x: f32, y: f32) -> bool {
+    if !cat_room(w) { return false }
+    if w.things_dirty { rebuild_thing_grids(mut w) }
+    let food = cat_food(w, x, y)
+    let tx = if food < 0i32 { 0.5f32 * w.w_f } else { w.thing_x[food.to_u64()] }
+    let ty = if food < 0i32 { 0.5f32 * w.h_f } else { w.thing_y[food.to_u64()] }
+    let toward = wrap_tau((ty - y).atan2(tx - x))
+    for k in 0u32..8u32 {
+        if cat_lay(mut w, x, y, wrap_tau(toward + k.to_f32() * (std.f32.TAU / 8.0f32))) { return true }
+    }
+    false
+}
+
+// Key 49. One comes in at the edge, head first; with no room in VISIT_TRIES draws, this visit is skipped.
+priv fn cat_visit(mut w: World) {
+    if w.cats.every == 0u32 { return }
+    let after = w.tick - w.cats.base
+    if after == 0u32 || after % (w.cats.every * 30u32) != 0u32 || !cat_room(w) { return }
+    if w.things_dirty { rebuild_thing_grids(mut w) }
+    // The head stands this far inside, so that the tail is just inside the field.
+    let tail = ((CAT_START_PARTS - 1u64) * CAT_GAP).to_f32() * CAT_STEP
+    let inside = CAT_RADIUS + tail
+    let wide = w.w_f - 2.0f32 * CAT_RADIUS
+    let high = w.h_f - 2.0f32 * CAT_RADIUS
+    for _ in 0u32..VISIT_TRIES {
+        w.cats.rng = world_rng_next(w.cats.rng)
+        let u = rng_u01(w.cats.rng) * 2.0f32 * (wide + high)
+        let (x, y, heading) = if u < wide {
+            (CAT_RADIUS + u, inside, 0.25f32 * std.f32.TAU)
+        } else if u < wide + high {
+            (w.w_f - inside, CAT_RADIUS + (u - wide), 0.5f32 * std.f32.TAU)
+        } else if u < 2.0f32 * wide + high {
+            (CAT_RADIUS + (u - wide - high), w.h_f - inside, 0.75f32 * std.f32.TAU)
+        } else {
+            (inside, CAT_RADIUS + (u - 2.0f32 * wide - high), 0.0f32)
+        }
+        if cat_lay(mut w, x, y, heading) { return }
+    }
+}
+
+// ---- Living ----
+
+priv fn cat_parts(w: World, c: u64) -> u64 {
+    let parts = CAT_START_PARTS + (w.cats.eaten[c] / CAT_LOADS_A_PART).to_u64()
+    if parts < CAT_PARTS { parts } else { CAT_PARTS }
+}
+
+// The place in the path of part `k`. A new part appears at the tail: until the body has grown that long, it
+// lies on the end of it.
+priv fn cat_part(w: World, c: u64, k: u64) -> u64 {
+    let back = k * CAT_GAP
+    cat_point(w, c, if back < w.cats.len[c] { back } else { w.cats.len[c] })
+}
+
+// How far apart two headings are, -PI to PI.
+priv fn turn_to(from: f32, to: f32) -> f32 {
+    let off = wrap_tau(to - from)
+    if off > std.f32.PI { off -= std.f32.TAU }
+    off
+}
+
+// One step of the head along `heading`. False, with nothing moved, if something is in the way.
+priv fn cat_step(mut w: World, c: u64, heading: f32) -> bool {
+    let head = cat_point(w, c, 0u64)
+    let t = trig_index(heading)
+    let nx = w.cats.px[head] + w.cos_lut[t] * CAT_STEP
+    let ny = w.cats.py[head] + w.sin_lut[t] * CAT_STEP
+    if !cat_ground(w, nx, ny, w.cats.number[c]) || !cat_clear_of_self(w, c, nx, ny) { return false }
+    let off = turn_to(w.cats.went[c], heading)
+    if off > CAT_TURN + 0.01f32 || off < -(CAT_TURN + 0.01f32) {
+        w.cats.corner[head] = 1u8
+        w.cats.run[c] = 0u32
+    }
+    // The tube covers the new ground as one segment from the last corner.
+    let from = cat_point(w, c, w.cats.run[c].to_u64())
+    let fx = w.cats.px[from]
+    let fy = w.cats.py[from]
+    if !cat_clear_of_creatures(w, fx, fy, nx, ny) || !cat_push(mut w, fx, fy, nx, ny) { return false }
+    w.cats.at[c] = (w.cats.at[c] + 1u64) % CAT_PATH
+    let p = cat_point(w, c, 0u64)
+    w.cats.px[p] = nx
+    w.cats.py[p] = ny
+    w.cats.run[c] += 1u32
+    if w.cats.run[c] >= CAT_CORNER { w.cats.run[c] = 0u32 }
+    w.cats.corner[p] = if w.cats.run[c] == 0u32 { 1u8 } else { 0u8 }
+    // Growing, the tail stays where it is.
+    if w.cats.len[c] < (cat_parts(w, c) - 1u64) * CAT_GAP { w.cats.len[c] += 1u64 }
+    w.cats.heading[c] = heading
+    w.cats.went[c] = heading
+    bodies_rebuild(mut w)
+    true
+}
+
+priv fn cat_eat(mut w: World, c: u64, t: u64) {
+    w.cats.eaten[c] += 1u32
+    if w.harvest.thing[t] == 1u8 { w.cats.eaten1[c] += 1u32 }
+    w.thing_size[t] -= 1.0f32
+    w.thing_radius[t] = food_radius(w.thing_size[t])
+    if w.thing_size[t] < 1.0f32 {
+        remove_thing_at(mut w, t)
+        rebuild_thing_grids(mut w)
+    }
+}
+
+priv fn cat_move(mut w: World, c: u64) {
+    let head = cat_point(w, c, 0u64)
+    let x = w.cats.px[head]
+    let y = w.cats.py[head]
+    let food = cat_food(w, x, y)
+    let heading = w.cats.heading[c]
+    let want = heading
+    if food >= 0i32 {
+        let f = food.to_u64()
+        let dx = w.thing_x[f] - x
+        let dy = w.thing_y[f] - y
+        // 1 more than touching, so that a heap that shrinks does not draw it on after every meal.
+        let reach = w.thing_radius[f] + CAT_RADIUS + 1.0f32
+        if dx * dx + dy * dy <= reach * reach {
+            w.cats.wait[c] += 1u32
+            // It does not eat in the tick it dies, so that the body it leaves is what was last read.
+            if w.cats.wait[c] >= CAT_BITE && w.cats.age[c] + 1u32 < CAT_LIFE {
+                w.cats.wait[c] = 0u32
+                cat_eat(mut w, c, f)
+            }
+            return
+        }
+        want = wrap_tau(heading + clamp_f32(turn_to(heading, dy.atan2(dx)), -CAT_TURN, CAT_TURN))
+    } else {
+        w.cats.rng = world_rng_next(w.cats.rng)
+        want = wrap_tau(heading + (rng_u01(w.cats.rng) - 0.5f32) * 2.0f32 * CAT_TURN)
+    }
+    // After something stopped it, it walks straight on for a while, or it would turn back at once.
+    if w.cats.hold[c] > 0u32 {
+        w.cats.hold[c] -= 1u32
+        want = heading
+    }
+    if cat_step(mut w, c, want) { return }
+    if w.cats.hold[c] == 0u32 {
+        w.cats.rng = world_rng_next(w.cats.rng)
+        w.cats.side[c] = if (w.cats.rng & 1u32) == 0u32 { 1.0f32 } else { -1.0f32 }
+    }
+    w.cats.hold[c] = CAT_HOLD
+    w.cats.heading[c] = wrap_tau(want + w.cats.side[c] * CAT_SWING)
+}
+
+// At the start of a tick, after the spiders: who comes, then every head takes its step or its meal.
+priv fn cat_tick(mut w: World) {
+    if !w.cats.used && w.cats.every == 0u32 { return }
+    cat_visit(mut w)
+    for c in 0u64..CATS {
+        if w.cats.number[c] == 0u32 { continue }
+        if w.things_dirty { rebuild_thing_grids(mut w) }
+        cat_move(mut w, c)
+    }
+}
+
+// ---- Dying ----
+
+// The body stays where it lies, and its food is split into whole loads over its parts. With key 38 on each part
+// is of one kind, and the loads of each kind are split over the parts of that kind.
+priv fn cat_die(mut w: World, c: u64) {
+    let parts = cat_parts(w, c).to_u32()
+    let total = w.cats.eaten[c]
+    let ones = if w.harvest.mode != 0u8 { w.cats.eaten1[c] } else { 0u32 }
+    // How many parts are of kind 1.
+    let p1 = 0u32
+    if ones > 0u32 {
+        p1 = if ones == total { parts } else {
+            clamp_u32((parts * ones + total / 2u32) / total, 1u32, parts - 1u32)
+        }
+    }
+    let i0 = 0u32
+    let i1 = 0u32
+    for k in 0u32..parts {
+        let one = (k + 1u32) * p1 / parts > k * p1 / parts
+        let loads = if one { ones } else { total - ones }
+        let among = if one { p1 } else { parts - p1 }
+        let nth = if one { i1 } else { i0 }
+        if one { i1 += 1u32 } else { i0 += 1u32 }
+        let here = loads / among + (if nth < loads % among { 1u32 } else { 0u32 })
+        if here == 0u32 { continue }
+        let p = cat_part(w, c, k.to_u64())
+        let at = w.thing_count.to_u64()
+        let x = w.cats.px[p]
+        let y = w.cats.py[p]
+        if !add_thing(mut w, THING_FOOD, x, y, here.to_f32(), FOOD_BODY) {
+            // The releases keep room for every part, so this does not happen.
+            w.food_lost += here.to_f64()
+            continue
+        }
+        w.harvest.thing[at] = if one { 1u8 } else { 0u8 }
+        w.cats.thing_number[at] = w.cats.number[c]
+        w.cats.thing_part[at] = k.to_u8()
+    }
+    w.cats.number[c] = 0u32
+    w.cats.count -= 1u64
+    rebuild_thing_grids(mut w)
+}
+
+// At the end of a tick: everyone is a tick older.
+priv fn cat_age(mut w: World) {
+    if w.cats.count == 0u64 { return }
+    for c in 0u64..CATS {
+        if w.cats.number[c] == 0u32 { continue }
+        w.cats.age[c] += 1u32
+        if w.cats.age[c] >= CAT_LIFE { cat_die(mut w, c) }
+    }
+}
+
+// ---- The visitor ----
+
+// Key 49, whole seconds, at any time. The visits are counted from the tick it is set at.
+priv fn cat_set_every(mut w: World, value: f32) -> bool {
+    if !visit_seconds_ok(value) { return false }
+    w.cats.every = value.to_u32()
+    w.cats.base = w.tick
+    true
+}
+
+// The erase tool takes a living caterpillar whole when it touches any part. Its food goes with it.
+priv fn cat_erase(mut w: World, x: f32, y: f32, radius: f32) {
+    let reach = radius + CAT_RADIUS
+    for c in 0u64..CATS {
+        if w.cats.number[c] == 0u32 { continue }
+        for k in 0u64..cat_parts(w, c) {
+            let p = cat_part(w, c, k)
+            let dx = w.cats.px[p] - x
+            let dy = w.cats.py[p] - y
+            if dx * dx + dy * dy > reach * reach { continue }
+            w.food_lost += w.cats.eaten[c].to_f64()
+            harvest_lost(mut w, 1u8, w.cats.eaten1[c].to_f64())
+            w.cats.number[c] = 0u32
+            w.cats.count -= 1u64
+            break
+        }
+    }
+}
+
+// ---- Reads and hash ----
+
+priv const CAT_RECORD_FLOATS: u64 = 8
+
+priv fn cat_record(w: World, mut out: [f32], n: u64, number: u32, part: u64, x: f32, y: f32) {
+    let at = n * CAT_RECORD_FLOATS
+    out[at] = number.to_f32()
+    out[at + 1u64] = part.to_f32()
+    out[at + 2u64] = x
+    out[at + 3u64] = y
+    out[at + 4u64] = CAT_RADIUS
+}
+
+// 8 floats a part, head first, one caterpillar after the other: number, part, x, y, radius, state (0 alive,
+// 1 dead), food, and the share of its life lived.
+priv fn read_caterpillars_into(w: World, mut out: [f32]) -> u32 {
+    let cap = out.len() / CAT_RECORD_FLOATS
+    let n = 0u64
+    for c in 0u64..CATS {
+        if w.cats.number[c] == 0u32 { continue }
+        for k in 0u64..cat_parts(w, c) {
+            if n >= cap { return n.to_u32() }
+            let p = cat_part(w, c, k)
+            cat_record(w, mut out, n, w.cats.number[c], k, w.cats.px[p], w.cats.py[p])
+            let at = n * CAT_RECORD_FLOATS
+            out[at + 5u64] = 0.0f32
+            out[at + 6u64] = if k == 0u64 { w.cats.eaten[c].to_f32() } else { 0.0f32 }
+            out[at + 7u64] = w.cats.age[c].to_f32() / CAT_LIFE.to_f32()
+            n += 1u64
+        }
+    }
+    // The dead parts are things in any order: take them by number and part.
+    let last = 0u64
+    while n < cap {
+        let best = 0u64
+        let found = 0u64
+        for t in 0u64..w.thing_count.to_u64() {
+            if w.thing_colony[t] != FOOD_BODY { continue }
+            let key = w.cats.thing_number[t].to_u64() * 256u64 + w.cats.thing_part[t].to_u64()
+            if key > last && (best == 0u64 || key < best) {
+                best = key
+                found = t
+            }
+        }
+        if best == 0u64 { break }
+        last = best
+        let number = w.cats.thing_number[found]
+        let part = w.cats.thing_part[found].to_u64()
+        cat_record(w, mut out, n, number, part, w.thing_x[found], w.thing_y[found])
+        let at = n * CAT_RECORD_FLOATS
+        out[at + 5u64] = 1.0f32
+        out[at + 6u64] = w.thing_size[found]
+        out[at + 7u64] = 1.0f32
+        n += 1u64
+    }
+    n.to_u32()
+}
+
+priv fn cat_hash(w: World, seed: u64) -> u64 {
+    // Never used: the hash is that of an engine without caterpillars.
+    if !w.cats.used && w.cats.every == 0u32 && w.cats.base == 0u32 { return seed }
+    let h = hash_u64(seed, 49u64)
+    h = hash_u64(h, w.cats.every.to_u64())
+    h = hash_u64(h, w.cats.base.to_u64())
+    h = hash_u64(h, w.cats.rng.to_u64())
+    h = hash_u64(h, w.cats.next.to_u64())
+    for c in 0u64..CATS {
+        h = hash_u64(h, w.cats.number[c].to_u64())
+        if w.cats.number[c] == 0u32 { continue }
+        h = hash_u64(h, w.cats.age[c].to_u64())
+        h = hash_u64(h, w.cats.wait[c].to_u64())
+        h = hash_u64(h, w.cats.hold[c].to_u64())
+        h = hash_f32(h, w.cats.side[c])
+        h = hash_f32(h, w.cats.heading[c])
+        h = hash_f32(h, w.cats.went[c])
+        h = hash_u64(h, w.cats.run[c].to_u64())
+        h = hash_u64(h, w.cats.len[c])
+        h = hash_u64(h, w.cats.eaten[c].to_u64())
+        h = hash_u64(h, w.cats.eaten1[c].to_u64())
+        // The path as far as the tube reads it.
+        for back in 0u64..w.cats.len[c] + CAT_CORNER.to_u64() {
+            let p = cat_point(w, c, back)
+            h = hash_f32(h, w.cats.px[p])
+            h = hash_f32(h, w.cats.py[p])
+            h = hash_u64(h, w.cats.corner[p].to_u64())
+        }
+    }
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_colony[t] != FOOD_BODY { continue }
+        h = hash_u64(h, w.cats.thing_number[t].to_u64())
+        h = hash_u64(h, w.cats.thing_part[t].to_u64())
+    }
+    h
+}

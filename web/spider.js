@@ -3,6 +3,7 @@
 // Creature record (docs/contract.md, "The spider"): kind, x, y, heading, health, state, holders, eaten.
 
 import { ANT_STRIDE, WORLD_W } from "./engine.js";
+import { COLONY_COLORS } from "./founding.js";
 import { antLength } from "./motion.js";
 import { SPIDER_RANGE } from "./visits.js";
 
@@ -423,7 +424,7 @@ export function createSpiderLayer(canvas) {
         const css = getComputedStyle(document.documentElement);
         ink = css.getPropertyValue("--ink").trim();
         halo = css.getPropertyValue("--panel").trim();
-        colours = ["--accent-a", "--accent-b"].map((name) => css.getPropertyValue(name).trim());
+        colours = COLONY_COLORS[theme === "dark" ? "dark" : "light"]; // all 8 nests, as in fights.js
         body = [];
       }
       const ctx = sheet.getContext("2d");

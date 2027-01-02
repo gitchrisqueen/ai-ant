@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
-  chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync,
+  chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -195,8 +196,12 @@ test("path tricks are refused", async (t) => {
   ];
   for (const path of paths) {
     await t.test(JSON.stringify(path), (sub) => {
-      const { put, sort } = repository(sub);
+      const { root, put, sort } = repository(sub);
       put(path, entry());
+      // On a disk that ignores case, "Arena/League/Entries/..." is the lower-case folder: a valid path.
+      if (path.startsWith("Arena/") && existsSync(join(root, "ARENA"))) {
+        return sub.skip("this disk ignores case, so the path is the valid one");
+      }
       refused(sort, /exactly one file/);
     });
   }
