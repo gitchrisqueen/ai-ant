@@ -39,6 +39,9 @@ export const SETTINGS = {
   45: { lo: 0, hi: 2, whole: true, missing: 0 },
   // Caterpillars that come by themselves (caterpillar.js). Whole seconds, 0 for never.
   49: { lo: 0, hi: 3600, whole: true, missing: 0 },
+  // Food falls in the nest, and the seconds between showers (rain.js).
+  50: { lo: 0, hi: 1, whole: true, first: true, missing: 0, startOnly: true },
+  51: { lo: 0, hi: 3600, whole: true, missing: 0 },
 };
 
 /** The settings a new world starts with. Digging is not among them: it is the visitor's choice, added below. */
@@ -141,8 +144,8 @@ function commandError(c, start, size) {
     const value = animal
       ? typeof c.value === "number" && Math.fround(c.value) > 0 && Number.isFinite(Math.fround(c.value))
       : within(c.value, 0, 1000);
-    const ok = (whole(c.kind, 1, 8) || c.kind === 10 || c.kind === 11)
-      && within(c.x, 0, size.width) && within(c.y, 0, size.height) && value;
+    const known = whole(c.kind, 1, 8) || [10, 11, 12].includes(c.kind);
+    const ok = known && within(c.x, 0, size.width) && within(c.y, 0, size.height) && value;
     return ok ? null : "has a value out of range";
   }
   return "is of an unknown kind";

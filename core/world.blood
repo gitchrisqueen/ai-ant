@@ -280,6 +280,9 @@ priv struct World {
 
     // Caterpillars (core/caterpillar.blood)
     cats: Cats
+
+    // Rain (core/rain.blood)
+    rain: Rain
 }
 
 priv fn world_new(
@@ -486,6 +489,7 @@ priv fn world_new(
         dig: dig_off()
         found: found_new(seed, colonies, brain0, brain1)
         cats: cats_new(seed)
+        rain: rain_new(seed)
     }
 
     init_things(mut w)

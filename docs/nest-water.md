@@ -1,5 +1,12 @@
 # Water in the nest
 
+**Update, 2027-01-02: water is built, collapse is not.** The owner asked for rain as a feature of the world ([issue 227](https://github.com/gitchrisqueen/ai-ant/issues/227)), and rain runs into the nests. The rules and numbers are in [`contract.md`](contract.md#rain), and the measurements in [`research/rain.txt`](research/rain.txt). The rest of this file is the older study, kept as it was written. What is different now:
+
+- Water comes with rain, by key 51 and input 12. Key 33 and input 7, proposed below, were not used for it. Input 7 now adds food.
+- The rules flow, soak and block are the ones below. Water soaks away with 1 in 500, not 1 in 1,000.
+- Ants drown, food spoils and brood dies in water. The study left all three out.
+- The finding below still stands: in the model a flooded colony did not dig more. Rain was not built to make ants dig, and the test in section 3 was not run.
+
 **Build neither water nor collapse.** Water would be an effect: in a model, a flooded colony did not dig more (2 of 10 worlds, 8 needed).
 Collapse needs a width limit, and we found no measured one.
 **The strongest argument against this:** the owner asked for both by name, and water is cheap, easy to see and did the model colony no harm.

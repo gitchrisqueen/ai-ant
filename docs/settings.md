@@ -282,6 +282,37 @@ At 1, stored food lies in places inside the nest. An ant with a load must walk t
 | start (0) | 1136.1 ± 185.6 | 6906.4 ± 755.2 | 3751.6 ± 360 |
 | high (1) | 1317.2 ± 110.1 | 7301.4 ± 399.9 | 3886.6 ± 174.5 |
 
+### Food falls
+
+At 1, food in the nest falls until it lies on something. It is off at 0. The page starts new colonies with it on.
+
+- **Id:** `food-falls`, key 50
+- **Range:** 0 to 1. It starts at 0.
+- **Outside the range:** A value outside is refused.
+- **Applies to:** The whole world. Only before the first step.
+- **First:** Set these on first, in this order: Digging, then Walking in and out, then Places for food.
+- **Turn it up:** Not measured.
+- **Turn it down:** Not measured.
+- **Costs:** Not measured.
+- **Watch for:** Look at the food in the nest view.
+- **Works together with:** Places for food, Rain by itself
+- **How we know:** Not measured.
+
+### Rain by itself
+
+The number of seconds from one shower to the next. At 0 no shower comes by itself. The page starts new colonies with 240. The numbers of the rain are our choice, not a measurement. The brood has no place in the nest yet. So it suffers by how much of the nest is under water.
+
+- **Id:** `rain-every`, key 51
+- **Range:** 0 to 3600. It starts at 0.
+- **Outside the range:** A value outside is refused.
+- **Applies to:** The whole world. At any time.
+- **Turn it up:** Not measured.
+- **Turn it down:** Not measured.
+- **Costs:** Not measured.
+- **Watch for:** Look at the shower on the field, and at the water in the nest view.
+- **Works together with:** Rain
+- **How we know:** Not measured.
+
 ### Ants may fight
 
 At 1, a bold ant that senses a spider bites it. At 0, every ant that senses a spider runs.
@@ -888,6 +919,17 @@ It walks over the field, eats food and grows longer. Ants walk around it. After 
 - **Works together with:** Time between caterpillars, New food appearing
 - **How we know:** Not measured.
 
+### Rain
+
+A shower falls where you click. Drops can kill ants outside. Water can run into a nest. It can drown ants, spoil food and take brood. It is refused while another shower falls. The numbers of the rain are our choice.
+
+- **Id:** `rain`, tool 12
+- **Range:** No number to set. Each click puts one on the field.
+- **Applies to:** The whole world. At any time.
+- **Watch for:** Look at the field, the nest view and the counts of the colony.
+- **Works together with:** Rain by itself, Walking in and out
+- **How we know:** Not measured.
+
 ### Brush size / food amount
 
 The reach of the wall and erasing tools, in field units. The field is 1024 by 640. A food click adds four times this number.
@@ -907,7 +949,7 @@ The reach of the wall and erasing tools, in field units. The field is 1024 by 64
 
 ### Arena worlds
 
-Four fixed places for a match: Meadow, Far side, Two routes, and Feast and famine. Each has its own food. Two routes also has walls.
+Fixed places for a match. Each has its own food. One or more also have walls. The page shows what each has.
 
 - **Id:** `arena-world`
 - **Applies to:** One Arena match. Only before the first step.
@@ -1066,7 +1108,7 @@ Simulation file (SHA-256): `84b44c405bf09e45fc29bd1ac090597c14e615351f2970b10c7e
 - Pairs of settings.
 - Values between the tested ones.
 - Two colonies, other field sizes and longer runs.
-- These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Slow with little energy, Two harvests, Colonies at war, A strong nest starts a new nest, Time between caterpillars, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Beetle, Caterpillar, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
+- These entries: Who breeds, Food falls, Rain by itself, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Slow with little energy, Two harvests, Colonies at war, A strong nest starts a new nest, Time between caterpillars, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Beetle, Caterpillar, Rain, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
 
 ## Pass test with AI assistants
 

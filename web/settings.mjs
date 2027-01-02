@@ -122,6 +122,25 @@ export const SETTINGS = Object.freeze([
     works: ["walking", "digging"],
   },
   {
+    id: "food-falls", term: "food-falls", name: "Food falls", kind: "world", key: 50,
+    range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: START,
+    needs: "food-places", controls: ["check-falls"],
+    means: "At 1, food in the nest falls until it lies on something. It is off at 0. "
+      + "The page starts new colonies with it on.",
+    watch: "Look at the food in the nest view.",
+    works: ["food-places", "rain-every"],
+  },
+  {
+    id: "rain-every", term: "rain-every", name: "Rain by itself", kind: "world", key: 51,
+    range: [0, 3600], start: 0, step: 1, outside: "refused", scope: WORLD, when: ANY,
+    controls: ["check-rain"],
+    means: "The number of seconds from one shower to the next. At 0 no shower comes by itself. "
+      + "The page starts new colonies with 240. The numbers of the rain are our choice, not a measurement. "
+      + "The brood has no place in the nest yet. So it suffers by how much of the nest is under water.",
+    watch: "Look at the shower on the field, and at the water in the nest view.",
+    works: ["rain"],
+  },
+  {
     id: "spider-fight", term: "spider-fight", name: "Ants may fight", kind: "world", key: 13,
     range: [0, 1], choices: [0, 1], start: 1, step: 1, outside: "refused", scope: WORLD, when: START,
     set: "The page has no control for it. A recording can hold it, at its first step.",
@@ -442,6 +461,16 @@ export const SETTINGS = Object.freeze([
     works: ["caterpillar-every", "new-food"],
   },
   {
+    id: "rain", term: "rain", name: "Rain", kind: "tool", input: 12,
+    range: null, above: 0, start: null, scope: WORLD, when: ANY,
+    controls: ["rain"],
+    means: "A shower falls where you click. Drops can kill ants outside. Water can run into a nest. "
+      + "It can drown ants, spoil food and take brood. It is refused while another shower falls. "
+      + "The numbers of the rain are our choice.",
+    watch: "Look at the field, the nest view and the counts of the colony.",
+    works: ["rain-every", "walking"],
+  },
+  {
     id: "brush", term: "brush", name: "Brush size / food amount", kind: "tool",
     range: [8, 80], start: 24, step: 2, outside: "cut", scope: "Your tools", when: ANY,
     means: "The reach of the wall and erasing tools, in field units. The field is 1024 by 640. A food click adds four times this number.",
@@ -451,7 +480,8 @@ export const SETTINGS = Object.freeze([
   {
     id: "arena-world", term: "arena-world", name: "Arena worlds", kind: "arena",
     range: null, start: null, scope: "One Arena match", when: START, controls: ["arena-world"],
-    means: "Four fixed places for a match: Meadow, Far side, Two routes, and Feast and famine. Each has its own food. Two routes also has walls.",
+    means: "Fixed places for a match. Each has its own food. One or more also have walls. "
+      + "The page shows what each has.",
     watch: "Play the same two colonies in another world.",
     works: ["rounds", "seed"],
   },

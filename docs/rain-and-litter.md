@@ -1,5 +1,7 @@
 # Rain and litter
 
+**Update, 2027-01-02: rain is built, leaves and puddles are not.** The owner asked for rain as a feature of the world ([issue 227](https://github.com/gitchrisqueen/ai-ant/issues/227)). The rules are in [`contract.md`](contract.md#rain), and the measurements in [`research/rain.txt`](research/rain.txt). Two things differ from this file. Rain now washes scent away, although section 1 cites a source that water does not dissolve the trail scent of leafcutters: that is a rule the owner chose, not a finding about ants. And flooded nests and drowning, listed under "Not now", are built. The result about leaves below is unchanged.
+
 **Measured on 2026-12-30: the first step failed its own test, so the engine does not have it.** Fewer leaves lay on the path in 4 of 10 seeds; it needed 8 ([results](#result)). The rest of this file is the proposal for [issue 23](https://github.com/gitchrisqueen/ai-ant/issues/23) as written the day before.
 
 **Model** means a small throwaway simulation outside the engine, not kept in the repo. Other numbers are design choices. Sources marked A were read as an abstract only, E only as a search extract, unverified.
