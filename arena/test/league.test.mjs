@@ -199,7 +199,7 @@ test("path tricks are refused", async (t) => {
       const { root, put, sort } = repository(sub);
       put(path, entry());
       // On a disk that ignores case, "Arena/League/Entries/..." is the lower-case folder: a valid path.
-      if (path.startsWith("Arena/") && existsSync(join(root, "Arena"))) {
+      if (path.startsWith("Arena/") && existsSync(join(root, "ARENA"))) {
         return sub.skip("this disk ignores case, so the path is the valid one");
       }
       refused(sort, /exactly one file/);
