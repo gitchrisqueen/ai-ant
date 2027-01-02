@@ -34,6 +34,8 @@ WebAssembly. Read [what is tested](#tests-and-checks), [what it cannot do](#limi
 - Add food and walls, erase them, remove ants and wipe scent. Click an ant to see its genes.
 - Run one colony or two, each with hand-written rules or a small neural network.
 - Live with spiders: one comes by itself after 3 minutes, then every 4. You can also release a spider or a beetle.
+- Live with caterpillars: one comes every 3 minutes, eats the food, grows longer and blocks the way. When it dies, the ants
+  eat its body.
 - Look inside a nest, flat or in 3D, and watch the tunnels the ants dig.
 - Turn on, in Settings, **A strong nest splits** (new nests, with a family tree), **Colonies at war** or
   **Two harvests** (one of two foods makes the colony ill). Each of them works at once in the running colony.
