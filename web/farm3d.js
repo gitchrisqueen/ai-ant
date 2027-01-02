@@ -249,12 +249,17 @@ export function surfaceClip3D(v, sw, sh) {
   const fr = projectPoint(v.mvp, v.sx1, -SURFACE, v.halfD);
   const bl = projectPoint(v.mvp, v.sx0, -SURFACE, -v.halfD);
   const br = projectPoint(v.mvp, v.sx1, -SURFACE, -v.halfD);
-  if (!fl || !fr || !bl || !br) return null;
+  const top = -v.glassTop - 0.6; // below the upper rail of the frame
+  const tl = projectPoint(v.mvp, v.sx0, top, v.halfD);
+  const tr = projectPoint(v.mvp, v.sx1, top, v.halfD);
+  if (!fl || !fr || !bl || !br || !tl || !tr) return null;
   return {
     leftX: Math.min(fl.fx, bl.fx) * sw,
     rightX: Math.max(fr.fx, br.fx) * sw,
     frontLeftY: fl.fy * sh,
     frontRightY: fr.fy * sh,
+    topLeftY: tl.fy * sh,
+    topRightY: tr.fy * sh,
   };
 }
 

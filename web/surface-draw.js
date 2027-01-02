@@ -640,8 +640,8 @@ export function drawSurface3D(
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.beginPath();
-  ctx.moveTo(clip.leftX, 0);
-  ctx.lineTo(clip.rightX, 0);
+  ctx.moveTo(clip.leftX, clip.topLeftY);
+  ctx.lineTo(clip.rightX, clip.topRightY);
   ctx.lineTo(clip.rightX, clip.frontRightY);
   ctx.lineTo(clip.leftX, clip.frontLeftY);
   ctx.closePath();
@@ -663,7 +663,8 @@ export function drawSurface3D(
       const rx0 = Math.max(clip.leftX, Math.min(p0.x, p1.x));
       const rx1 = Math.min(clip.rightX, Math.max(p0.x, p1.x));
       const groundPx = Math.min(p0.y, p1.y, (clip.frontLeftY + clip.frontRightY) * 0.5);
-      drawSideRain(ctx, surface.rain, rx0, rx1, 0, groundPx, dpr, S, nowSec, reduced);
+      const topPx = Math.min(clip.topLeftY, clip.topRightY);
+      drawSideRain(ctx, surface.rain, rx0, rx1, topPx, groundPx, dpr, S, nowSec, reduced);
     }
   }
   ctx.restore();

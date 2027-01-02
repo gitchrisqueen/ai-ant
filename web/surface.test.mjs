@@ -311,7 +311,7 @@ test("drawSurfaceFlat and drawSurface3D clip above tunnels and stay still under 
   ops.length = 0;
   const move3d = drawSurface3D(makeCtx(), surface, {
     surfaceAt: (cx) => ({ x: cx * 2, y: 50, ppc: 2, ndcZ: 0.5, inside: true }),
-    surfaceClip: () => ({ leftX: 10, rightX: 370, frontLeftY: 60, frontRightY: 62 }),
+    surfaceClip: () => ({ leftX: 10, rightX: 370, frontLeftY: 60, frontRightY: 62, topLeftY: 5, topRightY: 6 }),
     ppc: 2, sw: 384, sh: 200, dpr: 1, theme: "dark", nowSec: 5, reduced: true,
   });
   assert.equal(move3d, false);
