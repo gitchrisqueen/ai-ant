@@ -118,7 +118,7 @@ flowchart TB
   strategist["web/strategist/<br>scripted strategist"] --> page
 ```
 
-- The engine holds the world, the ants, two scent fields and the life cycle. Each ant decides with hand-written rules or a small neural network.
+- The engine holds the world, the ants, two scent fields for each nest and the life cycle. Each ant decides with hand-written rules or a small neural network.
 - Each nest has one queen. She lays every egg, and workers never breed.
 - The same seed and the same inputs give the same world.
 - The [Arena](arena/README.md) runs two setups against each other over many seeds and writes a results file that anyone can replay.

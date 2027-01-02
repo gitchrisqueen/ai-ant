@@ -386,6 +386,10 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   width: 96px;
 }
 
+.brush-row input[type="range"] {
+  min-height: 24px; /* a target of 24 px, clear of the term button above */
+}
+
 .brush-row .slider-head {
   font-size: 11.5px;
   gap: 6px;
@@ -485,6 +489,7 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
 
 /* Settings */
 .instruments {
+  scroll-padding-top: 64px; /* a heading jumped to stays clear of the bar that sticks to the top */
   background: var(--panel);
   border-left: 1px solid var(--border);
   display: flex;
