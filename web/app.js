@@ -198,6 +198,7 @@ async function boot() {
     war: false, // key 40
     founding: false, // key 45, a nest splits
     colonyRows: null, // the colonies that exist, in a world with key 45
+    nestsEpoch: -1, // the last world that had them
     // Colony B's scent strength. Only a loaded recording can change it.
     scentB: 1.0,
     dig: true, // what the world on screen does, for the nest panel's button
@@ -380,6 +381,7 @@ async function boot() {
     state.lastAntCount = w.readAnts(antsBuf);
     state.lastThingCount = w.readThings(thingsBuf);
     state.colonyRows = readColonies(w);
+    if (state.colonyRows) state.nestsEpoch = state.worldEpoch;
     // Hidden scent channels are not copied.
     const food = state.scentMode === "both" || state.scentMode === "food";
     const home = state.scentMode === "both" || state.scentMode === "home";
@@ -398,7 +400,7 @@ async function boot() {
     // An empty slot writes nothing, so what an earlier colony left there goes, and the clock stays right
     stats0.fill(0);
     stats1.fill(0);
-    stats0[0] = state.worldTick;
+    stats0[0] = stats1[0] = state.worldTick;
     w.readStats(0, stats0);
     if (state.colonies === 2) {
       w.readStats(1, stats1);
@@ -480,7 +482,9 @@ async function boot() {
     colonyList.update(state.colonyRows, theme, fedWorld, fights.war(state.world) ? state.world : null);
     nestNames.update(state.colonyRows);
     familyPanel.update(state.colonyRows, [state.brain0, state.brain1], theme);
-    document.getElementById("colony-strip").hidden = Boolean(state.colonyRows);
+    // With New nests on, the list of nests stands in its place. With the last nest gone there are no numbers.
+    const nestsGone = Boolean(colonyEnd?.stopped) && state.nestsEpoch === state.worldEpoch;
+    document.getElementById("colony-strip").hidden = Boolean(state.colonyRows) || nestsGone;
     fedLines.update(state.world, state.run?.start.keys[37] === 1);
     const tick = Math.round(stats0[0]);
     metricTime.textContent = `${clockTime(tick)} (tick ${tick})`;

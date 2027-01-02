@@ -42,7 +42,7 @@ test("an empty first place while a daughter nest lives does not stop the world",
   assert.deepEqual(said, []);
 });
 
-test("the end of the last nest is said, and its food was not empty", () => {
+test("the end of the last nest is said, in the tick that the world stopped at", () => {
   const { end, said } = page();
   const w = world({ place0: LIVE, nests: [0] });
   assert.equal(end.check(w, 1, true, 100), false);
@@ -50,7 +50,7 @@ test("the end of the last nest is said, and its food was not empty", () => {
   w.readNests = () => 0;
   assert.equal(end.check(w, 1, true, 6810), true);
   assert.deepEqual(said, [
-    "The colony has died out. No ants, eggs or young were left by T6810. The simulation has stopped.",
+    "Every nest has died out. No ants, eggs or young were left by T6810. The simulation has stopped.",
   ]);
 });
 

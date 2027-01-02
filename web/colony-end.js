@@ -37,6 +37,12 @@ export function colonyEndText(deaths, formatTime) {
   return `${who} has died out. No ants, eggs or young were left ${when(death)}.${food} ${next}`;
 }
 
+/** The same with New nests on, when none of the nests is left. They ended at different times: the last one counts. */
+export function nestsEndText(deaths, formatTime) {
+  const end = formatTime(Math.max(...deaths.map((death) => death.tick)));
+  return `Every nest has died out. No ants, eggs or young were left by ${end}. The simulation has stopped.`;
+}
+
 /**
  * box, text, button: the notice. status: a live region that is always in the page. field: the canvas.
  * loop: one frame of the page. It asks for the next one with next().
@@ -74,8 +80,9 @@ export function createColonyEnd({
 
   function check(world, colonies, live = true, worldTick = undefined) {
     let known = worlds.get(world);
-    if (!known) worlds.set(world, (known = { born: [], deaths: [], stored: [], said: "" }));
+    if (!known) worlds.set(world, (known = { born: [], deaths: [], said: "" }));
     const deaths = [];
+    let nestsGone = false; // no nest is left in a world with New nests on
     for (let colony = 0; live && colony < colonies; colony++) {
       if (world.readStats(colony, stats) === 0) {
         // An empty place writes nothing (key 45). Another nest lives: the world goes on. None is left: it is over.
@@ -83,12 +90,11 @@ export function createColonyEnd({
           deaths.push(known.deaths[colony] ?? null);
           continue;
         }
+        nestsGone = true;
         stats.fill(0);
-        stats[STORED] = known.stored[colony] ?? 0;
         stats[TICK] = worldTick ?? 0;
       }
       const tick = Math.round(stats[TICK]);
-      known.stored[colony] = stats[STORED];
       if (!isDead(stats)) {
         known.born[colony] = true;
         known.deaths[colony] = null;
@@ -99,10 +105,10 @@ export function createColonyEnd({
       deaths.push(known.deaths[colony] ?? null);
     }
 
-    const message = colonyEndText(deaths, formatTime);
+    const over = deaths.length > 0 && deaths.every(Boolean);
+    const message = (nestsGone && over ? nestsEndText : colonyEndText)(deaths, formatTime);
     if (text.textContent !== message) text.textContent = message;
     box.hidden = !message;
-    const over = deaths.length > 0 && deaths.every(Boolean);
     button.hidden = !over;
     if (!message) status.textContent = "";
     else if (known.said !== message) status.textContent = known.said = message;
