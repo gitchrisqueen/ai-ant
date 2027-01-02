@@ -169,8 +169,8 @@ test("water is drawn in the full cells of the view only, in both views", () => {
   assert.equal(drawWater(ctx, water, { x: 80, y: 40, w: 30, h: 20 }, 4, "light", middle, atY), 2);
   assert.equal(ctx.calls.filter(([name]) => name === "fill").length, 1, "one path, so no cell darkens another");
   const { data: cells, count } = waterCells(water, middle, atY);
-  assert.equal(count, 3);
-  assert.deepEqual([...cells.subarray(0, 4)], [0.5, -0.5, 90.5, -50.5]);
+  assert.equal(count, 4, "three cells, and a point between the two that touch");
+  assert.deepEqual([...cells.subarray(0, 8)], [0.5, -0.5, 90.5, -50.5, 91, -50.5, 91.5, -50.5]);
 });
 
 const start = {

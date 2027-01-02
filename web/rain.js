@@ -210,8 +210,21 @@ export function createRainLayer() {
 export const WATER = { light: [62, 124, 178], dark: [84, 150, 208] };
 const WATER_ALPHA = 0.72;
 
+/** The full neighbours a full cell runs into, each pair once: right, down, and across a corner that is not full. */
+function runsInto(water, x, y) {
+  const full = (i, j) => i >= 0 && i < COLS && j < 128 && water[j * COLS + i] > 0;
+  const right = full(x + 1, y), down = full(x, y + 1), left = full(x - 1, y);
+  const to = [];
+  if (right) to.push([x + 1, y]);
+  if (down) to.push([x, y + 1]);
+  if (!right && !down && full(x + 1, y + 1)) to.push([x + 1, y + 1]);
+  if (!left && !down && full(x - 1, y + 1)) to.push([x - 1, y + 1]);
+  return to;
+}
+
 /**
- * The full cells in view, as one path, so that no two of them darken each other. `ctx` maps device pixels, `ppc`
+ * The full cells in view, as one path, so that no two of them darken each other: a round for each cell, and a
+ * band to each full neighbour, so that water reads as water and not as beads. `ctx` maps device pixels, `ppc`
  * of them to a cell; `atX` and `atY` say where the middle of a cell is drawn. Returns how many cells it drew.
  */
 export function drawWater(ctx, water, view, ppc, theme, atX, atY) {
@@ -228,6 +241,17 @@ export function drawWater(ctx, water, view, ppc, theme, atX, atY) {
       const cx = (atX(x, y) - view.x) * ppc, cy = (atY(x, y) - view.y) * ppc;
       ctx.moveTo(cx + r, cy);
       ctx.arc(cx, cy, r, 0, TAU);
+      for (const [i, j] of runsInto(water, x, y)) {
+        const ex = (atX(i, j) - view.x) * ppc, ey = (atY(i, j) - view.y) * ppc;
+        const long = Math.hypot(ex - cx, ey - cy) || 1;
+        // Turned the same way as the rounds. The other way round, the band would cut holes into them.
+        const nx = (-(ey - cy) / long) * r, ny = ((ex - cx) / long) * r;
+        ctx.moveTo(cx - nx, cy - ny);
+        ctx.lineTo(ex - nx, ey - ny);
+        ctx.lineTo(ex + nx, ey + ny);
+        ctx.lineTo(cx + nx, cy + ny);
+        ctx.closePath();
+      }
       n++;
     }
   }
@@ -235,8 +259,11 @@ export function drawWater(ctx, water, view, ppc, theme, atX, atY) {
   return n;
 }
 
-/** The middles of the full cells as x, -y pairs, for the 3D view. */
-export function waterCells(water, atX, atY, out = new Float32Array(CELLS * 2)) {
+/**
+ * Where the 3D view draws rounds of water, as x, -y pairs: the middle of each full cell, and the point halfway to
+ * each full neighbour, which closes the gap between the two.
+ */
+export function waterCells(water, atX, atY, out = new Float32Array(CELLS * 6)) {
   let count = 0;
   for (let i = 0; i < CELLS; i++) {
     if (!water[i]) continue;
@@ -244,6 +271,11 @@ export function waterCells(water, atX, atY, out = new Float32Array(CELLS * 2)) {
     out[count * 2] = atX(x, y);
     out[count * 2 + 1] = -atY(x, y);
     count++;
+    for (const [c, r] of runsInto(water, x, y)) {
+      out[count * 2] = (atX(x, y) + atX(c, r)) / 2;
+      out[count * 2 + 1] = -(atY(x, y) + atY(c, r)) / 2;
+      count++;
+    }
   }
   return { data: out, count };
 }
@@ -270,8 +302,8 @@ void main() {
 }`;
 
 /**
- * The 3D view's water: one instanced square per full cell. It is made when the first water shows. `draw` expects
- * blending on, and uploads only when `key` changed.
+ * The 3D view's water: one instanced round per point of waterCells. It is made when the first water shows, and
+ * uploads only when `key` changed.
  */
 export function createWaterPass(gl) {
   const compile = (type, source) => {
@@ -310,8 +342,8 @@ export function createWaterPass(gl) {
       gl.uniformMatrix4fv(mvp, false, matrix);
       gl.uniform1f(z, depth);
       const [r, g, b] = WATER[theme];
-      // The squares overlap: a higher alpha than on the flat picture would show the overlaps more
-      gl.uniform4f(colour, r / 255, g / 255, b / 255, 0.6);
+      // The rounds overlap, so they are not see-through. A little darker, as the flat picture is over dark tunnels.
+      gl.uniform4f(colour, r / 320, g / 320, b / 320, 1);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
     },
   };
