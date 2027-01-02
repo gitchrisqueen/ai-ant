@@ -18,7 +18,7 @@ priv fn sample_scent(w: World, plane_off: u64, x: f32, y: f32) -> f32 {
 }
 
 priv fn find_nearest_food(w: World, x: f32, y: f32, max_dist: f32) -> i32 {
-    if w.food_count == 0u32 && w.drop_count == 0u32 { return -1i32 }
+    if w.food_count == 0u32 && w.drop_count == 0u32 && w.cats.parts == 0u32 { return -1i32 }
     let gx0 = clamp_u32(x.to_u32() >> SPATIAL_SHIFT, 0u32, w.sw - 1u32)
     let gy0 = clamp_u32(y.to_u32() >> SPATIAL_SHIFT, 0u32, w.sh - 1u32)
     let min_gx = if gx0 > 0u32 { gx0 - 1u32 } else { 0u32 }
@@ -125,9 +125,26 @@ priv fn blocking_wall(w: World, ax: f32, ay: f32, bx: f32, by: f32, any: bool) -
     found
 }
 
-// True if the straight path a-b comes within WALL_SKIN of any wall.
+// True if the straight path a-b comes within WALL_SKIN of any wall or caterpillar body.
 priv fn path_blocked(w: World, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
-    blocking_wall(w, ax, ay, bx, by, true) >= 0i32
+    blocking_wall(w, ax, ay, bx, by, true) >= 0i32 || body_in_way(w, ax, ay, bx, by, WALL_SKIN)
+}
+
+// A wall or a body within `pad` of the point.
+priv fn solid_at(w: World, x: f32, y: f32, pad: f32) -> bool {
+    point_hits_wall(w, x, y, pad) >= 0i32 || body_in_way(w, x, y, x, y, pad)
+}
+
+// What the path a-b runs into, the nearest to a: (something, its middle). With `any`, the first will do.
+priv fn solid_block(w: World, ax: f32, ay: f32, bx: f32, by: f32, any: bool) -> (bool, f32, f32) {
+    let wi = blocking_wall(w, ax, ay, bx, by, any)
+    let (hit, qx, qy, gap) = body_hit(w, ax, ay, bx, by, WALL_SKIN, 0u32, any)
+    if wi < 0i32 { return (hit, qx, qy) }
+    let ti = wi.to_u64()
+    let dx = w.thing_x[ti] - ax
+    let dy = w.thing_y[ti] - ay
+    if hit && gap < (dx * dx + dy * dy).sqrt() - (w.thing_size[ti] + WALL_SKIN) { return (true, qx, qy) }
+    (true, w.thing_x[ti], w.thing_y[ti])
 }
 
 priv fn step_one_tick(mut w: World) {
@@ -135,6 +152,8 @@ priv fn step_one_tick(mut w: World) {
     spider_tick(mut w)
     // Then the rivals bite.
     war_tick(mut w)
+    // Then the caterpillars step or eat, before the ants walk.
+    cat_tick(mut w)
 
     if w.things_dirty {
         rebuild_thing_grids(mut w)
@@ -174,7 +193,9 @@ priv fn step_one_tick(mut w: World) {
     }
     let obs: [f32; 10] = [0.0f32; 10]
     let act: [f32; 3] = [0.0f32; 3]
-    let has_walls = w.wall_count > 0u32
+    // Walls or caterpillar bodies: something an ant walks round.
+    let has_walls = w.wall_count > 0u32 || w.cats.groups > 0u64
+    let has_bodies = w.cats.groups > 0u64
 
     // Asked once: a spider, or an ant still running from one.
     let spider_about = spider_active(w)
@@ -369,13 +390,13 @@ priv fn step_one_tick(mut w: World) {
             let wdx = if side > 0i8 { -hy } else { hy }
             let wdy = if side > 0i8 { hx } else { -hx }
 
-            if point_hits_wall(w, ax, ay, 3.0f32) >= 0i32 {
+            if solid_at(w, ax, ay, 3.0f32) {
                 // Wall directly ahead: steer cleanly away along chosen tangent side.
                 a_turn = -side_f
                 w.ant_wall_timer[i] = 35u8
                 wall_hugging = true
-            } else if point_hits_wall(w, x + wdx * 10.0f32, y + wdy * 10.0f32, 3.5f32) >= 0i32
-                || point_hits_wall(w, x + (hx + wdx) * 8.0f32, y + (hy + wdy) * 8.0f32, 3.5f32) >= 0i32
+            } else if solid_at(w, x + wdx * 10.0f32, y + wdy * 10.0f32, 3.5f32)
+                || solid_at(w, x + (hx + wdx) * 8.0f32, y + (hy + wdy) * 8.0f32, 3.5f32)
             {
                 // Wall is beside us: do not let nest/scent pull turn us back into the wall.
                 if a_turn * side_f > 0.0f32 {
@@ -434,12 +455,11 @@ priv fn step_one_tick(mut w: World) {
         ny = ey
         stuck = blocked
 
-        // A wall: take a shorter step the same way, or stay. A step is shorter than the flag margin,
+        // A wall or a body: take a shorter step the same way, or stay. A step is shorter than the flag margin,
         // so both ends unflagged means no wall is near.
-        if has_walls && (wall_cell_at(w, x, y) || wall_cell_at(w, nx, ny)) {
-            let wi = blocking_wall(w, x, y, nx, ny, turning)
-            if wi >= 0i32 {
-                let ti = wi.to_u64()
+        if has_walls && (has_bodies || wall_cell_at(w, x, y) || wall_cell_at(w, nx, ny)) {
+            let (met, mx, my) = solid_block(w, x, y, nx, ny, turning)
+            if met {
                 let sx = clamp_f32(x + nhx * step_d * 0.2f32, 2.0f32, w.w_f - 2.0f32)
                 let sy = clamp_f32(y + nhy * step_d * 0.2f32, 2.0f32, w.h_f - 2.0f32)
                 if path_blocked(w, x, y, sx, sy) {
@@ -453,8 +473,8 @@ priv fn step_one_tick(mut w: World) {
                 }
                 nx = sx
                 ny = sy
-                ux = x - w.thing_x[ti]
-                uy = y - w.thing_y[ti]
+                ux = x - mx
+                uy = y - my
                 let inv = 1.0f32 / (ux * ux + uy * uy).sqrt()
                 ux = ux * inv
                 uy = uy * inv
@@ -558,7 +578,7 @@ priv fn step_one_tick(mut w: World) {
         let fi = w.claim_food[c].to_u64()
         if w.thing_size[fi] >= 1.0f32 {
             w.thing_size[fi] -= 1.0f32
-            w.thing_radius[fi] = food_radius(w.thing_size[fi])
+            w.thing_radius[fi] = thing_food_radius(w, fi)
             if w.thing_size[fi] < 1.0f32 {
                 depleted = true
             }
@@ -624,6 +644,7 @@ priv fn step_one_tick(mut w: World) {
 
     dig_step(mut w)
     found_tick(mut w, temp_rate)
+    cat_age(mut w)
 
     w.tick += 1u32
 }
@@ -1111,6 +1132,11 @@ priv fn step_food_spawn(mut w: World) {
                     walled = true
                 }
             }
+        }
+        // Nor does food appear where a body lies.
+        if ok && body_in_way(w, fx, fy, fx, fy, 16.0f32) {
+            ok = false
+            walled = true
         }
         if ok {
             w.rng = world_rng_next(w.rng)

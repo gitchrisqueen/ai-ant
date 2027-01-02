@@ -172,6 +172,7 @@ priv fn spider_release(mut w: World, x: f32, y: f32) -> bool {
         let rr = w.thing_size[t] + WALL_SKIN
         if dx * dx + dy * dy < rr * rr { return false }
     }
+    if body_in_way(w, x, y, x, y, WALL_SKIN) { return false }
     w.spider.kind[s] = KIND_SPIDER
     w.spider.x[s] = x
     w.spider.y[s] = y
@@ -308,7 +309,7 @@ priv fn spider_path_free(w: World, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
             if px * px + py * py < rr * rr { return false }
         }
     }
-    true
+    !body_in_way(w, ax, ay, bx, by, WALL_SKIN)
 }
 
 // False, with nothing moved, if a wall forbids the step.

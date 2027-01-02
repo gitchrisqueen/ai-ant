@@ -178,6 +178,15 @@ export const SETTINGS = Object.freeze([
     works: ["meal-price"],
   },
   {
+    id: "caterpillar-every", term: "caterpillar-every", name: "Time between caterpillars", kind: "world", key: 49,
+    range: [0, 3600], start: 0, step: 1, outside: "refused", scope: WORLD, when: ANY,
+    set: ONLY_PROGRAM,
+    means: "The number of seconds between caterpillars that come on their own, at the edge of the field. "
+      + "It is a whole number. At 0, none comes.",
+    watch: "Count how often a caterpillar comes.",
+    works: ["caterpillar"],
+  },
+  {
     id: "war", term: "war", name: "Colonies at war", kind: "world", key: 40,
     range: [0, 1], choices: [0, 1], start: 0, step: 1, outside: "refused", scope: WORLD, when: ANY,
     controls: ["check-war"],
@@ -421,6 +430,16 @@ export const SETTINGS = Object.freeze([
       + "Its numbers are choices of the model.",
     watch: "Look at the nest it goes to, and read the text on the field.",
     works: ["spider-fight", "walking"],
+  },
+  {
+    id: "caterpillar", term: "caterpillar", name: "Caterpillar", kind: "tool", input: 11,
+    range: null, above: 0, start: null, scope: WORLD, when: ANY,
+    set: ONLY_PROGRAM,
+    means: "It eats the food on the field and grows. It lives 2 minutes. Then it leaves a body that holds the food "
+      + "it ate, which ants can carry home. Alive or dead, its body is a wall for ants. At most 4 are alive. "
+      + "Its numbers are choices of the model.",
+    watch: "Look at how ants walk round it, and what they do with the body.",
+    works: ["caterpillar-every"],
   },
   {
     id: "brush", term: "brush", name: "Brush size / food amount", kind: "tool",

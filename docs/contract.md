@@ -108,6 +108,7 @@ ant_set(handle: u64, colony: u32, key: u32, value: f32) -> bool
 ant_set_founder(handle: u64, colony: u32, genes: [f32]) -> bool
 ant_read_kinds(handle: u64, what: u32, mut out: [u8]) -> u32
 ant_read_harvest(handle: u64, colony: u32, mut out: [f32]) -> u32
+ant_read_caterpillars(handle: u64, mut out: [f32]) -> u32
 ant_hash(handle: u64) -> u64
 ```
 
@@ -116,17 +117,18 @@ ant_hash(handle: u64) -> u64
 - `ant_set_founder`: gives one colony's queen these 72 genes as all three of her sets, and makes the colony's starting ants her daughters. It works only before the first step. It returns false and changes nothing if the count is not 72 or a value is not finite. Values are clamped to each gene's range.
 - Unknown brain kinds make `ant_new` return 0. The first ants are generation 0. `ant_set` with key 8 returns false if both colonies together would pass `max_ants`.
 - Width and height must divide by 4, and `max_ants` is 1 to 20,000 and at least the number of colonies. Otherwise `ant_new` returns 0.
-- `ant_read_ants` and `ant_read_things` return how many whole records they wrote, and stop when the slice is full. A world holds at most 578 things: 256 walls, 256 food heaps, 64 dropped loads and one nest per colony. With key 45 there are up to 8 nests and at most 250 food heaps. Each kind has its own limit, so a full kind never stops another.
+- `ant_read_ants` and `ant_read_things` return how many whole records they wrote, and stop when the slice is full. A world holds at most 834 things: 256 walls, 256 food heaps, 64 dropped loads, 256 parts of dead caterpillars and one nest per colony. With key 45 there are up to 8 nests and at most 250 food heaps. Each kind has its own limit, so a full kind never stops another.
 - `ant_read_stats` and `ant_read_genes` return 1 for a full record, else 0.
 - `ant_read_queen` writes one colony's queen: set A, set B, then her mate's set M, 72 genes each, 216 floats. It returns 1 for a full record. The slice must hold at least 216 floats; a longer one gets the 216 and nothing past them. It returns 0 and writes nothing if the handle or colony is wrong, or the slice is shorter. `ant_read_field` returns the number of cells, or 0 if the slice is too short.
 - Every read returns 0 for a bad handle and never writes past the slice.
 
 - `ant_read_kinds`: the kinds of the heaps (`what` 0), in the order of `ant_read_things`, or of the carried loads (`what` 1), in the order of `ant_read_ants`. A byte reads 1 for kind 0, 2 for kind 1 and 0 for none, and all read 0 with key 38 off.
+- `ant_read_caterpillars`: 8 floats a caterpillar part (The caterpillar, below). It writes nothing for a world without caterpillars.
 - `ant_read_harvest`: one colony's 9 floats: stored food of kind 0 and of kind 1, loads picked up that were good and that harm, meals that were good and that harmed, living ants that a harmful meal has hurt, key 38, and a 0 that is not used. It returns 0 if the colony is not there or the slice is under 9.
 
 **Ant record, 8 floats:** x, y, heading in radians, state, colony, age 0 to 1, energy 0 to 1, id. States: 0 searching, 1 carrying, 2 inside the nest.
 
-**Thing record, 5 floats:** kind, x, y, size, colony. Kinds: 1 food, 2 wall, 3 nest. Colony is -1 for none, and -2 for food dropped by a dead ant.
+**Thing record, 5 floats:** kind, x, y, size, colony. Kinds: 1 food, 2 wall, 3 nest. Colony is -1 for none, -2 for food dropped by a dead ant, and -3 for a part of a dead caterpillar.
 
 **Sizes:** positions and radii are in world units. For walls and nests, size is the radius. For food, size is the amount left, and its radius is `2 * sqrt(amount)`, kept between 4 and 40. A heap holds at most 65,536, so taking one load is always exact in a 32-bit float; larger amounts are cut to that. A heap that falls below 1 disappears.
 
@@ -140,9 +142,9 @@ ant_hash(handle: u64) -> u64
 
 **Spiders killed:** if the slice holds 24 floats or more, stat 23 is the number of spiders the ants have killed in the world, the same for each colony.
 
-**Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). 7 add food of kind 0 and 8 add food of kind 1 (value is amount, only with key 38 on). Food below 1 is refused. A wall is refused while there are 256 walls, and food while there are 256 heaps.
+**Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). 7 add food of kind 0 and 8 add food of kind 1 (value is amount, only with key 38 on). 11 releases a caterpillar (The caterpillar, below). Food below 1 is refused. A wall is refused while there are 256 walls, and food while there are 256 heaps.
 
-**Walls:** an ant's path never enters or crosses a wall, whatever order ants or walls were added in, also between two walls and at the edge of the world. A wall that would overlap a nest is refused. A new wall pushes ants under it to the nearest free place. If there is none, the wall is refused.
+**Walls:** an ant's path never enters or crosses a wall, whatever order ants or walls were added in, also between two walls and at the edge of the world. A wall that would overlap a nest or a caterpillar body is refused. A new wall pushes ants under it to the nearest free place. If there is none, the wall is refused.
 
 **Turning:** an edge or a wall never makes an ant's heading jump. In one tick the ant turns by at most its turn rate (gene 3: 0.05 to 0.29 radians) plus its wander (gene 4: 0.04 to 0.24). The same limit holds in open ground, at the edge of the map, at a wall and in a corner.
 
@@ -179,6 +181,7 @@ The JavaScript stand-in does not follow this rule: its ants still turn in one ti
 | 38 | Two harvests, whole world, at any time, default 0: one food. At 1 food of kind 0 harms, at 2 kind 1 harms, at 3 neither does (Two harvests, below) | 0, 1, 2, 3 |
 | 39 | Reserved. No engine takes it | none |
 | 40 | War between the two colonies, whole world, at any time, default 0: peace (War, below) | 0, 1 |
+| 49 | Seconds between caterpillars that come by themselves, whole world, at any time, default 0: never (The caterpillar, below) | 0 to 3600, whole |
 | 45 | New colonies (Founding, below), whole world, at any time, default 0: off; 2: a nest splits and a queen leaves with workers | 0, 2 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
@@ -249,6 +252,8 @@ Cells dug are always the grains in the heaps, carried away and in jaws together.
 
 ## One tick, in this order
 
+Before step 1 the spiders move, then rivals bite, then each living caterpillar steps or eats (The caterpillar, below). After step 5 every living caterpillar is a tick older, and one that is 3,600 ticks old dies.
+
 1. Each ant senses the scent field as the last tick left it, then decides and moves.
 2. Pick-up and delivery, after every ant has moved. If more ants reach a heap than it has loads, a seeded draw decides who gets one, so neither colony has an edge. The draw must not depend on the order in which ants were added. A load is a whole unit: a heap with less than 1 gives nothing. The ant turns around, its scent freshness goes back to 1, and it lays its new scent in this same tick. Under key 31 a carrier at its nest does not deliver here: it waits to get in.
 3. Searching ants lay **home scent**. Carrying ants lay **food scent**. Each goes only into its own colony's field. The amount is output 2 × gene 5 × key 6 × freshness. Freshness is 1 at the nest or food and fades as the ant walks away, so scent is strongest near its source.
@@ -274,7 +279,7 @@ These are prototype numbers, not biology. Research will replace them. The engine
 
 **New food:** key 2 adds a heap while there are fewer than 16. It tries six places. If none is free and the world has walls in the way, it tries again on the next tick.
 
-**Food count:** food leaves the world only by being eaten, erased, lost with a dead ant when its load cannot be dropped (64 dropped loads already), or as the last part of a heap below 1. Nothing else creates or destroys it.
+**Food count:** heaps (dead caterpillar parts among them), carried loads, stores and the food inside living caterpillars make up all the food. Food leaves the world only by being eaten by ants, erased (a heap, or a living caterpillar with what it ate), lost with a dead ant when its load cannot be dropped (64 dropped loads already), or as the last part of a heap below 1. Nothing else creates or destroys it.
 
 **Colony extinction:** a colony has died out when it has no adults and no brood.
 
@@ -456,6 +461,71 @@ Step 1 of [defence.md](defence.md), made smaller. It lives in `core/spider.blood
 - Killed, it is gone and leaves nothing. It also vanishes after 8 ants, after 90 s, or when under 35% health with under 6 holders.
 - With key 31 at 1 the ants the spider leaves alone are exactly those inside the nest (On foot, under Digging): it does not sense, strike or count them, they do not sense, bite or react to it, and an ant of state nest that is still outside is fair game. With key 31 at 0 it leaves alone the ants whose state is nest, as before.
 - A spider draws its random numbers from its own stream. `ant_hash` covers the spiders, key 13, and each ant's target, fright and mood once a spider has been released, or while key 13 is 0. Otherwise the hash is that of an engine without spiders: setting key 13 to 0 and back before the first step changes nothing. While key 34, 35 or 36 is not at its default, `ant_hash` also covers the three and the spiders' stream. It also does so once key 35 is set after the first step, and then covers that tick. Otherwise, with all three at default, the hash is that of an engine without them.
+
+## The caterpillar
+
+It lives in `core/caterpillar.blood`. With none ever released and key 49 at 0, nothing here runs and `ant_hash` is
+that of an engine without it. The rule is ours. Its numbers are choices, not biology.
+
+**Coming.**
+
+- Visitor input `kind` 11 releases one at x, y (the value only has to be above 0). It has 4 parts. Its tail lies
+  straight behind its head. It faces the nearest heap, or else the middle, or the next of 8 directions with room.
+- It is refused when 4 are alive, when there is no room for its parts, and when a part would be inside or touching a
+  wall or another body, or within 36 units of a nest (24, its radius and 6 more). It is also refused when the dead
+  parts on the field leave no room for it to die: 256 parts, less 28 for each living one.
+- Key 49, whole seconds from 0 to 3600, at any time: one comes by itself every that many seconds, counted from when
+  the key was set. It comes in at an edge, facing inward, with its tail at the edge. A place with no room is drawn
+  again, at most 8 times, then the visit is skipped.
+
+**Living.**
+
+- The head walks 0.5 units a tick towards the nearest food heap on the field. Dropped loads count, dead caterpillars
+  do not. Of two equally near, the smaller x, then y, then size decides. With no food it wanders. It draws random
+  numbers from its own stream.
+- It turns by at most 0.08 radians a step. Stopped, it turns 0.2 radians a tick to one side until it can step, then
+  walks straight on for 30 ticks.
+- Within 1 unit of touching a heap it eats 1 load every 15 ticks.
+- It has 4 parts and one more for every 6 loads eaten, at most 28. Parts are circles of radius 6, 8 units apart along
+  the path of the head. A new part appears at the tail: until the body has walked that long, it lies on the end.
+- It lives 3,600 ticks (2 minutes), moving or not. It does not eat in the tick it dies.
+
+**Dying.**
+
+- It dies where it lies. Its food is split into whole loads over its parts as evenly as possible. A part with no load
+  is gone at once.
+- With key 38 on, each dead part is of one kind, and the loads of each kind are split over the parts of that kind.
+- A dead part is a food thing of colony -3 in `ant_read_things`. Its size is its loads. Its radius stays 6. It does
+  not count against the 256 heaps or the 16 at which new food stops. An ant next to it takes a load without entering
+  it. An empty part is gone, and the way is open.
+
+**A wall for all that walks.**
+
+- Alive or dead, a body blocks ants, walking queens and their parties, spiders, beetles and other caterpillars. Nothing
+  bites through it. An ant senses it as a wall and steers round it. It does not stop scent.
+- A living body blocks as a tube of radius 6.25 along the head's path. The part circles lie inside it. So only the
+  head ever covers new ground.
+- The head never moves onto an ant. Ants in its way are pushed to the nearest free place they can reach in a straight
+  line. If one can't be moved, the head waits and turns. It never enters a wall, a body, its own body behind the
+  nearest 24 units, a spider, or the 36 units round a nest.
+- A wall over a body is refused. A spider is not released into one. New food does not appear at one. A new nest is not
+  dug where one is in the way.
+- The erase tool removes dead parts like food, and a living caterpillar whole when it touches any part. Removing ants
+  does nothing to it.
+
+**Reads.** `ant_read_caterpillars(handle: u64, mut out: [f32]) -> u32` writes 8 floats a part, head first, one
+caterpillar after the other, and returns how many whole records it wrote:
+
+1. The caterpillar's number. It starts at 1 and stays for its life and as a body.
+2. The part, 0 for the head.
+3. x.
+4. y.
+5. The radius.
+6. The state: 0 alive, 1 dead.
+7. The food. Alive, the head holds all it has eaten and the other parts 0. Dead, what is left in that part.
+8. The share of its life lived, 0 to 1.
+
+**Hash.** Once one has been released, or key 49 has been set, `ant_hash` covers all of the above.
 
 ## Page
 

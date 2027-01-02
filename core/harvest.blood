@@ -84,6 +84,10 @@ priv fn harvest_open_books(mut w: World) {
     for i in 0u64..w.alive.to_u64() {
         if w.ant_state[i] == STATE_CARRY && w.harvest.load[i] == 1u8 { added += 1.0f64 }
     }
+    // What living caterpillars have eaten is not eaten by the ants: it comes back as their bodies.
+    for c in 0u64..CATS {
+        if w.cats.number[c] != 0u32 { added += w.cats.eaten1[c].to_f64() }
+    }
     w.harvest.added1 = if w.harvest.mode == 0u8 { 0.0f64 } else { added }
     w.harvest.eaten1 = 0.0f64
     w.harvest.lost1 = 0.0f64

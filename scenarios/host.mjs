@@ -8,7 +8,9 @@ export const THING_STRIDE = 5;
 export const MAX_WALLS = 256;
 export const MAX_HEAPS = 256;
 export const MAX_DROPS = 64;
-export const MAX_THINGS = MAX_WALLS + MAX_HEAPS + MAX_DROPS + 2;
+// Parts of dead caterpillars: food things of colony -3.
+export const MAX_BODY_PARTS = 256;
+export const MAX_THINGS = MAX_WALLS + MAX_HEAPS + MAX_DROPS + MAX_BODY_PARTS + 2;
 // The nest of one colony: rows of bytes from the top, and 5 floats per ant in it.
 export const NEST_COLS = 192;
 export const NEST_ROWS = 128;
@@ -16,6 +18,9 @@ export const NEST_ANT_STRIDE = 5;
 // One predator: kind, x, y, heading, health 0 to 1, state, holders, eaten.
 export const CREATURE_STRIDE = 8;
 export const SPAWN_SPIDER = 6;
+// One part of a caterpillar: number, part, x, y, radius, state, food, share of its life.
+export const CATERPILLAR_STRIDE = 8;
+export const SPAWN_CATERPILLAR = 11;
 // 7, 8 and 9 are kept for the food kinds of the two harvests (key 38).
 export const SPAWN_BEETLE = 10;
 export const STATS_LEN = 20;
@@ -508,6 +513,13 @@ function openInstance(mod) {
         }
         return count;
       },
+
+      // Not there at all in an engine without caterpillars.
+      ...(typeof e.ant_read_caterpillars === "function" && {
+        readCaterpillars(f32) {
+          return readRecords("ant_read_caterpillars", f32, CATERPILLAR_STRIDE);
+        },
+      }),
 
       // Spiders the ants have killed in this world: stats slot 23. 0 from an engine without it.
       readSpiderKills() {
