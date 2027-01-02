@@ -26,7 +26,7 @@ tuning. It runs three worlds for each seed:
 
 - `plain`: the default colony for 10 minutes, without and with a caterpillar every 3 minutes.
 - `closed`: no new food, six more heaps of 200 and a caterpillar every 30 s, for 5 minutes. All food is then countable.
-- `body`: one heap of 400 next to the nest and one caterpillar at it, for 10 minutes.
+- `body`: one heap of 2,500 next to the nest and one caterpillar at it, for 10 minutes.
 
 A step crosses a body if it goes into a part from outside it, or over the line from one part to the next.
 
@@ -39,8 +39,8 @@ node docs/research/caterpillar-run.mjs --report part.jsonl --write
 ## Result
 
 Engine built from this change, module SHA-256
-`9e7695d9911b1bbdaea02fa1f53425e8fbb042a63cdd5b10508ec0d438fc5b76`, seeds 301 to 320
-([`caterpillar.txt`](caterpillar.txt)).
+`82ced96e831a5e0e3466fc893c7b97353927667c67193a3894c9f2d13f1cc9a0`, seeds 301 to 320
+([`caterpillar.txt`](caterpillar.txt)). An earlier build, from before the fixes of issues 232 and 240, gave the same numbers.
 
 | Line | Result | Numbers |
 |---|---|---|
@@ -55,6 +55,8 @@ Engine built from this change, module SHA-256
 
 Line 7: the existing Blood tests pass unchanged. In five set-ups (walls, spider and beetle; two harvests; digging and
 visits; war; new nests) `ant_hash` equalled that of the module built from `main` at `3ff8092`.
+With the module of `main` at `03a5766`, 128 worlds of 7,200 ticks gave 30,720 equal hashes out of 30,720, without a
+caterpillar in any of them.
 
 Line 8: a Blood test runs one seed and input list twice and compares the hashes. Also, the 60 runs on the test seeds
 were done twice, before and after a speed-up that changes no result, and all 60 rows were alike.
@@ -70,8 +72,9 @@ were done twice, before and after a speed-up that changes no result, and all 60 
 | 2 | 1,134, 1,133 | 0.474 | 0.490 | 3.3% |
 | 3 | 818, 818 | 0.447 | 0.453 | 1.3% |
 
-Over the three seeds: 4.7% more. Measured on a shared Linux server, the fastest of 5 runs each. The first version cost
-18.7% on seed 1. Most of that went with a cheap box test for each piece of a body before the exact one.
+Over the three seeds: 4.7% more on a shared Linux server and 6.3% more on a MacBook Pro (MacBookPro15,1), the fastest
+of 5 runs each. The first version cost 18.7% on seed 1. Most of that went with a cheap box test for each piece of a
+body before the exact one.
 
 ## Tuning
 
@@ -88,4 +91,3 @@ emptied it early and died far from the nest (487 units on seed 101), so line 4 w
 - "The way opens" means that an ant stood within 3 units of where a part had been, once the whole body was gone.
 - Line 1 looks at the ants once a tick.
 - The behaviour scenarios on 10 seeds were not run for this note. CI runs them.
-- The web page has no button and no drawing for caterpillars yet.
