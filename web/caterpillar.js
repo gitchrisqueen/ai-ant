@@ -21,45 +21,45 @@ export const LIVING_CATERPILLARS = Object.freeze({ on: true, every: 180 });
 
 const PALETTES = Object.freeze({
   light: Object.freeze({
-    body: "#679647",
-    bodyLight: "#92BF6E",
-    bodyDark: "#456B2C",
-    stripe: "#B6D98E",
-    head: "#3A5A23",
-    headHi: "#5A823B",
-    headDark: "#243A15",
-    outline: "#253A16",
-    leg: "#365220",
-    halo: "#EFE7D8",
+    body: "#6E9D4D",
+    bodyLight: "#98C473",
+    bodyDark: "#4B7230",
+    stripe: "rgba(205, 232, 165, 0.72)",
+    head: "#385622",
+    headHi: "#5B843B",
+    headDark: "#223613",
+    outline: "#283E18",
+    leg: "#395522",
+    halo: "rgba(239, 231, 216, 0.65)",
     eye: "#14200C",
     glint: "#EEF7E0",
-    shadow: "rgba(36, 33, 27, 0.17)",
-    deadBody: "#8E7E6C",
-    deadInner: "#A89884",
-    deadHead: "#665848",
-    deadRim: "#534638",
-    deadCrease: "rgba(66, 54, 42, 0.45)",
+    shadow: "rgba(36, 33, 27, 0.16)",
+    deadBody: "#92826F",
+    deadInner: "#7D6F5E",
+    deadHead: "#6B5D4D",
+    deadRim: "#4F4336",
+    deadCrease: "rgba(62, 51, 39, 0.52)",
     deadLeg: "#645647",
   }),
   dark: Object.freeze({
-    body: "#72A850",
-    bodyLight: "#9FD27A",
-    bodyDark: "#4A7431",
-    stripe: "#BCE396",
-    head: "#4E7A34",
-    headHi: "#72A350",
-    headDark: "#31501E",
-    outline: "#1D3111",
-    leg: "#95C970",
-    halo: "#151815",
+    body: "#75AC52",
+    bodyLight: "#A2D47E",
+    bodyDark: "#4C7732",
+    stripe: "rgba(208, 238, 174, 0.68)",
+    head: "#4A7530",
+    headHi: "#70A24E",
+    headDark: "#2E4D1B",
+    outline: "#223815",
+    leg: "#8FC26B",
+    halo: "rgba(21, 24, 21, 0.65)",
     eye: "#0F190A",
     glint: "#EDF8DF",
-    shadow: "rgba(0, 0, 0, 0.36)",
-    deadBody: "#827566",
-    deadInner: "#9B8E7E",
-    deadHead: "#675B4E",
-    deadRim: "#3B332A",
-    deadCrease: "rgba(44, 37, 30, 0.55)",
+    shadow: "rgba(0, 0, 0, 0.34)",
+    deadBody: "#8C7F6E",
+    deadInner: "#75695A",
+    deadHead: "#6C6051",
+    deadRim: "#3C342B",
+    deadCrease: "rgba(42, 35, 28, 0.58)",
     deadLeg: "#928575",
   }),
 });
@@ -451,28 +451,36 @@ function drawLivingBody(ctx, body, parts, walked, pal, { pixel, k, reducedMotion
     ctx.fill();
   }
 
-  // 2. Small legs under the body segments (thoracic legs near front, stubby prolegs further back).
+  // 2. Small curved legs under the body segments (thoracic legs near front, stubby prolegs further back).
   ctx.lineCap = "round";
+  ctx.lineJoin = "round";
   ctx.beginPath();
   for (let i = 1; i < n; i++) {
     const { x, y, r } = pos[i];
     const a = angles[i];
     const cos = Math.cos(a), sin = Math.sin(a);
-    const swing = reducedMotion || !(walked > 0) ? 0 : Math.cos(walked * 0.55 - i * 0.85) * r * 0.34;
-    const reach = i <= 3 ? r * 1.44 : r * 1.28;
-    const forward = i <= 3 ? r * 0.28 : 0;
+    const swing = reducedMotion || !(walked > 0) ? 0 : Math.cos(walked * 0.55 - i * 0.85) * r * 0.32;
+    const thoracic = i <= 3;
+    const midOut = thoracic ? r * 1.12 : r * 1.02;
+    const tipOut = thoracic ? r * 1.38 : r * 1.2;
+    const midFwd = thoracic ? r * 0.2 : -r * 0.04;
+    const tipFwd = thoracic ? r * 0.42 : -r * 0.12;
     for (const side of [-1, 1]) {
+      const s = swing * side;
       const hx = x - sin * side * r * 0.55;
       const hy = y + cos * side * r * 0.55;
-      const fx = x + cos * (forward + swing * side) - sin * side * reach;
-      const fy = y + sin * (forward + swing * side) + cos * side * reach;
+      const mx = x + cos * (midFwd + s * 0.5) - sin * side * midOut;
+      const my = y + sin * (midFwd + s * 0.5) + cos * side * midOut;
+      const fx = x + cos * (tipFwd + s) - sin * side * tipOut;
+      const fy = y + sin * (tipFwd + s) + cos * side * tipOut;
       ctx.moveTo(hx, hy);
+      ctx.lineTo(mx, my);
       ctx.lineTo(fx, fy);
     }
   }
-  const legW = Math.max(pos[0].r * 0.2, pixel * 1.1);
+  const legW = Math.max(pos[0].r * 0.18, pixel * 1.0);
   ctx.strokeStyle = pal.halo;
-  ctx.lineWidth = legW + pixel * 1.1;
+  ctx.lineWidth = legW + pixel * 0.7;
   ctx.stroke();
   ctx.strokeStyle = pal.leg;
   ctx.lineWidth = legW;
@@ -481,29 +489,29 @@ function drawLivingBody(ctx, body, parts, walked, pal, { pixel, k, reducedMotion
   // 3. Soft green overlapping segments from tail to neck.
   for (let i = n - 1; i >= 1; i--) {
     const { x, y, r } = pos[i];
-    const taper = i === n - 1 ? 0.84 : i === n - 2 && n > 4 ? 0.93 : 1;
+    const taper = i === n - 1 ? 0.82 : i === n - 2 && n > 4 ? 0.92 : 1;
     const w = segmentWave(walked, i, reducedMotion);
-    const rx = r * taper * (1.08 - 0.08 * w);
+    const rx = r * taper * (1.13 - 0.08 * w);
     const ry = r * taper * (0.98 + 0.09 * w);
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angles[i]);
 
-    const grad = ctx.createRadialGradient(-rx * 0.22, -ry * 0.28, ry * 0.1, 0, 0, Math.max(rx, ry) * 1.05);
+    const grad = ctx.createRadialGradient(-rx * 0.18, -ry * 0.25, ry * 0.08, 0, 0, Math.max(rx, ry) * 1.08);
     grad.addColorStop(0, pal.bodyLight);
-    grad.addColorStop(0.62, pal.body);
+    grad.addColorStop(0.65, pal.body);
     grad.addColorStop(1, pal.bodyDark);
     ctx.beginPath();
     ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
     ctx.fillStyle = grad;
     ctx.fill();
     ctx.strokeStyle = pal.outline;
-    ctx.lineWidth = Math.max(r * 0.13, pixel * 0.85);
+    ctx.lineWidth = Math.max(r * 0.1, pixel * 0.8);
     ctx.stroke();
 
-    // Soft dorsal stripe/spot along the back.
+    // Soft dorsal stripe along the back so adjacent rings read as one plump caterpillar.
     ctx.beginPath();
-    ctx.ellipse(0, -ry * 0.1, rx * 0.45, ry * 0.24, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -ry * 0.08, rx * 0.52, ry * 0.2, 0, 0, Math.PI * 2);
     ctx.fillStyle = pal.stripe;
     ctx.fill();
 
@@ -512,7 +520,7 @@ function drawLivingBody(ctx, body, parts, walked, pal, { pixel, k, reducedMotion
       ctx.fillStyle = pal.outline;
       for (const side of [-1, 1]) {
         ctx.beginPath();
-        ctx.arc(0, side * ry * 0.62, r * 0.08, 0, Math.PI * 2);
+        ctx.arc(0, side * ry * 0.62, r * 0.075, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -577,7 +585,7 @@ function traceBittenOval(ctx, rx, ry, ratio, id, index) {
     return;
   }
   const bites = ratio < 0.45 ? 3 : ratio < 0.72 ? 2 : 1;
-  const depth = (1 - ratio) * 0.48;
+  const depth = (1 - ratio) * 0.56;
   const centers = [];
   for (let b = 0; b < bites; b++) {
     centers.push(hash01(id, index, b + 3) * Math.PI * 2);
@@ -589,7 +597,7 @@ function traceBittenOval(ctx, rx, ry, ratio, id, index) {
     for (const c of centers) {
       let diff = Math.abs(a - c);
       if (diff > Math.PI) diff = Math.PI * 2 - diff;
-      if (diff < 0.52) notch = Math.max(notch, Math.cos((diff / 0.52) * Math.PI * 0.5) * depth);
+      if (diff < 0.58) notch = Math.max(notch, Math.cos((diff / 0.58) * Math.PI * 0.5) * depth);
     }
     const scale = 1 - notch;
     const x = Math.cos(a) * rx * scale;
@@ -666,10 +674,10 @@ function drawDeadBody(ctx, body, peakFood, pal, { pixel, k }) {
     ctx.lineWidth = Math.max(r * 0.14, pixel * 0.9);
     ctx.stroke();
 
-    // Matte sunken centre so the dead body reads flat, never rounded or glossy like food grains or rock walls.
-    if (!isHead && ratio > 0.35) {
+    // Matte sunken hollow so the dead body reads flat and deflated, never pillowy or glossy.
+    if (!isHead && ratio > 0.4) {
       ctx.beginPath();
-      ctx.ellipse(0, 0, rx * 0.56, ry * 0.44, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, rx * 0.46, ry * 0.34, 0, 0, Math.PI * 2);
       ctx.fillStyle = pal.deadInner;
       ctx.fill();
     }
