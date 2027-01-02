@@ -1,0 +1,150 @@
+namespace antcore
+
+// The walk of a new queen (docs/contract.md, "Founding"). Most tests move only her, tick by tick.
+
+// A world whose daughter queen in slot 1 is about to start her walk.
+priv fn walking(width: u32, height: u32) -> Option<World> {
+    let .Some(w) = world_new(7u32, width, height, 2000u32, 1u32, 0u32, 0u32) else { return .None }
+    let ok = apply_set(mut w, 0u32, 45u32, 2.0f32) && apply_set(mut w, 0u32, 8u32, 400.0f32)
+    if !ok { return .None }
+    w.food_stored[0] = 500.0f64
+    w.food_added += 300.0f64
+    w.found.round[0] = 0u32
+    step_one_tick(mut w)
+    w.found.raising[0] = 1u32
+    step_one_tick(mut w)
+    if w.found.queen[1] != QUEEN_WALKING { return .None }
+    .Some(move w)
+}
+
+// Walks her until `ticks` of the walk have passed or she has dug in. Returns the ticks walked.
+priv fn walk_for(mut w: World, ticks: u32) -> u32 {
+    let since = 0u32
+    while w.found.queen[1] == QUEEN_WALKING && w.tick - w.found.walk_start[1] + 1u32 <= ticks {
+        w.tick += 1u32
+        since = w.tick - w.found.walk_start[1]
+        walk_queen(mut w, 1u64, 1.0f32)
+    }
+    since
+}
+
+priv fn apart_from(w: World, o: u64) -> f32 {
+    let dx = w.nest_x[1] - w.nest_x[o]
+    let dy = w.nest_y[1] - w.nest_y[o]
+    (dx * dx + dy * dy).sqrt()
+}
+
+priv fn no_food(mut w: World) {
+    for t in 0u64..w.thing_count.to_u64() {
+        if w.thing_kind[t] == THING_FOOD { w.thing_size[t] = 0.0f32 }
+    }
+}
+
+test "walk: with scent everywhere she digs between 30 and 32 s, and not before" {
+    let .Some(w) = walking(1024u32, 640u32) else {
+        assert false
+        return
+    }
+    for i in 0u64..w.field.len() {
+        w.field[i] = 1.0f32
+    }
+    let _ = walk_for(mut w, 899u32)
+    assert w.found.queen[1] == QUEEN_WALKING && w.found.spots[1] == 0u32
+    let since = walk_for(mut w, 1800u32)
+    assert w.found.queen[1] == QUEEN_LAYING
+    assert since >= 900u32 && since <= 960u32
+    assert apart_from(w, 0u64) >= 200.0f32
+}
+
+test "walk: with no place 200 from every nest she digs from 45 s, 100 or more away" {
+    let .Some(w) = walking(512u32, 320u32) else {
+        assert false
+        return
+    }
+    // Two nests, so placed that every place off the edges is within 200 of one of them.
+    w.nest_x[0] = 140.0f32
+    w.nest_y[0] = 160.0f32
+    w.found.used[2] = true
+    w.found.queen[2] = QUEEN_LAYING
+    w.nest_x[2] = 372.0f32
+    w.nest_y[2] = 160.0f32
+    let _ = walk_for(mut w, 1349u32)
+    assert w.found.queen[1] == QUEEN_WALKING
+    let since = walk_for(mut w, 1800u32)
+    assert w.found.queen[1] == QUEEN_LAYING
+    assert since >= 1350u32 && since < 1800u32
+    assert apart_from(w, 0u64) >= 100.0f32 && apart_from(w, 2u64) >= 100.0f32
+}
+
+test "walk: penned in by walls she digs at 60 s where she stands, and no wall overlaps the nest" {
+    let .Some(w) = walking(1024u32, 640u32) else {
+        assert false
+        return
+    }
+    let _ = walk_for(mut w, 200u32)
+    assert pen(mut w, w.found.qx[1], w.found.qy[1]) == 24u32
+    rebuild_thing_grids(mut w)
+    let _ = walk_for(mut w, 1799u32)
+    assert w.found.queen[1] == QUEEN_WALKING
+    let since = walk_for(mut w, 1800u32)
+    assert w.found.queen[1] == QUEEN_LAYING && since == 1800u32
+    assert w.nest_x[1] == w.found.qx[1] && w.nest_y[1] == w.found.qy[1]
+    assert walls_over(w, 1u64) == 0u32
+}
+
+test "walk: in an open world she digs at the third good place" {
+    let .Some(w) = walking(1024u32, 640u32) else {
+        assert false
+        return
+    }
+    no_food(mut w)
+    let since = walk_for(mut w, 1800u32)
+    assert w.found.queen[1] == QUEEN_LAYING && since < 900u32
+    assert w.found.spots[1] == 3u32
+}
+
+test "walk: in an open world she digs at the first good place with food near" {
+    let .Some(w) = walking(1024u32, 640u32) else {
+        assert false
+        return
+    }
+    no_food(mut w)
+    assert add_thing(mut w, THING_FOOD, 20.0f32, 20.0f32, 50.0f32, -1i8)
+    let heap = w.thing_count.to_u64() - 1u64
+    // The heap goes where she goes.
+    while w.found.queen[1] == QUEEN_WALKING {
+        w.thing_x[heap] = w.found.qx[1]
+        w.thing_y[heap] = w.found.qy[1]
+        w.tick += 1u32
+        walk_queen(mut w, 1u64, 1.0f32)
+    }
+    assert w.found.spots[1] == 1u32 && w.tick - w.found.walk_start[1] < 900u32
+}
+
+test "walk: she still digs when her mother's nest is gone" {
+    let .Some(w) = walking(1024u32, 640u32) else {
+        assert false
+        return
+    }
+    let _ = walk_for(mut w, 200u32)
+    end_colony(mut w, 0u64)
+    let _ = walk_for(mut w, 1800u32)
+    assert w.found.used[1] && w.found.queen[1] == QUEEN_LAYING
+}
+
+test "walk: food still adds up over a walk of the full 60 s" {
+    let .Some(w) = walking(1024u32, 640u32) else {
+        assert false
+        return
+    }
+    for _ in 0u32..200u32 { step_one_tick(mut w) }
+    assert pen(mut w, w.found.qx[1], w.found.qy[1]) == 24u32
+    rebuild_thing_grids(mut w)
+    for _ in 0u32..1700u32 {
+        step_one_tick(mut w)
+        if w.found.queen[1] != QUEEN_WALKING { break }
+    }
+    assert w.found.used[1] && w.found.queen[1] == QUEEN_LAYING
+    assert w.found.dug_in[1] - w.found.walk_start[1] == 1800u32
+    assert food_gap(w) < 0.01f64
+}
