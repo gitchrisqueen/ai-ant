@@ -46,6 +46,7 @@
   "Delivered": "Loads of food the colony’s ants have brought into the nest since this world started. It only goes up.",
   "Stored": "Units of food in the nest now. Adults and larvae eat from it, and the queen lays faster when there is more.",
   "Food in the nest": "When the ants dig, every unit of stored food is a seed in a cell of the nest, at most 8 to a cell. Ants walk each load down to a cell with room. When there is none they keep searching, and the colony has to dig.",
+  "Nest circle": "The circle on the field shows how far the nest tunnels reach. Its dark middle is the opening.",
   "Gen (avg/max)": "Generation: the average of living adults, then the highest ever hatched. With one queen every ant is 0, so the page hides it. In the JavaScript stand-in workers breed, and it is shown once it is above 0.",
   "Colony A tuning (foragers, scent, brood)": "Three settings for colony A only: how many ants go out, how strong their scent is, and how much food the larvae get.",
   "Share outside nest": "The share of living adults the colony tries to keep out looking for food, from 0 to 1. A tired ant rests only when it happens to reach the nest.",

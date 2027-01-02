@@ -9,6 +9,7 @@ import {
   FIELD_H,
   ANT_STRIDE,
   THING_STRIDE,
+  COLONY_SLOTS,
   STATS_LEN,
   GENES_LEN,
   MAX_HEAPS,
@@ -66,6 +67,7 @@ import { mountRounds } from "./arena-rounds.js";
 import { GENE_LABELS, drawPopulationChart, createKinds, drawRecoveryChart } from "./charts.js";
 import { createNestView } from "./nest.js";
 import { createHarvest, harvestKeys, SECOND_FOOD } from "./harvest.js";
+import { findNestPosition, isFighting, markInside, readNestReaches, stepNestReaches } from "./surface.js";
 import { usage } from "./usage.js";
 
 const TICK_MS = 1000 / 30;
@@ -191,7 +193,7 @@ async function boot() {
     showRenderer();
     if (typeof updateNest === "function") updateNest(true);
     colonyEnd?.redraw();
-  }, { layers: (c) => [createCaterpillarLayer(c)] });
+  });
   showRenderer();
 
   // Simulation settings
@@ -240,6 +242,10 @@ async function boot() {
   };
 
   // Frame-time instrumentation
+  const targetReaches = new Float32Array(COLONY_SLOTS);
+  const drawnReaches = new Float32Array(COLONY_SLOTS);
+  let reachEpoch = -1;
+  let insideFlags = new Uint8Array(0); // 1 for an ant inside its nest, marked at each copy
   const perf = {
     frameTimes: [],
     rafDeltas: [],
@@ -407,6 +413,11 @@ async function boot() {
     if (!w) return;
     state.lastAntCount = w.readAnts(antsBuf);
     state.lastThingCount = w.readThings(thingsBuf);
+    readNestReaches(w, thingsBuf, state.lastThingCount, targetReaches);
+    if (state.worldEpoch !== reachEpoch) {
+      reachEpoch = state.worldEpoch;
+      stepNestReaches(drawnReaches, targetReaches, 0, true, true);
+    }
     state.colonyRows = readColonies(w);
     if (state.colonyRows) state.nestsEpoch = state.worldEpoch;
     // Hidden scent channels are not copied.
@@ -423,6 +434,12 @@ async function boot() {
     state.nestScent = readNestScent(w, state.colonyRows, food, home);
     spiders.sync(w, state.worldTick);
     fights.sync(w);
+    if (insideFlags.length < state.lastAntCount) insideFlags = new Uint8Array(state.lastAntCount * 2);
+    const fighting = fights.view(w);
+    markInside(
+      antsBuf, state.lastAntCount, thingsBuf, state.lastThingCount,
+      fighting?.moods, fighting?.moodCount ?? 0, insideFlags,
+    );
     caterpillars.sync(w, state.worldTick, focusPoint());
     rain.sync(w, state.colonyRows?.map((nest) => nest.slot) ?? (state.colonies === 2 ? [0, 1] : [0]));
     familyPanel.sample(w, state.worldTick, state.colonyRows);
@@ -645,10 +662,17 @@ async function boot() {
       stats1,
       antsBuf,
       antCount: state.lastAntCount,
+      antKinds: state.kinds?.ants,
       secondLoads: state.kinds?.secondLoads,
       things: thingsBuf,
       thingCount: state.lastThingCount,
+      thingKinds: state.kinds?.things,
+      spiders: spiders.view(state.world),
+      inside: insideFlags,
       fights: fights.view(state.world),
+      caterpillars: caterpillars.view(state.world),
+      rain: rain.view(state.world),
+      paused: state.paused || state.frozen || colonyEnd.stopped,
       // Falling food and standing water are read as often as the world moves
       liquid: state.run.start.keys[FALL_KEY] === 1 || rain.wet(state.world),
       maxDpr: DRAWING_QUALITY[drawingQuality].maxDpr,
@@ -869,18 +893,25 @@ async function boot() {
 
   function findSelectedAntRecord() {
     if (state.selectedAntId <= 0) return null;
+    const fightView = fights.view(state.world);
     for (let i = 0; i < state.lastAntCount; i++) {
       const o = i * ANT_STRIDE;
       if (Math.round(antsBuf[o + 7]) === state.selectedAntId) {
+        const antState = Math.round(antsBuf[o + 3]);
+        const colony = Math.round(antsBuf[o + 4]);
+        const inside = insideFlags[i] === 1;
+        const nestPos = inside ? findNestPosition(thingsBuf, state.lastThingCount, colony) : null;
         return {
-          x: antsBuf[o],
-          y: antsBuf[o + 1],
+          x: nestPos ? nestPos.x : antsBuf[o],
+          y: nestPos ? nestPos.y : antsBuf[o + 1],
           heading: antsBuf[o + 2],
-          state: Math.round(antsBuf[o + 3]),
-          colony: Math.round(antsBuf[o + 4]),
+          state: antState,
+          colony,
           age: antsBuf[o + 5],
           energy: antsBuf[o + 6],
           id: state.selectedAntId,
+          inside,
+          fighting: i < (fightView?.moodCount ?? 0) && isFighting(fightView.moods[i]),
         };
       }
     }
@@ -910,7 +941,11 @@ async function boot() {
     const brainKind = nest ? familyBrain(nest, [state.brain0, state.brain1]) : own;
     const who = nest ? `Nest ${nest.number}` : rec.colony === 0 ? "Colony A" : "Colony B";
     inspColony.textContent = `${who} · ${brainKind === 1 ? "Network" : "Rules"}`;
-    inspState.textContent = rec.state === 1 ? "Carrying food" : rec.state === 2 ? "Inside nest" : rec.state === 3 ? "Moving to a new nest" : "Searching";
+    inspState.textContent = rec.inside ? "Inside nest"
+      : rec.state === 1 ? "Carrying food"
+      : rec.state === 2 ? (rec.fighting ? "Going for the beetle" : "Resting outside the nest")
+      : rec.state === 3 ? "Moving to a new nest"
+      : "Searching";
     inspVitals.textContent = `${Math.round(rec.age * 100)}% age · ${Math.round(rec.energy * 100)}% energy`;
 
     for (let i = 0; i < 8; i++) {
@@ -1317,12 +1352,37 @@ async function boot() {
     const colonies = COLONY_COLORS[theme === "dark" ? "dark" : "light"];
     ctx.fillStyle = colour("--panel");
     ctx.fillRect(0, 0, overview.width, overview.height);
+    // Nests first with their tunnel reach circle and fixed dark opening
+    for (let i = 0; i < state.lastThingCount; i++) {
+      const o = i * THING_STRIDE;
+      if (thingsBuf[o] !== 3) continue;
+      const slot = Math.round(thingsBuf[o + 4]);
+      const baseR = thingsBuf[o + 3];
+      const reach = drawnReaches[slot] > baseR ? drawnReaches[slot] : baseR;
+      const x = thingsBuf[o + 1] * k, y = thingsBuf[o + 2] * k, r = Math.max(2, reach * k);
+      ctx.save();
+      ctx.globalAlpha = 0.2;
+      ctx.fillStyle = colonies[slot];
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = colonies[slot];
+      ctx.lineWidth = 1.2;
+      if (slot % 2) ctx.setLineDash([3, 2]);
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = colour("--ink");
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(1.5, baseR * 0.34 * k), 0, Math.PI * 2);
+      ctx.fill();
+    }
     for (let i = 0; i < state.lastThingCount; i++) {
       const o = i * THING_STRIDE;
       const kind = thingsBuf[o];
-      if (kind === 1 && thingsBuf[o + 4] === CATERPILLAR_COLONY) continue;
+      if (kind === 3 || (kind === 1 && thingsBuf[o + 4] === CATERPILLAR_COLONY)) continue;
       const radius = kind === 1 ? clamp(2 * Math.sqrt(thingsBuf[o + 3]), 4, 40) : thingsBuf[o + 3];
-      ctx.fillStyle = kind === 1 ? colour("--accent-food") : kind === 2 ? colour("--muted") : colonies[thingsBuf[o + 4]];
+      ctx.fillStyle = kind === 1 ? colour("--accent-food") : colour("--muted");
       ctx.beginPath();
       const x = thingsBuf[o + 1] * k, y = thingsBuf[o + 2] * k, r = Math.max(1.5, radius * k);
       if (state.kinds?.things[i] === 2) {
@@ -1348,6 +1408,7 @@ async function boot() {
     }
     for (let i = 0; i < state.lastAntCount; i++) {
       const o = i * ANT_STRIDE;
+      if (insideFlags[i]) continue;
       ctx.fillStyle = colonies[antsBuf[o + 4]];
       ctx.fillRect(antsBuf[o] * k, antsBuf[o + 1] * k, 1, 1);
     }
@@ -1395,6 +1456,7 @@ async function boot() {
     let bestD2 = reach * reach;
     for (let i = 0; i < state.lastAntCount; i++) {
       const o = i * ANT_STRIDE;
+      if (insideFlags[i]) continue;
       const dx = antsBuf[o] - wx;
       const dy = antsBuf[o + 1] - wy;
       const d2 = dx * dx + dy * dy;
@@ -2984,6 +3046,8 @@ async function boot() {
       drawingResizeDue = false;
       syncCanvasSize();
     }
+    const reducedMotion = Boolean(prefersReducedMotion && prefersReducedMotion.matches);
+    stepNestReaches(drawnReaches, targetReaches, rawDeltaMs, reducedMotion, state.frozen);
     const renderStart = performance.now();
     renderer.render({
       version: state.version,
@@ -2995,11 +3059,13 @@ async function boot() {
       field1Home,
       hasColony1: state.secondScent,
       nestScent: state.nestScent,
+      nestReaches: drawnReaches,
       colonies: state.colonyRows,
       things: thingsBuf,
       thingCount: state.lastThingCount,
       ants: antsBuf,
       antCount: state.lastAntCount,
+      inside: insideFlags,
       selectedAnt: selectedRec,
       brush: state.brush,
       view: camera.view,
@@ -3007,7 +3073,7 @@ async function boot() {
       epoch: state.worldEpoch,
       // At 1x the drawing runs one tick behind and glides between the last two
       blend: state.speed === 1 && !state.paused && !state.frozen && !colonyEnd.stopped ? accumulatorMs / TICK_MS : 1,
-      reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
+      reducedMotion,
       timeSec: state.frozen ? state.worldTick / 30 : now * 0.001,
       quality: DRAWING_QUALITY[drawingQuality],
       spiders: spiders.view(state.world),

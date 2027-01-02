@@ -10,6 +10,8 @@ import { drawWater } from "./rain.js";
 import { drawFood, drawSeed, HAS_FOOD, ON_HEAP, ROOM_CELLS } from "./nest-food.js";
 import { SECOND_FOOD, SECOND_KIND } from "./harvest.js";
 import { COLONY_COLORS } from "./founding.js";
+import { BACK_LIFT } from "./surface.js";
+import { drawSurfaceFlat, drawSurface3D } from "./surface-draw.js";
 
 // docs/contract.md, "Digging": 192 by 128 cells, rows from the top, the soil starts at row 44.
 export const NEST_COLS = 192;
@@ -42,14 +44,16 @@ const laterAnts = (theme) => COLONY_COLORS[theme].slice(2).map((colour) => [colo
 
 export const THEMES = {
   light: {
-    skyTop: "#e4dccb", skyLow: "#f4ecdb", soil: [[186, 143, 94], [154, 111, 70], [122, 85, 55]], pebble: "#d4b689", pebbleDark: "#6f4b2f",
+    skyTop: "#e4dccb", skyLow: "#f4ecdb", groundFar: "#d9ccb4", groundNear: "#c2a179",
+    soil: [[186, 143, 94], [154, 111, 70], [122, 85, 55]], pebble: "#d4b689", pebbleDark: "#6f4b2f",
     loose: "#c99d68", looseDark: "#a87b4c", grain: "#e6c794", grainDark: "#8d643d", line: "#6a4a2e", grass: "#7d8a4a",
     halo: "rgba(70,40,18,0.30)", wall: "#6d4a2e", open: "#2f2016", ring: "#fffaf0", ringEdge: "#24211b",
     tunnelAnt: [["#ee8d55", "#ffd9bd"], ["#62b8f2", "#e3f4ff"], ...laterAnts("dark")],
     surfaceAnt: [["#5e1b05", "#c9632f"], ["#082f4d", "#cfe6f5"], ...laterAnts("light")],
   },
   dark: {
-    skyTop: "#0f1312", skyLow: "#1d221f", soil: [[108, 81, 56], [86, 63, 44], [66, 49, 36]], pebble: "#8a7052", pebbleDark: "#35271c",
+    skyTop: "#0f1312", skyLow: "#1d221f", groundFar: "#252b24", groundNear: "#463829",
+    soil: [[108, 81, 56], [86, 63, 44], [66, 49, 36]], pebble: "#8a7052", pebbleDark: "#35271c",
     loose: "#86684a", looseDark: "#6b5139", grain: "#c5a375", grainDark: "#4e3a28", line: "#9a7a55", grass: "#53643c",
     halo: "rgba(0,0,0,0.34)", wall: "#33261c", open: "#0d0a08", ring: "#e8e4d8", ringEdge: "#000000",
     tunnelAnt: [["#ffb27a", "#ffe3cc"], ["#8fd3ff", "#0a3a5e"], ...laterAnts("dark")],
@@ -166,6 +170,15 @@ function drawSky(ctx, T, x, y, w, h) {
   sky.addColorStop(1, T.skyLow);
   ctx.fillStyle = sky;
   ctx.fillRect(x, y, w, Math.min(h, SURFACE - y));
+  // Subtle receding ground plane behind the cut line so distant surface items stand on earth.
+  const backY = SURFACE - BACK_LIFT;
+  if (y + h > backY) {
+    const strip = ctx.createLinearGradient(0, backY, 0, SURFACE);
+    strip.addColorStop(0, T.groundFar);
+    strip.addColorStop(1, T.groundNear);
+    ctx.fillStyle = strip;
+    ctx.fillRect(x, backY, w, BACK_LIFT);
+  }
 }
 
 function drawGround(ctx, T, sheet, x, y, w, h) {
@@ -818,13 +831,25 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
   if (rendered3d && rendered3d.ok) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, sw, sh);
+    const rainMoving = drawSurface3D(ctx, nest.surface, {
+      surfaceAt: rendered3d.surfaceAt,
+      surfaceClip: rendered3d.surfaceClip,
+      ppc: sw / view.w,
+      sw,
+      sh,
+      dpr,
+      theme,
+      nowSec: nest.surfaceTimeSec ?? nest.now * 0.001,
+      reduced: Boolean(nest.reducedMotion),
+      paused: Boolean(nest.paused),
+    });
     drawTroubles(ctx, farm, nest, theme, sw / view.w, dpr, (x, y, onTop) => {
       const at = rendered3d.at?.(x, y, onTop);
       return at && [at.fx * sw, at.fy * sh];
     });
     drawRooms(ctx, doc, colony, layout.rooms, theme, dpr);
     const growing = camera.zoom === 1 && !nest.reducedMotion && Math.abs(farm.target.w - base.w) + Math.abs(farm.target.y - base.y) > 0.05;
-    return growing || gliding || Boolean(rendered3d.moving);
+    return growing || gliding || Boolean(rendered3d.moving) || rainMoving;
   }
   if (stale(farm, theme, ppc, nest.now) && !paintCache(farm, doc, nest, theme, sw, nest.now)) return;
 
@@ -837,6 +862,17 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
   ctx.beginPath();
   ctx.rect(0, 0, sw, sh);
   ctx.clip();
+  const rainMoving = drawSurfaceFlat(ctx, nest.surface, {
+    view,
+    ppc,
+    sw,
+    sh,
+    dpr,
+    theme,
+    nowSec: nest.surfaceTimeSec ?? nest.now * 0.001,
+    reduced: Boolean(nest.reducedMotion),
+    paused: Boolean(nest.paused),
+  });
   if (nest.water) drawWater(ctx, nest.water, view, ppc, theme, holeX, holeY); // under food and ants
   if (nest.food) drawFood(ctx, nest.food, view, ppc, dpr, holeX, holeY);
   drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr);
@@ -844,7 +880,7 @@ export function drawFarm(canvas, { width, height, dpr }, colony) {
   ctx.restore();
   drawRooms(ctx, doc, colony, layout.rooms, theme, dpr);
   const growing = camera.zoom === 1 && !nest.reducedMotion && Math.abs(farm.target.w - base.w) + Math.abs(farm.target.y - base.y) > 0.05;
-  return growing || gliding || closeDue || Math.abs(ppc / cached.ppc - 1) > 0.04;
+  return growing || gliding || closeDue || rainMoving || Math.abs(ppc / cached.ppc - 1) > 0.04;
 }
 
 function drawAnts(ctx, doc, farm, nest, index, theme, ppc, dpr) {
@@ -942,7 +978,8 @@ function drawTroubles(ctx, farm, nest, theme, ppc, dpr, at) {
       ctx.stroke();
     }
   }
-  const mouth = nest.beetle && at(ENTRANCE, SURFACE - 2.4, true);
+  // When the surface strip is active it draws the side-view beetle in place; keep fallback without it.
+  const mouth = nest.beetle && !nest.surface && at(ENTRANCE, SURFACE - 2.4, true);
   if (!mouth) return;
   const size = Math.max(2.8 * ppc, 16 * dpr);
   drawBeetle(ctx, mouth[0], mouth[1], 0, size, T.ringEdge, T.ring, T.loose);

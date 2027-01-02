@@ -224,6 +224,40 @@ export function antInsideSlab(ax, ay, v) {
   return ax >= v.sx0 && ax <= v.sx1 && ay >= v.glassTop && ay <= v.sy1;
 }
 
+/**
+ * Project a surface item at (cellX, depth in [-1 front .. +1 back]) onto the top ground plane
+ * of the 3D slab (y = -SURFACE). Returns pixel coordinates, local perspective scale and bounds flag.
+ */
+export function projectSurface(v, cellX, depth, sw, sh) {
+  if (!v) return null;
+  const inside = cellX >= v.sx0 - 1 && cellX <= v.sx1 + 1;
+  const z = -depth * v.halfD * 0.85;
+  const p0 = projectPoint(v.mvp, cellX, -SURFACE, z);
+  const p1 = projectPoint(v.mvp, cellX, -SURFACE + 1, z);
+  if (!p0 || !p1) return null;
+  const ppc = Math.max(1, (p0.fy - p1.fy) * sh);
+  return { x: p0.fx * sw, y: p0.fy * sh, ppc, ndcZ: p0.ndcZ, inside };
+}
+
+/**
+ * Screen-space clip bounds above the slab's front top soil rim, so surface items stand on top
+ * of the ground and never cover the carved 3D tunnels.
+ */
+export function surfaceClip3D(v, sw, sh) {
+  if (!v) return null;
+  const fl = projectPoint(v.mvp, v.sx0, -SURFACE, v.halfD);
+  const fr = projectPoint(v.mvp, v.sx1, -SURFACE, v.halfD);
+  const bl = projectPoint(v.mvp, v.sx0, -SURFACE, -v.halfD);
+  const br = projectPoint(v.mvp, v.sx1, -SURFACE, -v.halfD);
+  if (!fl || !fr || !bl || !br) return null;
+  return {
+    leftX: Math.min(fl.fx, bl.fx) * sw,
+    rightX: Math.max(fr.fx, br.fx) * sw,
+    frontLeftY: fl.fy * sh,
+    frontRightY: fr.fy * sh,
+  };
+}
+
 /** Find the nest ant nearest to (fx, fy) using exact 3D projection. */
 export function pickAnt3D(farm, view3d, slabW, slabH, fx, fy, reach = 16) {
   const { nest, motion } = farm;

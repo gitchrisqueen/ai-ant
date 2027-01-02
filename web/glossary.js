@@ -48,6 +48,11 @@ export const GLOSSARY = [
       term("delivered", "Delivered", "Loads of food the colony’s ants have brought into the nest since this world started. It only goes up."),
       term("stored", "Stored", "Units of food in the nest now. Adults and larvae eat from it, and the queen lays faster when there is more."),
       term("nest-food", "Food in the nest", "When the ants dig, every unit of stored food is a seed in a cell of the nest, at most 8 to a cell. Ants walk each load down to a cell with room. When there is none they keep searching, and the colony has to dig."),
+      term(
+        "nest-circle",
+        "Nest circle",
+        "The circle on the field shows how far the nest tunnels reach. Its dark middle is the opening.",
+      ),
       term("gen", "Gen (avg/max)", "Generation: the average of living adults, then the highest ever hatched. With one queen every ant is 0, so the page hides it. In the JavaScript stand-in workers breed, and it is shown once it is above 0."),
       term("tuning", "Colony A tuning (foragers, scent, brood)", "Three settings for colony A only: how many ants go out, how strong their scent is, and how much food the larvae get."),
       setting("outside"),
