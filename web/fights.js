@@ -211,8 +211,7 @@ function injured(ctx, s, frame, size) {
   for (let i = 0; i < n; i++) {
     if (s.moods[i] < INJURED) continue;
     const o = i * ANT_STRIDE;
-    const m = s.moods[i] & 7;
-    if (Math.round(list[o + 3]) === 2 && m !== 1 && m !== 2) continue;
+    if (frame.inside?.[i]) continue;
     ctx.moveTo(list[o] + size * 0.72, list[o + 1]);
     ctx.arc(list[o], list[o + 1], size * 0.72, 0, Math.PI * 2);
   }

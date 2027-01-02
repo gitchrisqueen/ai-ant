@@ -786,16 +786,11 @@ function createCanvas2DRenderer(canvas) {
       const solid = pal.cols.map((c) => rgbCss(c, 0.95));
       const morselCss = rgbCss(pal.morsel, 1);
       const scale = antCount > 2500 ? 0.85 : 1.15;
-      const moods = frame.fights?.moods ?? null;
-      const moodCount = frame.fights?.moodCount ?? 0;
 
       for (let i = 0; i < antCount; i++) {
         const o = i * ANT_STRIDE;
         const state = Math.round(ants[o + 3]);
-        if (state === 2) {
-          const m = moods && i < moodCount ? moods[i] & 7 : 0;
-          if (m !== 1 && m !== 2) continue;
-        }
+        if (frame.inside ? frame.inside[i] : state === 2) continue;
         const x = ants[o];
         const y = ants[o + 1];
         const heading = ants[o + 2];

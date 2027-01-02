@@ -31,12 +31,9 @@ export function createMotion() {
   let tick = -1;
   let epoch = -1;
 
-  const isBeetleCalled = (moods, moodCount, i) =>
-    Boolean(moods && i < moodCount && ((moods[i] & 7) === 1 || (moods[i] & 7) === 2));
-
   return {
     /** Take in a fresh copy of the ants. `length` is the drawn ant length in world units. */
-    update(ants, count, nextTick, nextEpoch, length, moods, moodCount = 0, things, thingCount = 0) {
+    update(ants, count, nextTick, nextEpoch, length, hidden, things, thingCount = 0) {
       if (nextEpoch !== epoch || nextTick < tick) {
         id.fill(0); // another world
         wasInside.fill(0);
@@ -61,12 +58,10 @@ export function createMotion() {
         const x = ants[o];
         const y = ants[o + 1];
         const h = ants[o + 2];
-        const state = Math.round(ants[o + 3]);
         const col = Math.round(ants[o + 4]);
         const ant = ants[o + 7] >>> 0;
         const k = ant & (SLOTS - 1);
-        const inside = state === 2 && !isBeetleCalled(moods, moodCount, i);
-        if (inside) {
+        if (hidden?.[i]) {
           id[k] = ant;
           wasInside[k] = 1;
           const ox = hasNest[col] ? nestX[col] : x;
@@ -107,9 +102,10 @@ export function createMotion() {
 
     /**
      * Write the ants inside `view` (with `margin` around it) into `out` and return how many.
-     * Resting ants are left out when `resting` is false, except the selected one or those called out by a beetle.
+     * With `hidden` (1 for an ant inside its nest) exactly those ants are left out. Without it, resting ants
+     * are left out when `resting` is false, except the selected one.
      */
-    pack(ants, count, view, margin, selectedId, resting, out, kinds, moods, moodCount = 0) {
+    pack(ants, count, view, margin, selectedId, resting, out, kinds, hidden) {
       const x0 = view.x - margin;
       const y0 = view.y - margin;
       const x1 = view.x + view.w + margin;
@@ -123,8 +119,7 @@ export function createMotion() {
         const state = Math.round(ants[o + 3]);
         const ant = ants[o + 7] >>> 0;
         const selected = ant === selectedId ? 1 : 0;
-        const calledOut = state === 2 && isBeetleCalled(moods, moodCount, i);
-        if (state === 2 && !calledOut && !resting && !selected) continue;
+        if (hidden ? hidden[i] : state === 2 && !resting && !selected) continue;
         const k = ant & (SLOTS - 1);
         let turn = newH[k] - oldH[k];
         turn -= TAU * Math.round(turn / TAU);
@@ -138,7 +133,7 @@ export function createMotion() {
         out[w + 6] = phase[k];
         const colony = ants[o + 4];
         const second = kinds?.[i] === 2 ? 1024 : 0;
-        const drawState = calledOut ? 0 : state;
+        const drawState = hidden && state === 2 ? 0 : state; // a resting ant that is outside
         out[w + 7] = (colony & 1) + 2 * drawState + 8 * selected + 16 * (ant % 8) + 128 * (colony >> 1) + second;
         n++;
       }

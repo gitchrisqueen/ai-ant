@@ -33,17 +33,17 @@ export const MAX_MARKS = 40;
 export const REDRAW_INTERVAL_MS = 250; // at most 4 redraws per second
 export const STORAGE_KEY = "ai-ant:nest-view-open";
 // What stands under the picture is true for the picture shown.
-export const STARTING_NOTE = "Ants dig from a starter shaft. Above is a real strip of the field. Rooms show counts.";
+export const STARTING_NOTE = "Ants dig from a starter shaft. The rooms are drawn from real counts. Above is the field.";
 export const TUNNEL_CELLS_DUG = 20; // dug beyond the shaft before the picture speaks of tunnels
-export const NOTE = "A picture drawn from the live counts. The ants do not dig in this run.";
-export const OFFER_NOTE = "This run has no digging, so the picture is drawn from the live counts.";
+export const NOTE = "A picture drawn from the live counts. The ants do not dig in this run. Above is the field.";
+export const OFFER_NOTE = "This run has no digging, so the picture is drawn from the live counts. Above is the field.";
 export const FARM_NOTE = "Ants dug these tunnels from a starter shaft. "
-  + "Above is a real strip of the field. Rooms show counts.";
+  + "The rooms are drawn from real counts. Above is the field.";
 // The same two, for a nest whose food lies in cells.
-export const FOOD_STARTING_NOTE = "The shaft and first room are at the start. "
-  + "Seeds and surface are real. Brood and Queen are drawn.";
-export const FOOD_NOTE = "Tunnels, ants, seeds and the surface strip are real. "
-  + "Brood and Queen are drawn rooms showing counts.";
+export const FOOD_STARTING_NOTE = "The shaft and first room were there at the start. "
+  + "Seeds are real. Brood and Queen are drawn. Above is the field.";
+export const FOOD_NOTE = "Tunnels, ants and food seeds are real. "
+  + "Brood and Queen are drawn rooms showing real counts. Above is the field.";
 export const GONE_NOTE = "This colony has died out. The queen in the picture is only a drawing.";
 export const DIG_ON = "Restart and let the ants dig";
 export const DIG_OFF = "Restart without digging";
@@ -1259,6 +1259,7 @@ export function createNestView({ panel, toggleBtn, stageCol, storage, onToggle, 
         ants: antsBuf,
         antCount,
         antKinds: lastFrame.antKinds,
+        inside: lastFrame.inside,
         spiders: lastFrame.spiders,
         fights: lastFrame.fights,
         caterpillars: lastFrame.caterpillars,

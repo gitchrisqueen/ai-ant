@@ -17,19 +17,37 @@ const CREATURE_STRIDE = 8;
 const MAX_SURFACE_ANTS = 96;
 const REACH_TAU_MS = 180; // soft easing constant for the nest circle
 const REACH_EPS = 0.05;
-const TAU = Math.PI * 2;
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
+/** True while the ant's mood is 1 (coming) or 2 (biting): core/spider.blood. */
+export const isFighting = (mood) => (mood & 7) === 1 || (mood & 7) === 2;
+
 /**
  * True when an ant is inside its nest and must not be drawn on the field or the small map.
- * State 2 is "in the nest" with digging on or off, except when a beetle called a resting ant
- * out onto the field (core/beetle.blood sets mood 1 coming or 2 biting while keeping state 2).
+ * State 2 is "in the nest" with digging on or off. A beetle can call a resting ant out
+ * (core/beetle.blood): it keeps state 2, and after the beetle has gone it can still stand outside.
+ * `away` is its distance from its nest. Resting ants arrive within the nest radius and stay in it.
  */
-export function isAntInside(state, mood = 0) {
-  if (Math.round(state) !== 2) return false;
-  const m = mood & 7;
-  return m !== 1 && m !== 2;
+export function isAntInside(state, mood = 0, away = 0, radius = DEFAULT_NEST_RADIUS) {
+  if (Math.round(state) !== 2 || isFighting(mood)) return false;
+  return !(away > radius + 1);
+}
+
+/** Write 1 into `out[i]` for every ant that is inside its nest, else 0. */
+export function markInside(ants, count, things, thingCount, moods, moodCount, out) {
+  const nests = [];
+  for (let o = 0; o < thingCount * THING_STRIDE; o += THING_STRIDE) {
+    if (things[o] === 3) nests[Math.round(things[o + 4])] = o;
+  }
+  for (let i = 0; i < count; i++) {
+    const o = i * ANT_STRIDE;
+    const nest = nests[Math.round(ants[o + 4])];
+    const away = nest === undefined ? 0 : Math.hypot(ants[o] - things[nest + 1], ants[o + 1] - things[nest + 2]);
+    const radius = nest === undefined ? DEFAULT_NEST_RADIUS : things[nest + 3];
+    out[i] = isAntInside(ants[o + 3], moods && i < moodCount ? moods[i] : 0, away, radius) ? 1 : 0;
+  }
+  return out;
 }
 
 /**
@@ -154,6 +172,7 @@ export function collectSurface({
   ants = null,
   antCount = 0,
   antKinds = null,
+  inside = null,
   spiders = null,
   fights = null,
   caterpillars = null,
@@ -265,8 +284,7 @@ export function collectSurface({
         const dy = part.y - ny;
         if (Math.abs(dx) > HALF_WIDTH + part.radius || Math.abs(dy) > STRIP_DEPTH + part.radius) continue;
         const p = placeOnStrip(dx, dy);
-        const key = `${body.id}:${part.index}`;
-        const peak = caterpillars.peaks?.get(key) ?? part.food;
+        const peak = caterpillars.peakFood?.(body.id, part.index) || part.food;
         placedParts.push({
           index: part.index,
           cellX: p.cellX,
@@ -314,7 +332,7 @@ export function collectSurface({
       if (dy < -STRIP_DEPTH || dy > STRIP_DEPTH) continue;
       const state = Math.round(ants[o + 3]);
       const mood = moods && i < moodCount ? moods[i] : 0;
-      if (isAntInside(state, mood)) continue;
+      if (inside ? inside[i] : isAntInside(state, mood)) continue;
       const p = placeOnStrip(dx, dy);
       const col = clamp(Math.floor(p.cellX), 0, NEST_COLS - 1);
       const band = clamp(Math.floor((p.depth + 1) * 2), 0, 3);
@@ -349,10 +367,4 @@ export function collectSurface({
 /** Deterministic fraction in [0, 1) for surface rain and stone texture. */
 export function frac(n) {
   return n - Math.floor(n);
-}
-
-/** Angle wrap helper kept for callers that need a normalized heading. */
-export function facingOf(heading) {
-  const h = ((heading % TAU) + TAU) % TAU;
-  return h < Math.PI * 0.5 || h > Math.PI * 1.5 ? 1 : -1;
 }

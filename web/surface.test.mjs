@@ -15,6 +15,7 @@ import {
   collectSurface,
   findNestPosition,
   isAntInside,
+  markInside,
   placeOnStrip,
   readNestReaches,
   stepNestReaches,
@@ -133,7 +134,7 @@ test("collectSurface places ants, heaps, walls, spider, beetle, caterpillars and
       { id: 11, alive: false, parts: [{ index: 0, x: 260, y: 330, radius: 6, food: 12, life: 0 }] },
     ],
     walked: new Map([[10, 5]]),
-    peaks: new Map([["11:0", 20]]),
+    peakFood: (id, index) => (id === 11 && index === 0 ? 20 : 0),
   };
   const rain = { rows: 1, data: new Float32Array([320, 320, 80, 0.5]) };
 
@@ -162,6 +163,8 @@ test("collectSurface places ants, heaps, walls, spider, beetle, caterpillars and
   assert.equal(byKind("beetle").length, 1);
   assert.equal(byKind("beetle")[0].cellX, ENTRANCE_CELL - 5);
   assert.equal(byKind("caterpillar").length, 2, "includes alive and dead caterpillars");
+  const dead = byKind("caterpillar").find((c) => !c.alive);
+  assert.equal(dead.parts[0].peak, 20, "a dead part shrinks from its fullest food, as on the field");
   assert.equal(byKind("ant").length, 3, "excludes inside ant #3 and far ant #5, includes beetle-called #4");
   assert.deepEqual(byKind("ant").map((a) => a.id).sort((a, b) => a - b), [1, 2, 4]);
   const carrier = byKind("ant").find((a) => a.id === 2);
@@ -190,8 +193,10 @@ test("motion hides inside ants when resting=false, keeps beetle-called ants, and
     220, 305, 0, 2, 0, 0, 1, 2,
   ]);
   const moods = new Uint8Array([0, 2]);
-  motion.update(tick1, 2, 1, 0, 12, moods, 2, things, 1);
-  const n1 = motion.pack(tick1, 2, view, 0, -1, false, out, null, moods, 2);
+  const hidden = new Uint8Array(2);
+  markInside(tick1, 2, things, 1, moods, 2, hidden);
+  motion.update(tick1, 2, 1, 0, 12, hidden, things, 1);
+  const n1 = motion.pack(tick1, 2, view, 0, -1, false, out, null, hidden);
   assert.equal(n1, 1, "only the beetle-called ant is packed");
   assert.equal(out[2], 220);
   assert.equal((out[7] >> 1) & 3, 0, "beetle-called ant packs with walking state 0");
@@ -201,10 +206,22 @@ test("motion hides inside ants when resting=false, keeps beetle-called ants, and
     208, 304, 0.4, 0, 0, 0, 1, 1,
     221, 305, 0, 2, 0, 0, 1, 2,
   ]);
-  motion.update(tick2, 2, 2, 0, 12, moods, 2, things, 1);
-  const n2 = motion.pack(tick2, 2, view, 0, -1, false, out, null, moods, 2);
+  markInside(tick2, 2, things, 1, moods, 2, hidden);
+  motion.update(tick2, 2, 2, 0, 12, hidden, things, 1);
+  const n2 = motion.pack(tick2, 2, view, 0, -1, false, out, null, hidden);
   assert.equal(n2, 2);
   assert.deepEqual([out[0], out[1], out[2], out[3]], [200, 300, 208, 304], "emerges from nest opening");
+});
+
+test("a resting ant that a beetle left outside its nest is drawn", () => {
+  const things = new Float32Array([3, 200, 300, 24, 1]);
+  const ants = new Float32Array([
+    210, 300, 0, 2, 1, 0, 1, 1, // resting at the nest
+    260, 300, 0, 2, 1, 0, 1, 2, // state 2, calm again, 60 units out
+    224, 300, 0, 2, 1, 0, 1, 3, // arrived at the edge of the nest
+    260, 300, 0, 0, 1, 0, 1, 4, // searching
+  ]);
+  assert.deepEqual([...markInside(ants, 4, things, 1, null, 0, new Uint8Array(4))], [1, 0, 1, 0]);
 });
 
 test("findNestPosition finds a colony's nest and returns null when absent", () => {
@@ -282,12 +299,12 @@ test("drawSurfaceFlat and drawSurface3D clip above tunnels and stay still under 
   });
   assert.equal(move1, false, "reduced motion returns no self-animation");
   assert.equal(move2, false);
+  assert.equal(JSON.stringify(ops), snap1, "identical drawing at different times under reduced motion");
   const movePaused = drawSurfaceFlat(makeCtx(), surface, {
     view: { x: 0, y: 20, w: 192, h: 100 }, ppc: 2, sw: 384, sh: 200,
     dpr: 1, theme: "light", nowSec: 1, reduced: false, paused: true,
   });
   assert.equal(movePaused, false, "paused rain returns no self-animation");
-  assert.equal(JSON.stringify(ops), snap1, "identical drawing at different times under reduced motion");
   const clipRect = ops.find((op) => Array.isArray(op) && op[0] === "rect");
   assert.equal(clipRect[4], (SURFACE_ROW - 20) * 2, "clipped strictly at SURFACE_ROW so nothing covers tunnels");
 

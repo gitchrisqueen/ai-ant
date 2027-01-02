@@ -281,21 +281,19 @@ export function createAntPass(gl, maxAnts) {
     seedSheet: () => textures.small,
     draw(frame, pal, pxPerUnit, zoom) {
       const { ants, antCount, view, reducedMotion } = frame;
-      const moods = frame.fights?.moods ?? null;
-      const moodCount = frame.fights?.moodCount ?? 0;
       const length = antLength(zoom, antCount, pxPerUnit);
       const fresh = frame.version !== version;
       if (fresh) {
         version = frame.version;
         motion.update(
           ants, antCount, frame.tick ?? frame.version, frame.epoch ?? 0, length,
-          moods, moodCount, frame.things, frame.thingCount ?? 0,
+          frame.inside, frame.things, frame.thingCount ?? 0,
         );
       }
       // Ants inside the nest are never drawn on the field (issue 233); only outside ants are packed.
       const rest = 0;
       const sel = frame.selectedAnt;
-      const selected = sel && !sel.inside && !(sel.state === 2 && !sel.calledOut) ? (sel.id >>> 0) : -1;
+      const selected = sel && !sel.inside ? (sel.id >>> 0) : -1;
       const key = `${version} ${view.x} ${view.y} ${view.w} ${view.h} ${length} ${selected}`;
       if (key !== packedFor) {
         packedFor = key;
@@ -304,7 +302,7 @@ export function createAntPass(gl, maxAnts) {
           gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
           gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
         }
-        n = motion.pack(ants, antCount, view, length * 1.5, selected, false, data, frame.antKinds, moods, moodCount);
+        n = motion.pack(ants, antCount, view, length * 1.5, selected, false, data, frame.antKinds, frame.inside);
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * PACKED);
       }

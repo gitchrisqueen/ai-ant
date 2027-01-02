@@ -67,7 +67,7 @@ import { mountRounds } from "./arena-rounds.js";
 import { GENE_LABELS, drawPopulationChart, createKinds, drawRecoveryChart } from "./charts.js";
 import { createNestView } from "./nest.js";
 import { createHarvest, harvestKeys, SECOND_FOOD } from "./harvest.js";
-import { findNestPosition, isAntInside, readNestReaches, stepNestReaches } from "./surface.js";
+import { findNestPosition, isFighting, markInside, readNestReaches, stepNestReaches } from "./surface.js";
 import { usage } from "./usage.js";
 
 const TICK_MS = 1000 / 30;
@@ -245,6 +245,7 @@ async function boot() {
   const targetReaches = new Float32Array(COLONY_SLOTS);
   const drawnReaches = new Float32Array(COLONY_SLOTS);
   let reachEpoch = -1;
+  let insideFlags = new Uint8Array(0); // 1 for an ant inside its nest, marked at each copy
   const perf = {
     frameTimes: [],
     rafDeltas: [],
@@ -437,6 +438,12 @@ async function boot() {
     state.nestScent = readNestScent(w, state.colonyRows, food, home);
     spiders.sync(w, state.worldTick);
     fights.sync(w);
+    if (insideFlags.length < state.lastAntCount) insideFlags = new Uint8Array(state.lastAntCount * 2);
+    const fighting = fights.view(w);
+    markInside(
+      antsBuf, state.lastAntCount, thingsBuf, state.lastThingCount,
+      fighting?.moods, fighting?.moodCount ?? 0, insideFlags,
+    );
     caterpillars.sync(w, state.worldTick, focusPoint());
     rain.sync(w, state.colonyRows?.map((nest) => nest.slot) ?? (state.colonies === 2 ? [0, 1] : [0]));
     familyPanel.sample(w, state.worldTick, state.colonyRows);
@@ -665,6 +672,7 @@ async function boot() {
       thingCount: state.lastThingCount,
       thingKinds: state.kinds?.things,
       spiders: spiders.view(state.world),
+      inside: insideFlags,
       fights: fights.view(state.world),
       caterpillars: caterpillars.view(state.world),
       rain: rain.view(state.world),
@@ -890,15 +898,12 @@ async function boot() {
   function findSelectedAntRecord() {
     if (state.selectedAntId <= 0) return null;
     const fightView = fights.view(state.world);
-    const moods = fightView?.moods ?? null;
-    const moodCount = fightView?.moodCount ?? 0;
     for (let i = 0; i < state.lastAntCount; i++) {
       const o = i * ANT_STRIDE;
       if (Math.round(antsBuf[o + 7]) === state.selectedAntId) {
         const antState = Math.round(antsBuf[o + 3]);
         const colony = Math.round(antsBuf[o + 4]);
-        const mood = moods && i < moodCount ? moods[i] : 0;
-        const inside = isAntInside(antState, mood);
+        const inside = insideFlags[i] === 1;
         const nestPos = inside ? findNestPosition(thingsBuf, state.lastThingCount, colony) : null;
         return {
           x: nestPos ? nestPos.x : antsBuf[o],
@@ -910,7 +915,7 @@ async function boot() {
           energy: antsBuf[o + 6],
           id: state.selectedAntId,
           inside,
-          calledOut: antState === 2 && !inside,
+          fighting: i < (fightView?.moodCount ?? 0) && isFighting(fightView.moods[i]),
         };
       }
     }
@@ -942,7 +947,7 @@ async function boot() {
     inspColony.textContent = `${who} · ${brainKind === 1 ? "Network" : "Rules"}`;
     inspState.textContent = rec.inside ? "Inside nest"
       : rec.state === 1 ? "Carrying food"
-      : rec.state === 2 ? "Defending nest"
+      : rec.state === 2 ? (rec.fighting ? "Going for the beetle" : "Resting outside the nest")
       : rec.state === 3 ? "Moving to a new nest"
       : "Searching";
     inspVitals.textContent = `${Math.round(rec.age * 100)}% age · ${Math.round(rec.energy * 100)}% energy`;
@@ -1405,13 +1410,9 @@ async function boot() {
         }
       }
     }
-    const fightView = fights.view(state.world);
-    const moods = fightView?.moods ?? null;
-    const moodCount = fightView?.moodCount ?? 0;
     for (let i = 0; i < state.lastAntCount; i++) {
       const o = i * ANT_STRIDE;
-      const mood = moods && i < moodCount ? moods[i] : 0;
-      if (isAntInside(antsBuf[o + 3], mood)) continue;
+      if (insideFlags[i]) continue;
       ctx.fillStyle = colonies[antsBuf[o + 4]];
       ctx.fillRect(antsBuf[o] * k, antsBuf[o + 1] * k, 1, 1);
     }
@@ -1457,13 +1458,9 @@ async function boot() {
     let bestId = -1;
     const reach = Math.max(4, 18 / camera.zoom); // the same distance on screen, more or less
     let bestD2 = reach * reach;
-    const fightView = fights.view(state.world);
-    const moods = fightView?.moods ?? null;
-    const moodCount = fightView?.moodCount ?? 0;
     for (let i = 0; i < state.lastAntCount; i++) {
       const o = i * ANT_STRIDE;
-      const mood = moods && i < moodCount ? moods[i] : 0;
-      if (isAntInside(antsBuf[o + 3], mood)) continue;
+      if (insideFlags[i]) continue;
       const dx = antsBuf[o] - wx;
       const dy = antsBuf[o + 1] - wy;
       const d2 = dx * dx + dy * dy;
@@ -3072,6 +3069,7 @@ async function boot() {
       thingCount: state.lastThingCount,
       ants: antsBuf,
       antCount: state.lastAntCount,
+      inside: insideFlags,
       selectedAnt: selectedRec,
       brush: state.brush,
       view: camera.view,
