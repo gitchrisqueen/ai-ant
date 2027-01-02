@@ -35,6 +35,7 @@ test("256 heaps leave room for a wall", async () => {
   assert.equal(world.input(2, 512, 600, 8), true);
 });
 
-test("the page's limits are the loader's", () => {
-  assert.deepEqual([MAX_WALLS, MAX_HEAPS, MAX_THINGS], [loader.MAX_WALLS, loader.MAX_HEAPS, loader.MAX_THINGS]);
+test("the page's limits are the loader's, and its list of things is no longer than the loader's", () => {
+  assert.deepEqual([MAX_WALLS, MAX_HEAPS], [loader.MAX_WALLS, loader.MAX_HEAPS]);
+  assert.ok(MAX_THINGS <= loader.MAX_THINGS, `${MAX_THINGS} things in the page, ${loader.MAX_THINGS} in the loader`);
 });

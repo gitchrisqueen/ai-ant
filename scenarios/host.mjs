@@ -18,11 +18,15 @@ export const NEST_ANT_STRIDE = 5;
 // One predator: kind, x, y, heading, health 0 to 1, state, holders, eaten.
 export const CREATURE_STRIDE = 8;
 export const SPAWN_SPIDER = 6;
-// One part of a caterpillar: number, part, x, y, radius, state, food, share of its life.
-export const CATERPILLAR_STRIDE = 8;
-export const SPAWN_CATERPILLAR = 11;
 // 7, 8 and 9 are kept for the food kinds of the two harvests (key 38).
 export const SPAWN_BEETLE = 10;
+export const SPAWN_CATERPILLAR = 11;
+export const RAIN_SHOWER = 12;
+// One part of a caterpillar: number, part, x, y, radius, state, food, share of its life.
+export const CATERPILLAR_STRIDE = 8;
+// Rain: the shower, then its splashes, 4 floats each; and 4 whole numbers for each colony.
+export const RAIN_STRIDE = 4;
+export const RAIN_COUNTS = 4;
 export const STATS_LEN = 20;
 // Key 45, founding: floats per used slot and per colony ever, and the slots.
 export const NEST_RECORD_LEN = 16;
@@ -514,10 +518,46 @@ function openInstance(mod) {
         return count;
       },
 
-      // Not there at all in an engine without caterpillars.
+      // The reads of caterpillars and of rain are there only when the engine has them, so that a page can
+      // ask for the function. Each gives 0 in a freed world.
       ...(typeof e.ant_read_caterpillars === "function" && {
         readCaterpillars(f32) {
           return readRecords("ant_read_caterpillars", f32, CATERPILLAR_STRIDE);
+        },
+      }),
+      ...(typeof e.ant_read_rain === "function" && {
+        readRain(f32) {
+          return readRecords("ant_read_rain", f32, RAIN_STRIDE);
+        },
+      }),
+      ...(typeof e.ant_read_rain_counts === "function" && {
+        // One record for each colony: how many are in the world.
+        readRainCounts(u32) {
+          if (!(u32 instanceof Uint32Array)) throw new TypeError("readRainCounts expects a Uint32Array");
+          if (freed) return 0;
+          const ptr = ensureScratch(u32.byteLength);
+          const count = e.ant_read_rain_counts(handle, ptr, u32.length) >>> 0;
+          const words = Math.min(count * RAIN_COUNTS, u32.length);
+          if (words > 0) u32.set(new Uint32Array(e.memory.buffer, ptr, words));
+          return count;
+        },
+      }),
+      ...(typeof e.ant_read_nest_water === "function" && {
+        // The water in each cell of the nest, in the order of readNest. Gives the number of wet cells.
+        readNestWater(colony, u8) {
+          if (!(u8 instanceof Uint8Array)) throw new TypeError("readNestWater expects a Uint8Array");
+          if (freed) return 0;
+          const ptr = ensureScratch(u8.byteLength);
+          new Uint8Array(e.memory.buffer, ptr, u8.length).fill(0);
+          const wet = e.ant_read_nest_water(handle, colony >>> 0, ptr, u8.length) >>> 0;
+          u8.set(new Uint8Array(e.memory.buffer, ptr, u8.length));
+          return wet;
+        },
+      }),
+      ...(typeof e.ant_nest_reach === "function" && {
+        // How far the tunnels of a nest reach from its middle, in units of the field.
+        nestReach(colony) {
+          return freed ? 0 : e.ant_nest_reach(handle, colony >>> 0);
         },
       }),
 
