@@ -374,6 +374,22 @@ At 0, there is one food. At 1 or 2, there are two kinds of food and one of them 
 - **Works together with:** Price on energy
 - **How we know:** Not measured.
 
+### Time between caterpillars
+
+The number of seconds between caterpillars that come on their own, at the edge of the field. It is a whole number. At 0, none comes.
+
+- **Id:** `caterpillar-every`, key 49
+- **Range:** 0 to 3600. It starts at 0.
+- **Outside the range:** A value outside is refused.
+- **Applies to:** The whole world. At any time.
+- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
+- **Turn it up:** Not measured.
+- **Turn it down:** Not measured.
+- **Costs:** Not measured.
+- **Watch for:** Count how often a caterpillar comes.
+- **Works together with:** Caterpillar
+- **How we know:** Not measured.
+
 ### Colonies at war
 
 At 1, ants of the two colonies that meet fight or run, by how bold they are. Two bites kill an ant. After one, the ant cannot fight or carry: it leaves its load, goes home slowly and gets well there. An ant searching inside the other nest can carry food away from it. With one colony this does nothing. At 0, they all get well. Nests from the same first nest never fight.
@@ -862,6 +878,18 @@ It comes to a nest with 100 or more adult ants and eats brood. Bold ants hold it
 - **Works together with:** Ants may fight, Walking in and out
 - **How we know:** Not measured.
 
+### Caterpillar
+
+It eats the food on the field and grows. It lives 2 minutes. Then it leaves a body that holds the food it ate, which ants can carry home. Alive or dead, its body is a wall for ants. At most 4 are alive. Its numbers are choices of the model.
+
+- **Id:** `caterpillar`, tool 11
+- **Range:** No number to set. Each click puts one on the field.
+- **Applies to:** The whole world. At any time.
+- **How to set it:** The page has no control for it. Only a program that runs the simulation can set it.
+- **Watch for:** Look at how ants walk round it, and what they do with the body.
+- **Works together with:** Time between caterpillars
+- **How we know:** Not measured.
+
 ### Brush size / food amount
 
 The reach of the wall and erasing tools, in field units. The field is 1024 by 640. A food click adds four times this number.
@@ -1040,7 +1068,7 @@ Simulation file (SHA-256): `84b44c405bf09e45fc29bd1ac090597c14e615351f2970b10c7e
 - Pairs of settings.
 - Values between the tested ones.
 - Two colonies, other field sizes and longer runs.
-- These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Slow with little energy, Two harvests, Colonies at war, A strong nest starts a new nest, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Beetle, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
+- These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Slow with little energy, Two harvests, Time between caterpillars, Colonies at war, A strong nest starts a new nest, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Beetle, Caterpillar, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark.
 
 ## Pass test with AI assistants
 

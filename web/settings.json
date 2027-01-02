@@ -7,7 +7,7 @@
   "Pairs of settings.",
   "Values between the tested ones.",
   "Two colonies, other field sizes and longer runs.",
-  "These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Slow with little energy, Two harvests, Colonies at war, A strong nest starts a new nest, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Beetle, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark."
+  "These entries: Who breeds, Ants may fight, How far a spider senses, First spider on its own, Time to the next spider, Slow with little energy, Two harvests, Time between caterpillars, Colonies at war, A strong nest starts a new nest, Seed, Number of colonies, Strategist (Colony A), Network weights (59 genes), Reaction to foreign scent, Add food, Add wall, Erase, Remove ants, Wipe scent, Spider, Beetle, Caterpillar, Brush size / food amount, Arena worlds, Four rounds, Ticks, Most ants, World settings in a link, Entry, Nest view, Follow ant, Link to a colony, Scent on screen, 1× / 4× / 16×, Drawing, Light or dark."
  ],
  "tryThisFirst": [
   "New food appearing",
@@ -1180,6 +1180,37 @@
    "watch": "The page shows if a colony is ill. See how long its ants live and how large it stays.",
    "worksWith": [
     "Price on energy"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "caterpillar-every",
+   "name": "Time between caterpillars",
+   "term": "caterpillar-every",
+   "kind": "world",
+   "engine": "key 49",
+   "linkValues": [],
+   "means": "The number of seconds between caterpillars that come on their own, at the edge of the field. It is a whole number. At 0, none comes.",
+   "range": [
+    0,
+    3600
+   ],
+   "start": 0,
+   "rangeText": "0 to 3600. It starts at 0.",
+   "outside": "A value outside is refused.",
+   "howToSet": "The page has no control for it. Only a program that runs the simulation can set it.",
+   "needs": null,
+   "appliesTo": "The whole world",
+   "when": "At any time",
+   "up": "Not measured.",
+   "down": "Not measured.",
+   "compared": null,
+   "costs": "Not measured.",
+   "watch": "Count how often a caterpillar comes.",
+   "worksWith": [
+    "Caterpillar"
    ],
    "howWeKnow": "Not measured.",
    "lowAgainstHigh": null,
@@ -2623,6 +2654,34 @@
    "worksWith": [
     "Ants may fight",
     "Walking in and out"
+   ],
+   "howWeKnow": "Not measured.",
+   "lowAgainstHigh": null,
+   "measured": null
+  },
+  {
+   "id": "caterpillar",
+   "name": "Caterpillar",
+   "term": "caterpillar",
+   "kind": "tool",
+   "engine": "tool 11",
+   "linkValues": [],
+   "means": "It eats the food on the field and grows. It lives 2 minutes. Then it leaves a body that holds the food it ate, which ants can carry home. Alive or dead, its body is a wall for ants. At most 4 are alive. Its numbers are choices of the model.",
+   "range": null,
+   "start": null,
+   "rangeText": "No number to set. Each click puts one on the field.",
+   "outside": null,
+   "howToSet": "The page has no control for it. Only a program that runs the simulation can set it.",
+   "needs": null,
+   "appliesTo": "The whole world",
+   "when": "At any time",
+   "up": null,
+   "down": null,
+   "compared": null,
+   "costs": null,
+   "watch": "Look at how ants walk round it, and what they do with the body.",
+   "worksWith": [
+    "Time between caterpillars"
    ],
    "howWeKnow": "Not measured.",
    "lowAgainstHigh": null,
