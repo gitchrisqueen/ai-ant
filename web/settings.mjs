@@ -199,6 +199,15 @@ export const SETTINGS = Object.freeze([
     works: ["start-ants", "new-food"],
   },
   {
+    id: "caterpillar-every", term: "caterpillar-every", name: "Time between caterpillars", kind: "world", key: 49,
+    range: [0, 3600], start: 0, step: 1, outside: "refused", scope: WORLD, when: ANY,
+    controls: ["check-caterpillars", "slider-key-49"],
+    means: "The number of seconds from one caterpillar that comes on its own to the next. "
+      + "It is a whole number. At 0, none comes. Living Colony starts with 180.",
+    watch: "Count how often a caterpillar comes.",
+    works: ["caterpillar", "new-food"],
+  },
+  {
     id: "outside", term: "outside", name: "Share outside nest", kind: "colony", key: 5,
     range: [0, 1], start: 0.35, step: 0.01, outside: "cut", scope: COLONY, when: ANY, low: 0, high: 1,
     means: "The share of living adults the colony tries to keep out looking for food, from 0 to 1. A tired ant rests only when it happens to reach the nest.",
@@ -421,6 +430,15 @@ export const SETTINGS = Object.freeze([
       + "Its numbers are choices of the model.",
     watch: "Look at the nest it goes to, and read the text on the field.",
     works: ["spider-fight", "walking"],
+  },
+  {
+    id: "caterpillar", term: "caterpillar", name: "Caterpillar", kind: "tool", input: 11,
+    range: null, above: 0, start: null, scope: WORLD, when: ANY,
+    controls: ["caterpillar"],
+    means: "It walks over the field, eats food and grows longer. Ants walk around it. "
+      + "When it dies, its body holds the food it ate, and ants carry that food home.",
+    watch: "Look at ants walking around it, and taking food from its body after it dies.",
+    works: ["caterpillar-every", "new-food"],
   },
   {
     id: "brush", term: "brush", name: "Brush size / food amount", kind: "tool",
