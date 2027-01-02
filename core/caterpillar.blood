@@ -314,11 +314,16 @@ priv fn cat_clear_of_self(w: World, c: u64, x: f32, y: f32) -> bool {
     true
 }
 
-// No spider or beetle where the tube would cover the path a-b.
+// No spider, beetle or walking queen where the tube would cover the path a-b.
 priv fn cat_clear_of_creatures(w: World, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
     let reach = CAT_BODY + WALL_SKIN
     for s in 0u64..w.spider.count {
         let (d2, _, _) = near_on(w.spider.x[s], w.spider.y[s], ax, ay, bx, by)
+        if d2 < reach * reach { return false }
+    }
+    for c in 0u64..w.colonies.to_u64() {
+        if w.found.queen[c] != QUEEN_WALKING { continue }
+        let (d2, _, _) = near_on(w.found.qx[c], w.found.qy[c], ax, ay, bx, by)
         if d2 < reach * reach { return false }
     }
     true
