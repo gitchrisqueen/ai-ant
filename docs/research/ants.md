@@ -142,7 +142,7 @@ Biological values above are measured in centimeters and days–years. The contra
 
 | Key | Setting | Range | Default | Recommended engine behavior | Biological basis |
 |---:|---|---:|---:|---|---|
-| `1` | Scent fading (world) | `0..1` | `0.35` | Half-life `~25–35 s` (`750–1,050` ticks; fade `~0.06–0.09%/tick`) at `0.35`; `0` = no decay, `1` = `<3 s` half-life | Real half-life `30–45 min` (PMC3400603, PMC3440389), compressed `~60×` for a 1-minute generation. |
+| `1` | Scent fading (world) | `0..1` | `0.35` | Half-life `~25–35 s` (`750–1,050` ticks; fade `~0.06–0.09%/tick`) at `0.35`; `0` = no decay, `1` = `<3 s` half-life | Real trails fade over about `30–45 min`: half-life `~30 min` (PMC3400603), or `~45 min` until the ants no longer sense the trail (PMC3440389). Compressed `~60×` for a 1-minute generation. |
 | `2` | New food appearing (world) | `0..1` | `0.40` | Spawns enough food to sustain `~300–800` ants per colony without eliminating competition | Keeps colony growth bounded so foraging efficiency matters. |
 | `3` | Mutation rate (world) | `0..1` | `0.10` | Per-gene Gaussian step `σ ≈ 0.05` on traits (`0..7`) and `σ ≈ 0.2` on weights (`8..66`) at `0.10`; `0` = clonal control | Allows visible trait drift over `5–15` generations without breaking survival in generation `1`. |
 | `4` | Temperature (world) | `0..1` | `0.65` | Maps `0..1` to `~10–35 °C`; optimum `0.65` (`~26 °C`); cold (`<0.25`) cuts speed `>50%` and stalls brood; extreme heat (`>0.90`) hurts egg survival | *L. humile* peak brood survival `26 °C`, `<2%` hatch at `18 °C`, `0%` at `32 °C` (PMC3383432); *Cataglyphis* cold slowing (PMC4439428). |
