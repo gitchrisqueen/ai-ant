@@ -429,3 +429,14 @@ test("page HTML, CSS, settings guide, glossary and published list include caterp
   const published = readFileSync(new URL("../tools/release/published.txt", import.meta.url), "utf8");
   assert.match(published, /^simulation\/caterpillar\.js$/m);
 });
+
+// Once the drawing for the small overview was also pasted into the search for the pressed ant, where
+// there is nothing to draw on. Then a press on an ant failed while a caterpillar was on the field.
+test("the page paints caterpillars itself in one place only, the small overview", () => {
+  const app = source("./app.js");
+  assert.equal(app.split("caterpillarPalette(theme)").length - 1, 1);
+  const overview = app.indexOf('overview.getContext("2d")');
+  const paints = app.indexOf("caterpillarPalette(theme)");
+  const next = app.indexOf("\n  function ", overview);
+  assert.ok(overview > 0 && paints > overview && paints < next);
+});

@@ -12,8 +12,8 @@ import {
   STATS_LEN,
   GENES_LEN,
   MAX_HEAPS,
-  MAX_WALLS,
   MAX_THINGS,
+  MAX_WALLS,
 } from "./engine.js";
 import { applyActions } from "./strategist-apply.js";
 import { createCamera, createFollow, followView, isTwoFingerDrag, MAX_ZOOM } from "./camera.js";
@@ -142,7 +142,7 @@ async function boot() {
 
   // Allocate read buffers ONCE (zero per-frame allocations)
   const antsBuf = new Float32Array(maxAntsCap * ANT_STRIDE);
-  let thingsBuf = new Float32Array(MAX_THINGS * THING_STRIDE);
+  const thingsBuf = new Float32Array(MAX_THINGS * THING_STRIDE);
   const field0Food = new Uint8Array(FIELD_W * FIELD_H);
   const field0Home = new Uint8Array(FIELD_W * FIELD_H);
   const field1Food = new Uint8Array(FIELD_W * FIELD_H);
@@ -397,10 +397,6 @@ async function boot() {
     if (!w) return;
     state.lastAntCount = w.readAnts(antsBuf);
     state.lastThingCount = w.readThings(thingsBuf);
-    while (state.lastThingCount * THING_STRIDE >= thingsBuf.length && thingsBuf.length < 65536) {
-      thingsBuf = new Float32Array(thingsBuf.length * 2);
-      state.lastThingCount = w.readThings(thingsBuf);
-    }
     state.colonyRows = readColonies(w);
     if (state.colonyRows) state.nestsEpoch = state.worldEpoch;
     // Hidden scent channels are not copied.
@@ -855,18 +851,6 @@ async function boot() {
 
   function findSelectedAntRecord() {
     if (state.selectedAntId <= 0) return null;
-    const catView = caterpillars.view(state.world);
-    if (catView) {
-      const catPal = caterpillarPalette(theme);
-      for (const body of catView.bodies) {
-        ctx.fillStyle = body.alive ? catPal.body : catPal.deadBody;
-        for (const p of body.parts) {
-          ctx.beginPath();
-          ctx.arc(p.x * k, p.y * k, Math.max(1.2, p.radius * k), 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    }
     for (let i = 0; i < state.lastAntCount; i++) {
       const o = i * ANT_STRIDE;
       if (Math.round(antsBuf[o + 7]) === state.selectedAntId) {
@@ -1367,18 +1351,6 @@ async function boot() {
     let bestId = -1;
     const reach = Math.max(4, 18 / camera.zoom); // the same distance on screen, more or less
     let bestD2 = reach * reach;
-    const catView = caterpillars.view(state.world);
-    if (catView) {
-      const catPal = caterpillarPalette(theme);
-      for (const body of catView.bodies) {
-        ctx.fillStyle = body.alive ? catPal.body : catPal.deadBody;
-        for (const p of body.parts) {
-          ctx.beginPath();
-          ctx.arc(p.x * k, p.y * k, Math.max(1.2, p.radius * k), 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    }
     for (let i = 0; i < state.lastAntCount; i++) {
       const o = i * ANT_STRIDE;
       const dx = antsBuf[o] - wx;
