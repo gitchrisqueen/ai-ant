@@ -66,6 +66,7 @@ new nests and the family tree among them. The [specification](contract.md) says 
 | [`research/food-falls.txt`](research/food-falls.txt) | Its result on seeds 1 to 20, every number |
 | [`research/rain-run.mjs`](research/rain-run.mjs) | The eleven pass lines for rain (key 51, input 12), measured |
 | [`research/rain.txt`](research/rain.txt) | Its result on seeds 1 to 20, every number |
+| [`research/rain.md`](research/rain.md) | Falling food, rain and the nest view: the results in words, and the frame times |
 | [`research/rules-table.md`](research/rules-table.md) | Which rule each behaviour needs. The claim that every rule is needed failed |
 | [`research/two-harvests.md`](research/two-harvests.md) | A food that harms: what it costs a fixed plan |
 | [`research/thesis.md`](research/thesis.md) | What the Arena should claim: no setup is best at everything. Time to reach goals against the end score, measured |
