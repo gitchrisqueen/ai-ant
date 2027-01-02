@@ -2087,12 +2087,14 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
 }
 
 #spider-off:empty,
+.stage-frame > #caterpillar-status:empty,
 .stage-frame > #beetle-status:empty,
 .stage-frame > #spider-status:empty {
   display: none;
 }
 
 /* What the spider does, on the field: bottom left, clear of the overview at the bottom right */
+.stage-frame > #caterpillar-status,
 .stage-frame > #beetle-status,
 .stage-frame > #spider-status {
   position: absolute;
@@ -2118,6 +2120,15 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
 /* With both lines out, the beetle's sits above the spider's, which takes at most two lines */
 .stage-frame > #spider-status:not(:empty) + #beetle-status {
   bottom: 48px;
+}
+
+.stage-frame > #spider-status:not(:empty) ~ #caterpillar-status,
+.stage-frame > #beetle-status:not(:empty) ~ #caterpillar-status {
+  bottom: 48px;
+}
+
+.stage-frame > #spider-status:not(:empty) + #beetle-status:not(:empty) + #caterpillar-status {
+  bottom: 88px;
 }
 
 .visually-hidden {

@@ -45,6 +45,7 @@ simulation/arena/options.js
 simulation/arena/scoring/rules.mjs
 simulation/arena/setup.js
 simulation/camera.js
+simulation/caterpillar.js
 simulation/charts.js
 simulation/colony-end.js
 simulation/comparison.js

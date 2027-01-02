@@ -713,7 +713,7 @@ function createCanvas2DRenderer(canvas) {
         const y = things[o + 2];
         const size = things[o + 3];
         const colony = things[o + 4];
-        if (kind === 1) {
+        if (kind === 1 && colony !== -3) {
           const heap = heapSprite(Math.min(MAX_GRAINS, Math.floor(size)), sx, theme, pal, frame.thingKinds?.[i] === 2);
           const half = heapRadius(size) * (frame.thingKinds?.[i] === 2 ? 1.25 : 1) + 3;
           ctx.drawImage(heap, x - half, y - half, half * 2, half * 2);
@@ -815,6 +815,7 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}, opt
   // One colour a slot, then the ground behind the label
   const names = Object.entries(SPRITE_COLORS).map(([theme, c]) => [...COLONY_COLORS[theme], rgbCss(c.ground, 0.9)]);
   const labels = options.labels === false ? null : createLabels(canvas, { light: names[0], dark: names[1] });
+  const extras = options.layers ? options.layers(canvas) : [];
   const spiders = createSpiderLayer(canvas);
   const fights = createFightLayer(canvas);
   if (!inner) {
@@ -824,6 +825,7 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}, opt
       canvas,
       render(frame) {
         plain.render(frame);
+        for (const layer of extras) layer.update(frame);
         spiders.update(frame);
         fights.update(frame);
         labels?.update(frame);
@@ -886,6 +888,7 @@ export function createRenderer(canvas, maxAnts = 5000, onContext = () => {}, opt
     render(frame) {
       if (flat) flat.render(frame);
       else if (!lost) inner.render(frame);
+      for (const layer of extras) layer.update(frame);
       spiders.update(frame);
       fights.update(frame);
       labels?.update(frame);

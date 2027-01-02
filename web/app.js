@@ -12,8 +12,8 @@ import {
   STATS_LEN,
   GENES_LEN,
   MAX_HEAPS,
-  MAX_THINGS,
   MAX_WALLS,
+  THING_BUFFER_LEN,
 } from "./engine.js";
 import { applyActions } from "./strategist-apply.js";
 import { createCamera, createFollow, followView, isTwoFingerDrag, MAX_ZOOM } from "./camera.js";
@@ -38,6 +38,19 @@ import { showStandings } from "./standings.js";
 import { createColonyEnd } from "./colony-end.js";
 import { createSpiderWatch, NO_STANDIN } from "./spider.js";
 import { BEETLE_INPUT, createFightWatch, WAR_KEY } from "./fights.js";
+import {
+  CATERPILLAR_COLONY,
+  CATERPILLAR_INPUT,
+  LIVING_CATERPILLARS,
+  caterpillarKeys,
+  caterpillarPalette,
+  caterpillarSends,
+  caterpillarsOf,
+  createCaterpillarControls,
+  createCaterpillarLayer,
+  createCaterpillarWatch,
+  hasCaterpillarsExport,
+} from "./caterpillar.js";
 import { createVisitControls, LIVING_VISITS, visitKeys, visitsOf } from "./visits.js";
 import { COLONY_COLORS, createColonyList, foundingKeys, foundingOf, readColonies, FOUNDING_KEY } from "./founding.js";
 import { keysNow, pickLiveKeys, visitSends, LIVE_KEYS } from "./live-keys.js";
@@ -65,6 +78,7 @@ const TOOL_TO_KIND = {
   "wipe-scent": 5,
   spider: 6,
   beetle: BEETLE_INPUT,
+  caterpillar: CATERPILLAR_INPUT,
 };
 
 function formatBytes(n) {
@@ -128,7 +142,7 @@ async function boot() {
 
   // Allocate read buffers ONCE (zero per-frame allocations)
   const antsBuf = new Float32Array(maxAntsCap * ANT_STRIDE);
-  const thingsBuf = new Float32Array(MAX_THINGS * THING_STRIDE);
+  let thingsBuf = new Float32Array((loaded.maxThings || THING_BUFFER_LEN) * THING_STRIDE);
   const field0Food = new Uint8Array(FIELD_W * FIELD_H);
   const field0Home = new Uint8Array(FIELD_W * FIELD_H);
   const field1Food = new Uint8Array(FIELD_W * FIELD_H);
@@ -156,7 +170,7 @@ async function boot() {
       showRenderer();
     }
     colonyEnd?.redraw();
-  });
+  }, { layers: (c) => [createCaterpillarLayer(c)] });
   const canvas = renderer.canvas;
   function showRenderer() {
     if (contextLost) return;
@@ -173,7 +187,7 @@ async function boot() {
     showRenderer();
     if (typeof updateNest === "function") updateNest(true);
     colonyEnd?.redraw();
-  });
+  }, { layers: (c) => [createCaterpillarLayer(c)] });
   showRenderer();
 
   // Simulation settings
@@ -195,6 +209,7 @@ async function boot() {
     keys: startKeys(),
     // The visitor's choices, for this colony from the moment they are made and for each new one
     visits: { ...LIVING_VISITS }, // keys 34 to 36
+    caterpillars: { ...LIVING_CATERPILLARS }, // key 49
     war: false, // key 40
     founding: false, // key 45, a nest splits
     colonyRows: null, // the colonies that exist, in a world with key 45
@@ -301,6 +316,7 @@ async function boot() {
         // The stand-in has none of these
         ...(loaded.isStandin ? {} : saved ? pickLiveKeys(saved) : {
           ...visitKeys(state.visits),
+          ...(hasCaterpillars ? caterpillarKeys(state.caterpillars) : {}),
           ...harvest.keys(state.seed),
           ...foundingKeys(state.founding),
           ...(state.war ? { [WAR_KEY]: 1 } : {}),
@@ -319,6 +335,7 @@ async function boot() {
     state.run = createRunLog(start);
     state.run.strategists = [];
     state.world = w;
+    if (hasCaterpillars && !hasCaterpillarsExport(loaded, w)) hideCaterpillars();
     showLive();
     state.scentB = 1.0;
     state.worldTick = 0;
@@ -379,6 +396,10 @@ async function boot() {
     if (!w) return;
     state.lastAntCount = w.readAnts(antsBuf);
     state.lastThingCount = w.readThings(thingsBuf);
+    while (state.lastThingCount * THING_STRIDE >= thingsBuf.length && thingsBuf.length < 65536) {
+      thingsBuf = new Float32Array(thingsBuf.length * 2);
+      state.lastThingCount = w.readThings(thingsBuf);
+    }
     state.colonyRows = readColonies(w);
     // Hidden scent channels are not copied.
     const food = state.scentMode === "both" || state.scentMode === "food";
@@ -394,6 +415,7 @@ async function boot() {
     state.nestScent = readNestScent(w, state.colonyRows, food, home);
     spiders.sync(w, state.worldTick);
     fights.sync(w);
+    caterpillars.sync(w, state.worldTick, focusPoint());
     familyPanel.sample(w, state.worldTick, state.colonyRows);
     // An empty slot writes nothing, so what an earlier colony left there goes, and the clock stays right
     if (state.colonyRows) {
@@ -831,6 +853,18 @@ async function boot() {
 
   function findSelectedAntRecord() {
     if (state.selectedAntId <= 0) return null;
+    const catView = caterpillars.view(state.world);
+    if (catView) {
+      const catPal = caterpillarPalette(theme);
+      for (const body of catView.bodies) {
+        ctx.fillStyle = body.alive ? catPal.body : catPal.deadBody;
+        for (const p of body.parts) {
+          ctx.beginPath();
+          ctx.arc(p.x * k, p.y * k, Math.max(1.2, p.radius * k), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
     for (let i = 0; i < state.lastAntCount; i++) {
       const o = i * ANT_STRIDE;
       if (Math.round(antsBuf[o + 7]) === state.selectedAntId) {
@@ -1079,6 +1113,7 @@ async function boot() {
   function setTool(t) {
     if (state.watch && t !== "inspect" && t !== "pan") return; // a watched match is not changed
     if ((t === "spider" || t === "beetle") && loaded.isStandin) return;
+    if (t === "caterpillar" && !hasCaterpillars) return;
     state.tool = t;
     for (const b of toolBtns) {
       b.setAttribute("aria-pressed", String(b.dataset.tool === t));
@@ -1108,12 +1143,44 @@ async function boot() {
     said: document.getElementById("beetle-said"),
     maxAnts: maxAntsCap,
   });
+  const caterpillars = createCaterpillarWatch({
+    line: document.getElementById("caterpillar-status"),
+    said: document.getElementById("caterpillar-said"),
+  });
+  let hasCaterpillars = Boolean(loaded.hasCaterpillars);
+  let pointerWorld = null;
+  const focusPoint = () =>
+    pointerWorld ?? { x: camera.view.x + camera.view.w / 2, y: camera.view.y + camera.view.h / 2 };
   const byId = (id) => document.getElementById(id);
   const warBox = byId("check-war");
   const checkFounding = byId("check-founding");
   const visitInputs = {
     on: byId("check-visits"), first: byId("slider-key-35"), every: byId("slider-key-36"), range: byId("slider-key-34"),
   };
+  const caterpillarInputs = { on: byId("check-caterpillars"), every: byId("slider-key-49") };
+  const caterpillarSection = byId("section-caterpillars");
+  const caterpillarControls = createCaterpillarControls(
+    caterpillarInputs,
+    { every: byId("val-key-49") },
+    (choice, part) => {
+      const before = state.caterpillars;
+      state.caterpillars = choice;
+      if (setLive("caterpillars-when", caterpillarSends(part, choice))) return;
+      state.caterpillars = before;
+      showLive();
+    },
+  );
+  function hideCaterpillars() {
+    hasCaterpillars = false;
+    caterpillarSection.hidden = true;
+    for (const control of Object.values(caterpillarInputs)) control.disabled = true;
+    for (const b of toolBtns) {
+      if (b.dataset.tool !== "caterpillar") continue;
+      b.hidden = true;
+      b.disabled = true;
+    }
+    if (state.tool === "caterpillar") setTool("inspect");
+  }
   const visitControls = createVisitControls(
     visitInputs,
     { first: byId("val-key-35"), every: byId("val-key-36"), range: byId("val-key-34") },
@@ -1146,19 +1213,23 @@ async function boot() {
     for (const b of toolBtns) if (b.dataset.tool === "beetle" || b.dataset.tool === "spider") b.disabled = true;
     document.getElementById("spider-off").textContent = NO_STANDIN;
   }
+  if (!hasCaterpillars) hideCaterpillars();
 
   // The switches and what watches the world follow the keys it has now, also those a recording sets
   function showLive() {
     const keys = keysNow(state.run);
     // The stand-in keeps the choice on its disabled controls
     const visits = loaded.isStandin ? state.visits : visitsOf(keys);
+    const cats = hasCaterpillars ? caterpillarsOf(keys) : state.caterpillars;
     const war = keys[WAR_KEY] === 1;
     // While the spiders are off, their times stay as the visitor left them
     visitControls.show(visits.on ? visits : { ...state.visits, on: false, range: visits.range });
+    caterpillarControls.show(cats.on ? cats : { ...state.caterpillars, on: false });
     warBox.checked = war;
     checkFounding.checked = foundingOf(keys);
     harvest.show(Boolean(keys[38]));
     spiders.expect(state.world, { visits: !loaded.isStandin && visits.on, range: visits.range });
+    caterpillars.expect(state.world, { visits: hasCaterpillars && cats.on });
     fights.expect(state.world, { war: war && state.colonies === 2 });
   }
 
@@ -1221,6 +1292,7 @@ async function boot() {
     for (let i = 0; i < state.lastThingCount; i++) {
       const o = i * THING_STRIDE;
       const kind = thingsBuf[o];
+      if (kind === 1 && thingsBuf[o + 4] === CATERPILLAR_COLONY) continue;
       const radius = kind === 1 ? clamp(2 * Math.sqrt(thingsBuf[o + 3]), 4, 40) : thingsBuf[o + 3];
       ctx.fillStyle = kind === 1 ? colour("--accent-food") : kind === 2 ? colour("--muted") : colonies[thingsBuf[o + 4]];
       ctx.beginPath();
@@ -1233,6 +1305,18 @@ async function boot() {
         ctx.lineTo(x, y + r);
       } else ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
+    }
+    const catView = caterpillars.view(state.world);
+    if (catView) {
+      const catPal = caterpillarPalette(theme);
+      for (const body of catView.bodies) {
+        ctx.fillStyle = body.alive ? catPal.body : catPal.deadBody;
+        for (const p of body.parts) {
+          ctx.beginPath();
+          ctx.arc(p.x * k, p.y * k, Math.max(1.2, p.radius * k), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     }
     for (let i = 0; i < state.lastAntCount; i++) {
       const o = i * ANT_STRIDE;
@@ -1281,6 +1365,18 @@ async function boot() {
     let bestId = -1;
     const reach = Math.max(4, 18 / camera.zoom); // the same distance on screen, more or less
     let bestD2 = reach * reach;
+    const catView = caterpillars.view(state.world);
+    if (catView) {
+      const catPal = caterpillarPalette(theme);
+      for (const body of catView.bodies) {
+        ctx.fillStyle = body.alive ? catPal.body : catPal.deadBody;
+        for (const p of body.parts) {
+          ctx.beginPath();
+          ctx.arc(p.x * k, p.y * k, Math.max(1.2, p.radius * k), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
     for (let i = 0; i < state.lastAntCount; i++) {
       const o = i * ANT_STRIDE;
       const dx = antsBuf[o] - wx;
@@ -1358,15 +1454,17 @@ async function boot() {
     }
     let kind = TOOL_TO_KIND[state.tool];
     if (!kind) return;
-    // For food, value is amount; for others, value is radius
-    const val = kind === 1 ? state.brushValue * 4 : state.brushValue;
+    // For food, value is amount; for caterpillar, 1; for others, radius
+    const val = kind === CATERPILLAR_INPUT ? 1 : kind === 1 ? state.brushValue * 4 : state.brushValue;
     const removes = state.tool === "remove-ants";
     if (state.tool === "food") kind = harvest.foodKind(kind);
     const ants = removes ? state.world.readAnts(antsBuf) : 0;
     const ok = command({ type: "input", kind, x: wx, y: wy, value: val });
     // A drag calls this many times. The same text again changes nothing on the screen.
     const refused = () => (kind === 6 ? spiders.refusal(state.world)
-      : kind === BEETLE_INPUT ? fights.refusal(state.world) : fullMessage(state.tool));
+      : kind === BEETLE_INPUT ? fights.refusal(state.world)
+      : kind === CATERPILLAR_INPUT ? caterpillars.refusal(state.world, wx, wy, thingsBuf, state.lastThingCount)
+      : fullMessage(state.tool));
     fieldFull.textContent = !ok ? refused() : state.tool === "wipe-scent" ? scentWiped() : "";
     // Removing counts only when there were ants to remove
     const missed = ok && removes && state.world.readAnts(antsBuf) >= ants;
@@ -1383,7 +1481,9 @@ async function boot() {
     let count = 0;
     const n = state.world.readThings(thingsBuf);
     for (let o = 0; o < n * THING_STRIDE; o += THING_STRIDE) {
-      if (thingsBuf[o] === TOOL_TO_KIND[tool] && thingsBuf[o + 4] !== -2) count++;
+      if (thingsBuf[o] === TOOL_TO_KIND[tool] && thingsBuf[o + 4] !== -2 && thingsBuf[o + 4] !== CATERPILLAR_COLONY) {
+        count++;
+      }
     }
     return count >= limit ? `The field already has ${limit} ${name}. Erase some first.` : "";
   }
@@ -1409,7 +1509,7 @@ async function boot() {
   // so a fast wall has no gaps, and a long one does not use up the pieces a world can hold.
   function paintTo(point) {
     if (state.tool === "spider") return; // one click, one spider
-    if (state.tool === "beetle") return;
+    if (state.tool === "beetle" || state.tool === "caterpillar") return;
     if (state.tool === "food") {
       if (performance.now() - lastPaintTime >= 45) paintAt(point);
       return;
@@ -1528,7 +1628,9 @@ async function boot() {
   function placeBrush(x, y) {
     state.brush.x = x;
     state.brush.y = y;
-    state.brush.radius = state.tool === "food" ? clamp(2 * Math.sqrt(state.brushValue * 4), 6, 40) : state.tool === "spider" || state.tool === "beetle" ? 12 : state.brushValue;
+    const animal = state.tool === "spider" || state.tool === "beetle" || state.tool === "caterpillar";
+    const foodR = clamp(2 * Math.sqrt(state.brushValue * 4), 6, 40);
+    state.brush.radius = state.tool === "food" ? foodR : animal ? 12 : state.brushValue;
     state.brush.visible = state.tool !== "inspect" && state.tool !== "pan";
   }
 
@@ -1541,7 +1643,11 @@ async function boot() {
   const scentWiped = () => `Scent wiped. ${whyBack()}`.trim();
   const cursor = { x: WORLD_W / 2, y: WORLD_H / 2 };
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-  const TOOL_DONE = { food: "Food added", wall: "Wall added", erase: "Erased", "remove-ants": "Ants removed", "wipe-scent": "Scent wiped", spider: "Spider released", beetle: "Beetle released" };
+  const TOOL_DONE = {
+    food: "Food added", wall: "Wall added", erase: "Erased", "remove-ants": "Ants removed",
+    "wipe-scent": "Scent wiped", spider: "Spider released", beetle: "Beetle released",
+    caterpillar: "Caterpillar released",
+  };
   let enterHeld = false;
 
   function showCursor() {
@@ -1550,6 +1656,7 @@ async function boot() {
     fieldCursor.style.top = `${at.y * 100}%`;
     fieldCursor.classList.remove("hidden");
     placeBrush(cursor.x, cursor.y);
+    if (state.world) caterpillars.focus(state.world, state.worldTick, cursor);
   }
 
   function hideCursor() {
@@ -1598,7 +1705,8 @@ async function boot() {
       cursor.x = clamp(cursor.x + arrow[0] * step, 0, camera.world.w);
       cursor.y = clamp(cursor.y + arrow[1] * step, 0, camera.world.h);
       revealCursor();
-      if (enterHeld && state.tool !== "inspect" && state.tool !== "spider" && state.tool !== "beetle") {
+      if (enterHeld && state.tool !== "inspect" && state.tool !== "spider"
+        && state.tool !== "beetle" && state.tool !== "caterpillar") {
         // A long step would leave gaps in a wall, so fill the way there. Food is placed once.
         const parts = state.tool === "food" ? 1 : Math.ceil(step / state.brushValue);
         for (let i = 1; i < parts; i++) {
@@ -1627,12 +1735,15 @@ async function boot() {
 
   canvas.addEventListener("pointermove", (ev) => {
     const { x, y } = canvasToWorld(ev);
+    pointerWorld = { x, y };
     placeBrush(x, y);
+    if (state.world) caterpillars.focus(state.world, state.worldTick, pointerWorld);
     dragPointer(ev);
   });
   canvas.addEventListener("pointerup", (ev) => endPointer(ev, false));
   canvas.addEventListener("pointercancel", (ev) => endPointer(ev, true));
   canvas.addEventListener("pointerleave", () => {
+    pointerWorld = null;
     state.brush.visible = false;
   });
 
@@ -1654,6 +1765,7 @@ async function boot() {
     if (ok) comparison.changed();
     if (ok && entry.kind === 6) spiders.released(state.world, state.worldTick);
     if (ok && entry.kind === BEETLE_INPUT) fights.released(state.world);
+    if (ok && entry.kind === CATERPILLAR_INPUT) caterpillars.released(state.world, state.worldTick);
     if (ok && state.replay) {
       state.replay.notice?.stopped();
       state.replay = null;
@@ -1683,6 +1795,7 @@ async function boot() {
       const ok = state.run.apply(state.world, entry.tick, entry);
       if (ok && entry.kind === 6) spiders.released(state.world, entry.tick);
       if (ok && entry.kind === BEETLE_INPUT) fights.released(state.world);
+      if (ok && entry.kind === CATERPILLAR_INPUT) caterpillars.released(state.world, entry.tick);
       if (entry.type === "set" && LIVE_KEYS.includes(entry.key)) showLive();
       else if (entry.type === "set" && entry.colony === 0) showKey(entry.key, entry.value);
       else if (entry.type === "set" && entry.key === 6) state.scentB = entry.value;
@@ -2810,6 +2923,7 @@ async function boot() {
             state.stale = true;
             spiders.tick(state.world, state.worldTick);
             fights.tick(state.world);
+            caterpillars.tick(state.world, state.worldTick);
             // Nothing runs after the end of the last colony
             if (colonyEnd.check(state.world, state.colonies, !state.watch && !state.replay)) return false;
             if (performance.now() - simStart < MAX_FRAME_SIM_MS) return true;
@@ -2872,6 +2986,7 @@ async function boot() {
       timeSec: state.frozen ? state.worldTick / 30 : now * 0.001,
       quality: DRAWING_QUALITY[drawingQuality],
       spiders: spiders.view(state.world),
+      caterpillars: caterpillars.view(state.world),
       thingKinds: state.kinds?.things,
       antKinds: state.kinds?.ants,
       fights: fights.view(state.world),
@@ -2966,6 +3081,7 @@ async function boot() {
         state.worldTick = Number(state.world.step(steps));
         spiders.tick(state.world, state.worldTick);
         fights.tick(state.world);
+        caterpillars.tick(state.world, state.worldTick);
       }
       readAllBuffers();
       return { tick: state.worldTick, hash: String(state.world.hash()) };
