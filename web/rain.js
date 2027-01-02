@@ -48,7 +48,7 @@ export function createRainWatch({ said }) {
     if (!s) {
       s = {
         rows: 0, data: new Float32Array(RAIN_MOST * STRIDE), counts: new Uint32Array(COLONIES * 4), colonies: 0,
-        rained: false, wet: new Set(), noted: false, water: new Uint8Array(CELLS),
+        rained: false, wet: new Set(), water: new Uint8Array(CELLS),
       };
       worlds.set(world, s);
     }
@@ -64,27 +64,14 @@ export function createRainWatch({ said }) {
     sync(world, slots) {
       if (typeof world.readRain !== "function") return say("");
       const s = state(world);
-      const before = s.rows;
       s.rows = Math.min(RAIN_MOST, world.readRain(s.data));
-      if (s.rows && !before) s.noted = false; // a new shower
       s.rained ||= s.rows > 0;
       if (!s.rained) return say("");
       s.colonies = world.readRainCounts?.(s.counts) ?? 0;
       // Water stays after a shower, so it is read until every nest is dry again
       if (!s.rows && !s.wet.size) return say("");
-      const flooded = [];
-      for (const slot of slots) {
-        const full = world.readNestWater?.(slot, s.water) ?? 0;
-        if (!full) s.wet.delete(slot);
-        else if (!s.wet.has(slot)) {
-          s.wet.add(slot);
-          flooded.push(slot);
-        }
-      }
-      if (flooded.length && !s.noted) {
-        s.noted = true;
-        say(floodNote(flooded));
-      } else if (!s.wet.size) say("");
+      s.wet = new Set(slots.filter((slot) => world.readNestWater?.(slot, s.water)));
+      say(s.wet.size ? floodNote([...s.wet]) : "");
     },
     /** What to draw over the field, or null while it is dry. */
     view(world) {

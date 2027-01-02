@@ -99,7 +99,7 @@ test("the counts show only after the first rain", () => {
     "Rain: 7 ants killed by drops, 8 drowned, 9 loads of food spoiled, 6 brood lost.");
 });
 
-test("a flooded nest is said once a shower, and the note goes when it is dry", () => {
+test("the note names every nest with water in it, and goes when they are dry", () => {
   const said = { textContent: "" };
   const watch = createRainWatch({ said });
   const world = fakeWorld();
@@ -111,10 +111,13 @@ test("a flooded nest is said once a shower, and the note goes when it is dry", (
   assert.equal(said.textContent, "Water is in the nest of colony A.");
   world.full = [4, 2];
   watch.sync(world, [0, 1]);
-  assert.equal(said.textContent, "Water is in the nest of colony A.", "not a second note for this shower");
+  assert.equal(said.textContent, "Water is in the nests of colonies A and B.");
   world.shower = 0;
   watch.sync(world, [0, 1]);
   assert.equal(watch.wet(world), true, "water stays after the shower");
+  world.full = [0, 2];
+  watch.sync(world, [0, 1]);
+  assert.equal(said.textContent, "Water is in the nest of colony B.");
   world.full = [0, 0];
   watch.sync(world, [0, 1]);
   assert.equal(said.textContent, "");
