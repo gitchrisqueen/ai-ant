@@ -48,9 +48,9 @@ export class Refused extends Error {}
 const refuse = (why) => {
   throw new Refused(why);
 };
-const ONE_PATH =
-  `An Arena pull request changes exactly one file, ${ENTRIES}/<your login>/<name>.json, and nothing else.`;
-const ONE_FILE = `${ONE_PATH} Split this pull request.`;
+const ONE_FILE =
+  `An Arena pull request changes exactly one file, ${ENTRIES}/<your login>/<name>.json, and nothing else. ` +
+  "Split this pull request.";
 
 /**
  * One string for everything in a checked entry that changes play; the name, author, notes and why do not. A
@@ -125,8 +125,7 @@ export function sortPullRequest(base, head, { login = "", fork = false, root = R
   const found = ENTRY_PATH.exec(path);
   if (!found || found[1] === HOUSE) {
     const rule = 'The login is in lower case. The name is 3 to 24 characters of a-z, 0-9 and "-", ';
-    // This pull request has one file, so do not tell the author to split it.
-    refuse(`${ONE_PATH} ${rule}and does not start or end with "-".`);
+    refuse(`${ONE_FILE} ${rule}and does not start or end with "-".`);
   }
   const [, folder, name] = found;
   if (fork && folder !== String(login).toLowerCase()) {
