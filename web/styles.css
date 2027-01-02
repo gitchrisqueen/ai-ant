@@ -469,7 +469,7 @@ button.primary-btn:hover:not(:disabled):not([aria-pressed="true"]) {
   gap: 4px;
 }
 
-.field-notes:not(:has(.field-help.is-shown, #field-full:not(:empty), #spider-off:not(:empty))) {
+.field-notes:not(:has(.field-help.is-shown, #field-full:not(:empty), #spider-off:not(:empty), #rain-off:not(:empty), #rain-said:not(:empty))) {
   margin-top: -8px; /* nothing to read here, so it takes no gap */
 }
 
@@ -2087,6 +2087,8 @@ body[data-view="arena"] .topbar :is(#btn-pause, .speed-group, #btn-restart, #btn
 }
 
 #spider-off:empty,
+#rain-off:empty,
+#rain-said:empty,
 .stage-frame > #beetle-status:empty,
 .stage-frame > #spider-status:empty {
   display: none;

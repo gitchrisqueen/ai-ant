@@ -107,6 +107,7 @@
             <button type="button" class="tool-btn" data-tool="pan" aria-pressed="false"><span>Move view</span><kbd>7</kbd></button>
             <button type="button" class="tool-btn edits-run" data-tool="spider" aria-pressed="false"><span>Spider</span><kbd>8</kbd></button>
             <button type="button" class="tool-btn edits-run" data-tool="beetle" aria-pressed="false"><span>Beetle</span><kbd>9</kbd></button>
+            <button type="button" class="tool-btn edits-run" data-tool="rain" aria-pressed="false"><span>Rain</span></button>
           </div>
           <div class="slider-row brush-row edits-run">
             <span class="slider-head"><button type="button" class="term-link" data-term="brush" aria-describedby="term-hint"><span>Brush size</span></button><span class="slider-val" id="val-brush">24</span></span>
@@ -186,6 +187,8 @@
       <p id="field-status" class="visually-hidden" role="status"></p>
       <p id="field-full" class="status-line"></p>
       <p id="spider-off" class="status-line edits-run"></p>
+      <p id="rain-off" class="status-line edits-run"></p>
+      <p id="rain-said" class="status-line" role="status"></p>
       <p id="spider-said" class="visually-hidden" role="status"></p>
       <p id="beetle-said" class="visually-hidden" role="status"></p>
       <span id="term-hint" class="visually-hidden">Opens the glossary</span>
@@ -289,6 +292,7 @@
                 <div class="stat-item hidden"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c0-gen">0.0/0</span></div>
               </div>
               <p class="status-line" id="c0-fed" hidden></p>
+              <p class="status-line" id="c0-rain" hidden></p>
             </div>
 
             <div class="colony-block col-b" id="colony-b-block">
@@ -309,6 +313,7 @@
                 <div class="stat-item hidden"><button type="button" class="term-link" data-term="gen">Gen (avg/max)</button><span class="stat-val" id="c1-gen">0.0/0</span></div>
               </div>
               <p class="status-line" id="c1-fed" hidden></p>
+              <p class="status-line" id="c1-rain" hidden></p>
             </div>
           </div>
         </div>
@@ -432,6 +437,24 @@
             Each has a number.</p>
           <p class="status-line">Nests of one family never fight. The field shows the scent of every nest. Later nests also draw a shape in it.</p>
           <p class="status-line">The nest view shows one nest at a time. Pick it by number above the picture, or press a nest on the field.</p>
+        </div>
+      </details>
+
+      <!-- Rain and food that falls in the nest (keys 50 and 51, web/rain.js) -->
+      <details class="inst-section edits-run" id="section-rain">
+        <summary>Rain and falling food</summary>
+        <div class="inst-body">
+          <label class="setting-choice">
+            <input type="checkbox" id="check-rain" aria-describedby="rain-when rain-what" checked>
+            <span>Rain by itself</span>
+          </label>
+          <p class="status-line" id="rain-when">A change works at once. A shower that is falling goes on.</p>
+          <p class="status-line" id="rain-what">A shower can kill ants, flood a nest and spoil food. The numbers are our choice.</p>
+          <label class="setting-choice">
+            <input type="checkbox" id="check-falls" aria-describedby="falls-when" checked>
+            <span>Food falls</span>
+          </label>
+          <p class="status-line" id="falls-when">Starts with a new world: press Restart. It needs a colony that digs.</p>
         </div>
       </details>
 

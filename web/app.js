@@ -37,6 +37,9 @@ import { mountArenaViewer } from "./arena-view.js";
 import { showStandings } from "./standings.js";
 import { createColonyEnd } from "./colony-end.js";
 import { createSpiderWatch, NO_STANDIN } from "./spider.js";
+import {
+  createRainLayer, createRainWatch, rainSupport, FALL_KEY, NO_RAIN, RAIN_EVERY, RAIN_INPUT, RAIN_KEY,
+} from "./rain.js";
 import { BEETLE_INPUT, createFightWatch, WAR_KEY } from "./fights.js";
 import { createVisitControls, LIVING_VISITS, visitKeys, visitsOf } from "./visits.js";
 import { COLONY_COLORS, createColonyList, foundingKeys, foundingOf, readColonies, FOUNDING_KEY } from "./founding.js";
@@ -65,6 +68,7 @@ const TOOL_TO_KIND = {
   "wipe-scent": 5,
   spider: 6,
   beetle: BEETLE_INPUT,
+  rain: RAIN_INPUT,
 };
 
 function formatBytes(n) {
@@ -197,6 +201,8 @@ async function boot() {
     visits: { ...LIVING_VISITS }, // keys 34 to 36
     war: false, // key 40
     founding: false, // key 45, a nest splits
+    rain: true, // key 51, showers by themselves
+    falls: true, // key 50, food falls in the nest
     colonyRows: null, // the colonies that exist, in a world with key 45
     // Colony B's scent strength. Only a loaded recording can change it.
     scentB: 1.0,
@@ -304,9 +310,13 @@ async function boot() {
           ...harvest.keys(state.seed),
           ...foundingKeys(state.founding),
           ...(state.war ? { [WAR_KEY]: 1 } : {}),
+          ...(state.rain && rainKnown.rain ? { [RAIN_KEY]: RAIN_EVERY } : {}),
         }),
       },
     };
+    // Food falls only in a nest with places for food. A recording gives its own.
+    const falls = saved ? saved[FALL_KEY] === 1 : state.falls && rainKnown.falls && start.keys[32] === 1;
+    if (falls) start.keys[FALL_KEY] = 1;
     const w = buildWorld(engine, start, worldSize());
     if (!w) {
       throw new Error("Engine failed to create world.");
@@ -394,6 +404,7 @@ async function boot() {
     state.nestScent = readNestScent(w, state.colonyRows, food, home);
     spiders.sync(w, state.worldTick);
     fights.sync(w);
+    rain.sync(w, state.colonyRows?.map((nest) => nest.slot) ?? (state.colonies === 2 ? [0, 1] : [0]));
     familyPanel.sample(w, state.worldTick, state.colonyRows);
     // An empty slot writes nothing, so what an earlier colony left there goes, and the clock stays right
     if (state.colonyRows) {
@@ -500,6 +511,11 @@ async function boot() {
     for (const [c, el] of lostInFights.entries()) {
       el.parentElement.classList.toggle("hidden", !war);
       if (war) el.textContent = String(state.world.readFightDeaths?.(c) ?? 0);
+    }
+    for (const [c, el] of rainLines.entries()) {
+      const text = rain.line(state.world, c);
+      if (el.textContent !== text) el.textContent = text;
+      el.hidden = !text;
     }
     elC0.gen.textContent = `${stats0[8].toFixed(1)}/${Math.round(stats0[9])}`;
     // With a queen every ant is generation 0, so there is nothing to show.
@@ -613,6 +629,8 @@ async function boot() {
       things: thingsBuf,
       thingCount: state.lastThingCount,
       fights: fights.view(state.world),
+      // Falling food and standing water are read as often as the world moves
+      liquid: state.run.start.keys[FALL_KEY] === 1 || rain.wet(state.world),
       maxDpr: DRAWING_QUALITY[drawingQuality].maxDpr,
       hasColony1: state.colonies === 2,
       nests: state.colonyRows,
@@ -1079,6 +1097,7 @@ async function boot() {
   function setTool(t) {
     if (state.watch && t !== "inspect" && t !== "pan") return; // a watched match is not changed
     if ((t === "spider" || t === "beetle") && loaded.isStandin) return;
+    if (t === "rain" && !rainKnown.rain) return;
     state.tool = t;
     for (const b of toolBtns) {
       b.setAttribute("aria-pressed", String(b.dataset.tool === t));
@@ -1098,6 +1117,28 @@ async function boot() {
     valBrush.textContent = String(state.brushValue);
   });
 
+  const rain = createRainWatch({ said: document.getElementById("rain-said") });
+  const rainLayer = createRainLayer();
+  const rainLines = [0, 1].map((c) => document.getElementById(`c${c}-rain`));
+  const rainBox = document.getElementById("check-rain");
+  const fallsBox = document.getElementById("check-falls");
+  // An engine without rain keeps the page as it was
+  const rainKnown = loaded.isStandin ? { falls: false, rain: false } : rainSupport(engine);
+  rainBox.disabled = !rainKnown.rain;
+  fallsBox.disabled = !rainKnown.falls;
+  rainBox.checked = rainKnown.rain;
+  fallsBox.checked = rainKnown.falls;
+  if (!rainKnown.rain) {
+    for (const b of toolBtns) if (b.dataset.tool === "rain") b.disabled = true;
+    document.getElementById("rain-off").textContent = NO_RAIN;
+  }
+  rainBox.addEventListener("change", () => {
+    const on = rainBox.checked;
+    if (setLive("rain-when", [[RAIN_KEY, on ? RAIN_EVERY : 0]])) state.rain = on;
+  });
+  fallsBox.addEventListener("change", () => {
+    state.falls = fallsBox.checked; // counts from the next new world
+  });
   const spiders = createSpiderWatch({
     line: document.getElementById("spider-status"),
     said: document.getElementById("spider-said"),
@@ -1157,6 +1198,7 @@ async function boot() {
     visitControls.show(visits.on ? visits : { ...state.visits, on: false, range: visits.range });
     warBox.checked = war;
     checkFounding.checked = foundingOf(keys);
+    rainBox.checked = keys[RAIN_KEY] > 0;
     harvest.show(Boolean(keys[38]));
     spiders.expect(state.world, { visits: !loaded.isStandin && visits.on, range: visits.range });
     fights.expect(state.world, { war: war && state.colonies === 2 });
@@ -1366,7 +1408,8 @@ async function boot() {
     const ok = command({ type: "input", kind, x: wx, y: wy, value: val });
     // A drag calls this many times. The same text again changes nothing on the screen.
     const refused = () => (kind === 6 ? spiders.refusal(state.world)
-      : kind === BEETLE_INPUT ? fights.refusal(state.world) : fullMessage(state.tool));
+      : kind === BEETLE_INPUT ? fights.refusal(state.world)
+      : kind === RAIN_INPUT ? rain.refusal(state.world) : fullMessage(state.tool));
     fieldFull.textContent = !ok ? refused() : state.tool === "wipe-scent" ? scentWiped() : "";
     // Removing counts only when there were ants to remove
     const missed = ok && removes && state.world.readAnts(antsBuf) >= ants;
@@ -1409,7 +1452,7 @@ async function boot() {
   // so a fast wall has no gaps, and a long one does not use up the pieces a world can hold.
   function paintTo(point) {
     if (state.tool === "spider") return; // one click, one spider
-    if (state.tool === "beetle") return;
+    if (state.tool === "beetle" || state.tool === "rain") return;
     if (state.tool === "food") {
       if (performance.now() - lastPaintTime >= 45) paintAt(point);
       return;
@@ -1528,7 +1571,8 @@ async function boot() {
   function placeBrush(x, y) {
     state.brush.x = x;
     state.brush.y = y;
-    state.brush.radius = state.tool === "food" ? clamp(2 * Math.sqrt(state.brushValue * 4), 6, 40) : state.tool === "spider" || state.tool === "beetle" ? 12 : state.brushValue;
+    const food = state.tool === "food", single = ["spider", "beetle", "rain"].includes(state.tool);
+    state.brush.radius = food ? clamp(2 * Math.sqrt(state.brushValue * 4), 6, 40) : single ? 12 : state.brushValue;
     state.brush.visible = state.tool !== "inspect" && state.tool !== "pan";
   }
 
@@ -1541,7 +1585,9 @@ async function boot() {
   const scentWiped = () => `Scent wiped. ${whyBack()}`.trim();
   const cursor = { x: WORLD_W / 2, y: WORLD_H / 2 };
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-  const TOOL_DONE = { food: "Food added", wall: "Wall added", erase: "Erased", "remove-ants": "Ants removed", "wipe-scent": "Scent wiped", spider: "Spider released", beetle: "Beetle released" };
+  const TOOL_DONE = {
+    food: "Food added", wall: "Wall added", erase: "Erased", "remove-ants": "Ants removed", "wipe-scent": "Scent wiped",
+    spider: "Spider released", beetle: "Beetle released", rain: "A shower falls" };
   let enterHeld = false;
 
   function showCursor() {
@@ -1598,7 +1644,8 @@ async function boot() {
       cursor.x = clamp(cursor.x + arrow[0] * step, 0, camera.world.w);
       cursor.y = clamp(cursor.y + arrow[1] * step, 0, camera.world.h);
       revealCursor();
-      if (enterHeld && state.tool !== "inspect" && state.tool !== "spider" && state.tool !== "beetle") {
+      const single = state.tool === "beetle" || state.tool === "rain"; // one press, one of it
+      if (enterHeld && state.tool !== "inspect" && state.tool !== "spider" && !single) {
         // A long step would leave gaps in a wall, so fill the way there. Food is placed once.
         const parts = state.tool === "food" ? 1 : Math.ceil(step / state.brushValue);
         for (let i = 1; i < parts; i++) {
@@ -2875,6 +2922,10 @@ async function boot() {
       thingKinds: state.kinds?.things,
       antKinds: state.kinds?.ants,
       fights: fights.view(state.world),
+    });
+    rainLayer.update(renderer.canvas, rain.view(state.world), {
+      view: camera.view, theme, paused: state.paused || state.frozen || colonyEnd.stopped, timeSec: now * 0.001,
+      reducedMotion: Boolean(prefersReducedMotion && prefersReducedMotion.matches),
     });
     const renderElapsed = performance.now() - renderStart;
     updateNest(colonyEnd.stopped, now);

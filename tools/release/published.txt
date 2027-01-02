@@ -74,6 +74,7 @@ simulation/nest-picker.js
 simulation/nest-scent.js
 simulation/nest.js
 simulation/pending.js
+simulation/rain.js
 simulation/recording.js
 simulation/recovery.js
 simulation/renderer.js
