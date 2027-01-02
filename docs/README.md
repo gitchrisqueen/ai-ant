@@ -37,8 +37,8 @@ new nests and the family tree among them. The [specification](contract.md) says 
 | [`defence.md`](defence.md) | Fighting and predators. The spider, war and the beetle are built |
 | [`jobs.md`](jobs.md) | Jobs and body sizes |
 | [`foreign-scent.md`](foreign-scent.md) | The inherited reaction to foreign scent, and the failed test of two scents that weaken each other |
-| [`rain-and-litter.md`](rain-and-litter.md) | Leaves and puddles: measured, and not added |
-| [`nest-water.md`](nest-water.md) | Water and falling tunnels in the nest: studied, and not built |
+| [`rain-and-litter.md`](rain-and-litter.md) | Leaves and puddles: measured, and not added. Rain came later |
+| [`nest-water.md`](nest-water.md) | Water and falling tunnels in the nest: the study. Water was built later, with the rain |
 | [`arena-scoring.md`](arena-scoring.md) | How the Arena scores, and entries that decide |
 | [`arena-league.md`](arena-league.md) | A shared ranking, with one ranking by time for each of five tasks. The first part is built: see [`arena/league/README.md`](../arena/league/README.md) |
 | [`research/nest-space.md`](research/nest-space.md) | Room in the nest. Walking and places for food are built, off by default. Limits for brood failed |
@@ -62,6 +62,10 @@ new nests and the family tree among them. The [specification](contract.md) says 
 | [`research/fights.txt`](research/fights.txt) | Its result on the test seeds 1 to 20 |
 | [`research/fights.md`](research/fights.md) | The seven lines and the battle tick times, with engine and command |
 | [`research/fights-battle.mjs`](research/fights-battle.mjs) | Tick time in one large battle |
+| [`research/food-falls-run.mjs`](research/food-falls-run.mjs) | The seven pass lines for food that falls in the nest (key 50), measured |
+| [`research/food-falls.txt`](research/food-falls.txt) | Its result on seeds 1 to 20, every number |
+| [`research/rain-run.mjs`](research/rain-run.mjs) | The eleven pass lines for rain (key 51, input 12), measured |
+| [`research/rain.txt`](research/rain.txt) | Its result on seeds 1 to 20, every number |
 | [`research/rules-table.md`](research/rules-table.md) | Which rule each behaviour needs. The claim that every rule is needed failed |
 | [`research/two-harvests.md`](research/two-harvests.md) | A food that harms: what it costs a fixed plan |
 | [`research/thesis.md`](research/thesis.md) | What the Arena should claim: no setup is best at everything. Time to reach goals against the end score, measured |

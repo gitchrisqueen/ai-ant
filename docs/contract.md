@@ -110,6 +110,10 @@ ant_read_kinds(handle: u64, what: u32, mut out: [u8]) -> u32
 ant_read_harvest(handle: u64, colony: u32, mut out: [f32]) -> u32
 ant_read_caterpillars(handle: u64, mut out: [f32]) -> u32
 ant_hash(handle: u64) -> u64
+ant_read_rain(handle: u64, mut out: [f32]) -> u32
+ant_read_nest_water(handle: u64, colony: u32, mut out: [u8]) -> u32
+ant_read_rain_counts(handle: u64, mut out: [u32]) -> u32
+ant_nest_reach(handle: u64, colony: u32) -> f32
 ```
 
 - `ant_new`: 0 means it failed. Default world is 1024 × 640 with 1 or 2 colonies.
@@ -142,7 +146,7 @@ ant_hash(handle: u64) -> u64
 
 **Spiders killed:** if the slice holds 24 floats or more, stat 23 is the number of spiders the ants have killed in the world, the same for each colony.
 
-**Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). 7 add food of kind 0 and 8 add food of kind 1 (value is amount, only with key 38 on). 11 releases a caterpillar (The caterpillar, below). Food below 1 is refused. A wall is refused while there are 256 walls, and food while there are 256 heaps.
+**Inputs from the visitor (`kind`):** 1 add food (value is amount), 2 add wall (value is radius), 3 erase walls and food (radius), 4 remove ants (radius), 5 wipe scent (radius). 7 add food of kind 0 and 8 add food of kind 1 (value is amount, only with key 38 on). 11 releases a caterpillar (The caterpillar, below). 12 starts a shower at this place (value is any number above 0; Rain, below). Food below 1 is refused. A wall is refused while there are 256 walls, and food while there are 256 heaps.
 
 **Walls:** an ant's path never enters or crosses a wall, whatever order ants or walls were added in, also between two walls and at the edge of the world. A wall that would overlap a nest or a caterpillar body is refused. A new wall pushes ants under it to the nearest free place. If there is none, the wall is refused.
 
@@ -182,6 +186,8 @@ The JavaScript stand-in does not follow this rule: its ants still turn in one ti
 | 39 | Reserved. No engine takes it | none |
 | 40 | War between the two colonies, whole world, at any time, default 0: peace (War, below) | 0, 1 |
 | 49 | Seconds between caterpillars that come by themselves, whole world, at any time, default 0: never (The caterpillar, below) | 0 to 3600, whole |
+| 50 | Food falls in the nest and ants walk to it (Falling food, below), whole world, only before the first step, default 0; refused while key 32 is 0. Every accepted call of key 31, 32 or 50 starts the nest afresh, so setting key 21, 31 or 32 again puts key 50 back to 0 | 0, 1 |
+| 51 | Whole seconds between two showers that come by themselves, whole world, at any time (Rain, below). 0 is never, the default | 0 to 3600 |
 | 45 | New colonies (Founding, below), whole world, at any time, default 0: off; 2: a nest splits and a queen leaves with workers | 0, 2 |
 
 Key 8 and `ant_set_founder` give the same world in either order, and each changes only its own colony. `ant_hash` also covers the start settings: size, capacity, colonies, brain kinds and founder genes.
@@ -223,12 +229,24 @@ Cells dug are always the grains in the heaps, carried away and in jaws together.
 - **Cells.** A cell holds 0 to 8 loads. Ants walk over food as over an empty cell.
 - **At the start** the nest also has a first room, rows 49 to 53, columns 89 to 103: 75 open cells under the shaft. The step count of a cell there is `4 + max(row - 48, |column - 96| - 1)`. The 200 loads of the store lie in columns 89 to 93, 8 in each cell. The room does not count as dug and gives no grains.
 - **An ant with a load** walks as under key 31. It unloads in the first cell 5 or more steps from the entrance that holds under 8 loads: the cell gets 1 more, and the store and food delivered go up by 1. Without such a cell it walks on, for as long as it lives.
-- **Eating** is unchanged: any ant inside and any larva eats from the store, wherever it is. Then, before the ants get in and move, each colony takes loads away while it has more than the store rounded up. Each time it draws one of its cells with food, all with the same chance, from the nest's own numbers.
+- **Eating** is unchanged (not under key 50, below): any ant inside and any larva eats from the store, wherever it is. Then, before the ants get in and move, each colony takes loads away while it has more than the store rounded up. Each time it draws one of its cells with food, all with the same chance, from the nest's own numbers.
 - **Load of an ant that dies or is removed inside.** It is dropped on the field at the nest, as for an ant outside. It is not stored and does not count as delivered.
 - **Unchanged.** The queen, eggs, brood, newborn ants, laying and digging. A dug cell starts empty.
 - **On the page.** The nest view draws the loads of each cell as seeds, a seed in the jaws of an ant with a load, and the store as a number. It says "No room for food. The ants must dig." when, over the last 300 ticks, an ant with a load searched more than 100 ticks on average (ants with a load inside, over loads delivered a tick), or nothing was delivered while ants carried inside, and at least half of the places are taken. A place is 1 load in an open cell beyond the starter shaft. The second condition is there because a long search alone also happens in a crowded nest with places to spare. The numbers are ours.
 - **Read.** `ant_read_nest_food(handle, colony, out)` writes 24,576 bytes, the loads of each cell in the order of `ant_read_nest`, and returns that count. It returns 0 and writes nothing if key 32 is 0, or the handle or colony is wrong, or the slice is shorter.
 - **Hash.** It adds 32 after the 31, then the loads of every cell.
+
+**Falling food (key 50).** Without it a load stays in the cell where it was put, and an ant inside eats wherever it stands. The rule is ours and simplified. It lives in `core/falls.blood`. At 1:
+
+- **Falls.** At the end of every tick, from the bottom row up, the loads of a cell go to the open cell below it, else to one diagonally below, as far as those have room. So a load falls one cell a tick, and at most 8 loads lie in a cell as before. It rests on soil or on full cells. When ants dig the floor away it falls again.
+- **The first food.** The 200 loads lie at the bottom of the first room: row 53 full, and 10 cells of row 52. The food of a new nest (key 45) is put there from the bottom row up too. A part of a load takes a place.
+- **An ant with a load** steps to a cell next to it with a larger step count to the entrance, each such cell with the same chance. Where there is none, 5 or more steps from the entrance, it puts the load down. If that cell holds 8 loads, the ant turns: it walks on like an ant without a task and uses the first cell with room. It senses only the cells next to it, so it finds the end of a way, not always the farthest one.
+- **A hungry ant** is one inside that would eat if it stood at food: energy under 0.7 and under the colony's share, and food in the store. Unless it has a load or a grain, each of its moves goes to a cell with fewer steps to the nearest food. These step counts are made like those to the entrance. They are renewed at most every 8 ticks, and only when food or cells changed.
+- **Eating.** An ant inside eats only if its own cell or one of the 8 around it holds food. The meal and its price are unchanged. If the store then has a load less, that load leaves a cell in the ant's reach: its own first, then the lowest.
+- **Nobody blocks the shaft.** An ant with a load and a hungry ant squeeze past others, as an ant with a grain does.
+- **Waiting outside.** An ant that finds no room in the top cells still waits on the field, pays the outside rate and cannot eat, as under key 31.
+- **Unchanged.** The queen and the brood have no place in the nest. They eat from the store, and the load that is then too many leaves a drawn cell, as under key 32. So does food that healing ants, a new queen and raiders take. Loads have no kind of their own under key 38: which kind a meal is, the store decides.
+- **Hash.** With key 50 at 0 nothing here runs and the hash is that of an engine without it. At 1 it adds 50, the loads of each nest, whether loads may still fall and whether the step counts are old, and the step counts.
 
 **Reads:** `ant_read_nest` writes 24,576 bytes, 128 rows of 192 from the top: 0 soil, 1 open, 2 air, 3 loose soil. It returns that count. It returns 0 and writes nothing if the handle or colony is wrong, key 21 is 0, or the slice is shorter. `ant_read_nest_ants` writes 5 floats per ant in the slab: id, column, row, direction (0 is up, then clockwise in eighths), flags (1 has a grain, 2 on the heap, 4 has food, under key 31 only). It returns how many whole records it wrote.
 
@@ -534,6 +552,50 @@ caterpillar after the other, and returns how many whole records it wrote:
 8. The share of its life lived, 0 to 1.
 
 **Hash.** Once one has been released, or key 49 has been set, `ant_hash` covers all of the above.
+
+## Rain
+
+Key 51 and input 12, in `core/rain.blood`. All numbers here are our choice, not measurements. Until key 51 is set above 0 or input 12 is accepted, nothing here runs: no memory, no random number, no change of the hash.
+
+**A shower** covers a round patch of radius 90 for 300 ticks, which is 10 seconds.
+
+- **Input 12** starts one with its middle at the given place. It is refused while a shower falls, and for a place beside the field.
+- **Key 51** starts one every so many seconds, counted from when the key is set. If one falls already, that turn is left out. Each such shower draws its place only when it is due. In one case of two it picks a nest with living adults, each with the same chance, and starts at most 60 units from its entrance, so the patch covers it. Otherwise it starts anywhere on the field, and it may hit a nest by chance. If no nest has living adults, it always starts anywhere.
+- **It drifts.** Its middle moves 0.2 units a tick, 60 units in all. The direction is drawn at the start. It turns evenly by an angle that is drawn too, at most 1.2 radians to either side over the whole shower. So start and end are 56 to 60 units apart, in a straight line. At the edge of the field it slides along or stops.
+
+**A drop** falls in every tick of a shower, at a random place in the patch of that tick. A drop beside the field does nothing.
+
+- **It kills** every ant on the field within 5 units. Its load falls as food, like that of any ant that dies there. Ants in the nest are safe. Without key 31 these are the ants with the state nest.
+- **It washes scent away** within 45 units: food scent and home scent of every colony, the same way as input 5. Cells outside the patch of that tick keep theirs. The wash reaches farther than the blow that kills, because one size cannot do both: 300 drops that clear the patch of scent would also kill almost every ant in it. Ants lay new scent at once.
+
+**Water in the nest** needs key 21. A nest that ants do not dig has no tunnels, so there rain only hits ants on the field. A cell is full of water or dry.
+
+- **The opening** for rain is the dark middle of the nest that the page draws: 0.42 × `NEST_RADIUS`, which is 10.08 units. A drop on it brings in 90 cells of water. They wait outside and fill the three top cells whenever these are dry.
+- **The reach** of a nest on the field is as far as its tunnels go to the side: the farther of its leftmost and rightmost open cell below the surface, counted in columns from the entrance, times 2 units. It is never less than `NEST_RADIUS`. Nothing but rain uses it. It changes nothing for walking, walls, food or other nests.
+- **Water seeps in.** A drop beside the opening but within the reach gets through the ground with a chance of 1 in 4. The ground keeps most of it: one cell of water appears in the highest open cell of one column. That column is as far from the entrance as the drop from the middle of the nest, at 2 units a column, on the side of the drop's x. If the column has no open cell, or that cell is full, the soil takes the water, and it does not count.
+- **It runs down.** In each tick, from the bottom row up, water moves to a dry open cell below, else diagonally below, else to one side. Beside or above soil it soaks away with a chance of 1 in 500 a tick.
+- **It is exact.** In every tick and nest: ran in = waits outside + stands in cells + soaked away.
+- **An ant in a dry cell does not step into a full one.** Ants also do not enter the nest through a full cell. An ant in a full cell may go anywhere. After 150 ticks in full cells without a break it drowns.
+- **Food spoils.** In each tick a full cell with food loses one load with a chance of 1 in 60. The load leaves the store and counts as lost. This needs key 32. Without it food has no place, so water cannot reach it.
+- **Brood dies.** It has no place in the nest. So each egg, larva and pupa dies with a chance of 0.0025 a tick × the share of the open cells that are full. The queen is not harmed, and the page must say so.
+- **New nests** (key 45) start dry, with counts at 0. A queen on her walk has no nest yet.
+
+**Random numbers.** Rain has two streams of its own, one for showers and drops and one for the water. So two showers that start from the same world have the same drops, whatever their water does.
+
+**When.** The drops fall at the start of a tick, before the ants move. Water moves after the ants have walked in their nests.
+
+**Reads.**
+
+- `ant_read_rain` writes rows of 4 floats and returns their number. Row 0 is the shower: x and y of its middle in this tick, radius, share of its time left from 1 to 0. Each other row is a splash: x, y, the radius in which it killed, share of its life left. A splash shows for 15 ticks. It returns 0 if no rain falls and no splash is left. At most 16 rows are used today; give it room for 64.
+- `ant_read_nest_water` writes 192 × 128 bytes in the order of `ant_read_nest`, 1 full and 0 dry, and returns the number of full cells. It returns 0 without a slab, for an empty slot and for a slice that is too short.
+- `ant_read_rain_counts` writes 4 numbers for each colony: ants killed by drops, ants drowned, loads spoiled, brood lost. It returns the number of colonies, or 0 if the slice is too short.
+- `ant_nest_reach` returns the reach of a nest in units, with and without rain. It is 0 for an empty slot, and `NEST_RADIUS` for a nest that ants do not dig.
+
+**Hash.** Once rain was used, the hash adds 51, the state of the shower and its splashes, both random streams, the counts, the water and how long each ant has been in it. Key 51 back at 0 before the first step, with no shower released, takes all of it away again.
+
+**What the page may not say:** that ants know about rain, flee from it or plan for it. No rule does that.
+
+[The eleven pass lines, measured](research/rain.txt). In the same 20 worlds, rain spoiled more food with key 50 than without it: 19,730 loads against 13,361, and more in every world, although less food lay in store. So food at the end of a way is not safer from rain. A likely reason, not tested: water runs down to the same low cells as the food.
 
 ## Page
 

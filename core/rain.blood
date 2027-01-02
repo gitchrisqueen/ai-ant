@@ -1,0 +1,500 @@
+namespace antcore
+
+// Rain (docs/contract.md, Rain): key 51 and visitor input 12. Showers drift over the field. Their drops kill
+// ants there and wash scent away, and water runs into the nests, where it drowns ants, spoils food and kills brood.
+// Until the first of the two is used nothing here runs: no memory, no random number, no change of the hash. The
+// numbers are our choice, not measurements.
+
+// A shower: the radius of its patch and its length in ticks. One drop falls in each of them.
+priv const RAIN_RADIUS: f32 = 90.0
+priv const RAIN_TICKS: u32 = 300
+// How far the middle of a shower moves in a tick, and the most it turns to one side in its whole time, in radians.
+priv const RAIN_SPEED: f32 = 0.2
+priv const RAIN_TURN: f32 = 1.2
+// A drop washes the scent away within this distance, but only inside the patch.
+priv const WASH_RADIUS: f32 = 45.0
+// A drop kills within this distance, and its splash is shown for this many ticks.
+priv const SPLASH_RADIUS: f32 = 5.0
+priv const SPLASH_LIFE: u32 = 15
+priv const SPLASHES: u64 = 15
+// The opening of a nest, as a part of NEST_RADIUS: the dark middle that web/renderer.js draws.
+priv const RAIN_OPENING: f32 = 0.42
+// Cells of water that one drop on the opening brings in. A drop beside it, within the reach of the nest, gets
+// through the ground with a chance of one in SEEP, and then brings in one cell.
+priv const DROP_WATER: u32 = 90
+priv const SEEP: u32 = 4
+// Chances of one in so many, each tick: water beside soil soaks away, and a load in a full cell is destroyed.
+priv const SOAK: u32 = 500
+priv const SPOIL: u32 = 60
+// Chance of each egg, larva and pupa to die in a tick, in a nest that is full of water.
+priv const BROOD_DROWNS: f32 = 0.0025
+// Ticks in full cells, without a break, after which an ant drowns.
+priv const DROWN_TICKS: u16 = 150
+// A shower that comes by itself and picks a nest falls at most this far from the entrance.
+priv const RAIN_NEAR: f32 = 60.0
+
+priv struct Rain {
+    used: bool
+    // Key 51 in seconds, and the tick of the next shower that comes by itself.
+    every: u32
+    next: u32
+    // The shower: ticks left, its middle, and the way it drifts with its turn in each tick, in radians.
+    left: u32
+    x: f32
+    y: f32
+    way: f32
+    turn: f32
+    // Random numbers of the showers and, apart from them, of the water in the nests. So showers that start with the
+    // same numbers have the same drops, whatever their water does.
+    rng: u32
+    wet_rng: u32
+    // The splashes of the last drops, each at the place of its tick, with that tick plus 1. 0 is none.
+    splash_x: [f32; 15]
+    splash_y: [f32; 15]
+    splash_at: [u32; 15]
+    // By colony: ants killed by drops, ants drowned, loads spoiled, brood lost.
+    hit: [u32; 8]
+    drowned: [u32; 8]
+    spoiled: [u32; 8]
+    brood: [u32; 8]
+}
+
+priv fn rain_new(seed: u32) -> Rain {
+    Rain {
+        used: false
+        every: 0u32
+        next: 0u32
+        left: 0u32
+        x: 0.0f32
+        y: 0.0f32
+        way: 0.0f32
+        turn: 0.0f32
+        rng: mix32(seed ^ 0x3A1D_D309u32)
+        wet_rng: mix32(seed ^ 0x7E11_0D5Bu32)
+        splash_x: [0.0f32; 15]
+        splash_y: [0.0f32; 15]
+        splash_at: [0u32; 15]
+        hit: [0u32; 8]
+        drowned: [0u32; 8]
+        spoiled: [0u32; 8]
+        brood: [0u32; 8]
+    }
+}
+
+priv fn rain_rand(mut w: World) -> u32 {
+    w.rain.rng = world_rng_next(w.rain.rng)
+    w.rain.rng
+}
+
+priv fn rain_wet(mut w: World) -> u32 {
+    w.rain.wet_rng = world_rng_next(w.rain.wet_rng)
+    w.rain.wet_rng
+}
+
+// Room for water in the nests, if the world has rain and nests that ants dig.
+priv fn rain_fit(mut w: World) {
+    if !w.rain.used || w.dig.mode == DIG_OFF { return }
+    w.dig.rains = true
+    w.dig.water = Vec.filled<u8>(w.dig.cell.len(), 0u8)
+    w.dig.wet_for = Vec.filled<u16>(w.max_ants.to_u64(), 0u16)
+}
+
+priv fn rain_open(mut w: World) {
+    if w.rain.used { return }
+    w.rain.used = true
+    rain_fit(mut w)
+}
+
+// Key 45 in a running world: water for all the slots. The first `had` keep theirs.
+priv fn rain_grow(mut g: Dig, had: u64) {
+    let water = Vec.filled<u8>(SLOTS * NEST_CELLS, 0u8)
+    for i in 0u64..had * NEST_CELLS {
+        water[i] = g.water[i]
+    }
+    g.water = water
+}
+
+// Key 45: a new colony takes this slot. Its counts start at 0, and its nest is dry.
+priv fn rain_new_nest(mut w: World, c: u64) {
+    w.rain.hit[c] = 0u32
+    w.rain.drowned[c] = 0u32
+    w.rain.spoiled[c] = 0u32
+    w.rain.brood[c] = 0u32
+    w.dig.waiting[c] = 0u32
+    w.dig.poured[c] = 0u32
+    w.dig.soaked[c] = 0u32
+    w.dig.full[c] = 0u32
+    if !w.dig.rains { return }
+    for i in c * NEST_CELLS..(c + 1u64) * NEST_CELLS { w.dig.water[i] = 0u8 }
+}
+
+// Key 51, at any time: whole seconds between showers that come by themselves, 0 for never.
+priv fn rain_set(mut w: World, value: f32) -> bool {
+    if value < 0.0f32 || value > 3600.0f32 || value.to_u32().to_f32() != value { return false }
+    let every = value.to_u32()
+    if every == 0u32 && !w.rain.used { return true }
+    if every == 0u32 && w.tick == 0u32 && w.rain.left == 0u32 {
+        // Nothing has happened yet: the world is one that never had rain.
+        w.rain = rain_new(w.seed)
+        w.dig.rains = false
+        w.dig.water = Vec.filled<u8>(0u64, 0u8)
+        w.dig.wet_for = Vec.filled<u16>(0u64, 0u16)
+        return true
+    }
+    rain_open(mut w)
+    w.rain.every = every
+    w.rain.next = w.tick + every * 30u32
+    true
+}
+
+priv fn rain_start(mut w: World, x: f32, y: f32) {
+    w.rain.left = RAIN_TICKS
+    w.rain.x = x
+    w.rain.y = y
+    w.rain.way = rng_u01(rain_rand(mut w)) * std.f32.TAU
+    w.rain.turn = (rng_u01(rain_rand(mut w)) * 2.0f32 - 1.0f32) * RAIN_TURN / RAIN_TICKS.to_f32()
+}
+
+// The shower drifts on. At the edge of the field it slides along or stops.
+priv fn rain_drift(mut w: World) {
+    let ti = trig_index(w.rain.way)
+    w.rain.x = clamp_f32(w.rain.x + w.cos_lut[ti] * RAIN_SPEED, 0.0f32, w.w_f)
+    w.rain.y = clamp_f32(w.rain.y + w.sin_lut[ti] * RAIN_SPEED, 0.0f32, w.h_f)
+    w.rain.way += w.rain.turn
+}
+
+// A drop at (x, y) washes away the scent of every colony around it, as visitor input 5 does, but never outside
+// the patch.
+priv fn rain_wash(mut w: World, x: f32, y: f32) {
+    let gx0 = clamp_f32(x - WASH_RADIUS, 0.0f32, w.w_f).to_u32() >> 2u32
+    let gy0 = clamp_f32(y - WASH_RADIUS, 0.0f32, w.h_f).to_u32() >> 2u32
+    let gx1 = clamp_u32((x + WASH_RADIUS).to_u32() >> 2u32, 0u32, w.fw - 1u32)
+    let gy1 = clamp_u32((y + WASH_RADIUS).to_u32() >> 2u32, 0u32, w.fh - 1u32)
+    for gy in gy0..gy1 + 1u32 {
+        let py = gy.to_f32() * 4.0f32 + 2.0f32
+        for gx in gx0..gx1 + 1u32 {
+            let px = gx.to_f32() * 4.0f32 + 2.0f32
+            if (px - x) * (px - x) + (py - y) * (py - y) > WASH_RADIUS * WASH_RADIUS { continue }
+            let mx = px - w.rain.x
+            let my = py - w.rain.y
+            if mx * mx + my * my > RAIN_RADIUS * RAIN_RADIUS { continue }
+            let cell = gy.to_u64() * w.fw.to_u64() + gx.to_u64()
+            for p in 0u64..w.colonies.to_u64() * 2u64 { w.field[p * w.plane_len + cell] = 0.0f32 }
+        }
+    }
+}
+
+// Visitor input 12, with the place as it was asked for.
+priv fn rain_release(mut w: World, x: f32, y: f32) -> bool {
+    if x < 0.0f32 || y < 0.0f32 || x > w.w_f || y > w.h_f || w.rain.left > 0u32 { return false }
+    rain_open(mut w)
+    rain_start(mut w, x, y)
+    true
+}
+
+// A nest that stands: not an empty slot, and not a queen on her walk.
+priv fn rain_nest_here(w: World, c: u64) -> bool {
+    w.found.mode == FOUND_OFF || (w.found.used[c] && w.found.queen[c] != QUEEN_WALKING)
+}
+
+// A place within `far` of (x, y), all of them equally likely.
+priv fn rain_spot(mut w: World, x: f32, y: f32, far: f32) -> (f32, f32) {
+    let ti = trig_index(rng_u01(rain_rand(mut w)) * std.f32.TAU)
+    let r = far * rng_u01(rain_rand(mut w)).sqrt()
+    (x + w.cos_lut[ti] * r, y + w.sin_lut[ti] * r)
+}
+
+// A shower that comes by itself. In one case of two it picks a nest with living adults, each with the same
+// chance, and covers its entrance. Otherwise, or with no such nest, it falls anywhere.
+priv fn rain_visit(mut w: World) {
+    let adults: [u32; 8] = [0u32; 8]
+    for i in 0u64..w.alive.to_u64() { adults[w.ant_colony[i].to_u64()] += 1u32 }
+    let nests: [u64; 8] = [0u64; 8]
+    let n = 0u64
+    for c in 0u64..w.colonies.to_u64() {
+        if adults[c] > 0u32 && rain_nest_here(w, c) {
+            nests[n] = c
+            n += 1u64
+        }
+    }
+    let x = rng_u01(rain_rand(mut w)) * w.w_f
+    let y = rng_u01(rain_rand(mut w)) * w.h_f
+    if rain_rand(mut w) >> 31u32 == 0u32 && n > 0u64 {
+        let c = nests[rain_rand(mut w).to_u64() % n]
+        let cx = w.nest_x[c]
+        let cy = w.nest_y[c]
+        let (px, py) = rain_spot(mut w, cx, cy, RAIN_NEAR)
+        x = clamp_f32(px, 0.0f32, w.w_f)
+        y = clamp_f32(py, 0.0f32, w.h_f)
+    }
+    rain_start(mut w, x, y)
+}
+
+// The start of a tick: a shower may come, and one drop of a shower falls.
+priv fn rain_tick(mut w: World) {
+    if !w.rain.used { return }
+    if w.rain.every > 0u32 && w.tick >= w.rain.next {
+        w.rain.next = w.tick + w.rain.every * 30u32
+        if w.rain.left == 0u32 { rain_visit(mut w) }
+    }
+    if w.rain.left == 0u32 { return }
+    w.rain.left -= 1u32
+    rain_drift(mut w)
+    let mx = w.rain.x
+    let my = w.rain.y
+    let (x, y) = rain_spot(mut w, mx, my, RAIN_RADIUS)
+    // Beside the field: nobody sees it.
+    if x < 0.0f32 || y < 0.0f32 || x > w.w_f || y > w.h_f { return }
+    let s = w.tick.to_u64() % SPLASHES
+    w.rain.splash_x[s] = x
+    w.rain.splash_y[s] = y
+    w.rain.splash_at[s] = w.tick + 1u32
+    rain_wash(mut w, x, y)
+    let i = 0u64
+    while i < w.alive.to_u64() {
+        let dx = w.ant_x[i] - x
+        let dy = w.ant_y[i] - y
+        // An ant that a spider cannot take, because it is in its nest, is dry as well.
+        if dx * dx + dy * dy <= SPLASH_RADIUS * SPLASH_RADIUS && !spider_spares(w, i) {
+            w.rain.hit[w.ant_colony[i].to_u64()] += 1u32
+            kill_ant_at(mut w, i)
+            continue
+        }
+        i += 1u64
+    }
+    if !w.dig.rains { return }
+    for c in 0u64..w.colonies.to_u64() {
+        let dx = w.nest_x[c] - x
+        let dy = w.nest_y[c] - y
+        let opening = NEST_RADIUS * RAIN_OPENING
+        let reach = dig_reach(w, c)
+        let d2 = dx * dx + dy * dy
+        if d2 > reach * reach || !rain_nest_here(w, c) { continue }
+        if d2 <= opening * opening {
+            w.dig.waiting[c] += DROP_WATER
+            w.dig.poured[c] += DROP_WATER
+        } else if rain_wet(mut w) % SEEP == 0u32 {
+            rain_seep(mut w, c, d2.sqrt(), dx > 0.0f32)
+        }
+    }
+}
+
+// A drop that gets through the ground `far` units from the middle of a nest fills the highest open cell of the
+// column there. Without such a cell, or if it is full, the soil takes the water.
+priv fn rain_seep(mut w: World, c: u64, far: f32, left: bool) {
+    let side = (far / REACH_PER_CELL).to_u64()
+    if side > 94u64 { return }
+    let x = if left { NEST_ENTRANCE - side } else { NEST_ENTRANCE + side }
+    for y in NEST_SURFACE..NEST_ROWS - 1u64 {
+        let i = (c * NEST_ROWS + y) * NEST_COLS + x
+        if w.dig.cell[i] != CELL_OPEN { continue }
+        if w.dig.water[i] == 0u8 {
+            w.dig.water[i] = 1u8
+            w.dig.full[c] += 1u32
+            w.dig.poured[c] += 1u32
+        }
+        return
+    }
+}
+
+// An ant in a dry cell does not step into a full one. From a full cell it may go anywhere.
+priv fn rain_stops(g: Dig, from: u64, to: u64) -> bool {
+    g.rains && g.water[to] != 0u8 && g.water[from] == 0u8
+}
+
+// One load of a full cell is destroyed, and the store is less by it. The last load may be a part of one.
+priv fn rain_spoil(mut w: World, c: u64, i: u64) {
+    let stored = w.food_stored[c]
+    let amount = if stored < 1.0f64 { stored } else { 1.0f64 }
+    if w.harvest.mode != 0u8 && stored > 0.0f64 {
+        let part = if amount >= stored { w.harvest.stored1[c] } else { amount * (w.harvest.stored1[c] / stored) }
+        w.harvest.stored1[c] -= part
+        w.harvest.lost1 += part
+    }
+    w.food_stored[c] = stored - amount
+    w.food_lost += amount
+    w.dig.food[i] -= 1u8
+    w.rain.spoiled[c] += 1u32
+    if w.dig.falls {
+        w.dig.loads[c] -= 1u32
+        falls_wake(mut w.dig, c)
+    }
+}
+
+// Water in one nest: from the bottom row up it soaks away, or moves to a dry open cell below, else diagonally
+// below, else to one side. Then the water that waits outside fills the top cells that are dry.
+priv fn rain_flow(mut w: World, c: u64) {
+    let base = c * NEST_CELLS
+    for k in 0u64..NEST_ROWS - 1u64 - NEST_SURFACE {
+        let row = base + (NEST_ROWS - 2u64 - k) * NEST_COLS
+        for i in row + 1u64..row + NEST_COLS - 1u64 {
+            if w.dig.water[i] == 0u8 { continue }
+            if w.dig.room && w.dig.food[i] > 0u8 && rain_wet(mut w) % SPOIL == 0u32 { rain_spoil(mut w, c, i) }
+            let under = i + NEST_COLS
+            let beside = w.dig.cell[i - 1u64] == CELL_SOIL || w.dig.cell[i + 1u64] == CELL_SOIL
+            let soil = beside || w.dig.cell[under] == CELL_SOIL
+            let r = rain_wet(mut w)
+            if soil && (r >> 1u32) % SOAK == 0u32 {
+                w.dig.water[i] = 0u8
+                w.dig.full[c] -= 1u32
+                w.dig.soaked[c] += 1u32
+                continue
+            }
+            let to: [u64; 4] = if r & 1u32 == 0u32 {
+                [under, under - 1u64, under + 1u64, i - 1u64]
+            } else {
+                [under, under + 1u64, under - 1u64, i + 1u64]
+            }
+            for t in 0u64..4u64 {
+                if w.dig.cell[to[t]] == CELL_OPEN && w.dig.water[to[t]] == 0u8 {
+                    w.dig.water[i] = 0u8
+                    w.dig.water[to[t]] = 1u8
+                    break
+                }
+            }
+        }
+    }
+    for x in NEST_ENTRANCE - 1u64..NEST_ENTRANCE + 2u64 {
+        let i = base + NEST_SURFACE * NEST_COLS + x
+        if w.dig.waiting[c] == 0u32 || w.dig.water[i] != 0u8 { continue }
+        w.dig.water[i] = 1u8
+        w.dig.waiting[c] -= 1u32
+        w.dig.full[c] += 1u32
+    }
+}
+
+// The open cells of a nest: the shaft, the first room under key 32, and what ants dug.
+priv fn rain_open_cells(g: Dig, c: u64) -> u32 {
+    g.dug[c] + 15u32 + (if g.room { 75u32 } else { 0u32 })
+}
+
+// The brood has no place in the nest. So each egg, larva and pupa dies with a chance that grows with the part
+// of the nest that is full. Queens are not harmed.
+priv fn rain_brood(mut w: World, c: u64) {
+    if w.dig.full[c] == 0u32 { return }
+    let chance = BROOD_DROWNS * w.dig.full[c].to_f32() / rain_open_cells(w.dig, c).to_f32()
+    let b = 0u64
+    while b < w.brood_count.to_u64() {
+        if w.brood_colony[b].to_u64() == c && rng_u01(rain_wet(mut w)) < chance {
+            w.rain.brood[c] += 1u32
+            remove_brood_at(mut w, b)
+            continue
+        }
+        b += 1u64
+    }
+}
+
+// Ants that have been in full cells for too long drown.
+priv fn rain_drown(mut w: World) {
+    let i = 0u64
+    while i < w.alive.to_u64() {
+        let c = w.ant_colony[i].to_u64()
+        let flags = w.dig.ant_flags[i]
+        let inside = flags & NEST_IN_GRID != 0u8 && flags & NEST_ON_SURFACE == 0u8
+        if !inside || w.dig.water[falls_cell(w.dig, i, c)] == 0u8 {
+            w.dig.wet_for[i] = 0u16
+        } else {
+            w.dig.wet_for[i] += 1u16
+            if w.dig.wet_for[i] >= DROWN_TICKS {
+                w.rain.drowned[c] += 1u32
+                kill_ant_at(mut w, i)
+                continue
+            }
+        }
+        i += 1u64
+    }
+}
+
+// After the ants have moved in their nests.
+priv fn rain_nests(mut w: World) {
+    if !w.dig.rains { return }
+    let wet = false
+    for c in 0u64..w.colonies.to_u64() {
+        if w.dig.waiting[c] + w.dig.full[c] == 0u32 || !rain_nest_here(w, c) { continue }
+        wet = true
+        rain_flow(mut w, c)
+        rain_brood(mut w, c)
+    }
+    // Also in the tick in which the last water goes, so that no ant keeps its count for the next flood.
+    if wet { rain_drown(mut w) }
+}
+
+// Rows of 4 floats: the shower (x, y, radius, part of its time left), then each splash that still shows
+// (x, y, radius, part of its life left).
+priv fn rain_read(w: World, mut out: [f32]) -> u32 {
+    let n = 0u64
+    let cap = out.len() / 4u64
+    for s in 0u64..SPLASHES {
+        let at = w.rain.splash_at[s]
+        if at == 0u32 || w.tick < at || w.tick - at >= SPLASH_LIFE || n + 1u64 >= cap { continue }
+        n += 1u64
+        out[n * 4u64] = w.rain.splash_x[s]
+        out[n * 4u64 + 1u64] = w.rain.splash_y[s]
+        out[n * 4u64 + 2u64] = SPLASH_RADIUS
+        out[n * 4u64 + 3u64] = (SPLASH_LIFE - (w.tick - at)).to_f32() / SPLASH_LIFE.to_f32()
+    }
+    if cap == 0u64 || (n == 0u64 && w.rain.left == 0u32) { return 0u32 }
+    out[0] = w.rain.x
+    out[1] = w.rain.y
+    out[2] = RAIN_RADIUS
+    out[3] = w.rain.left.to_f32() / RAIN_TICKS.to_f32()
+    n.to_u32() + 1u32
+}
+
+// The cells of one nest in the order of ant_read_nest: 1 full of water, 0 dry. Returns the number of full cells.
+priv fn rain_read_water(w: World, colony: u32, mut out: [u8]) -> u32 {
+    if w.dig.mode == DIG_OFF || colony >= w.colonies || out.len() < NEST_CELLS { return 0u32 }
+    let base = colony.to_u64() * NEST_CELLS
+    for i in 0u64..NEST_CELLS {
+        out[i] = if w.dig.rains { w.dig.water[base + i] } else { 0u8 }
+    }
+    w.dig.full[colony.to_u64()]
+}
+
+// 4 numbers a colony: ants killed by drops, ants drowned, loads spoiled, brood lost.
+priv fn rain_read_counts(w: World, mut out: [u32]) -> u32 {
+    if out.len() < w.colonies.to_u64() * 4u64 { return 0u32 }
+    for c in 0u64..w.colonies.to_u64() {
+        out[c * 4u64] = w.rain.hit[c]
+        out[c * 4u64 + 1u64] = w.rain.drowned[c]
+        out[c * 4u64 + 2u64] = w.rain.spoiled[c]
+        out[c * 4u64 + 3u64] = w.rain.brood[c]
+    }
+    w.colonies
+}
+
+priv fn rain_hash(w: World, start: u64) -> u64 {
+    let h = hash_u64(start, 51u64)
+    h = hash_u64(h, w.rain.every.to_u64())
+    h = hash_u64(h, w.rain.next.to_u64())
+    h = hash_u64(h, w.rain.left.to_u64())
+    h = hash_f32(h, w.rain.x)
+    h = hash_f32(h, w.rain.y)
+    h = hash_f32(h, w.rain.way)
+    h = hash_f32(h, w.rain.turn)
+    h = hash_u64(h, w.rain.rng.to_u64())
+    h = hash_u64(h, w.rain.wet_rng.to_u64())
+    for s in 0u64..SPLASHES {
+        h = hash_f32(h, w.rain.splash_x[s])
+        h = hash_f32(h, w.rain.splash_y[s])
+        h = hash_u64(h, w.rain.splash_at[s].to_u64())
+    }
+    for c in 0u64..w.colonies.to_u64() {
+        h = hash_u64(h, w.rain.hit[c].to_u64())
+        h = hash_u64(h, w.rain.drowned[c].to_u64())
+        h = hash_u64(h, w.rain.spoiled[c].to_u64())
+        h = hash_u64(h, w.rain.brood[c].to_u64())
+        h = hash_u64(h, w.dig.waiting[c].to_u64())
+        h = hash_u64(h, w.dig.poured[c].to_u64())
+        h = hash_u64(h, w.dig.soaked[c].to_u64())
+        h = hash_u64(h, w.dig.full[c].to_u64())
+    }
+    if !w.dig.rains { return h }
+    for i in 0u64..w.dig.water.len() {
+        h = hash_u64(h, w.dig.water[i].to_u64())
+    }
+    for i in 0u64..w.alive.to_u64() {
+        h = hash_u64(h, w.dig.wet_for[i].to_u64())
+    }
+    h
+}
