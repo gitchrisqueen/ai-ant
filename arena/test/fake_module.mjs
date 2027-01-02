@@ -425,6 +425,12 @@ export async function loadEngine(_bytes, fakeOptions = {}) {
             worldCfg[key] = clamp(value, 0, 1);
             return true;
           }
+          // Two harvests and war, as the engine takes them. Nothing here acts on them.
+          if (key === 38 || key === 40) {
+            if (!Number.isInteger(value) || value < 0 || value > (key === 38 ? 3 : 1)) return false;
+            worldCfg[key] = value;
+            return true;
+          }
           if (key === 9) {
             if (value !== 0 && value !== 1 && value !== 2) return false;
             // Queens come or go only before the first step, as in the engine.
